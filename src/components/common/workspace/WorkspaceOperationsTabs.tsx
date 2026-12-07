@@ -95,7 +95,6 @@ export const WorkspaceCustomersTab: React.FC<{
   openItemId?: string | null;
   onInspectItem: (req: WorkspaceInspectRequest) => void;
   onDrilldown: (businessId: string, branchId: string | undefined, screen: string, contextTitle?: string) => void;
-  conceptMode?: boolean;
 }> = ({
   language,
   scopedBusinesses,
@@ -109,7 +108,6 @@ export const WorkspaceCustomersTab: React.FC<{
   openItemId,
   onInspectItem,
   onDrilldown,
-  conceptMode = false,
 }) => {
   const [selectedBizId, setSelectedBizId] = useState<string>(scopedBusinesses[0]?.id || '');
   const [subView, setSubView] = useState<'customers' | 'leads' | 'segments' | 'feedback'>('customers');
@@ -402,16 +400,6 @@ export const WorkspaceCustomersTab: React.FC<{
           'Périmètre Client Isolé par Établissement',
           'نطاق العملاء المعزول لكل منشأة'
         )}
-        subtitle={
-          conceptMode
-            ? undefined
-            : otxt(
-                language,
-                'Customer directories never bleed across separate businesses; branch visits consolidate only within the chosen business.',
-                'Les répertoires restent strictement isolés par enseigne ; le regroupement multi-sites est limité à l’activité choisie.',
-                'تبقى قوائم العملاء معزولة لكل منشأة، مع إمكانية دمج الفروع ضمن نفس النشاط فقط.'
-              )
-        }
         icon={<Users size={16} />}
       >
         <div
@@ -455,14 +443,7 @@ export const WorkspaceCustomersTab: React.FC<{
             >
               <Lock size={14} className="shrink-0" />
               <span>
-                {conceptMode
-                  ? otxt(language, 'Privacy sealed', 'Secret pro actif', 'السر المهني مفعل')
-                  : otxt(
-                      language,
-                      'Strict professional secrecy enabled: sensitive contact details are masked in cross-branch Workspace view.',
-                      'Secret professionnel activé : coordonnées sensibles masquées dans la vue consolidée.',
-                      'السر المهني مفعل: تم إخفاء بيانات الاتصال الحساسة في العرض الموحد.'
-                    )}
+                {otxt(language, 'Privacy sealed', 'Secret pro actif', 'السر المهني مفعل')}
               </span>
             </div>
           )}
@@ -916,7 +897,6 @@ export const WorkspaceSalesTab: React.FC<{
   openItemId?: string | null;
   onInspectItem: (req: WorkspaceInspectRequest) => void;
   onDrilldown: (businessId: string, branchId: string, screen: string, contextTitle?: string) => void;
-  conceptMode?: boolean;
 }> = ({
   language,
   businesses,
@@ -1349,7 +1329,6 @@ export const WorkspaceFinanceTab: React.FC<{
   openItemId?: string | null;
   onInspectItem: (req: WorkspaceInspectRequest) => void;
   onDrilldown: (businessId: string, branchId: string | undefined, screen: string, contextTitle?: string) => void;
-  conceptMode?: boolean;
 }> = ({
   language,
   businesses,
@@ -1731,7 +1710,6 @@ export const WorkspaceStockTab: React.FC<{
   onTransitionTransfer: (transferId: string, action: 'dispatch' | 'receive') => void;
   openItemId?: string | null;
   onInspectItem: (req: WorkspaceInspectRequest) => void;
-  conceptMode?: boolean;
 }> = ({
   language,
   scopedBusinesses,
@@ -2073,7 +2051,6 @@ export const WorkspaceStaffTab: React.FC<{
   openItemId?: string | null;
   onInspectItem: (req: WorkspaceInspectRequest) => void;
   onDrilldown: (businessId: string, branchId: string, screen: string, contextTitle?: string) => void;
-  conceptMode?: boolean;
 }> = ({ language, businesses, branches, allowedBranchIds, staff, payrollRuns, openItemId, onInspectItem, onDrilldown }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');

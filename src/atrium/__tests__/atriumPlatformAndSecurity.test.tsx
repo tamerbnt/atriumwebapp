@@ -6,7 +6,7 @@ import { MembershipFinanceView } from '../../components/screens/membership/Membe
 import { LegalVaultView } from '../../components/screens/legal/LegalVaultView';
 import { SettingsScreen } from '../../components/screens/SettingsScreen';
 import { TopBar } from '../../components/layout/TopBar';
-import { setLanguageAction, switchBusinessAction, useAtriumStore, atriumActions, getGlobalState, loginWithPinAction, useAtriumActions, showToast, dismissToast, setScreenAction, setWorkspaceConceptPreviewAction, toggleWorkspaceConceptPreviewAction, requestFacilitySwitchAction, cancelFacilitySwitchAction, confirmFacilitySwitchAction } from '../../services/store';
+import { setLanguageAction, switchBusinessAction, useAtriumStore, atriumActions, getGlobalState, loginWithPinAction, useAtriumActions, showToast, dismissToast, setScreenAction, requestFacilitySwitchAction, cancelFacilitySwitchAction, confirmFacilitySwitchAction } from '../../services/store';
 import { getLocalStorageItem } from '../../config/localStorageRegistry';
 import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
 import { clearOfflineQueue, clearQuarantinedMutations } from '../../lib/supabase/offlineQueue';
@@ -560,18 +560,18 @@ describe('Unified Workspace & In-App Tenant Lifecycle', () => {
     setLanguageAction('en');
     const wsEn = renderToStaticMarkup(<WorkspaceScreen />);
     expect(wsEn).toContain('Workspace');
-    expect(wsEn).toContain('Unified BI KPI Registry');
+    expect(wsEn).toContain('Performance Overview');
 
     setLanguageAction('fr');
     const wsFr = renderToStaticMarkup(<WorkspaceScreen />);
     expect(wsFr).toContain('Espace Groupe');
-    expect(wsFr).toContain('Registre KPI BI');
+    expect(wsFr).toContain('Synthèse Performance');
 
     setLanguageAction('ar');
     const wsAr = renderToStaticMarkup(<WorkspaceScreen />);
     expect(wsAr).toContain('dir="rtl"');
     expect(wsAr).toContain('مساحة العمل');
-    expect(wsAr).toContain('سجل مؤشرات الأداء');
+    expect(wsAr).toContain('ملخص');
 
     actions.openTenantLifecycleModal({ mode: 'create_business' });
     setLanguageAction('en');
@@ -580,122 +580,122 @@ describe('Unified Workspace & In-App Tenant Lifecycle', () => {
     actions.closeTenantLifecycleModal();
   });
 
-  it('persists TopBar Concept Dev Preview toggle and switches Workspace between Current and Simplicity & Continuity Concept layout across EN/FR/AR without forced redirect', () => {
-    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
-    const mem = new Map<string, string>();
-    (globalThis as { localStorage?: Storage }).localStorage = {
-      getItem: (k: string) => mem.get(k) ?? null,
-      setItem: (k: string, v: string) => {
-        mem.set(k, String(v));
-      },
-      removeItem: (k: string) => {
-        mem.delete(k);
-      },
-      clear: () => {
-        mem.clear();
-      },
-      key: (i: number) => Array.from(mem.keys())[i] ?? null,
-      get length() {
-        return mem.size;
-      },
-    } as Storage;
+  it('renders unified Workspace UI without TopBar Aperçu toggle across EN, FR, and AR', () => {
+    setScreenAction('home');
 
-    try {
-      setScreenAction('home');
-      setWorkspaceConceptPreviewAction(false);
-      expect(getGlobalState().isWorkspaceConceptPreview).toBe(false);
-
-      const topBarOff = renderToStaticMarkup(<TopBar onOpenVoucherModal={() => {}} />);
-      expect(topBarOff).toContain('data-workspace-concept-toggle="true"');
-      expect(topBarOff).toContain('aria-pressed="false"');
-
-      const next = toggleWorkspaceConceptPreviewAction();
-      expect(next).toBe(true);
-      expect(getGlobalState().isWorkspaceConceptPreview).toBe(true);
-      expect(getLocalStorageItem('atrium_workspace_concept_preview_v1')).toBe('true');
-      // Toggling the TopBar control does not force-navigate away from current screen
-      expect(getGlobalState().activeScreen).toBe('home');
-
-      for (const [lang, dict] of [
-        ['en', en],
-        ['fr', fr],
-        ['ar', ar],
-      ] as const) {
-        setLanguageAction(lang);
-        const topBarOn = renderToStaticMarkup(<TopBar onOpenVoucherModal={() => {}} />);
-        expect(topBarOn).toContain('aria-pressed="true"');
-        expect(topBarOn).toContain(dict.topbar_workspace_concept_label);
-      }
-
-      // Current mode preserves existing nested Scope wrapper, separate New Business / New Branch buttons, & explanatory pod subtitles
-      setWorkspaceConceptPreviewAction(false);
-      setLanguageAction('en');
-      const currentHtml = renderToStaticMarkup(<WorkspaceScreen />);
-      expect(currentHtml).toContain('data-workspace-layout="current"');
-      expect(currentHtml).toContain('Scope, Period &amp; Sections');
-      expect(currentHtml).toContain('New Business');
-      expect(currentHtml).toContain('New Branch');
-      expect(currentHtml).not.toContain('data-workspace-quick-create="true"');
-      expect(currentHtml).not.toContain('data-workspace-kpi-rail="true"');
-      expect(currentHtml).toContain('Treasury &amp; Receivables Snapshot');
-      expect(currentHtml).toContain('Consolidated collections, open customer receivables, and period operating costs.');
-
-      // Concept mode (Simplicity & Continuity) uses combined Quick Actions dropdown, swippable Dashboard KPI cards rail, and Member-style Kinetic scorecards
-      setWorkspaceConceptPreviewAction(true);
-      const conceptEn = renderToStaticMarkup(<WorkspaceScreen />);
-      expect(conceptEn).toContain('data-workspace-layout="concept"');
-      expect(conceptEn).not.toContain('Scope, Period &amp; Sections');
-      expect(conceptEn).not.toContain('Consolidated collections, open customer receivables, and period operating costs.');
-      expect(conceptEn).toContain('data-workspace-quick-create="true"');
-      expect(conceptEn).toContain('Quick Actions');
-      expect(conceptEn).not.toContain('>New Business<');
-      expect(conceptEn).toContain('data-workspace-kpi-rail="true"');
-      expect(conceptEn).toContain('ax-card');
-      expect(conceptEn).toContain('Group Revenue');
-      expect(conceptEn).toContain('Cash Collections');
-      expect(conceptEn).toContain('Operating Margin');
-      expect(conceptEn).toContain('Open Receivables');
-      expect(conceptEn).toContain('Operating Expenses');
-      expect(conceptEn).toContain('Owner Attention');
-      expect(conceptEn).toContain('View Treasury');
-      expect(conceptEn).toContain('data-workspace-scorecards-kinetic="true"');
-      expect(conceptEn).toContain('Business Portfolio Scorecards');
-      expect(conceptEn).toContain('Accrual');
-      expect(conceptEn).toContain('DZD');
-      expect(conceptEn).toContain('Overview');
-      expect(conceptEn).toContain('Sales');
-      expect(conceptEn).toContain('Finance');
-      expect(conceptEn).toContain('Tasks');
-      expect(conceptEn).toContain('Reports');
-
-      setLanguageAction('fr');
-      const conceptFr = renderToStaticMarkup(<WorkspaceScreen />);
-      expect(conceptFr).toContain('Actions rapides');
-      expect(conceptFr).toContain('data-workspace-kpi-rail="true"');
-      expect(conceptFr).toContain('Tableaux de bord par activité');
-      expect(conceptFr).toContain('Vue d&#x27;ensemble &amp; Balance âgée');
-      expect(conceptFr).toContain('Ventes');
-      expect(conceptFr).toContain('Finance');
-      expect(conceptFr).toContain('Tâches');
-      expect(conceptFr).toContain('Rapports');
-      expect(conceptFr).toContain('Voir Trésorerie');
-
-      setLanguageAction('ar');
-      const conceptAr = renderToStaticMarkup(<WorkspaceScreen />);
-      expect(conceptAr).toContain('dir="rtl"');
-      expect(conceptAr).toContain('إجراءات سريعة');
-      expect(conceptAr).toContain('data-workspace-kpi-rail="true"');
-      expect(conceptAr).toContain(ar.phase2_bi_tab_overview);
-      expect(conceptAr).toContain('المبيعات');
-      expect(conceptAr).toContain('المالية');
-      expect(conceptAr).toContain('المهام');
-      expect(conceptAr).toContain('التقارير');
-      expect(conceptAr).toContain('عرض الخزينة');
-
-      setWorkspaceConceptPreviewAction(false);
-    } finally {
-      (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    for (const lang of ['en', 'fr', 'ar'] as const) {
+      setLanguageAction(lang);
+      const topBarHtml = renderToStaticMarkup(<TopBar onOpenVoucherModal={() => {}} />);
+      expect(topBarHtml).not.toContain('data-workspace-concept-toggle="true"');
     }
+
+    setLanguageAction('en');
+    const unifiedEn = renderToStaticMarkup(<WorkspaceScreen />);
+    expect(unifiedEn).toContain('data-workspace-layout="unified"');
+    expect(unifiedEn).not.toContain('Scope, Period &amp; Sections');
+    expect(unifiedEn).not.toContain('Consolidated collections, open customer receivables, and period operating costs.');
+    expect(unifiedEn).toContain('data-workspace-quick-create="true"');
+    expect(unifiedEn).toContain('Quick Actions');
+    expect(unifiedEn).not.toContain('>New Business<');
+    expect(unifiedEn).toContain('data-workspace-tabs-rail="true"');
+    expect(unifiedEn).toContain('data-workspace-kpi-rail="true"');
+    expect(unifiedEn).toContain('data-kpi-rail-scroller="true"');
+    expect(unifiedEn).toContain('data-swipe-rail="true"');
+    expect(unifiedEn).toContain('ax-card');
+    expect(unifiedEn).toContain('Group Revenue');
+    expect(unifiedEn).toContain('Cash Collections');
+    expect(unifiedEn).toContain('Operating Margin');
+    expect(unifiedEn).toContain('Open Receivables');
+    expect(unifiedEn).toContain('Operating Expenses');
+    expect(unifiedEn).toContain('Owner Attention');
+    expect(unifiedEn).toContain('View Treasury');
+    expect(unifiedEn).toContain('data-workspace-scorecards-kinetic="true"');
+    expect(unifiedEn).toContain('Business Portfolio Scorecards');
+    expect(unifiedEn).toContain('Accrual');
+    expect(unifiedEn).toContain('DZD');
+    expect(unifiedEn).toContain('Overview');
+    expect(unifiedEn).toContain('Sales');
+    expect(unifiedEn).toContain('Finance');
+    expect(unifiedEn).toContain('Tasks');
+    expect(unifiedEn).toContain('Reports');
+
+    setLanguageAction('fr');
+    const unifiedFr = renderToStaticMarkup(<WorkspaceScreen />);
+    expect(unifiedFr).toContain('Actions rapides');
+    expect(unifiedFr).toContain('data-workspace-tabs-rail="true"');
+    expect(unifiedFr).toContain('data-workspace-kpi-rail="true"');
+    expect(unifiedFr).toContain('Tableaux de bord par activité');
+    expect(unifiedFr).toContain('Vue d&#x27;ensemble &amp; Balance âgée');
+    expect(unifiedFr).toContain('Ventes');
+    expect(unifiedFr).toContain('Finance');
+    expect(unifiedFr).toContain('Tâches');
+    expect(unifiedFr).toContain('Rapports');
+    expect(unifiedFr).toContain('Voir Trésorerie');
+
+    setLanguageAction('ar');
+    const unifiedAr = renderToStaticMarkup(<WorkspaceScreen />);
+    expect(unifiedAr).toContain('dir="rtl"');
+    expect(unifiedAr).toContain('إجراءات سريعة');
+    expect(unifiedAr).toContain('data-workspace-tabs-rail="true"');
+    expect(unifiedAr).toContain('data-workspace-kpi-rail="true"');
+    expect(unifiedAr).toContain(ar.phase2_bi_tab_overview);
+    expect(unifiedAr).toContain('المبيعات');
+    expect(unifiedAr).toContain('المالية');
+    expect(unifiedAr).toContain('المهام');
+    expect(unifiedAr).toContain('التقارير');
+    expect(unifiedAr).toContain('عرض الخزينة');
+  });
+
+  it('wires the automatic global horizontal edge navigation system with CSS tokens and zero orphan Aperçu files', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    expect(
+      fs.existsSync(path.resolve(process.cwd(), 'src/components/common/workspace/WorkspaceEdgeNav.tsx'))
+    ).toBe(false);
+
+    const edgeNavSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/utils/horizontalEdgeNav.ts'),
+      'utf8'
+    );
+    const jumpPillSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/ui/ScrollJumpPill.tsx'),
+      'utf8'
+    );
+    const mainSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/main.tsx'), 'utf8');
+    const tokensCss = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/atrium/styles/tokens.css'),
+      'utf8'
+    );
+    const indexCss = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+
+    expect(mainSrc).toContain('initHorizontalEdgeNav');
+    expect(edgeNavSrc).toContain("slot.className = 'atr-edge-slot'");
+    expect(edgeNavSrc).toContain("btn.setAttribute('data-no-liquid', 'true')");
+    expect(edgeNavSrc).toContain('slot.style.transform = `translate3d(');
+    expect(edgeNavSrc).toContain('pair.leftSlot.offsetWidth');
+    expect(edgeNavSrc).toContain("iconWrap.className = 'atr-edge-fab-ico'");
+    expect(edgeNavSrc).toContain("labelEl.className = 'atr-edge-fab-lab'");
+    expect(edgeNavSrc).not.toContain('btn.style.transform');
+    expect(edgeNavSrc).toContain('.atr-bead-scroll');
+    expect(edgeNavSrc).toContain('.atr-bead-lab');
+    expect(edgeNavSrc).toContain('--edge-fab-inset-ratio');
+    expect(edgeNavSrc).toContain('--edge-fab-overflow-eps');
+    expect(tokensCss).toContain('--edge-fab-size');
+    expect(tokensCss).toContain('--edge-fab-compact-size');
+    expect(tokensCss).toContain('--edge-fab-inset-ratio');
+    expect(tokensCss).toContain('--edge-fab-expand-max');
+    expect(indexCss).toContain('#atr-edge-nav-host');
+    expect(indexCss).toContain('.atr-edge-slot');
+    expect(indexCss).toContain('button.atr-edge-fab');
+    expect(indexCss).toContain('button.atr-jump-fab');
+    expect(indexCss).toContain('.atr-edge-fab-lab');
+    expect(indexCss).toContain('.atr-jump-fab-lab');
+    expect(indexCss).not.toContain('atr-edge-vignette');
+    expect(jumpPillSrc).toContain('data-no-liquid="true"');
+    expect(jumpPillSrc).toContain('className="atr-jump-fab"');
+    expect(jumpPillSrc).toContain('className="atr-jump-fab-ico"');
+    expect(jumpPillSrc).toContain('className="atr-jump-fab-lab"');
   });
 
   it('requires confirmation via GlobalFacilitySwitchModalHost for global and workspace switches and skips modal when clicking active facility', () => {

@@ -1003,7 +1003,6 @@ export interface AppState {
   isTopBarAutoHide: boolean;
   isFocusMode: boolean;
   isListPodExpanded: boolean;
-  isWorkspaceConceptPreview: boolean;
   // Supabase Integration & Sync
   supabaseStatus: SupabaseStatus;
   isSyncing: boolean;
@@ -1413,7 +1412,6 @@ const DEFAULT_STATE: AppState = {
   isFocusMode: false,
   isListPodExpanded:
     typeof localStorage !== 'undefined' && localStorage.getItem('atrium_list_pod_expanded') === 'true',
-  isWorkspaceConceptPreview: getLocalStorageItem('atrium_workspace_concept_preview_v1') === 'true',
   supabaseStatus: isSupabaseConfigured() ? 'connecting' : 'unconfigured',
   isSyncing: false,
   lastSyncedAt: null,
@@ -2096,9 +2094,6 @@ let globalState: AppState = backfillTraceability((() => {
             : [],
           tenantLifecycleModal: { isOpen: false, mode: 'create_business' },
           pendingFacilitySwitch: null,
-          isWorkspaceConceptPreview:
-            getLocalStorageItem('atrium_workspace_concept_preview_v1') === 'true' ||
-            Boolean(parsed.isWorkspaceConceptPreview),
           currentUser:
             parsed.currentUser === undefined
               ? DEFAULT_USER
@@ -4355,21 +4350,6 @@ export function closeTenantLifecycleModalAction() {
     },
   };
   notify();
-}
-
-export function setWorkspaceConceptPreviewAction(enabled: boolean) {
-  setLocalStorageItem('atrium_workspace_concept_preview_v1', enabled ? 'true' : 'false');
-  globalState = {
-    ...globalState,
-    isWorkspaceConceptPreview: enabled,
-  };
-  notify();
-}
-
-export function toggleWorkspaceConceptPreviewAction() {
-  const next = !globalState.isWorkspaceConceptPreview;
-  setWorkspaceConceptPreviewAction(next);
-  return next;
 }
 
 export function requestFacilitySwitchAction(request: PendingFacilitySwitchRequest): boolean {
@@ -40505,8 +40485,6 @@ function createAtriumActions() {
     setFocusMode,
     toggleListPodExpanded,
     setListPodExpanded,
-    toggleWorkspaceConceptPreview: toggleWorkspaceConceptPreviewAction,
-    setWorkspaceConceptPreview: setWorkspaceConceptPreviewAction,
     requestFacilitySwitch: requestFacilitySwitchAction,
     confirmFacilitySwitch: confirmFacilitySwitchAction,
     cancelFacilitySwitch: cancelFacilitySwitchAction,
@@ -40991,7 +40969,6 @@ export function useAtriumStore() {
     isTopBarAutoHide: state.isTopBarAutoHide ?? false,
     isFocusMode: state.isFocusMode ?? false,
     isListPodExpanded: state.isListPodExpanded || false,
-    isWorkspaceConceptPreview: Boolean(state.isWorkspaceConceptPreview),
     pendingFacilitySwitch: state.pendingFacilitySwitch || null,
     // Lists
     members: currentMembers,

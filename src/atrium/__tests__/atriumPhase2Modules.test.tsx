@@ -332,17 +332,20 @@ describe('Phase 2 Step 9 (6.10) — Unified BI KPI Registry, Cross-Vertical Repo
   it('renders BiAnalyticsWorkspace across EN, FR, and AR locales cleanly', () => {
     setLanguageAction('en');
     const htmlEn = renderToStaticMarkup(<BiAnalyticsWorkspace />);
-    expect(htmlEn).toContain('Unified BI KPI Registry');
+    expect(htmlEn).toContain('Workspace');
+    expect(htmlEn).toContain('Performance Overview');
     expect(htmlEn).not.toContain('phase2_bi_');
 
     setLanguageAction('fr');
     const htmlFr = renderToStaticMarkup(<BiAnalyticsWorkspace />);
-    expect(htmlFr).toContain('Registre KPI BI');
+    expect(htmlFr).toContain('Espace Groupe');
+    expect(htmlFr).toContain('Synthèse Performance');
     expect(htmlFr).not.toContain('phase2_bi_');
 
     setLanguageAction('ar');
     const htmlAr = renderToStaticMarkup(<BiAnalyticsWorkspace />);
-    expect(htmlAr).toContain('سجل مؤشرات الأداء');
+    expect(htmlAr).toContain('مساحة العمل');
+    expect(htmlAr).toContain('ملخص');
     expect(htmlAr).not.toContain('phase2_bi_');
   });
 });

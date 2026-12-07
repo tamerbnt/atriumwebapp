@@ -127,7 +127,6 @@ export const WorkspaceTasksTab: React.FC<{
   openItemId?: string | null;
   onInspectItem: (req: WorkspaceInspectRequest) => void;
   onDrilldown: (businessId: string, branchId: string, screen: ActiveScreen, contextTitle?: string) => void;
-  conceptMode?: boolean;
 }> = ({
   language,
   accountId,
@@ -640,7 +639,6 @@ export const WorkspaceMarketingTab: React.FC<{
   openItemId?: string | null;
   onInspectItem: (req: WorkspaceInspectRequest) => void;
   onDrilldown: (businessId: string, branchId: string, screen: ActiveScreen, contextTitle?: string) => void;
-  conceptMode?: boolean;
 }> = ({ language, scopedBusinesses, branches, allowedBranchIds, leads, openItemId, onInspectItem, onDrilldown }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'with_leads' | 'converted'>('all');
@@ -951,7 +949,6 @@ export const WorkspaceGoalsTab: React.FC<{
     lastCheckinNote?: string;
   }) => WorkspaceGoal;
   onDeleteGoal: (goalId: string) => boolean;
-  conceptMode?: boolean;
 }> = ({ language, scopedBusinesses, branches, workspaceGoals, openItemId, onInspectItem, onUpsertGoal, onDeleteGoal }) => {
   const [title, setTitle] = useState('');
   const [businessId, setBusinessId] = useState(scopedBusinesses[0]?.id || '');
@@ -1357,7 +1354,6 @@ export const WorkspaceAlertsTab: React.FC<{
     status: WorkspaceAlert['status'],
     resolutionNote?: string
   ) => WorkspaceAlert | null;
-  conceptMode?: boolean;
 }> = ({
   language,
   scopedBusinesses,
@@ -1892,7 +1888,6 @@ export const WorkspaceReportsTab: React.FC<{
     scheduleRecipientsRaw?: string;
   }) => { ok: boolean; errorCode?: string };
   onDeleteScheduledReport: (id: string) => boolean;
-  conceptMode?: boolean;
 }> = ({
   language,
   currentBusiness,
@@ -2471,7 +2466,6 @@ export const WorkspaceControlTab: React.FC<{
     followUpAction?: string;
   }) => WorkspaceBranchVisit;
   onOpenLifecycleModal: (opts: Partial<TenantLifecycleModalState> & { isOpen: boolean }) => void;
-  conceptMode?: boolean;
 }> = ({
   language,
   businesses,

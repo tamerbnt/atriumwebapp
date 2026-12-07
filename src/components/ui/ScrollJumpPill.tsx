@@ -198,24 +198,23 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
     >
       <button
         type="button"
+        data-no-liquid="true"
         onClick={handleScrollJump}
         aria-label={label}
         title={label}
-        className="group relative flex items-center justify-center h-[var(--btn-h,40px)] min-w-[var(--btn-h,40px)] px-[var(--s2,8px)] group-hover:ps-[var(--s3,12px)] group-hover:pe-[var(--s4,16px)] group-focus-visible:ps-[var(--s3,12px)] group-focus-visible:pe-[var(--s4,16px)] rounded-full bg-[var(--atr-pop)] text-[var(--ink)] border-0 shadow-[0_10px_28px_-6px_rgba(23,19,15,0.14),0_2px_8px_rgba(23,19,15,0.06)] dark:shadow-[0_14px_32px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)] hover:shadow-[0_12px_30px_-4px_rgba(23,19,15,0.2)] hover:scale-[1.04] active:scale-95 transition-[transform,box-shadow,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] overflow-hidden"
+        className="atr-jump-fab"
       >
-        {/* Animated Direction Arrow Icon */}
         <span
-          className="w-[var(--s6,24px)] h-[var(--s6,24px)] rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center transition-[transform,background-color,color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:bg-[var(--pri)] group-hover:text-[var(--on-pri)] shrink-0"
+          className="atr-jump-fab-ico"
           style={{
             transform: direction === 'up' ? 'rotate(180deg)' : 'rotate(0deg)',
           }}
         >
-          <ArrowDown size={16} strokeWidth={1.5} className="transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]" />
+          <ArrowDown size={16} strokeWidth={2.25} />
         </span>
 
-        {/* Microcopy Label - icon only at rest, fluidly reveals on hover / focus */}
         {!compact && (
-          <span className="max-w-0 opacity-0 overflow-hidden whitespace-nowrap t-small text-[var(--ink)] group-hover:max-w-48 group-hover:opacity-100 group-hover:ms-[var(--s2,8px)] group-focus-visible:max-w-48 group-focus-visible:opacity-100 group-focus-visible:ms-[var(--s2,8px)] group-hover:text-[var(--brand-text)] transition-[max-width,opacity,margin,color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] select-none pointer-events-none">
+          <span className="atr-jump-fab-lab">
             {label}
           </span>
         )}

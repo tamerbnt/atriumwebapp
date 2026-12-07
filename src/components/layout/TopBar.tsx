@@ -94,7 +94,6 @@ import {
   setDensityAction as setDensity,
   setSystemDefaultLanguageAction as setSystemDefaultLanguage,
   setNetworkModeAction as setNetworkMode,
-  toggleWorkspaceConceptPreviewAction as toggleWorkspaceConceptPreview,
   atriumActions,
   useTimerState,
 } from '../../services/store';
@@ -261,7 +260,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
     isTopBarAutoHide,
     isFocusMode,
     density,
-    isWorkspaceConceptPreview,
     rbacPermissions,
     accountId,
     actingStaffSession,
@@ -296,7 +294,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
       isFocusMode: s.isFocusMode ?? false,
       density: s.density || 'default',
-      isWorkspaceConceptPreview: Boolean(s.isWorkspaceConceptPreview),
       rbacPermissions: s.rbacPermissions,
       accountId: s.account?.id || null,
       actingStaffSession: s.actingStaffSession || null,
@@ -1285,34 +1282,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
         )}
 
         <div data-guide-target="topbar-tools" className="flex items-center gap-[var(--top-gap,8px)] shrink-0">
-        {/* Workspace Concept UI Dev Preview Toggle */}
-        <LiveButton
-          type="button"
-          shape="squircle"
-          data-sq="bar-ctl"
-          data-workspace-concept-toggle="true"
-          data-sound="select"
-          tone={isWorkspaceConceptPreview ? 'accent' : 'ghost'}
-          aria-pressed={isWorkspaceConceptPreview}
-          onClick={() => toggleWorkspaceConceptPreview()}
-          className="!h-[var(--top-ctl-h,40px)] !max-h-[var(--top-ctl-h,40px)] !min-w-[var(--top-ctl-h,40px)] !px-[var(--s2,8px)] xl:!px-[var(--s2-5,10px)] !rounded-[8px] gap-[var(--s1-5,6px)] shrink-0"
-          title={
-            isWorkspaceConceptPreview
-              ? t('topbar_workspace_concept_title_on', language)
-              : t('topbar_workspace_concept_title_off', language)
-          }
-          aria-label={
-            isWorkspaceConceptPreview
-              ? t('topbar_workspace_concept_title_on', language)
-              : t('topbar_workspace_concept_title_off', language)
-          }
-        >
-          <Sparkles size={16} strokeWidth={1.6} className="shrink-0" />
-          <span className="hidden xl:inline t-small font-semibold whitespace-nowrap">
-            {t('topbar_workspace_concept_label', language)}
-          </span>
-        </LiveButton>
-
         {/* Focus Mode / Collapse Header Button */}
         <LiveIconButton
           icon={<ChevronUp size={20} strokeWidth={1.5} />}

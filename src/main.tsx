@@ -7,6 +7,7 @@ import '@fontsource/space-grotesk/600.css';
 import './index.css';
 import { initUnifiedMotionFromStorage } from './utils/motionCoordinator';
 import { initFluidScrollbar } from './utils/fluidScrollbar';
+import { initHorizontalEdgeNav } from './utils/horizontalEdgeNav';
 import { initSquircleEngine } from './utils/squircle';
 import { ensureModalTriggerTracking } from './components/ui/kinetic/kineticModalTrigger';
 import { loadLocale } from './utils/i18n';
@@ -14,6 +15,7 @@ import { getResolvedInitialLanguage } from './services/store';
 
 initUnifiedMotionFromStorage();
 initFluidScrollbar();
+initHorizontalEdgeNav();
 initSquircleEngine();
 ensureModalTriggerTracking();
 

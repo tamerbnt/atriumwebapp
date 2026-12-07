@@ -1,13 +1,10 @@
-import React, { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   Archive,
   ArrowUpRight,
   BarChart2,
-  Building2,
-  ChevronLeft,
-  ChevronRight,
   ClipboardCheck,
   Edit3,
   GitBranch,
@@ -42,8 +39,6 @@ import { centimesToDzd } from '../../../utils/money';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { getSurfaceProps, toChartLocale } from '../dashboard';
 import { DashboardPod } from '../dashboard/DashboardPod';
-import { DashboardMetricCard } from '../dashboard/DashboardMetricCard';
-import { DarkEspressoCard } from '../dashboard/DarkEspressoCard';
 import {
   ScreenKpiBanner,
   ScreenPod,
@@ -51,8 +46,6 @@ import {
   KineticCollectionStage,
   KineticFilterModal,
   KineticFloatingBulkBar,
-  computeInitialsColor,
-  extractInitials,
   downloadCsvSafe,
   type ActiveFilterChip,
   type KineticColumnHeader,
@@ -67,6 +60,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { COLLECTION_MORPH_MODES, useTabTransition } from '../../../hooks/useTabTransition';
 import { showToast } from '../../../services/store';
+import { Motion } from '../../../utils/atriumSprings';
 import type {
   WorkspaceInspectRequest,
   WorkspaceInspectorItem,
@@ -116,7 +110,6 @@ export interface WorkspaceOverviewTabProps {
   onDrilldown: (businessId: string, branchId: string | undefined, screen: string, contextTitle?: string) => void;
   onAddBranch: (businessId: string) => void;
   onOpenTab: (tab: 'branches' | 'finance' | 'alerts' | 'tasks' | 'goals') => void;
-  conceptMode?: boolean;
 }
 
 export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.memo(({
@@ -136,11 +129,8 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
   onDrilldown,
   onAddBranch,
   onOpenTab,
-  conceptMode = false,
 }) => {
-  const [scorecardView, setScorecardView] = useState<'grid' | 'list'>(() =>
-    conceptMode ? 'list' : 'grid'
-  );
+  const [scorecardView, setScorecardView] = useState<'grid' | 'list'>('list');
   const [scorecardSearch, setScorecardSearch] = useState('');
   const deferredScorecardSearch = useDeferredValue(scorecardSearch);
   const [scorecardHealthFilter, setScorecardHealthFilter] = useState<'all' | 'healthy' | 'attention'>('all');
@@ -233,15 +223,87 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
   const standardSurface = getSurfaceProps(theme, false);
   const featuredSurface = getSurfaceProps(theme, true);
 
-  const scrollKpiRail = useCallback(
-    (direction: -1 | 1) => {
-      const el = kpiRailRef.current;
-      if (!el || typeof el.scrollBy !== 'function') return;
-      const step = Math.max(280, Math.round(el.clientWidth * 0.75));
-      const signedDelta = isRtl ? -direction * step : direction * step;
-      el.scrollBy({ left: signedDelta, behavior: 'smooth' });
+  const [kpiRailOverflow, setKpiRailOverflow] = useState(false);
+  const [kpiActiveIndex, setKpiActiveIndex] = useState(0);
+
+  const syncKpiRailPagination = useCallback(() => {
+    const el = kpiRailRef.current;
+    if (!el) return;
+    const hasOverflow = el.scrollWidth - el.clientWidth > 3;
+    const isRtlRail = typeof getComputedStyle === 'function' && getComputedStyle(el).direction === 'rtl';
+    const items = Array.from(el.querySelectorAll<HTMLElement>('[data-kpi-rail-card="true"]'));
+    let activeIdx = 0;
+    if (items.length > 0) {
+      const containerRect = el.getBoundingClientRect();
+      let bestDist = Infinity;
+      items.forEach((item, idx) => {
+        const r = item.getBoundingClientRect();
+        const dist = isRtlRail
+          ? Math.abs(containerRect.right - r.right)
+          : Math.abs(r.left - containerRect.left);
+        if (dist < bestDist) {
+          bestDist = dist;
+          activeIdx = idx;
+        }
+      });
+    }
+    setKpiRailOverflow((prev) => (prev === hasOverflow ? prev : hasOverflow));
+    setKpiActiveIndex((prev) => (prev === activeIdx ? prev : activeIdx));
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = kpiRailRef.current;
+    if (!el) return;
+    syncKpiRailPagination();
+    el.addEventListener('scroll', syncKpiRailPagination, { passive: true });
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncKpiRailPagination);
+      ro.observe(el);
+    }
+    return () => {
+      el.removeEventListener('scroll', syncKpiRailPagination);
+      ro?.disconnect();
+    };
+  }, [syncKpiRailPagination, language]);
+
+  const scrollKpiRail = useCallback((visualDirection: -1 | 1) => {
+    const el = kpiRailRef.current;
+    if (!el || typeof el.scrollBy !== 'function') return;
+    const firstCard = el.querySelector<HTMLElement>('[data-kpi-rail-card="true"]');
+    const gapPx = parseFloat(getComputedStyle(el).columnGap || getComputedStyle(el).gap) || 0;
+    const cardStep = firstCard ? firstCard.offsetWidth + gapPx : Math.round(el.clientWidth * 0.72);
+    const step = Math.max(cardStep, Math.round(el.clientWidth * 0.68));
+    el.scrollBy({
+      left: visualDirection * step,
+      behavior: Motion.isReduced || Motion.isInstant ? 'auto' : 'smooth',
+    });
+  }, []);
+
+  const scrollKpiCardIntoView = useCallback((idx: number) => {
+    const el = kpiRailRef.current;
+    if (!el) return;
+    const items = Array.from(el.querySelectorAll<HTMLElement>('[data-kpi-rail-card="true"]'));
+    const target = items[idx];
+    if (!target) return;
+    target.scrollIntoView({
+      behavior: Motion.isReduced || Motion.isInstant ? 'auto' : 'smooth',
+      block: 'nearest',
+      inline: 'start',
+    });
+  }, []);
+
+  const handleKpiRailKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        scrollKpiRail(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        scrollKpiRail(1);
+      }
     },
-    [isRtl]
+    [scrollKpiRail]
   );
 
   // Concept mode: Member-screen collection pipeline for Business Portfolio Scorecards
@@ -586,64 +648,57 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
 
   return (
     <div className="space-y-6">
-      {conceptMode ? (
-        <section
-          data-atrium-theme={theme === 'dark' ? 'dark' : 'light'}
-          data-workspace-kpi-rail="true"
-          aria-label={wtxt(
-            language,
-            'Executive & Treasury KPIs',
-            'Indicateurs clés & Trésorerie',
-            'مؤشرات الأداء والخزينة'
-          )}
-          className="ax-scope space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="t-pod dark:font-medium text-[var(--ink)] truncate">
-                {mode === 'M' || mode === 'G'
-                  ? wtxt(language, 'Group Performance Overview', 'Synthèse Performance Groupe', 'ملخص أداء المجموعة')
-                  : wtxt(language, 'Executive Performance Overview', 'Synthèse Performance', 'ملخص الأداء التنفيذي')}
-              </h2>
-              <span className="h-[var(--badge-h,22px)] px-2 rounded-full t-small inline-flex items-center bg-[var(--atr-hl)] text-[var(--brand-text)] tabular-nums shrink-0">
-                6 KPIs
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <AtriumButton
-                variant="ghost"
-                size="xs"
-                icon={<Wallet size={13} />}
-                onClick={() => onOpenTab('finance')}
-              >
-                {wtxt(language, 'View Treasury', 'Voir Trésorerie', 'عرض الخزينة')}
-              </AtriumButton>
-              <AtriumButton
-                variant="outline"
-                size="xs"
-                icon={isRtl ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-                onClick={() => scrollKpiRail(-1)}
-                aria-label={wtxt(language, 'Previous KPIs', 'KPIs précédents', 'المؤشرات السابقة')}
-              />
-              <AtriumButton
-                variant="outline"
-                size="xs"
-                icon={isRtl ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
-                onClick={() => scrollKpiRail(1)}
-                aria-label={wtxt(language, 'Next KPIs', 'KPIs suivants', 'المؤشرات التالية')}
-              />
-            </div>
+      <section
+        data-atrium-theme={theme === 'dark' ? 'dark' : 'light'}
+        data-workspace-kpi-rail="true"
+        aria-label={wtxt(
+          language,
+          'Executive & Treasury KPIs',
+          'Indicateurs clés & Trésorerie',
+          'مؤشرات الأداء والخزينة'
+        )}
+        className="ax-scope space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="t-pod dark:font-medium text-[var(--ink)] truncate">
+              {mode === 'M' || mode === 'G'
+                ? wtxt(language, 'Group Performance Overview', 'Synthèse Performance Groupe', 'ملخص أداء المجموعة')
+                : wtxt(language, 'Executive Performance Overview', 'Synthèse Performance', 'ملخص الأداء التنفيذي')}
+            </h2>
+            <span className="h-[var(--badge-h,22px)] px-2 rounded-full t-small inline-flex items-center bg-[var(--atr-hl)] text-[var(--brand-text)] tabular-nums shrink-0">
+              6 KPIs
+            </span>
           </div>
 
+          <div className="flex items-center gap-1.5 shrink-0">
+            <AtriumButton
+              variant="ghost"
+              size="xs"
+              icon={<Wallet size={13} />}
+              onClick={() => onOpenTab('finance')}
+            >
+              {wtxt(language, 'View Treasury', 'Voir Trésorerie', 'عرض الخزينة')}
+            </AtriumButton>
+          </div>
+        </div>
+
+        <div className="relative">
           <div
             ref={kpiRailRef}
             data-no-scrollbar="true"
+            data-kpi-rail-scroller="true"
+            data-swipe-rail="true"
             role="region"
+            tabIndex={0}
+            onKeyDown={handleKpiRailKeyDown}
             aria-label={wtxt(language, 'Swippable KPI cards', 'Cartes KPI défilantes', 'بطاقات المؤشرات')}
-            className="flex gap-[var(--card-gap,12px)] overflow-x-auto snap-x snap-mandatory no-scrollbar py-2 -my-2 px-0.5 touch-pan-x"
+            className="flex gap-[var(--card-gap,12px)] overflow-x-auto no-scrollbar py-2 -my-2 px-0.5 select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-[var(--r-card,16px)]"
           >
-            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+              <div
+                data-kpi-rail-card="true"
+                className="shrink-0 snap-start w-[84%] sm:w-[46.5%] lg:w-[31.8%] min-w-[240px]"
+              >
               <KpiSparkCard
                 title={wtxt(language, 'Group Revenue', 'Chiffre d’affaires', 'إجمالي الإيرادات')}
                 subtitle={wtxt(
@@ -670,7 +725,10 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
               />
             </div>
 
-            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+            <div
+              data-kpi-rail-card="true"
+              className="shrink-0 snap-start w-[84%] sm:w-[46.5%] lg:w-[31.8%] min-w-[240px]"
+            >
               <KpiSparkCard
                 title={wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات النقدية')}
                 subtitle={wtxt(
@@ -693,7 +751,10 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
               />
             </div>
 
-            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+            <div
+              data-kpi-rail-card="true"
+              className="shrink-0 snap-start w-[84%] sm:w-[46.5%] lg:w-[31.8%] min-w-[240px]"
+            >
               <KpiSparkCard
                 title={wtxt(language, 'Operating Margin', 'Marge opérationnelle', 'هامش التشغيل')}
                 subtitle={`${wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات')}: ${fmtMoneyCentimes(
@@ -712,7 +773,10 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
               />
             </div>
 
-            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+            <div
+              data-kpi-rail-card="true"
+              className="shrink-0 snap-start w-[84%] sm:w-[46.5%] lg:w-[31.8%] min-w-[240px]"
+            >
               <KpiMetricInverseCard
                 title={wtxt(language, 'Open Receivables', 'Créances clients', 'الذمم المدينة')}
                 subtitle={`${totals.activeCustomersCount} ${wtxt(
@@ -734,7 +798,10 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
               />
             </div>
 
-            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+            <div
+              data-kpi-rail-card="true"
+              className="shrink-0 snap-start w-[84%] sm:w-[46.5%] lg:w-[31.8%] min-w-[240px]"
+            >
               <KpiMetricInverseCard
                 title={wtxt(language, 'Operating Expenses', 'Charges d’exploitation', 'مصاريف التشغيل')}
                 subtitle={wtxt(
@@ -756,7 +823,10 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
               />
             </div>
 
-            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+            <div
+              data-kpi-rail-card="true"
+              className="shrink-0 snap-start w-[84%] sm:w-[46.5%] lg:w-[31.8%] min-w-[240px]"
+            >
               <KpiMetricInverseCard
                 title={wtxt(language, 'Owner Attention', 'Points d’attention', 'تتطلب الانتباه')}
                 subtitle={`${totals.overdueTasksCount} ${wtxt(
@@ -786,132 +856,37 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
               />
             </div>
           </div>
-        </section>
-      ) : (
-        <>
-          {/* Primary Executive KPI Pod */}
-          <ScreenKpiBanner
-            heading={
-              mode === 'M' || mode === 'G'
-                ? wtxt(language, 'Group Performance Overview', 'Synthèse Performance Groupe', 'ملخص أداء المجموعة')
-                : wtxt(language, 'Executive Performance Overview', 'Synthèse Performance', 'ملخص الأداء التنفيذي')
-            }
-            language={language}
-            primaryCard={{
-              label: wtxt(language, 'Group Revenue', 'Chiffre d’affaires', 'إجمالي الإيرادات'),
-              badgeText: `↗ ${branchRows.length} ${wtxt(
-                language,
-                'active branches',
-                'succursales actives',
-                'فروع نشطة'
-              )}`,
-              count: revenueDzd,
-              tone: 'emerald',
-              formatValue: (n) => `${Math.round(n).toLocaleString()} ${displayCurrency}`,
-              onToggle: () => onOpenTab('branches'),
-              title: wtxt(language, 'Inspect branches performance', 'Comparer les succursales', 'مقارنة الفروع'),
-            }}
-            secondaryCard={{
-              label: wtxt(language, 'Owner Attention', 'Points d’attention', 'تتطلب الانتباه'),
-              badgeText: `${totals.overdueTasksCount} ${wtxt(
-                language,
-                'overdue tasks',
-                'tâches en retard',
-                'مهام متأخرة'
-              )}`,
-              count: openAlerts.length,
-              tone: 'terracotta',
-              onToggle: () => onOpenTab('alerts'),
-              title: wtxt(language, 'Start weekly review', 'Démarrer la revue hebdo', 'بدء المراجعة الأسبوعية'),
-            }}
-            darkCard={{
-              label: wtxt(language, 'Operating Margin', 'Marge opérationnelle', 'هامش التشغيل'),
-              badgePrefix: '',
-              badgeCount: collectionPctRounded,
-              badgeSuffix: `% ${wtxt(language, 'collected', 'recouvré', 'محصل')}`,
-              valuePrefix: '',
-              valueCount: marginPctRounded,
-              valueSuffix: '%',
-              formatValue: (v) => `${v.toFixed(1)}%`,
-              caption: `${wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات')}: ${fmtMoneyCentimes(
-                totals.collectionsCentimes,
-                displayCurrency
-              )}`,
-            }}
-          />
+        </div>
 
-          {/* Treasury & Receivables Pod */}
-          <DashboardPod
-            title={wtxt(language, 'Treasury & Receivables Snapshot', 'Trésorerie & Créances', 'الخزينة والذمم')}
-            subtitle={wtxt(
-              language,
-              'Consolidated collections, open customer receivables, and period operating costs.',
-              'Encaissements consolidés, créances clients ouvertes et charges d’exploitation.',
-              'ملخص التحصيلات والذمم المدينة ومصاريف التشغيل عبر الفروع.'
-            )}
-            icon={<Wallet size={16} />}
+        {kpiRailOverflow && (
+          <div
+            className="flex items-center justify-center gap-1.5 pt-0.5"
+            aria-label={wtxt(language, 'KPI card pages', 'Pagination des cartes KPI', 'ترقيم البطاقات')}
           >
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
-              <DashboardMetricCard
-                label={wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات النقدية')}
-                value={fmtMoneyCentimes(totals.collectionsCentimes, displayCurrency)}
-                badgeText={`${totals.collectionRatePct.toFixed(1)}% ${wtxt(
-                  language,
-                  'collected',
-                  'recouvré',
-                  'محصل'
-                )}`}
-                badgeVariant="green"
-                subtext={wtxt(
-                  language,
-                  'Realized inflows in selected period',
-                  'Flux encaissés sur la période',
-                  'التدفقات المحصلة خلال الفترة'
-                )}
-              />
-              <DashboardMetricCard
-                label={wtxt(language, 'Open Receivables', 'Créances clients', 'الذمم المدينة')}
-                value={fmtMoneyCentimes(totals.receivablesCentimes, displayCurrency)}
-                badgeText={`${totals.activeCustomersCount} ${wtxt(
-                  language,
-                  'active accounts',
-                  'comptes actifs',
-                  'عميل نشط'
-                )}`}
-                badgeVariant={totals.receivablesCentimes > 0 ? 'amber' : 'neutral'}
-                subtext={wtxt(
-                  language,
-                  'Pending customer settlements across sites',
-                  'Règlements clients en attente',
-                  'مستحقات العملاء قيد التحصيل'
-                )}
-              />
-              <DarkEspressoCard
-                label={wtxt(language, 'Operating Expenses', 'Charges d’exploitation', 'مصاريف التشغيل')}
-                value={fmtMoneyCentimes(totals.expensesCentimes, displayCurrency)}
-                badgeText={`${totals.overdueTasksCount} ${wtxt(
-                  language,
-                  'overdue tasks',
-                  'tâches en retard',
-                  'مهام متأخرة'
-                )}`}
-                badgeVariant="orange"
-                subtext={wtxt(
-                  language,
-                  'Normalized group expense baseline',
-                  'Total consolidé des charges',
-                  'إجمالي المصاريف الموحد'
-                )}
-              />
-            </div>
-          </DashboardPod>
-        </>
-      )}
+            {[0, 1, 2, 3, 4, 5].map((idx) => {
+              const isActive = kpiActiveIndex === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`${wtxt(language, 'Card', 'Carte', 'بطاقة')} ${idx + 1}`}
+                  aria-current={isActive ? 'true' : undefined}
+                  onClick={() => scrollKpiCardIntoView(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer border-0 ${
+                    isActive
+                      ? 'w-5 bg-[var(--pri)]'
+                      : 'w-1.5 bg-[var(--line)] hover:bg-[var(--muted)]'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Portfolio / Business Scorecards Pod */}
-      {conceptMode ? (
-        <div data-workspace-scorecards-kinetic="true">
-          <ScreenPod>
+      <div data-workspace-scorecards-kinetic="true">
+        <ScreenPod>
             <ScreenCollectionToolbar
               title={
                 mode === 'M' || mode === 'G'
@@ -1047,296 +1022,6 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
             onClear={() => setScorecardSelectedIds(new Set())}
           />
         </div>
-      ) : (
-        <DashboardPod
-          title={
-            mode === 'M' || mode === 'G'
-              ? wtxt(language, 'Business Portfolio Scorecards', 'Tableaux de bord par activité', 'بطاقات أداء الأنشطة')
-              : wtxt(language, 'Business Scorecard', 'Tableau de bord de l’activité', 'بطاقة أداء النشاط')
-          }
-          subtitle={wtxt(
-            language,
-            'Cross-category comparisons normalize financial values and measure goal achievement (%).',
-            'Les comparaisons inter-activités normalisent la devise et les objectifs atteints (%).',
-            'تتم مقارنة الأنشطة المختلفة بتوحيد العملة ونسب تحقيق الأهداف (%).'
-          )}
-          icon={<Building2 size={16} />}
-          rightControls={
-            <div className="flex items-center gap-2 flex-wrap">
-              <LiveSegmentedControl
-                size="sm"
-                className="seg-surface-white"
-                value={scorecardView}
-                onValueChange={(v) => setScorecardView(v === 'list' ? 'list' : 'grid')}
-                onTransitionSettle={scorecardTransition.notifySettled}
-                aria-label={wtxt(language, 'Scorecards View', 'Vue tableaux de bord', 'طريقة العرض')}
-                options={[
-                  { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': 'List View' },
-                  { value: 'grid', icon: <LayoutGrid className="w-4 h-4" />, 'aria-label': 'Grid View' },
-                ]}
-              />
-              {(mode === 'B' || mode === 'G') && (
-                <AtriumButton
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onOpenTab('branches')}
-                  icon={<GitBranch size={14} />}
-                >
-                  {wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
-                </AtriumButton>
-              )}
-            </div>
-          }
-        >
-        {businessScorecards.length === 0 ? (
-          <EmptyState
-            variant="compact"
-            tone="neutral"
-            icon={<EMPTY_STATE_ICONS.Funnel />}
-            title={wtxt(
-              language,
-              'No businesses in current scope',
-              'Aucun établissement dans ce périmètre',
-              'لا توجد منشآت في النطاق المحدد'
-            )}
-          />
-        ) : (
-          <TabTransitionPanel
-            isSwitching={scorecardTransition.isSwitching}
-            revealKey={scorecardTransition.revealKey}
-            skeleton={
-              <VerticalTabSkeleton
-                preset={scorecardView === 'grid' ? 'collection_grid' : 'collection_table'}
-              />
-            }
-          >
-            {scorecardTransition.settledTab === 'list' ? (
-              <div className="flex flex-col gap-2">
-                {businessScorecards.map((sc) => {
-                  const initials = extractInitials(sc.businessName);
-                  const avBg = computeInitialsColor(sc.businessName);
-                  const isOpen = openItemId === sc.businessId;
-                  return (
-                    <div
-                      key={sc.businessId}
-                      role="button"
-                      tabIndex={0}
-                      data-sq="row"
-                      data-sq-border="solid"
-                      onClick={(e) => {
-                        if ((e.target as HTMLElement).closest('button')) return;
-                        onInspectItem({
-                          items: scorecardInspectorItems,
-                          activeId: sc.businessId,
-                          opener: e.currentTarget,
-                        });
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onInspectItem({
-                            items: scorecardInspectorItems,
-                            activeId: sc.businessId,
-                            opener: e.currentTarget,
-                          });
-                        }
-                      }}
-                      className={`px-4 py-3 flex flex-wrap items-center justify-between gap-3 cursor-pointer transition-colors ${
-                        isOpen
-                          ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
-                          : 'bg-[var(--card)] hover:bg-[var(--hover)]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <span
-                          className="w-10 h-10 rounded-full grid place-items-center t-label font-semibold text-[var(--ink)] shrink-0 select-none"
-                          style={{ backgroundColor: avBg }}
-                          aria-hidden="true"
-                        >
-                          {initials}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="t-label font-bold text-[var(--ink)] truncate">{sc.businessName}</div>
-                          <div className="t-cap text-[var(--muted)] tabular-nums truncate">
-                            {sc.branchCount} {wtxt(language, 'branches', 'succursale(s)', 'فروع')} · {sc.currency} ·{' '}
-                            {wtxt(language, 'Margin', 'Marge', 'الهامش')}: {sc.marginPct.toFixed(1)}%
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 shrink-0 flex-wrap">
-                        <div className="text-end">
-                          <div className="t-label font-semibold text-[var(--ink)] tabular-nums">
-                            {fmtMoneyCentimes(sc.revenueNormalizedCentimes, displayCurrency)}
-                          </div>
-                          <div className="t-cap text-[var(--ok-fg)] tabular-nums">
-                            {wtxt(language, 'Goals', 'Objectifs', 'الأهداف')}: {sc.goalsOnTrackPct}%
-                          </div>
-                        </div>
-
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 h-[var(--badge-h,22px)] rounded-full t-small tabular-nums ${
-                            sc.openAlertsCount > 0 || sc.overdueTasksCount > 0
-                              ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
-                              : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                          }`}
-                        >
-                          {sc.openAlertsCount} {wtxt(language, 'alerts', 'alertes', 'تنبيه')}
-                        </span>
-
-                        <AtriumButton
-                          variant="outline"
-                          size="xs"
-                          icon={<ArrowUpRight size={13} />}
-                          onClick={() => onDrilldown(sc.businessId, undefined, 'home', sc.businessName)}
-                        >
-                          {wtxt(language, 'Open', 'Ouvrir', 'فتح')}
-                        </AtriumButton>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
-                {businessScorecards.map((sc) => {
-                  const initials = extractInitials(sc.businessName);
-                  const avBg = computeInitialsColor(sc.businessName);
-                  const goalPct = Math.max(0, Math.min(100, sc.goalsOnTrackPct));
-                  const isOpen = openItemId === sc.businessId;
-                  return (
-                    <div
-                      key={sc.businessId}
-                      className="group sq-elev-card sq-elev-card-hover h-full"
-                    >
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        data-sq="card"
-                        data-sq-border="solid"
-                        onClick={(e) => {
-                          if ((e.target as HTMLElement).closest('button')) return;
-                          onInspectItem({
-                            items: scorecardInspectorItems,
-                            activeId: sc.businessId,
-                            opener: e.currentTarget,
-                          });
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            onInspectItem({
-                              items: scorecardInspectorItems,
-                              activeId: sc.businessId,
-                              opener: e.currentTarget,
-                            });
-                          }
-                        }}
-                        className={`h-full p-[var(--card-pad,20px)] card-opt flex flex-col gap-3.5 transition-colors duration-200 cursor-pointer ${
-                          isOpen
-                            ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
-                            : 'bg-[var(--card)] hover:bg-[var(--hover)]'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2.5">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className="w-10 h-10 rounded-full grid place-items-center t-label font-semibold text-[var(--ink)] shrink-0 select-none"
-                              style={{ backgroundColor: avBg }}
-                              aria-hidden="true"
-                            >
-                              {initials}
-                            </span>
-                            <div className="min-w-0">
-                              <h4 className="t-card text-[var(--ink)] truncate">{sc.businessName}</h4>
-                              <p className="t-cap text-[var(--muted)] mt-0.5 tabular-nums">
-                                {sc.branchCount}{' '}
-                                {wtxt(language, 'branches', 'succursale(s)', 'فروع')} · {sc.currency}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {isOwnerOrExecutive && (
-                              <AtriumButton
-                                variant="ghost"
-                                size="xs"
-                                icon={<Plus size={13} />}
-                                onClick={() => onAddBranch(sc.businessId)}
-                                title={wtxt(language, 'Add branch', 'Ajouter succursale', 'إضافة فرع')}
-                              />
-                            )}
-                            <AtriumButton
-                              variant="outline"
-                              size="xs"
-                              icon={<ArrowUpRight size={13} />}
-                              onClick={() => onDrilldown(sc.businessId, undefined, 'home', sc.businessName)}
-                            >
-                              {wtxt(language, 'Open', 'Ouvrir', 'فتح')}
-                            </AtriumButton>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                          <div>
-                            <div className="t-cap text-[var(--muted)]">
-                              {wtxt(language, 'Revenue', 'CA', 'الإيرادات')}
-                            </div>
-                            <div className="t-label font-bold text-[var(--ink)] tabular-nums mt-0.5 truncate">
-                              {fmtMoneyCentimes(sc.revenueNormalizedCentimes, displayCurrency)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="t-cap text-[var(--muted)]">
-                              {wtxt(language, 'Margin', 'Marge', 'الهامش')}
-                            </div>
-                            <div className="t-label font-bold text-[var(--ink)] tabular-nums mt-0.5">
-                              {sc.marginPct.toFixed(1)}%
-                            </div>
-                          </div>
-                          <div>
-                            <div className="t-cap text-[var(--muted)]">
-                              {wtxt(language, 'Goals', 'Objectifs', 'الأهداف')}
-                            </div>
-                            <div className="t-label font-bold text-[var(--ok-fg)] tabular-nums mt-0.5">
-                              {sc.goalsOnTrackPct}%
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5 mt-auto">
-                          <div className="h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-[var(--pri)] transition-all duration-300"
-                              style={{ width: `${goalPct}%` }}
-                            />
-                          </div>
-                          <div className="flex items-center justify-between gap-2 t-cap text-[var(--muted)] pt-0.5">
-                            <span className="tabular-nums">
-                              {wtxt(language, 'Collections', 'Recouvrement', 'التحصيل')}:{' '}
-                              {sc.collectionEfficiencyPct.toFixed(0)}%
-                            </span>
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 h-5 rounded-full t-small tabular-nums ${
-                                sc.openAlertsCount > 0 || sc.overdueTasksCount > 0
-                                  ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
-                                  : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                              }`}
-                            >
-                              {sc.openAlertsCount} {wtxt(language, 'alerts', 'alertes', 'تنبيه')} ·{' '}
-                              {sc.overdueTasksCount} {wtxt(language, 'overdue', 'retard', 'متأخر')}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </TabTransitionPanel>
-        )}
-        </DashboardPod>
-      )}
 
       {/* Exceptions & Active Cross-Branch Tasks Pods */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--card-gap,12px)]">
@@ -1622,7 +1307,6 @@ export interface WorkspaceBranchesTabProps {
     entityType?: 'business' | 'branch';
   }) => void;
   onLogVisit: (businessId: string, branchId: string) => void;
-  conceptMode?: boolean;
 }
 
 export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
