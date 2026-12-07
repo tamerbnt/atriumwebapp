@@ -307,6 +307,7 @@ export const mapMemberFromDb = (row: any): Member => ({
   qrToken: row.qr_token || undefined,
   clientType: row.client_type || undefined,
   version: row.version != null ? Number(row.version) : undefined,
+  deletedAt: row.deleted_at || undefined,
   createdAt: row.created_at,
   updatedAt: row.updated_at || row.created_at,
 });

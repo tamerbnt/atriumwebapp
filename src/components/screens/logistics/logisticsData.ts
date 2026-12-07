@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   LogisticsShipment,
   LogisticsManifest,
@@ -23,7 +23,6 @@ import { validateRemittanceCcpBatch, buildMerchantFeeInvoiceSummary } from '../.
 import { atriumActions, useAtriumSelector } from '../../../services/store';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
-import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
 import {
   cloneSnapshot,
@@ -31,9 +30,16 @@ import {
   registerUndoEntry,
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, logisticsService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
+import { generateIdempotencyKey } from '../../../lib/supabase/offlineQueue';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
-import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
+import {
+  hydrateUnifiedSliceFromRemote,
+  pruneUnifiedBranchSlice,
+  registerUnifiedCategoryHydrator,
+  useUnifiedBranchSlice,
+} from '../../../lib/unifiedCategoryStore';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
 export function nextLogisticsSequentialCode(docKey: string, prefix: string, pad = 5): string {
@@ -53,14 +59,6 @@ export function nextLogisticsSequentialCode(docKey: string, prefix: string, pad 
     // ignore storage quota errors
   }
   return `${prefix}-${year}-${String(current).padStart(pad, '0')}`;
-}
-
-function mergeLogById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
-  if (remote.length === 0) return prev;
-  const map = new Map<string, T>();
-  for (const item of prev) map.set(item.id, item);
-  for (const item of remote) map.set(item.id, item);
-  return Array.from(map.values());
 }
 
 const daysAgoDate = (daysAgo: number): string => {
@@ -768,18 +766,65 @@ const INITIAL_PARCEL_EVENTS: LogisticsParcelEvent[] = [
   },
 ];
 
-const readLocalList = <T,>(key: string, fallback: T[]): T[] => {
-  try {
-    const saved = localStorage.getItem(key);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore
+registerUnifiedCategoryHydrator('logistics_delivery', ({ branchId, updatedAfter, onlyTables }) => {
+  const tier1Tasks: Array<() => Promise<void>> = [];
+  const tier2Tasks: Array<() => Promise<void>> = [];
+  const should = (tbl: string) => !onlyTables || onlyTables.has(tbl);
+
+  if (should('logistics_parcels')) {
+    tier1Tasks.push(async () => {
+      const rows = await logisticsService.fetchShipments(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const next = hydrateUnifiedSliceFromRemote(branchId, 'logistics_shipments', rows as LogisticsShipment[], {
+          legacyLocalStorageKey: 'atrium_logistics_shipments_v2',
+        });
+        atriumActions.syncGroupBEntities({ logisticsShipments: next }, branchId);
+      }
+    });
   }
-  return isDemoModeEnabled() ? fallback : [];
-};
+  if (should('logistics_courier_bags')) {
+    tier2Tasks.push(async () => {
+      const rows = await logisticsService.fetchBags(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'logistics_bags', rows as TransportBag[], {
+          legacyLocalStorageKey: 'atrium_logistics_bags_v2',
+        });
+      }
+    });
+  }
+  if (should('logistics_fleet')) {
+    tier2Tasks.push(async () => {
+      const rows = await logisticsService.fetchManifests(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'logistics_manifests', rows as LogisticsManifest[], {
+          legacyLocalStorageKey: 'atrium_logistics_manifests_v2',
+        });
+      }
+    });
+  }
+  if (should('logistics_discharges')) {
+    tier2Tasks.push(async () => {
+      const rows = await logisticsService.fetchDischarges(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'logistics_discharges', rows as CourierCashDischarge[], {
+          legacyLocalStorageKey: 'atrium_logistics_discharges_v2',
+        });
+      }
+    });
+  }
+  if (should('logistics_remittances')) {
+    tier2Tasks.push(async () => {
+      const rows = await logisticsService.fetchRemittances(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'logistics_remittances', rows as MerchantRemittanceBatch[], {
+          legacyLocalStorageKey: 'atrium_logistics_remittances_v2',
+        });
+      }
+    });
+  }
+
+  return { tier1Tasks, tier2Tasks };
+});
 
 export const useLogisticsData = () => {
   const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
@@ -806,53 +851,132 @@ export const useLogisticsData = () => {
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',
     }) as T;
 
-  const [shipments, setShipments] = useState<LogisticsShipment[]>(() => readLocalList('atrium_logistics_shipments_v2', INITIAL_SHIPMENTS));
-  const [bags, setBags] = useState<TransportBag[]>(() => readLocalList('atrium_logistics_bags_v2', INITIAL_BAGS));
-  const [manifests, setManifests] = useState<LogisticsManifest[]>(() => readLocalList('atrium_logistics_manifests_v2', INITIAL_MANIFESTS));
-  const [discharges, setDischarges] = useState<CourierCashDischarge[]>(() => readLocalList('atrium_logistics_discharges_v2', INITIAL_DISCHARGES));
-  const [remittances, setRemittances] = useState<MerchantRemittanceBatch[]>(() => readLocalList('atrium_logistics_remittances_v2', INITIAL_REMITTANCES));
+  const [shipments, setShipments] = useUnifiedBranchSlice<LogisticsShipment[]>(
+    'logistics_shipments',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_SHIPMENTS : []),
+    'atrium_logistics_shipments_v2'
+  );
+  const [bags, setBags] = useUnifiedBranchSlice<TransportBag[]>(
+    'logistics_bags',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_BAGS : []),
+    'atrium_logistics_bags_v2'
+  );
+  const [manifests, setManifests] = useUnifiedBranchSlice<LogisticsManifest[]>(
+    'logistics_manifests',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_MANIFESTS : []),
+    'atrium_logistics_manifests_v2'
+  );
+  const [discharges, setDischarges] = useUnifiedBranchSlice<CourierCashDischarge[]>(
+    'logistics_discharges',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_DISCHARGES : []),
+    'atrium_logistics_discharges_v2'
+  );
+  const [remittances, setRemittances] = useUnifiedBranchSlice<MerchantRemittanceBatch[]>(
+    'logistics_remittances',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_REMITTANCES : []),
+    'atrium_logistics_remittances_v2'
+  );
+  const [settledIds, setSettledIds] = useUnifiedBranchSlice<string[]>(
+    'logistics_settled_ids',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? ['ship_02'] : []),
+    'atrium_logistics_settled_ids_v2'
+  );
+  const [parcelEvents, setParcelEvents] = useUnifiedBranchSlice<LogisticsParcelEvent[]>(
+    'logistics_events',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_PARCEL_EVENTS : []),
+    'atrium_logistics_events_v2'
+  );
+  const [pods, setPods] = useUnifiedBranchSlice<LogisticsDeliveryPod[]>(
+    'logistics_pods',
+    activeBranchId,
+    [],
+    'atrium_logistics_pods_v2'
+  );
+  const [driverPayouts, setDriverPayouts] = useUnifiedBranchSlice<LogisticsDriverPayout[]>(
+    'logistics_driver_payouts',
+    activeBranchId,
+    [],
+    'atrium_logistics_driver_payouts_v2'
+  );
+  const [vehicleLogs, setVehicleLogs] = useUnifiedBranchSlice<LogisticsVehicleLog[]>(
+    'logistics_vehicle_logs',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_VEHICLE_LOGS : []),
+    'atrium_logistics_vehicle_logs_v2'
+  );
+  const [merchantFeeInvoices, setMerchantFeeInvoices] = useUnifiedBranchSlice<LogisticsMerchantFeeInvoice[]>(
+    'logistics_merchant_invoices',
+    activeBranchId,
+    [],
+    'atrium_logistics_merchant_invoices_v2'
+  );
+  const [carrierIntegrations, setCarrierIntegrations] = useUnifiedBranchSlice<LogisticsCarrierIntegration[]>(
+    'logistics_integrations',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_CARRIER_INTEGRATIONS : []),
+    'atrium_logistics_integrations_v2'
+  );
+  const [freightWaybills, setFreightWaybills] = useUnifiedBranchSlice<LogisticsFreightWaybill[]>(
+    'logistics_freight_waybills',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_FREIGHT_WAYBILLS : []),
+    'atrium_logistics_freight_waybills_v2'
+  );
+  const [movingQuotes, setMovingQuotes] = useUnifiedBranchSlice<LogisticsMovingQuote[]>(
+    'logistics_moving_quotes',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_MOVING_QUOTES : []),
+    'atrium_logistics_moving_quotes_v2'
+  );
+  const [coldChainLogs, setColdChainLogs] = useUnifiedBranchSlice<LogisticsColdChainLog[]>(
+    'logistics_cold_chain',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_COLD_CHAIN_LOGS : []),
+    'atrium_logistics_cold_chain_v2'
+  );
+  const [customsDossiers, setCustomsDossiers] = useUnifiedBranchSlice<LogisticsCustomsDossier[]>(
+    'logistics_customs',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_CUSTOMS_DOSSIERS : []),
+    'atrium_logistics_customs_v2'
+  );
+  const [towingDispatches, setTowingDispatches] = useUnifiedBranchSlice<LogisticsTowingDispatch[]>(
+    'logistics_towing',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_TOWING_DISPATCHES : []),
+    'atrium_logistics_towing_v2'
+  );
 
-  const [settledIds, setSettledIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_logistics_settled_ids_v2');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return isDemoModeEnabled() ? ['ship_02'] : [];
-  });
-  const [parcelEvents, setParcelEvents] = useState<LogisticsParcelEvent[]>(() => readLocalList('atrium_logistics_events_v2', INITIAL_PARCEL_EVENTS));
-  const [pods, setPods] = useState<LogisticsDeliveryPod[]>(() => readLocalList('atrium_logistics_pods_v2', []));
-  const [driverPayouts, setDriverPayouts] = useState<LogisticsDriverPayout[]>(() => readLocalList('atrium_logistics_driver_payouts_v2', []));
-  const [vehicleLogs, setVehicleLogs] = useState<LogisticsVehicleLog[]>(() => readLocalList('atrium_logistics_vehicle_logs_v2', INITIAL_VEHICLE_LOGS));
-  const [merchantFeeInvoices, setMerchantFeeInvoices] = useState<LogisticsMerchantFeeInvoice[]>(() => readLocalList('atrium_logistics_merchant_invoices_v2', []));
-  const [carrierIntegrations, setCarrierIntegrations] = useState<LogisticsCarrierIntegration[]>(() => readLocalList('atrium_logistics_integrations_v2', INITIAL_CARRIER_INTEGRATIONS));
-  const [freightWaybills, setFreightWaybills] = useState<LogisticsFreightWaybill[]>(() => readLocalList('atrium_logistics_freight_waybills_v2', INITIAL_FREIGHT_WAYBILLS));
-  const [movingQuotes, setMovingQuotes] = useState<LogisticsMovingQuote[]>(() => readLocalList('atrium_logistics_moving_quotes_v2', INITIAL_MOVING_QUOTES));
-  const [coldChainLogs, setColdChainLogs] = useState<LogisticsColdChainLog[]>(() => readLocalList('atrium_logistics_cold_chain_v2', INITIAL_COLD_CHAIN_LOGS));
-  const [customsDossiers, setCustomsDossiers] = useState<LogisticsCustomsDossier[]>(() => readLocalList('atrium_logistics_customs_v2', INITIAL_CUSTOMS_DOSSIERS));
-  const [towingDispatches, setTowingDispatches] = useState<LogisticsTowingDispatch[]>(() => readLocalList('atrium_logistics_towing_v2', INITIAL_TOWING_DISPATCHES));
-
-  useIdlePersist('atrium_logistics_shipments_v2', shipments);
-  useIdlePersist('atrium_logistics_bags_v2', bags);
-  useIdlePersist('atrium_logistics_manifests_v2', manifests);
-  useIdlePersist('atrium_logistics_discharges_v2', discharges);
-  useIdlePersist('atrium_logistics_remittances_v2', remittances);
-  useIdlePersist('atrium_logistics_settled_ids_v2', settledIds);
-  useIdlePersist('atrium_logistics_events_v2', parcelEvents);
-  useIdlePersist('atrium_logistics_pods_v2', pods);
-  useIdlePersist('atrium_logistics_driver_payouts_v2', driverPayouts);
-  useIdlePersist('atrium_logistics_vehicle_logs_v2', vehicleLogs);
-  useIdlePersist('atrium_logistics_merchant_invoices_v2', merchantFeeInvoices);
-  useIdlePersist('atrium_logistics_integrations_v2', carrierIntegrations);
-  useIdlePersist('atrium_logistics_freight_waybills_v2', freightWaybills);
-  useIdlePersist('atrium_logistics_moving_quotes_v2', movingQuotes);
-  useIdlePersist('atrium_logistics_cold_chain_v2', coldChainLogs);
-  useIdlePersist('atrium_logistics_customs_v2', customsDossiers);
-  useIdlePersist('atrium_logistics_towing_v2', towingDispatches);
+  const trackLogisticsWrite = useCallback(
+    <TResult,>(
+      table: string,
+      recordId: string,
+      entityLabel: string,
+      write: () => Promise<TResult>,
+      opts?: { opId?: string; undoEntryId?: string; emitPillToast?: boolean; pillTitle?: string }
+    ) =>
+      runTrackedSyncWrite<TResult>({
+        branchId: activeBranchId,
+        category: 'logistics_delivery',
+        vertical: 'logistics_delivery',
+        table,
+        recordId,
+        entityLabel,
+        opId: opts?.opId,
+        undoEntryId: opts?.undoEntryId,
+        emitPillToast: opts?.emitPillToast,
+        pillTitle: opts?.pillTitle,
+        write,
+      }),
+    [activeBranchId]
+  );
 
   useEffect(() => {
     atriumActions.syncGroupBEntities({ logisticsShipments: shipments }, activeBranchId);
@@ -860,32 +984,7 @@ export const useLogisticsData = () => {
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    let cancelled = false;
-
-    void syncCoordinator.runSingleFlight(`logistics:${activeBranchId}`, async () => {
-      await syncCoordinator.flushQueue().catch(() => {});
-      const [remoteShipments, remoteBags, remoteManifests, remoteDischarges, remoteRemittances] =
-        await runWithConcurrency(
-          [
-            () => logisticsService.fetchShipments(activeBranchId),
-            () => logisticsService.fetchBags(activeBranchId),
-            () => logisticsService.fetchManifests(activeBranchId),
-            () => logisticsService.fetchDischarges(activeBranchId),
-            () => logisticsService.fetchRemittances(activeBranchId),
-          ],
-          4
-        );
-      if (cancelled) return;
-      if (remoteShipments.length > 0) setShipments((prev) => mergeLogById(prev, remoteShipments as LogisticsShipment[]));
-      if (remoteBags.length > 0) setBags((prev) => mergeLogById(prev, remoteBags as TransportBag[]));
-      if (remoteManifests.length > 0) setManifests((prev) => mergeLogById(prev, remoteManifests as LogisticsManifest[]));
-      if (remoteDischarges.length > 0) setDischarges((prev) => mergeLogById(prev, remoteDischarges as CourierCashDischarge[]));
-      if (remoteRemittances.length > 0) setRemittances((prev) => mergeLogById(prev, remoteRemittances as MerchantRemittanceBatch[]));
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    void atriumActions.ensureCategoryHydrated(activeBranchId, 'logistics_delivery');
   }, [activeBranchId]);
 
   useEffect(() => {
@@ -900,52 +999,40 @@ export const useLogisticsData = () => {
     ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
-      const prune = <T extends { id: string }>(table: string, setter: Dispatch<SetStateAction<T[]>>) => {
+      const prune = (table: string, sliceKey: string) => {
         const ids = deletedIdsByTable[table];
         if (!ids || ids.length === 0) return;
-        const idSet = new Set(ids);
-        setter((prev) => prev.filter((item) => !idSet.has(item.id)));
+        pruneUnifiedBranchSlice(activeBranchId, sliceKey, ids);
       };
 
-      prune('logistics_parcels', setShipments);
-      prune('logistics_courier_bags', setBags);
-      prune('logistics_fleet', setManifests);
-      prune('logistics_discharges', setDischarges);
-      prune('logistics_remittances', setRemittances);
+      prune('logistics_parcels', 'logistics_shipments');
+      prune('logistics_courier_bags', 'logistics_bags');
+      prune('logistics_fleet', 'logistics_manifests');
+      prune('logistics_discharges', 'logistics_discharges');
+      prune('logistics_remittances', 'logistics_remittances');
 
       const changedSet = new Set(changedTables);
       const tasks: Array<() => Promise<void>> = [];
 
-      if (changedSet.has('logistics_parcels')) {
+      const queueRefresh = <T extends { id: string }>(
+        table: string,
+        sliceKey: string,
+        fetcher: (branchId: string) => Promise<T[]>
+      ) => {
+        if (!changedSet.has(table)) return;
         tasks.push(async () => {
-          const rows = await logisticsService.fetchShipments(activeBranchId);
-          if (!cancelled && rows.length > 0) setShipments((prev) => mergeLogById(prev, rows as LogisticsShipment[]));
+          const rows = await fetcher(activeBranchId);
+          if (!cancelled && Array.isArray(rows) && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, sliceKey, rows);
+          }
         });
-      }
-      if (changedSet.has('logistics_courier_bags')) {
-        tasks.push(async () => {
-          const rows = await logisticsService.fetchBags(activeBranchId);
-          if (!cancelled && rows.length > 0) setBags((prev) => mergeLogById(prev, rows as TransportBag[]));
-        });
-      }
-      if (changedSet.has('logistics_fleet')) {
-        tasks.push(async () => {
-          const rows = await logisticsService.fetchManifests(activeBranchId);
-          if (!cancelled && rows.length > 0) setManifests((prev) => mergeLogById(prev, rows as LogisticsManifest[]));
-        });
-      }
-      if (changedSet.has('logistics_discharges')) {
-        tasks.push(async () => {
-          const rows = await logisticsService.fetchDischarges(activeBranchId);
-          if (!cancelled && rows.length > 0) setDischarges((prev) => mergeLogById(prev, rows as CourierCashDischarge[]));
-        });
-      }
-      if (changedSet.has('logistics_remittances')) {
-        tasks.push(async () => {
-          const rows = await logisticsService.fetchRemittances(activeBranchId);
-          if (!cancelled && rows.length > 0) setRemittances((prev) => mergeLogById(prev, rows as MerchantRemittanceBatch[]));
-        });
-      }
+      };
+
+      queueRefresh('logistics_parcels', 'logistics_shipments', logisticsService.fetchShipments);
+      queueRefresh('logistics_courier_bags', 'logistics_bags', logisticsService.fetchBags);
+      queueRefresh('logistics_fleet', 'logistics_manifests', logisticsService.fetchManifests);
+      queueRefresh('logistics_discharges', 'logistics_discharges', logisticsService.fetchDischarges);
+      queueRefresh('logistics_remittances', 'logistics_remittances', logisticsService.fetchRemittances);
 
       if (tasks.length > 0) {
         void syncCoordinator.runSingleFlight(
@@ -962,32 +1049,25 @@ export const useLogisticsData = () => {
     const unsub = subscribeConcurrencyResolutions((evt) => {
       if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
-      if (evt.table === 'logistics_parcels') {
+      const refreshOn = <T extends { id: string }>(
+        table: string,
+        sliceKey: string,
+        fetcher: (branchId: string) => Promise<T[]>
+      ) => {
+        if (evt.table !== table) return;
         tasks.push(async () => {
-          const rows = await logisticsService.fetchShipments(activeBranchId);
-          if (!cancelled && rows.length > 0) setShipments((prev) => mergeLogById(prev, rows as LogisticsShipment[]));
+          const rows = await fetcher(activeBranchId);
+          if (!cancelled && Array.isArray(rows) && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, sliceKey, rows);
+          }
         });
-      } else if (evt.table === 'logistics_courier_bags') {
-        tasks.push(async () => {
-          const rows = await logisticsService.fetchBags(activeBranchId);
-          if (!cancelled && rows.length > 0) setBags((prev) => mergeLogById(prev, rows as TransportBag[]));
-        });
-      } else if (evt.table === 'logistics_fleet') {
-        tasks.push(async () => {
-          const rows = await logisticsService.fetchManifests(activeBranchId);
-          if (!cancelled && rows.length > 0) setManifests((prev) => mergeLogById(prev, rows as LogisticsManifest[]));
-        });
-      } else if (evt.table === 'logistics_discharges') {
-        tasks.push(async () => {
-          const rows = await logisticsService.fetchDischarges(activeBranchId);
-          if (!cancelled && rows.length > 0) setDischarges((prev) => mergeLogById(prev, rows as CourierCashDischarge[]));
-        });
-      } else if (evt.table === 'logistics_remittances') {
-        tasks.push(async () => {
-          const rows = await logisticsService.fetchRemittances(activeBranchId);
-          if (!cancelled && rows.length > 0) setRemittances((prev) => mergeLogById(prev, rows as MerchantRemittanceBatch[]));
-        });
-      }
+      };
+
+      refreshOn('logistics_parcels', 'logistics_shipments', logisticsService.fetchShipments);
+      refreshOn('logistics_courier_bags', 'logistics_bags', logisticsService.fetchBags);
+      refreshOn('logistics_fleet', 'logistics_manifests', logisticsService.fetchManifests);
+      refreshOn('logistics_discharges', 'logistics_discharges', logisticsService.fetchDischarges);
+      refreshOn('logistics_remittances', 'logistics_remittances', logisticsService.fetchRemittances);
 
       if (tasks.length > 0) {
         void syncCoordinator.runSingleFlight(
@@ -1098,9 +1178,11 @@ export const useLogisticsData = () => {
     const updated = withBranch({ ...existing, status });
     const nextSnap = cloneSnapshot(updated);
     setShipments((prev) => prev.map((s) => (s.id === id ? updated : s)));
-    void logisticsService.upsertShipment(updated).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'logistics_delivery',
       operationType: 'status',
       businessId: activeBusinessId,
@@ -1114,23 +1196,35 @@ export const useLogisticsData = () => {
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setShipments((prev) => prev.map((s) => (s.id === prevCopy.id ? prevCopy : s)));
-        void logisticsService.upsertShipment(withBranch(prevCopy)).catch(() => {});
+        trackLogisticsWrite('logistics_parcels', prevCopy.id, prevCopy.trackingCode, () =>
+          logisticsService.upsertShipment(withBranch(prevCopy)),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setShipments((prev) => prev.map((s) => (s.id === nextCopy.id ? nextCopy : s)));
-        void logisticsService.upsertShipment(nextCopy).catch(() => {});
+        trackLogisticsWrite('logistics_parcels', nextCopy.id, nextCopy.trackingCode, () =>
+          logisticsService.upsertShipment(nextCopy),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLogisticsWrite('logistics_parcels', updated.id, existing.trackingCode, () =>
+      logisticsService.upsertShipment(updated),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addBag = (bag: TransportBag) => {
     const scoped = withBranch(bag);
     const snap = cloneSnapshot(scoped);
     setBags((prev) => [scoped, ...prev]);
-    void logisticsService.upsertBag(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'logistics_delivery',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1143,17 +1237,26 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setBags((prev) => prev.filter((b) => b.id !== snap.id));
-        void logisticsService.deleteBag(snap.id, currentStaffId).catch(() => {});
+        trackLogisticsWrite('logistics_courier_bags', snap.id, snap.bagCode, () =>
+          logisticsService.deleteBag(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setBags((prev) => (prev.some((b) => b.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('logistics_courier_bags', re.id, currentStaffId)
-          .then(() => logisticsService.upsertBag(re))
-          .catch(() => {});
+        trackLogisticsWrite('logistics_courier_bags', re.id, re.bagCode, () =>
+          syncCoordinator
+            .restoreRow('logistics_courier_bags', re.id, currentStaffId)
+            .then(() => logisticsService.upsertBag(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLogisticsWrite('logistics_courier_bags', scoped.id, scoped.bagCode, () =>
+      logisticsService.upsertBag(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const sealBag = (bagId: string, securitySealNumber: string) => {
@@ -1169,10 +1272,11 @@ export const useLogisticsData = () => {
     const nextSnap = cloneSnapshot(sealedBag);
 
     setBags((prev) => prev.map((b) => (b.id === bagId ? sealedBag : b)));
-    void logisticsService.sealBag(bagId, securitySealNumber, targetBag.shipmentIds || []).catch(() => {});
-    void logisticsService.upsertBag(sealedBag).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'logistics_delivery',
       operationType: 'status',
       businessId: activeBusinessId,
@@ -1186,15 +1290,30 @@ export const useLogisticsData = () => {
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setBags((prev) => prev.map((b) => (b.id === prevCopy.id ? prevCopy : b)));
-        void logisticsService.upsertBag(withBranch(prevCopy)).catch(() => {});
+        trackLogisticsWrite('logistics_courier_bags', prevCopy.id, prevCopy.bagCode, () =>
+          logisticsService.upsertBag(withBranch(prevCopy)),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setBags((prev) => prev.map((b) => (b.id === nextCopy.id ? nextCopy : b)));
-        void logisticsService.sealBag(nextCopy.id, nextCopy.securitySealNumber, nextCopy.shipmentIds || []).catch(() => {});
-        void logisticsService.upsertBag(nextCopy).catch(() => {});
+        trackLogisticsWrite('logistics_courier_bags', nextCopy.id, nextCopy.bagCode, () =>
+          logisticsService.sealBag(nextCopy.id, nextCopy.securitySealNumber, nextCopy.shipmentIds || []),
+          { emitPillToast: true }
+        );
+        trackLogisticsWrite('logistics_courier_bags', nextCopy.id, nextCopy.bagCode, () =>
+          logisticsService.upsertBag(nextCopy)
+        );
       },
     });
+    trackLogisticsWrite('logistics_courier_bags', bagId, targetBag.bagCode, () =>
+      logisticsService.sealBag(bagId, securitySealNumber, targetBag.shipmentIds || []),
+      { opId, undoEntryId: undoEntry?.id }
+    );
+    trackLogisticsWrite('logistics_courier_bags', sealedBag.id, sealedBag.bagCode, () =>
+      logisticsService.upsertBag(sealedBag)
+    );
   };
 
   const addManifest = (manifest: LogisticsManifest) => {
@@ -1202,9 +1321,11 @@ export const useLogisticsData = () => {
     const snap = cloneSnapshot(scoped);
     setManifests((prev) => [scoped, ...prev]);
     emitGuideAction('log_dispatch_run');
-    void logisticsService.upsertManifest(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'logistics_delivery',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1217,17 +1338,26 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setManifests((prev) => prev.filter((m) => m.id !== snap.id));
-        void logisticsService.deleteManifest(snap.id, currentStaffId).catch(() => {});
+        trackLogisticsWrite('logistics_fleet', snap.id, snap.manifestNumber, () =>
+          logisticsService.deleteManifest(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setManifests((prev) => (prev.some((m) => m.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('logistics_fleet', re.id, currentStaffId)
-          .then(() => logisticsService.upsertManifest(re))
-          .catch(() => {});
+        trackLogisticsWrite('logistics_fleet', re.id, re.manifestNumber, () =>
+          syncCoordinator
+            .restoreRow('logistics_fleet', re.id, currentStaffId)
+            .then(() => logisticsService.upsertManifest(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLogisticsWrite('logistics_fleet', scoped.id, scoped.manifestNumber, () =>
+      logisticsService.upsertManifest(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateManifest = (manifest: LogisticsManifest) => {
@@ -1236,10 +1366,13 @@ export const useLogisticsData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setManifests((prev) => prev.map((m) => (m.id === scoped.id ? scoped : m)));
-    void logisticsService.upsertManifest(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('log');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'logistics_delivery',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1253,25 +1386,39 @@ export const useLogisticsData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setManifests((prev) => prev.map((m) => (m.id === prevCopy.id ? prevCopy : m)));
-          void logisticsService.upsertManifest(withBranch(prevCopy)).catch(() => {});
+          trackLogisticsWrite('logistics_fleet', prevCopy.id, prevCopy.manifestNumber, () =>
+            logisticsService.upsertManifest(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setManifests((prev) => prev.map((m) => (m.id === nextCopy.id ? nextCopy : m)));
-          void logisticsService.upsertManifest(nextCopy).catch(() => {});
+          trackLogisticsWrite('logistics_fleet', nextCopy.id, nextCopy.manifestNumber, () =>
+            logisticsService.upsertManifest(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackLogisticsWrite('logistics_fleet', scoped.id, scoped.manifestNumber, () =>
+      logisticsService.upsertManifest(scoped),
+      undoEntryId ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const deleteManifest = (id: string) => {
     const idx = latestRef.current.manifests.findIndex((m) => m.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.manifests[idx]) : null;
     setManifests((prev) => prev.filter((m) => m.id !== id));
-    void logisticsService.deleteManifest(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('log');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'logistics_delivery',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1284,17 +1431,27 @@ export const useLogisticsData = () => {
         }),
         undo: () => {
           restoreAt(setManifests, existing, idx);
-          void syncCoordinator
-            .restoreRow('logistics_fleet', existing.id, currentStaffId)
-            .then(() => logisticsService.upsertManifest(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackLogisticsWrite('logistics_fleet', existing.id, existing.manifestNumber, () =>
+            syncCoordinator
+              .restoreRow('logistics_fleet', existing.id, currentStaffId)
+              .then(() => logisticsService.upsertManifest(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setManifests((prev) => prev.filter((m) => m.id !== existing.id));
-          void logisticsService.deleteManifest(existing.id, currentStaffId).catch(() => {});
+          trackLogisticsWrite('logistics_fleet', existing.id, existing.manifestNumber, () =>
+            logisticsService.deleteManifest(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackLogisticsWrite('logistics_fleet', id, existing?.manifestNumber || id, () =>
+      logisticsService.deleteManifest(id, currentStaffId),
+      undoEntryId ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addDischarge = (discharge: CourierCashDischarge) => {
@@ -1302,9 +1459,11 @@ export const useLogisticsData = () => {
     const snap = cloneSnapshot(scoped);
     setDischarges((prev) => [scoped, ...prev]);
     emitGuideAction('log_settle_payout');
-    void logisticsService.upsertDischarge(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'logistics_delivery',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1317,17 +1476,26 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setDischarges((prev) => prev.filter((d) => d.id !== snap.id));
-        void logisticsService.deleteDischarge(snap.id, currentStaffId).catch(() => {});
+        trackLogisticsWrite('logistics_discharges', snap.id, snap.dischargeNumber, () =>
+          logisticsService.deleteDischarge(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setDischarges((prev) => (prev.some((d) => d.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('logistics_discharges', re.id, currentStaffId)
-          .then(() => logisticsService.upsertDischarge(re))
-          .catch(() => {});
+        trackLogisticsWrite('logistics_discharges', re.id, re.dischargeNumber, () =>
+          syncCoordinator
+            .restoreRow('logistics_discharges', re.id, currentStaffId)
+            .then(() => logisticsService.upsertDischarge(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLogisticsWrite('logistics_discharges', scoped.id, scoped.dischargeNumber, () =>
+      logisticsService.upsertDischarge(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addRemittance = (remittance: MerchantRemittanceBatch) => {
@@ -1335,9 +1503,11 @@ export const useLogisticsData = () => {
     const snap = cloneSnapshot(scoped);
     setRemittances((prev) => [scoped, ...prev]);
     emitGuideAction('log_settle_payout');
-    void logisticsService.upsertRemittance(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'logistics_delivery',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1350,17 +1520,26 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setRemittances((prev) => prev.filter((r) => r.id !== snap.id));
-        void logisticsService.deleteRemittance(snap.id, currentStaffId).catch(() => {});
+        trackLogisticsWrite('logistics_remittances', snap.id, snap.batchNumber, () =>
+          logisticsService.deleteRemittance(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setRemittances((prev) => (prev.some((r) => r.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('logistics_remittances', re.id, currentStaffId)
-          .then(() => logisticsService.upsertRemittance(re))
-          .catch(() => {});
+        trackLogisticsWrite('logistics_remittances', re.id, re.batchNumber, () =>
+          syncCoordinator
+            .restoreRow('logistics_remittances', re.id, currentStaffId)
+            .then(() => logisticsService.upsertRemittance(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLogisticsWrite('logistics_remittances', scoped.id, scoped.batchNumber, () =>
+      logisticsService.upsertRemittance(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const executeRemittance = (batchId: string): { ok: boolean; error?: string } => {
@@ -1382,10 +1561,11 @@ export const useLogisticsData = () => {
     });
     const nextSnap = cloneSnapshot(executed);
     setRemittances((prev) => prev.map((r) => (r.id === batchId ? executed : r)));
-    void logisticsService.upsertRemittance(executed).catch(() => {});
-    void logisticsService.executeRemittanceValidated(batchId, true).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'logistics_delivery',
       operationType: 'status',
       businessId: activeBusinessId,
@@ -1399,14 +1579,27 @@ export const useLogisticsData = () => {
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setRemittances((prev) => prev.map((r) => (r.id === prevCopy.id ? prevCopy : r)));
-        void logisticsService.upsertRemittance(withBranch(prevCopy)).catch(() => {});
+        trackLogisticsWrite('logistics_remittances', prevCopy.id, prevCopy.batchNumber, () =>
+          logisticsService.upsertRemittance(withBranch(prevCopy)),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setRemittances((prev) => prev.map((r) => (r.id === nextCopy.id ? nextCopy : r)));
-        void logisticsService.upsertRemittance(nextCopy).catch(() => {});
+        trackLogisticsWrite('logistics_remittances', nextCopy.id, nextCopy.batchNumber, () =>
+          logisticsService.upsertRemittance(nextCopy),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLogisticsWrite('logistics_remittances', executed.id, existing.batchNumber, () =>
+      logisticsService.upsertRemittance(executed)
+    );
+    trackLogisticsWrite('logistics_remittances', batchId, existing.batchNumber, () =>
+      logisticsService.executeRemittanceValidated(batchId, true),
+      { opId, undoEntryId: undoEntry?.id }
+    );
     return { ok: true };
   };
 
@@ -1464,7 +1657,10 @@ export const useLogisticsData = () => {
     }
   };
 
-  const addParcelEvent = (ev: Omit<LogisticsParcelEvent, 'id' | 'occurredAt'>) => {
+  const addParcelEvent = (
+    ev: Omit<LogisticsParcelEvent, 'id' | 'occurredAt'>,
+    opts?: { silentToast?: boolean }
+  ) => {
     const record: LogisticsParcelEvent = withBranch({
       ...ev,
       id: `evt_${Date.now()}_${parcelEvents.length}`,
@@ -1472,7 +1668,10 @@ export const useLogisticsData = () => {
     });
     setParcelEvents((prev) => [record, ...prev]);
     emitGuideAction('log_scan_parcel');
-    void logisticsService.upsertParcelEvent(record, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_parcel_events', record.id, record.trackingCode, () =>
+      logisticsService.upsertParcelEvent(record, depthCtx),
+      opts?.silentToast ? undefined : { emitPillToast: true }
+    );
     return record;
   };
 
@@ -1483,7 +1682,10 @@ export const useLogisticsData = () => {
       capturedAt: new Date().toISOString(),
     });
     setPods((prev) => [pod, ...prev]);
-    void logisticsService.upsertDeliveryPod(pod, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_delivery_pods', pod.id, pod.trackingCode, () =>
+      logisticsService.upsertDeliveryPod(pod, depthCtx),
+      { emitPillToast: true }
+    );
 
     const existing = latestRef.current.shipments.find((s) => s.id === pod.parcelId);
     if (existing) {
@@ -1500,15 +1702,18 @@ export const useLogisticsData = () => {
         assignedDriverName: pod.driverName || existing.assignedDriverName,
       });
     }
-    addParcelEvent({
-      parcelId: pod.parcelId,
-      trackingCode: pod.trackingCode,
-      status: pod.outcome,
-      location: existing?.destinationWilaya || 'Terrain',
-      notes: pod.notes || pod.reasonCode || `POD ${pod.outcome} par ${pod.driverName}`,
-      notificationChannel: 'system',
-      notificationStatus: 'Sent',
-    });
+    addParcelEvent(
+      {
+        parcelId: pod.parcelId,
+        trackingCode: pod.trackingCode,
+        status: pod.outcome,
+        location: existing?.destinationWilaya || 'Terrain',
+        notes: pod.notes || pod.reasonCode || `POD ${pod.outcome} par ${pod.driverName}`,
+        notificationChannel: 'system',
+        notificationStatus: 'Sent',
+      },
+      { silentToast: true }
+    );
     return pod;
   };
 
@@ -1521,7 +1726,10 @@ export const useLogisticsData = () => {
     });
     setDriverPayouts((prev) => [payout, ...prev]);
     emitGuideAction('log_settle_payout');
-    void logisticsService.upsertDriverPayout(payout, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_driver_payouts', payout.id, payout.payoutNumber, () =>
+      logisticsService.upsertDriverPayout(payout, depthCtx),
+      { emitPillToast: true }
+    );
     return payout;
   };
 
@@ -1531,7 +1739,10 @@ export const useLogisticsData = () => {
       id: `vlog_${Date.now()}_${vehicleLogs.length}`,
     });
     setVehicleLogs((prev) => [log, ...prev]);
-    void logisticsService.upsertVehicleLog(log, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_vehicle_logs', log.id, log.vehiclePlate, () =>
+      logisticsService.upsertVehicleLog(log, depthCtx),
+      { emitPillToast: true }
+    );
     return log;
   };
 
@@ -1556,7 +1767,10 @@ export const useLogisticsData = () => {
       issuedAt: new Date().toISOString().slice(0, 10),
     });
     setMerchantFeeInvoices((prev) => [inv, ...prev]);
-    void logisticsService.upsertMerchantFeeInvoice(inv, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_merchant_fee_invoices', inv.id, inv.invoiceNumber, () =>
+      logisticsService.upsertMerchantFeeInvoice(inv, depthCtx),
+      { emitPillToast: true }
+    );
     return inv;
   };
 
@@ -1567,18 +1781,21 @@ export const useLogisticsData = () => {
       ordersImportedCount: 0,
     });
     setCarrierIntegrations((prev) => [item, ...prev]);
-    void logisticsService.upsertCarrierIntegration(item, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_carrier_integrations', item.id, item.storeName, () =>
+      logisticsService.upsertCarrierIntegration(item, depthCtx),
+      { emitPillToast: true }
+    );
     return item;
   };
 
   const toggleCarrierIntegration = (id: string) => {
-    setCarrierIntegrations((prev) =>
-      prev.map((c) => {
-        if (c.id !== id) return c;
-        const updated = { ...c, isActive: !c.isActive };
-        void logisticsService.upsertCarrierIntegration(updated, depthCtx).catch(() => {});
-        return updated;
-      })
+    const target = carrierIntegrations.find((c) => c.id === id);
+    if (!target) return;
+    const updated = { ...target, isActive: !target.isActive };
+    setCarrierIntegrations((prev) => prev.map((c) => (c.id === id ? updated : c)));
+    trackLogisticsWrite('logistics_carrier_integrations', updated.id, updated.storeName, () =>
+      logisticsService.upsertCarrierIntegration(updated, depthCtx),
+      { emitPillToast: true }
     );
   };
 
@@ -1590,7 +1807,10 @@ export const useLogisticsData = () => {
       createdAt: new Date().toISOString(),
     });
     setFreightWaybills((prev) => [item, ...prev]);
-    void logisticsService.upsertFreightWaybill(item, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_freight_waybills', item.id, item.waybillNumber, () =>
+      logisticsService.upsertFreightWaybill(item, depthCtx),
+      { emitPillToast: true }
+    );
     return item;
   };
 
@@ -1602,7 +1822,10 @@ export const useLogisticsData = () => {
       createdAt: new Date().toISOString(),
     });
     setMovingQuotes((prev) => [item, ...prev]);
-    void logisticsService.upsertMovingQuote(item, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_moving_quotes', item.id, item.quoteNumber, () =>
+      logisticsService.upsertMovingQuote(item, depthCtx),
+      { emitPillToast: true }
+    );
     return item;
   };
 
@@ -1613,7 +1836,10 @@ export const useLogisticsData = () => {
       recordedAt: new Date().toISOString(),
     });
     setColdChainLogs((prev) => [item, ...prev]);
-    void logisticsService.upsertColdChainLog(item, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_cold_chain_logs', item.id, item.vehiclePlate, () =>
+      logisticsService.upsertColdChainLog(item, depthCtx),
+      { emitPillToast: true }
+    );
     return item;
   };
 
@@ -1625,7 +1851,10 @@ export const useLogisticsData = () => {
       createdAt: new Date().toISOString(),
     });
     setCustomsDossiers((prev) => [item, ...prev]);
-    void logisticsService.upsertCustomsDossier(item, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_customs_dossiers', item.id, item.dossierNumber, () =>
+      logisticsService.upsertCustomsDossier(item, depthCtx),
+      { emitPillToast: true }
+    );
     return item;
   };
 
@@ -1637,7 +1866,10 @@ export const useLogisticsData = () => {
       createdAt: new Date().toISOString(),
     });
     setTowingDispatches((prev) => [item, ...prev]);
-    void logisticsService.upsertTowingDispatch(item, depthCtx).catch(() => {});
+    trackLogisticsWrite('logistics_towing_dispatches', item.id, item.dispatchNumber, () =>
+      logisticsService.upsertTowingDispatch(item, depthCtx),
+      { emitPillToast: true }
+    );
     return item;
   };
 

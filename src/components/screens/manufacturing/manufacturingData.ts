@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   ManufacturingBom,
   ManufacturingOrder,
@@ -32,7 +32,6 @@ import {
   addNotification,
   showToast,
 } from '../../../services/store';
-import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import { emitGuideAction } from '../../../guide/guideStore';
 import {
   cloneSnapshot,
@@ -47,18 +46,17 @@ import {
   subscribeConcurrencyResolutions,
   runWithConcurrency,
 } from '../../../lib/supabase/index';
+import { generateIdempotencyKey } from '../../../lib/supabase/offlineQueue';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
-import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
+import {
+  hydrateUnifiedSliceFromRemote,
+  pruneUnifiedBranchSlice,
+  registerUnifiedCategoryHydrator,
+  useUnifiedBranchSlice,
+} from '../../../lib/unifiedCategoryStore';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
-
-function mergeMfgById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
-  if (!remoteItems || remoteItems.length === 0) return localItems;
-  const map = new Map<string, T>();
-  localItems.forEach((item) => map.set(item.id, item));
-  remoteItems.forEach((item) => map.set(item.id, item));
-  return Array.from(map.values());
-}
 
 export const INITIAL_BOMS: ManufacturingBom[] = [
   {
@@ -858,6 +856,136 @@ export const INITIAL_CUTTING_PLANS: MfgCuttingPlan[] = (() => {
   ];
 })();
 
+registerUnifiedCategoryHydrator('manufacturing_production', ({ branchId, updatedAfter, onlyTables }) => {
+  const tier1Tasks: Array<() => Promise<void>> = [];
+  const tier2Tasks: Array<() => Promise<void>> = [];
+  const should = (tbl: string) => !onlyTables || onlyTables.has(tbl);
+
+  if (should('mfg_bom_recipes') || should('mfg_bom_ingredients')) {
+    tier1Tasks.push(async () => {
+      const rows = await manufacturingService.fetchBoms(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'boms', rows as ManufacturingBom[], {
+          legacyLocalStorageKey: 'atrium_mfg_boms',
+        });
+      }
+    });
+  }
+  if (should('mfg_orders')) {
+    tier1Tasks.push(async () => {
+      const rows = await manufacturingService.fetchOrders(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const next = hydrateUnifiedSliceFromRemote(branchId, 'orders', rows as ManufacturingOrder[], {
+          legacyLocalStorageKey: 'atrium_mfg_orders',
+        });
+        getAtriumActions().syncGroupBEntities({ mfgOrders: next }, branchId);
+      }
+    });
+  }
+  if (should('mfg_raw_materials')) {
+    tier1Tasks.push(async () => {
+      const rows = await manufacturingService.fetchRawMaterials(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_materials', rows as RawMaterialStockItem[], {
+          legacyLocalStorageKey: 'atrium_mfg_raw_materials_v2',
+        });
+      }
+    });
+  }
+  if (should('mfg_material_vouchers')) {
+    tier2Tasks.push(async () => {
+      const rows = await manufacturingService.fetchMaterialVouchers(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_vouchers', rows as MaterialTransferVoucher[], {
+          legacyLocalStorageKey: 'atrium_mfg_vouchers',
+        });
+      }
+    });
+  }
+  if (should('mfg_qc_inspections')) {
+    tier2Tasks.push(async () => {
+      const rows = await manufacturingService.fetchQcInspections(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_qc_records', rows as QualityInspectionRecord[], {
+          legacyLocalStorageKey: 'atrium_mfg_qc_records',
+        });
+      }
+    });
+  }
+  if (should('mfg_ncr_records')) {
+    tier2Tasks.push(async () => {
+      const rows = await manufacturingService.fetchNcrRecords(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_ncr_records', rows as MfgNcrRecord[], {
+          legacyLocalStorageKey: 'atrium_mfg_ncr_records_v1',
+        });
+      }
+    });
+  }
+  if (should('mfg_alerts') && !isPhase2_5TableQuarantined('mfg_alerts')) {
+    tier2Tasks.push(async () => {
+      const rows = await manufacturingService.fetchAlerts(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_alerts', rows as MfgAlertRecord[], {
+          legacyLocalStorageKey: 'atrium_mfg_alerts_v2',
+        });
+      }
+    });
+  }
+  if (should('mfg_finished_goods') && !isPhase2_5TableQuarantined('mfg_finished_goods')) {
+    tier2Tasks.push(async () => {
+      const rows = await manufacturingService.fetchFinishedGoods(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_finished_goods', rows as MfgFinishedGoodsLot[], {
+          legacyLocalStorageKey: 'atrium_mfg_finished_goods_v2',
+        });
+      }
+    });
+  }
+  if (should('mfg_workstations')) {
+    tier1Tasks.push(async () => {
+      const rows = await manufacturingService.fetchMachines(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_machines', rows as MfgMachineAsset[], {
+          legacyLocalStorageKey: 'atrium_mfg_machines_v2',
+        });
+      }
+    });
+  }
+  if (should('mfg_machine_maintenance') && !isPhase2_5TableQuarantined('mfg_machine_maintenance')) {
+    tier2Tasks.push(async () => {
+      const rows = await manufacturingService.fetchMaintenanceLogs(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_maintenance', rows as MfgMachineMaintenanceLog[], {
+          legacyLocalStorageKey: 'atrium_mfg_maintenance_v2',
+        });
+      }
+    });
+  }
+  if (should('mfg_workstation_logs')) {
+    tier2Tasks.push(async () => {
+      const rows = await manufacturingService.fetchSessionLogs(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_session_logs', rows as WorkstationSessionLog[], {
+          legacyLocalStorageKey: 'atrium_mfg_session_logs_v2',
+        });
+      }
+    });
+  }
+  if (should('mfg_cutting_plans') && !isPhase2_5TableQuarantined('mfg_cutting_plans')) {
+    tier2Tasks.push(async () => {
+      const rows = await manufacturingService.fetchCuttingPlans(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mfg_cutting_plans', rows as MfgCuttingPlan[], {
+          legacyLocalStorageKey: 'atrium_mfg_cutting_plans_v2',
+        });
+      }
+    });
+  }
+
+  return { tier1Tasks, tier2Tasks };
+});
+
 export const useManufacturingData = () => {
   const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
   const currentBusinessId = useAtriumSelector((s) => s.currentBusinessId);
@@ -882,212 +1010,110 @@ export const useManufacturingData = () => {
         '',
     }) as T;
 
-  const [boms, setBoms] = useState<ManufacturingBom[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_boms');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [boms, setBoms] = useUnifiedBranchSlice<ManufacturingBom[]>(
+    'boms',
+    activeBranchId,
+    [],
+    'atrium_mfg_boms'
+  );
+  const [orders, setOrders] = useUnifiedBranchSlice<ManufacturingOrder[]>(
+    'orders',
+    activeBranchId,
+    [],
+    'atrium_mfg_orders'
+  );
+  const [materials, setMaterials] = useUnifiedBranchSlice<RawMaterialStockItem[]>(
+    'mfg_materials',
+    activeBranchId,
+    [],
+    'atrium_mfg_raw_materials_v2'
+  );
+  const [vouchers, setVouchers] = useUnifiedBranchSlice<MaterialTransferVoucher[]>(
+    'mfg_vouchers',
+    activeBranchId,
+    [],
+    'atrium_mfg_vouchers'
+  );
+  const [qcRecords, setQcRecords] = useUnifiedBranchSlice<QualityInspectionRecord[]>(
+    'mfg_qc_records',
+    activeBranchId,
+    [],
+    'atrium_mfg_qc_records'
+  );
+  const [ncrRecords, setNcrRecords] = useUnifiedBranchSlice<MfgNcrRecord[]>(
+    'mfg_ncr_records',
+    activeBranchId,
+    [],
+    'atrium_mfg_ncr_records_v1'
+  );
+  const [alerts, setAlerts] = useUnifiedBranchSlice<MfgAlertRecord[]>(
+    'mfg_alerts',
+    activeBranchId,
+    [],
+    'atrium_mfg_alerts_v2'
+  );
+  const [finishedGoods, setFinishedGoods] = useUnifiedBranchSlice<MfgFinishedGoodsLot[]>(
+    'mfg_finished_goods',
+    activeBranchId,
+    [],
+    'atrium_mfg_finished_goods_v2'
+  );
+  const [machines, setMachines] = useUnifiedBranchSlice<MfgMachineAsset[]>(
+    'mfg_machines',
+    activeBranchId,
+    [],
+    'atrium_mfg_machines_v2'
+  );
+  const [maintenanceLogs, setMaintenanceLogs] = useUnifiedBranchSlice<MfgMachineMaintenanceLog[]>(
+    'mfg_maintenance',
+    activeBranchId,
+    [],
+    'atrium_mfg_maintenance_v2'
+  );
+  const [sessionLogs, setSessionLogs] = useUnifiedBranchSlice<WorkstationSessionLog[]>(
+    'mfg_session_logs',
+    activeBranchId,
+    [],
+    'atrium_mfg_session_logs_v2'
+  );
+  const [cuttingPlans, setCuttingPlans] = useUnifiedBranchSlice<MfgCuttingPlan[]>(
+    'mfg_cutting_plans',
+    activeBranchId,
+    [],
+    'atrium_mfg_cutting_plans_v2'
+  );
 
-  const [orders, setOrders] = useState<ManufacturingOrder[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_orders');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [materials, setMaterials] = useState<RawMaterialStockItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_raw_materials_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [vouchers, setVouchers] = useState<MaterialTransferVoucher[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_vouchers');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [qcRecords, setQcRecords] = useState<QualityInspectionRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_qc_records');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [ncrRecords, setNcrRecords] = useState<MfgNcrRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_ncr_records_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [alerts, setAlerts] = useState<MfgAlertRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_alerts_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [finishedGoods, setFinishedGoods] = useState<MfgFinishedGoodsLot[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_finished_goods_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [machines, setMachines] = useState<MfgMachineAsset[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_machines_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [maintenanceLogs, setMaintenanceLogs] = useState<MfgMachineMaintenanceLog[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_maintenance_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [sessionLogs, setSessionLogs] = useState<WorkstationSessionLog[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_session_logs_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [cuttingPlans, setCuttingPlans] = useState<MfgCuttingPlan[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_mfg_cutting_plans_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  // LocalStorage synchronizers (idle-deferred)
-  useIdlePersist('atrium_mfg_boms', boms);
-  useIdlePersist('atrium_mfg_orders', orders);
-  useIdlePersist('atrium_mfg_raw_materials_v2', materials);
-  useIdlePersist('atrium_mfg_vouchers', vouchers);
-  useIdlePersist('atrium_mfg_qc_records', qcRecords);
-  useIdlePersist('atrium_mfg_ncr_records_v1', ncrRecords);
-  useIdlePersist('atrium_mfg_alerts_v2', alerts);
-  useIdlePersist('atrium_mfg_finished_goods_v2', finishedGoods);
-  useIdlePersist('atrium_mfg_machines_v2', machines);
-  useIdlePersist('atrium_mfg_maintenance_v2', maintenanceLogs);
-  useIdlePersist('atrium_mfg_session_logs_v2', sessionLogs);
-  useIdlePersist('atrium_mfg_cutting_plans_v2', cuttingPlans);
+  const trackMfgWrite = useCallback(
+    <TResult,>(
+      table: string,
+      recordId: string,
+      entityLabel: string,
+      write: () => Promise<TResult>,
+      opts?: { opId?: string; undoEntryId?: string; emitPillToast?: boolean; pillTitle?: string }
+    ) =>
+      runTrackedSyncWrite<TResult>({
+        branchId: activeBranchId,
+        category: 'manufacturing_production',
+        vertical: 'manufacturing_production',
+        table,
+        recordId,
+        entityLabel,
+        opId: opts?.opId,
+        undoEntryId: opts?.undoEntryId,
+        emitPillToast: opts?.emitPillToast,
+        pillTitle: opts?.pillTitle,
+        write,
+      }),
+    [activeBranchId]
+  );
 
   useEffect(() => {
     getAtriumActions().syncGroupBEntities({ mfgOrders: orders }, activeBranchId);
   }, [orders, activeBranchId]);
 
-  // Hydrate manufacturing vertical state from Supabase when configured
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    let cancelled = false;
-
-    void syncCoordinator.runSingleFlight(`manufacturing:${activeBranchId}`, async () => {
-      await syncCoordinator.flushQueue().catch(() => {});
-      const [
-        remoteBoms,
-        remoteOrders,
-        remoteMaterials,
-        remoteVouchers,
-        remoteQc,
-        remoteNcrs,
-        remoteAlerts,
-        remoteFinishedGoods,
-        remoteMachines,
-        remoteMaintenance,
-        remoteSessions,
-        remoteCuttingPlans,
-      ] = await runWithConcurrency(
-        [
-          () => manufacturingService.fetchBoms(activeBranchId),
-          () => manufacturingService.fetchOrders(activeBranchId),
-          () => manufacturingService.fetchRawMaterials(activeBranchId),
-          () => manufacturingService.fetchMaterialVouchers(activeBranchId),
-          () => manufacturingService.fetchQcInspections(activeBranchId),
-          () => manufacturingService.fetchNcrRecords(activeBranchId),
-          () => isPhase2_5TableQuarantined('mfg_alerts') ? Promise.resolve([]) : manufacturingService.fetchAlerts(activeBranchId),
-          () => isPhase2_5TableQuarantined('mfg_finished_goods') ? Promise.resolve([]) : manufacturingService.fetchFinishedGoods(activeBranchId),
-          () => manufacturingService.fetchMachines(activeBranchId),
-          () => isPhase2_5TableQuarantined('mfg_machine_maintenance') ? Promise.resolve([]) : manufacturingService.fetchMaintenanceLogs(activeBranchId),
-          () => manufacturingService.fetchSessionLogs(activeBranchId),
-          () => isPhase2_5TableQuarantined('mfg_cutting_plans') ? Promise.resolve([]) : manufacturingService.fetchCuttingPlans(activeBranchId),
-        ],
-        4
-      );
-
-      if (cancelled) return;
-      if (Array.isArray(remoteBoms) && remoteBoms.length > 0) {
-        setBoms((prev) => mergeMfgById(prev, remoteBoms as ManufacturingBom[]));
-      }
-      if (Array.isArray(remoteOrders) && remoteOrders.length > 0) {
-        setOrders((prev) => mergeMfgById(prev, remoteOrders as ManufacturingOrder[]));
-      }
-      if (Array.isArray(remoteMaterials) && remoteMaterials.length > 0) {
-        setMaterials((prev) => mergeMfgById(prev, remoteMaterials as RawMaterialStockItem[]));
-      }
-      if (Array.isArray(remoteVouchers) && remoteVouchers.length > 0) {
-        setVouchers((prev) => mergeMfgById(prev, remoteVouchers as MaterialTransferVoucher[]));
-      }
-      if (Array.isArray(remoteQc) && remoteQc.length > 0) {
-        setQcRecords((prev) => mergeMfgById(prev, remoteQc as QualityInspectionRecord[]));
-      }
-      if (Array.isArray(remoteNcrs) && remoteNcrs.length > 0) {
-        setNcrRecords((prev) => mergeMfgById(prev, remoteNcrs as MfgNcrRecord[]));
-      }
-      if (Array.isArray(remoteAlerts) && remoteAlerts.length > 0) {
-        setAlerts((prev) => mergeMfgById(prev, remoteAlerts as MfgAlertRecord[]));
-      }
-      if (Array.isArray(remoteFinishedGoods) && remoteFinishedGoods.length > 0) {
-        setFinishedGoods((prev) => mergeMfgById(prev, remoteFinishedGoods as MfgFinishedGoodsLot[]));
-      }
-      if (Array.isArray(remoteMachines) && remoteMachines.length > 0) {
-        setMachines((prev) => mergeMfgById(prev, remoteMachines as MfgMachineAsset[]));
-      }
-      if (Array.isArray(remoteMaintenance) && remoteMaintenance.length > 0) {
-        setMaintenanceLogs((prev) => mergeMfgById(prev, remoteMaintenance as MfgMachineMaintenanceLog[]));
-      }
-      if (Array.isArray(remoteSessions) && remoteSessions.length > 0) {
-        setSessionLogs((prev) => mergeMfgById(prev, remoteSessions as WorkstationSessionLog[]));
-      }
-      if (Array.isArray(remoteCuttingPlans) && remoteCuttingPlans.length > 0) {
-        setCuttingPlans((prev) => mergeMfgById(prev, remoteCuttingPlans as MfgCuttingPlan[]));
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    void getAtriumActions().ensureCategoryHydrated(activeBranchId, 'manufacturing_production');
   }, [activeBranchId]);
 
   useEffect(() => {
@@ -1110,25 +1136,24 @@ export const useManufacturingData = () => {
     ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
-      const prune = <T extends { id: string }>(table: string, setter: React.Dispatch<React.SetStateAction<T[]>>) => {
+      const prune = (table: string, sliceKey: string) => {
         const ids = deletedIdsByTable[table];
         if (!ids || ids.length === 0) return;
-        const idSet = new Set(ids);
-        setter((prev) => prev.filter((item) => !idSet.has(item.id)));
+        pruneUnifiedBranchSlice(activeBranchId, sliceKey, ids);
       };
 
-      prune('mfg_bom_recipes', setBoms);
-      prune('mfg_orders', setOrders);
-      prune('mfg_raw_materials', setMaterials);
-      prune('mfg_material_vouchers', setVouchers);
-      prune('mfg_qc_inspections', setQcRecords);
-      prune('mfg_ncr_records', setNcrRecords);
-      prune('mfg_alerts', setAlerts);
-      prune('mfg_finished_goods', setFinishedGoods);
-      prune('mfg_workstations', setMachines);
-      prune('mfg_machine_maintenance', setMaintenanceLogs);
-      prune('mfg_workstation_logs', setSessionLogs);
-      prune('mfg_cutting_plans', setCuttingPlans);
+      prune('mfg_bom_recipes', 'boms');
+      prune('mfg_orders', 'orders');
+      prune('mfg_raw_materials', 'mfg_materials');
+      prune('mfg_material_vouchers', 'mfg_vouchers');
+      prune('mfg_qc_inspections', 'mfg_qc_records');
+      prune('mfg_ncr_records', 'mfg_ncr_records');
+      prune('mfg_alerts', 'mfg_alerts');
+      prune('mfg_finished_goods', 'mfg_finished_goods');
+      prune('mfg_workstations', 'mfg_machines');
+      prune('mfg_machine_maintenance', 'mfg_maintenance');
+      prune('mfg_workstation_logs', 'mfg_session_logs');
+      prune('mfg_cutting_plans', 'mfg_cutting_plans');
 
       const changedSet = new Set(changedTables);
       const tasks: Array<() => Promise<void>> = [];
@@ -1137,7 +1162,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchBoms(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setBoms((prev) => mergeMfgById(prev, rows as ManufacturingBom[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'boms', rows as ManufacturingBom[]);
           }
         });
       }
@@ -1145,7 +1170,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchOrders(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setOrders((prev) => mergeMfgById(prev, rows as ManufacturingOrder[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'orders', rows as ManufacturingOrder[]);
           }
         });
       }
@@ -1153,7 +1178,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchRawMaterials(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setMaterials((prev) => mergeMfgById(prev, rows as RawMaterialStockItem[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_materials', rows as RawMaterialStockItem[]);
           }
         });
       }
@@ -1161,7 +1186,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchMaterialVouchers(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setVouchers((prev) => mergeMfgById(prev, rows as MaterialTransferVoucher[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_vouchers', rows as MaterialTransferVoucher[]);
           }
         });
       }
@@ -1169,7 +1194,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchQcInspections(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setQcRecords((prev) => mergeMfgById(prev, rows as QualityInspectionRecord[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_qc_records', rows as QualityInspectionRecord[]);
           }
         });
       }
@@ -1177,7 +1202,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchNcrRecords(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setNcrRecords((prev) => mergeMfgById(prev, rows as MfgNcrRecord[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_ncr_records', rows as MfgNcrRecord[]);
           }
         });
       }
@@ -1185,7 +1210,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchAlerts(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setAlerts((prev) => mergeMfgById(prev, rows as MfgAlertRecord[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_alerts', rows as MfgAlertRecord[]);
           }
         });
       }
@@ -1193,7 +1218,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchFinishedGoods(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setFinishedGoods((prev) => mergeMfgById(prev, rows as MfgFinishedGoodsLot[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_finished_goods', rows as MfgFinishedGoodsLot[]);
           }
         });
       }
@@ -1201,7 +1226,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchMachines(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setMachines((prev) => mergeMfgById(prev, rows as MfgMachineAsset[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_machines', rows as MfgMachineAsset[]);
           }
         });
       }
@@ -1209,7 +1234,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchMaintenanceLogs(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setMaintenanceLogs((prev) => mergeMfgById(prev, rows as MfgMachineMaintenanceLog[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_maintenance', rows as MfgMachineMaintenanceLog[]);
           }
         });
       }
@@ -1217,7 +1242,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchSessionLogs(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setSessionLogs((prev) => mergeMfgById(prev, rows as WorkstationSessionLog[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_session_logs', rows as WorkstationSessionLog[]);
           }
         });
       }
@@ -1225,7 +1250,7 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchCuttingPlans(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setCuttingPlans((prev) => mergeMfgById(prev, rows as MfgCuttingPlan[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_cutting_plans', rows as MfgCuttingPlan[]);
           }
         });
       }
@@ -1249,63 +1274,63 @@ export const useManufacturingData = () => {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchBoms(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setBoms((prev) => mergeMfgById(prev, rows as ManufacturingBom[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'boms', rows as ManufacturingBom[]);
           }
         });
       } else if (evt.table === 'mfg_orders') {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchOrders(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setOrders((prev) => mergeMfgById(prev, rows as ManufacturingOrder[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'orders', rows as ManufacturingOrder[]);
           }
         });
       } else if (evt.table === 'mfg_raw_materials') {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchRawMaterials(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setMaterials((prev) => mergeMfgById(prev, rows as RawMaterialStockItem[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_materials', rows as RawMaterialStockItem[]);
           }
         });
       } else if (evt.table === 'mfg_material_vouchers') {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchMaterialVouchers(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setVouchers((prev) => mergeMfgById(prev, rows as MaterialTransferVoucher[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_vouchers', rows as MaterialTransferVoucher[]);
           }
         });
       } else if (evt.table === 'mfg_qc_inspections') {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchQcInspections(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setQcRecords((prev) => mergeMfgById(prev, rows as QualityInspectionRecord[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_qc_records', rows as QualityInspectionRecord[]);
           }
         });
       } else if (evt.table === 'mfg_alerts') {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchAlerts(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setAlerts((prev) => mergeMfgById(prev, rows as MfgAlertRecord[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_alerts', rows as MfgAlertRecord[]);
           }
         });
       } else if (evt.table === 'mfg_finished_goods') {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchFinishedGoods(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setFinishedGoods((prev) => mergeMfgById(prev, rows as MfgFinishedGoodsLot[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_finished_goods', rows as MfgFinishedGoodsLot[]);
           }
         });
       } else if (evt.table === 'mfg_workstations') {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchMachines(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setMachines((prev) => mergeMfgById(prev, rows as MfgMachineAsset[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_machines', rows as MfgMachineAsset[]);
           }
         });
       } else if (evt.table === 'mfg_machine_maintenance') {
         tasks.push(async () => {
           const rows = await manufacturingService.fetchMaintenanceLogs(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setMaintenanceLogs((prev) => mergeMfgById(prev, rows as MfgMachineMaintenanceLog[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_maintenance', rows as MfgMachineMaintenanceLog[]);
           }
         });
       }
@@ -1380,9 +1405,11 @@ export const useManufacturingData = () => {
     const snap = cloneSnapshot(scoped);
     setOrders((prev) => [scoped, ...prev]);
     emitGuideAction('mfg_create_order');
-    void manufacturingService.upsertOrder(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'manufacturing_production',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1395,17 +1422,26 @@ export const useManufacturingData = () => {
       }),
       undo: () => {
         setOrders((prev) => prev.filter((o) => o.id !== snap.id));
-        void manufacturingService.deleteOrder(snap.id, currentStaffId).catch(() => {});
+        trackMfgWrite('mfg_orders', snap.id, snap.orderNumber, () =>
+          manufacturingService.deleteOrder(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setOrders((prev) => (prev.some((o) => o.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('mfg_orders', re.id, currentStaffId)
-          .then(() => manufacturingService.upsertOrder(re))
-          .catch(() => {});
+        trackMfgWrite('mfg_orders', re.id, re.orderNumber, () =>
+          syncCoordinator
+            .restoreRow('mfg_orders', re.id, currentStaffId)
+            .then(() => manufacturingService.upsertOrder(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMfgWrite('mfg_orders', scoped.id, scoped.orderNumber, () =>
+      manufacturingService.upsertOrder(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateOrder = (order: ManufacturingOrder) => {
@@ -1414,10 +1450,13 @@ export const useManufacturingData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setOrders((prev) => prev.map((o) => (o.id === order.id ? scoped : o)));
-    void manufacturingService.upsertOrder(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('mfg');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'manufacturing_production',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1431,25 +1470,39 @@ export const useManufacturingData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setOrders((prev) => prev.map((o) => (o.id === prevCopy.id ? prevCopy : o)));
-          void manufacturingService.upsertOrder(withBranch(prevCopy)).catch(() => {});
+          trackMfgWrite('mfg_orders', prevCopy.id, prevCopy.orderNumber, () =>
+            manufacturingService.upsertOrder(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setOrders((prev) => prev.map((o) => (o.id === nextCopy.id ? nextCopy : o)));
-          void manufacturingService.upsertOrder(nextCopy).catch(() => {});
+          trackMfgWrite('mfg_orders', nextCopy.id, nextCopy.orderNumber, () =>
+            manufacturingService.upsertOrder(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackMfgWrite('mfg_orders', scoped.id, scoped.orderNumber, () =>
+      manufacturingService.upsertOrder(scoped),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const deleteOrder = (id: string) => {
     const idx = latestRef.current.orders.findIndex((o) => o.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.orders[idx]) : null;
     setOrders((prev) => prev.filter((o) => o.id !== id));
-    void manufacturingService.deleteOrder(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('mfg');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'manufacturing_production',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1462,17 +1515,27 @@ export const useManufacturingData = () => {
         }),
         undo: () => {
           restoreAt(setOrders, existing, idx);
-          void syncCoordinator
-            .restoreRow('mfg_orders', existing.id, currentStaffId)
-            .then(() => manufacturingService.upsertOrder(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackMfgWrite('mfg_orders', existing.id, existing.orderNumber, () =>
+            syncCoordinator
+              .restoreRow('mfg_orders', existing.id, currentStaffId)
+              .then(() => manufacturingService.upsertOrder(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setOrders((prev) => prev.filter((o) => o.id !== existing.id));
-          void manufacturingService.deleteOrder(existing.id, currentStaffId).catch(() => {});
+          trackMfgWrite('mfg_orders', existing.id, existing.orderNumber, () =>
+            manufacturingService.deleteOrder(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackMfgWrite('mfg_orders', id, existing?.orderNumber || id, () =>
+      manufacturingService.deleteOrder(id, currentStaffId),
+      existing ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const updateOrderStatus = (id: string, status: ManufacturingOrder['status']) => {
@@ -1482,7 +1545,6 @@ export const useManufacturingData = () => {
     const next = withBranch({ ...existing, status });
     const nextSnap = cloneSnapshot(next);
     setOrders((prev) => prev.map((o) => (o.id === id ? next : o)));
-    void manufacturingService.upsertOrder(next).catch(() => {});
 
     const rewardAmt = dzdToCentimes(Number(existing.totalCostDzd || 0));
     if (status === 'Completed' && existing.status !== 'Completed' && rewardAmt > 0 && (existing.crmPartyId || existing.clientName)) {
@@ -1510,7 +1572,10 @@ export const useManufacturingData = () => {
       );
     }
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'manufacturing_production',
       operationType: 'status',
       businessId: activeBusinessId,
@@ -1524,7 +1589,10 @@ export const useManufacturingData = () => {
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setOrders((prev) => prev.map((o) => (o.id === prevCopy.id ? prevCopy : o)));
-        void manufacturingService.upsertOrder(withBranch(prevCopy)).catch(() => {});
+        trackMfgWrite('mfg_orders', prevCopy.id, prevCopy.orderNumber, () =>
+          manufacturingService.upsertOrder(withBranch(prevCopy)),
+          { emitPillToast: true }
+        );
         if (nextSnap.status === 'Completed' && prevCopy.status !== 'Completed') {
           getAtriumActions().reverseRewardEventsForSource(
             'mfg_order',
@@ -1536,9 +1604,16 @@ export const useManufacturingData = () => {
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setOrders((prev) => prev.map((o) => (o.id === nextCopy.id ? nextCopy : o)));
-        void manufacturingService.upsertOrder(nextCopy).catch(() => {});
+        trackMfgWrite('mfg_orders', nextCopy.id, nextCopy.orderNumber, () =>
+          manufacturingService.upsertOrder(nextCopy),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMfgWrite('mfg_orders', next.id, next.orderNumber, () =>
+      manufacturingService.upsertOrder(next),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   // BOM CRUD
@@ -1547,9 +1622,11 @@ export const useManufacturingData = () => {
     const snap = cloneSnapshot(scoped);
     setBoms((prev) => [scoped, ...prev]);
     emitGuideAction('mfg_add_bom');
-    void manufacturingService.upsertBom(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'manufacturing_production',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1562,17 +1639,26 @@ export const useManufacturingData = () => {
       }),
       undo: () => {
         setBoms((prev) => prev.filter((b) => b.id !== snap.id));
-        void manufacturingService.deleteBom(snap.id, currentStaffId).catch(() => {});
+        trackMfgWrite('mfg_bom_recipes', snap.id, snap.bomCode, () =>
+          manufacturingService.deleteBom(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setBoms((prev) => (prev.some((b) => b.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('mfg_bom_recipes', re.id, currentStaffId)
-          .then(() => manufacturingService.upsertBom(re))
-          .catch(() => {});
+        trackMfgWrite('mfg_bom_recipes', re.id, re.bomCode, () =>
+          syncCoordinator
+            .restoreRow('mfg_bom_recipes', re.id, currentStaffId)
+            .then(() => manufacturingService.upsertBom(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMfgWrite('mfg_bom_recipes', scoped.id, scoped.bomCode, () =>
+      manufacturingService.upsertBom(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const forkBom = (sourceBom: ManufacturingBom, updates: Partial<ManufacturingBom>) => {
@@ -1583,7 +1669,10 @@ export const useManufacturingData = () => {
       scopedNext,
       ...prev.map((b) => (b.id === scopedArchived.id ? scopedArchived : b)),
     ]);
-    void manufacturingService.forkBomVersion(scopedArchived.id, scopedNext).catch(() => {});
+    trackMfgWrite('mfg_bom_recipes', scopedNext.id, scopedNext.bomCode, () =>
+      manufacturingService.forkBomVersion(scopedArchived.id, scopedNext),
+      { emitPillToast: true }
+    );
     showToast({
       type: 'info',
       title: pickLocalizedText(language, {
@@ -1610,10 +1699,13 @@ export const useManufacturingData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setBoms((prev) => prev.map((b) => (b.id === bom.id ? scoped : b)));
-    void manufacturingService.upsertBom(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('mfg');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'manufacturing_production',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1627,15 +1719,26 @@ export const useManufacturingData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setBoms((prev) => prev.map((b) => (b.id === prevCopy.id ? prevCopy : b)));
-          void manufacturingService.upsertBom(withBranch(prevCopy)).catch(() => {});
+          trackMfgWrite('mfg_bom_recipes', prevCopy.id, prevCopy.bomCode, () =>
+            manufacturingService.upsertBom(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setBoms((prev) => prev.map((b) => (b.id === nextCopy.id ? nextCopy : b)));
-          void manufacturingService.upsertBom(nextCopy).catch(() => {});
+          trackMfgWrite('mfg_bom_recipes', nextCopy.id, nextCopy.bomCode, () =>
+            manufacturingService.upsertBom(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackMfgWrite('mfg_bom_recipes', scoped.id, scoped.bomCode, () =>
+      manufacturingService.upsertBom(scoped),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
     return scoped;
   };
 
@@ -1643,10 +1746,13 @@ export const useManufacturingData = () => {
     const idx = latestRef.current.boms.findIndex((b) => b.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.boms[idx]) : null;
     setBoms((prev) => prev.filter((b) => b.id !== id));
-    void manufacturingService.deleteBom(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('mfg');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'manufacturing_production',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1659,17 +1765,27 @@ export const useManufacturingData = () => {
         }),
         undo: () => {
           restoreAt(setBoms, existing, idx);
-          void syncCoordinator
-            .restoreRow('mfg_bom_recipes', existing.id, currentStaffId)
-            .then(() => manufacturingService.upsertBom(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackMfgWrite('mfg_bom_recipes', existing.id, existing.bomCode, () =>
+            syncCoordinator
+              .restoreRow('mfg_bom_recipes', existing.id, currentStaffId)
+              .then(() => manufacturingService.upsertBom(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setBoms((prev) => prev.filter((b) => b.id !== existing.id));
-          void manufacturingService.deleteBom(existing.id, currentStaffId).catch(() => {});
+          trackMfgWrite('mfg_bom_recipes', existing.id, existing.bomCode, () =>
+            manufacturingService.deleteBom(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackMfgWrite('mfg_bom_recipes', id, existing?.bomCode || id, () =>
+      manufacturingService.deleteBom(id, currentStaffId),
+      existing ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   // Raw Materials CRUD
@@ -1722,7 +1838,6 @@ export const useManufacturingData = () => {
     const scoped = withBranch(voucher);
     const snap = cloneSnapshot(scoped);
     setVouchers((prev) => [scoped, ...prev]);
-    void manufacturingService.processMaterialVoucher(scoped).catch(() => {});
 
     if (scoped.voucherType === 'BonDeReception') {
       for (const item of scoped.items || []) {
@@ -1748,7 +1863,9 @@ export const useManufacturingData = () => {
                 cmupRecalcDeltaCentimes: (o.cmupRecalcDeltaCentimes || 0) + delta,
                 updatedAt: new Date().toISOString(),
               };
-              void manufacturingService.upsertOrder(nextOrder).catch(() => {});
+              trackMfgWrite('mfg_orders', nextOrder.id, nextOrder.orderNumber, () =>
+                manufacturingService.upsertOrder(nextOrder)
+              );
               return nextOrder;
             })
           );
@@ -1769,7 +1886,10 @@ export const useManufacturingData = () => {
       }
     }
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'manufacturing_production',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1782,17 +1902,26 @@ export const useManufacturingData = () => {
       }),
       undo: () => {
         setVouchers((prev) => prev.filter((v) => v.id !== snap.id));
-        void syncCoordinator.softDeleteRow('mfg_material_vouchers', snap.id, currentStaffId).catch(() => {});
+        trackMfgWrite('mfg_material_vouchers', snap.id, snap.voucherNumber, () =>
+          syncCoordinator.softDeleteRow('mfg_material_vouchers', snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setVouchers((prev) => (prev.some((v) => v.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('mfg_material_vouchers', re.id, currentStaffId)
-          .then(() => manufacturingService.processMaterialVoucher(re))
-          .catch(() => {});
+        trackMfgWrite('mfg_material_vouchers', re.id, re.voucherNumber, () =>
+          syncCoordinator
+            .restoreRow('mfg_material_vouchers', re.id, currentStaffId)
+            .then(() => manufacturingService.processMaterialVoucher(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMfgWrite('mfg_material_vouchers', scoped.id, scoped.voucherNumber, () =>
+      manufacturingService.processMaterialVoucher(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   // Quality Inspections CRUD
@@ -1801,9 +1930,11 @@ export const useManufacturingData = () => {
     const snap = cloneSnapshot(scoped);
     setQcRecords((prev) => [scoped, ...prev]);
     emitGuideAction('mfg_record_qc');
-    void manufacturingService.upsertQcInspection(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'manufacturing_production',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1816,17 +1947,26 @@ export const useManufacturingData = () => {
       }),
       undo: () => {
         setQcRecords((prev) => prev.filter((q) => q.id !== snap.id));
-        void syncCoordinator.softDeleteRow('mfg_qc_inspections', snap.id, currentStaffId).catch(() => {});
+        trackMfgWrite('mfg_qc_inspections', snap.id, snap.inspectionNumber, () =>
+          syncCoordinator.softDeleteRow('mfg_qc_inspections', snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setQcRecords((prev) => (prev.some((q) => q.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('mfg_qc_inspections', re.id, currentStaffId)
-          .then(() => manufacturingService.upsertQcInspection(re))
-          .catch(() => {});
+        trackMfgWrite('mfg_qc_inspections', re.id, re.inspectionNumber, () =>
+          syncCoordinator
+            .restoreRow('mfg_qc_inspections', re.id, currentStaffId)
+            .then(() => manufacturingService.upsertQcInspection(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMfgWrite('mfg_qc_inspections', scoped.id, scoped.inspectionNumber, () =>
+      manufacturingService.upsertQcInspection(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateQcRecord = (record: QualityInspectionRecord) => {
@@ -1835,10 +1975,13 @@ export const useManufacturingData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setQcRecords((prev) => prev.map((q) => (q.id === record.id ? scoped : q)));
-    void manufacturingService.upsertQcInspection(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('mfg');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'manufacturing_production',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1852,15 +1995,26 @@ export const useManufacturingData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setQcRecords((prev) => prev.map((q) => (q.id === prevCopy.id ? prevCopy : q)));
-          void manufacturingService.upsertQcInspection(withBranch(prevCopy)).catch(() => {});
+          trackMfgWrite('mfg_qc_inspections', prevCopy.id, prevCopy.inspectionNumber, () =>
+            manufacturingService.upsertQcInspection(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setQcRecords((prev) => prev.map((q) => (q.id === nextCopy.id ? nextCopy : q)));
-          void manufacturingService.upsertQcInspection(nextCopy).catch(() => {});
+          trackMfgWrite('mfg_qc_inspections', nextCopy.id, nextCopy.inspectionNumber, () =>
+            manufacturingService.upsertQcInspection(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackMfgWrite('mfg_qc_inspections', scoped.id, scoped.inspectionNumber, () =>
+      manufacturingService.upsertQcInspection(scoped),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   // Gate 1 Condition #2: Record Scrapped QC + MfgNcrRecord ONLY; hold all stock/WIP/CMUP valuation adjustments.
@@ -1900,11 +2054,11 @@ export const useManufacturingData = () => {
     const scopedNcr = withBranch(ncrRecord) as MfgNcrRecord;
     setQcRecords((prev) => [scopedQc, ...prev]);
     setNcrRecords((prev) => [scopedNcr, ...prev]);
-    void manufacturingService
-      .recordScrapWithNcr({ qcRecord: scopedQc, ncrRecord: scopedNcr })
-      .catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'manufacturing_production',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1918,17 +2072,27 @@ export const useManufacturingData = () => {
       undo: () => {
         setQcRecords((prev) => prev.filter((q) => q.id !== scopedQc.id));
         setNcrRecords((prev) => prev.filter((n) => n.id !== scopedNcr.id));
-        void syncCoordinator.softDeleteRow('mfg_ncr_records', scopedNcr.id, currentStaffId).catch(() => {});
-        void syncCoordinator.softDeleteRow('mfg_qc_inspections', scopedQc.id, currentStaffId).catch(() => {});
+        trackMfgWrite('mfg_ncr_records', scopedNcr.id, scopedNcr.ncrNumber, () =>
+          syncCoordinator.softDeleteRow('mfg_ncr_records', scopedNcr.id, currentStaffId),
+          { emitPillToast: true }
+        );
+        trackMfgWrite('mfg_qc_inspections', scopedQc.id, scopedQc.inspectionNumber, () =>
+          syncCoordinator.softDeleteRow('mfg_qc_inspections', scopedQc.id, currentStaffId)
+        );
       },
       redo: () => {
         setQcRecords((prev) => (prev.some((q) => q.id === scopedQc.id) ? prev : [scopedQc, ...prev]));
         setNcrRecords((prev) => (prev.some((n) => n.id === scopedNcr.id) ? prev : [scopedNcr, ...prev]));
-        void manufacturingService
-          .recordScrapWithNcr({ qcRecord: scopedQc, ncrRecord: scopedNcr })
-          .catch(() => {});
+        trackMfgWrite('mfg_ncr_records', scopedNcr.id, scopedNcr.ncrNumber, () =>
+          manufacturingService.recordScrapWithNcr({ qcRecord: scopedQc, ncrRecord: scopedNcr }),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMfgWrite('mfg_ncr_records', scopedNcr.id, scopedNcr.ncrNumber, () =>
+      manufacturingService.recordScrapWithNcr({ qcRecord: scopedQc, ncrRecord: scopedNcr }),
+      { opId, undoEntryId: undoEntry?.id }
+    );
 
     return { qcRecord: scopedQc, ncrRecord: scopedNcr };
   };
@@ -1940,7 +2104,10 @@ export const useManufacturingData = () => {
   ) => {
     const scopedLog = withBranch(log);
     setSessionLogs((prev) => [scopedLog, ...prev]);
-    void manufacturingService.upsertSessionLog(scopedLog).catch(() => {});
+    trackMfgWrite('mfg_workstation_logs', scopedLog.id, scopedLog.orderNumber || scopedLog.workCenterName || scopedLog.id, () =>
+      manufacturingService.upsertSessionLog(scopedLog),
+      { emitPillToast: true }
+    );
 
     const targetMachine = latestRef.current.machines.find(
       (m) => m.id === scopedLog.workCenterId || m.name === scopedLog.workCenterName
@@ -1952,7 +2119,9 @@ export const useManufacturingData = () => {
         scopedLog.goodQuantity + scopedLog.scrapQuantity
       );
       setMachines((prev) => prev.map((m) => (m.id === updatedMachine.id ? updatedMachine : m)));
-      void manufacturingService.upsertMachine(updatedMachine).catch(() => {});
+      trackMfgWrite('mfg_workstations', updatedMachine.id, updatedMachine.name, () =>
+        manufacturingService.upsertMachine(updatedMachine)
+      );
     }
 
     const targetOrder = latestRef.current.orders.find(
@@ -1978,7 +2147,9 @@ export const useManufacturingData = () => {
         updatedAt: new Date().toISOString(),
       };
       setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
-      void manufacturingService.upsertOrder(updatedOrder).catch(() => {});
+      trackMfgWrite('mfg_orders', updatedOrder.id, updatedOrder.orderNumber, () =>
+        manufacturingService.upsertOrder(updatedOrder)
+      );
     }
 
     const effectiveRate = ratePerPieceCentimes ?? scopedLog.pieceRateCentimes ?? targetOrder?.unitPieceRateCentimes ?? 0;
@@ -2051,7 +2222,6 @@ export const useManufacturingData = () => {
       createdAt: new Date().toISOString(),
     });
     setAlerts((prev) => [alert, ...prev]);
-    void manufacturingService.triggerAndonAlert(alert).catch(() => {});
 
     addNotification({
       title: `${alert.alertNumber} — ${input.workstationName || input.orderNumber || 'Atelier'}`,
@@ -2061,7 +2231,10 @@ export const useManufacturingData = () => {
       targetScreen: 'mfg_workstation',
     });
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'manufacturing_production',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -2074,9 +2247,16 @@ export const useManufacturingData = () => {
       }),
       undo: () => {
         setAlerts((prev) => prev.filter((a) => a.id !== alert.id));
-        void syncCoordinator.softDeleteRow('mfg_alerts', alert.id, currentStaffId).catch(() => {});
+        trackMfgWrite('mfg_alerts', alert.id, alert.alertNumber, () =>
+          syncCoordinator.softDeleteRow('mfg_alerts', alert.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMfgWrite('mfg_alerts', alert.id, alert.alertNumber, () =>
+      manufacturingService.triggerAndonAlert(alert),
+      { opId, undoEntryId: undoEntry?.id }
+    );
     return alert;
   };
 
@@ -2088,6 +2268,7 @@ export const useManufacturingData = () => {
   ) => {
     const nowIso = new Date().toISOString();
     const nextStatus: MfgAlertRecord['status'] = action === 'acknowledge' ? 'Acknowledged' : 'Resolved';
+    const targetAlert = latestRef.current.alerts.find((a) => a.id === alertId);
     setAlerts((prev) =>
       prev.map((a) =>
         a.id === alertId
@@ -2104,9 +2285,10 @@ export const useManufacturingData = () => {
           : a
       )
     );
-    void manufacturingService
-      .resolveAndonAlert({ alertId, action, actorName, resolutionNotes })
-      .catch(() => {});
+    trackMfgWrite('mfg_alerts', alertId, targetAlert?.alertNumber || alertId, () =>
+      manufacturingService.resolveAndonAlert({ alertId, action, actorName, resolutionNotes }),
+      { emitPillToast: true }
+    );
   };
 
   // Finished Goods Stock Lots & QC Release
@@ -2151,7 +2333,10 @@ export const useManufacturingData = () => {
       createdAt: new Date().toISOString(),
     });
     setFinishedGoods((prev) => [lot, ...prev]);
-    void manufacturingService.upsertFinishedGoodsLot(lot).catch(() => {});
+    trackMfgWrite('mfg_finished_goods', lot.id, lot.lotNumber, () =>
+      manufacturingService.upsertFinishedGoodsLot(lot),
+      { emitPillToast: true }
+    );
     return lot;
   };
 
@@ -2161,6 +2346,7 @@ export const useManufacturingData = () => {
     qcInspectionId?: string;
   }) => {
     const nowIso = new Date().toISOString();
+    const existingLot = latestRef.current.finishedGoods.find((f) => f.id === params.fgId);
     setFinishedGoods((prev) =>
       prev.map((lot) =>
         lot.id === params.fgId
@@ -2175,7 +2361,10 @@ export const useManufacturingData = () => {
           : lot
       )
     );
-    void manufacturingService.releaseFinishedGoodsLot(params).catch(() => {});
+    trackMfgWrite('mfg_finished_goods', params.fgId, existingLot?.lotNumber || params.fgId, () =>
+      manufacturingService.releaseFinishedGoodsLot(params),
+      { emitPillToast: true }
+    );
   };
 
   // Machine & Preventive Maintenance Management
@@ -2185,7 +2374,10 @@ export const useManufacturingData = () => {
       const exists = prev.some((m) => m.id === scoped.id);
       return exists ? prev.map((m) => (m.id === scoped.id ? scoped : m)) : [scoped, ...prev];
     });
-    void manufacturingService.upsertMachine(scoped).catch(() => {});
+    trackMfgWrite('mfg_workstations', scoped.id, scoped.name, () =>
+      manufacturingService.upsertMachine(scoped),
+      { emitPillToast: true }
+    );
     return scoped;
   };
 
@@ -2223,7 +2415,10 @@ export const useManufacturingData = () => {
       createdAt: new Date().toISOString(),
     });
     setMaintenanceLogs((prev) => [ticket, ...prev]);
-    void manufacturingService.upsertMaintenanceLog(ticket).catch(() => {});
+    trackMfgWrite('mfg_machine_maintenance', ticket.id, ticket.ticketNumber, () =>
+      manufacturingService.upsertMaintenanceLog(ticket),
+      { emitPillToast: true }
+    );
     return ticket;
   };
 
@@ -2266,7 +2461,10 @@ export const useManufacturingData = () => {
         })
       );
     }
-    void manufacturingService.completeMachineMaintenance(params).catch(() => {});
+    trackMfgWrite('mfg_machine_maintenance', params.maintenanceId, ticket?.ticketNumber || params.maintenanceId, () =>
+      manufacturingService.completeMachineMaintenance(params),
+      { emitPillToast: true }
+    );
   };
 
   // Cutting Plans (Textile / Wood / Aluminum / Marble)
@@ -2303,7 +2501,10 @@ export const useManufacturingData = () => {
       const exists = prev.some((p) => p.id === plan.id);
       return exists ? prev.map((p) => (p.id === plan.id ? plan : p)) : [plan, ...prev];
     });
-    void manufacturingService.upsertCuttingPlan(plan).catch(() => {});
+    trackMfgWrite('mfg_cutting_plans', plan.id, plan.planNumber, () =>
+      manufacturingService.upsertCuttingPlan(plan),
+      { emitPillToast: true }
+    );
     return plan;
   };
 

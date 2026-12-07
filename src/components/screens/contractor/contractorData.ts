@@ -23,7 +23,6 @@ import {
 import { atriumActions, useAtriumSelector } from '../../../services/store';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
-import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
 import {
   cloneSnapshot,
@@ -31,18 +30,17 @@ import {
   registerUndoEntry,
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, contractorService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
+import { generateIdempotencyKey } from '../../../lib/supabase/offlineQueue';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
-import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
+import {
+  hydrateUnifiedSliceFromRemote,
+  pruneUnifiedBranchSlice,
+  registerUnifiedCategoryHydrator,
+  useUnifiedBranchSlice,
+} from '../../../lib/unifiedCategoryStore';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
-
-function mergeContractorById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
-  if (remote.length === 0) return prev;
-  const map = new Map<string, T>();
-  for (const item of prev) map.set(item.id, item);
-  for (const item of remote) map.set(item.id, item);
-  return Array.from(map.values());
-}
 
 export const INITIAL_CONTRACTOR_PROJECTS: ContractorProject[] = [
   {
@@ -945,15 +943,206 @@ export const INITIAL_QUICK_QUOTES: ContractorQuickQuote[] = [
   },
 ];
 
-function readContractorCache<T>(key: string, demoFallback: T[]): T[] {
-  try {
-    const saved = localStorage.getItem(key);
-    if (saved) return JSON.parse(saved);
-  } catch {
-    // ignore storage read error
+registerUnifiedCategoryHydrator('construction_contractor', ({ branchId, updatedAfter, onlyTables }) => {
+  const tier1Tasks: Array<() => Promise<void>> = [];
+  const tier2Tasks: Array<() => Promise<void>> = [];
+  const should = (tbl: string) => !onlyTables || onlyTables.has(tbl);
+
+  if (should('btp_projects')) {
+    tier1Tasks.push(async () => {
+      const rows = await contractorService.fetchProjects(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const next = hydrateUnifiedSliceFromRemote(branchId, 'btp_projects', rows as ContractorProject[], {
+          legacyLocalStorageKey: 'atrium_contractor_projects',
+        });
+        atriumActions.syncGroupBEntities({ contractorProjects: next }, branchId);
+      }
+    });
   }
-  return isDemoModeEnabled() ? demoFallback : [];
-}
+  if (should('btp_boq_items')) {
+    tier1Tasks.push(async () => {
+      const rows = await contractorService.fetchBoqItems(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_boq_items', rows as ContractorBoqItem[], {
+          legacyLocalStorageKey: 'atrium_contractor_boq',
+        });
+      }
+    });
+  }
+  if (should('btp_daily_logs')) {
+    tier1Tasks.push(
+      async () => {
+        const rows = await contractorService.fetchDailyLogs(branchId, updatedAfter);
+        if (Array.isArray(rows) && rows.length > 0) {
+          hydrateUnifiedSliceFromRemote(branchId, 'btp_daily_logs', rows as ContractorDailyLog[], {
+            legacyLocalStorageKey: 'atrium_contractor_logs',
+          });
+        }
+      },
+      async () => {
+        const rows = await contractorService.fetchServiceOrders(branchId, updatedAfter);
+        if (Array.isArray(rows) && rows.length > 0) {
+          hydrateUnifiedSliceFromRemote(branchId, 'btp_service_orders', rows as ContractorServiceOrder[], {
+            legacyLocalStorageKey: 'atrium_contractor_os',
+          });
+        }
+      }
+    );
+  }
+  if (should('btp_decomptes')) {
+    tier1Tasks.push(async () => {
+      const rows = await contractorService.fetchDgps(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const next = hydrateUnifiedSliceFromRemote(branchId, 'btp_dgps', rows as ContractorDgp[], {
+          legacyLocalStorageKey: 'atrium_contractor_dgps',
+        });
+        atriumActions.syncGroupBEntities({ contractorDgps: next }, branchId);
+      }
+    });
+  }
+  if (should('btp_concrete_pours') && !isPhase2_5TableQuarantined('btp_concrete_pours')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchConcretePours(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_concrete_pours', rows as ConcretePourRecord[], {
+          legacyLocalStorageKey: 'atrium_contractor_concrete',
+        });
+      }
+    });
+  }
+  if (should('btp_subcontractors')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchSubcontractors(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_subcontractors', rows as SubcontractorAgreement[], {
+          legacyLocalStorageKey: 'atrium_contractor_subcontractors',
+        });
+      }
+    });
+  }
+  if (should('btp_equipment')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchEquipmentLogs(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_equipment', rows as EquipmentLogRecord[], {
+          legacyLocalStorageKey: 'atrium_contractor_equipment',
+        });
+      }
+    });
+  }
+  if (should('btp_avenants') && !isPhase2_5TableQuarantined('btp_avenants')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchAvenants(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_avenants', rows as ContractorAvenant[], {
+          legacyLocalStorageKey: 'atrium_contractor_avenants_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_tenders') && !isPhase2_5TableQuarantined('btp_tenders')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchTenders(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_tenders', rows as ContractorTender[], {
+          legacyLocalStorageKey: 'atrium_contractor_tenders_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_bank_guarantees') && !isPhase2_5TableQuarantined('btp_bank_guarantees')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchBankGuarantees(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_bank_guarantees', rows as BankGuaranteeRecord[], {
+          legacyLocalStorageKey: 'atrium_contractor_guarantees_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_materials') && !isPhase2_5TableQuarantined('btp_materials')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchSiteMaterials(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_materials', rows as SiteMaterialStockRecord[], {
+          legacyLocalStorageKey: 'atrium_contractor_materials_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_material_requisitions') && !isPhase2_5TableQuarantined('btp_material_requisitions')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchMaterialRequisitions(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_material_requisitions', rows as MaterialRequisitionRecord[], {
+          legacyLocalStorageKey: 'atrium_contractor_requisitions_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_subcontract_claims') && !isPhase2_5TableQuarantined('btp_subcontract_claims')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchSubcontractorStatements(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_subcontract_claims', rows as SubcontractorStatementRecord[], {
+          legacyLocalStorageKey: 'atrium_contractor_sub_statements_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_daily_worker_payrolls') && !isPhase2_5TableQuarantined('btp_daily_worker_payrolls')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchDailyWorkerPayrolls(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_daily_worker_payrolls', rows as DailyWorkerPayrollRecord[], {
+          legacyLocalStorageKey: 'atrium_contractor_worker_payroll_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_planning_tasks') && !isPhase2_5TableQuarantined('btp_planning_tasks')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchPlanningTasks(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_planning_tasks', rows as SitePlanningTask[], {
+          legacyLocalStorageKey: 'atrium_contractor_planning_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_safety_incidents') && !isPhase2_5TableQuarantined('btp_safety_incidents')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchSafetyIncidents(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_safety_incidents', rows as SafetyIncidentRecord[], {
+          legacyLocalStorageKey: 'atrium_contractor_incidents_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_cacobatph_dossiers') && !isPhase2_5TableQuarantined('btp_cacobatph_dossiers')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchCacobatphDossiers(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_cacobatph_dossiers', rows as CacobatphDossierRecord[], {
+          legacyLocalStorageKey: 'atrium_contractor_cacobatph_v2',
+        });
+      }
+    });
+  }
+  if (should('btp_quick_quotes') && !isPhase2_5TableQuarantined('btp_quick_quotes')) {
+    tier2Tasks.push(async () => {
+      const rows = await contractorService.fetchQuickQuotes(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_quick_quotes', rows as ContractorQuickQuote[], {
+          legacyLocalStorageKey: 'atrium_contractor_quick_quotes_v2',
+        });
+      }
+    });
+  }
+
+  return { tier1Tasks, tier2Tasks };
+});
 
 export const useContractorData = () => {
   const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
@@ -980,85 +1169,146 @@ export const useContractorData = () => {
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',
     }) as T;
 
-  const [projects, setProjects] = useState<ContractorProject[]>(() =>
-    readContractorCache('atrium_contractor_projects', INITIAL_CONTRACTOR_PROJECTS)
+  const [projects, setProjects] = useUnifiedBranchSlice<ContractorProject[]>(
+    'btp_projects',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_CONTRACTOR_PROJECTS : []),
+    'atrium_contractor_projects'
   );
-  const [boqItems, setBoqItems] = useState<ContractorBoqItem[]>(() =>
-    readContractorCache('atrium_contractor_boq', INITIAL_CONTRACTOR_BOQ_ITEMS)
+  const [boqItems, setBoqItems] = useUnifiedBranchSlice<ContractorBoqItem[]>(
+    'btp_boq_items',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_CONTRACTOR_BOQ_ITEMS : []),
+    'atrium_contractor_boq'
   );
-  const [dailyLogs, setDailyLogs] = useState<ContractorDailyLog[]>(() =>
-    readContractorCache('atrium_contractor_logs', INITIAL_CONTRACTOR_DAILY_LOGS)
+  const [dailyLogs, setDailyLogs] = useUnifiedBranchSlice<ContractorDailyLog[]>(
+    'btp_daily_logs',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_CONTRACTOR_DAILY_LOGS : []),
+    'atrium_contractor_logs'
   );
-  const [dgps, setDgps] = useState<ContractorDgp[]>(() =>
-    readContractorCache('atrium_contractor_dgps', INITIAL_CONTRACTOR_DGPS)
+  const [dgps, setDgps] = useUnifiedBranchSlice<ContractorDgp[]>(
+    'btp_dgps',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_CONTRACTOR_DGPS : []),
+    'atrium_contractor_dgps'
   );
-  const [serviceOrders, setServiceOrders] = useState<ContractorServiceOrder[]>(() =>
-    readContractorCache('atrium_contractor_os', INITIAL_SERVICE_ORDERS)
+  const [serviceOrders, setServiceOrders] = useUnifiedBranchSlice<ContractorServiceOrder[]>(
+    'btp_service_orders',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_SERVICE_ORDERS : []),
+    'atrium_contractor_os'
   );
-  const [concretePours, setConcretePours] = useState<ConcretePourRecord[]>(() =>
-    readContractorCache('atrium_contractor_concrete', INITIAL_CONCRETE_POURS)
+  const [concretePours, setConcretePours] = useUnifiedBranchSlice<ConcretePourRecord[]>(
+    'btp_concrete_pours',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_CONCRETE_POURS : []),
+    'atrium_contractor_concrete'
   );
-  const [subcontractors, setSubcontractors] = useState<SubcontractorAgreement[]>(() =>
-    readContractorCache('atrium_contractor_subcontractors', INITIAL_SUBCONTRACTORS)
+  const [subcontractors, setSubcontractors] = useUnifiedBranchSlice<SubcontractorAgreement[]>(
+    'btp_subcontractors',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_SUBCONTRACTORS : []),
+    'atrium_contractor_subcontractors'
   );
-  const [equipmentLogs, setEquipmentLogs] = useState<EquipmentLogRecord[]>(() =>
-    readContractorCache('atrium_contractor_equipment', INITIAL_EQUIPMENT_LOGS)
+  const [equipmentLogs, setEquipmentLogs] = useUnifiedBranchSlice<EquipmentLogRecord[]>(
+    'btp_equipment',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_EQUIPMENT_LOGS : []),
+    'atrium_contractor_equipment'
   );
-  const [avenants, setAvenants] = useState<ContractorAvenant[]>(() =>
-    readContractorCache('atrium_contractor_avenants_v2', INITIAL_AVENANTS)
+  const [avenants, setAvenants] = useUnifiedBranchSlice<ContractorAvenant[]>(
+    'btp_avenants',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_AVENANTS : []),
+    'atrium_contractor_avenants_v2'
   );
-  const [tenders, setTenders] = useState<ContractorTender[]>(() =>
-    readContractorCache('atrium_contractor_tenders_v2', INITIAL_TENDERS)
+  const [tenders, setTenders] = useUnifiedBranchSlice<ContractorTender[]>(
+    'btp_tenders',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_TENDERS : []),
+    'atrium_contractor_tenders_v2'
   );
-  const [bankGuarantees, setBankGuarantees] = useState<BankGuaranteeRecord[]>(() =>
-    readContractorCache('atrium_contractor_guarantees_v2', INITIAL_BANK_GUARANTEES)
+  const [bankGuarantees, setBankGuarantees] = useUnifiedBranchSlice<BankGuaranteeRecord[]>(
+    'btp_bank_guarantees',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_BANK_GUARANTEES : []),
+    'atrium_contractor_guarantees_v2'
   );
-  const [siteMaterials, setSiteMaterials] = useState<SiteMaterialStockRecord[]>(() =>
-    readContractorCache('atrium_contractor_materials_v2', INITIAL_SITE_MATERIALS)
+  const [siteMaterials, setSiteMaterials] = useUnifiedBranchSlice<SiteMaterialStockRecord[]>(
+    'btp_materials',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_SITE_MATERIALS : []),
+    'atrium_contractor_materials_v2'
   );
-  const [materialRequisitions, setMaterialRequisitions] = useState<MaterialRequisitionRecord[]>(() =>
-    readContractorCache('atrium_contractor_requisitions_v2', INITIAL_MATERIAL_REQUISITIONS)
+  const [materialRequisitions, setMaterialRequisitions] = useUnifiedBranchSlice<MaterialRequisitionRecord[]>(
+    'btp_material_requisitions',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_MATERIAL_REQUISITIONS : []),
+    'atrium_contractor_requisitions_v2'
   );
-  const [subStatements, setSubStatements] = useState<SubcontractorStatementRecord[]>(() =>
-    readContractorCache('atrium_contractor_sub_statements_v2', INITIAL_SUBCONTRACTOR_STATEMENTS)
+  const [subStatements, setSubStatements] = useUnifiedBranchSlice<SubcontractorStatementRecord[]>(
+    'btp_subcontract_claims',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_SUBCONTRACTOR_STATEMENTS : []),
+    'atrium_contractor_sub_statements_v2'
   );
-  const [dailyWorkerPayrolls, setDailyWorkerPayrolls] = useState<DailyWorkerPayrollRecord[]>(() =>
-    readContractorCache('atrium_contractor_worker_payroll_v2', INITIAL_DAILY_WORKER_PAYROLLS)
+  const [dailyWorkerPayrolls, setDailyWorkerPayrolls] = useUnifiedBranchSlice<DailyWorkerPayrollRecord[]>(
+    'btp_daily_worker_payrolls',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_DAILY_WORKER_PAYROLLS : []),
+    'atrium_contractor_worker_payroll_v2'
   );
-  const [planningTasks, setPlanningTasks] = useState<SitePlanningTask[]>(() =>
-    readContractorCache('atrium_contractor_planning_v2', INITIAL_PLANNING_TASKS)
+  const [planningTasks, setPlanningTasks] = useUnifiedBranchSlice<SitePlanningTask[]>(
+    'btp_planning_tasks',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_PLANNING_TASKS : []),
+    'atrium_contractor_planning_v2'
   );
-  const [safetyIncidents, setSafetyIncidents] = useState<SafetyIncidentRecord[]>(() =>
-    readContractorCache('atrium_contractor_incidents_v2', INITIAL_SAFETY_INCIDENTS)
+  const [safetyIncidents, setSafetyIncidents] = useUnifiedBranchSlice<SafetyIncidentRecord[]>(
+    'btp_safety_incidents',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_SAFETY_INCIDENTS : []),
+    'atrium_contractor_incidents_v2'
   );
-  const [cacobatphDossiers, setCacobatphDossiers] = useState<CacobatphDossierRecord[]>(() =>
-    readContractorCache('atrium_contractor_cacobatph_v2', INITIAL_CACOBATPH_DOSSIERS)
+  const [cacobatphDossiers, setCacobatphDossiers] = useUnifiedBranchSlice<CacobatphDossierRecord[]>(
+    'btp_cacobatph_dossiers',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_CACOBATPH_DOSSIERS : []),
+    'atrium_contractor_cacobatph_v2'
   );
-  const [quickQuotes, setQuickQuotes] = useState<ContractorQuickQuote[]>(() =>
-    readContractorCache('atrium_contractor_quick_quotes_v2', INITIAL_QUICK_QUOTES)
+  const [quickQuotes, setQuickQuotes] = useUnifiedBranchSlice<ContractorQuickQuote[]>(
+    'btp_quick_quotes',
+    activeBranchId,
+    () => (isDemoModeEnabled() ? INITIAL_QUICK_QUOTES : []),
+    'atrium_contractor_quick_quotes_v2'
   );
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
 
-  useIdlePersist('atrium_contractor_projects', projects);
-  useIdlePersist('atrium_contractor_boq', boqItems);
-  useIdlePersist('atrium_contractor_logs', dailyLogs);
-  useIdlePersist('atrium_contractor_dgps', dgps);
-  useIdlePersist('atrium_contractor_os', serviceOrders);
-  useIdlePersist('atrium_contractor_concrete', concretePours);
-  useIdlePersist('atrium_contractor_subcontractors', subcontractors);
-  useIdlePersist('atrium_contractor_equipment', equipmentLogs);
-  useIdlePersist('atrium_contractor_avenants_v2', avenants);
-  useIdlePersist('atrium_contractor_tenders_v2', tenders);
-  useIdlePersist('atrium_contractor_guarantees_v2', bankGuarantees);
-  useIdlePersist('atrium_contractor_materials_v2', siteMaterials);
-  useIdlePersist('atrium_contractor_requisitions_v2', materialRequisitions);
-  useIdlePersist('atrium_contractor_sub_statements_v2', subStatements);
-  useIdlePersist('atrium_contractor_worker_payroll_v2', dailyWorkerPayrolls);
-  useIdlePersist('atrium_contractor_planning_v2', planningTasks);
-  useIdlePersist('atrium_contractor_incidents_v2', safetyIncidents);
-  useIdlePersist('atrium_contractor_cacobatph_v2', cacobatphDossiers);
-  useIdlePersist('atrium_contractor_quick_quotes_v2', quickQuotes);
+  const trackContractorWrite = useCallback(
+    <TResult,>(
+      table: string,
+      recordId: string,
+      entityLabel: string,
+      write: () => Promise<TResult>,
+      opts?: { opId?: string; undoEntryId?: string; emitPillToast?: boolean; pillTitle?: string }
+    ) =>
+      runTrackedSyncWrite<TResult>({
+        branchId: activeBranchId,
+        category: 'construction_contractor',
+        vertical: 'construction_contractor',
+        table,
+        recordId,
+        entityLabel,
+        opId: opts?.opId,
+        undoEntryId: opts?.undoEntryId,
+        emitPillToast: opts?.emitPillToast,
+        pillTitle: opts?.pillTitle,
+        write,
+      }),
+    [activeBranchId]
+  );
 
   useEffect(() => {
     atriumActions.syncGroupBEntities(
@@ -1069,79 +1319,7 @@ export const useContractorData = () => {
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    let cancelled = false;
-
-    void syncCoordinator.runSingleFlight(`contractor:${activeBranchId}`, async () => {
-      await syncCoordinator.flushQueue().catch(() => {});
-      const [
-        remoteProjects,
-        remoteBoq,
-        remoteLogs,
-        remoteDgps,
-        remoteOs,
-        remotePours,
-        remoteSubs,
-        remoteEquipment,
-        remoteAvenants,
-        remoteTenders,
-        remoteGuarantees,
-        remoteMaterials,
-        remoteRequisitions,
-        remoteStatements,
-        remotePayrolls,
-        remotePlanning,
-        remoteIncidents,
-        remoteCacobatph,
-        remoteQuickQuotes,
-      ] = await runWithConcurrency(
-        [
-          () => contractorService.fetchProjects(activeBranchId),
-          () => contractorService.fetchBoqItems(activeBranchId),
-          () => contractorService.fetchDailyLogs(activeBranchId),
-          () => contractorService.fetchDgps(activeBranchId),
-          () => contractorService.fetchServiceOrders(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_concrete_pours') ? Promise.resolve([]) : contractorService.fetchConcretePours(activeBranchId),
-          () => contractorService.fetchSubcontractors(activeBranchId),
-          () => contractorService.fetchEquipmentLogs(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_avenants') ? Promise.resolve([]) : contractorService.fetchAvenants(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_tenders') ? Promise.resolve([]) : contractorService.fetchTenders(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_bank_guarantees') ? Promise.resolve([]) : contractorService.fetchBankGuarantees(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_materials') ? Promise.resolve([]) : contractorService.fetchSiteMaterials(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_material_requisitions') ? Promise.resolve([]) : contractorService.fetchMaterialRequisitions(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_subcontract_claims') ? Promise.resolve([]) : contractorService.fetchSubcontractorStatements(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_daily_worker_payrolls') ? Promise.resolve([]) : contractorService.fetchDailyWorkerPayrolls(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_planning_tasks') ? Promise.resolve([]) : contractorService.fetchPlanningTasks(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_safety_incidents') ? Promise.resolve([]) : contractorService.fetchSafetyIncidents(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_cacobatph_dossiers') ? Promise.resolve([]) : contractorService.fetchCacobatphDossiers(activeBranchId),
-          () => isPhase2_5TableQuarantined('btp_quick_quotes') ? Promise.resolve([]) : contractorService.fetchQuickQuotes(activeBranchId),
-        ],
-        4
-      );
-      if (cancelled) return;
-      if (remoteProjects.length > 0) setProjects((prev) => mergeContractorById(prev, remoteProjects as ContractorProject[]));
-      if (remoteBoq.length > 0) setBoqItems((prev) => mergeContractorById(prev, remoteBoq as ContractorBoqItem[]));
-      if (remoteLogs.length > 0) setDailyLogs((prev) => mergeContractorById(prev, remoteLogs as ContractorDailyLog[]));
-      if (remoteDgps.length > 0) setDgps((prev) => mergeContractorById(prev, remoteDgps as ContractorDgp[]));
-      if (remoteOs.length > 0) setServiceOrders((prev) => mergeContractorById(prev, remoteOs as ContractorServiceOrder[]));
-      if (remotePours.length > 0) setConcretePours((prev) => mergeContractorById(prev, remotePours as ConcretePourRecord[]));
-      if (remoteSubs.length > 0) setSubcontractors((prev) => mergeContractorById(prev, remoteSubs as SubcontractorAgreement[]));
-      if (remoteEquipment.length > 0) setEquipmentLogs((prev) => mergeContractorById(prev, remoteEquipment as EquipmentLogRecord[]));
-      if (remoteAvenants.length > 0) setAvenants((prev) => mergeContractorById(prev, remoteAvenants as ContractorAvenant[]));
-      if (remoteTenders.length > 0) setTenders((prev) => mergeContractorById(prev, remoteTenders as ContractorTender[]));
-      if (remoteGuarantees.length > 0) setBankGuarantees((prev) => mergeContractorById(prev, remoteGuarantees as BankGuaranteeRecord[]));
-      if (remoteMaterials.length > 0) setSiteMaterials((prev) => mergeContractorById(prev, remoteMaterials as SiteMaterialStockRecord[]));
-      if (remoteRequisitions.length > 0) setMaterialRequisitions((prev) => mergeContractorById(prev, remoteRequisitions as MaterialRequisitionRecord[]));
-      if (remoteStatements.length > 0) setSubStatements((prev) => mergeContractorById(prev, remoteStatements as SubcontractorStatementRecord[]));
-      if (remotePayrolls.length > 0) setDailyWorkerPayrolls((prev) => mergeContractorById(prev, remotePayrolls as DailyWorkerPayrollRecord[]));
-      if (remotePlanning.length > 0) setPlanningTasks((prev) => mergeContractorById(prev, remotePlanning as SitePlanningTask[]));
-      if (remoteIncidents.length > 0) setSafetyIncidents((prev) => mergeContractorById(prev, remoteIncidents as SafetyIncidentRecord[]));
-      if (remoteCacobatph.length > 0) setCacobatphDossiers((prev) => mergeContractorById(prev, remoteCacobatph as CacobatphDossierRecord[]));
-      if (remoteQuickQuotes.length > 0) setQuickQuotes((prev) => mergeContractorById(prev, remoteQuickQuotes as ContractorQuickQuote[]));
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    void atriumActions.ensureCategoryHydrated(activeBranchId, 'construction_contractor');
   }, [activeBranchId]);
 
   useEffect(() => {
@@ -1169,150 +1347,68 @@ export const useContractorData = () => {
     ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
-      const prune = <T extends { id: string }>(table: string, setter: Dispatch<SetStateAction<T[]>>) => {
+      const prune = (table: string, sliceKey: string) => {
         const ids = deletedIdsByTable[table];
         if (!ids || ids.length === 0) return;
-        const idSet = new Set(ids);
-        setter((prev) => prev.filter((item) => !idSet.has(item.id)));
+        pruneUnifiedBranchSlice(activeBranchId, sliceKey, ids);
       };
 
-      prune('btp_projects', setProjects);
-      prune('btp_boq_items', setBoqItems);
-      prune('btp_daily_logs', setDailyLogs);
-      prune('btp_daily_logs', setServiceOrders);
-      prune('btp_concrete_pours', setConcretePours);
-      prune('btp_decomptes', setDgps);
-      prune('btp_subcontractors', setSubcontractors);
-      prune('btp_equipment', setEquipmentLogs);
-      prune('btp_avenants', setAvenants);
-      prune('btp_tenders', setTenders);
-      prune('btp_bank_guarantees', setBankGuarantees);
-      prune('btp_materials', setSiteMaterials);
-      prune('btp_material_requisitions', setMaterialRequisitions);
-      prune('btp_subcontract_claims', setSubStatements);
-      prune('btp_daily_worker_payrolls', setDailyWorkerPayrolls);
-      prune('btp_planning_tasks', setPlanningTasks);
-      prune('btp_safety_incidents', setSafetyIncidents);
-      prune('btp_cacobatph_dossiers', setCacobatphDossiers);
-      prune('btp_quick_quotes', setQuickQuotes);
+      prune('btp_projects', 'btp_projects');
+      prune('btp_boq_items', 'btp_boq_items');
+      prune('btp_daily_logs', 'btp_daily_logs');
+      prune('btp_daily_logs', 'btp_service_orders');
+      prune('btp_concrete_pours', 'btp_concrete_pours');
+      prune('btp_decomptes', 'btp_dgps');
+      prune('btp_subcontractors', 'btp_subcontractors');
+      prune('btp_equipment', 'btp_equipment');
+      prune('btp_avenants', 'btp_avenants');
+      prune('btp_tenders', 'btp_tenders');
+      prune('btp_bank_guarantees', 'btp_bank_guarantees');
+      prune('btp_materials', 'btp_materials');
+      prune('btp_material_requisitions', 'btp_material_requisitions');
+      prune('btp_subcontract_claims', 'btp_subcontract_claims');
+      prune('btp_daily_worker_payrolls', 'btp_daily_worker_payrolls');
+      prune('btp_planning_tasks', 'btp_planning_tasks');
+      prune('btp_safety_incidents', 'btp_safety_incidents');
+      prune('btp_cacobatph_dossiers', 'btp_cacobatph_dossiers');
+      prune('btp_quick_quotes', 'btp_quick_quotes');
 
       const changedSet = new Set(changedTables);
       const tasks: Array<() => Promise<void>> = [];
 
-      if (changedSet.has('btp_projects')) {
+      const queueRefresh = <T extends { id: string }>(
+        table: string,
+        sliceKey: string,
+        fetcher: (branchId: string) => Promise<T[]>
+      ) => {
+        if (!changedSet.has(table)) return;
         tasks.push(async () => {
-          const rows = await contractorService.fetchProjects(activeBranchId);
-          if (!cancelled && rows.length > 0) setProjects((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_boq_items')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchBoqItems(activeBranchId);
-          if (!cancelled && rows.length > 0) setBoqItems((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_daily_logs')) {
-        tasks.push(
-          async () => {
-            const rows = await contractorService.fetchDailyLogs(activeBranchId);
-            if (!cancelled && rows.length > 0) setDailyLogs((prev) => mergeContractorById(prev, rows));
-          },
-          async () => {
-            const rows = await contractorService.fetchServiceOrders(activeBranchId);
-            if (!cancelled && rows.length > 0) setServiceOrders((prev) => mergeContractorById(prev, rows));
+          const rows = await fetcher(activeBranchId);
+          if (!cancelled && Array.isArray(rows) && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, sliceKey, rows);
           }
-        );
-      }
-      if (changedSet.has('btp_concrete_pours')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchConcretePours(activeBranchId);
-          if (!cancelled && rows.length > 0) setConcretePours((prev) => mergeContractorById(prev, rows));
         });
-      }
-      if (changedSet.has('btp_decomptes')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchDgps(activeBranchId);
-          if (!cancelled && rows.length > 0) setDgps((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_subcontractors')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchSubcontractors(activeBranchId);
-          if (!cancelled && rows.length > 0) setSubcontractors((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_equipment')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchEquipmentLogs(activeBranchId);
-          if (!cancelled && rows.length > 0) setEquipmentLogs((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_avenants')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchAvenants(activeBranchId);
-          if (!cancelled && rows.length > 0) setAvenants((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_tenders')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchTenders(activeBranchId);
-          if (!cancelled && rows.length > 0) setTenders((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_bank_guarantees')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchBankGuarantees(activeBranchId);
-          if (!cancelled && rows.length > 0) setBankGuarantees((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_materials')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchSiteMaterials(activeBranchId);
-          if (!cancelled && rows.length > 0) setSiteMaterials((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_material_requisitions')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchMaterialRequisitions(activeBranchId);
-          if (!cancelled && rows.length > 0) setMaterialRequisitions((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_subcontract_claims')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchSubcontractorStatements(activeBranchId);
-          if (!cancelled && rows.length > 0) setSubStatements((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_daily_worker_payrolls')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchDailyWorkerPayrolls(activeBranchId);
-          if (!cancelled && rows.length > 0) setDailyWorkerPayrolls((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_planning_tasks')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchPlanningTasks(activeBranchId);
-          if (!cancelled && rows.length > 0) setPlanningTasks((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_safety_incidents')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchSafetyIncidents(activeBranchId);
-          if (!cancelled && rows.length > 0) setSafetyIncidents((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_cacobatph_dossiers')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchCacobatphDossiers(activeBranchId);
-          if (!cancelled && rows.length > 0) setCacobatphDossiers((prev) => mergeContractorById(prev, rows));
-        });
-      }
-      if (changedSet.has('btp_quick_quotes')) {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchQuickQuotes(activeBranchId);
-          if (!cancelled && rows.length > 0) setQuickQuotes((prev) => mergeContractorById(prev, rows));
-        });
-      }
+      };
+
+      queueRefresh('btp_projects', 'btp_projects', contractorService.fetchProjects);
+      queueRefresh('btp_boq_items', 'btp_boq_items', contractorService.fetchBoqItems);
+      queueRefresh('btp_daily_logs', 'btp_daily_logs', contractorService.fetchDailyLogs);
+      queueRefresh('btp_daily_logs', 'btp_service_orders', contractorService.fetchServiceOrders);
+      queueRefresh('btp_concrete_pours', 'btp_concrete_pours', contractorService.fetchConcretePours);
+      queueRefresh('btp_decomptes', 'btp_dgps', contractorService.fetchDgps);
+      queueRefresh('btp_subcontractors', 'btp_subcontractors', contractorService.fetchSubcontractors);
+      queueRefresh('btp_equipment', 'btp_equipment', contractorService.fetchEquipmentLogs);
+      queueRefresh('btp_avenants', 'btp_avenants', contractorService.fetchAvenants);
+      queueRefresh('btp_tenders', 'btp_tenders', contractorService.fetchTenders);
+      queueRefresh('btp_bank_guarantees', 'btp_bank_guarantees', contractorService.fetchBankGuarantees);
+      queueRefresh('btp_materials', 'btp_materials', contractorService.fetchSiteMaterials);
+      queueRefresh('btp_material_requisitions', 'btp_material_requisitions', contractorService.fetchMaterialRequisitions);
+      queueRefresh('btp_subcontract_claims', 'btp_subcontract_claims', contractorService.fetchSubcontractorStatements);
+      queueRefresh('btp_daily_worker_payrolls', 'btp_daily_worker_payrolls', contractorService.fetchDailyWorkerPayrolls);
+      queueRefresh('btp_planning_tasks', 'btp_planning_tasks', contractorService.fetchPlanningTasks);
+      queueRefresh('btp_safety_incidents', 'btp_safety_incidents', contractorService.fetchSafetyIncidents);
+      queueRefresh('btp_cacobatph_dossiers', 'btp_cacobatph_dossiers', contractorService.fetchCacobatphDossiers);
+      queueRefresh('btp_quick_quotes', 'btp_quick_quotes', contractorService.fetchQuickQuotes);
 
       if (tasks.length > 0) {
         void syncCoordinator.runSingleFlight(
@@ -1329,53 +1425,29 @@ export const useContractorData = () => {
     const unsub = subscribeConcurrencyResolutions((evt) => {
       if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
-      if (evt.table === 'btp_projects') {
+      const refreshOn = <T extends { id: string }>(
+        table: string,
+        sliceKey: string,
+        fetcher: (branchId: string) => Promise<T[]>
+      ) => {
+        if (evt.table !== table) return;
         tasks.push(async () => {
-          const rows = await contractorService.fetchProjects(activeBranchId);
-          if (!cancelled && rows.length > 0) setProjects((prev) => mergeContractorById(prev, rows));
-        });
-      } else if (evt.table === 'btp_boq_items') {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchBoqItems(activeBranchId);
-          if (!cancelled && rows.length > 0) setBoqItems((prev) => mergeContractorById(prev, rows));
-        });
-      } else if (evt.table === 'btp_daily_logs') {
-        tasks.push(
-          async () => {
-            const rows = await contractorService.fetchDailyLogs(activeBranchId);
-            if (!cancelled && rows.length > 0) setDailyLogs((prev) => mergeContractorById(prev, rows));
-          },
-          async () => {
-            const rows = await contractorService.fetchServiceOrders(activeBranchId);
-            if (!cancelled && rows.length > 0) setServiceOrders((prev) => mergeContractorById(prev, rows));
+          const rows = await fetcher(activeBranchId);
+          if (!cancelled && Array.isArray(rows) && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, sliceKey, rows);
           }
-        );
-      } else if (evt.table === 'btp_concrete_pours') {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchConcretePours(activeBranchId);
-          if (!cancelled && rows.length > 0) setConcretePours((prev) => mergeContractorById(prev, rows));
         });
-      } else if (evt.table === 'btp_decomptes') {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchDgps(activeBranchId);
-          if (!cancelled && rows.length > 0) setDgps((prev) => mergeContractorById(prev, rows));
-        });
-      } else if (evt.table === 'btp_subcontractors') {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchSubcontractors(activeBranchId);
-          if (!cancelled && rows.length > 0) setSubcontractors((prev) => mergeContractorById(prev, rows));
-        });
-      } else if (evt.table === 'btp_equipment') {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchEquipmentLogs(activeBranchId);
-          if (!cancelled && rows.length > 0) setEquipmentLogs((prev) => mergeContractorById(prev, rows));
-        });
-      } else if (evt.table === 'btp_avenants') {
-        tasks.push(async () => {
-          const rows = await contractorService.fetchAvenants(activeBranchId);
-          if (!cancelled && rows.length > 0) setAvenants((prev) => mergeContractorById(prev, rows));
-        });
-      }
+      };
+
+      refreshOn('btp_projects', 'btp_projects', contractorService.fetchProjects);
+      refreshOn('btp_boq_items', 'btp_boq_items', contractorService.fetchBoqItems);
+      refreshOn('btp_daily_logs', 'btp_daily_logs', contractorService.fetchDailyLogs);
+      refreshOn('btp_daily_logs', 'btp_service_orders', contractorService.fetchServiceOrders);
+      refreshOn('btp_concrete_pours', 'btp_concrete_pours', contractorService.fetchConcretePours);
+      refreshOn('btp_decomptes', 'btp_dgps', contractorService.fetchDgps);
+      refreshOn('btp_subcontractors', 'btp_subcontractors', contractorService.fetchSubcontractors);
+      refreshOn('btp_equipment', 'btp_equipment', contractorService.fetchEquipmentLogs);
+      refreshOn('btp_avenants', 'btp_avenants', contractorService.fetchAvenants);
 
       if (tasks.length > 0) {
         void syncCoordinator.runSingleFlight(
@@ -1453,9 +1525,11 @@ export const useContractorData = () => {
     const snap = cloneSnapshot(scoped);
     setProjects((prev) => [scoped, ...prev]);
     emitGuideAction('btp_create_project');
-    void contractorService.upsertProject(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('btp');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'construction_contractor',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1468,17 +1542,26 @@ export const useContractorData = () => {
       }),
       undo: () => {
         setProjects((prev) => prev.filter((p) => p.id !== snap.id));
-        void contractorService.deleteProject(snap.id, currentStaffId).catch(() => {});
+        trackContractorWrite('btp_projects', snap.id, snap.projectCode || snap.projectName, () =>
+          contractorService.deleteProject(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setProjects((prev) => (prev.some((p) => p.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('btp_projects', re.id, currentStaffId)
-          .then(() => contractorService.upsertProject(re))
-          .catch(() => {});
+        trackContractorWrite('btp_projects', re.id, re.projectCode || re.projectName, () =>
+          syncCoordinator
+            .restoreRow('btp_projects', re.id, currentStaffId)
+            .then(() => contractorService.upsertProject(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackContractorWrite('btp_projects', scoped.id, scoped.projectCode || scoped.projectName, () =>
+      contractorService.upsertProject(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateProject = (project: ContractorProject) => {
@@ -1487,10 +1570,13 @@ export const useContractorData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setProjects((prev) => prev.map((p) => (p.id === scoped.id ? scoped : p)));
-    void contractorService.upsertProject(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('btp');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'construction_contractor',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1504,25 +1590,39 @@ export const useContractorData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setProjects((prev) => prev.map((p) => (p.id === prevCopy.id ? prevCopy : p)));
-          void contractorService.upsertProject(withBranch(prevCopy)).catch(() => {});
+          trackContractorWrite('btp_projects', prevCopy.id, prevCopy.projectCode || prevCopy.projectName, () =>
+            contractorService.upsertProject(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setProjects((prev) => prev.map((p) => (p.id === nextCopy.id ? nextCopy : p)));
-          void contractorService.upsertProject(nextCopy).catch(() => {});
+          trackContractorWrite('btp_projects', nextCopy.id, nextCopy.projectCode || nextCopy.projectName, () =>
+            contractorService.upsertProject(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackContractorWrite('btp_projects', scoped.id, scoped.projectCode || scoped.projectName, () =>
+      contractorService.upsertProject(scoped),
+      undoEntryId ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const deleteProject = (id: string) => {
     const idx = latestRef.current.projects.findIndex((p) => p.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.projects[idx]) : null;
     setProjects((prev) => prev.filter((p) => p.id !== id));
-    void contractorService.deleteProject(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('btp');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'construction_contractor',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1535,17 +1635,27 @@ export const useContractorData = () => {
         }),
         undo: () => {
           restoreAt(setProjects, existing, idx);
-          void syncCoordinator
-            .restoreRow('btp_projects', existing.id, currentStaffId)
-            .then(() => contractorService.upsertProject(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackContractorWrite('btp_projects', existing.id, existing.projectCode || existing.projectName, () =>
+            syncCoordinator
+              .restoreRow('btp_projects', existing.id, currentStaffId)
+              .then(() => contractorService.upsertProject(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setProjects((prev) => prev.filter((p) => p.id !== existing.id));
-          void contractorService.deleteProject(existing.id, currentStaffId).catch(() => {});
+          trackContractorWrite('btp_projects', existing.id, existing.projectCode || existing.projectName, () =>
+            contractorService.deleteProject(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackContractorWrite('btp_projects', id, existing?.projectCode || existing?.projectName || id, () =>
+      contractorService.deleteProject(id, currentStaffId),
+      undoEntryId ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addBoqItem = (item: ContractorBoqItem) => {
@@ -1553,9 +1663,11 @@ export const useContractorData = () => {
     const snap = cloneSnapshot(scoped);
     setBoqItems((prev) => [...prev, scoped]);
     emitGuideAction('btp_add_boq_item');
-    void contractorService.upsertBoqItem(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('btp');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'construction_contractor',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1568,17 +1680,26 @@ export const useContractorData = () => {
       }),
       undo: () => {
         setBoqItems((prev) => prev.filter((b) => b.id !== snap.id));
-        void contractorService.deleteBoqItem(snap.id, currentStaffId).catch(() => {});
+        trackContractorWrite('btp_boq_items', snap.id, snap.itemCode || snap.designation, () =>
+          contractorService.deleteBoqItem(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setBoqItems((prev) => (prev.some((b) => b.id === re.id) ? prev : [...prev, re]));
-        void syncCoordinator
-          .restoreRow('btp_boq_items', re.id, currentStaffId)
-          .then(() => contractorService.upsertBoqItem(re))
-          .catch(() => {});
+        trackContractorWrite('btp_boq_items', re.id, re.itemCode || re.designation, () =>
+          syncCoordinator
+            .restoreRow('btp_boq_items', re.id, currentStaffId)
+            .then(() => contractorService.upsertBoqItem(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackContractorWrite('btp_boq_items', scoped.id, scoped.itemCode || scoped.designation, () =>
+      contractorService.upsertBoqItem(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateBoqItem = (item: ContractorBoqItem) => {
@@ -1587,10 +1708,13 @@ export const useContractorData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setBoqItems((prev) => prev.map((b) => (b.id === scoped.id ? scoped : b)));
-    void contractorService.upsertBoqItem(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('btp');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'construction_contractor',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1604,25 +1728,39 @@ export const useContractorData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setBoqItems((prev) => prev.map((b) => (b.id === prevCopy.id ? prevCopy : b)));
-          void contractorService.upsertBoqItem(withBranch(prevCopy)).catch(() => {});
+          trackContractorWrite('btp_boq_items', prevCopy.id, prevCopy.itemCode || prevCopy.designation, () =>
+            contractorService.upsertBoqItem(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setBoqItems((prev) => prev.map((b) => (b.id === nextCopy.id ? nextCopy : b)));
-          void contractorService.upsertBoqItem(nextCopy).catch(() => {});
+          trackContractorWrite('btp_boq_items', nextCopy.id, nextCopy.itemCode || nextCopy.designation, () =>
+            contractorService.upsertBoqItem(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackContractorWrite('btp_boq_items', scoped.id, scoped.itemCode || scoped.designation, () =>
+      contractorService.upsertBoqItem(scoped),
+      undoEntryId ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const deleteBoqItem = (id: string) => {
     const idx = latestRef.current.boqItems.findIndex((b) => b.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.boqItems[idx]) : null;
     setBoqItems((prev) => prev.filter((b) => b.id !== id));
-    void contractorService.deleteBoqItem(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('btp');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'construction_contractor',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1635,17 +1773,27 @@ export const useContractorData = () => {
         }),
         undo: () => {
           restoreAt(setBoqItems, existing, idx);
-          void syncCoordinator
-            .restoreRow('btp_boq_items', existing.id, currentStaffId)
-            .then(() => contractorService.upsertBoqItem(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackContractorWrite('btp_boq_items', existing.id, existing.itemCode || existing.designation, () =>
+            syncCoordinator
+              .restoreRow('btp_boq_items', existing.id, currentStaffId)
+              .then(() => contractorService.upsertBoqItem(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setBoqItems((prev) => prev.filter((b) => b.id !== existing.id));
-          void contractorService.deleteBoqItem(existing.id, currentStaffId).catch(() => {});
+          trackContractorWrite('btp_boq_items', existing.id, existing.itemCode || existing.designation, () =>
+            contractorService.deleteBoqItem(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackContractorWrite('btp_boq_items', id, existing?.itemCode || existing?.designation || id, () =>
+      contractorService.deleteBoqItem(id, currentStaffId),
+      undoEntryId ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addDailyLog = (log: ContractorDailyLog) => {
@@ -1653,9 +1801,11 @@ export const useContractorData = () => {
     const snap = cloneSnapshot(scoped);
     setDailyLogs((prev) => [scoped, ...prev]);
     emitGuideAction('btp_add_daily_log');
-    void contractorService.upsertDailyLog(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('btp');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'construction_contractor',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1668,17 +1818,26 @@ export const useContractorData = () => {
       }),
       undo: () => {
         setDailyLogs((prev) => prev.filter((l) => l.id !== snap.id));
-        void contractorService.deleteDailyLog(snap.id, currentStaffId).catch(() => {});
+        trackContractorWrite('btp_daily_logs', snap.id, snap.date || snap.logDate, () =>
+          contractorService.deleteDailyLog(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setDailyLogs((prev) => (prev.some((l) => l.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('btp_daily_logs', re.id, currentStaffId)
-          .then(() => contractorService.upsertDailyLog(re))
-          .catch(() => {});
+        trackContractorWrite('btp_daily_logs', re.id, re.date || re.logDate, () =>
+          syncCoordinator
+            .restoreRow('btp_daily_logs', re.id, currentStaffId)
+            .then(() => contractorService.upsertDailyLog(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackContractorWrite('btp_daily_logs', scoped.id, scoped.date || scoped.logDate, () =>
+      contractorService.upsertDailyLog(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addDgp = (dgp: ContractorDgp) => {
@@ -1686,9 +1845,11 @@ export const useContractorData = () => {
     const snap = cloneSnapshot(scoped);
     setDgps((prev) => [scoped, ...prev]);
     emitGuideAction('btp_add_situation');
-    void contractorService.upsertDgp(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('btp');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'construction_contractor',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1701,17 +1862,26 @@ export const useContractorData = () => {
       }),
       undo: () => {
         setDgps((prev) => prev.filter((d) => d.id !== snap.id));
-        void contractorService.deleteDgp(snap.id, currentStaffId).catch(() => {});
+        trackContractorWrite('btp_decomptes', snap.id, snap.dgpNumber, () =>
+          contractorService.deleteDgp(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setDgps((prev) => (prev.some((d) => d.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('btp_decomptes', re.id, currentStaffId)
-          .then(() => contractorService.upsertDgp(re))
-          .catch(() => {});
+        trackContractorWrite('btp_decomptes', re.id, re.dgpNumber, () =>
+          syncCoordinator
+            .restoreRow('btp_decomptes', re.id, currentStaffId)
+            .then(() => contractorService.upsertDgp(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackContractorWrite('btp_decomptes', scoped.id, scoped.dgpNumber, () =>
+      contractorService.upsertDgp(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateDgpStatus = (id: string, status: ContractorDgp['status']) => {
@@ -1721,7 +1891,6 @@ export const useContractorData = () => {
     const updated = withBranch({ ...existing, status });
     const nextSnap = cloneSnapshot(updated);
     setDgps((prev) => prev.map((d) => (d.id === id ? updated : d)));
-    void contractorService.upsertDgp(updated).catch(() => {});
 
     if (status === 'Paid' && existing.status !== 'Paid') {
       const proj = latestRef.current.projects.find((p) => p.id === existing.projectId);
@@ -1754,7 +1923,10 @@ export const useContractorData = () => {
       );
     }
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('btp');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'construction_contractor',
       operationType: 'status',
       businessId: activeBusinessId,
@@ -1768,7 +1940,10 @@ export const useContractorData = () => {
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setDgps((prev) => prev.map((d) => (d.id === prevCopy.id ? prevCopy : d)));
-        void contractorService.upsertDgp(withBranch(prevCopy)).catch(() => {});
+        trackContractorWrite('btp_decomptes', prevCopy.id, prevCopy.dgpNumber, () =>
+          contractorService.upsertDgp(withBranch(prevCopy)),
+          { emitPillToast: true }
+        );
         if (nextSnap.status === 'Paid' && prevCopy.status !== 'Paid') {
           atriumActions.reverseRewardEventsForSource(
             'contractor_dgp',
@@ -1780,18 +1955,27 @@ export const useContractorData = () => {
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setDgps((prev) => prev.map((d) => (d.id === nextCopy.id ? nextCopy : d)));
-        void contractorService.upsertDgp(nextCopy).catch(() => {});
+        trackContractorWrite('btp_decomptes', nextCopy.id, nextCopy.dgpNumber, () =>
+          contractorService.upsertDgp(nextCopy),
+          { emitPillToast: true }
+        );
       },
     });
+    trackContractorWrite('btp_decomptes', updated.id, existing.dgpNumber, () =>
+      contractorService.upsertDgp(updated),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addServiceOrder = (os: ContractorServiceOrder) => {
     const scoped = withBranch(os);
     const snap = cloneSnapshot(scoped);
     setServiceOrders((prev) => [scoped, ...prev]);
-    void contractorService.upsertServiceOrder(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('btp');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'construction_contractor',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1804,26 +1988,37 @@ export const useContractorData = () => {
       }),
       undo: () => {
         setServiceOrders((prev) => prev.filter((o) => o.id !== snap.id));
-        void contractorService.deleteServiceOrder(snap.id, currentStaffId).catch(() => {});
+        trackContractorWrite('btp_daily_logs', snap.id, snap.osNumber, () =>
+          contractorService.deleteServiceOrder(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setServiceOrders((prev) => (prev.some((o) => o.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('btp_daily_logs', `os_${re.id}`, currentStaffId)
-          .then(() => contractorService.upsertServiceOrder(re))
-          .catch(() => {});
+        trackContractorWrite('btp_daily_logs', re.id, re.osNumber, () =>
+          syncCoordinator
+            .restoreRow('btp_daily_logs', `os_${re.id}`, currentStaffId)
+            .then(() => contractorService.upsertServiceOrder(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackContractorWrite('btp_daily_logs', scoped.id, scoped.osNumber, () =>
+      contractorService.upsertServiceOrder(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addConcretePour = (pour: ConcretePourRecord) => {
     const scoped = withBranch(pour);
     const snap = cloneSnapshot(scoped);
     setConcretePours((prev) => [scoped, ...prev]);
-    void contractorService.upsertConcretePour(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('btp');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'construction_contractor',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1836,23 +2031,35 @@ export const useContractorData = () => {
       }),
       undo: () => {
         setConcretePours((prev) => prev.filter((c) => c.id !== snap.id));
-        void contractorService.deleteConcretePour(snap.id, currentStaffId).catch(() => {});
+        trackContractorWrite('btp_concrete_pours', snap.id, snap.elementPoured, () =>
+          contractorService.deleteConcretePour(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setConcretePours((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('btp_daily_logs', `pour_${re.id}`, currentStaffId)
-          .then(() => contractorService.upsertConcretePour(re))
-          .catch(() => {});
+        trackContractorWrite('btp_concrete_pours', re.id, re.elementPoured, () =>
+          syncCoordinator
+            .restoreRow('btp_daily_logs', `pour_${re.id}`, currentStaffId)
+            .then(() => contractorService.upsertConcretePour(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackContractorWrite('btp_concrete_pours', scoped.id, scoped.elementPoured, () =>
+      contractorService.upsertConcretePour(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateConcretePour = (pour: ConcretePourRecord) => {
     const scoped = withBranch(pour);
     setConcretePours((prev) => prev.map((c) => (c.id === scoped.id ? scoped : c)));
-    void contractorService.upsertConcretePour(scoped).catch(() => {});
+    trackContractorWrite('btp_concrete_pours', scoped.id, scoped.elementPoured, () =>
+      contractorService.upsertConcretePour(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const addAvenant = (item: ContractorAvenant) => {

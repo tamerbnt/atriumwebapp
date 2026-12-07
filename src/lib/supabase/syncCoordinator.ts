@@ -5,6 +5,7 @@ import {
   cancelQueuedMutations,
   enqueueMutation,
   flushOfflineQueue,
+  isNonRetryableError,
   isStaleVersionError,
   OfflineQueueCapacityError,
   registerQueueConflictListener,
@@ -13,6 +14,17 @@ import {
 import { requireTenantContext } from './tenantContext';
 import { isPhase2_5RpcQuarantined, isPhase2_5TableQuarantined } from '../../config/featureFlags';
 import { publishTabSyncEvent, subscribeTabSyncEvents } from './tabLeader';
+import {
+  clearVaultCursorsForBranch,
+  getCachedTableCursorSync,
+  setVaultTableCursor,
+} from './indexedDbVault';
+import {
+  generateIdempotencyKey,
+  getDevNetworkMode,
+  isEffectiveOnline,
+  setDevNetworkMode,
+} from './syncStatusStore';
 
 export interface TraceEnvelopeContext {
   accountId?: string | null;
@@ -66,6 +78,9 @@ export interface MutateOptions {
   versionColumn?: string;
   entityType?: string;
   entityLabel?: string;
+  branchId?: string;
+  category?: BusinessCategory;
+  idempotencyKey?: string;
   localData?: Record<string, any>;
   onApplyResolution?: ConcurrencyConflictEvent['onApplyResolution'];
 }
@@ -74,20 +89,75 @@ export interface MutateResult {
   success: boolean;
   queued: boolean;
   blockedByCapacity?: boolean;
+  permanentError?: boolean;
   conflict?: boolean;
   serverData?: Record<string, any> | null;
   newVersion?: number;
   error?: string;
 }
 
+const recentSyncOutcomes = new Map<string, { result: MutateResult; ts: number }>();
+
+function makeOutcomeKey(table: string, recordId?: string): string {
+  return recordId ? `${table}::${toValidUuid(recordId)}` : table;
+}
+
+export function recordSyncOutcome(
+  table: string,
+  recordId: string | undefined,
+  result: MutateResult
+): void {
+  const ts = Date.now();
+  if (recordId) {
+    recentSyncOutcomes.set(makeOutcomeKey(table, recordId), { result, ts });
+  }
+  recentSyncOutcomes.set(table, { result, ts });
+  if (recentSyncOutcomes.size > 120) {
+    const firstKey = recentSyncOutcomes.keys().next().value;
+    if (firstKey) recentSyncOutcomes.delete(firstKey);
+  }
+}
+
+export function consumeLastSyncOutcome(
+  table: string,
+  recordId?: string,
+  minTs = 0
+): MutateResult | null {
+  if (recordId) {
+    const key = makeOutcomeKey(table, recordId);
+    const hit = recentSyncOutcomes.get(key);
+    if (hit && hit.ts >= minTs) {
+      recentSyncOutcomes.delete(key);
+      return hit.result;
+    }
+  }
+  const fallback = recentSyncOutcomes.get(table);
+  if (fallback && fallback.ts >= minTs) {
+    recentSyncOutcomes.delete(table);
+    return fallback.result;
+  }
+  return null;
+}
+
 function tryEnqueueMutation(
   mutation: Omit<OfflineMutationItem, 'id' | 'enqueuedAt' | 'attempts'>
 ): { queued: boolean; blockedByCapacity?: boolean; error?: string } {
+  const targetTable = mutation.table || mutation.fn || 'rpc';
+  const targetId = mutation.recordId || (mutation.payload?.id ? String(mutation.payload.id) : undefined);
   try {
     enqueueMutation(mutation);
+    recordSyncOutcome(targetTable, targetId, { success: false, queued: true });
     return { queued: true };
   } catch (err: any) {
     if (err instanceof OfflineQueueCapacityError || err?.code === 'QUEUE_AT_CAPACITY') {
+      const blockedRes = {
+        success: false,
+        queued: false,
+        blockedByCapacity: true,
+        permanentError: false,
+        error: err?.message || 'QUEUE_AT_CAPACITY',
+      };
+      recordSyncOutcome(targetTable, targetId, blockedRes);
       return {
         queued: false,
         blockedByCapacity: true,
@@ -115,6 +185,13 @@ export function subscribeConcurrencyConflicts(
 }
 
 export function emitConcurrencyConflict(event: ConcurrencyConflictEvent): void {
+  recordSyncOutcome(event.table, event.recordId, {
+    success: false,
+    queued: false,
+    conflict: true,
+    serverData: event.serverData,
+    error: 'CONFLICT_STALE_VERSION',
+  });
   conflictListeners.forEach((listener) => {
     try {
       listener(event);
@@ -601,9 +678,22 @@ export const syncCoordinator = {
     writeCursors(cursors);
   },
 
-  clearCursors(): void {
-    Object.keys(memoryCursorMap).forEach((k) => delete memoryCursorMap[k]);
-    writeCursors({});
+  getTableDeltaCursor(branchId: string, table: string, fallbackCategory?: BusinessCategory | string): string | null {
+    const tableCursor = getCachedTableCursorSync(branchId, table);
+    if (tableCursor) return tableCursor;
+    return fallbackCategory ? this.getDeltaCursor(branchId, fallbackCategory) : null;
+  },
+
+  markTableSynced(branchId: string, table: string, serverMaxIso: string): void {
+    void setVaultTableCursor(branchId, table, serverMaxIso);
+  },
+
+  clearCursors(branchId?: string): void {
+    if (!branchId) {
+      Object.keys(memoryCursorMap).forEach((k) => delete memoryCursorMap[k]);
+      writeCursors({});
+    }
+    void clearVaultCursorsForBranch(branchId);
   },
 
   getTablesForCategory(category: BusinessCategory | string): string[] {
@@ -613,8 +703,8 @@ export const syncCoordinator = {
 
   /**
    * Upserts a row with optimistic version checks and offline queue fallback on network failure.
-   * Stale-version conflicts (`40001` / `CONFLICT_STALE_VERSION`) NEVER enter the offline queue;
-   * instead they emit a `ConcurrencyConflictEvent` with the latest server snapshot.
+   * Stale-version conflicts (`40001` / `CONFLICT_STALE_VERSION`) and permanent 4xx/constraint errors
+   * NEVER enter the retry queue.
    */
   async mutateOrQueueUpsert(
     table: string,
@@ -622,7 +712,7 @@ export const syncCoordinator = {
     options?: MutateOptions
   ): Promise<MutateResult> {
     if (isPhase2_5TableQuarantined(table)) {
-      return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
+      return { success: false, queued: false, permanentError: true, error: 'PHASE2_5_QUARANTINED' };
     }
     const versionCol = options?.versionColumn || 'version';
     const expectedVersion = options?.expectedVersion ?? payload?.[versionCol];
@@ -630,13 +720,54 @@ export const syncCoordinator = {
       expectedVersion !== undefined && payload[versionCol] === undefined
         ? { ...payload, [versionCol]: expectedVersion }
         : payload;
+    const branchId = options?.branchId || (effectivePayload?.branch_id ? String(effectivePayload.branch_id) : undefined);
+    const idempotencyKey = options?.idempotencyKey || generateIdempotencyKey('ups');
+
+    const devMode = getDevNetworkMode();
+    if (devMode === 'slow_3g') {
+      await new Promise((r) => setTimeout(r, 1100));
+    }
+
+    if (devMode === 'force_conflict' && effectivePayload?.id) {
+      setDevNetworkMode('online');
+      const expectedVer = Number(expectedVersion ?? 1);
+      const simulatedServer = {
+        ...effectivePayload,
+        [versionCol]: expectedVer + 1,
+        updated_at: new Date().toISOString(),
+      };
+      emitConcurrencyConflict({
+        id: `conflict_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        table,
+        recordId: String(effectivePayload.id),
+        entityType: options?.entityType,
+        entityLabel: options?.entityLabel,
+        expectedVersion: expectedVer,
+        serverVersion: expectedVer + 1,
+        localData: options?.localData || effectivePayload,
+        serverData: simulatedServer,
+        versionColumn: versionCol,
+        detectedAt: new Date().toISOString(),
+        onApplyResolution: options?.onApplyResolution,
+      });
+      return {
+        success: false,
+        queued: false,
+        conflict: true,
+        serverData: simulatedServer,
+        error: 'CONFLICT_STALE_VERSION (Simulated)',
+      };
+    }
 
     const client = getSupabaseClient();
-    if (!client || !isSupabaseConfigured()) {
+    if (!client || !isSupabaseConfigured() || !isEffectiveOnline()) {
       const q = tryEnqueueMutation({
         kind: 'upsert',
         table,
         payload: effectivePayload,
+        branchId,
+        category: options?.category,
+        idempotencyKey,
         onConflict: options?.onConflict,
         expectedVersion: typeof expectedVersion === 'number' ? expectedVersion : undefined,
         versionColumn: versionCol,
@@ -680,10 +811,24 @@ export const syncCoordinator = {
           };
         }
 
+        if (isNonRetryableError(error)) {
+          const permRes: MutateResult = {
+            success: false,
+            queued: false,
+            permanentError: true,
+            error: error.message || 'Validation or permission error',
+          };
+          recordSyncOutcome(table, effectivePayload?.id ? String(effectivePayload.id) : undefined, permRes);
+          return permRes;
+        }
+
         const q = tryEnqueueMutation({
           kind: 'upsert',
           table,
           payload: effectivePayload,
+          branchId,
+          category: options?.category,
+          idempotencyKey,
           onConflict: options?.onConflict,
           expectedVersion: typeof expectedVersion === 'number' ? expectedVersion : undefined,
           versionColumn: versionCol,
@@ -700,7 +845,9 @@ export const syncCoordinator = {
 
       const newVersion =
         data && typeof data[versionCol] === 'number' ? Number(data[versionCol]) : undefined;
-      return { success: true, queued: false, newVersion };
+      const okRes: MutateResult = { success: true, queued: false, newVersion };
+      recordSyncOutcome(table, effectivePayload?.id ? String(effectivePayload.id) : undefined, okRes);
+      return okRes;
     } catch (err: any) {
       if (isStaleVersionError(err) && effectivePayload?.id) {
         const serverData = await fetchServerRowForConflict(client, table, String(effectivePayload.id));
@@ -728,10 +875,24 @@ export const syncCoordinator = {
         };
       }
 
+      if (isNonRetryableError(err)) {
+        const permCatch: MutateResult = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          error: err?.message || 'Validation or permission error',
+        };
+        recordSyncOutcome(table, effectivePayload?.id ? String(effectivePayload.id) : undefined, permCatch);
+        return permCatch;
+      }
+
       const q = tryEnqueueMutation({
         kind: 'upsert',
         table,
         payload: effectivePayload,
+        branchId,
+        category: options?.category,
+        idempotencyKey,
         onConflict: options?.onConflict,
         expectedVersion: typeof expectedVersion === 'number' ? expectedVersion : undefined,
         versionColumn: versionCol,
@@ -755,16 +916,16 @@ export const syncCoordinator = {
     table: string,
     id: string,
     restoredByStaffId?: string | null
-  ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; error?: string }> {
+  ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; permanentError?: boolean; error?: string }> {
     if (isPhase2_5TableQuarantined(table)) {
-      return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
+      return { success: false, queued: false, permanentError: true, error: 'PHASE2_5_QUARANTINED' };
     }
     const recordId = toValidUuid(id);
     const staffUuid = restoredByStaffId ? normalizeUuidOrNull(restoredByStaffId) : null;
     cancelQueuedMutations(table, recordId, ['soft_delete']);
 
     const client = getSupabaseClient();
-    if (!client || !isSupabaseConfigured()) {
+    if (!client || !isSupabaseConfigured() || !isEffectiveOnline()) {
       const q = tryEnqueueMutation({
         kind: 'restore',
         table,
@@ -772,6 +933,10 @@ export const syncCoordinator = {
         deletedByStaffId: staffUuid,
       });
       return { success: false, queued: q.queued, blockedByCapacity: q.blockedByCapacity, error: q.error };
+    }
+
+    if (getDevNetworkMode() === 'slow_3g') {
+      await new Promise((r) => setTimeout(r, 900));
     }
 
     try {
@@ -785,6 +950,16 @@ export const syncCoordinator = {
         .eq('id', recordId);
 
       if (error) {
+        if (isNonRetryableError(error)) {
+          const permRes: MutateResult = {
+            success: false,
+            queued: false,
+            permanentError: true,
+            error: error.message || 'Validation or permission error',
+          };
+          recordSyncOutcome(table, recordId, permRes);
+          return permRes;
+        }
         const q = tryEnqueueMutation({
           kind: 'restore',
           table,
@@ -798,8 +973,20 @@ export const syncCoordinator = {
           error: q.blockedByCapacity ? q.error : error.message,
         };
       }
-      return { success: true, queued: false };
+      const okRestore: MutateResult = { success: true, queued: false };
+      recordSyncOutcome(table, recordId, okRestore);
+      return okRestore;
     } catch (err: any) {
+      if (isNonRetryableError(err)) {
+        const permCatch: MutateResult = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          error: err?.message || 'Validation or permission error',
+        };
+        recordSyncOutcome(table, recordId, permCatch);
+        return permCatch;
+      }
       const q = tryEnqueueMutation({
         kind: 'restore',
         table,
@@ -821,10 +1008,10 @@ export const syncCoordinator = {
   async mutateBatchUpsert(
     table: string,
     rows: Array<Record<string, any>>,
-    options?: { onConflict?: string }
-  ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; count: number; error?: string }> {
+    options?: { onConflict?: string; branchId?: string; category?: BusinessCategory }
+  ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; permanentError?: boolean; count: number; error?: string }> {
     if (isPhase2_5TableQuarantined(table)) {
-      return { success: false, queued: false, count: 0, error: 'PHASE2_5_QUARANTINED' };
+      return { success: false, queued: false, permanentError: true, count: 0, error: 'PHASE2_5_QUARANTINED' };
     }
     if (rows.length === 0) return { success: true, queued: false, count: 0 };
 
@@ -839,7 +1026,15 @@ export const syncCoordinator = {
         };
       }
       for (const row of rows) {
-        const q = tryEnqueueMutation({ kind: 'upsert', table, payload: row, onConflict: options?.onConflict });
+        const q = tryEnqueueMutation({
+          kind: 'upsert',
+          table,
+          payload: row,
+          branchId: options?.branchId || (row?.branch_id ? String(row.branch_id) : undefined),
+          category: options?.category,
+          idempotencyKey: generateIdempotencyKey('bups'),
+          onConflict: options?.onConflict,
+        });
         if (!q.queued) {
           return {
             success: false,
@@ -854,8 +1049,12 @@ export const syncCoordinator = {
     };
 
     const client = getSupabaseClient();
-    if (!client || !isSupabaseConfigured()) {
+    if (!client || !isSupabaseConfigured() || !isEffectiveOnline()) {
       return queueBatchRows();
+    }
+
+    if (getDevNetworkMode() === 'slow_3g') {
+      await new Promise((r) => setTimeout(r, 1100));
     }
 
     try {
@@ -863,10 +1062,34 @@ export const syncCoordinator = {
         .from(table)
         .upsert(rows, options?.onConflict ? { onConflict: options.onConflict } : undefined);
       if (error) {
+        if (isNonRetryableError(error)) {
+          const permBatch = {
+            success: false,
+            queued: false,
+            permanentError: true,
+            count: 0,
+            error: error.message || 'Validation or permission error',
+          };
+          recordSyncOutcome(table, undefined, permBatch);
+          return permBatch;
+        }
         return queueBatchRows(error.message);
       }
-      return { success: true, queued: false, count: rows.length };
+      const okBatch = { success: true, queued: false, count: rows.length };
+      recordSyncOutcome(table, undefined, okBatch);
+      return okBatch;
     } catch (err: any) {
+      if (isNonRetryableError(err)) {
+        const permCatch = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          count: 0,
+          error: err?.message || 'Validation or permission error',
+        };
+        recordSyncOutcome(table, undefined, permCatch);
+        return permCatch;
+      }
       return queueBatchRows(err?.message || 'Network exception');
     }
   },
@@ -896,11 +1119,14 @@ export const syncCoordinator = {
     }
 
     const client = getSupabaseClient();
-    if (!client || !isSupabaseConfigured()) {
+    if (!client || !isSupabaseConfigured() || !isEffectiveOnline()) {
       const q = tryEnqueueMutation({
         kind: 'update',
         table,
         recordId,
+        branchId: options?.branchId || (patch?.branch_id ? String(patch.branch_id) : undefined),
+        category: options?.category,
+        idempotencyKey: options?.idempotencyKey || generateIdempotencyKey('upd'),
         payload: updatePayload,
         expectedVersion,
         versionColumn: versionCol,
@@ -908,6 +1134,10 @@ export const syncCoordinator = {
         entityLabel: options?.entityLabel,
       });
       return { success: false, queued: q.queued, blockedByCapacity: q.blockedByCapacity, error: q.error };
+    }
+
+    if (getDevNetworkMode() === 'slow_3g') {
+      await new Promise((r) => setTimeout(r, 1100));
     }
 
     try {
@@ -955,10 +1185,23 @@ export const syncCoordinator = {
       }
 
       if (error) {
+        if (isNonRetryableError(error)) {
+          const permUpd: MutateResult = {
+            success: false,
+            queued: false,
+            permanentError: true,
+            error: error.message || 'Validation or permission error',
+          };
+          recordSyncOutcome(table, recordId, permUpd);
+          return permUpd;
+        }
         const q = tryEnqueueMutation({
           kind: 'update',
           table,
           recordId,
+          branchId: options?.branchId || (patch?.branch_id ? String(patch.branch_id) : undefined),
+          category: options?.category,
+          idempotencyKey: options?.idempotencyKey || generateIdempotencyKey('upd'),
           payload: updatePayload,
           expectedVersion,
           versionColumn: versionCol,
@@ -978,7 +1221,9 @@ export const syncCoordinator = {
         firstRow && typeof firstRow[versionCol] === 'number'
           ? Number(firstRow[versionCol])
           : undefined;
-      return { success: true, queued: false, newVersion };
+      const okUpd: MutateResult = { success: true, queued: false, newVersion };
+      recordSyncOutcome(table, recordId, okUpd);
+      return okUpd;
     } catch (err: any) {
       if (isStaleVersionError(err)) {
         const serverData = await fetchServerRowForConflict(client, table, recordId);
@@ -1006,10 +1251,24 @@ export const syncCoordinator = {
         };
       }
 
+      if (isNonRetryableError(err)) {
+        const permCatch: MutateResult = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          error: err?.message || 'Validation or permission error',
+        };
+        recordSyncOutcome(table, recordId, permCatch);
+        return permCatch;
+      }
+
       const q = tryEnqueueMutation({
         kind: 'update',
         table,
         recordId,
+        branchId: options?.branchId || (patch?.branch_id ? String(patch.branch_id) : undefined),
+        category: options?.category,
+        idempotencyKey: options?.idempotencyKey || generateIdempotencyKey('upd'),
         payload: updatePayload,
         expectedVersion,
         versionColumn: versionCol,
@@ -1032,15 +1291,15 @@ export const syncCoordinator = {
     table: string,
     id: string,
     deletedByStaffId?: string | null
-  ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; error?: string }> {
+  ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; permanentError?: boolean; error?: string }> {
     if (isPhase2_5TableQuarantined(table)) {
-      return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
+      return { success: false, queued: false, permanentError: true, error: 'PHASE2_5_QUARANTINED' };
     }
     const recordId = toValidUuid(id);
     const staffUuid = deletedByStaffId ? normalizeUuidOrNull(deletedByStaffId) : null;
     const client = getSupabaseClient();
 
-    if (!client || !isSupabaseConfigured()) {
+    if (!client || !isSupabaseConfigured() || !isEffectiveOnline()) {
       const q = tryEnqueueMutation({
         kind: 'soft_delete',
         table,
@@ -1048,6 +1307,10 @@ export const syncCoordinator = {
         deletedByStaffId: staffUuid,
       });
       return { success: false, queued: q.queued, blockedByCapacity: q.blockedByCapacity, error: q.error };
+    }
+
+    if (getDevNetworkMode() === 'slow_3g') {
+      await new Promise((r) => setTimeout(r, 900));
     }
 
     try {
@@ -1061,6 +1324,16 @@ export const syncCoordinator = {
         .eq('id', recordId);
 
       if (error) {
+        if (isNonRetryableError(error)) {
+          const permDel: MutateResult = {
+            success: false,
+            queued: false,
+            permanentError: true,
+            error: error.message,
+          };
+          recordSyncOutcome(table, recordId, permDel);
+          return permDel;
+        }
         const q = tryEnqueueMutation({
           kind: 'soft_delete',
           table,
@@ -1074,7 +1347,9 @@ export const syncCoordinator = {
           error: q.blockedByCapacity ? q.error : error.message,
         };
       }
-      return { success: true, queued: false };
+      const okDel: MutateResult = { success: true, queued: false };
+      recordSyncOutcome(table, recordId, okDel);
+      return okDel;
     } catch (err: any) {
       const q = tryEnqueueMutation({
         kind: 'soft_delete',
@@ -1101,6 +1376,9 @@ export const syncCoordinator = {
       expectedVersion?: number;
       entityType?: string;
       entityLabel?: string;
+      branchId?: string;
+      category?: BusinessCategory;
+      idempotencyKey?: string;
       localData?: Record<string, any>;
       onApplyResolution?: ConcurrencyConflictEvent['onApplyResolution'];
     }
@@ -1109,19 +1387,25 @@ export const syncCoordinator = {
     data?: T;
     queued: boolean;
     blockedByCapacity?: boolean;
+    permanentError?: boolean;
     conflict?: boolean;
     serverData?: Record<string, any> | null;
     error?: string;
   }> {
     if (isPhase2_5RpcQuarantined(fn) || isPhase2_5TableQuarantined(conflictOptions?.table)) {
-      return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
+      return { success: false, queued: false, permanentError: true, error: 'PHASE2_5_QUARANTINED' };
     }
+    const branchId = conflictOptions?.branchId || (args?.p_branch_id ? String(args.p_branch_id) : undefined);
+    const idempotencyKey = conflictOptions?.idempotencyKey || generateIdempotencyKey('rpc');
     const client = getSupabaseClient();
-    if (!client || !isSupabaseConfigured()) {
+    if (!client || !isSupabaseConfigured() || !isEffectiveOnline()) {
       const q = tryEnqueueMutation({
         kind: 'rpc',
         fn,
         args,
+        branchId,
+        category: conflictOptions?.category,
+        idempotencyKey,
         table: conflictOptions?.table,
         recordId: conflictOptions?.recordId,
         expectedVersion: conflictOptions?.expectedVersion,
@@ -1130,6 +1414,10 @@ export const syncCoordinator = {
         entityLabel: conflictOptions?.entityLabel,
       });
       return { success: false, queued: q.queued, blockedByCapacity: q.blockedByCapacity, error: q.error };
+    }
+
+    if (getDevNetworkMode() === 'slow_3g') {
+      await new Promise((r) => setTimeout(r, 1100));
     }
 
     const handleRpcConflict = async (errObj: any) => {
@@ -1173,10 +1461,23 @@ export const syncCoordinator = {
         if (isStaleVersionError(error)) {
           return await handleRpcConflict(error);
         }
+        if (isNonRetryableError(error)) {
+          const permRpc: MutateResult = {
+            success: false,
+            queued: false,
+            permanentError: true,
+            error: error.message || 'RPC rejected by database rules',
+          };
+          recordSyncOutcome(conflictOptions?.table || fn, conflictOptions?.recordId, permRpc);
+          return permRpc;
+        }
         const q = tryEnqueueMutation({
           kind: 'rpc',
           fn,
           args,
+          branchId,
+          category: conflictOptions?.category,
+          idempotencyKey,
           table: conflictOptions?.table,
           recordId: conflictOptions?.recordId,
           expectedVersion: conflictOptions?.expectedVersion,
@@ -1191,15 +1492,30 @@ export const syncCoordinator = {
           error: q.blockedByCapacity ? q.error : error.message,
         };
       }
-      return { success: true, data, queued: false };
+      const okRpc = { success: true, data, queued: false };
+      recordSyncOutcome(conflictOptions?.table || fn, conflictOptions?.recordId, okRpc);
+      return okRpc;
     } catch (err: any) {
       if (isStaleVersionError(err)) {
         return await handleRpcConflict(err);
+      }
+      if (isNonRetryableError(err)) {
+        const permCatchRpc: MutateResult = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          error: err?.message || 'RPC rejected by database rules',
+        };
+        recordSyncOutcome(conflictOptions?.table || fn, conflictOptions?.recordId, permCatchRpc);
+        return permCatchRpc;
       }
       const q = tryEnqueueMutation({
         kind: 'rpc',
         fn,
         args,
+        branchId,
+        category: conflictOptions?.category,
+        idempotencyKey,
         table: conflictOptions?.table,
         recordId: conflictOptions?.recordId,
         expectedVersion: conflictOptions?.expectedVersion,

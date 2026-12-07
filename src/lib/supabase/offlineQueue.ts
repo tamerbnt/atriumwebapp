@@ -1,6 +1,14 @@
+import type { BusinessCategory } from '../../types/index';
 import { getSupabaseClient, isSupabaseConfigured } from './client';
 import { isPhase2_5RpcQuarantined, isPhase2_5TableQuarantined } from '../../config/featureFlags';
 import { publishTabSyncEvent, subscribeTabSyncEvents, withLeaderLock } from './tabLeader';
+import {
+  getDevNetworkMode,
+  isEffectiveOnline,
+  registerQueueFlushScheduler,
+  setQueueSyncProgress,
+  updateQueueMetrics,
+} from './syncStatusStore';
 
 export type OfflineMutationKind = 'upsert' | 'update' | 'soft_delete' | 'restore' | 'rpc';
 
@@ -12,6 +20,9 @@ export interface OfflineMutationItem {
   payload?: Record<string, any>;
   args?: Record<string, any>;
   recordId?: string;
+  branchId?: string;
+  category?: BusinessCategory;
+  idempotencyKey?: string;
   deletedByStaffId?: string | null;
   onConflict?: string;
   expectedVersion?: number;
@@ -416,9 +427,27 @@ const TABLE_REPLAY_PRIORITY: Record<string, number> = {
 
 let memoryFallbackQueue: OfflineMutationItem[] = [];
 let memoryFallbackQuarantine: QuarantinedMutationItem[] = [];
+let scheduledBackoffTimer: ReturnType<typeof setTimeout> | null = null;
+
+export interface ReconciledMutationEvent {
+  table?: string;
+  recordId?: string;
+  newVersion?: number;
+  updatedAt: string;
+}
 
 const replayConflictListeners = new Set<(conflict: OfflineReplayConflict) => void>();
 const queueAlertListeners = new Set<(alert: OfflineQueueAlert) => void>();
+const reconciledListeners = new Set<(event: ReconciledMutationEvent) => void>();
+
+export function registerReconciledMutationListener(
+  listener: (event: ReconciledMutationEvent) => void
+): () => void {
+  reconciledListeners.add(listener);
+  return () => {
+    reconciledListeners.delete(listener);
+  };
+}
 
 export function registerQueueConflictListener(
   listener: (conflict: OfflineReplayConflict) => void
@@ -506,6 +535,66 @@ function writeJsonArray<T>(key: string, items: T[], setFallback: (v: T[]) => voi
   }
 }
 
+function computePendingByBranch(items: OfflineMutationItem[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of items) {
+    const b =
+      item.branchId ||
+      (item.payload?.branch_id ? String(item.payload.branch_id) : undefined) ||
+      (item.args?.p_branch_id ? String(item.args.p_branch_id) : undefined) ||
+      'global';
+    counts[b] = (counts[b] || 0) + 1;
+  }
+  return counts;
+}
+
+export function syncOfflineQueueMetrics(): void {
+  const q = readQueue();
+  const quar = readQuarantine();
+  updateQueueMetrics({
+    pendingQueueCount: q.length,
+    quarantinedCount: quar.length,
+    pendingByBranch: computePendingByBranch(q),
+  });
+}
+
+export function scheduleNextQueueFlush(explicitDelayMs?: number): void {
+  if (typeof window === 'undefined') return;
+  if (scheduledBackoffTimer !== null) {
+    clearTimeout(scheduledBackoffTimer);
+    scheduledBackoffTimer = null;
+  }
+
+  const queue = readQueue();
+  if (queue.length === 0) return;
+  if (!isEffectiveOnline() || !isSupabaseConfigured()) return;
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+  let delayMs = explicitDelayMs ?? 0;
+  if (explicitDelayMs === undefined) {
+    const now = Date.now();
+    let earliest = Infinity;
+    for (const item of queue) {
+      if (!item.nextRetryAt) {
+        earliest = now + 250;
+        break;
+      }
+      const parsed = Date.parse(item.nextRetryAt);
+      if (Number.isFinite(parsed) && parsed < earliest) earliest = parsed;
+    }
+    if (!Number.isFinite(earliest)) return;
+    delayMs = Math.max(150, earliest - now);
+  }
+
+  scheduledBackoffTimer = setTimeout(() => {
+    scheduledBackoffTimer = null;
+    if (!isEffectiveOnline()) return;
+    void flushOfflineQueue().catch(() => {});
+  }, delayMs);
+}
+
+registerQueueFlushScheduler((delayMs) => scheduleNextQueueFlush(delayMs));
+
 function readQueue(): OfflineMutationItem[] {
   return readJsonArray<OfflineMutationItem>(QUEUE_STORAGE_KEY, () => memoryFallbackQueue);
 }
@@ -514,7 +603,15 @@ function writeQueue(items: OfflineMutationItem[]): void {
   writeJsonArray(QUEUE_STORAGE_KEY, items, (v) => {
     memoryFallbackQueue = v;
   });
+  updateQueueMetrics({
+    pendingQueueCount: items.length,
+    quarantinedCount: readQuarantine().length,
+    pendingByBranch: computePendingByBranch(items),
+  });
   publishTabSyncEvent('queue_updated', QUEUE_STORAGE_KEY, { count: items.length });
+  if (items.length > 0) {
+    scheduleNextQueueFlush();
+  }
 }
 
 function readQuarantine(): QuarantinedMutationItem[] {
@@ -524,6 +621,11 @@ function readQuarantine(): QuarantinedMutationItem[] {
 function writeQuarantine(items: QuarantinedMutationItem[]): void {
   writeJsonArray(QUARANTINE_STORAGE_KEY, items, (v) => {
     memoryFallbackQuarantine = v;
+  });
+  updateQueueMetrics({
+    pendingQueueCount: readQueue().length,
+    quarantinedCount: items.length,
+    pendingByBranch: computePendingByBranch(readQueue()),
   });
   publishTabSyncEvent('quarantine_updated', QUARANTINE_STORAGE_KEY, { count: items.length });
 }
@@ -883,182 +985,218 @@ export async function flushOfflineQueue(
       const client = getSupabaseClient();
       const rawQueue = readQueue();
 
-      if (!client || !isSupabaseConfigured() || rawQueue.length === 0) {
+      if (!client || !isSupabaseConfigured() || rawQueue.length === 0 || !isEffectiveOnline()) {
+        syncOfflineQueueMetrics();
         return { processed: 0, succeeded: 0, failed: 0, conflicts: 0 };
       }
 
-    const orderedQueue = sortQueueForReplay(rawQueue);
-    const nowMs = options.nowMs ?? Date.now();
-    const remaining: OfflineMutationItem[] = [];
-    const failedIdsInCycle = new Set<string>();
-
-    let processed = 0;
-    let succeeded = 0;
-    let failed = 0;
-    let conflicts = 0;
-
-    for (const item of orderedQueue) {
-      // Never flush quarantined Phase 2-5 mutations while feature flag is OFF
-      if (
-        isPhase2_5TableQuarantined(item.table) ||
-        (item.kind === 'rpc' && isPhase2_5RpcQuarantined(item.fn))
-      ) {
-        failedIdsInCycle.add(item.id);
-        remaining.push(item);
-        continue;
+      if (getDevNetworkMode() === 'slow_3g') {
+        await new Promise((r) => setTimeout(r, 900));
       }
 
-      // Defer if parent dependency failed or is still pending in this flush cycle
-      if (item.dependsOnId && failedIdsInCycle.has(item.dependsOnId)) {
-        failedIdsInCycle.add(item.id);
-        remaining.push(item);
-        continue;
-      }
+      const orderedQueue = sortQueueForReplay(rawQueue);
+      const nowMs = options.nowMs ?? Date.now();
+      const remaining: OfflineMutationItem[] = [];
+      const failedIdsInCycle = new Set<string>();
 
-      // Honor exponential backoff window unless explicitly overridden
-      if (!options.ignoreBackoff && item.nextRetryAt) {
-        const retryAtMs = Date.parse(item.nextRetryAt);
-        if (Number.isFinite(retryAtMs) && retryAtMs > nowMs) {
-          failedIdsInCycle.add(item.id);
-          remaining.push(item);
-          continue;
-        }
-      }
+      let processed = 0;
+      let succeeded = 0;
+      let failed = 0;
+      let conflicts = 0;
 
-      processed += 1;
+      setQueueSyncProgress(true, { processed: 0, total: orderedQueue.length });
 
       try {
-        let errorObj: any = null;
-        let isConflict = false;
-        const versionCol = item.versionColumn || 'version';
-        const targetId = item.recordId || item.payload?.id;
-
-        if (item.kind === 'upsert' && item.table && item.payload) {
-          const { error } = await (client as any)
-            .from(item.table)
-            .upsert(item.payload, item.onConflict ? { onConflict: item.onConflict } : undefined);
-          if (error) {
-            errorObj = error;
-            isConflict = isStaleVersionError(error);
-          }
-        } else if (item.kind === 'update' && item.table && item.recordId && item.payload) {
-          let query = (client as any)
-            .from(item.table)
-            .update(item.payload)
-            .eq('id', item.recordId);
-
-          if (item.expectedVersion !== undefined) {
-            query = query.eq(versionCol, item.expectedVersion).select(`id, ${versionCol}`);
+        for (const item of orderedQueue) {
+          // Never flush quarantined Phase 2-5 mutations while feature flag is OFF
+          if (
+            isPhase2_5TableQuarantined(item.table) ||
+            (item.kind === 'rpc' && isPhase2_5RpcQuarantined(item.fn))
+          ) {
+            failedIdsInCycle.add(item.id);
+            remaining.push(item);
+            continue;
           }
 
-          const { data, error } = await query;
-          if (error) {
-            errorObj = error;
-            isConflict = isStaleVersionError(error);
-          } else if (item.expectedVersion !== undefined && Array.isArray(data) && data.length === 0) {
-            isConflict = true;
-            errorObj = { message: 'CONFLICT_STALE_VERSION' };
+          // Defer if parent dependency failed or is still pending in this flush cycle
+          if (item.dependsOnId && failedIdsInCycle.has(item.dependsOnId)) {
+            failedIdsInCycle.add(item.id);
+            remaining.push(item);
+            continue;
           }
-        } else if (item.kind === 'soft_delete' && item.table && item.recordId) {
-          const { error } = await (client as any)
-            .from(item.table)
-            .update({
-              deleted_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-              ...(item.deletedByStaffId ? { updated_by_staff_id: item.deletedByStaffId } : {}),
-            })
-            .eq('id', item.recordId);
-          if (error) errorObj = error;
-        } else if (item.kind === 'restore' && item.table && item.recordId) {
-          const { error } = await (client as any)
-            .from(item.table)
-            .update({
-              deleted_at: null,
-              updated_at: new Date().toISOString(),
-              ...(item.deletedByStaffId ? { updated_by_staff_id: item.deletedByStaffId } : {}),
-            })
-            .eq('id', item.recordId);
-          if (error) errorObj = error;
-        } else if (item.kind === 'rpc' && item.fn) {
-          const { error } = await (client as any).rpc(item.fn, item.args || {});
-          if (error) {
-            errorObj = error;
-            isConflict = isStaleVersionError(error);
-          }
-        }
 
-        if (!errorObj) {
-          succeeded += 1;
-        } else if (isConflict) {
-          conflicts += 1;
-          const serverData = await fetchLatestServerRow(client, item.table, targetId);
-          const serverVersion = Number(serverData?.[versionCol] ?? (item.expectedVersion ?? 1) + 1);
-          replayConflictListeners.forEach((fn) => {
-            try {
-              fn({ item, serverData, serverVersion });
-            } catch {
-              // ignore listener error
+          // Honor exponential backoff window unless explicitly overridden
+          if (!options.ignoreBackoff && item.nextRetryAt) {
+            const retryAtMs = Date.parse(item.nextRetryAt);
+            if (Number.isFinite(retryAtMs) && retryAtMs > nowMs) {
+              failedIdsInCycle.add(item.id);
+              remaining.push(item);
+              continue;
             }
-          });
-        } else {
-          failed += 1;
-          failedIdsInCycle.add(item.id);
-          const nextAttempts = item.attempts + 1;
-          const errMessage = errorObj?.message || 'Sync error';
-          const errCode = errorObj?.code || errorObj?.sqlstate;
+          }
 
-          if (isNonRetryableError(errorObj)) {
-            moveToQuarantine({ ...item, attempts: nextAttempts }, 'non_retryable_error', errMessage, errCode);
-          } else if (nextAttempts >= MAX_RETRY_ATTEMPTS) {
-            moveToQuarantine({ ...item, attempts: nextAttempts }, 'max_attempts', errMessage, errCode);
-          } else {
-            const backoffMs = computeBackoffMs(nextAttempts);
-            remaining.push({
-              ...item,
-              attempts: nextAttempts,
-              lastError: errMessage,
-              nextRetryAt: new Date(nowMs + backoffMs).toISOString(),
-            });
-          }
-        }
-      } catch (err: any) {
-        if (isStaleVersionError(err)) {
-          conflicts += 1;
-          const targetId = item.recordId || item.payload?.id;
-          const serverData = await fetchLatestServerRow(client, item.table, targetId);
-          const versionCol = item.versionColumn || 'version';
-          const serverVersion = Number(serverData?.[versionCol] ?? (item.expectedVersion ?? 1) + 1);
-          replayConflictListeners.forEach((fn) => {
-            try {
-              fn({ item, serverData, serverVersion });
-            } catch {
-              // ignore listener error
+          processed += 1;
+          setQueueSyncProgress(true, { processed, total: orderedQueue.length });
+
+          try {
+            let errorObj: any = null;
+            let isConflict = false;
+            let returnedVersion: number | undefined;
+            const versionCol = item.versionColumn || 'version';
+            const targetId = item.recordId || item.payload?.id;
+
+            if (item.kind === 'upsert' && item.table && item.payload) {
+              const { data, error } = await (client as any)
+                .from(item.table)
+                .upsert(item.payload, item.onConflict ? { onConflict: item.onConflict } : undefined)
+                .select(`id, ${versionCol}`)
+                .maybeSingle();
+              if (error) {
+                errorObj = error;
+                isConflict = isStaleVersionError(error);
+              } else if (data && typeof data[versionCol] === 'number') {
+                returnedVersion = Number(data[versionCol]);
+              }
+            } else if (item.kind === 'update' && item.table && item.recordId && item.payload) {
+              let query = (client as any)
+                .from(item.table)
+                .update(item.payload)
+                .eq('id', item.recordId);
+
+              if (item.expectedVersion !== undefined) {
+                query = query.eq(versionCol, item.expectedVersion).select(`id, ${versionCol}`);
+              }
+
+              const { data, error } = await query;
+              if (error) {
+                errorObj = error;
+                isConflict = isStaleVersionError(error);
+              } else if (item.expectedVersion !== undefined && Array.isArray(data) && data.length === 0) {
+                isConflict = true;
+                errorObj = { message: 'CONFLICT_STALE_VERSION' };
+              } else {
+                const firstRow = Array.isArray(data) ? data[0] : data;
+                if (firstRow && typeof firstRow[versionCol] === 'number') {
+                  returnedVersion = Number(firstRow[versionCol]);
+                }
+              }
+            } else if (item.kind === 'soft_delete' && item.table && item.recordId) {
+              const { error } = await (client as any)
+                .from(item.table)
+                .update({
+                  deleted_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                  ...(item.deletedByStaffId ? { updated_by_staff_id: item.deletedByStaffId } : {}),
+                })
+                .eq('id', item.recordId);
+              if (error) errorObj = error;
+            } else if (item.kind === 'restore' && item.table && item.recordId) {
+              const { error } = await (client as any)
+                .from(item.table)
+                .update({
+                  deleted_at: null,
+                  updated_at: new Date().toISOString(),
+                  ...(item.deletedByStaffId ? { updated_by_staff_id: item.deletedByStaffId } : {}),
+                })
+                .eq('id', item.recordId);
+              if (error) errorObj = error;
+            } else if (item.kind === 'rpc' && item.fn) {
+              const { error } = await (client as any).rpc(item.fn, item.args || {});
+              if (error) {
+                errorObj = error;
+                isConflict = isStaleVersionError(error);
+              }
             }
-          });
-        } else {
-          failed += 1;
-          failedIdsInCycle.add(item.id);
-          const nextAttempts = item.attempts + 1;
-          const errMessage = err?.message || 'Network exception';
-          if (isNonRetryableError(err)) {
-            moveToQuarantine({ ...item, attempts: nextAttempts }, 'non_retryable_error', errMessage, err?.code);
-          } else if (nextAttempts >= MAX_RETRY_ATTEMPTS) {
-            moveToQuarantine({ ...item, attempts: nextAttempts }, 'max_attempts', errMessage, err?.code);
-          } else {
-            const backoffMs = computeBackoffMs(nextAttempts);
-            remaining.push({
-              ...item,
-              attempts: nextAttempts,
-              lastError: errMessage,
-              nextRetryAt: new Date(nowMs + backoffMs).toISOString(),
-            });
+
+            if (!errorObj) {
+              succeeded += 1;
+              if (item.table && targetId) {
+                reconciledListeners.forEach((fn) => {
+                  try {
+                    fn({
+                      table: item.table,
+                      recordId: String(targetId),
+                      newVersion: returnedVersion,
+                      updatedAt: new Date().toISOString(),
+                    });
+                  } catch {
+                    // ignore listener error
+                  }
+                });
+              }
+            } else if (isConflict) {
+              conflicts += 1;
+              const serverData = await fetchLatestServerRow(client, item.table, targetId);
+              const serverVersion = Number(serverData?.[versionCol] ?? (item.expectedVersion ?? 1) + 1);
+              replayConflictListeners.forEach((fn) => {
+                try {
+                  fn({ item, serverData, serverVersion });
+                } catch {
+                  // ignore listener error
+                }
+              });
+            } else {
+              failed += 1;
+              failedIdsInCycle.add(item.id);
+              const nextAttempts = item.attempts + 1;
+              const errMessage = errorObj?.message || 'Sync error';
+              const errCode = errorObj?.code || errorObj?.sqlstate;
+
+              if (isNonRetryableError(errorObj)) {
+                moveToQuarantine({ ...item, attempts: nextAttempts }, 'non_retryable_error', errMessage, errCode);
+              } else if (nextAttempts >= MAX_RETRY_ATTEMPTS) {
+                moveToQuarantine({ ...item, attempts: nextAttempts }, 'max_attempts', errMessage, errCode);
+              } else {
+                const backoffMs = computeBackoffMs(nextAttempts);
+                remaining.push({
+                  ...item,
+                  attempts: nextAttempts,
+                  lastError: errMessage,
+                  nextRetryAt: new Date(nowMs + backoffMs).toISOString(),
+                });
+              }
+            }
+          } catch (err: any) {
+            if (isStaleVersionError(err)) {
+              conflicts += 1;
+              const targetId = item.recordId || item.payload?.id;
+              const serverData = await fetchLatestServerRow(client, item.table, targetId);
+              const versionCol = item.versionColumn || 'version';
+              const serverVersion = Number(serverData?.[versionCol] ?? (item.expectedVersion ?? 1) + 1);
+              replayConflictListeners.forEach((fn) => {
+                try {
+                  fn({ item, serverData, serverVersion });
+                } catch {
+                  // ignore listener error
+                }
+              });
+            } else {
+              failed += 1;
+              failedIdsInCycle.add(item.id);
+              const nextAttempts = item.attempts + 1;
+              const errMessage = err?.message || 'Network exception';
+              if (isNonRetryableError(err)) {
+                moveToQuarantine({ ...item, attempts: nextAttempts }, 'non_retryable_error', errMessage, err?.code);
+              } else if (nextAttempts >= MAX_RETRY_ATTEMPTS) {
+                moveToQuarantine({ ...item, attempts: nextAttempts }, 'max_attempts', errMessage, err?.code);
+              } else {
+                const backoffMs = computeBackoffMs(nextAttempts);
+                remaining.push({
+                  ...item,
+                  attempts: nextAttempts,
+                  lastError: errMessage,
+                  nextRetryAt: new Date(nowMs + backoffMs).toISOString(),
+                });
+              }
+            }
           }
         }
+      } finally {
+        setQueueSyncProgress(false, null);
       }
-    }
 
-    writeQueue(remaining);
-    return { processed, succeeded, failed, conflicts };
+      writeQueue(remaining);
+      return { processed, succeeded, failed, conflicts };
     },
     {
       ifAvailable: true,
@@ -1072,3 +1210,6 @@ export async function flushOfflineQueue(
     activeFlushPromise = null;
   }
 }
+
+// Initialize reactive queue counters once on load
+syncOfflineQueueMetrics();

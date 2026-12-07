@@ -3,6 +3,7 @@ import {
   AppPalette,
   BusinessCategory,
   SupportedLanguage,
+  ToastSyncStatus,
   ToastType,
   UndoHistoryEntry,
   UndoOperationType,
@@ -222,6 +223,8 @@ export function pickLocalizedText(
 
 export interface UndoToastBridge {
   emitToast: (opts: {
+    opId?: string;
+    syncStatus?: ToastSyncStatus;
     type: ToastType;
     title: string;
     message: string;
@@ -243,6 +246,35 @@ let toastBridge: UndoToastBridge | null = null;
 
 export function configureUndoToastBridge(bridge: UndoToastBridge): void {
   toastBridge = bridge;
+}
+
+export function emitLiveSyncPillToast(opts: {
+  opId: string;
+  title?: string;
+  message: string;
+  category?: BusinessCategory;
+  vertical?: UndoVerticalKey;
+}): void {
+  if (!toastBridge) return;
+  const ctx = toastBridge.getContext();
+  const title =
+    opts.title ||
+    (opts.vertical ? getVerticalDisplayName(opts.vertical, ctx.language) : undefined) ||
+    (ctx.language === 'ar'
+      ? 'المزامنة السحابية'
+      : ctx.language === 'en'
+        ? 'Cloud Sync'
+        : 'Synchronisation');
+  toastBridge.emitToast({
+    opId: opts.opId,
+    syncStatus: 'saving',
+    type: 'info',
+    title,
+    message: opts.message,
+    duration: 0,
+    hasUndo: false,
+    category: opts.category ?? ctx.category,
+  });
 }
 
 let undoHistoryEntries: UndoHistoryEntry[] = [];
@@ -297,6 +329,8 @@ export function getUndoHistoryEntries(filters?: {
 }
 
 export interface RegisterUndoParams {
+  opId?: string;
+  syncStatus?: ToastSyncStatus;
   vertical: UndoVerticalKey;
   operationType: UndoOperationType;
   summary: string;
@@ -311,6 +345,18 @@ export interface RegisterUndoParams {
   showToast?: boolean;
   undo: () => Promise<void> | void;
   redo?: () => Promise<void> | void;
+}
+
+export function invalidateUndoEntry(entryId: string, errorMessage?: string): void {
+  let changed = false;
+  undoHistoryEntries = undoHistoryEntries.map((item) => {
+    if (item.id === entryId && item.status === 'available') {
+      changed = true;
+      return { ...item, status: 'error', lastError: errorMessage || 'Save rejected' };
+    }
+    return item;
+  });
+  if (changed) notifyHistoryListeners();
 }
 
 export function registerUndoEntry(params: RegisterUndoParams): UndoHistoryEntry | null {
@@ -367,10 +413,12 @@ export function registerUndoEntry(params: RegisterUndoParams): UndoHistoryEntry 
 
   if (params.showToast !== false && toastBridge) {
     toastBridge.emitToast({
+      opId: params.opId,
+      syncStatus: params.syncStatus,
       type: params.toastType || 'success',
       title: params.toastTitle || getVerticalDisplayName(params.vertical, language),
       message: params.toastMessage || params.summary,
-      duration: UNDO_TOAST_DURATION_MS,
+      duration: params.syncStatus === 'saving' ? 0 : UNDO_TOAST_DURATION_MS,
       hasUndo: true,
       undoLabel: params.undoLabel || getUndoButtonLabel(language),
       category,

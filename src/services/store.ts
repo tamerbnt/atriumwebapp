@@ -495,6 +495,7 @@ import {
   configureUndoToastBridge,
   getFacilityAccentForCategory,
   getUndoButtonLabel,
+  invalidateUndoEntry,
   isApplyingUndo,
   registerUndoEntry,
   REGULAR_TOAST_DURATION_MS,
@@ -502,6 +503,34 @@ import {
   UNDO_HOVER_GRACE_MS,
   UNDO_TOAST_DURATION_MS,
 } from './undoEngine';
+import { flushAllIdlePersists, hasPendingIdlePersists } from '../hooks/useIdlePersist';
+import {
+  beginSyncOperation,
+  generateIdempotencyKey,
+  hasUnsavedWork,
+  registerExternalPendingPersistChecker,
+  registerToastStatusUpdater,
+  setConflictsCount,
+  setDevNetworkMode,
+  setHydratingPhase,
+  settleSyncOperation,
+  type ToastStatusUpdatePayload,
+} from '../lib/supabase/syncStatusStore';
+import {
+  flushPendingVaultWrites,
+  hasPendingVaultWrites,
+} from '../lib/supabase/indexedDbVault';
+import {
+  registerReconciledMutationListener,
+  syncOfflineQueueMetrics,
+} from '../lib/supabase/offlineQueue';
+import {
+  evictInactiveBranchesFromCategoryMemory,
+  getUnifiedCategoryHydrator,
+  pruneDeletedIdsAcrossBranchSlices,
+  readUnifiedOrLegacyArray,
+  updateUnifiedOrLegacyArray,
+} from '../lib/unifiedCategoryStore';
 
 import {
   isSupabaseConfigured,
@@ -2321,12 +2350,29 @@ function isOnlyToastsChanged(prev: AppState, next: AppState): boolean {
   return true;
 }
 
+export function flushAllPendingLocalStorageAndVault(): void {
+  flushAtriumPersist();
+  flushAllIdlePersists();
+  void flushPendingVaultWrites();
+}
+
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', flushAtriumPersist);
-  window.addEventListener('beforeunload', flushAtriumPersist);
+  window.addEventListener('pagehide', () => {
+    flushAllPendingLocalStorageAndVault();
+  });
+  window.addEventListener('beforeunload', (e: BeforeUnloadEvent) => {
+    flushAllPendingLocalStorageAndVault();
+    const unsaved = hasUnsavedWork();
+    if (unsaved.hasUnsaved) {
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    }
+    return undefined;
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
-      flushAtriumPersist();
+      flushAllPendingLocalStorageAndVault();
     }
   });
   subscribeTabSyncEvents((ev) => {
@@ -3581,11 +3627,17 @@ export function selectExistingItemsForImportEntityFromState(
   if (entityType === 'students') {
     return (state.eduStudents || []).filter((s) => s.facilityId === branchId);
   }
-  if (entityType === 'patients') return safeReadLocalArray('atrium_medical_patients_v2');
-  if (entityType === 'vehicles') return safeReadLocalArray('atrium_garage_vehicles_v2');
-  if (entityType === 'parcels') return safeReadLocalArray('atrium_logistics_shipments_v2');
+  if (entityType === 'patients') {
+    return readUnifiedOrLegacyArray(branchId, 'patients', 'atrium_medical_patients_v2');
+  }
+  if (entityType === 'vehicles') {
+    return readUnifiedOrLegacyArray(branchId, 'vehicles', 'atrium_garage_vehicles_v2');
+  }
+  if (entityType === 'parcels') {
+    return readUnifiedOrLegacyArray(branchId, 'shipments', 'atrium_logistics_shipments_v2');
+  }
   if (entityType === 'properties') {
-    return safeReadLocalArray('atrium_realestate_props_v2').map((p: any) => ({
+    return readUnifiedOrLegacyArray(branchId, 'properties', 'atrium_realestate_props_v2').map((p: any) => ({
       ...p,
       reference: p.mandateNumber || p.reference || p.id,
     }));
@@ -3772,15 +3824,29 @@ export function selectHomeSetupProgressFromState(
     eduClassrooms,
     freelanceClients,
     warehouses,
-    medicalConsultations: overrides?.medicalConsultations ?? safeReadLocalArray('atrium_medical_consultations_v2'),
-    garageOrders: overrides?.garageOrders ?? safeReadLocalArray('atrium_garage_orders_v2'),
-    reProperties: overrides?.reProperties ?? safeReadLocalArray('atrium_realestate_props_v2'),
+    medicalConsultations:
+      overrides?.medicalConsultations ??
+      readUnifiedOrLegacyArray(branchId, 'consultations', 'atrium_medical_consultations_v2'),
+    garageOrders:
+      overrides?.garageOrders ??
+      readUnifiedOrLegacyArray(branchId, 'orders', 'atrium_garage_orders_v2'),
+    reProperties:
+      overrides?.reProperties ??
+      readUnifiedOrLegacyArray(branchId, 'properties', 'atrium_realestate_props_v2'),
     mfgWorkstations: overrides?.mfgWorkstations ?? [],
-    mfgBomRecipes: overrides?.mfgBomRecipes ?? safeReadLocalArray('atrium_mfg_boms'),
-    legalMatters: overrides?.legalMatters ?? safeReadLocalArray('atrium_legal_matters'),
+    mfgBomRecipes:
+      overrides?.mfgBomRecipes ??
+      readUnifiedOrLegacyArray(branchId, 'boms', 'atrium_mfg_boms'),
+    legalMatters:
+      overrides?.legalMatters ??
+      readUnifiedOrLegacyArray(branchId, 'matters', 'atrium_legal_matters'),
     logisticsTariffs: overrides?.logisticsTariffs ?? [],
-    btpProjects: overrides?.btpProjects ?? safeReadLocalArray('atrium_contractor_projects'),
-    agriParcels: overrides?.agriParcels ?? safeReadLocalArray('atrium_agri_parcels_v2'),
+    btpProjects:
+      overrides?.btpProjects ??
+      readUnifiedOrLegacyArray(branchId, 'projects', 'atrium_contractor_projects'),
+    agriParcels:
+      overrides?.agriParcels ??
+      readUnifiedOrLegacyArray(branchId, 'parcels', 'atrium_agri_parcels_v2'),
     language: state.language || 'fr',
     ...overrides,
   };
@@ -4410,6 +4476,7 @@ export function confirmFacilitySwitchAction() {
 }
 
 export function logoutAction() {
+  flushAllPendingLocalStorageAndVault();
   invokeSearchCacheReset();
   globalState = {
     ...globalState,
@@ -4897,6 +4964,7 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
   if (prevBranchId) {
     captureWorkspaceSnapshotForBranch(prevBranchId);
   }
+  flushAllPendingLocalStorageAndVault();
 
   const activeBizBranches = getActiveBranches(globalState.branches, businessId);
   const fallbackBranches = (globalState.branches || []).filter((b) => b.businessId === businessId);
@@ -4931,6 +4999,15 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
   syncResolvedMotionTierFromGlobalState();
   ensureBranchSubscription(targetBranchId);
   notify();
+
+  if (prevBranchId && prevBranchId !== targetBranchId) {
+    for (const key of Array.from(hydratedUnifiedCategories)) {
+      if (!key.startsWith(`${targetBranchId}:`)) {
+        hydratedUnifiedCategories.delete(key);
+      }
+    }
+    void evictInactiveBranchesFromCategoryMemory(targetBranchId).catch(() => {});
+  }
 
   if (isSupabaseConfigured() && globalState.networkMode !== 'offline' && prevBranchId !== targetBranchId) {
     void syncWithSupabaseAction().catch(() => {});
@@ -5177,27 +5254,19 @@ export function stopTimerAction() {
     ensureTimerTick(false, false);
     notify();
 
-    if (isSupabaseConfigured()) {
-      if (timer.id) {
-        freelanceService.stopActiveTimer(timer.id, endIso).catch(() => {});
-      } else {
-        newEntries.forEach((entry) => {
-          freelanceService.upsertTimeLog(entry).catch(() => {});
-        });
-      }
-      const updatedProject = updatedProjects.find((p) => p.id === timer.projectId);
-      if (updatedProject) {
-        freelanceService.upsertProject(updatedProject).catch(() => {});
-      }
-    }
-
+    const timerOpId = generateIdempotencyKey('timer');
+    const timerBranchId = globalState.currentBranchId || 'global';
+    const timerLabel = newEntries[0].projectTitle || newEntries[0].taskDescription || 'Timer';
     const after = captureStoreSlices(['timeLogs', 'freelanceProjects', 'activeTimer']);
     const hours = Math.floor(totalSeconds / 3600);
     const mins = Math.floor((totalSeconds % 3600) / 60);
     const timeStr = hours > 0 ? `${hours}h ${mins}m` : `${mins}m ${totalSeconds % 60}s`;
     const splitNote = newEntries.length > 1 ? ` (${newEntries.length} daily segments)` : '';
     const msg = `${timeStr} recorded for "${newEntries[0].projectTitle || 'Project'}"${splitNote}.`;
-    registerUndoEntry({
+
+    const undoEntry = registerUndoEntry({
+      opId: timerOpId,
+      syncStatus: isSupabaseConfigured() ? 'saving' : 'synced',
       vertical: 'freelance_solo',
       operationType: 'create',
       summary: ul(
@@ -5205,8 +5274,8 @@ export function stopTimerAction() {
         `Temps enregistré (${timeStr}) — ${newEntries[0].projectTitle || 'Projet'}`,
         `تسجيل وقت (${timeStr}) — ${newEntries[0].projectTitle || 'المشروع'}`
       ),
-      entityLabel: newEntries[0].projectTitle || newEntries[0].taskDescription,
-      toastType: 'success',
+      entityLabel: timerLabel,
+      toastType: isSupabaseConfigured() ? 'info' : 'success',
       toastTitle: ul('Time Logged', 'Temps enregistré', 'تم تسجيل الوقت'),
       toastMessage: msg,
       undo: () => {
@@ -5233,6 +5302,40 @@ export function stopTimerAction() {
         }
       },
     });
+
+    if (isSupabaseConfigured()) {
+      beginSyncOperation({
+        opId: timerOpId,
+        branchId: timerBranchId,
+        category: 'freelance_solo',
+        table: 'freelance_time_logs',
+        recordId: newEntries[0].id,
+        entityLabel: timerLabel,
+      });
+      const updatedProject = updatedProjects.find((p) => p.id === timer.projectId);
+      Promise.all([
+        timer.id
+          ? freelanceService.stopActiveTimer(timer.id, endIso)
+          : Promise.all(newEntries.map((entry) => freelanceService.upsertTimeLog(entry))),
+        updatedProject ? freelanceService.upsertProject(updatedProject) : Promise.resolve(),
+      ])
+        .then(() => {
+          settleSyncOperation(timerOpId, 'synced', {
+            category: 'freelance_solo',
+            table: 'freelance_time_logs',
+            entityLabel: timerLabel,
+          });
+        })
+        .catch((err) => {
+          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+          settleSyncOperation(timerOpId, 'error', {
+            errorMessage: err?.message || 'Failed to save timer log',
+            category: 'freelance_solo',
+            table: 'freelance_time_logs',
+            entityLabel: timerLabel,
+          });
+        });
+    }
 
     return newEntries[0];
   } else {
@@ -6066,7 +6169,13 @@ function mergeById<T extends { id: string }>(existing: T[] = [], incoming: T[] =
   if (incoming.length === 0) return existing;
   const map = new Map<string, T>();
   for (const item of existing) map.set(item.id, item);
-  for (const item of incoming) map.set(item.id, item);
+  for (const item of incoming) {
+    if ((item as any).deletedAt || (item as any).deleted_at) {
+      map.delete(item.id);
+    } else {
+      map.set(item.id, item);
+    }
+  }
   return Array.from(map.values());
 }
 
@@ -6262,7 +6371,71 @@ function pruneDeletedRecords(
       (patch as any)[key] = filtered;
     }
   }
+  const allDeletedIds: string[] = [];
+  for (const [, ids] of entries) {
+    for (const id of ids) allDeletedIds.push(id);
+  }
+  if (allDeletedIds.length > 0 && state.currentBranchId) {
+    pruneDeletedIdsAcrossBranchSlices(state.currentBranchId, allDeletedIds);
+  }
   return patch;
+}
+
+const hydratedUnifiedCategories = new Set<string>();
+const inFlightCategoryHydrations = new Map<string, Promise<void>>();
+
+export async function ensureCategoryHydratedAction(
+  branchId?: string,
+  category?: BusinessCategory
+): Promise<void> {
+  if (!isSupabaseConfigured() || globalState.networkMode === 'offline') return;
+  const targetBranchId = branchId || globalState.currentBranchId;
+  const targetCategory = category || getActiveCategoryForBranch(targetBranchId);
+  if (!targetBranchId || !targetCategory) return;
+
+  const key = `${targetBranchId}:${targetCategory}`;
+  if (hydratedUnifiedCategories.has(key)) return;
+  const existingPromise = inFlightCategoryHydrations.get(key);
+  if (existingPromise) return existingPromise;
+
+  const hydrator = getUnifiedCategoryHydrator(targetCategory);
+  if (!hydrator) return;
+
+  const business =
+    globalState.businesses.find((b) => b.id === globalState.currentBusinessId) ||
+    globalState.businesses[0];
+  const accountId = requireTenantAccountId(globalState.account?.id);
+  const businessId = business?.id || globalState.currentBusinessId || '';
+  const updatedAfter = syncCoordinator.getLastSyncedAt(targetBranchId, targetCategory);
+  const plan = hydrator({
+    branchId: targetBranchId,
+    businessId,
+    accountId,
+    updatedAfter,
+    onlyTables: null,
+  });
+
+  const run = (async () => {
+    setHydratingPhase(targetBranchId, 'tier1');
+    try {
+      if (plan.tier1Tasks.length > 0) {
+        await runWithConcurrency(plan.tier1Tasks, 6);
+      }
+      if (plan.tier2Tasks.length > 0 && targetBranchId === globalState.currentBranchId) {
+        setHydratingPhase(targetBranchId, 'tier2');
+        await runWithConcurrency(plan.tier2Tasks, 4);
+      }
+      hydratedUnifiedCategories.add(key);
+    } catch (err) {
+      console.warn('[store] ensureCategoryHydrated failed:', err);
+    } finally {
+      setHydratingPhase(null, 'idle');
+      inFlightCategoryHydrations.delete(key);
+    }
+  })();
+
+  inFlightCategoryHydrations.set(key, run);
+  return run;
 }
 
 export interface SyncActionOptions {
@@ -6321,21 +6494,25 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
     };
 
     const tasks: Array<() => Promise<void>> = [];
+    const tier1Tasks: Array<() => Promise<void>> = [];
+    const registerTier1 = (fn: () => Promise<void>) => {
+      tier1Tasks.push(fn);
+    };
 
     if (shouldSyncTable('businesses')) {
-      tasks.push(async () => {
+      registerTier1(async () => {
         const businesses = await tenantService.fetchBusinesses(accountId, { includeArchived: true });
         if (businesses.length > 0) updates.businesses = businesses;
       });
     }
     if (shouldSyncTable('branches')) {
-      tasks.push(async () => {
+      registerTier1(async () => {
         const branches = await tenantService.fetchBranches(accountId, undefined, { includeArchived: true });
         if (branches.length > 0) updates.branches = branches;
       });
     }
     if (shouldSyncTable('staff')) {
-      tasks.push(async () => {
+      registerTier1(async () => {
         const staff = await staffService.fetchStaffForSync(accountId, branchId, updatedAfter);
         if (staff.length > 0) {
           updates.staff = updatedAfter ? mergeById(globalState.staff, staff) : staff;
@@ -7612,6 +7789,20 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           if (rows.length > 0) updates.tradingRepCommissions = mergeById(globalState.tradingRepCommissions || [], rows);
         });
       }
+    }
+
+    const unifiedHydrator = getUnifiedCategoryHydrator(activeCategory);
+
+    if (unifiedHydrator) {
+      const catPlan = unifiedHydrator({
+        branchId,
+        businessId,
+        accountId,
+        updatedAfter,
+        onlyTables: tableFilterSet,
+      });
+      for (const fn of catPlan.tier1Tasks) tier1Tasks.push(fn);
+      for (const fn of catPlan.tier2Tasks) tasks.push(fn);
     } else if (activeCategory === 'auto_garage') {
       if (shouldSyncTable('garage_orders')) {
         tasks.push(async () => {
@@ -7688,7 +7879,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       }
     }
 
-    if (tableFilterSet && tasks.length === 0) {
+    if (tableFilterSet && tier1Tasks.length === 0 && tasks.length === 0) {
       syncCoordinator.markSynced(branchId, activeCategory, updates.lastSyncedAt || new Date().toISOString());
       return;
     }
@@ -7698,30 +7889,69 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       isSyncing: true,
       syncErrorMessage: null,
     };
+    setHydratingPhase(branchId, 'tier1');
     notify();
 
     try {
+      // Decouple offline queue replay so outgoing writes never block incoming reads for the target facility
       if (!tableFilterSet) {
-        await syncCoordinator.flushQueue().catch((err) => {
+        void syncCoordinator.flushQueue().catch((err) => {
           console.warn('[store] flushQueue warning:', err);
         });
       }
 
-      await runWithConcurrency(tasks, 4);
-      syncCoordinator.markSynced(branchId, activeCategory, updates.lastSyncedAt || new Date().toISOString());
+      if (tableFilterSet) {
+        await runWithConcurrency([...tier1Tasks, ...tasks], 6);
+        if (branchId === globalState.currentBranchId) {
+          if (unifiedHydrator) {
+            hydratedUnifiedCategories.add(`${branchId}:${activeCategory}`);
+          }
+          syncCoordinator.markSynced(branchId, activeCategory, updates.lastSyncedAt || new Date().toISOString());
+          const mergedState = { ...globalState, ...updates, isSyncing: false };
+          const postDeletePatch = pruneDeletedRecords(mergedState, options?.deletedIdsByTable);
+          globalState = { ...mergedState, ...postDeletePatch };
+          syncResolvedMotionTierFromGlobalState();
+          syncResolvedSoundPrefFromGlobalState();
+          notify();
+        }
+        setHydratingPhase(null, 'idle');
+      } else {
+        // Tier 1: Critical tenant + active vertical primary entities (screen-first render)
+        if (tier1Tasks.length > 0) {
+          await runWithConcurrency(tier1Tasks, 6);
+          if (branchId === globalState.currentBranchId && Object.keys(updates).length > 0) {
+            const tier1Merged = { ...globalState, ...updates };
+            const postDeletePatch1 = pruneDeletedRecords(tier1Merged, options?.deletedIdsByTable);
+            globalState = { ...tier1Merged, ...postDeletePatch1, isSyncing: tasks.length > 0 };
+            syncResolvedMotionTierFromGlobalState();
+            syncResolvedSoundPrefFromGlobalState();
+            notify();
+          }
+        }
 
-      const mergedState = { ...globalState, ...updates };
-      const postDeletePatch = pruneDeletedRecords(mergedState, options?.deletedIdsByTable);
-      globalState = { ...mergedState, ...postDeletePatch };
-      syncResolvedMotionTierFromGlobalState();
-      syncResolvedSoundPrefFromGlobalState();
-      notify();
+        if (tasks.length > 0 && branchId === globalState.currentBranchId) {
+          setHydratingPhase(branchId, 'tier2');
+          await runWithConcurrency(tasks, 4);
+        }
 
-      if (activeCategory === 'pos_inventory' && globalState.networkMode !== 'offline') {
-        void atriumActions.finalizeProvisionalPosZReports();
+        if (branchId === globalState.currentBranchId) {
+          syncCoordinator.markSynced(branchId, activeCategory, updates.lastSyncedAt || new Date().toISOString());
+          const mergedState = { ...globalState, ...updates, isSyncing: false };
+          const postDeletePatch = pruneDeletedRecords(mergedState, options?.deletedIdsByTable);
+          globalState = { ...mergedState, ...postDeletePatch };
+          syncResolvedMotionTierFromGlobalState();
+          syncResolvedSoundPrefFromGlobalState();
+          notify();
+
+          if (activeCategory === 'pos_inventory' && globalState.networkMode !== 'offline') {
+            void atriumActions.finalizeProvisionalPosZReports();
+          }
+        }
+        setHydratingPhase(null, 'idle');
       }
     } catch (err: any) {
       console.warn('[store] syncWithSupabase failed:', err);
+      setHydratingPhase(null, 'idle');
       globalState = {
         ...globalState,
         supabaseStatus: 'offline',
@@ -7742,19 +7972,23 @@ export function setNetworkModeAction(mode: 'online' | 'slow_3g' | 'offline' | 'f
   if (mode === 'force_skeleton') {
     syncState = true;
     isTimedOut = false;
+    setDevNetworkMode('slow_3g');
   } else if (mode === 'offline') {
     syncState = false;
     status = 'offline';
     errorMsg = 'Network connection offline (simulation mode)';
     isTimedOut = true;
+    setDevNetworkMode('offline');
   } else if (mode === 'online') {
     syncState = false;
     errorMsg = null;
     status = isSupabaseConfigured() ? 'connected' : 'unconfigured';
     isTimedOut = false;
+    setDevNetworkMode('online');
   } else if (mode === 'slow_3g') {
     syncState = true;
     isTimedOut = false;
+    setDevNetworkMode('slow_3g');
     setTimeout(() => {
       globalState = {
         ...globalState,
@@ -7996,6 +8230,8 @@ let activeBranchSub: (() => void) | null = null;
 let activeSubscribedScopeKey: string | null = null;
 let activeTimerInterval: ReturnType<typeof setInterval> | null = null;
 
+let branchSubDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
 function ensureBranchSubscription(
   branchId: string,
   categoryOverride?: BusinessCategory,
@@ -8008,28 +8244,45 @@ function ensureBranchSubscription(
   if (activeSubscribedScopeKey === scopeKey && activeBranchSub) {
     return;
   }
-  if (activeBranchSub) {
-    try {
-      activeBranchSub();
-    } catch (e) {
-      console.warn('[store] Cleanup old branch realtime failed:', e);
-    }
-    activeBranchSub = null;
+  if (branchSubDebounceTimer !== null) {
+    clearTimeout(branchSubDebounceTimer);
+    branchSubDebounceTimer = null;
   }
-  activeSubscribedScopeKey = scopeKey;
-  activeBranchSub = realtimeService.subscribeToBranch(
-    branchId,
-    {
-      onDeltaChange: (changedTables, deletedIdsByTable) => {
-        void syncWithSupabaseAction({
-          onlyTables: changedTables,
-          deletedIdsByTable,
-        });
+  const attach = () => {
+    if (activeBranchSub) {
+      try {
+        activeBranchSub();
+      } catch (e) {
+        console.warn('[store] Cleanup old branch realtime failed:', e);
+      }
+      activeBranchSub = null;
+    }
+    activeSubscribedScopeKey = scopeKey;
+    activeBranchSub = realtimeService.subscribeToBranch(
+      branchId,
+      {
+        onDeltaChange: (changedTables, deletedIdsByTable) => {
+          void syncWithSupabaseAction({
+            onlyTables: changedTables,
+            deletedIdsByTable,
+          });
+        },
       },
-    },
-    activeCategory,
-    accountId
-  );
+      activeCategory,
+      accountId
+    );
+  };
+  // First subscription attaches synchronously; rapid branch switches debounce channel churn by 180ms
+  if (!activeBranchSub) {
+    attach();
+  } else {
+    branchSubDebounceTimer = setTimeout(() => {
+      branchSubDebounceTimer = null;
+      if (globalState.currentBranchId === branchId) {
+        attach();
+      }
+    }, 180);
+  }
 }
 
 export interface BackupValidationResult {
@@ -8409,12 +8662,14 @@ export function applyResolvedRowToSlice(
 }
 
 export function dismissConcurrencyConflictAction(conflictId: string) {
+  const nextConflicts = (globalState.concurrencyConflicts || []).filter(
+    (c) => c.id !== conflictId
+  );
   globalState = {
     ...globalState,
-    concurrencyConflicts: (globalState.concurrencyConflicts || []).filter(
-      (c) => c.id !== conflictId
-    ),
+    concurrencyConflicts: nextConflicts,
   };
+  setConflictsCount(nextConflicts.length);
   notify(false, true);
 }
 
@@ -8439,13 +8694,15 @@ export async function resolveConcurrencyConflictAction(
       versionCol,
       conflict.serverVersion
     );
+    const nextConflicts = (globalState.concurrencyConflicts || []).filter(
+      (c) => c.id !== conflictId
+    );
     globalState = {
       ...globalState,
       ...serverPatch,
-      concurrencyConflicts: (globalState.concurrencyConflicts || []).filter(
-        (c) => c.id !== conflictId
-      ),
+      concurrencyConflicts: nextConflicts,
     };
+    setConflictsCount(nextConflicts.length);
     notify();
     emitConcurrencyResolution({
       table: conflict.table,
@@ -8496,12 +8753,14 @@ export async function resolveConcurrencyConflictAction(
         };
 
   // Remove stale pending conflict first; if another conflict triggers, listener re-adds the fresh one
+  const nextPendingConflicts = (globalState.concurrencyConflicts || []).filter(
+    (c) => c.id !== conflictId
+  );
   globalState = {
     ...globalState,
-    concurrencyConflicts: (globalState.concurrencyConflicts || []).filter(
-      (c) => c.id !== conflictId
-    ),
+    concurrencyConflicts: nextPendingConflicts,
   };
+  setConflictsCount(nextPendingConflicts.length);
   notify(false, true);
 
   const res = await syncCoordinator.mutateOrQueueUpsert(conflict.table, resolvedPayload, {
@@ -8565,10 +8824,12 @@ subscribeConcurrencyConflicts((event) => {
   const filtered = existing.filter(
     (c) => !(c.table === event.table && c.recordId === event.recordId)
   );
+  const nextConflicts = [event, ...filtered];
   globalState = {
     ...globalState,
-    concurrencyConflicts: [event, ...filtered],
+    concurrencyConflicts: nextConflicts,
   };
+  setConflictsCount(nextConflicts.length);
   notify(false, true);
 });
 
@@ -8694,7 +8955,8 @@ function ensureToastDispatcherRunning() {
     }
     const now = Date.now();
     for (const t of active) {
-      if (t.isPaused || t.isExiting) continue;
+      // Never auto-dismiss while a live save is still in flight
+      if (t.isPaused || t.isExiting || t.syncStatus === 'saving') continue;
       const dur = t.duration ?? (t.hasUndo ? UNDO_TOAST_DURATION_MS : REGULAR_TOAST_DURATION_MS);
       if (dur > 0 && now - t.createdAt >= dur) {
         beginToastExit(t.id);
@@ -8885,6 +9147,78 @@ export function resolveActiveScopeOrFail(overrides?: {
   };
 }
 
+export function updateToastByOpId(payload: ToastStatusUpdatePayload) {
+  const active = globalState.toasts || [];
+  const existing = active.find((t) => t.opId && t.opId === payload.opId);
+  if (existing) {
+    const pendingExit = toastExitTimers.get(existing.id);
+    if (pendingExit) {
+      clearTimeout(pendingExit);
+      toastExitTimers.delete(existing.id);
+    }
+    const nextDuration =
+      payload.duration ??
+      (payload.syncStatus === 'error' || payload.syncStatus === 'conflict'
+        ? 7500
+        : existing.hasUndo
+        ? UNDO_TOAST_DURATION_MS
+        : REGULAR_TOAST_DURATION_MS);
+    const updatedToast: ToastNotification = {
+      ...existing,
+      type: payload.type,
+      syncStatus: payload.syncStatus,
+      message: payload.message ?? existing.message,
+      entityLabel: payload.entityLabel ?? existing.entityLabel,
+      duration: nextDuration,
+      isExiting: false,
+      createdAt: Date.now(),
+      // If a server constraint permanently rejected the write, drop the stale Undo button
+      hasUndo: payload.invalidateUndo ? false : existing.hasUndo,
+      onUndo: payload.invalidateUndo ? undefined : existing.onUndo,
+      action: payload.action ?? existing.action,
+    };
+    globalState = {
+      ...globalState,
+      toasts: active.map((t) => (t.id === existing.id ? updatedToast : t)),
+    };
+    if (payload.type === 'error' || payload.type === 'warning') {
+      playFeedbackSound(payload.type);
+    }
+    notify(false, true);
+    if (nextDuration > 0) {
+      ensureToastDispatcherRunning();
+    }
+    return;
+  }
+
+  // If the original pill was already replaced/dismissed and the save FAILED or CONFLICTED,
+  // re-surface a high-priority pill so no failure ever vanishes silently!
+  if (payload.syncStatus === 'error' || payload.syncStatus === 'conflict') {
+    showToast({
+      opId: payload.opId,
+      type: payload.type,
+      syncStatus: payload.syncStatus,
+      table: payload.table,
+      category: payload.category,
+      entityLabel: payload.entityLabel,
+      title:
+        payload.title ||
+        (payload.syncStatus === 'conflict'
+          ? ul('Version conflict', 'Conflit de version', 'تعارض في النسخة')
+          : ul('Save failed', 'Échec de sauvegarde', 'فشل الحفظ')),
+      message:
+        payload.message ||
+        ul(
+          'Your changes could not be saved to the cloud.',
+          'Vos modifications n’ont pas pu être enregistrées dans le cloud.',
+          'تعذر حفظ التغييرات في السحابة.'
+        ),
+      duration: payload.duration ?? 7500,
+      action: payload.action,
+    });
+  }
+}
+
 export function showToast(
   toastInputOrMessage:
     | string
@@ -8894,6 +9228,8 @@ export function showToast(
         message: string;
         duration?: number;
         syncStatus?: ToastSyncStatus;
+        opId?: string;
+        entityLabel?: string;
         table?: string;
         category?: BusinessCategory;
         hasUndo?: boolean;
@@ -8913,6 +9249,8 @@ export function showToast(
     : toastInputOrMessage.title;
   const message: string = isString ? toastInputOrMessage : toastInputOrMessage.message;
   const syncStatus = isString ? undefined : toastInputOrMessage.syncStatus;
+  const opId = isString ? undefined : toastInputOrMessage.opId;
+  const entityLabel = isString ? undefined : toastInputOrMessage.entityLabel;
   const table = isString ? undefined : toastInputOrMessage.table;
   const currentBiz = selectCurrentBusinessFromState(globalState);
   const category = (isString ? undefined : toastInputOrMessage.category) || currentBiz?.category;
@@ -8933,13 +9271,19 @@ export function showToast(
   const duration = isString
     ? REGULAR_TOAST_DURATION_MS
     : toastInputOrMessage.duration ??
-      (hasUndo ? UNDO_TOAST_DURATION_MS : REGULAR_TOAST_DURATION_MS);
+      (syncStatus === 'saving'
+        ? 0
+        : hasUndo
+        ? UNDO_TOAST_DURATION_MS
+        : REGULAR_TOAST_DURATION_MS);
 
   const { accent } = getFacilityAccentForCategory(category, globalState.theme);
   const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
   const newToast: ToastNotification = {
     id,
+    opId,
+    entityLabel,
     type,
     title,
     message,
@@ -8957,14 +9301,19 @@ export function showToast(
     createdAt: Date.now(),
   };
 
-  // Clear any pending exit timers for replaced toasts (MaxVisibleToasts = 1)
-  for (const prev of globalState.toasts || []) {
-    const pendingExit = toastExitTimers.get(prev.id);
-    if (pendingExit) {
-      clearTimeout(pendingExit);
-      toastExitTimers.delete(prev.id);
-    }
-  }
+  // Protect active error/conflict pills from being silently replaced by routine info/success toasts
+  const currentActive = (globalState.toasts || [])[0];
+  const currentIsCritical =
+    currentActive &&
+    !currentActive.isExiting &&
+    (currentActive.type === 'error' ||
+      currentActive.syncStatus === 'error' ||
+      currentActive.syncStatus === 'conflict');
+  const incomingIsCritical =
+    type === 'error' ||
+    syncStatus === 'error' ||
+    syncStatus === 'conflict' ||
+    hasUndo;
 
   // Log into persistent notification history so user never misses critical updates
   const notifCategory: NotificationCategory =
@@ -8987,6 +9336,24 @@ export function showToast(
       : action,
   };
 
+  if (currentIsCritical && !incomingIsCritical) {
+    globalState = {
+      ...globalState,
+      notifications: [newNotification, ...(globalState.notifications || [])].slice(0, 60),
+    };
+    notify();
+    return;
+  }
+
+  // Clear any pending exit timers for replaced toasts (MaxVisibleToasts = 1)
+  for (const prev of globalState.toasts || []) {
+    const pendingExit = toastExitTimers.get(prev.id);
+    if (pendingExit) {
+      clearTimeout(pendingExit);
+      toastExitTimers.delete(prev.id);
+    }
+  }
+
   globalState = {
     ...globalState,
     // MaxVisibleToasts = 1 per desktop guide §2.4
@@ -9002,6 +9369,25 @@ export function showToast(
 }
 
 export const showToastAction = showToast;
+
+registerToastStatusUpdater(updateToastByOpId);
+registerExternalPendingPersistChecker(() => hasPendingPersist || hasPendingIdlePersists() || hasPendingVaultWrites());
+syncOfflineQueueMetrics();
+registerReconciledMutationListener((ev) => {
+  if (ev.newVersion === undefined || !ev.recordId) return;
+  if (ev.table === 'gym_members') {
+    const target = globalState.members.find((m) => m.id === ev.recordId);
+    if (target && target.version !== ev.newVersion) {
+      globalState = {
+        ...globalState,
+        members: globalState.members.map((m) =>
+          m.id === ev.recordId ? { ...m, version: ev.newVersion } : m
+        ),
+      };
+      notify(false, true);
+    }
+  }
+});
 
 configureUndoToastBridge({
   emitToast: (opts) => showToast(opts),
@@ -11240,15 +11626,13 @@ function createAtriumActions() {
     notify();
     const lang = globalState.language || 'fr';
     const terms = getCategoryTerminology(cat, lang);
-
-    if (isSupabaseConfigured()) {
-      memberService.createMember(member).catch((err) => {
-        console.warn('[store] Failed to save member to Supabase:', err);
-      });
-    }
-
+    const opId = generateIdempotencyKey('mem_add');
+    const branchScope = trace.branchId || globalState.currentBranchId || 'global';
     const after = captureStoreSlices(['members', 'selectedMemberId', 'isDetailOpen']);
-    registerUndoEntry({
+
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: isSupabaseConfigured() ? 'saving' : 'synced',
       vertical: cat,
       operationType: 'create',
       summary: ul(
@@ -11257,7 +11641,7 @@ function createAtriumActions() {
         `إضافة ${terms.memberSingle}: ${member.fullName}`
       ),
       entityLabel: member.fullName,
-      toastType: 'success',
+      toastType: isSupabaseConfigured() ? 'info' : 'success',
       toastTitle: `${terms.memberSingle} : ${t('toast_member_enrolled_title', lang)}`,
       toastMessage: `${member.fullName} ${t('toast_member_enrolled_msg', lang)} ${member.membershipPlanName || 'Standard'}.`,
       undo: () => {
@@ -11274,6 +11658,74 @@ function createAtriumActions() {
         }
       },
     });
+
+    if (isSupabaseConfigured()) {
+      beginSyncOperation({
+        opId,
+        branchId: branchScope,
+        category: cat,
+        table: 'gym_members',
+        recordId: member.id,
+        entityLabel: member.fullName,
+      });
+      memberService
+        .createMemberWithResult(member, opId)
+        .then(({ result }) => {
+          if (result.newVersion !== undefined) {
+            globalState = {
+              ...globalState,
+              members: globalState.members.map((m) =>
+                m.id === member.id ? { ...m, version: result.newVersion } : m
+              ),
+            };
+            notify(false, true);
+          }
+          if (result.conflict) {
+            settleSyncOperation(opId, 'conflict', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: member.fullName,
+              errorMessage: result.error,
+            });
+          } else if (result.permanentError) {
+            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
+            settleSyncOperation(opId, 'error', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: member.fullName,
+              errorMessage: result.error || 'Member rejected by server',
+            });
+          } else if (result.queued) {
+            settleSyncOperation(opId, 'queued_offline', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: member.fullName,
+            });
+          } else if (!result.success) {
+            settleSyncOperation(opId, 'error', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: member.fullName,
+              errorMessage: result.error || 'Failed to save member',
+            });
+          } else {
+            settleSyncOperation(opId, 'synced', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: member.fullName,
+            });
+          }
+        })
+        .catch((err) => {
+          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+          settleSyncOperation(opId, 'error', {
+            category: cat,
+            table: 'gym_members',
+            entityLabel: member.fullName,
+            errorMessage: err?.message || 'Failed to save member',
+          });
+        });
+    }
 
     return member;
   };
@@ -11301,28 +11753,28 @@ function createAtriumActions() {
     notify();
 
     const updatedMember = globalState.members.find((m) => m.id === id);
-    if (isSupabaseConfigured() && updatedMember) {
-      memberService.updateMember(updatedMember).catch((err) => {
-        console.warn('[store] Failed to update member in Supabase:', err);
-      });
-    }
-
     const after = captureStoreSlices(['members']);
     const isStatusOnly =
       updates.status !== undefined &&
       Object.keys(updates).every((k) => k === 'status' || k === 'updatedAt');
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('mem_upd');
+    const branchScope = nextMember.branchId || nextMember.facilityId || globalState.currentBranchId || 'global';
+    const label = updates.fullName || target.fullName;
+
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: isSupabaseConfigured() && updatedMember ? 'saving' : 'synced',
       vertical: cat,
       operationType: isStatusOnly ? 'status' : 'edit',
       summary: ul(
-        `Updated ${updates.fullName || target.fullName}`,
-        `Modifié : ${updates.fullName || target.fullName}`,
-        `تعديل: ${updates.fullName || target.fullName}`
+        `Updated ${label}`,
+        `Modifié : ${label}`,
+        `تعديل: ${label}`
       ),
-      entityLabel: updates.fullName || target.fullName,
+      entityLabel: label,
       toastType: 'info',
       toastTitle: t('toast_profile_updated_title', lang),
-      toastMessage: `${updates.fullName || target.fullName} : ${t('toast_profile_updated_msg', lang)}`,
+      toastMessage: `${label} : ${t('toast_profile_updated_msg', lang)}`,
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
@@ -11336,6 +11788,74 @@ function createAtriumActions() {
         }
       },
     });
+
+    if (isSupabaseConfigured() && updatedMember) {
+      beginSyncOperation({
+        opId,
+        branchId: branchScope,
+        category: cat,
+        table: 'gym_members',
+        recordId: updatedMember.id,
+        entityLabel: label,
+      });
+      memberService
+        .updateMemberWithResult(updatedMember, opId)
+        .then((result) => {
+          if (result.newVersion !== undefined) {
+            globalState = {
+              ...globalState,
+              members: globalState.members.map((m) =>
+                m.id === updatedMember.id ? { ...m, version: result.newVersion } : m
+              ),
+            };
+            notify(false, true);
+          }
+          if (result.conflict) {
+            settleSyncOperation(opId, 'conflict', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: label,
+              errorMessage: result.error,
+            });
+          } else if (result.permanentError) {
+            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
+            settleSyncOperation(opId, 'error', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: label,
+              errorMessage: result.error || 'Update rejected',
+            });
+          } else if (result.queued) {
+            settleSyncOperation(opId, 'queued_offline', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: label,
+            });
+          } else if (!result.success) {
+            settleSyncOperation(opId, 'error', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: label,
+              errorMessage: result.error || 'Failed to update member',
+            });
+          } else {
+            settleSyncOperation(opId, 'synced', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: label,
+            });
+          }
+        })
+        .catch((err) => {
+          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+          settleSyncOperation(opId, 'error', {
+            category: cat,
+            table: 'gym_members',
+            entityLabel: label,
+            errorMessage: err?.message || 'Failed to update member',
+          });
+        });
+    }
   };
 
   const deleteMember = (id: string) => {
@@ -11354,15 +11874,13 @@ function createAtriumActions() {
     const cat = currentBiz?.category || 'membership_session';
     const lang = globalState.language || 'fr';
     const terms = getCategoryTerminology(cat, lang);
-
-    if (isSupabaseConfigured()) {
-      memberService.deleteMember(id, globalState.currentUser?.id).catch((err) => {
-        console.warn('[store] Failed to delete member in Supabase:', err);
-      });
-    }
-
+    const opId = generateIdempotencyKey('mem_del');
+    const branchScope = target.branchId || target.facilityId || globalState.currentBranchId || 'global';
     const after = captureStoreSlices(['members', 'selectedMemberId', 'isDetailOpen']);
-    registerUndoEntry({
+
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: isSupabaseConfigured() ? 'saving' : 'synced',
       vertical: cat,
       operationType: 'delete',
       summary: ul(
@@ -11371,7 +11889,7 @@ function createAtriumActions() {
         `حذف: ${target.fullName}`
       ),
       entityLabel: target.fullName,
-      toastType: 'warning',
+      toastType: isSupabaseConfigured() ? 'info' : 'warning',
       toastTitle: `${terms.memberSingle} : ${t('toast_member_removed_title', lang)}`,
       toastMessage: `${target.fullName} ${t('toast_member_removed_msg', lang)}`,
       undo: () => {
@@ -11387,6 +11905,58 @@ function createAtriumActions() {
         }
       },
     });
+
+    if (isSupabaseConfigured()) {
+      beginSyncOperation({
+        opId,
+        branchId: branchScope,
+        category: cat,
+        table: 'gym_members',
+        recordId: id,
+        entityLabel: target.fullName,
+      });
+      memberService
+        .deleteMemberWithResult(id, globalState.currentUser?.id)
+        .then((result) => {
+          if (result.permanentError) {
+            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
+            settleSyncOperation(opId, 'error', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: target.fullName,
+              errorMessage: result.error || 'Delete rejected',
+            });
+          } else if (result.queued) {
+            settleSyncOperation(opId, 'queued_offline', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: target.fullName,
+            });
+          } else if (!result.success) {
+            settleSyncOperation(opId, 'error', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: target.fullName,
+              errorMessage: result.error || 'Failed to delete member',
+            });
+          } else {
+            settleSyncOperation(opId, 'synced', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: target.fullName,
+            });
+          }
+        })
+        .catch((err) => {
+          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+          settleSyncOperation(opId, 'error', {
+            category: cat,
+            table: 'gym_members',
+            entityLabel: target.fullName,
+            errorMessage: err?.message || 'Failed to delete member',
+          });
+        });
+    }
   };
 
   const checkInMember = (
@@ -37161,15 +37731,12 @@ function createAtriumActions() {
     if (entityType === 'students') {
       return (globalState.eduStudents || []).filter((s) => s.facilityId === branchId);
     }
-    const readGroupB = (key: string): Array<Record<string, any>> => {
-      try {
-        if (typeof localStorage === 'undefined') return [];
-        const raw = localStorage.getItem(key);
-        const list = raw ? JSON.parse(raw) : [];
-        return Array.isArray(list) ? list : [];
-      } catch {
-        return [];
-      }
+    const readGroupB = (key: string): any[] => {
+      if (key === 'atrium_medical_patients_v2') return readUnifiedOrLegacyArray(branchId, 'patients', key);
+      if (key === 'atrium_garage_vehicles_v2') return readUnifiedOrLegacyArray(branchId, 'vehicles', key);
+      if (key === 'atrium_logistics_shipments_v2') return readUnifiedOrLegacyArray(branchId, 'shipments', key);
+      if (key === 'atrium_realestate_props_v2') return readUnifiedOrLegacyArray(branchId, 'properties', key);
+      return [];
     };
     if (entityType === 'patients') return readGroupB('atrium_medical_patients_v2');
     if (entityType === 'vehicles') return readGroupB('atrium_garage_vehicles_v2');
@@ -37221,24 +37788,19 @@ function createAtriumActions() {
       'eduStudents',
     ]);
 
-    const readGroupB = (key: string): any[] => {
-      try {
-        if (typeof localStorage === 'undefined') return [];
-        const raw = localStorage.getItem(key);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    };
+    const sliceKeyForLegacy = (key: string) =>
+      key === 'atrium_medical_patients_v2'
+        ? 'patients'
+        : key === 'atrium_garage_vehicles_v2'
+          ? 'vehicles'
+          : key === 'atrium_logistics_shipments_v2'
+            ? 'shipments'
+            : 'properties';
+
+    const readGroupB = (key: string): any[] =>
+      readUnifiedOrLegacyArray(branchId, sliceKeyForLegacy(key), key);
     const writeGroupB = (key: string, rows: any[]) => {
-      try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(key, JSON.stringify(rows));
-        }
-      } catch {
-        // Non-fatal in SSR/restricted storage
-      }
+      updateUnifiedOrLegacyArray(branchId, sliceKeyForLegacy(key), rows, key);
     };
     const groupBKey =
       input.entityType === 'patients'
@@ -37842,29 +38404,21 @@ function createAtriumActions() {
     const removeById = <T extends { id: string }>(arr: T[]): T[] =>
       arr.filter((item) => !idSet.has(item.id));
 
-    const groupBKey =
-      job.entityType === 'patients'
-        ? 'atrium_medical_patients_v2'
-        : job.entityType === 'vehicles'
-        ? 'atrium_garage_vehicles_v2'
-        : job.entityType === 'parcels'
-        ? 'atrium_logistics_shipments_v2'
-        : job.entityType === 'properties'
-        ? 'atrium_realestate_props_v2'
-        : null;
-    if (groupBKey && typeof localStorage !== 'undefined') {
-      try {
-        const raw = localStorage.getItem(groupBKey);
-        const list = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(list)) {
-          localStorage.setItem(
-            groupBKey,
-            JSON.stringify(list.filter((item: any) => !idSet.has(String(item?.id || ''))))
-          );
-        }
-      } catch {
-        // Ignore storage errors in restricted contexts
-      }
+    const branchId = job.branchId || globalState.currentBranchId || '';
+    const groupBSlices: Record<string, { sliceKey: string; legacyKey: string }> = {
+      patients: { sliceKey: 'patients', legacyKey: 'atrium_medical_patients_v2' },
+      vehicles: { sliceKey: 'vehicles', legacyKey: 'atrium_garage_vehicles_v2' },
+      parcels: { sliceKey: 'shipments', legacyKey: 'atrium_logistics_shipments_v2' },
+      properties: { sliceKey: 'properties', legacyKey: 'atrium_realestate_props_v2' },
+    };
+    const targetGroupB = groupBSlices[job.entityType];
+    if (targetGroupB) {
+      updateUnifiedOrLegacyArray(
+        branchId,
+        targetGroupB.sliceKey,
+        (list) => list.filter((item: any) => !idSet.has(String(item?.id || ''))),
+        targetGroupB.legacyKey
+      );
     }
 
     globalState = {
@@ -40672,6 +41226,7 @@ function createAtriumActions() {
     processRewardExpiryNotifications,
     processRewardExpiryBatch,
     syncGroupBEntities,
+    ensureCategoryHydrated: ensureCategoryHydratedAction,
     showToast,
   };
 }

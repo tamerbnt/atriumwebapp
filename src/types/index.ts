@@ -188,6 +188,7 @@ export interface Member {
   crmPartyId?: string;
   clientType?: 'regular' | 'vip' | 'walkin';
   version?: number;
+  deletedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -1558,13 +1559,15 @@ export interface SecurityDepositRecord {
 }
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
-export type ToastSyncStatus = 'synced' | 'local' | 'error';
+export type ToastSyncStatus = 'saving' | 'synced' | 'local' | 'error' | 'conflict';
 
 export interface ToastNotification {
   id: string;
+  opId?: string;
   type: ToastType;
   title: string;
   message: string;
+  entityLabel?: string;
   duration?: number;
   syncStatus?: ToastSyncStatus;
   table?: string;

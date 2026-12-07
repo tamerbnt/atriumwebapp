@@ -84,15 +84,18 @@ export const memberService = {
           let query = (client as any)
             .from('gym_members')
             .select(
-              'id, account_id, business_id, branch_id, staff_id, full_name, email, phone_number, card_id, rfid_tag, barcode, plan_id, plan_name, status, start_date, expiration_date, remaining_sessions, gender, notes, emergency_contact_name, emergency_contact_phone, profile_image_url, auto_renew, billing_cycle_days, family_group_id, family_role, frozen_at, freeze_until, freeze_days_used, freeze_fee_centimes, freeze_reason, qr_token, version, created_at, updated_at'
+              'id, account_id, business_id, branch_id, staff_id, full_name, email, phone_number, card_id, rfid_tag, barcode, plan_id, plan_name, status, start_date, expiration_date, remaining_sessions, gender, notes, emergency_contact_name, emergency_contact_phone, profile_image_url, auto_renew, billing_cycle_days, family_group_id, family_role, frozen_at, freeze_until, freeze_days_used, freeze_fee_centimes, freeze_reason, qr_token, version, deleted_at, created_at, updated_at'
             )
             .eq('branch_id', toValidUuid(branchId))
-            .is('deleted_at', null)
             .order('created_at', { ascending: false })
             .order('id', { ascending: false })
             .range(from, to);
 
-          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          if (updatedAfter) {
+            query = query.gt('updated_at', updatedAfter);
+          } else {
+            query = query.is('deleted_at', null);
+          }
           return query;
         },
         { throwOnError: true }
@@ -104,7 +107,7 @@ export const memberService = {
     }
   },
 
-  async createMember(member: Member): Promise<Member | null> {
+  async createMemberWithResult(member: Member, idempotencyKey?: string) {
     const id = toValidUuid(member.id);
     const trace = buildTraceEnvelope({
       accountId: member.accountId || member.tenantId,
@@ -143,17 +146,25 @@ export const memberService = {
       qr_token: member.qrToken || null,
     };
 
-    await syncCoordinator.mutateOrQueueUpsert('gym_members', payload, {
+    const result = await syncCoordinator.mutateOrQueueUpsert('gym_members', payload, {
       expectedVersion: member.version,
       entityType: 'Member',
       entityLabel: member.fullName,
+      branchId: member.branchId || member.facilityId,
+      category: 'membership_session',
+      idempotencyKey,
       localData: payload,
     });
 
-    return { ...member, id };
+    return { member: { ...member, id }, result };
   },
 
-  async updateMember(member: Member): Promise<boolean> {
+  async createMember(member: Member): Promise<Member | null> {
+    const { member: saved } = await this.createMemberWithResult(member);
+    return saved;
+  },
+
+  async updateMemberWithResult(member: Member, idempotencyKey?: string) {
     const trace = buildTraceEnvelope({
       accountId: member.accountId || member.tenantId,
       businessId: member.businessId,
@@ -191,17 +202,28 @@ export const memberService = {
       qr_token: member.qrToken || null,
     };
 
-    const res = await syncCoordinator.mutateOrQueueUpsert('gym_members', payload, {
+    return syncCoordinator.mutateOrQueueUpsert('gym_members', payload, {
       expectedVersion: member.version,
       entityType: 'Member',
       entityLabel: member.fullName,
+      branchId: member.branchId || member.facilityId,
+      category: 'membership_session',
+      idempotencyKey,
       localData: payload,
     });
+  },
+
+  async updateMember(member: Member): Promise<boolean> {
+    const res = await this.updateMemberWithResult(member);
     return res.success;
   },
 
+  async deleteMemberWithResult(memberId: string, deletedByStaffId?: string) {
+    return syncCoordinator.softDeleteRow('gym_members', memberId, deletedByStaffId);
+  },
+
   async deleteMember(memberId: string, deletedByStaffId?: string): Promise<boolean> {
-    const res = await syncCoordinator.softDeleteRow('gym_members', memberId, deletedByStaffId);
+    const res = await this.deleteMemberWithResult(memberId, deletedByStaffId);
     return res.success;
   },
 

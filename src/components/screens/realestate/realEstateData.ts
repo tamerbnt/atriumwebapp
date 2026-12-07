@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   RealEstateProperty,
   RealEstateLease,
@@ -32,7 +32,6 @@ import {
 import { atriumActions, useAtriumSelector } from '../../../services/store';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
-import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import {
   cloneSnapshot,
   pickLocalizedText,
@@ -46,18 +45,17 @@ import {
   subscribeConcurrencyResolutions,
   runWithConcurrency,
 } from '../../../lib/supabase/index';
+import { generateIdempotencyKey } from '../../../lib/supabase/offlineQueue';
 import { isDemoModeEnabled, requireActorStaffId, requireTenantAccountId } from '../../../lib/supabase/tenantContext';
 import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
-import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
+import {
+  hydrateUnifiedSliceFromRemote,
+  pruneUnifiedBranchSlice,
+  registerUnifiedCategoryHydrator,
+  useUnifiedBranchSlice,
+} from '../../../lib/unifiedCategoryStore';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
-
-function mergeReById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
-  if (!remoteItems || remoteItems.length === 0) return localItems;
-  const map = new Map<string, T>();
-  localItems.forEach((item) => map.set(item.id, item));
-  remoteItems.forEach((item) => map.set(item.id, item));
-  return Array.from(map.values());
-}
 
 export const INITIAL_PROPERTIES: RealEstateProperty[] = [
   {
@@ -841,6 +839,187 @@ export const INITIAL_DEV_LOTS: DevLot[] = [];
 export const INITIAL_STUDENT_BEDS: StudentHousingBed[] = [];
 export const INITIAL_VACATION_STAYS: VacationRentalStay[] = [];
 
+// Register real_estate with the central Two-Tier Unified Sync Coordinator
+registerUnifiedCategoryHydrator('real_estate', ({ branchId, updatedAfter, onlyTables }) => {
+  const tier1Tasks: Array<() => Promise<void>> = [];
+  const tier2Tasks: Array<() => Promise<void>> = [];
+  const should = (tbl: string) => !onlyTables || onlyTables.has(tbl);
+
+  if (should('re_properties')) {
+    tier1Tasks.push(async () => {
+      const rows = await realEstateService.fetchProperties(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'properties', rows as RealEstateProperty[], {
+          legacyLocalStorageKey: 'atrium_realestate_props_v2',
+        });
+      }
+    });
+  }
+  if (should('re_mandates')) {
+    tier1Tasks.push(async () => {
+      const rows = await realEstateService.fetchMandates(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'mandates', rows as RealEstateMandate[], {
+          legacyLocalStorageKey: 'atrium_realestate_mandates_v2',
+        });
+      }
+    });
+  }
+  if (should('re_leases')) {
+    tier1Tasks.push(async () => {
+      const rows = await realEstateService.fetchLeases(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const next = hydrateUnifiedSliceFromRemote(branchId, 'leases', rows as RealEstateLease[], {
+          legacyLocalStorageKey: 'atrium_realestate_leases_v2',
+        });
+        atriumActions.syncGroupBEntities({ reLeases: next }, branchId);
+      }
+    });
+  }
+  if (should('re_rent_schedules')) {
+    tier1Tasks.push(async () => {
+      const rows = await realEstateService.fetchQuittances(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'quittances', rows as RentalQuittanceRecord[], {
+          legacyLocalStorageKey: 'atrium_realestate_quittances_v2',
+        });
+      }
+    });
+  }
+  if (should('re_visits')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchBonsDeVisite(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'visits', rows as BonDeVisiteRecord[], {
+          legacyLocalStorageKey: 'atrium_realestate_visits_v2',
+        });
+      }
+    });
+  }
+  if (should('re_inspections')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchInspections(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'inspections', rows as RealEstateInspection[], {
+          legacyLocalStorageKey: 'atrium_realestate_inspections_v2',
+        });
+      }
+    });
+  }
+  if (should('re_leads')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchBuyerDemands(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'buyers', rows as BuyerDemandProfile[], {
+          legacyLocalStorageKey: 'atrium_realestate_buyers_v2',
+        });
+      }
+    });
+  }
+  if (should('re_sales')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchSaleDeals(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'saleDeals', rows as RealEstateSaleDeal[], {
+          legacyLocalStorageKey: 'atrium_realestate_sales_v2',
+        });
+      }
+    });
+  }
+  if (should('re_owner_ledger')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchOwnerLedger(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'ownerLedger', rows as RealEstateOwnerLedgerEntry[], {
+          legacyLocalStorageKey: 'atrium_realestate_owner_ledger_v2',
+        });
+      }
+    });
+  }
+  if (should('re_maintenance_tickets') && !isPhase2_5TableQuarantined('re_maintenance_tickets')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchMaintenanceTickets(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'maintenanceTickets', rows as RealEstateMaintenanceTicket[], {
+          legacyLocalStorageKey: 'atrium_realestate_maintenance_v2',
+        });
+      }
+    });
+  }
+  if (should('re_syndic_buildings') && !isPhase2_5TableQuarantined('re_syndic_buildings')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchSyndicBuildings(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'syndicBuildings', rows as SyndicBuilding[], {
+          legacyLocalStorageKey: 'atrium_realestate_syndic_buildings_v2',
+        });
+      }
+    });
+  }
+  if (should('re_syndic_fund_calls') && !isPhase2_5TableQuarantined('re_syndic_fund_calls')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchSyndicFundCalls(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'syndicFundCalls', rows as SyndicFundCall[], {
+          legacyLocalStorageKey: 'atrium_realestate_syndic_calls_v2',
+        });
+      }
+    });
+  }
+  if (should('re_syndic_assemblies') && !isPhase2_5TableQuarantined('re_syndic_assemblies')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchSyndicAssemblies(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'syndicAssemblies', rows as SyndicAssembly[], {
+          legacyLocalStorageKey: 'atrium_realestate_syndic_assemblies_v2',
+        });
+      }
+    });
+  }
+  if (should('re_dev_programs') && !isPhase2_5TableQuarantined('re_dev_programs')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchDevPrograms(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'devPrograms', rows as DevProgram[], {
+          legacyLocalStorageKey: 'atrium_realestate_dev_programs_v2',
+        });
+      }
+    });
+  }
+  if (should('re_dev_lots') && !isPhase2_5TableQuarantined('re_dev_lots')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchDevLots(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'devLots', rows as DevLot[], {
+          legacyLocalStorageKey: 'atrium_realestate_dev_lots_v2',
+        });
+      }
+    });
+  }
+  if (should('re_student_beds') && !isPhase2_5TableQuarantined('re_student_beds')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchStudentBeds(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'studentBeds', rows as StudentHousingBed[], {
+          legacyLocalStorageKey: 'atrium_realestate_student_beds_v2',
+        });
+      }
+    });
+  }
+  if (should('re_vacation_stays') && !isPhase2_5TableQuarantined('re_vacation_stays')) {
+    tier2Tasks.push(async () => {
+      const rows = await realEstateService.fetchVacationStays(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'vacationStays', rows as VacationRentalStay[], {
+          legacyLocalStorageKey: 'atrium_realestate_vacation_stays_v2',
+        });
+      }
+    });
+  }
+
+  return { tier1Tasks, tier2Tasks };
+});
+
 export const useRealEstateData = () => {
   const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
   const currentBusinessId = useAtriumSelector((s) => s.currentBusinessId);
@@ -865,182 +1044,141 @@ export const useRealEstateData = () => {
         '',
     }) as T;
 
-  const [properties, setProperties] = useState<RealEstateProperty[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_realestate_props_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [properties, setProperties] = useUnifiedBranchSlice<RealEstateProperty[]>(
+    'properties',
+    activeBranchId,
+    [],
+    'atrium_realestate_props_v2'
+  );
+  const [mandates, setMandates] = useUnifiedBranchSlice<RealEstateMandate[]>(
+    'mandates',
+    activeBranchId,
+    [],
+    'atrium_realestate_mandates_v2'
+  );
+  const [leases, setLeases] = useUnifiedBranchSlice<RealEstateLease[]>(
+    'leases',
+    activeBranchId,
+    [],
+    'atrium_realestate_leases_v2'
+  );
+  const [quittances, setQuittances] = useUnifiedBranchSlice<RentalQuittanceRecord[]>(
+    'quittances',
+    activeBranchId,
+    [],
+    'atrium_realestate_quittances_v2'
+  );
+  const [visits, setVisits] = useUnifiedBranchSlice<BonDeVisiteRecord[]>(
+    'visits',
+    activeBranchId,
+    [],
+    'atrium_realestate_visits_v2'
+  );
+  const [inspections, setInspections] = useUnifiedBranchSlice<RealEstateInspection[]>(
+    'inspections',
+    activeBranchId,
+    [],
+    'atrium_realestate_inspections_v2'
+  );
+  const [buyers, setBuyers] = useUnifiedBranchSlice<BuyerDemandProfile[]>(
+    'buyers',
+    activeBranchId,
+    [],
+    'atrium_realestate_buyers_v2'
+  );
+  const [saleDeals, setSaleDeals] = useUnifiedBranchSlice<RealEstateSaleDeal[]>(
+    'saleDeals',
+    activeBranchId,
+    [],
+    'atrium_realestate_sales_v2'
+  );
+  const [ownerLedger, setOwnerLedger] = useUnifiedBranchSlice<RealEstateOwnerLedgerEntry[]>(
+    'ownerLedger',
+    activeBranchId,
+    [],
+    'atrium_realestate_owner_ledger_v2'
+  );
+  const [maintenanceTickets, setMaintenanceTickets] = useUnifiedBranchSlice<RealEstateMaintenanceTicket[]>(
+    'maintenanceTickets',
+    activeBranchId,
+    [],
+    'atrium_realestate_maintenance_v2'
+  );
+  const [syndicBuildings, setSyndicBuildings] = useUnifiedBranchSlice<SyndicBuilding[]>(
+    'syndicBuildings',
+    activeBranchId,
+    [],
+    'atrium_realestate_syndic_buildings_v2'
+  );
+  const [syndicFundCalls, setSyndicFundCalls] = useUnifiedBranchSlice<SyndicFundCall[]>(
+    'syndicFundCalls',
+    activeBranchId,
+    [],
+    'atrium_realestate_syndic_calls_v2'
+  );
+  const [syndicAssemblies, setSyndicAssemblies] = useUnifiedBranchSlice<SyndicAssembly[]>(
+    'syndicAssemblies',
+    activeBranchId,
+    [],
+    'atrium_realestate_syndic_assemblies_v2'
+  );
+  const [devPrograms, setDevPrograms] = useUnifiedBranchSlice<DevProgram[]>(
+    'devPrograms',
+    activeBranchId,
+    [],
+    'atrium_realestate_dev_programs_v2'
+  );
+  const [devLots, setDevLots] = useUnifiedBranchSlice<DevLot[]>(
+    'devLots',
+    activeBranchId,
+    [],
+    'atrium_realestate_dev_lots_v2'
+  );
+  const [studentBeds, setStudentBeds] = useUnifiedBranchSlice<StudentHousingBed[]>(
+    'studentBeds',
+    activeBranchId,
+    [],
+    'atrium_realestate_student_beds_v2'
+  );
+  const [vacationStays, setVacationStays] = useUnifiedBranchSlice<VacationRentalStay[]>(
+    'vacationStays',
+    activeBranchId,
+    [],
+    'atrium_realestate_vacation_stays_v2'
+  );
 
-  const [mandates, setMandates] = useState<RealEstateMandate[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_realestate_mandates_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [leases, setLeases] = useState<RealEstateLease[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_realestate_leases_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [quittances, setQuittances] = useState<RentalQuittanceRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_realestate_quittances_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [visits, setVisits] = useState<BonDeVisiteRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_realestate_visits_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [inspections, setInspections] = useState<RealEstateInspection[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_realestate_inspections_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [buyers, setBuyers] = useState<BuyerDemandProfile[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_realestate_buyers_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const readLocalSlice = <T,>(key: string): T[] => {
-    try {
-      const saved = localStorage.getItem(key);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  };
-
-  const [saleDeals, setSaleDeals] = useState<RealEstateSaleDeal[]>(() => readLocalSlice('atrium_realestate_sales_v2'));
-  const [ownerLedger, setOwnerLedger] = useState<RealEstateOwnerLedgerEntry[]>(() => readLocalSlice('atrium_realestate_owner_ledger_v2'));
-  const [maintenanceTickets, setMaintenanceTickets] = useState<RealEstateMaintenanceTicket[]>(() => readLocalSlice('atrium_realestate_maintenance_v2'));
-  const [syndicBuildings, setSyndicBuildings] = useState<SyndicBuilding[]>(() => readLocalSlice('atrium_realestate_syndic_buildings_v2'));
-  const [syndicFundCalls, setSyndicFundCalls] = useState<SyndicFundCall[]>(() => readLocalSlice('atrium_realestate_syndic_calls_v2'));
-  const [syndicAssemblies, setSyndicAssemblies] = useState<SyndicAssembly[]>(() => readLocalSlice('atrium_realestate_syndic_assemblies_v2'));
-  const [devPrograms, setDevPrograms] = useState<DevProgram[]>(() => readLocalSlice('atrium_realestate_dev_programs_v2'));
-  const [devLots, setDevLots] = useState<DevLot[]>(() => readLocalSlice('atrium_realestate_dev_lots_v2'));
-  const [studentBeds, setStudentBeds] = useState<StudentHousingBed[]>(() => readLocalSlice('atrium_realestate_student_beds_v2'));
-  const [vacationStays, setVacationStays] = useState<VacationRentalStay[]>(() => readLocalSlice('atrium_realestate_vacation_stays_v2'));
-
-  useIdlePersist('atrium_realestate_props_v2', properties);
-  useIdlePersist('atrium_realestate_mandates_v2', mandates);
-  useIdlePersist('atrium_realestate_leases_v2', leases);
-  useIdlePersist('atrium_realestate_quittances_v2', quittances);
-  useIdlePersist('atrium_realestate_visits_v2', visits);
-  useIdlePersist('atrium_realestate_inspections_v2', inspections);
-  useIdlePersist('atrium_realestate_buyers_v2', buyers);
-  useIdlePersist('atrium_realestate_sales_v2', saleDeals);
-  useIdlePersist('atrium_realestate_owner_ledger_v2', ownerLedger);
-  useIdlePersist('atrium_realestate_maintenance_v2', maintenanceTickets);
-  useIdlePersist('atrium_realestate_syndic_buildings_v2', syndicBuildings);
-  useIdlePersist('atrium_realestate_syndic_calls_v2', syndicFundCalls);
-  useIdlePersist('atrium_realestate_syndic_assemblies_v2', syndicAssemblies);
-  useIdlePersist('atrium_realestate_dev_programs_v2', devPrograms);
-  useIdlePersist('atrium_realestate_dev_lots_v2', devLots);
-  useIdlePersist('atrium_realestate_student_beds_v2', studentBeds);
-  useIdlePersist('atrium_realestate_vacation_stays_v2', vacationStays);
+  const trackRealEstateWrite = useCallback(
+    <TResult,>(
+      table: string,
+      recordId: string,
+      entityLabel: string,
+      write: () => Promise<TResult>,
+      opts?: { opId?: string; undoEntryId?: string; emitPillToast?: boolean; pillTitle?: string }
+    ) =>
+      runTrackedSyncWrite<TResult>({
+        branchId: activeBranchId,
+        category: 'real_estate',
+        vertical: 'real_estate',
+        table,
+        recordId,
+        entityLabel,
+        opId: opts?.opId,
+        undoEntryId: opts?.undoEntryId,
+        emitPillToast: opts?.emitPillToast,
+        pillTitle: opts?.pillTitle,
+        write,
+      }),
+    [activeBranchId]
+  );
 
   useEffect(() => {
     atriumActions.syncGroupBEntities({ reLeases: leases }, activeBranchId);
   }, [leases, activeBranchId]);
 
-  // Hydrate real estate vertical state from Supabase when configured
+  // Unified category hydration fallback (zero duplicate fetch when switchFacility already synced)
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    let cancelled = false;
-
-    void syncCoordinator.runSingleFlight(`realestate:${activeBranchId}`, async () => {
-      await syncCoordinator.flushQueue().catch(() => {});
-      const [
-        remoteProps,
-        remoteMandates,
-        remoteLeases,
-        remoteQuittances,
-        remoteVisits,
-        remoteInspections,
-        remoteBuyers,
-        remoteDeals,
-        remoteLedger,
-        remoteMaintenance,
-        remoteSyndicBldgs,
-        remoteSyndicCalls,
-        remoteSyndicAssem,
-        remoteDevProgs,
-        remoteDevLots,
-        remoteStudentBeds,
-        remoteVacationStays,
-      ] = await runWithConcurrency(
-        [
-          () => realEstateService.fetchProperties(activeBranchId),
-          () => realEstateService.fetchMandates(activeBranchId),
-          () => realEstateService.fetchLeases(activeBranchId),
-          () => realEstateService.fetchQuittances(activeBranchId),
-          () => realEstateService.fetchBonsDeVisite(activeBranchId),
-          () => realEstateService.fetchInspections(activeBranchId),
-          () => realEstateService.fetchBuyerDemands(activeBranchId),
-          () => realEstateService.fetchSaleDeals(activeBranchId),
-          () => realEstateService.fetchOwnerLedger(activeBranchId),
-          () => isPhase2_5TableQuarantined('re_maintenance_tickets') ? Promise.resolve([]) : realEstateService.fetchMaintenanceTickets(activeBranchId),
-          () => isPhase2_5TableQuarantined('re_syndic_buildings') ? Promise.resolve([]) : realEstateService.fetchSyndicBuildings(activeBranchId),
-          () => isPhase2_5TableQuarantined('re_syndic_fund_calls') ? Promise.resolve([]) : realEstateService.fetchSyndicFundCalls(activeBranchId),
-          () => isPhase2_5TableQuarantined('re_syndic_assemblies') ? Promise.resolve([]) : realEstateService.fetchSyndicAssemblies(activeBranchId),
-          () => isPhase2_5TableQuarantined('re_dev_programs') ? Promise.resolve([]) : realEstateService.fetchDevPrograms(activeBranchId),
-          () => isPhase2_5TableQuarantined('re_dev_lots') ? Promise.resolve([]) : realEstateService.fetchDevLots(activeBranchId),
-          () => isPhase2_5TableQuarantined('re_student_beds') ? Promise.resolve([]) : realEstateService.fetchStudentBeds(activeBranchId),
-          () => isPhase2_5TableQuarantined('re_vacation_stays') ? Promise.resolve([]) : realEstateService.fetchVacationStays(activeBranchId),
-        ],
-        4
-      );
-
-      if (cancelled) return;
-      if (Array.isArray(remoteProps) && remoteProps.length > 0) setProperties((prev) => mergeReById(prev, remoteProps as RealEstateProperty[]));
-      if (Array.isArray(remoteMandates) && remoteMandates.length > 0) setMandates((prev) => mergeReById(prev, remoteMandates as RealEstateMandate[]));
-      if (Array.isArray(remoteLeases) && remoteLeases.length > 0) setLeases((prev) => mergeReById(prev, remoteLeases as RealEstateLease[]));
-      if (Array.isArray(remoteQuittances) && remoteQuittances.length > 0) setQuittances((prev) => mergeReById(prev, remoteQuittances as RentalQuittanceRecord[]));
-      if (Array.isArray(remoteVisits) && remoteVisits.length > 0) setVisits((prev) => mergeReById(prev, remoteVisits as BonDeVisiteRecord[]));
-      if (Array.isArray(remoteInspections) && remoteInspections.length > 0) setInspections((prev) => mergeReById(prev, remoteInspections as RealEstateInspection[]));
-      if (Array.isArray(remoteBuyers) && remoteBuyers.length > 0) setBuyers((prev) => mergeReById(prev, remoteBuyers as BuyerDemandProfile[]));
-      if (Array.isArray(remoteDeals) && remoteDeals.length > 0) setSaleDeals((prev) => mergeReById(prev, remoteDeals as RealEstateSaleDeal[]));
-      if (Array.isArray(remoteLedger) && remoteLedger.length > 0) setOwnerLedger((prev) => mergeReById(prev, remoteLedger as RealEstateOwnerLedgerEntry[]));
-      if (Array.isArray(remoteMaintenance) && remoteMaintenance.length > 0) setMaintenanceTickets((prev) => mergeReById(prev, remoteMaintenance as RealEstateMaintenanceTicket[]));
-      if (Array.isArray(remoteSyndicBldgs) && remoteSyndicBldgs.length > 0) setSyndicBuildings((prev) => mergeReById(prev, remoteSyndicBldgs as SyndicBuilding[]));
-      if (Array.isArray(remoteSyndicCalls) && remoteSyndicCalls.length > 0) setSyndicFundCalls((prev) => mergeReById(prev, remoteSyndicCalls as SyndicFundCall[]));
-      if (Array.isArray(remoteSyndicAssem) && remoteSyndicAssem.length > 0) setSyndicAssemblies((prev) => mergeReById(prev, remoteSyndicAssem as SyndicAssembly[]));
-      if (Array.isArray(remoteDevProgs) && remoteDevProgs.length > 0) setDevPrograms((prev) => mergeReById(prev, remoteDevProgs as DevProgram[]));
-      if (Array.isArray(remoteDevLots) && remoteDevLots.length > 0) setDevLots((prev) => mergeReById(prev, remoteDevLots as DevLot[]));
-      if (Array.isArray(remoteStudentBeds) && remoteStudentBeds.length > 0) setStudentBeds((prev) => mergeReById(prev, remoteStudentBeds as StudentHousingBed[]));
-      if (Array.isArray(remoteVacationStays) && remoteVacationStays.length > 0) setVacationStays((prev) => mergeReById(prev, remoteVacationStays as VacationRentalStay[]));
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    void atriumActions.ensureCategoryHydrated(activeBranchId, 'real_estate');
   }, [activeBranchId]);
 
   useEffect(() => {
@@ -1067,65 +1205,64 @@ export const useRealEstateData = () => {
     ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
-      const prune = <T extends { id: string }>(table: string, setter: React.Dispatch<React.SetStateAction<T[]>>) => {
+      const prune = (table: string, sliceKey: string) => {
         const ids = deletedIdsByTable[table];
         if (!ids || ids.length === 0) return;
-        const idSet = new Set(ids);
-        setter((prev) => prev.filter((item) => !idSet.has(item.id)));
+        pruneUnifiedBranchSlice(activeBranchId, sliceKey, ids);
       };
 
-      prune('re_properties', setProperties);
-      prune('re_mandates', setMandates);
-      prune('re_leases', setLeases);
-      prune('re_rent_schedules', setQuittances);
-      prune('re_visits', setVisits);
-      prune('re_inspections', setInspections);
-      prune('re_leads', setBuyers);
-      prune('re_sales', setSaleDeals);
-      prune('re_owner_ledger', setOwnerLedger);
-      prune('re_maintenance_tickets', setMaintenanceTickets);
-      prune('re_syndic_buildings', setSyndicBuildings);
-      prune('re_syndic_fund_calls', setSyndicFundCalls);
-      prune('re_syndic_assemblies', setSyndicAssemblies);
-      prune('re_dev_programs', setDevPrograms);
-      prune('re_dev_lots', setDevLots);
-      prune('re_student_beds', setStudentBeds);
-      prune('re_vacation_stays', setVacationStays);
+      prune('re_properties', 'properties');
+      prune('re_mandates', 'mandates');
+      prune('re_leases', 'leases');
+      prune('re_rent_schedules', 'quittances');
+      prune('re_visits', 'visits');
+      prune('re_inspections', 'inspections');
+      prune('re_leads', 'buyers');
+      prune('re_sales', 'saleDeals');
+      prune('re_owner_ledger', 'ownerLedger');
+      prune('re_maintenance_tickets', 'maintenanceTickets');
+      prune('re_syndic_buildings', 'syndicBuildings');
+      prune('re_syndic_fund_calls', 'syndicFundCalls');
+      prune('re_syndic_assemblies', 'syndicAssemblies');
+      prune('re_dev_programs', 'devPrograms');
+      prune('re_dev_lots', 'devLots');
+      prune('re_student_beds', 'studentBeds');
+      prune('re_vacation_stays', 'vacationStays');
 
       const changedSet = new Set(changedTables);
       const tasks: Array<() => Promise<void>> = [];
 
       const queueRefresh = <T extends { id: string }>(
         table: string,
-        fetcher: (branchId: string) => Promise<T[]>,
-        setter: React.Dispatch<React.SetStateAction<T[]>>
+        sliceKey: string,
+        fetcher: (branchId: string) => Promise<T[]>
       ) => {
         if (!changedSet.has(table)) return;
         tasks.push(async () => {
           const rows = await fetcher(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setter((prev) => mergeReById(prev, rows));
+            hydrateUnifiedSliceFromRemote(activeBranchId, sliceKey, rows);
           }
         });
       };
 
-      queueRefresh('re_properties', realEstateService.fetchProperties, setProperties);
-      queueRefresh('re_mandates', realEstateService.fetchMandates, setMandates);
-      queueRefresh('re_leases', realEstateService.fetchLeases, setLeases);
-      queueRefresh('re_rent_schedules', realEstateService.fetchQuittances, setQuittances);
-      queueRefresh('re_visits', realEstateService.fetchBonsDeVisite, setVisits);
-      queueRefresh('re_inspections', realEstateService.fetchInspections, setInspections);
-      queueRefresh('re_leads', realEstateService.fetchBuyerDemands, setBuyers);
-      queueRefresh('re_sales', realEstateService.fetchSaleDeals, setSaleDeals);
-      queueRefresh('re_owner_ledger', realEstateService.fetchOwnerLedger, setOwnerLedger);
-      queueRefresh('re_maintenance_tickets', realEstateService.fetchMaintenanceTickets, setMaintenanceTickets);
-      queueRefresh('re_syndic_buildings', realEstateService.fetchSyndicBuildings, setSyndicBuildings);
-      queueRefresh('re_syndic_fund_calls', realEstateService.fetchSyndicFundCalls, setSyndicFundCalls);
-      queueRefresh('re_syndic_assemblies', realEstateService.fetchSyndicAssemblies, setSyndicAssemblies);
-      queueRefresh('re_dev_programs', realEstateService.fetchDevPrograms, setDevPrograms);
-      queueRefresh('re_dev_lots', realEstateService.fetchDevLots, setDevLots);
-      queueRefresh('re_student_beds', realEstateService.fetchStudentBeds, setStudentBeds);
-      queueRefresh('re_vacation_stays', realEstateService.fetchVacationStays, setVacationStays);
+      queueRefresh('re_properties', 'properties', realEstateService.fetchProperties);
+      queueRefresh('re_mandates', 'mandates', realEstateService.fetchMandates);
+      queueRefresh('re_leases', 'leases', realEstateService.fetchLeases);
+      queueRefresh('re_rent_schedules', 'quittances', realEstateService.fetchQuittances);
+      queueRefresh('re_visits', 'visits', realEstateService.fetchBonsDeVisite);
+      queueRefresh('re_inspections', 'inspections', realEstateService.fetchInspections);
+      queueRefresh('re_leads', 'buyers', realEstateService.fetchBuyerDemands);
+      queueRefresh('re_sales', 'saleDeals', realEstateService.fetchSaleDeals);
+      queueRefresh('re_owner_ledger', 'ownerLedger', realEstateService.fetchOwnerLedger);
+      queueRefresh('re_maintenance_tickets', 'maintenanceTickets', realEstateService.fetchMaintenanceTickets);
+      queueRefresh('re_syndic_buildings', 'syndicBuildings', realEstateService.fetchSyndicBuildings);
+      queueRefresh('re_syndic_fund_calls', 'syndicFundCalls', realEstateService.fetchSyndicFundCalls);
+      queueRefresh('re_syndic_assemblies', 'syndicAssemblies', realEstateService.fetchSyndicAssemblies);
+      queueRefresh('re_dev_programs', 'devPrograms', realEstateService.fetchDevPrograms);
+      queueRefresh('re_dev_lots', 'devLots', realEstateService.fetchDevLots);
+      queueRefresh('re_student_beds', 'studentBeds', realEstateService.fetchStudentBeds);
+      queueRefresh('re_vacation_stays', 'vacationStays', realEstateService.fetchVacationStays);
 
       if (tasks.length > 0) {
         void syncCoordinator.runSingleFlight(
@@ -1144,27 +1281,27 @@ export const useRealEstateData = () => {
       const tasks: Array<() => Promise<void>> = [];
       const refreshOn = <T extends { id: string }>(
         table: string,
-        fetcher: (branchId: string) => Promise<T[]>,
-        setter: React.Dispatch<React.SetStateAction<T[]>>
+        sliceKey: string,
+        fetcher: (branchId: string) => Promise<T[]>
       ) => {
         if (evt.table !== table) return;
         tasks.push(async () => {
           const rows = await fetcher(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setter((prev) => mergeReById(prev, rows));
+            hydrateUnifiedSliceFromRemote(activeBranchId, sliceKey, rows);
           }
         });
       };
-      refreshOn('re_properties', realEstateService.fetchProperties, setProperties);
-      refreshOn('re_mandates', realEstateService.fetchMandates, setMandates);
-      refreshOn('re_leases', realEstateService.fetchLeases, setLeases);
-      refreshOn('re_rent_schedules', realEstateService.fetchQuittances, setQuittances);
-      refreshOn('re_visits', realEstateService.fetchBonsDeVisite, setVisits);
-      refreshOn('re_inspections', realEstateService.fetchInspections, setInspections);
-      refreshOn('re_leads', realEstateService.fetchBuyerDemands, setBuyers);
-      refreshOn('re_sales', realEstateService.fetchSaleDeals, setSaleDeals);
-      refreshOn('re_owner_ledger', realEstateService.fetchOwnerLedger, setOwnerLedger);
-      refreshOn('re_maintenance_tickets', realEstateService.fetchMaintenanceTickets, setMaintenanceTickets);
+      refreshOn('re_properties', 'properties', realEstateService.fetchProperties);
+      refreshOn('re_mandates', 'mandates', realEstateService.fetchMandates);
+      refreshOn('re_leases', 'leases', realEstateService.fetchLeases);
+      refreshOn('re_rent_schedules', 'quittances', realEstateService.fetchQuittances);
+      refreshOn('re_visits', 'visits', realEstateService.fetchBonsDeVisite);
+      refreshOn('re_inspections', 'inspections', realEstateService.fetchInspections);
+      refreshOn('re_leads', 'buyers', realEstateService.fetchBuyerDemands);
+      refreshOn('re_sales', 'saleDeals', realEstateService.fetchSaleDeals);
+      refreshOn('re_owner_ledger', 'ownerLedger', realEstateService.fetchOwnerLedger);
+      refreshOn('re_maintenance_tickets', 'maintenanceTickets', realEstateService.fetchMaintenanceTickets);
 
       if (tasks.length > 0) {
         void syncCoordinator.runSingleFlight(
@@ -1298,9 +1435,11 @@ export const useRealEstateData = () => {
     const snap = cloneSnapshot(scoped);
     setMandates((prev) => [scoped, ...prev]);
     emitGuideAction('re_create_mandate');
-    void realEstateService.upsertMandate(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'real_estate',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1313,17 +1452,26 @@ export const useRealEstateData = () => {
       }),
       undo: () => {
         setMandates((prev) => prev.filter((m) => m.id !== snap.id));
-        void realEstateService.deleteMandate(snap.id, currentStaffId).catch(() => {});
+        trackRealEstateWrite('re_mandates', snap.id, snap.mandateNumber, () =>
+          realEstateService.deleteMandate(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setMandates((prev) => (prev.some((m) => m.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('re_mandates', re.id, currentStaffId)
-          .then(() => realEstateService.upsertMandate(re))
-          .catch(() => {});
+        trackRealEstateWrite('re_mandates', re.id, re.mandateNumber, () =>
+          syncCoordinator
+            .restoreRow('re_mandates', re.id, currentStaffId)
+            .then(() => realEstateService.upsertMandate(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackRealEstateWrite('re_mandates', scoped.id, scoped.mandateNumber, () =>
+      realEstateService.upsertMandate(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateMandate = (mandate: RealEstateMandate) => {
@@ -1332,10 +1480,13 @@ export const useRealEstateData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setMandates((prev) => prev.map((m) => (m.id === mandate.id ? scoped : m)));
-    void realEstateService.upsertMandate(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('re');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'real_estate',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1349,25 +1500,39 @@ export const useRealEstateData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setMandates((prev) => prev.map((m) => (m.id === prevCopy.id ? prevCopy : m)));
-          void realEstateService.upsertMandate(withBranch(prevCopy)).catch(() => {});
+          trackRealEstateWrite('re_mandates', prevCopy.id, prevCopy.mandateNumber, () =>
+            realEstateService.upsertMandate(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setMandates((prev) => prev.map((m) => (m.id === nextCopy.id ? nextCopy : m)));
-          void realEstateService.upsertMandate(nextCopy).catch(() => {});
+          trackRealEstateWrite('re_mandates', nextCopy.id, nextCopy.mandateNumber, () =>
+            realEstateService.upsertMandate(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackRealEstateWrite('re_mandates', scoped.id, scoped.mandateNumber, () =>
+      realEstateService.upsertMandate(scoped),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const deleteMandate = (id: string) => {
     const idx = latestRef.current.mandates.findIndex((m) => m.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.mandates[idx]) : null;
     setMandates((prev) => prev.filter((m) => m.id !== id));
-    void realEstateService.deleteMandate(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('re');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'real_estate',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1380,17 +1545,27 @@ export const useRealEstateData = () => {
         }),
         undo: () => {
           restoreAt(setMandates, existing, idx);
-          void syncCoordinator
-            .restoreRow('re_mandates', existing.id, currentStaffId)
-            .then(() => realEstateService.upsertMandate(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackRealEstateWrite('re_mandates', existing.id, existing.mandateNumber, () =>
+            syncCoordinator
+              .restoreRow('re_mandates', existing.id, currentStaffId)
+              .then(() => realEstateService.upsertMandate(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setMandates((prev) => prev.filter((m) => m.id !== existing.id));
-          void realEstateService.deleteMandate(existing.id, currentStaffId).catch(() => {});
+          trackRealEstateWrite('re_mandates', existing.id, existing.mandateNumber, () =>
+            realEstateService.deleteMandate(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackRealEstateWrite('re_mandates', id, existing?.mandateNumber || id, () =>
+      realEstateService.deleteMandate(id, currentStaffId),
+      existing ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addLease = (lease: RealEstateLease) => {
@@ -1398,9 +1573,11 @@ export const useRealEstateData = () => {
     const snap = cloneSnapshot(scoped);
     setLeases((prev) => [scoped, ...prev]);
     emitGuideAction('re_add_lease');
-    void realEstateService.upsertLease(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'real_estate',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1413,17 +1590,26 @@ export const useRealEstateData = () => {
       }),
       undo: () => {
         setLeases((prev) => prev.filter((l) => l.id !== snap.id));
-        void realEstateService.deleteLease(snap.id, currentStaffId).catch(() => {});
+        trackRealEstateWrite('re_leases', snap.id, snap.leaseNumber, () =>
+          realEstateService.deleteLease(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setLeases((prev) => (prev.some((l) => l.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('re_leases', re.id, currentStaffId)
-          .then(() => realEstateService.upsertLease(re))
-          .catch(() => {});
+        trackRealEstateWrite('re_leases', re.id, re.leaseNumber, () =>
+          syncCoordinator
+            .restoreRow('re_leases', re.id, currentStaffId)
+            .then(() => realEstateService.upsertLease(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackRealEstateWrite('re_leases', scoped.id, scoped.leaseNumber, () =>
+      realEstateService.upsertLease(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateLease = (lease: RealEstateLease) => {
@@ -1432,10 +1618,13 @@ export const useRealEstateData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setLeases((prev) => prev.map((l) => (l.id === lease.id ? scoped : l)));
-    void realEstateService.upsertLease(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('re');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'real_estate',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1449,25 +1638,39 @@ export const useRealEstateData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setLeases((prev) => prev.map((l) => (l.id === prevCopy.id ? prevCopy : l)));
-          void realEstateService.upsertLease(withBranch(prevCopy)).catch(() => {});
+          trackRealEstateWrite('re_leases', prevCopy.id, prevCopy.leaseNumber, () =>
+            realEstateService.upsertLease(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setLeases((prev) => prev.map((l) => (l.id === nextCopy.id ? nextCopy : l)));
-          void realEstateService.upsertLease(nextCopy).catch(() => {});
+          trackRealEstateWrite('re_leases', nextCopy.id, nextCopy.leaseNumber, () =>
+            realEstateService.upsertLease(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackRealEstateWrite('re_leases', scoped.id, scoped.leaseNumber, () =>
+      realEstateService.upsertLease(scoped),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const deleteLease = (id: string) => {
     const idx = latestRef.current.leases.findIndex((l) => l.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.leases[idx]) : null;
     setLeases((prev) => prev.filter((l) => l.id !== id));
-    void realEstateService.deleteLease(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('re');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'real_estate',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1480,17 +1683,27 @@ export const useRealEstateData = () => {
         }),
         undo: () => {
           restoreAt(setLeases, existing, idx);
-          void syncCoordinator
-            .restoreRow('re_leases', existing.id, currentStaffId)
-            .then(() => realEstateService.upsertLease(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackRealEstateWrite('re_leases', existing.id, existing.leaseNumber, () =>
+            syncCoordinator
+              .restoreRow('re_leases', existing.id, currentStaffId)
+              .then(() => realEstateService.upsertLease(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setLeases((prev) => prev.filter((l) => l.id !== existing.id));
-          void realEstateService.deleteLease(existing.id, currentStaffId).catch(() => {});
+          trackRealEstateWrite('re_leases', existing.id, existing.leaseNumber, () =>
+            realEstateService.deleteLease(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackRealEstateWrite('re_leases', id, existing?.leaseNumber || id, () =>
+      realEstateService.deleteLease(id, currentStaffId),
+      existing ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addQuittance = (quittance: RentalQuittanceRecord) => {
@@ -1498,9 +1711,11 @@ export const useRealEstateData = () => {
     const snap = cloneSnapshot(scoped);
     setQuittances((prev) => [scoped, ...prev]);
     emitGuideAction('re_issue_receipt');
-    void realEstateService.upsertQuittance(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'real_estate',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1513,26 +1728,37 @@ export const useRealEstateData = () => {
       }),
       undo: () => {
         setQuittances((prev) => prev.filter((q) => q.id !== snap.id));
-        void realEstateService.deleteQuittance(snap.id, currentStaffId).catch(() => {});
+        trackRealEstateWrite('re_rent_schedules', snap.id, snap.quittanceNumber, () =>
+          realEstateService.deleteQuittance(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setQuittances((prev) => (prev.some((q) => q.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('re_rent_schedules', re.id, currentStaffId)
-          .then(() => realEstateService.upsertQuittance(re))
-          .catch(() => {});
+        trackRealEstateWrite('re_rent_schedules', re.id, re.quittanceNumber, () =>
+          syncCoordinator
+            .restoreRow('re_rent_schedules', re.id, currentStaffId)
+            .then(() => realEstateService.upsertQuittance(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackRealEstateWrite('re_rent_schedules', scoped.id, scoped.quittanceNumber, () =>
+      realEstateService.upsertQuittance(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addVisit = (visit: BonDeVisiteRecord) => {
     const scoped = withBranch(visit);
     const snap = cloneSnapshot(scoped);
     setVisits((prev) => [scoped, ...prev]);
-    void realEstateService.upsertBonDeVisite(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'real_estate',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1545,26 +1771,37 @@ export const useRealEstateData = () => {
       }),
       undo: () => {
         setVisits((prev) => prev.filter((v) => v.id !== snap.id));
-        void realEstateService.deleteBonDeVisite(snap.id, currentStaffId).catch(() => {});
+        trackRealEstateWrite('re_visits', snap.id, snap.clientFullName, () =>
+          realEstateService.deleteBonDeVisite(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setVisits((prev) => (prev.some((v) => v.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('re_visits', re.id, currentStaffId)
-          .then(() => realEstateService.upsertBonDeVisite(re))
-          .catch(() => {});
+        trackRealEstateWrite('re_visits', re.id, re.clientFullName, () =>
+          syncCoordinator
+            .restoreRow('re_visits', re.id, currentStaffId)
+            .then(() => realEstateService.upsertBonDeVisite(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackRealEstateWrite('re_visits', scoped.id, scoped.clientFullName, () =>
+      realEstateService.upsertBonDeVisite(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addInspection = (insp: RealEstateInspection) => {
     const scoped = withBranch(insp);
     const snap = cloneSnapshot(scoped);
     setInspections((prev) => [scoped, ...prev]);
-    void realEstateService.upsertInspection(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'real_estate',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1577,17 +1814,26 @@ export const useRealEstateData = () => {
       }),
       undo: () => {
         setInspections((prev) => prev.filter((i) => i.id !== snap.id));
-        void realEstateService.deleteInspection(snap.id, currentStaffId).catch(() => {});
+        trackRealEstateWrite('re_inspections', snap.id, snap.propertyTitle, () =>
+          realEstateService.deleteInspection(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setInspections((prev) => (prev.some((i) => i.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('re_inspections', re.id, currentStaffId)
-          .then(() => realEstateService.upsertInspection(re))
-          .catch(() => {});
+        trackRealEstateWrite('re_inspections', re.id, re.propertyTitle, () =>
+          syncCoordinator
+            .restoreRow('re_inspections', re.id, currentStaffId)
+            .then(() => realEstateService.upsertInspection(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackRealEstateWrite('re_inspections', scoped.id, scoped.propertyTitle, () =>
+      realEstateService.upsertInspection(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const validateInspection = (inspectionId: string) => {
@@ -1603,9 +1849,11 @@ export const useRealEstateData = () => {
     });
     const nextSnap = cloneSnapshot(updated);
     setInspections((prev) => prev.map((i) => (i.id === inspectionId ? updated : i)));
-    void realEstateService.upsertInspection(updated).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'real_estate',
       operationType: 'status',
       businessId: activeBusinessId,
@@ -1623,18 +1871,27 @@ export const useRealEstateData = () => {
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setInspections((prev) => prev.map((i) => (i.id === nextCopy.id ? nextCopy : i)));
-        void realEstateService.upsertInspection(nextCopy).catch(() => {});
+        trackRealEstateWrite('re_inspections', nextCopy.id, nextCopy.propertyTitle, () =>
+          realEstateService.upsertInspection(nextCopy),
+          { emitPillToast: true }
+        );
       },
     });
+    trackRealEstateWrite('re_inspections', updated.id, updated.propertyTitle, () =>
+      realEstateService.upsertInspection(updated),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addBuyer = (buyer: BuyerDemandProfile) => {
     const scoped = withBranch(buyer);
     const snap = cloneSnapshot(scoped);
     setBuyers((prev) => [scoped, ...prev]);
-    void realEstateService.upsertBuyerDemand(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'real_estate',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1647,17 +1904,26 @@ export const useRealEstateData = () => {
       }),
       undo: () => {
         setBuyers((prev) => prev.filter((b) => b.id !== snap.id));
-        void realEstateService.deleteBuyerDemand(snap.id, currentStaffId).catch(() => {});
+        trackRealEstateWrite('re_leads', snap.id, snap.clientFullName, () =>
+          realEstateService.deleteBuyerDemand(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setBuyers((prev) => (prev.some((b) => b.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('re_leads', re.id, currentStaffId)
-          .then(() => realEstateService.upsertBuyerDemand(re))
-          .catch(() => {});
+        trackRealEstateWrite('re_leads', re.id, re.clientFullName, () =>
+          syncCoordinator
+            .restoreRow('re_leads', re.id, currentStaffId)
+            .then(() => realEstateService.upsertBuyerDemand(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackRealEstateWrite('re_leads', scoped.id, scoped.clientFullName, () =>
+      realEstateService.upsertBuyerDemand(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const renewLease = (leaseId: string, additionalMonths = 12): RealEstateLease | null => {
@@ -1680,12 +1946,14 @@ export const useRealEstateData = () => {
     if (!res.ok || !res.updatedLease) return res;
     const scoped = withBranch(res.updatedLease);
     updateLease(scoped);
-    void realEstateService.applyLeaseIndexationRpc({
-      leaseId: scoped.id,
-      ratePercent,
-      asOfDate,
-      note,
-    }).catch(() => {});
+    trackRealEstateWrite('re_leases', scoped.id, scoped.leaseNumber, () =>
+      realEstateService.applyLeaseIndexationRpc({
+        leaseId: scoped.id,
+        ratePercent,
+        asOfDate,
+        note,
+      })
+    );
     return { ok: true, updatedLease: scoped };
   };
 
@@ -1742,26 +2010,35 @@ export const useRealEstateData = () => {
         branchId: activeBranchId,
       });
     }
-    void realEstateService.recordPartialRentPaymentRpc({
-      scheduleId: updated.id,
-      paymentDzd: calc.appliedPaymentDzd,
-      paymentMethod: params.paymentMethod,
-      timbreFiscalDzd: calc.timbreFiscalDzd,
-      quittanceNumber: params.quittanceNumber || updated.quittanceNumber,
-    }).catch(() => {});
+    trackRealEstateWrite('re_rent_schedules', updated.id, params.quittanceNumber || updated.quittanceNumber, () =>
+      realEstateService.recordPartialRentPaymentRpc({
+        scheduleId: updated.id,
+        paymentDzd: calc.appliedPaymentDzd,
+        paymentMethod: params.paymentMethod,
+        timbreFiscalDzd: calc.timbreFiscalDzd,
+        quittanceNumber: params.quittanceNumber || updated.quittanceNumber,
+      }),
+      { emitPillToast: true }
+    );
     return { ...calc, updatedQuittance: updated };
   };
 
   const addSaleDeal = (deal: RealEstateSaleDeal) => {
     const scoped = withBranch(deal);
     setSaleDeals((prev) => [scoped, ...prev]);
-    void realEstateService.upsertSaleDeal(scoped).catch(() => {});
+    trackRealEstateWrite('re_sales', scoped.id, scoped.dealNumber || scoped.propertyTitle, () =>
+      realEstateService.upsertSaleDeal(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const updateSaleDeal = (deal: RealEstateSaleDeal) => {
     const scoped = withBranch(deal);
     setSaleDeals((prev) => prev.map((d) => (d.id === scoped.id ? scoped : d)));
-    void realEstateService.upsertSaleDeal(scoped).catch(() => {});
+    trackRealEstateWrite('re_sales', scoped.id, scoped.dealNumber || scoped.propertyTitle, () =>
+      realEstateService.upsertSaleDeal(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const advanceSaleDealStage = (dealId: string, nextStage: RealEstateSaleStage) => {
@@ -1771,14 +2048,20 @@ export const useRealEstateData = () => {
     if (!res.ok || !res.updatedDeal) return res;
     const scoped = withBranch(res.updatedDeal);
     setSaleDeals((prev) => prev.map((d) => (d.id === scoped.id ? scoped : d)));
-    void realEstateService.upsertSaleDeal(scoped).catch(() => {});
+    trackRealEstateWrite('re_sales', scoped.id, scoped.dealNumber || scoped.propertyTitle, () =>
+      realEstateService.upsertSaleDeal(scoped),
+      { emitPillToast: true }
+    );
     return { ok: true, updatedDeal: scoped };
   };
 
   const addOwnerLedgerEntry = (entry: RealEstateOwnerLedgerEntry) => {
     const scoped = withBranch(entry);
     setOwnerLedger((prev) => [scoped, ...prev]);
-    void realEstateService.upsertOwnerLedgerEntry(scoped).catch(() => {});
+    trackRealEstateWrite('re_owner_ledger', scoped.id, scoped.reference || scoped.ownerName, () =>
+      realEstateService.upsertOwnerLedgerEntry(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const recordOwnerPayout = (params: {
@@ -1824,10 +2107,15 @@ export const useRealEstateData = () => {
       const scopedLedger = withBranch(debitEntry);
       finalTicket = { ...scoped, ownerLedgerEntryId: scopedLedger.id };
       setOwnerLedger((prev) => [scopedLedger, ...prev]);
-      void realEstateService.upsertOwnerLedgerEntry(scopedLedger).catch(() => {});
+      trackRealEstateWrite('re_owner_ledger', scopedLedger.id, scopedLedger.reference || scopedLedger.ownerName, () =>
+        realEstateService.upsertOwnerLedgerEntry(scopedLedger)
+      );
     }
     setMaintenanceTickets((prev) => [finalTicket, ...prev]);
-    void realEstateService.upsertMaintenanceTicket(finalTicket).catch(() => {});
+    trackRealEstateWrite('re_maintenance_tickets', finalTicket.id, finalTicket.ticketNumber || finalTicket.title, () =>
+      realEstateService.upsertMaintenanceTicket(finalTicket),
+      { emitPillToast: true }
+    );
   };
 
   const updateMaintenanceTicket = (ticket: RealEstateMaintenanceTicket) => {
@@ -1838,35 +2126,52 @@ export const useRealEstateData = () => {
         const scopedLedger = withBranch(debitEntry);
         scoped = { ...scoped, ownerLedgerEntryId: scopedLedger.id };
         setOwnerLedger((prev) => [scopedLedger, ...prev.filter((l) => l.id !== scopedLedger.id)]);
-        void realEstateService.upsertOwnerLedgerEntry(scopedLedger).catch(() => {});
+        trackRealEstateWrite('re_owner_ledger', scopedLedger.id, scopedLedger.reference || scopedLedger.ownerName, () =>
+          realEstateService.upsertOwnerLedgerEntry(scopedLedger)
+        );
       }
     }
     setMaintenanceTickets((prev) => prev.map((t) => (t.id === scoped.id ? scoped : t)));
-    void realEstateService.upsertMaintenanceTicket(scoped).catch(() => {});
+    trackRealEstateWrite('re_maintenance_tickets', scoped.id, scoped.ticketNumber || scoped.title, () =>
+      realEstateService.upsertMaintenanceTicket(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const addSyndicBuilding = (b: SyndicBuilding) => {
     const scoped = withBranch(b);
     setSyndicBuildings((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
-    void realEstateService.upsertSyndicBuilding(scoped).catch(() => {});
+    trackRealEstateWrite('re_syndic_buildings', scoped.id, scoped.residenceName || scoped.id, () =>
+      realEstateService.upsertSyndicBuilding(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const issueSyndicFundCall = (call: SyndicFundCall) => {
     const scoped = withBranch(call);
     setSyndicFundCalls((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
-    void realEstateService.upsertSyndicFundCall(scoped).catch(() => {});
+    trackRealEstateWrite('re_syndic_fund_calls', scoped.id, scoped.callNumber || scoped.id, () =>
+      realEstateService.upsertSyndicFundCall(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const recordSyndicAssembly = (a: SyndicAssembly) => {
     const scoped = withBranch(a);
     setSyndicAssemblies((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
-    void realEstateService.upsertSyndicAssembly(scoped).catch(() => {});
+    trackRealEstateWrite('re_syndic_assemblies', scoped.id, scoped.title || scoped.id, () =>
+      realEstateService.upsertSyndicAssembly(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const addDevProgram = (p: DevProgram) => {
     const scoped = withBranch(p);
     setDevPrograms((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
-    void realEstateService.upsertDevProgram(scoped).catch(() => {});
+    trackRealEstateWrite('re_dev_programs', scoped.id, scoped.programName || scoped.id, () =>
+      realEstateService.upsertDevProgram(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const saveDevLot = (lot: DevLot) => {
@@ -1875,7 +2180,10 @@ export const useRealEstateData = () => {
       const exists = prev.some((x) => x.id === scoped.id);
       return exists ? prev.map((x) => (x.id === scoped.id ? scoped : x)) : [scoped, ...prev];
     });
-    void realEstateService.upsertDevLot(scoped).catch(() => {});
+    trackRealEstateWrite('re_dev_lots', scoped.id, scoped.lotCode || scoped.id, () =>
+      realEstateService.upsertDevLot(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const saveStudentBed = (bed: StudentHousingBed) => {
@@ -1884,7 +2192,10 @@ export const useRealEstateData = () => {
       const exists = prev.some((x) => x.id === scoped.id);
       return exists ? prev.map((x) => (x.id === scoped.id ? scoped : x)) : [scoped, ...prev];
     });
-    void realEstateService.upsertStudentBed(scoped).catch(() => {});
+    trackRealEstateWrite('re_student_beds', scoped.id, scoped.bedCode || scoped.id, () =>
+      realEstateService.upsertStudentBed(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const saveVacationStay = (stay: VacationRentalStay): { ok: boolean; errorCode?: string; stay?: VacationRentalStay } => {
@@ -1901,7 +2212,10 @@ export const useRealEstateData = () => {
       const exists = prev.some((x) => x.id === scoped.id);
       return exists ? prev.map((x) => (x.id === scoped.id ? scoped : x)) : [scoped, ...prev];
     });
-    void realEstateService.upsertVacationStay(scoped).catch(() => {});
+    trackRealEstateWrite('re_vacation_stays', scoped.id, scoped.guestName || scoped.id, () =>
+      realEstateService.upsertVacationStay(scoped),
+      { emitPillToast: true }
+    );
     return { ok: true, stay: scoped };
   };
 

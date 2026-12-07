@@ -1,12 +1,25 @@
 import {
   cloneSnapshot,
+  emitLiveSyncPillToast,
+  invalidateUndoEntry,
   pickLocalizedText,
   registerUndoEntry,
 } from '../services/undoEngine';
-import type { SupportedLanguage, UndoVerticalKey } from '../types/index';
-import { toValidUuid } from './supabase/client';
-import { syncCoordinator } from './supabase/syncCoordinator';
+import type { BusinessCategory, SupportedLanguage, UndoVerticalKey } from '../types/index';
+import { isSupabaseConfigured, toValidUuid } from './supabase/client';
+import {
+  consumeLastSyncOutcome,
+  syncCoordinator,
+  type MutateResult,
+} from './supabase/syncCoordinator';
 import { isPhase2_5TableQuarantined } from '../config/featureFlags';
+import {
+  beginSyncOperation,
+  generateIdempotencyKey,
+  isEffectiveOnline,
+  settleSyncOperation,
+} from './supabase/syncStatusStore';
+import { flushOfflineQueue } from './supabase/offlineQueue';
 
 export interface ContractWriteOptions {
   /** Skip registering an undo entry for background/system updates */
@@ -90,14 +103,33 @@ export function mergeCollectionById<T extends { id: string }>(
   return Array.from(map.values());
 }
 
+function normalizeRemoteResult(raw: unknown): MutateResult {
+  if (raw && typeof raw === 'object' && ('queued' in raw || 'success' in raw || 'conflict' in raw || 'permanentError' in raw)) {
+    const r = raw as Partial<MutateResult>;
+    return {
+      success: r.success !== false && !r.queued && !r.conflict && !r.permanentError,
+      queued: Boolean(r.queued),
+      blockedByCapacity: Boolean(r.blockedByCapacity),
+      permanentError: Boolean(r.permanentError),
+      conflict: Boolean(r.conflict),
+      newVersion: r.newVersion,
+      error: r.error,
+    };
+  }
+  if (raw === false) {
+    return { success: false, queued: true };
+  }
+  return { success: true, queued: false };
+}
+
 /**
- * Unified Data Access Contract (Phase 5 Section 9).
+ * Unified Data Access Contract (Group A + Group B).
  *
- * Standardizes CRUD + `subscribe` + `hydrate` across both Group A (`store.ts`)
- * slices and Group B (`*Data.ts`) hooks with:
- * - Client-generated UUID fallback
- * - Optimistic state mutation + `registerUndoEntry` redo/undo symmetry
- * - Offline-first Supabase sync via explicit service adapter or `syncCoordinator`
+ * Standardizes CRUD + `subscribe` + `hydrate` across all 16 verticals with:
+ * - Client-generated UUID + idempotency key
+ * - Optimistic state mutation + live-updating Undo/Sync pill (`saving` -> `synced` | `local` | `error` | `conflict`)
+ * - Version reconciliation back into hot state
+ * - Permanent error fast-fail + Undo invalidation
  */
 export function createCollectionContract<T extends { id: string }>(
   config: CreateCollectionContractConfig<T>
@@ -118,48 +150,227 @@ export function createCollectionContract<T extends { id: string }>(
   const applyItemScope = (item: T): T =>
     config.scope?.scopeItem ? config.scope.scopeItem(item) : item;
 
-  const pushRemoteUpsert = async (item: T, options?: ContractWriteOptions) => {
-    if (isPhase2_5TableQuarantined(config.table)) return;
+  const resolveCategory = (): BusinessCategory | undefined => {
+    const v = config.vertical;
+    if (v === 'staff' || v === 'settings') return undefined;
+    return v as BusinessCategory;
+  };
+
+  const pushRemoteUpsert = async (
+    item: T,
+    opId: string,
+    idempotencyKey: string,
+    options?: ContractWriteOptions,
+    undoEntryId?: string
+  ): Promise<void> => {
+    const branchId = options?.syncContext?.branchId || config.scope?.getBranchId?.() || 'global';
+    const category = resolveCategory();
+    const label = options?.entityLabel || item.id;
+
+    if (isPhase2_5TableQuarantined(config.table)) {
+      settleSyncOperation(opId, 'error', {
+        errorMessage: 'Feature table quarantined by feature flag',
+        category,
+        table: config.table,
+        entityLabel: label,
+      });
+      if (undoEntryId) invalidateUndoEntry(undoEntryId, 'Quarantined table');
+      return;
+    }
+
+    const startedAt = Date.now();
     try {
+      let result: MutateResult;
       if (config.remote?.upsert) {
-        await config.remote.upsert(item);
-        return;
+        const raw = await config.remote.upsert(item);
+        const recorded = consumeLastSyncOutcome(config.table, item.id, startedAt);
+        result =
+          raw && typeof raw === 'object' && ('queued' in raw || 'success' in raw || 'conflict' in raw || 'permanentError' in raw)
+            ? normalizeRemoteResult(raw)
+            : recorded ||
+              (raw === false
+                ? !isSupabaseConfigured() || !isEffectiveOnline()
+                  ? { success: false, queued: true }
+                  : { success: false, queued: false, error: 'Could not save to cloud' }
+                : { success: true, queued: false });
+      } else {
+        const payload = config.toDbRow ? config.toDbRow(item) : (item as unknown as Record<string, unknown>);
+        result = await syncCoordinator.mutateOrQueueUpsert(config.table, payload, {
+          expectedVersion: typeof (item as any).version === 'number' ? (item as any).version : undefined,
+          entityLabel: label,
+          branchId,
+          category,
+          idempotencyKey,
+        });
       }
-      const payload = config.toDbRow ? config.toDbRow(item) : (item as unknown as Record<string, unknown>);
-      await syncCoordinator.mutateOrQueueUpsert(
-        config.table,
-        payload,
-        options?.entityLabel ? { entityLabel: options.entityLabel } : undefined
-      );
-    } catch {
-      // Errors are queued/logged inside syncCoordinator
+
+      if (result.newVersion !== undefined) {
+        config.setItems((prev) =>
+          prev.map((row) =>
+            row.id === item.id ? ({ ...row, version: result.newVersion } as T) : row
+          )
+        );
+        notifyListeners();
+      }
+
+      if (result.conflict) {
+        settleSyncOperation(opId, 'conflict', {
+          errorMessage: result.error,
+          category,
+          table: config.table,
+          entityLabel: label,
+        });
+      } else if (result.permanentError) {
+        if (undoEntryId) invalidateUndoEntry(undoEntryId, result.error);
+        settleSyncOperation(opId, 'error', {
+          errorMessage: result.error || 'Rejected by database constraint or permissions',
+          category,
+          table: config.table,
+          entityLabel: label,
+        });
+      } else if (result.queued) {
+        settleSyncOperation(opId, 'queued_offline', {
+          category,
+          table: config.table,
+          entityLabel: label,
+          retryAction: () => {
+            void flushOfflineQueue({ ignoreBackoff: true });
+          },
+        });
+      } else if (!result.success) {
+        if (undoEntryId) invalidateUndoEntry(undoEntryId, result.error);
+        settleSyncOperation(opId, 'error', {
+          errorMessage: result.error || 'Could not save changes',
+          category,
+          table: config.table,
+          entityLabel: label,
+          retryAction: () =>
+            pushRemoteUpsert(item, generateIdempotencyKey('retry'), idempotencyKey, options),
+        });
+      } else {
+        settleSyncOperation(opId, 'synced', {
+          category,
+          table: config.table,
+          entityLabel: label,
+        });
+      }
+    } catch (err: any) {
+      if (undoEntryId) invalidateUndoEntry(undoEntryId, err?.message);
+      settleSyncOperation(opId, 'error', {
+        errorMessage: err?.message || 'Unexpected save error',
+        category,
+        table: config.table,
+        entityLabel: label,
+      });
     }
   };
 
-  const pushRemoteSoftDelete = async (id: string, actorStaffId?: string) => {
-    if (isPhase2_5TableQuarantined(config.table)) return;
+  const pushRemoteSoftDelete = async (
+    id: string,
+    opId: string,
+    actorStaffId?: string,
+    entityLabel?: string,
+    undoEntryId?: string
+  ) => {
+    const category = resolveCategory();
+    const label = entityLabel || id;
+    if (isPhase2_5TableQuarantined(config.table)) {
+      settleSyncOperation(opId, 'error', {
+        errorMessage: 'Feature table quarantined',
+        category,
+        table: config.table,
+        entityLabel: label,
+      });
+      return;
+    }
+    const startedAt = Date.now();
     try {
+      let result: MutateResult;
       if (config.remote?.softDelete) {
-        await config.remote.softDelete(id, actorStaffId);
-        return;
+        const raw = await config.remote.softDelete(id, actorStaffId);
+        const recorded = consumeLastSyncOutcome(config.table, id, startedAt);
+        result =
+          raw && typeof raw === 'object' && ('queued' in raw || 'success' in raw || 'conflict' in raw || 'permanentError' in raw)
+            ? normalizeRemoteResult(raw)
+            : recorded ||
+              (raw === false
+                ? !isSupabaseConfigured() || !isEffectiveOnline()
+                  ? { success: false, queued: true }
+                  : { success: false, queued: false, error: 'Delete failed' }
+                : { success: true, queued: false });
+      } else {
+        result = await syncCoordinator.softDeleteRow(config.table, id, actorStaffId);
       }
-      await syncCoordinator.softDeleteRow(config.table, id, actorStaffId);
-    } catch {
-      // Queued cleanly offline
+
+      if (result.permanentError) {
+        if (undoEntryId) invalidateUndoEntry(undoEntryId, result.error);
+        settleSyncOperation(opId, 'error', {
+          errorMessage: result.error || 'Delete rejected',
+          category,
+          table: config.table,
+          entityLabel: label,
+        });
+      } else if (result.queued) {
+        settleSyncOperation(opId, 'queued_offline', {
+          category,
+          table: config.table,
+          entityLabel: label,
+          retryAction: () => {
+            void flushOfflineQueue({ ignoreBackoff: true });
+          },
+        });
+      } else if (!result.success) {
+        if (undoEntryId) invalidateUndoEntry(undoEntryId, result.error);
+        settleSyncOperation(opId, 'error', {
+          errorMessage: result.error || 'Delete failed',
+          category,
+          table: config.table,
+          entityLabel: label,
+        });
+      } else {
+        settleSyncOperation(opId, 'synced', {
+          category,
+          table: config.table,
+          entityLabel: label,
+        });
+      }
+    } catch (err: any) {
+      if (undoEntryId) invalidateUndoEntry(undoEntryId, err?.message);
+      settleSyncOperation(opId, 'error', {
+        errorMessage: err?.message || 'Delete failed',
+        category,
+        table: config.table,
+        entityLabel: label,
+      });
     }
   };
 
   const pushRemoteRestore = async (item: T, actorStaffId?: string, options?: ContractWriteOptions) => {
     if (isPhase2_5TableQuarantined(config.table)) return;
+    const opId = generateIdempotencyKey('rst');
+    const branchId = options?.syncContext?.branchId || config.scope?.getBranchId?.() || 'global';
+    beginSyncOperation({
+      opId,
+      branchId,
+      category: resolveCategory(),
+      table: config.table,
+      recordId: item.id,
+      entityLabel: options?.entityLabel || item.id,
+    });
     try {
       if (config.remote?.restore) {
         await config.remote.restore(item.id, actorStaffId);
       } else {
         await syncCoordinator.restoreRow(config.table, item.id, actorStaffId);
       }
-      await pushRemoteUpsert(item, options);
-    } catch {
-      // Ignore offline errors
+      await pushRemoteUpsert(item, opId, generateIdempotencyKey('rst_ups'), options);
+    } catch (err: any) {
+      settleSyncOperation(opId, 'error', {
+        errorMessage: err?.message || 'Restore failed',
+        category: resolveCategory(),
+        table: config.table,
+        entityLabel: options?.entityLabel || item.id,
+      });
     }
   };
 
@@ -182,6 +393,10 @@ export function createCollectionContract<T extends { id: string }>(
       const id = input.id && input.id.trim() ? input.id : generateDeterministicClientUuid(config.table);
       const created = applyItemScope({ ...(input as T), id });
       const snapshot = cloneSnapshot(created);
+      const idempotencyKey = generateIdempotencyKey('crt');
+      const opId = generateIdempotencyKey('op');
+      const branchId = options?.syncContext?.branchId || config.scope?.getBranchId?.() || 'global';
+      const label = options?.entityLabel || created.id;
 
       config.setItems((prev) => {
         const filtered = prev.filter((item) => item.id !== created.id);
@@ -189,17 +404,29 @@ export function createCollectionContract<T extends { id: string }>(
       });
       notifyListeners();
 
-      await pushRemoteUpsert(created, options);
+      beginSyncOperation({
+        opId,
+        branchId,
+        category: resolveCategory(),
+        table: config.table,
+        recordId: created.id,
+        entityLabel: label,
+        idempotencyKey,
+      });
 
+      let undoEntryId: string | undefined;
       if (!options?.skipUndo) {
         const lang = config.scope?.getLanguage?.() || 'fr';
         const actorStaffId = options?.actorStaffId ?? config.scope?.getActorStaffId?.();
-        registerUndoEntry({
+        const undoEntry = registerUndoEntry({
+          opId,
+          syncStatus: 'saving',
+          toastType: 'info',
           vertical: config.vertical,
           operationType: 'create',
           businessId: config.scope?.getBusinessId?.(),
-          branchId: config.scope?.getBranchId?.(),
-          entityLabel: options?.entityLabel || created.id,
+          branchId,
+          entityLabel: label,
           summary: pickLocalizedText(
             lang,
             options?.summary
@@ -213,7 +440,16 @@ export function createCollectionContract<T extends { id: string }>(
           undo: () => {
             config.setItems((prev) => prev.filter((item) => item.id !== snapshot.id));
             notifyListeners();
-            void pushRemoteSoftDelete(snapshot.id, actorStaffId);
+            const undoOpId = generateIdempotencyKey('undel');
+            beginSyncOperation({
+              opId: undoOpId,
+              branchId,
+              category: resolveCategory(),
+              table: config.table,
+              recordId: snapshot.id,
+              entityLabel: label,
+            });
+            void pushRemoteSoftDelete(snapshot.id, undoOpId, actorStaffId, label);
           },
           redo: () => {
             const restored = cloneSnapshot(snapshot);
@@ -224,8 +460,10 @@ export function createCollectionContract<T extends { id: string }>(
             void pushRemoteRestore(restored, actorStaffId, options);
           },
         });
+        undoEntryId = undoEntry?.id;
       }
 
+      await pushRemoteUpsert(created, opId, idempotencyKey, options, undoEntryId);
       return created;
     },
 
@@ -244,20 +482,36 @@ export function createCollectionContract<T extends { id: string }>(
           : ({ ...existing, ...patchOrUpdater, id: existing.id } as T);
       const nextItem = applyItemScope(nextRaw);
       const afterSnapshot = cloneSnapshot(nextItem);
+      const idempotencyKey = generateIdempotencyKey('upd');
+      const opId = generateIdempotencyKey('op');
+      const branchId = options?.syncContext?.branchId || config.scope?.getBranchId?.() || 'global';
+      const label = options?.entityLabel || id;
 
       config.setItems((prev) => prev.map((item) => (item.id === id ? nextItem : item)));
       notifyListeners();
 
-      await pushRemoteUpsert(nextItem, options);
+      beginSyncOperation({
+        opId,
+        branchId,
+        category: resolveCategory(),
+        table: config.table,
+        recordId: id,
+        entityLabel: label,
+        idempotencyKey,
+      });
 
+      let undoEntryId: string | undefined;
       if (!options?.skipUndo) {
         const lang = config.scope?.getLanguage?.() || 'fr';
-        registerUndoEntry({
+        const undoEntry = registerUndoEntry({
+          opId,
+          syncStatus: 'saving',
+          toastType: 'info',
           vertical: config.vertical,
           operationType: 'edit',
           businessId: config.scope?.getBusinessId?.(),
-          branchId: config.scope?.getBranchId?.(),
-          entityLabel: options?.entityLabel || id,
+          branchId,
+          entityLabel: label,
           summary: pickLocalizedText(
             lang,
             options?.summary
@@ -274,7 +528,16 @@ export function createCollectionContract<T extends { id: string }>(
               prev.map((item) => (item.id === id ? restored : item))
             );
             notifyListeners();
-            void pushRemoteUpsert(restored, options);
+            const undoOpId = generateIdempotencyKey('unupd');
+            beginSyncOperation({
+              opId: undoOpId,
+              branchId,
+              category: resolveCategory(),
+              table: config.table,
+              recordId: id,
+              entityLabel: label,
+            });
+            void pushRemoteUpsert(restored, undoOpId, generateIdempotencyKey('unupd_k'), options);
           },
           redo: () => {
             const reapplied = cloneSnapshot(afterSnapshot);
@@ -282,11 +545,22 @@ export function createCollectionContract<T extends { id: string }>(
               prev.map((item) => (item.id === id ? reapplied : item))
             );
             notifyListeners();
-            void pushRemoteUpsert(reapplied, options);
+            const redoOpId = generateIdempotencyKey('reupd');
+            beginSyncOperation({
+              opId: redoOpId,
+              branchId,
+              category: resolveCategory(),
+              table: config.table,
+              recordId: id,
+              entityLabel: label,
+            });
+            void pushRemoteUpsert(reapplied, redoOpId, generateIdempotencyKey('reupd_k'), options);
           },
         });
+        undoEntryId = undoEntry?.id;
       }
 
+      await pushRemoteUpsert(nextItem, opId, idempotencyKey, options, undoEntryId);
       return nextItem;
     },
 
@@ -296,20 +570,34 @@ export function createCollectionContract<T extends { id: string }>(
 
       const beforeSnapshot = cloneSnapshot(existing);
       const actorStaffId = options?.actorStaffId ?? config.scope?.getActorStaffId?.();
+      const opId = generateIdempotencyKey('op');
+      const branchId = options?.syncContext?.branchId || config.scope?.getBranchId?.() || 'global';
+      const label = options?.entityLabel || id;
 
       config.setItems((prev) => prev.filter((item) => item.id !== id));
       notifyListeners();
 
-      await pushRemoteSoftDelete(id, actorStaffId);
+      beginSyncOperation({
+        opId,
+        branchId,
+        category: resolveCategory(),
+        table: config.table,
+        recordId: id,
+        entityLabel: label,
+      });
 
+      let undoEntryId: string | undefined;
       if (!options?.skipUndo) {
         const lang = config.scope?.getLanguage?.() || 'fr';
-        registerUndoEntry({
+        const undoEntry = registerUndoEntry({
+          opId,
+          syncStatus: 'saving',
+          toastType: 'info',
           vertical: config.vertical,
           operationType: 'delete',
           businessId: config.scope?.getBusinessId?.(),
-          branchId: config.scope?.getBranchId?.(),
-          entityLabel: options?.entityLabel || id,
+          branchId,
+          entityLabel: label,
           summary: pickLocalizedText(
             lang,
             options?.summary
@@ -331,11 +619,22 @@ export function createCollectionContract<T extends { id: string }>(
           redo: () => {
             config.setItems((prev) => prev.filter((item) => item.id !== beforeSnapshot.id));
             notifyListeners();
-            void pushRemoteSoftDelete(beforeSnapshot.id, actorStaffId);
+            const redoOpId = generateIdempotencyKey('redel');
+            beginSyncOperation({
+              opId: redoOpId,
+              branchId,
+              category: resolveCategory(),
+              table: config.table,
+              recordId: beforeSnapshot.id,
+              entityLabel: label,
+            });
+            void pushRemoteSoftDelete(beforeSnapshot.id, redoOpId, actorStaffId, label);
           },
         });
+        undoEntryId = undoEntry?.id;
       }
 
+      await pushRemoteSoftDelete(id, opId, actorStaffId, label, undoEntryId);
       return true;
     },
 
@@ -357,3 +656,159 @@ export function createCollectionContract<T extends { id: string }>(
     },
   };
 }
+
+export interface RunTrackedSyncWriteOptions<TResult = unknown> {
+  branchId?: string;
+  category?: BusinessCategory;
+  vertical?: UndoVerticalKey;
+  table: string;
+  recordId: string;
+  entityLabel?: string;
+  opId?: string;
+  idempotencyKey?: string;
+  undoEntryId?: string;
+  /** Set true for non-undo mutations that still need a live Saving -> Synced/Queued/Error pill */
+  emitPillToast?: boolean;
+  pillTitle?: string;
+  pillMessage?: string;
+  write: () => Promise<TResult>;
+  onSynced?: (result: MutateResult, raw: TResult) => void;
+  onError?: (err: unknown) => void;
+}
+
+/**
+ * Shared tracked remote write wrapper for both Group A & Group B direct mutations.
+ * Eliminates silent `.catch(() => {})` calls while keeping local UI instant.
+ */
+export async function runTrackedSyncWrite<TResult = unknown>(
+  opts: RunTrackedSyncWriteOptions<TResult>
+): Promise<MutateResult> {
+  const opId = opts.opId || generateIdempotencyKey('sync');
+  const idempotencyKey = opts.idempotencyKey || opId;
+  const branchId = opts.branchId || 'global';
+  const label = opts.entityLabel || opts.recordId;
+  const startedAt = Date.now();
+
+  if (isPhase2_5TableQuarantined(opts.table)) {
+    const quarantinedRes: MutateResult = {
+      success: false,
+      queued: false,
+      permanentError: true,
+      error: 'Feature table quarantined',
+    };
+    if (opts.undoEntryId) invalidateUndoEntry(opts.undoEntryId, quarantinedRes.error);
+    return quarantinedRes;
+  }
+
+  beginSyncOperation({
+    opId,
+    branchId,
+    category: opts.category,
+    table: opts.table,
+    recordId: opts.recordId,
+    entityLabel: label,
+    idempotencyKey,
+  });
+
+  if (opts.emitPillToast) {
+    emitLiveSyncPillToast({
+      opId,
+      title: opts.pillTitle,
+      message: opts.pillMessage || label,
+      category: opts.category,
+      vertical: opts.vertical,
+    });
+  }
+
+  try {
+    const raw = await opts.write();
+    const recordedOutcome = consumeLastSyncOutcome(opts.table, opts.recordId, startedAt);
+    let result: MutateResult;
+
+    if (
+      raw &&
+      typeof raw === 'object' &&
+      ('queued' in raw || 'success' in raw || 'conflict' in raw || 'permanentError' in raw)
+    ) {
+      result = normalizeRemoteResult(raw);
+    } else if (recordedOutcome) {
+      result = recordedOutcome;
+    } else if (raw === false) {
+      result = !isSupabaseConfigured() || !isEffectiveOnline()
+        ? { success: false, queued: true }
+        : { success: false, queued: false, error: 'Could not save to cloud' };
+    } else {
+      result = { success: true, queued: false };
+    }
+
+    if (result.conflict) {
+      settleSyncOperation(opId, 'conflict', {
+        errorMessage: result.error,
+        category: opts.category,
+        table: opts.table,
+        entityLabel: label,
+      });
+    } else if (result.permanentError) {
+      if (opts.undoEntryId) invalidateUndoEntry(opts.undoEntryId, result.error);
+      settleSyncOperation(opId, 'error', {
+        errorMessage: result.error || 'Rejected by database rules',
+        category: opts.category,
+        table: opts.table,
+        entityLabel: label,
+      });
+    } else if (result.queued) {
+      settleSyncOperation(opId, 'queued_offline', {
+        category: opts.category,
+        table: opts.table,
+        entityLabel: label,
+        retryAction: () => {
+          void flushOfflineQueue({ ignoreBackoff: true });
+        },
+      });
+    } else if (!result.success) {
+      if (opts.undoEntryId) invalidateUndoEntry(opts.undoEntryId, result.error);
+      settleSyncOperation(opId, 'error', {
+        errorMessage: result.error || 'Cloud save failed',
+        category: opts.category,
+        table: opts.table,
+        entityLabel: label,
+        retryAction: () => {
+          void runTrackedSyncWrite({
+            ...opts,
+            opId: generateIdempotencyKey('retry'),
+          });
+        },
+      });
+    } else {
+      settleSyncOperation(opId, 'synced', {
+        category: opts.category,
+        table: opts.table,
+        entityLabel: label,
+      });
+      opts.onSynced?.(result, raw);
+    }
+
+    return result;
+  } catch (err: any) {
+    if (opts.undoEntryId) invalidateUndoEntry(opts.undoEntryId, err?.message);
+    settleSyncOperation(opId, 'error', {
+      errorMessage: err?.message || 'Unexpected cloud sync error',
+      category: opts.category,
+      table: opts.table,
+      entityLabel: label,
+      retryAction: () => {
+        void runTrackedSyncWrite({
+          ...opts,
+          opId: generateIdempotencyKey('retry'),
+        });
+      },
+    });
+    opts.onError?.(err);
+    return {
+      success: false,
+      queued: false,
+      error: err?.message || 'Unexpected cloud sync error',
+    };
+  }
+}
+

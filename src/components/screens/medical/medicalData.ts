@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   MedicalPatient,
   MedicalConsultation,
@@ -21,7 +21,6 @@ import {
 } from '../../../services/store';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
-import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import {
   cloneSnapshot,
   pickLocalizedText,
@@ -35,10 +34,17 @@ import {
   subscribeConcurrencyResolutions,
   runWithConcurrency,
 } from '../../../lib/supabase/index';
-import { isDemoModeEnabled, requireTenantAccountId } from '../../../lib/supabase/tenantContext';
-import { DEMO_SEED_ACCOUNT_ID } from '../../../services/seedData';
-import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { requireTenantAccountId } from '../../../lib/supabase/tenantContext';
+import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
+import { generateIdempotencyKey } from '../../../lib/supabase/syncStatusStore';
+import {
+  hydrateUnifiedSliceFromRemote,
+  pruneUnifiedBranchSlice,
+  registerUnifiedCategoryHydrator,
+  setUnifiedSliceValue,
+  useUnifiedBranchSlice,
+} from '../../../lib/unifiedCategoryStore';
 import {
   NgapActDefinition,
   NGAP_ACT_DEFINITIONS,
@@ -51,14 +57,6 @@ import {
   getNgapActDefinition,
   restockConsumableLot,
 } from '../../../utils/medicalDepth';
-
-function mergeMedicalById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
-  if (!remoteItems || remoteItems.length === 0) return localItems;
-  const map = new Map<string, T>();
-  localItems.forEach((item) => map.set(item.id, item));
-  remoteItems.forEach((item) => map.set(item.id, item));
-  return Array.from(map.values());
-}
 
 export const INITIAL_PRACTITIONERS: MedicalPractitioner[] = [
   {
@@ -914,6 +912,180 @@ export const INITIAL_CASH_CLOSURES: DailyCashClosure[] = [
   },
 ];
 
+registerUnifiedCategoryHydrator('medical_clinic', ({ branchId, updatedAfter, onlyTables }) => {
+  const should = (tbl: string) => !onlyTables || onlyTables.has(tbl);
+  const tier1Tasks: Array<() => Promise<void>> = [];
+  const tier2Tasks: Array<() => Promise<void>> = [];
+
+  if (should('medical_staff')) {
+    tier1Tasks.push(async () => {
+      const rows = await medicalService.fetchPractitioners(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'medical_practitioners', rows as MedicalPractitioner[], {
+          defaultValue: INITIAL_PRACTITIONERS,
+          legacyLocalStorageKey: 'atrium_medical_practitioners_v2',
+        });
+      }
+    });
+  }
+  if (should('medical_patients')) {
+    tier1Tasks.push(async () => {
+      const rows = await medicalService.fetchPatients(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'patients', rows as MedicalPatient[], {
+          legacyLocalStorageKey: 'atrium_medical_patients_v2',
+        });
+      }
+    });
+  }
+  if (should('medical_appointments')) {
+    tier1Tasks.push(async () => {
+      const rows = await medicalService.fetchAppointments(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'medical_appointments', rows as MedicalAppointmentSlot[], {
+          legacyLocalStorageKey: 'atrium_medical_appointments_v2',
+        });
+      }
+    });
+  }
+  if (should('medical_consultations')) {
+    tier1Tasks.push(
+      async () => {
+        const rows = await medicalService.fetchConsultations(branchId, updatedAfter);
+        if (Array.isArray(rows) && rows.length > 0) {
+          hydrateUnifiedSliceFromRemote(branchId, 'consultations', rows as MedicalConsultation[], {
+            legacyLocalStorageKey: 'atrium_medical_consultations_v2',
+          });
+        }
+      },
+      async () => {
+        const rows = await medicalService.fetchPrescriptions(branchId, updatedAfter);
+        if (Array.isArray(rows) && rows.length > 0) {
+          const next = hydrateUnifiedSliceFromRemote(
+            branchId,
+            'medical_prescriptions',
+            rows as MedicalPrescription[],
+            { legacyLocalStorageKey: 'atrium_medical_prescriptions_v2' }
+          );
+          atriumActions.syncGroupBEntities({ medicalPrescriptions: next }, branchId);
+        }
+      }
+    );
+    tier2Tasks.push(
+      async () => {
+        const rows = await medicalService.fetchLabRecords(branchId, updatedAfter);
+        if (Array.isArray(rows) && rows.length > 0) {
+          hydrateUnifiedSliceFromRemote(branchId, 'medical_labs', rows as MedicalLabRecord[], {
+            legacyLocalStorageKey: 'atrium_medical_labs_v2',
+          });
+        }
+      },
+      async () => {
+        const rows = await medicalService.fetchCertificates(branchId, updatedAfter);
+        if (Array.isArray(rows) && rows.length > 0) {
+          hydrateUnifiedSliceFromRemote(branchId, 'medical_certificates', rows as MedicalCertificateRecord[], {
+            legacyLocalStorageKey: 'atrium_medical_certificates_v2',
+          });
+        }
+      }
+    );
+  }
+  if (should('medical_departments')) {
+    tier2Tasks.push(async () => {
+      const configs = await medicalService.fetchOrdonnanceConfigs(branchId);
+      if (configs && typeof configs === 'object' && Object.keys(configs).length > 0) {
+        setUnifiedSliceValue<Record<string, DoctorOrdonnanceConfig>>(
+          branchId,
+          'medical_doctor_configs',
+          (prev) => ({ ...prev, ...(configs as Record<string, DoctorOrdonnanceConfig>) }),
+          DEFAULT_ORDONNANCE_CONFIGS,
+          'atrium_medical_doctor_configs_v2'
+        );
+      }
+    });
+  }
+  if (should('medical_consumables')) {
+    tier2Tasks.push(async () => {
+      const rows = await medicalService.fetchConsumables(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'medical_consumables', rows as ClinicConsumableItem[], {
+          legacyLocalStorageKey: 'atrium_medical_consumables_v2',
+        });
+      }
+    });
+  }
+  if (should('medical_invoices')) {
+    tier2Tasks.push(
+      async () => {
+        const rows = await medicalService.fetchChifaClaims(branchId, updatedAfter);
+        if (Array.isArray(rows) && rows.length > 0) {
+          const next = hydrateUnifiedSliceFromRemote(branchId, 'medical_chifa', rows as ChifaClaimRecord[], {
+            legacyLocalStorageKey: 'atrium_medical_chifa_v2',
+          });
+          atriumActions.syncGroupBEntities({ chifaClaims: next }, branchId);
+        }
+      },
+      async () => {
+        const rows = await medicalService.fetchCashClosures(branchId, updatedAfter);
+        if (Array.isArray(rows) && rows.length > 0) {
+          hydrateUnifiedSliceFromRemote(branchId, 'medical_cash_closures', rows as DailyCashClosure[], {
+            legacyLocalStorageKey: 'atrium_medical_cash_closures_v2',
+          });
+        }
+      }
+    );
+  }
+  if (should('medical_cash_closures') && !isPhase2_5TableQuarantined('medical_cash_closures')) {
+    tier2Tasks.push(async () => {
+      const rows = await medicalService.fetchCashClosures(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'medical_cash_closures', rows as DailyCashClosure[], {
+          legacyLocalStorageKey: 'atrium_medical_cash_closures_v2',
+        });
+      }
+    });
+  }
+  if (should('medical_chifa_bordereaux') && !isPhase2_5TableQuarantined('medical_chifa_bordereaux')) {
+    tier2Tasks.push(async () => {
+      const rows = await medicalService.fetchChifaBordereaux(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(
+          branchId,
+          'medical_chifa_bordereaux',
+          rows as MedicalChifaBordereau[],
+          { legacyLocalStorageKey: 'atrium_medical_bordereaux_v2' }
+        );
+      }
+    });
+  }
+  if (should('medical_doctor_payouts') && !isPhase2_5TableQuarantined('medical_doctor_payouts')) {
+    tier2Tasks.push(async () => {
+      const rows = await medicalService.fetchDoctorPayouts(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'medical_doctor_payouts', rows as MedicalDoctorPayout[], {
+          legacyLocalStorageKey: 'atrium_medical_doctor_payouts_v2',
+        });
+      }
+    });
+  }
+  if (should('medical_ngap_acts') && !isPhase2_5TableQuarantined('medical_ngap_acts')) {
+    tier2Tasks.push(async () => {
+      const rows = await medicalService.fetchNgapActs(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        setUnifiedSliceValue<NgapActDefinition[]>(
+          branchId,
+          'medical_ngap_acts',
+          rows as NgapActDefinition[],
+          () => [...NGAP_ACT_DEFINITIONS],
+          'atrium_medical_ngap_acts_v2'
+        );
+      }
+    });
+  }
+
+  return { tier1Tasks, tier2Tasks };
+});
+
 export const useMedicalData = () => {
   const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
   const currentBusinessId = useAtriumSelector((s) => s.currentBusinessId);
@@ -946,150 +1118,116 @@ export const useMedicalData = () => {
       accountId: (item as { accountId?: string }).accountId || medCtx.accountId,
     }) as T;
 
-  const [practitioners, setPractitioners] = useState<MedicalPractitioner[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_practitioners_v2');
-      return saved ? JSON.parse(saved) : INITIAL_PRACTITIONERS;
-    } catch {
-      return INITIAL_PRACTITIONERS;
-    }
-  });
+  const [practitioners, setPractitioners] = useUnifiedBranchSlice<MedicalPractitioner[]>(
+    'medical_practitioners',
+    activeBranchId,
+    INITIAL_PRACTITIONERS,
+    'atrium_medical_practitioners_v2'
+  );
 
-  const [selectedDoctorId, setSelectedDoctorId] = useState<string>('all');
+  const [selectedDoctorId, setSelectedDoctorId] = useUnifiedBranchSlice<string>(
+    'medical_selected_doctor',
+    activeBranchId,
+    'all'
+  );
 
-  const [doctorConfigs, setDoctorConfigs] = useState<Record<string, DoctorOrdonnanceConfig>>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_doctor_configs_v2');
-      return saved ? JSON.parse(saved) : DEFAULT_ORDONNANCE_CONFIGS;
-    } catch {
-      return DEFAULT_ORDONNANCE_CONFIGS;
-    }
-  });
+  const [doctorConfigs, setDoctorConfigs] = useUnifiedBranchSlice<Record<string, DoctorOrdonnanceConfig>>(
+    'medical_doctor_configs',
+    activeBranchId,
+    DEFAULT_ORDONNANCE_CONFIGS,
+    'atrium_medical_doctor_configs_v2'
+  );
 
-  const [patients, setPatients] = useState<MedicalPatient[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_patients_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [patients, setPatients] = useUnifiedBranchSlice<MedicalPatient[]>(
+    'patients',
+    activeBranchId,
+    [],
+    'atrium_medical_patients_v2'
+  );
 
-  const [consultations, setConsultations] = useState<MedicalConsultation[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_consultations_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [consultations, setConsultations] = useUnifiedBranchSlice<MedicalConsultation[]>(
+    'consultations',
+    activeBranchId,
+    [],
+    'atrium_medical_consultations_v2'
+  );
 
-  const [appointments, setAppointments] = useState<MedicalAppointmentSlot[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_appointments_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [appointments, setAppointments] = useUnifiedBranchSlice<MedicalAppointmentSlot[]>(
+    'medical_appointments',
+    activeBranchId,
+    [],
+    'atrium_medical_appointments_v2'
+  );
 
-  const [prescriptions, setPrescriptions] = useState<MedicalPrescription[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_prescriptions_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [prescriptions, setPrescriptions] = useUnifiedBranchSlice<MedicalPrescription[]>(
+    'medical_prescriptions',
+    activeBranchId,
+    [],
+    'atrium_medical_prescriptions_v2'
+  );
 
-  const [labRecords, setLabRecords] = useState<MedicalLabRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_labs_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [labRecords, setLabRecords] = useUnifiedBranchSlice<MedicalLabRecord[]>(
+    'medical_labs',
+    activeBranchId,
+    [],
+    'atrium_medical_labs_v2'
+  );
 
-  const [certificates, setCertificates] = useState<MedicalCertificateRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_certificates_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [certificates, setCertificates] = useUnifiedBranchSlice<MedicalCertificateRecord[]>(
+    'medical_certificates',
+    activeBranchId,
+    [],
+    'atrium_medical_certificates_v2'
+  );
 
-  const [chifaClaims, setChifaClaims] = useState<ChifaClaimRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_chifa_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [chifaClaims, setChifaClaims] = useUnifiedBranchSlice<ChifaClaimRecord[]>(
+    'medical_chifa',
+    activeBranchId,
+    [],
+    'atrium_medical_chifa_v2'
+  );
 
-  const [consumables, setConsumables] = useState<ClinicConsumableItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_consumables_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [consumables, setConsumables] = useUnifiedBranchSlice<ClinicConsumableItem[]>(
+    'medical_consumables',
+    activeBranchId,
+    [],
+    'atrium_medical_consumables_v2'
+  );
 
-  const [cashClosures, setCashClosures] = useState<DailyCashClosure[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_cash_closures_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [cashClosures, setCashClosures] = useUnifiedBranchSlice<DailyCashClosure[]>(
+    'medical_cash_closures',
+    activeBranchId,
+    [],
+    'atrium_medical_cash_closures_v2'
+  );
 
-  const [chifaBordereaux, setChifaBordereaux] = useState<MedicalChifaBordereau[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_bordereaux_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [chifaBordereaux, setChifaBordereaux] = useUnifiedBranchSlice<MedicalChifaBordereau[]>(
+    'medical_chifa_bordereaux',
+    activeBranchId,
+    [],
+    'atrium_medical_bordereaux_v2'
+  );
 
-  const [doctorPayouts, setDoctorPayouts] = useState<MedicalDoctorPayout[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_doctor_payouts_v2');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [doctorPayouts, setDoctorPayouts] = useUnifiedBranchSlice<MedicalDoctorPayout[]>(
+    'medical_doctor_payouts',
+    activeBranchId,
+    [],
+    'atrium_medical_doctor_payouts_v2'
+  );
 
-  const [ngapActs, setNgapActs] = useState<NgapActDefinition[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_medical_ngap_acts_v2');
-      const parsed = saved ? JSON.parse(saved) : null;
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : [...NGAP_ACT_DEFINITIONS];
-    } catch {
-      return [...NGAP_ACT_DEFINITIONS];
-    }
-  });
+  const [ngapActs, setNgapActs] = useUnifiedBranchSlice<NgapActDefinition[]>(
+    'medical_ngap_acts',
+    activeBranchId,
+    () => [...NGAP_ACT_DEFINITIONS],
+    'atrium_medical_ngap_acts_v2'
+  );
 
-  // Persistent storage effects (idle-deferred, skip initial mount)
-  useIdlePersist('atrium_medical_practitioners_v2', practitioners);
-  useIdlePersist('atrium_medical_doctor_configs_v2', doctorConfigs);
-  useIdlePersist('atrium_medical_patients_v2', patients);
-  useIdlePersist('atrium_medical_consultations_v2', consultations);
-  useIdlePersist('atrium_medical_appointments_v2', appointments);
-  useIdlePersist('atrium_medical_prescriptions_v2', prescriptions);
-  useIdlePersist('atrium_medical_labs_v2', labRecords);
-  useIdlePersist('atrium_medical_certificates_v2', certificates);
-  useIdlePersist('atrium_medical_chifa_v2', chifaClaims);
-  useIdlePersist('atrium_medical_consumables_v2', consumables);
-  useIdlePersist('atrium_medical_cash_closures_v2', cashClosures);
-  useIdlePersist('atrium_medical_bordereaux_v2', chifaBordereaux);
-  useIdlePersist('atrium_medical_doctor_payouts_v2', doctorPayouts);
-  useIdlePersist('atrium_medical_ngap_acts_v2', ngapActs);
+  const [isEmergencyAlarmActive, setIsEmergencyAlarmActive] = useUnifiedBranchSlice<boolean>(
+    'medical_emergency',
+    activeBranchId,
+    false,
+    'atrium_medical_emergency_v2'
+  );
 
   useEffect(() => {
     atriumActions.syncGroupBEntities(
@@ -1098,96 +1236,10 @@ export const useMedicalData = () => {
     );
   }, [prescriptions, chifaClaims, activeBranchId]);
 
-  // Hydrate medical vertical state from Supabase when configured
+  // Unified category hydration fallback (zero duplicate fetch when switchFacility already synced)
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    let cancelled = false;
-
-    void syncCoordinator.runSingleFlight(`medical:${activeBranchId}`, async () => {
-      await syncCoordinator.flushQueue().catch(() => {});
-      const [
-        remotePractitioners,
-        remoteConfigs,
-        remotePatients,
-        remoteConsultations,
-        remoteAppointments,
-        remotePrescriptions,
-        remoteLabs,
-        remoteCerts,
-        remoteChifa,
-        remoteConsumables,
-        remoteClosures,
-        remoteBordereaux,
-        remoteDoctorPayouts,
-        remoteNgapActs,
-      ] = await runWithConcurrency(
-        [
-          () => medicalService.fetchPractitioners(activeBranchId),
-          () => medicalService.fetchOrdonnanceConfigs(activeBranchId),
-          () => medicalService.fetchPatients(activeBranchId),
-          () => medicalService.fetchConsultations(activeBranchId),
-          () => medicalService.fetchAppointments(activeBranchId),
-          () => medicalService.fetchPrescriptions(activeBranchId),
-          () => medicalService.fetchLabRecords(activeBranchId),
-          () => medicalService.fetchCertificates(activeBranchId),
-          () => medicalService.fetchChifaClaims(activeBranchId),
-          () => medicalService.fetchConsumables(activeBranchId),
-          () => isPhase2_5TableQuarantined('medical_cash_closures') ? Promise.resolve([]) : medicalService.fetchCashClosures(activeBranchId),
-          () => isPhase2_5TableQuarantined('medical_chifa_bordereaux') ? Promise.resolve([]) : medicalService.fetchChifaBordereaux(activeBranchId),
-          () => isPhase2_5TableQuarantined('medical_doctor_payouts') ? Promise.resolve([]) : medicalService.fetchDoctorPayouts(activeBranchId),
-          () => isPhase2_5TableQuarantined('medical_ngap_acts') ? Promise.resolve([]) : medicalService.fetchNgapActs(activeBranchId),
-        ],
-        4
-      );
-
-      if (cancelled) return;
-      if (Array.isArray(remotePractitioners) && remotePractitioners.length > 0) {
-        setPractitioners((prev) => mergeMedicalById(prev, remotePractitioners as MedicalPractitioner[]));
-      }
-      if (remoteConfigs && typeof remoteConfigs === 'object' && Object.keys(remoteConfigs).length > 0) {
-        setDoctorConfigs((prev) => ({ ...prev, ...(remoteConfigs as Record<string, DoctorOrdonnanceConfig>) }));
-      }
-      if (Array.isArray(remotePatients) && remotePatients.length > 0) {
-        setPatients((prev) => mergeMedicalById(prev, remotePatients as MedicalPatient[]));
-      }
-      if (Array.isArray(remoteConsultations) && remoteConsultations.length > 0) {
-        setConsultations((prev) => mergeMedicalById(prev, remoteConsultations as MedicalConsultation[]));
-      }
-      if (Array.isArray(remoteAppointments) && remoteAppointments.length > 0) {
-        setAppointments((prev) => mergeMedicalById(prev, remoteAppointments as MedicalAppointmentSlot[]));
-      }
-      if (Array.isArray(remotePrescriptions) && remotePrescriptions.length > 0) {
-        setPrescriptions((prev) => mergeMedicalById(prev, remotePrescriptions as MedicalPrescription[]));
-      }
-      if (Array.isArray(remoteLabs) && remoteLabs.length > 0) {
-        setLabRecords((prev) => mergeMedicalById(prev, remoteLabs as MedicalLabRecord[]));
-      }
-      if (Array.isArray(remoteCerts) && remoteCerts.length > 0) {
-        setCertificates((prev) => mergeMedicalById(prev, remoteCerts as MedicalCertificateRecord[]));
-      }
-      if (Array.isArray(remoteChifa) && remoteChifa.length > 0) {
-        setChifaClaims((prev) => mergeMedicalById(prev, remoteChifa as ChifaClaimRecord[]));
-      }
-      if (Array.isArray(remoteConsumables) && remoteConsumables.length > 0) {
-        setConsumables((prev) => mergeMedicalById(prev, remoteConsumables as ClinicConsumableItem[]));
-      }
-      if (Array.isArray(remoteClosures) && remoteClosures.length > 0) {
-        setCashClosures((prev) => mergeMedicalById(prev, remoteClosures as DailyCashClosure[]));
-      }
-      if (Array.isArray(remoteBordereaux) && remoteBordereaux.length > 0) {
-        setChifaBordereaux((prev) => mergeMedicalById(prev, remoteBordereaux as MedicalChifaBordereau[]));
-      }
-      if (Array.isArray(remoteDoctorPayouts) && remoteDoctorPayouts.length > 0) {
-        setDoctorPayouts((prev) => mergeMedicalById(prev, remoteDoctorPayouts as MedicalDoctorPayout[]));
-      }
-      if (Array.isArray(remoteNgapActs) && remoteNgapActs.length > 0) {
-        setNgapActs(remoteNgapActs as NgapActDefinition[]);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    void atriumActions.ensureCategoryHydrated(activeBranchId, 'medical_clinic');
   }, [activeBranchId]);
 
   // Live Realtime updates for medical_* tables without full-branch polling
@@ -1209,26 +1261,25 @@ export const useMedicalData = () => {
     ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
-      const prune = <T extends { id: string }>(table: string, setter: React.Dispatch<React.SetStateAction<T[]>>) => {
+      const prune = (table: string, sliceKey: string) => {
         const ids = deletedIdsByTable[table];
         if (!ids || ids.length === 0) return;
-        const idSet = new Set(ids);
-        setter((prev) => prev.filter((item) => !idSet.has(item.id)));
+        pruneUnifiedBranchSlice(activeBranchId, sliceKey, ids);
       };
 
-      prune('medical_staff', setPractitioners);
-      prune('medical_patients', setPatients);
-      prune('medical_appointments', setAppointments);
-      prune('medical_consultations', setConsultations);
-      prune('medical_consultations', setPrescriptions);
-      prune('medical_consultations', setLabRecords);
-      prune('medical_consultations', setCertificates);
-      prune('medical_consumables', setConsumables);
-      prune('medical_invoices', setChifaClaims);
-      prune('medical_invoices', setCashClosures);
-      prune('medical_cash_closures', setCashClosures);
-      prune('medical_chifa_bordereaux', setChifaBordereaux);
-      prune('medical_doctor_payouts', setDoctorPayouts);
+      prune('medical_staff', 'medical_practitioners');
+      prune('medical_patients', 'patients');
+      prune('medical_appointments', 'medical_appointments');
+      prune('medical_consultations', 'consultations');
+      prune('medical_consultations', 'medical_prescriptions');
+      prune('medical_consultations', 'medical_labs');
+      prune('medical_consultations', 'medical_certificates');
+      prune('medical_consumables', 'medical_consumables');
+      prune('medical_invoices', 'medical_chifa');
+      prune('medical_invoices', 'medical_cash_closures');
+      prune('medical_cash_closures', 'medical_cash_closures');
+      prune('medical_chifa_bordereaux', 'medical_chifa_bordereaux');
+      prune('medical_doctor_payouts', 'medical_doctor_payouts');
 
       const changedSet = new Set(changedTables);
       const tasks: Array<() => Promise<void>> = [];
@@ -1237,7 +1288,7 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchPractitioners(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setPractitioners((prev) => mergeMedicalById(prev, rows as MedicalPractitioner[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_practitioners', rows as MedicalPractitioner[]);
           }
         });
       }
@@ -1253,7 +1304,7 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchPatients(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setPatients((prev) => mergeMedicalById(prev, rows as MedicalPatient[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'patients', rows as MedicalPatient[]);
           }
         });
       }
@@ -1261,7 +1312,7 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchAppointments(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setAppointments((prev) => mergeMedicalById(prev, rows as MedicalAppointmentSlot[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_appointments', rows as MedicalAppointmentSlot[]);
           }
         });
       }
@@ -1270,25 +1321,25 @@ export const useMedicalData = () => {
           async () => {
             const rows = await medicalService.fetchConsultations(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setConsultations((prev) => mergeMedicalById(prev, rows as MedicalConsultation[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'consultations', rows as MedicalConsultation[]);
             }
           },
           async () => {
             const rows = await medicalService.fetchPrescriptions(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setPrescriptions((prev) => mergeMedicalById(prev, rows as MedicalPrescription[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_prescriptions', rows as MedicalPrescription[]);
             }
           },
           async () => {
             const rows = await medicalService.fetchLabRecords(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setLabRecords((prev) => mergeMedicalById(prev, rows as MedicalLabRecord[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_labs', rows as MedicalLabRecord[]);
             }
           },
           async () => {
             const rows = await medicalService.fetchCertificates(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setCertificates((prev) => mergeMedicalById(prev, rows as MedicalCertificateRecord[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_certificates', rows as MedicalCertificateRecord[]);
             }
           }
         );
@@ -1297,7 +1348,7 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchConsumables(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setConsumables((prev) => mergeMedicalById(prev, rows as ClinicConsumableItem[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_consumables', rows as ClinicConsumableItem[]);
           }
         });
       }
@@ -1306,13 +1357,13 @@ export const useMedicalData = () => {
           async () => {
             const rows = await medicalService.fetchChifaClaims(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setChifaClaims((prev) => mergeMedicalById(prev, rows as ChifaClaimRecord[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_chifa', rows as ChifaClaimRecord[]);
             }
           },
           async () => {
             const rows = await medicalService.fetchCashClosures(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setCashClosures((prev) => mergeMedicalById(prev, rows as DailyCashClosure[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_cash_closures', rows as DailyCashClosure[]);
             }
           }
         );
@@ -1321,7 +1372,7 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchChifaBordereaux(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setChifaBordereaux((prev) => mergeMedicalById(prev, rows as MedicalChifaBordereau[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_chifa_bordereaux', rows as MedicalChifaBordereau[]);
           }
         });
       }
@@ -1329,7 +1380,7 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchDoctorPayouts(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setDoctorPayouts((prev) => mergeMedicalById(prev, rows as MedicalDoctorPayout[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_doctor_payouts', rows as MedicalDoctorPayout[]);
           }
         });
       }
@@ -1337,7 +1388,7 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchCashClosures(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setCashClosures((prev) => mergeMedicalById(prev, rows as DailyCashClosure[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_cash_closures', rows as DailyCashClosure[]);
           }
         });
       }
@@ -1357,7 +1408,7 @@ export const useMedicalData = () => {
         );
       }
     });
-  }, [activeBranchId]);
+  }, [activeBranchId, setDoctorConfigs, setNgapActs]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -1369,7 +1420,7 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchPractitioners(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setPractitioners((prev) => mergeMedicalById(prev, rows as MedicalPractitioner[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_practitioners', rows as MedicalPractitioner[]);
           }
         });
       } else if (evt.table === 'medical_departments') {
@@ -1383,14 +1434,14 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchPatients(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setPatients((prev) => mergeMedicalById(prev, rows as MedicalPatient[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'patients', rows as MedicalPatient[]);
           }
         });
       } else if (evt.table === 'medical_appointments') {
         tasks.push(async () => {
           const rows = await medicalService.fetchAppointments(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setAppointments((prev) => mergeMedicalById(prev, rows as MedicalAppointmentSlot[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_appointments', rows as MedicalAppointmentSlot[]);
           }
         });
       } else if (evt.table === 'medical_consultations') {
@@ -1398,25 +1449,25 @@ export const useMedicalData = () => {
           async () => {
             const rows = await medicalService.fetchConsultations(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setConsultations((prev) => mergeMedicalById(prev, rows as MedicalConsultation[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'consultations', rows as MedicalConsultation[]);
             }
           },
           async () => {
             const rows = await medicalService.fetchPrescriptions(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setPrescriptions((prev) => mergeMedicalById(prev, rows as MedicalPrescription[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_prescriptions', rows as MedicalPrescription[]);
             }
           },
           async () => {
             const rows = await medicalService.fetchLabRecords(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setLabRecords((prev) => mergeMedicalById(prev, rows as MedicalLabRecord[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_labs', rows as MedicalLabRecord[]);
             }
           },
           async () => {
             const rows = await medicalService.fetchCertificates(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setCertificates((prev) => mergeMedicalById(prev, rows as MedicalCertificateRecord[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_certificates', rows as MedicalCertificateRecord[]);
             }
           }
         );
@@ -1424,7 +1475,7 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchConsumables(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setConsumables((prev) => mergeMedicalById(prev, rows as ClinicConsumableItem[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_consumables', rows as ClinicConsumableItem[]);
           }
         });
       } else if (evt.table === 'medical_invoices') {
@@ -1432,13 +1483,13 @@ export const useMedicalData = () => {
           async () => {
             const rows = await medicalService.fetchChifaClaims(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setChifaClaims((prev) => mergeMedicalById(prev, rows as ChifaClaimRecord[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_chifa', rows as ChifaClaimRecord[]);
             }
           },
           async () => {
             const rows = await medicalService.fetchCashClosures(activeBranchId);
             if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-              setCashClosures((prev) => mergeMedicalById(prev, rows as DailyCashClosure[]));
+              hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_cash_closures', rows as DailyCashClosure[]);
             }
           }
         );
@@ -1446,21 +1497,21 @@ export const useMedicalData = () => {
         tasks.push(async () => {
           const rows = await medicalService.fetchChifaBordereaux(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setChifaBordereaux((prev) => mergeMedicalById(prev, rows as MedicalChifaBordereau[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_chifa_bordereaux', rows as MedicalChifaBordereau[]);
           }
         });
       } else if (evt.table === 'medical_doctor_payouts') {
         tasks.push(async () => {
           const rows = await medicalService.fetchDoctorPayouts(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setDoctorPayouts((prev) => mergeMedicalById(prev, rows as MedicalDoctorPayout[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_doctor_payouts', rows as MedicalDoctorPayout[]);
           }
         });
       } else if (evt.table === 'medical_cash_closures') {
         tasks.push(async () => {
           const rows = await medicalService.fetchCashClosures(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
-            setCashClosures((prev) => mergeMedicalById(prev, rows as DailyCashClosure[]));
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'medical_cash_closures', rows as DailyCashClosure[]);
           }
         });
       } else if (evt.table === 'medical_ngap_acts') {
@@ -1483,17 +1534,7 @@ export const useMedicalData = () => {
       cancelled = true;
       unsub();
     };
-  }, [activeBranchId]);
-
-  const [isEmergencyAlarmActive, setIsEmergencyAlarmActive] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('atrium_medical_emergency_v2') === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  useIdlePersist('atrium_medical_emergency_v2', isEmergencyAlarmActive);
+  }, [activeBranchId, setDoctorConfigs, setNgapActs]);
 
   const latestRef = useRef({
     practitioners,
@@ -1605,14 +1646,38 @@ export const useMedicalData = () => {
     });
   };
 
+  const trackMedWrite = (
+    table: string,
+    recordId: string,
+    entityLabel: string,
+    write: () => Promise<unknown>,
+    opts?: { opId?: string; undoEntryId?: string; emitPillToast?: boolean }
+  ) => {
+    void runTrackedSyncWrite({
+      opId: opts?.opId,
+      undoEntryId: opts?.undoEntryId,
+      emitPillToast: opts?.emitPillToast,
+      branchId: activeBranchId,
+      category: 'medical_clinic',
+      vertical: 'medical_clinic',
+      table,
+      recordId,
+      entityLabel,
+      write,
+    });
+  };
+
   const deletePractitioner = (id: string) => {
     const idx = latestRef.current.practitioners.findIndex((p) => p.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.practitioners[idx]) : null;
     setPractitioners((prev) => prev.filter((p) => p.id !== id));
-    void medicalService.deletePractitioner(id, currentStaffId).catch(() => {});
+    const opId = generateIdempotencyKey('med');
+    let undoEntryId: string | undefined;
 
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'medical_clinic',
         operationType: 'delete',
         businessId: medCtx.businessId,
@@ -1625,25 +1690,37 @@ export const useMedicalData = () => {
         }),
         undo: () => {
           restoreAt(setPractitioners, existing, idx);
-          void syncCoordinator
-            .restoreRow('medical_staff', existing.id, currentStaffId)
-            .catch(() => {});
+          trackMedWrite('medical_staff', existing.id, existing.fullName, () =>
+            syncCoordinator.restoreRow('medical_staff', existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setPractitioners((prev) => prev.filter((p) => p.id !== existing.id));
-          void medicalService.deletePractitioner(existing.id, currentStaffId).catch(() => {});
+          trackMedWrite('medical_staff', existing.id, existing.fullName, () =>
+            medicalService.deletePractitioner(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+
+    trackMedWrite('medical_staff', id, existing?.fullName || id, () =>
+      medicalService.deletePractitioner(id, currentStaffId),
+      { opId, undoEntryId, emitPillToast: !existing }
+    );
   };
 
   const addConsultation = (cons: MedicalConsultation) => {
     const scoped = withBranch(cons);
     const snap = cloneSnapshot(scoped);
     setConsultations((prev) => [scoped, ...prev]);
-    void medicalService.upsertConsultation(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'create',
       businessId: medCtx.businessId,
@@ -1656,17 +1733,26 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setConsultations((prev) => prev.filter((c) => c.id !== snap.id));
-        void medicalService.deleteConsultation(snap.id, currentStaffId).catch(() => {});
+        trackMedWrite('medical_consultations', snap.id, snap.patientName, () =>
+          medicalService.deleteConsultation(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setConsultations((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('medical_consultations', re.id, currentStaffId)
-          .then(() => medicalService.upsertConsultation(re))
-          .catch(() => {});
+        trackMedWrite('medical_consultations', re.id, re.patientName, () =>
+          syncCoordinator
+            .restoreRow('medical_consultations', re.id, currentStaffId)
+            .then(() => medicalService.upsertConsultation(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_consultations', scoped.id, scoped.patientName, () =>
+      medicalService.upsertConsultation(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
     emitGuideAction('med_add_queue');
   };
 
@@ -1674,10 +1760,13 @@ export const useMedicalData = () => {
     const idx = latestRef.current.consultations.findIndex((c) => c.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.consultations[idx]) : null;
     setConsultations((prev) => prev.filter((c) => c.id !== id));
-    void medicalService.deleteConsultation(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('med');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'medical_clinic',
         operationType: 'delete',
         businessId: medCtx.businessId,
@@ -1690,17 +1779,27 @@ export const useMedicalData = () => {
         }),
         undo: () => {
           restoreAt(setConsultations, existing, idx);
-          void syncCoordinator
-            .restoreRow('medical_consultations', existing.id, currentStaffId)
-            .then(() => medicalService.upsertConsultation(cloneSnapshot(existing)))
-            .catch(() => {});
+          trackMedWrite('medical_consultations', existing.id, existing.patientName, () =>
+            syncCoordinator
+              .restoreRow('medical_consultations', existing.id, currentStaffId)
+              .then(() => medicalService.upsertConsultation(cloneSnapshot(existing))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setConsultations((prev) => prev.filter((c) => c.id !== existing.id));
-          void medicalService.deleteConsultation(existing.id, currentStaffId).catch(() => {});
+          trackMedWrite('medical_consultations', existing.id, existing.patientName, () =>
+            medicalService.deleteConsultation(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackMedWrite('medical_consultations', id, existing?.patientName || id, () =>
+      medicalService.deleteConsultation(id, currentStaffId),
+      { opId, undoEntryId, emitPillToast: !existing }
+    );
   };
 
   const updateConsultationStatus = (id: string, status: MedicalConsultation['status']) => {
@@ -1710,9 +1809,11 @@ export const useMedicalData = () => {
     const next = withBranch({ ...existing, status });
     const nextSnap = cloneSnapshot(next);
     setConsultations((prev) => prev.map((c) => (c.id === id ? next : c)));
-    void medicalService.upsertConsultation(next).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'status',
       businessId: medCtx.businessId,
@@ -1726,14 +1827,24 @@ export const useMedicalData = () => {
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setConsultations((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
-        void medicalService.upsertConsultation(withBranch(prevCopy)).catch(() => {});
+        trackMedWrite('medical_consultations', prevCopy.id, prevCopy.patientName, () =>
+          medicalService.upsertConsultation(withBranch(prevCopy)),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setConsultations((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
-        void medicalService.upsertConsultation(nextCopy).catch(() => {});
+        trackMedWrite('medical_consultations', nextCopy.id, nextCopy.patientName, () =>
+          medicalService.upsertConsultation(nextCopy),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_consultations', next.id, existing.patientName, () =>
+      medicalService.upsertConsultation(next),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const markConsultationPaid = (id: string, method: 'Cash' | 'BaridiMob' | 'Card' | 'ChifaDirect' = 'Cash') => {
@@ -1743,7 +1854,6 @@ export const useMedicalData = () => {
     const next = withBranch({ ...existing, isPaid: true, paymentMethod: method });
     const nextSnap = cloneSnapshot(next);
     setConsultations((prev) => prev.map((c) => (c.id === id ? next : c)));
-    void medicalService.upsertConsultation(next).catch(() => {});
 
     if (!existing.isPaid) {
       const policy = atriumActions.getRewardsPolicyForContext(medCtx.businessId, activeBranchId);
@@ -1775,7 +1885,10 @@ export const useMedicalData = () => {
       });
     }
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'status',
       businessId: medCtx.businessId,
@@ -1789,7 +1902,10 @@ export const useMedicalData = () => {
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setConsultations((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
-        void medicalService.upsertConsultation(withBranch(prevCopy)).catch(() => {});
+        trackMedWrite('medical_consultations', prevCopy.id, prevCopy.patientName, () =>
+          medicalService.upsertConsultation(withBranch(prevCopy)),
+          { emitPillToast: true }
+        );
         if (!prevCopy.isPaid) {
           atriumActions.reverseRewardEventsForSource(
             'medical_consultation',
@@ -1801,9 +1917,16 @@ export const useMedicalData = () => {
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setConsultations((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
-        void medicalService.upsertConsultation(nextCopy).catch(() => {});
+        trackMedWrite('medical_consultations', nextCopy.id, nextCopy.patientName, () =>
+          medicalService.upsertConsultation(nextCopy),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_consultations', next.id, existing.patientName, () =>
+      medicalService.upsertConsultation(next),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addAppointment = (apt: MedicalAppointmentSlot) => {
@@ -1837,9 +1960,11 @@ export const useMedicalData = () => {
 
     const snap = cloneSnapshot(scoped);
     setAppointments((prev) => [...prev, scoped]);
-    void medicalService.upsertAppointment(scoped, medCtx).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'create',
       businessId: medCtx.businessId,
@@ -1852,17 +1977,26 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setAppointments((prev) => prev.filter((a) => a.id !== snap.id));
-        void medicalService.deleteAppointment(snap.id, currentStaffId).catch(() => {});
+        trackMedWrite('medical_appointments', snap.id, snap.patientName, () =>
+          medicalService.deleteAppointment(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setAppointments((prev) => (prev.some((a) => a.id === re.id) ? prev : [...prev, re]));
-        void syncCoordinator
-          .restoreRow('medical_appointments', re.id, currentStaffId)
-          .then(() => medicalService.upsertAppointment(re, medCtx))
-          .catch(() => {});
+        trackMedWrite('medical_appointments', re.id, re.patientName, () =>
+          syncCoordinator
+            .restoreRow('medical_appointments', re.id, currentStaffId)
+            .then(() => medicalService.upsertAppointment(re, medCtx)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_appointments', scoped.id, scoped.patientName, () =>
+      medicalService.upsertAppointment(scoped, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
 
     emitGuideAction('med_add_appointment');
     return { ok: true as const, slot: scoped };
@@ -1875,9 +2009,11 @@ export const useMedicalData = () => {
     const next = { ...existing, status };
     const nextSnap = cloneSnapshot(next);
     setAppointments((prev) => prev.map((a) => (a.id === id ? next : a)));
-    void medicalService.upsertAppointment(next, medCtx).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'status',
       businessId: medCtx.businessId,
@@ -1891,24 +2027,37 @@ export const useMedicalData = () => {
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setAppointments((prev) => prev.map((a) => (a.id === prevCopy.id ? prevCopy : a)));
-        void medicalService.upsertAppointment(prevCopy, medCtx).catch(() => {});
+        trackMedWrite('medical_appointments', prevCopy.id, prevCopy.patientName, () =>
+          medicalService.upsertAppointment(prevCopy, medCtx),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setAppointments((prev) => prev.map((a) => (a.id === nextCopy.id ? nextCopy : a)));
-        void medicalService.upsertAppointment(nextCopy, medCtx).catch(() => {});
+        trackMedWrite('medical_appointments', nextCopy.id, nextCopy.patientName, () =>
+          medicalService.upsertAppointment(nextCopy, medCtx),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_appointments', next.id, existing.patientName, () =>
+      medicalService.upsertAppointment(next, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const deleteAppointment = (id: string) => {
     const idx = latestRef.current.appointments.findIndex((a) => a.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.appointments[idx]) : null;
     setAppointments((prev) => prev.filter((a) => a.id !== id));
-    void medicalService.deleteAppointment(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('med');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'medical_clinic',
         operationType: 'delete',
         businessId: medCtx.businessId,
@@ -1921,26 +2070,38 @@ export const useMedicalData = () => {
         }),
         undo: () => {
           restoreAt(setAppointments, existing, idx);
-          void syncCoordinator
-            .restoreRow('medical_appointments', existing.id, currentStaffId)
-            .then(() => medicalService.upsertAppointment(cloneSnapshot(existing), medCtx))
-            .catch(() => {});
+          trackMedWrite('medical_appointments', existing.id, existing.patientName, () =>
+            syncCoordinator
+              .restoreRow('medical_appointments', existing.id, currentStaffId)
+              .then(() => medicalService.upsertAppointment(cloneSnapshot(existing), medCtx)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setAppointments((prev) => prev.filter((a) => a.id !== existing.id));
-          void medicalService.deleteAppointment(existing.id, currentStaffId).catch(() => {});
+          trackMedWrite('medical_appointments', existing.id, existing.patientName, () =>
+            medicalService.deleteAppointment(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackMedWrite('medical_appointments', id, existing?.patientName || id, () =>
+      medicalService.deleteAppointment(id, currentStaffId),
+      { opId, undoEntryId, emitPillToast: !existing }
+    );
   };
 
   const addPrescription = (rx: MedicalPrescription) => {
     const scoped = withBranch(rx);
     const snap = cloneSnapshot(scoped);
     setPrescriptions((prev) => [scoped, ...prev]);
-    void medicalService.upsertPrescription(scoped, medCtx).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'create',
       businessId: medCtx.businessId,
@@ -1953,19 +2114,26 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setPrescriptions((prev) => prev.filter((r) => r.id !== snap.id));
-        void syncCoordinator
-          .softDeleteRow('medical_consultations', `rx_${snap.id}`, currentStaffId)
-          .catch(() => {});
+        trackMedWrite('medical_consultations', `rx_${snap.id}`, snap.patientName, () =>
+          syncCoordinator.softDeleteRow('medical_consultations', `rx_${snap.id}`, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setPrescriptions((prev) => (prev.some((r) => r.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('medical_consultations', `rx_${re.id}`, currentStaffId)
-          .then(() => medicalService.upsertPrescription(re, medCtx))
-          .catch(() => {});
+        trackMedWrite('medical_consultations', `rx_${re.id}`, re.patientName, () =>
+          syncCoordinator
+            .restoreRow('medical_consultations', `rx_${re.id}`, currentStaffId)
+            .then(() => medicalService.upsertPrescription(re, medCtx)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_consultations', `rx_${scoped.id}`, scoped.patientName, () =>
+      medicalService.upsertPrescription(scoped, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
     emitGuideAction('med_add_prescription');
   };
 
@@ -1978,9 +2146,11 @@ export const useMedicalData = () => {
       ...prev,
       [doctorId]: config,
     }));
-    void medicalService.upsertOrdonnanceConfig(config, medCtx).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'edit',
       businessId: medCtx.businessId,
@@ -1996,28 +2166,42 @@ export const useMedicalData = () => {
           const copy = { ...prev };
           if (prevCfg) {
             copy[doctorId] = cloneSnapshot(prevCfg);
-            void medicalService.upsertOrdonnanceConfig(cloneSnapshot(prevCfg), medCtx).catch(() => {});
           } else {
             delete copy[doctorId];
           }
           return copy;
         });
+        if (prevCfg) {
+          trackMedWrite('medical_departments', doctorId, config.doctorName, () =>
+            medicalService.upsertOrdonnanceConfig(cloneSnapshot(prevCfg), medCtx),
+            { emitPillToast: true }
+          );
+        }
       },
       redo: () => {
         const re = cloneSnapshot(nextCfg);
         setDoctorConfigs((prev) => ({ ...prev, [doctorId]: re }));
-        void medicalService.upsertOrdonnanceConfig(re, medCtx).catch(() => {});
+        trackMedWrite('medical_departments', doctorId, config.doctorName, () =>
+          medicalService.upsertOrdonnanceConfig(re, medCtx),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_departments', doctorId, config.doctorName, () =>
+      medicalService.upsertOrdonnanceConfig(config, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addCertificate = (cert: MedicalCertificateRecord) => {
     const scoped = withBranch(cert);
     const snap = cloneSnapshot(scoped);
     setCertificates((prev) => [scoped, ...prev]);
-    void medicalService.upsertCertificate(scoped, medCtx).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'create',
       businessId: medCtx.businessId,
@@ -2030,28 +2214,37 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setCertificates((prev) => prev.filter((c) => c.id !== snap.id));
-        void syncCoordinator
-          .softDeleteRow('medical_consultations', `cert_${snap.id}`, currentStaffId)
-          .catch(() => {});
+        trackMedWrite('medical_consultations', `cert_${snap.id}`, snap.patientName, () =>
+          syncCoordinator.softDeleteRow('medical_consultations', `cert_${snap.id}`, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setCertificates((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('medical_consultations', `cert_${re.id}`, currentStaffId)
-          .then(() => medicalService.upsertCertificate(re, medCtx))
-          .catch(() => {});
+        trackMedWrite('medical_consultations', `cert_${re.id}`, re.patientName, () =>
+          syncCoordinator
+            .restoreRow('medical_consultations', `cert_${re.id}`, currentStaffId)
+            .then(() => medicalService.upsertCertificate(re, medCtx)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_consultations', `cert_${scoped.id}`, scoped.patientName, () =>
+      medicalService.upsertCertificate(scoped, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addLabRecord = (lab: MedicalLabRecord) => {
     const scoped = withBranch(lab);
     const snap = cloneSnapshot(scoped);
     setLabRecords((prev) => [scoped, ...prev]);
-    void medicalService.upsertLabRecord(scoped, medCtx).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'create',
       businessId: medCtx.businessId,
@@ -2064,28 +2257,37 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setLabRecords((prev) => prev.filter((l) => l.id !== snap.id));
-        void syncCoordinator
-          .softDeleteRow('medical_consultations', `lab_${snap.id}`, currentStaffId)
-          .catch(() => {});
+        trackMedWrite('medical_consultations', `lab_${snap.id}`, snap.patientName, () =>
+          syncCoordinator.softDeleteRow('medical_consultations', `lab_${snap.id}`, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setLabRecords((prev) => (prev.some((l) => l.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('medical_consultations', `lab_${re.id}`, currentStaffId)
-          .then(() => medicalService.upsertLabRecord(re, medCtx))
-          .catch(() => {});
+        trackMedWrite('medical_consultations', `lab_${re.id}`, re.patientName, () =>
+          syncCoordinator
+            .restoreRow('medical_consultations', `lab_${re.id}`, currentStaffId)
+            .then(() => medicalService.upsertLabRecord(re, medCtx)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_consultations', `lab_${scoped.id}`, scoped.patientName, () =>
+      medicalService.upsertLabRecord(scoped, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addChifaClaim = (claim: ChifaClaimRecord) => {
     const scoped = withBranch(claim);
     const snap = cloneSnapshot(scoped);
     setChifaClaims((prev) => [scoped, ...prev]);
-    void medicalService.upsertChifaClaim(scoped, medCtx).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'create',
       businessId: medCtx.businessId,
@@ -2098,28 +2300,37 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setChifaClaims((prev) => prev.filter((c) => c.id !== snap.id));
-        void syncCoordinator
-          .softDeleteRow('medical_invoices', `chifa_${snap.id}`, currentStaffId)
-          .catch(() => {});
+        trackMedWrite('medical_invoices', `chifa_${snap.id}`, snap.claimNumber, () =>
+          syncCoordinator.softDeleteRow('medical_invoices', `chifa_${snap.id}`, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setChifaClaims((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('medical_invoices', `chifa_${re.id}`, currentStaffId)
-          .then(() => medicalService.upsertChifaClaim(re, medCtx))
-          .catch(() => {});
+        trackMedWrite('medical_invoices', `chifa_${re.id}`, re.claimNumber, () =>
+          syncCoordinator
+            .restoreRow('medical_invoices', `chifa_${re.id}`, currentStaffId)
+            .then(() => medicalService.upsertChifaClaim(re, medCtx)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_invoices', `chifa_${scoped.id}`, scoped.claimNumber, () =>
+      medicalService.upsertChifaClaim(scoped, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addCashClosure = (closure: DailyCashClosure) => {
     const scoped = withBranch(closure);
     const snap = cloneSnapshot(scoped);
     setCashClosures((prev) => [scoped, ...prev]);
-    void medicalService.upsertCashClosure(scoped, medCtx).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'create',
       businessId: medCtx.businessId,
@@ -2132,19 +2343,26 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setCashClosures((prev) => prev.filter((c) => c.id !== snap.id));
-        void syncCoordinator
-          .softDeleteRow('medical_invoices', `close_${snap.id}`, currentStaffId)
-          .catch(() => {});
+        trackMedWrite('medical_invoices', `close_${snap.id}`, snap.date || snap.id, () =>
+          syncCoordinator.softDeleteRow('medical_invoices', `close_${snap.id}`, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setCashClosures((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('medical_invoices', `close_${re.id}`, currentStaffId)
-          .then(() => medicalService.upsertCashClosure(re, medCtx))
-          .catch(() => {});
+        trackMedWrite('medical_invoices', `close_${re.id}`, re.date || re.id, () =>
+          syncCoordinator
+            .restoreRow('medical_invoices', `close_${re.id}`, currentStaffId)
+            .then(() => medicalService.upsertCashClosure(re, medCtx)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_invoices', `close_${scoped.id}`, scoped.date || scoped.id, () =>
+      medicalService.upsertCashClosure(scoped, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const toggleEmergencyAlarm = (overrideState?: boolean) => {
@@ -2172,7 +2390,9 @@ export const useMedicalData = () => {
   const applyDepleteConsumable = (
     itemCode: string,
     quantity: number,
-    referenceDate?: string
+    referenceDate?: string,
+    opIdOverride?: string,
+    undoEntryIdOverride?: string
   ) => {
     const existing = latestRef.current.consumables.find(
       (item) => (item.itemCode === itemCode || item.id === itemCode) && belongsToActiveBranch(item)
@@ -2208,9 +2428,10 @@ export const useMedicalData = () => {
     setConsumables((prev) =>
       prev.map((item) => (item.id === existing.id ? matchedNext : item))
     );
-    void medicalService
-      .consumeSupplyFefo(existing.id, quantity, referenceDate, existing.version)
-      .catch(() => {});
+    trackMedWrite('medical_consumables', existing.id, existing.name, () =>
+      medicalService.consumeSupplyFefo(existing.id, quantity, referenceDate, existing.version),
+      { opId: opIdOverride, undoEntryId: undoEntryIdOverride }
+    );
 
     return {
       ok: true as const,
@@ -2221,7 +2442,8 @@ export const useMedicalData = () => {
   };
 
   const depleteConsumable = (itemCode: string, quantity: number, referenceDate?: string) => {
-    const res = applyDepleteConsumable(itemCode, quantity, referenceDate);
+    const opId = generateIdempotencyKey('med');
+    const res = applyDepleteConsumable(itemCode, quantity, referenceDate, opId);
     if (!res.ok) {
       showToast({
         type: 'error',
@@ -2244,6 +2466,8 @@ export const useMedicalData = () => {
     if (prevSnap && matchedNext) {
       const nextSnap = matchedNext;
       registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'medical_clinic',
         operationType: 'edit',
         businessId: medCtx.businessId,
@@ -2257,12 +2481,18 @@ export const useMedicalData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setConsumables((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
-          void medicalService.upsertConsumable(prevCopy, medCtx).catch(() => {});
+          trackMedWrite('medical_consumables', prevCopy.id, prevCopy.name, () =>
+            medicalService.upsertConsumable(prevCopy, medCtx),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setConsumables((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
-          void medicalService.upsertConsumable(nextCopy, medCtx).catch(() => {});
+          trackMedWrite('medical_consumables', nextCopy.id, nextCopy.name, () =>
+            medicalService.upsertConsumable(nextCopy, medCtx),
+            { emitPillToast: true }
+          );
         },
       });
     }
@@ -2299,9 +2529,11 @@ export const useMedicalData = () => {
     setConsumables((prev) =>
       prev.map((item) => (item.id === existing.id ? updatedItem : item))
     );
-    void medicalService.upsertConsumable(capturedNext, medCtx).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'edit',
       businessId: medCtx.businessId,
@@ -2315,14 +2547,24 @@ export const useMedicalData = () => {
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setConsumables((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
-        void medicalService.upsertConsumable(prevCopy, medCtx).catch(() => {});
+        trackMedWrite('medical_consumables', prevCopy.id, prevCopy.name, () =>
+          medicalService.upsertConsumable(prevCopy, medCtx),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const nextCopy = cloneSnapshot(capturedNext);
         setConsumables((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
-        void medicalService.upsertConsumable(nextCopy, medCtx).catch(() => {});
+        trackMedWrite('medical_consumables', nextCopy.id, nextCopy.name, () =>
+          medicalService.upsertConsumable(nextCopy, medCtx),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_consumables', capturedNext.id, prevSnap.name, () =>
+      medicalService.upsertConsumable(capturedNext, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
     return { ok: true as const, item: capturedNext };
   };
 
@@ -2375,7 +2617,9 @@ export const useMedicalData = () => {
         const prevList = cloneSnapshot(prevConsumables);
         setConsumables(prevList);
         prevList.forEach((item) => {
-          void medicalService.upsertConsumable(item, medCtx).catch(() => {});
+          trackMedWrite('medical_consumables', item.id, item.name, () =>
+            medicalService.upsertConsumable(item, medCtx)
+          );
         });
       },
     });
@@ -2446,22 +2690,10 @@ export const useMedicalData = () => {
       })
     );
 
-    void medicalService.transmitChifaBordereau(bordereau).catch(() => {});
-    updatedClaims.forEach((cl) => {
-      void medicalService.upsertChifaClaim(cl, medCtx).catch(() => {});
-    });
-
-    showToast({
-      type: 'success',
-      title: 'Télétransmission CNAS',
-      message: pickLocalizedText(language, {
-        fr: `Bordereau ${bordereau.bordereauNumber} transmis (${bordereau.claimsCount} dossiers).`,
-        en: `Bordereau ${bordereau.bordereauNumber} transmitted (${bordereau.claimsCount} claims).`,
-        ar: `تم إرسال جدول ${bordereau.bordereauNumber} (${bordereau.claimsCount} ملفات).`,
-      }),
-    });
-
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'create',
       businessId: medCtx.businessId,
@@ -2478,11 +2710,14 @@ export const useMedicalData = () => {
         setChifaClaims((prev) =>
           prev.map((cl) => prevClaims.find((p) => p.id === cl.id) || cl)
         );
-        void syncCoordinator
-          .softDeleteRow('medical_chifa_bordereaux', bordereau.id, currentStaffId)
-          .catch(() => {});
+        trackMedWrite('medical_chifa_bordereaux', bordereau.id, bordereau.bordereauNumber, () =>
+          syncCoordinator.softDeleteRow('medical_chifa_bordereaux', bordereau.id, currentStaffId),
+          { emitPillToast: true }
+        );
         prevClaims.forEach((cl) => {
-          void medicalService.upsertChifaClaim(cl, medCtx).catch(() => {});
+          trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber, () =>
+            medicalService.upsertChifaClaim(cl, medCtx)
+          );
         });
       },
       redo: () => {
@@ -2492,11 +2727,25 @@ export const useMedicalData = () => {
         setChifaClaims((prev) =>
           prev.map((cl) => updatedClaims.find((u) => u.id === cl.id) || cl)
         );
-        void medicalService.transmitChifaBordereau(bordereau).catch(() => {});
+        trackMedWrite('medical_chifa_bordereaux', bordereau.id, bordereau.bordereauNumber, () =>
+          medicalService.transmitChifaBordereau(bordereau),
+          { emitPillToast: true }
+        );
         updatedClaims.forEach((cl) => {
-          void medicalService.upsertChifaClaim(cl, medCtx).catch(() => {});
+          trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber, () =>
+            medicalService.upsertChifaClaim(cl, medCtx)
+          );
         });
       },
+    });
+    trackMedWrite('medical_chifa_bordereaux', bordereau.id, bordereau.bordereauNumber, () =>
+      medicalService.transmitChifaBordereau(bordereau),
+      { opId, undoEntryId: undoEntry?.id }
+    );
+    updatedClaims.forEach((cl) => {
+      trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber, () =>
+        medicalService.upsertChifaClaim(cl, medCtx)
+      );
     });
 
     return { ok: true as const, bordereau };
@@ -2551,32 +2800,10 @@ export const useMedicalData = () => {
       )
     );
 
-    void medicalService
-      .settleChifaBordereau({
-        bordereauId: updated.id,
-        settlementReference: ref,
-        journalEntryId: updated.journalEntryId,
-        expectedVersion: existing.version,
-      })
-      .catch(() => {});
-
-    prevClaimsSnap.forEach((cl) => {
-      void medicalService
-        .upsertChifaClaim({ ...cl, status: 'Reimbursed', isTransmitted: true }, medCtx)
-        .catch(() => {});
-    });
-
-    showToast({
-      type: 'success',
-      title: 'Remboursement CNAS Encaissé',
-      message: pickLocalizedText(language, {
-        fr: `Virement CNAS enregistré (${ref}) · Écriture SCF 512000/411000 comptabilisée.`,
-        en: `CNAS settlement recorded (${ref}) · SCF entry 512000/411000 posted.`,
-        ar: `تم تحصيل تحويل الصندوق الوطني للتأمينات (${ref}).`,
-      }),
-    });
-
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'status',
       businessId: medCtx.businessId,
@@ -2601,6 +2828,20 @@ export const useMedicalData = () => {
           )
         );
       },
+    });
+    trackMedWrite('medical_chifa_bordereaux', updated.id, updated.bordereauNumber, () =>
+      medicalService.settleChifaBordereau({
+        bordereauId: updated.id,
+        settlementReference: ref,
+        journalEntryId: updated.journalEntryId,
+        expectedVersion: existing.version,
+      }),
+      { opId, undoEntryId: undoEntry?.id }
+    );
+    prevClaimsSnap.forEach((cl) => {
+      trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber, () =>
+        medicalService.upsertChifaClaim({ ...cl, status: 'Reimbursed', isTransmitted: true }, medCtx)
+      );
     });
 
     return {
@@ -2684,19 +2925,11 @@ export const useMedicalData = () => {
 
     const payoutSnap = cloneSnapshot(payout);
     setDoctorPayouts((prev) => [payout, ...prev]);
-    void medicalService.issuePractitionerPayout(payout, medCtx).catch(() => {});
 
-    showToast({
-      type: 'success',
-      title: 'Règlement Honoraires Émis',
-      message: pickLocalizedText(language, {
-        fr: `Rétrocession de ${(payout.doctorPayoutCentimes / 100).toLocaleString()} DZD émise pour ${payout.practitionerName}.`,
-        en: `Payout of ${(payout.doctorPayoutCentimes / 100).toLocaleString()} DZD issued for ${payout.practitionerName}.`,
-        ar: `تم صرف مستحقات ${(payout.doctorPayoutCentimes / 100).toLocaleString()} دج للطبيب ${payout.practitionerName}.`,
-      }),
-    });
-
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'medical_clinic',
       operationType: 'create',
       businessId: medCtx.businessId,
@@ -2709,16 +2942,24 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setDoctorPayouts((prev) => prev.filter((p) => p.id !== payoutSnap.id));
-        void syncCoordinator
-          .softDeleteRow('medical_doctor_payouts', payoutSnap.id, currentStaffId)
-          .catch(() => {});
+        trackMedWrite('medical_doctor_payouts', payoutSnap.id, payoutSnap.practitionerName, () =>
+          syncCoordinator.softDeleteRow('medical_doctor_payouts', payoutSnap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(payoutSnap);
         setDoctorPayouts((prev) => (prev.some((p) => p.id === re.id) ? prev : [re, ...prev]));
-        void medicalService.issuePractitionerPayout(re, medCtx).catch(() => {});
+        trackMedWrite('medical_doctor_payouts', re.id, re.practitionerName, () =>
+          medicalService.issuePractitionerPayout(re, medCtx),
+          { emitPillToast: true }
+        );
       },
     });
+    trackMedWrite('medical_doctor_payouts', payout.id, payout.practitionerName, () =>
+      medicalService.issuePractitionerPayout(payout, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
 
     return {
       ok: true as const,
@@ -2731,10 +2972,13 @@ export const useMedicalData = () => {
     const idx = latestRef.current.consumables.findIndex((c) => c.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.consumables[idx]) : null;
     setConsumables((prev) => prev.filter((c) => c.id !== id));
-    void medicalService.deleteConsumable(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('med');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'medical_clinic',
         operationType: 'delete',
         businessId: medCtx.businessId,
@@ -2747,17 +2991,27 @@ export const useMedicalData = () => {
         }),
         undo: () => {
           restoreAt(setConsumables, existing, idx);
-          void syncCoordinator
-            .restoreRow('medical_consumables', existing.id, currentStaffId)
-            .then(() => medicalService.upsertConsumable(cloneSnapshot(existing), medCtx))
-            .catch(() => {});
+          trackMedWrite('medical_consumables', existing.id, existing.name, () =>
+            syncCoordinator
+              .restoreRow('medical_consumables', existing.id, currentStaffId)
+              .then(() => medicalService.upsertConsumable(cloneSnapshot(existing), medCtx)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setConsumables((prev) => prev.filter((c) => c.id !== existing.id));
-          void medicalService.deleteConsumable(existing.id, currentStaffId).catch(() => {});
+          trackMedWrite('medical_consumables', existing.id, existing.name, () =>
+            medicalService.deleteConsumable(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackMedWrite('medical_consumables', id, existing?.name || id, () =>
+      medicalService.deleteConsumable(id, currentStaffId),
+      { opId, undoEntryId, emitPillToast: !existing }
+    );
   };
 
   const staffPractitioners = useMemo<MedicalPractitioner[]>(() => {

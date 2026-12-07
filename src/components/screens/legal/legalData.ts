@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   LegalMatter,
   LegalHearing,
@@ -29,7 +29,6 @@ import {
 import { atriumActions, useAtriumSelector } from '../../../services/store';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
-import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
 import {
   cloneSnapshot,
@@ -37,18 +36,17 @@ import {
   registerUndoEntry,
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, legalService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
+import { generateIdempotencyKey } from '../../../lib/supabase/offlineQueue';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
-import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
-
-function mergeLegalById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
-  if (remote.length === 0) return prev;
-  const map = new Map<string, T>();
-  for (const item of prev) map.set(item.id, item);
-  for (const item of remote) map.set(item.id, item);
-  return Array.from(map.values());
-}
+import {
+  hydrateUnifiedSliceFromRemote,
+  pruneUnifiedBranchSlice,
+  registerUnifiedCategoryHydrator,
+  useUnifiedBranchSlice,
+} from '../../../lib/unifiedCategoryStore';
 
 export const INITIAL_LEGAL_ENTITIES: LegalClientEntity[] = [
   {
@@ -538,6 +536,146 @@ export const INITIAL_DAILY_CLOSURE: DailyCashClosure = {
   notes: 'Arrêté de caisse journalier conforme. Solde en coffre vérifié.',
 };
 
+registerUnifiedCategoryHydrator('legal_accounting', ({ branchId, updatedAfter, onlyTables }) => {
+  const should = (tbl: string) => !onlyTables || onlyTables.has(tbl);
+  const tier1Tasks: Array<() => Promise<void>> = [];
+  const tier2Tasks: Array<() => Promise<void>> = [];
+
+  if (should('legal_clients')) {
+    tier1Tasks.push(async () => {
+      const rows = await legalService.fetchClients(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_entities', rows as LegalClientEntity[], {
+          legacyLocalStorageKey: 'atrium_legal_entities',
+        });
+      }
+    });
+  }
+  if (should('legal_matters')) {
+    tier1Tasks.push(async () => {
+      const rows = await legalService.fetchMatters(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const next = hydrateUnifiedSliceFromRemote(branchId, 'legal_matters', rows as LegalMatter[], {
+          legacyLocalStorageKey: 'atrium_legal_matters',
+        });
+        atriumActions.syncGroupBEntities({ legalMatters: next }, branchId);
+      }
+    });
+  }
+  if (should('legal_hearings')) {
+    tier1Tasks.push(async () => {
+      const rows = await legalService.fetchHearings(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_hearings', rows as LegalHearing[], {
+          legacyLocalStorageKey: 'atrium_legal_hearings',
+        });
+      }
+    });
+  }
+  if (should('legal_deadlines')) {
+    tier1Tasks.push(async () => {
+      const rows = await legalService.fetchCpcaDeadlines(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_deadlines', rows as CPCADeadline[], {
+          legacyLocalStorageKey: 'atrium_legal_cpca_deadlines',
+        });
+      }
+    });
+  }
+  if (should('legal_documents')) {
+    tier1Tasks.push(async () => {
+      const rows = await legalService.fetchNotaryDeeds(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const next = hydrateUnifiedSliceFromRemote(branchId, 'legal_notary_deeds', rows as NotaryDeed[], {
+          legacyLocalStorageKey: 'atrium_legal_notary_deeds',
+        });
+        atriumActions.syncGroupBEntities({ notaryDeeds: next }, branchId);
+      }
+    });
+  }
+
+  if (should('legal_time_entries') || should('legal_scf_entries')) {
+    tier2Tasks.push(async () => {
+      const rows = await legalService.fetchScfEntries(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_scf_entries', rows as SCFJournalEntry[], {
+          legacyLocalStorageKey: 'atrium_legal_scf_entries',
+        });
+      }
+    });
+    tier2Tasks.push(async () => {
+      const rows = await legalService.fetchTimeEntries(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_time_entries', rows as LegalTimeEntry[], {
+          legacyLocalStorageKey: 'atrium_legal_time_entries_v2',
+        });
+      }
+    });
+  }
+  if (should('legal_cash_receipts')) {
+    tier2Tasks.push(async () => {
+      const rows = await legalService.fetchCashReceipts(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_cash_receipts', rows as CashReceipt[], {
+          legacyLocalStorageKey: 'atrium_legal_cash_receipts',
+        });
+      }
+    });
+  }
+  if (should('legal_invoices')) {
+    tier2Tasks.push(async () => {
+      const rows = await legalService.fetchFeeInvoices(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_fee_invoices', rows as LegalFeeInvoice[], {
+          legacyLocalStorageKey: 'atrium_legal_fee_invoices_v2',
+        });
+      }
+    });
+  }
+  if (should('legal_holiday_calendars') && !isPhase2_5TableQuarantined('legal_holiday_calendars')) {
+    tier2Tasks.push(async () => {
+      const rows = await legalService.fetchHolidays(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_holidays', rows as LegalHolidayEntry[], {
+          legacyLocalStorageKey: 'atrium_legal_holidays_v2',
+        });
+      }
+    });
+  }
+  if (should('legal_bailiff_acts') && !isPhase2_5TableQuarantined('legal_bailiff_acts')) {
+    tier2Tasks.push(async () => {
+      const rows = await legalService.fetchBailiffActs(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_bailiff_acts', rows as LegalBailiffAct[], {
+          legacyLocalStorageKey: 'atrium_legal_bailiff_acts_v2',
+        });
+      }
+    });
+  }
+  if (should('legal_arbitration_timelines') && !isPhase2_5TableQuarantined('legal_arbitration_timelines')) {
+    tier2Tasks.push(async () => {
+      const rows = await legalService.fetchArbitrationTimelines(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_arbitration', rows as LegalArbitrationTimeline[], {
+          legacyLocalStorageKey: 'atrium_legal_arbitration_v2',
+        });
+      }
+    });
+  }
+  if (should('legal_client_ledgers') && !isPhase2_5TableQuarantined('legal_client_ledgers')) {
+    tier2Tasks.push(async () => {
+      const rows = await legalService.fetchClientLedgers(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_client_ledgers', rows as LegalClientLedgerBook[], {
+          legacyLocalStorageKey: 'atrium_legal_client_ledgers_v2',
+        });
+      }
+    });
+  }
+
+  return { tier1Tasks, tier2Tasks };
+});
+
 /**
  * Universal React Hook managing persistent state across the 4 Legal/Notary/Accounting personas.
  */
@@ -566,251 +704,134 @@ export const useLegalData = () => {
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',
     }) as T;
 
-  const [entities, setEntities] = useState<LegalClientEntity[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_entities');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [entities, setEntities] = useUnifiedBranchSlice<LegalClientEntity[]>(
+    'legal_entities',
+    activeBranchId,
+    [],
+    'atrium_legal_entities'
+  );
+  const [matters, setMatters] = useUnifiedBranchSlice<LegalMatter[]>(
+    'legal_matters',
+    activeBranchId,
+    [],
+    'atrium_legal_matters'
+  );
+  const [hearings, setHearings] = useUnifiedBranchSlice<LegalHearing[]>(
+    'legal_hearings',
+    activeBranchId,
+    [],
+    'atrium_legal_hearings'
+  );
+  const [deadlines, setDeadlines] = useUnifiedBranchSlice<CPCADeadline[]>(
+    'legal_deadlines',
+    activeBranchId,
+    [],
+    'atrium_legal_cpca_deadlines'
+  );
+  const [notaryDeeds, setNotaryDeeds] = useUnifiedBranchSlice<NotaryDeed[]>(
+    'legal_notary_deeds',
+    activeBranchId,
+    [],
+    'atrium_legal_notary_deeds'
+  );
+  const [escrowAccounts, setEscrowAccounts] = useUnifiedBranchSlice<EscrowAccount[]>(
+    'legal_escrow_accounts',
+    activeBranchId,
+    [],
+    'atrium_legal_escrow_accounts'
+  );
+  const [scfEntries, setScfEntries] = useUnifiedBranchSlice<SCFJournalEntry[]>(
+    'legal_scf_entries',
+    activeBranchId,
+    [],
+    'atrium_legal_scf_entries'
+  );
+  const [cashReceipts, setCashReceipts] = useUnifiedBranchSlice<CashReceipt[]>(
+    'legal_cash_receipts',
+    activeBranchId,
+    [],
+    'atrium_legal_cash_receipts'
+  );
+  const [dailyClosure, setDailyClosure] = useUnifiedBranchSlice<DailyCashClosure>(
+    'legal_daily_closure',
+    activeBranchId,
+    INITIAL_DAILY_CLOSURE,
+    'atrium_legal_daily_closure'
+  );
+  const [timeEntries, setTimeEntries] = useUnifiedBranchSlice<LegalTimeEntry[]>(
+    'legal_time_entries',
+    activeBranchId,
+    [],
+    'atrium_legal_time_entries_v2'
+  );
+  const [feeInvoices, setFeeInvoices] = useUnifiedBranchSlice<LegalFeeInvoice[]>(
+    'legal_fee_invoices',
+    activeBranchId,
+    [],
+    'atrium_legal_fee_invoices_v2'
+  );
+  const [holidays, setHolidays] = useUnifiedBranchSlice<LegalHolidayEntry[]>(
+    'legal_holidays',
+    activeBranchId,
+    [],
+    'atrium_legal_holidays_v2'
+  );
+  const [docTemplates, setDocTemplates] = useUnifiedBranchSlice<LegalDocTemplate[]>(
+    'legal_doc_templates',
+    activeBranchId,
+    [],
+    'atrium_legal_doc_templates_v2'
+  );
+  const [bailiffActs, setBailiffActs] = useUnifiedBranchSlice<LegalBailiffAct[]>(
+    'legal_bailiff_acts',
+    activeBranchId,
+    [],
+    'atrium_legal_bailiff_acts_v2'
+  );
+  const [arbitrationTimelines, setArbitrationTimelines] = useUnifiedBranchSlice<LegalArbitrationTimeline[]>(
+    'legal_arbitration',
+    activeBranchId,
+    [],
+    'atrium_legal_arbitration_v2'
+  );
+  const [clientLedgers, setClientLedgers] = useUnifiedBranchSlice<LegalClientLedgerBook[]>(
+    'legal_client_ledgers',
+    activeBranchId,
+    [],
+    'atrium_legal_client_ledgers_v2'
+  );
 
-  const [matters, setMatters] = useState<LegalMatter[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_matters');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [hearings, setHearings] = useState<LegalHearing[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_hearings');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [deadlines, setDeadlines] = useState<CPCADeadline[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_cpca_deadlines');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [notaryDeeds, setNotaryDeeds] = useState<NotaryDeed[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_notary_deeds');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [escrowAccounts, setEscrowAccounts] = useState<EscrowAccount[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_escrow_accounts');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [scfEntries, setScfEntries] = useState<SCFJournalEntry[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_scf_entries');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [cashReceipts, setCashReceipts] = useState<CashReceipt[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_cash_receipts');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [dailyClosure, setDailyClosure] = useState<DailyCashClosure>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_daily_closure');
-      return s ? JSON.parse(s) : INITIAL_DAILY_CLOSURE;
-    } catch {
-      return INITIAL_DAILY_CLOSURE;
-    }
-  });
-
-  const [timeEntries, setTimeEntries] = useState<LegalTimeEntry[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_time_entries_v2');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [feeInvoices, setFeeInvoices] = useState<LegalFeeInvoice[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_fee_invoices_v2');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [holidays, setHolidays] = useState<LegalHolidayEntry[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_holidays_v2');
-      if (s) return JSON.parse(s);
-    } catch {
-      // ignore
-    }
-    const nowIso = new Date().toISOString();
-    return DEFAULT_ALGERIAN_HOLIDAY_CALENDAR.map((h, idx) => ({
-      id: `hol_dz_${idx + 1}`,
-      accountId: currentAccountId || '',
-      businessId: activeBusinessId,
-      branchId: activeBranchId,
-      holidayDate: h.holidayDate,
-      label: h.label,
-      labelAr: h.labelAr,
-      holidayKind: h.holidayKind,
-      isActive: true,
-      createdAt: nowIso,
-    }));
-  });
-
-  const [docTemplates, setDocTemplates] = useState<LegalDocTemplate[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_doc_templates_v2');
-      if (s) return JSON.parse(s);
-    } catch {
-      // ignore
-    }
-    const nowIso = new Date().toISOString();
-    return DEFAULT_LEGAL_DOC_TEMPLATES.map((tpl) => ({
-      ...tpl,
-      accountId: currentAccountId || '',
-      businessId: activeBusinessId,
-      branchId: activeBranchId,
-      createdAt: nowIso,
-    }));
-  });
-
-  const [bailiffActs, setBailiffActs] = useState<LegalBailiffAct[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_bailiff_acts_v2');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [arbitrationTimelines, setArbitrationTimelines] = useState<LegalArbitrationTimeline[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_arbitration_v2');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [clientLedgers, setClientLedgers] = useState<LegalClientLedgerBook[]>(() => {
-    try {
-      const s = localStorage.getItem('atrium_legal_client_ledgers_v2');
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  // Local storage auto-sync (idle-deferred)
-  useIdlePersist('atrium_legal_entities', entities);
-  useIdlePersist('atrium_legal_matters', matters);
-  useIdlePersist('atrium_legal_hearings', hearings);
-  useIdlePersist('atrium_legal_cpca_deadlines', deadlines);
-  useIdlePersist('atrium_legal_notary_deeds', notaryDeeds);
-  useIdlePersist('atrium_legal_escrow_accounts', escrowAccounts);
-  useIdlePersist('atrium_legal_scf_entries', scfEntries);
-  useIdlePersist('atrium_legal_cash_receipts', cashReceipts);
-  useIdlePersist('atrium_legal_daily_closure', dailyClosure);
-  useIdlePersist('atrium_legal_time_entries_v2', timeEntries);
-  useIdlePersist('atrium_legal_fee_invoices_v2', feeInvoices);
-  useIdlePersist('atrium_legal_holidays_v2', holidays);
-  useIdlePersist('atrium_legal_doc_templates_v2', docTemplates);
-  useIdlePersist('atrium_legal_bailiff_acts_v2', bailiffActs);
-  useIdlePersist('atrium_legal_arbitration_v2', arbitrationTimelines);
-  useIdlePersist('atrium_legal_client_ledgers_v2', clientLedgers);
+  const trackLegalWrite = useCallback(
+    <TResult,>(
+      table: string,
+      recordId: string,
+      entityLabel: string,
+      write: () => Promise<TResult>,
+      opts?: { opId?: string; undoEntryId?: string; emitPillToast?: boolean; pillTitle?: string }
+    ) =>
+      runTrackedSyncWrite<TResult>({
+        branchId: activeBranchId,
+        category: 'legal_accounting',
+        vertical: 'legal_accounting',
+        table,
+        recordId,
+        entityLabel,
+        opId: opts?.opId,
+        undoEntryId: opts?.undoEntryId,
+        emitPillToast: opts?.emitPillToast,
+        pillTitle: opts?.pillTitle,
+        write,
+      }),
+    [activeBranchId]
+  );
 
   useEffect(() => {
     atriumActions.syncGroupBEntities({ legalMatters: matters, notaryDeeds }, activeBranchId);
   }, [matters, notaryDeeds, activeBranchId]);
 
-  // Hydrate Legal & Notary workspace from Supabase when configured
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    let cancelled = false;
-
-    void syncCoordinator.runSingleFlight(`legal:${activeBranchId}`, async () => {
-      await syncCoordinator.flushQueue().catch(() => {});
-      const [
-        remoteClients,
-        remoteMatters,
-        remoteHearings,
-        remoteDeadlines,
-        remoteDeeds,
-        remoteScfEntries,
-        remoteReceipts,
-        remoteTimeEntries,
-        remoteFeeInvoices,
-        remoteHolidays,
-        remoteBailiffActs,
-        remoteArbitration,
-        remoteLedgers,
-      ] = await runWithConcurrency(
-        [
-          () => legalService.fetchClients(activeBranchId),
-          () => legalService.fetchMatters(activeBranchId),
-          () => legalService.fetchHearings(activeBranchId),
-          () => legalService.fetchCpcaDeadlines(activeBranchId),
-          () => legalService.fetchNotaryDeeds(activeBranchId),
-          () => legalService.fetchScfEntries(activeBranchId),
-          () => legalService.fetchCashReceipts(activeBranchId),
-          () => legalService.fetchTimeEntries(activeBranchId),
-          () => legalService.fetchFeeInvoices(activeBranchId),
-          () => isPhase2_5TableQuarantined('legal_holiday_calendars') ? Promise.resolve([]) : legalService.fetchHolidays(activeBranchId),
-          () => isPhase2_5TableQuarantined('legal_bailiff_acts') ? Promise.resolve([]) : legalService.fetchBailiffActs(activeBranchId),
-          () => isPhase2_5TableQuarantined('legal_arbitration_timelines') ? Promise.resolve([]) : legalService.fetchArbitrationTimelines(activeBranchId),
-          () => isPhase2_5TableQuarantined('legal_client_ledgers') ? Promise.resolve([]) : legalService.fetchClientLedgers(activeBranchId),
-        ],
-        4
-      );
-      if (cancelled) return;
-      if (remoteClients.length > 0) setEntities((prev) => mergeLegalById(prev, remoteClients as LegalClientEntity[]));
-      if (remoteMatters.length > 0) setMatters((prev) => mergeLegalById(prev, remoteMatters as LegalMatter[]));
-      if (remoteHearings.length > 0) setHearings((prev) => mergeLegalById(prev, remoteHearings as LegalHearing[]));
-      if (remoteDeadlines.length > 0) setDeadlines((prev) => mergeLegalById(prev, remoteDeadlines as CPCADeadline[]));
-      if (remoteDeeds.length > 0) setNotaryDeeds((prev) => mergeLegalById(prev, remoteDeeds as NotaryDeed[]));
-      if (remoteScfEntries.length > 0) setScfEntries((prev) => mergeLegalById(prev, remoteScfEntries as SCFJournalEntry[]));
-      if (remoteReceipts.length > 0) setCashReceipts((prev) => mergeLegalById(prev, remoteReceipts as CashReceipt[]));
-      if (remoteTimeEntries.length > 0) setTimeEntries((prev) => mergeLegalById(prev, remoteTimeEntries as LegalTimeEntry[]));
-      if (remoteFeeInvoices.length > 0) setFeeInvoices((prev) => mergeLegalById(prev, remoteFeeInvoices as LegalFeeInvoice[]));
-      if (remoteHolidays.length > 0) setHolidays((prev) => mergeLegalById(prev, remoteHolidays as LegalHolidayEntry[]));
-      if (remoteBailiffActs.length > 0) setBailiffActs((prev) => mergeLegalById(prev, remoteBailiffActs as LegalBailiffAct[]));
-      if (remoteArbitration.length > 0) setArbitrationTimelines((prev) => mergeLegalById(prev, remoteArbitration as LegalArbitrationTimeline[]));
-      if (remoteLedgers.length > 0) setClientLedgers((prev) => mergeLegalById(prev, remoteLedgers as LegalClientLedgerBook[]));
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    void atriumActions.ensureCategoryHydrated(activeBranchId, 'legal_accounting');
   }, [activeBranchId]);
 
   useEffect(() => {
@@ -832,20 +853,21 @@ export const useLegalData = () => {
     ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
-      const prune = <T extends { id: string }>(table: string, setter: Dispatch<SetStateAction<T[]>>) => {
+      const prune = (table: string, sliceKey: string) => {
         const ids = deletedIdsByTable[table];
         if (!ids || ids.length === 0) return;
-        const idSet = new Set(ids);
-        setter((prev) => prev.filter((item) => !idSet.has(item.id)));
+        pruneUnifiedBranchSlice(activeBranchId, sliceKey, ids);
       };
 
-      prune('legal_clients', setEntities);
-      prune('legal_matters', setMatters);
-      prune('legal_hearings', setHearings);
-      prune('legal_deadlines', setDeadlines);
-      prune('legal_documents', setNotaryDeeds);
-      prune('legal_time_entries', setScfEntries);
-      prune('legal_cash_receipts', setCashReceipts);
+      prune('legal_clients', 'legal_entities');
+      prune('legal_matters', 'legal_matters');
+      prune('legal_hearings', 'legal_hearings');
+      prune('legal_deadlines', 'legal_deadlines');
+      prune('legal_documents', 'legal_notary_deeds');
+      prune('legal_time_entries', 'legal_scf_entries');
+      prune('legal_time_entries', 'legal_time_entries');
+      prune('legal_cash_receipts', 'legal_cash_receipts');
+      prune('legal_invoices', 'legal_fee_invoices');
 
       const changedSet = new Set(changedTables);
       const tasks: Array<() => Promise<void>> = [];
@@ -853,43 +875,71 @@ export const useLegalData = () => {
       if (changedSet.has('legal_clients')) {
         tasks.push(async () => {
           const rows = await legalService.fetchClients(activeBranchId);
-          if (!cancelled && rows.length > 0) setEntities((prev) => mergeLegalById(prev, rows as LegalClientEntity[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_entities', rows as LegalClientEntity[]);
+          }
         });
       }
       if (changedSet.has('legal_matters')) {
         tasks.push(async () => {
           const rows = await legalService.fetchMatters(activeBranchId);
-          if (!cancelled && rows.length > 0) setMatters((prev) => mergeLegalById(prev, rows as LegalMatter[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_matters', rows as LegalMatter[]);
+          }
         });
       }
       if (changedSet.has('legal_hearings')) {
         tasks.push(async () => {
           const rows = await legalService.fetchHearings(activeBranchId);
-          if (!cancelled && rows.length > 0) setHearings((prev) => mergeLegalById(prev, rows as LegalHearing[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_hearings', rows as LegalHearing[]);
+          }
         });
       }
       if (changedSet.has('legal_deadlines')) {
         tasks.push(async () => {
           const rows = await legalService.fetchCpcaDeadlines(activeBranchId);
-          if (!cancelled && rows.length > 0) setDeadlines((prev) => mergeLegalById(prev, rows as CPCADeadline[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_deadlines', rows as CPCADeadline[]);
+          }
         });
       }
       if (changedSet.has('legal_documents')) {
         tasks.push(async () => {
           const rows = await legalService.fetchNotaryDeeds(activeBranchId);
-          if (!cancelled && rows.length > 0) setNotaryDeeds((prev) => mergeLegalById(prev, rows as NotaryDeed[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_notary_deeds', rows as NotaryDeed[]);
+          }
         });
       }
       if (changedSet.has('legal_time_entries')) {
         tasks.push(async () => {
           const rows = await legalService.fetchScfEntries(activeBranchId);
-          if (!cancelled && rows.length > 0) setScfEntries((prev) => mergeLegalById(prev, rows as SCFJournalEntry[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_scf_entries', rows as SCFJournalEntry[]);
+          }
+        });
+        tasks.push(async () => {
+          const rows = await legalService.fetchTimeEntries(activeBranchId);
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_time_entries', rows as LegalTimeEntry[]);
+          }
         });
       }
       if (changedSet.has('legal_cash_receipts')) {
         tasks.push(async () => {
           const rows = await legalService.fetchCashReceipts(activeBranchId);
-          if (!cancelled && rows.length > 0) setCashReceipts((prev) => mergeLegalById(prev, rows as CashReceipt[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_cash_receipts', rows as CashReceipt[]);
+          }
+        });
+      }
+      if (changedSet.has('legal_invoices')) {
+        tasks.push(async () => {
+          const rows = await legalService.fetchFeeInvoices(activeBranchId);
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_fee_invoices', rows as LegalFeeInvoice[]);
+          }
         });
       }
 
@@ -911,37 +961,64 @@ export const useLegalData = () => {
       if (evt.table === 'legal_clients') {
         tasks.push(async () => {
           const rows = await legalService.fetchClients(activeBranchId);
-          if (!cancelled && rows.length > 0) setEntities((prev) => mergeLegalById(prev, rows as LegalClientEntity[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_entities', rows as LegalClientEntity[]);
+          }
         });
       } else if (evt.table === 'legal_matters') {
         tasks.push(async () => {
           const rows = await legalService.fetchMatters(activeBranchId);
-          if (!cancelled && rows.length > 0) setMatters((prev) => mergeLegalById(prev, rows as LegalMatter[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_matters', rows as LegalMatter[]);
+          }
         });
       } else if (evt.table === 'legal_hearings') {
         tasks.push(async () => {
           const rows = await legalService.fetchHearings(activeBranchId);
-          if (!cancelled && rows.length > 0) setHearings((prev) => mergeLegalById(prev, rows as LegalHearing[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_hearings', rows as LegalHearing[]);
+          }
         });
       } else if (evt.table === 'legal_deadlines') {
         tasks.push(async () => {
           const rows = await legalService.fetchCpcaDeadlines(activeBranchId);
-          if (!cancelled && rows.length > 0) setDeadlines((prev) => mergeLegalById(prev, rows as CPCADeadline[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_deadlines', rows as CPCADeadline[]);
+          }
         });
       } else if (evt.table === 'legal_documents') {
         tasks.push(async () => {
           const rows = await legalService.fetchNotaryDeeds(activeBranchId);
-          if (!cancelled && rows.length > 0) setNotaryDeeds((prev) => mergeLegalById(prev, rows as NotaryDeed[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_notary_deeds', rows as NotaryDeed[]);
+          }
         });
       } else if (evt.table === 'legal_time_entries') {
         tasks.push(async () => {
           const rows = await legalService.fetchScfEntries(activeBranchId);
-          if (!cancelled && rows.length > 0) setScfEntries((prev) => mergeLegalById(prev, rows as SCFJournalEntry[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_scf_entries', rows as SCFJournalEntry[]);
+          }
+        });
+        tasks.push(async () => {
+          const rows = await legalService.fetchTimeEntries(activeBranchId);
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_time_entries', rows as LegalTimeEntry[]);
+          }
         });
       } else if (evt.table === 'legal_cash_receipts') {
         tasks.push(async () => {
           const rows = await legalService.fetchCashReceipts(activeBranchId);
-          if (!cancelled && rows.length > 0) setCashReceipts((prev) => mergeLegalById(prev, rows as CashReceipt[]));
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_cash_receipts', rows as CashReceipt[]);
+          }
+        });
+      } else if (evt.table === 'legal_invoices') {
+        tasks.push(async () => {
+          const rows = await legalService.fetchFeeInvoices(activeBranchId);
+          if (!cancelled && rows.length > 0) {
+            hydrateUnifiedSliceFromRemote(activeBranchId, 'legal_fee_invoices', rows as LegalFeeInvoice[]);
+          }
         });
       }
 
@@ -1003,9 +1080,11 @@ export const useLegalData = () => {
     const scoped = withBranch(entity);
     const snap = cloneSnapshot(scoped);
     setEntities((prev) => [scoped, ...prev]);
-    void legalService.upsertClient(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1018,17 +1097,26 @@ export const useLegalData = () => {
       }),
       undo: () => {
         setEntities((prev) => prev.filter((e) => e.id !== snap.id));
-        void legalService.deleteClient(snap.id, currentStaffId).catch(() => {});
+        trackLegalWrite('legal_clients', snap.id, snap.nameFr, () =>
+          legalService.deleteClient(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setEntities((prev) => (prev.some((e) => e.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('legal_clients', re.id, currentStaffId)
-          .then(() => legalService.upsertClient(re))
-          .catch(() => {});
+        trackLegalWrite('legal_clients', re.id, re.nameFr, () =>
+          syncCoordinator
+            .restoreRow('legal_clients', re.id, currentStaffId)
+            .then(() => legalService.upsertClient(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_clients', scoped.id, scoped.nameFr, () =>
+      legalService.upsertClient(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addMatter = (matter: LegalMatter) => {
@@ -1036,9 +1124,11 @@ export const useLegalData = () => {
     const snap = cloneSnapshot(scoped);
     setMatters((prev) => [scoped, ...prev]);
     emitGuideAction('legal_create_matter');
-    void legalService.upsertMatter(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1051,17 +1141,26 @@ export const useLegalData = () => {
       }),
       undo: () => {
         setMatters((prev) => prev.filter((m) => m.id !== snap.id));
-        void legalService.deleteMatter(snap.id, currentStaffId).catch(() => {});
+        trackLegalWrite('legal_matters', snap.id, snap.matterNumber, () =>
+          legalService.deleteMatter(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setMatters((prev) => (prev.some((m) => m.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('legal_matters', re.id, currentStaffId)
-          .then(() => legalService.upsertMatter(re))
-          .catch(() => {});
+        trackLegalWrite('legal_matters', re.id, re.matterNumber, () =>
+          syncCoordinator
+            .restoreRow('legal_matters', re.id, currentStaffId)
+            .then(() => legalService.upsertMatter(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_matters', scoped.id, scoped.matterNumber, () =>
+      legalService.upsertMatter(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateMatter = (matter: LegalMatter) => {
@@ -1070,10 +1169,13 @@ export const useLegalData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setMatters((prev) => prev.map((m) => (m.id === scoped.id ? scoped : m)));
-    void legalService.upsertMatter(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('legal');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'legal_accounting',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1087,25 +1189,39 @@ export const useLegalData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setMatters((prev) => prev.map((m) => (m.id === prevCopy.id ? prevCopy : m)));
-          void legalService.upsertMatter(withBranch(prevCopy)).catch(() => {});
+          trackLegalWrite('legal_matters', prevCopy.id, prevCopy.matterNumber, () =>
+            legalService.upsertMatter(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setMatters((prev) => prev.map((m) => (m.id === nextCopy.id ? nextCopy : m)));
-          void legalService.upsertMatter(nextCopy).catch(() => {});
+          trackLegalWrite('legal_matters', nextCopy.id, nextCopy.matterNumber, () =>
+            legalService.upsertMatter(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackLegalWrite('legal_matters', scoped.id, scoped.matterNumber, () =>
+      legalService.upsertMatter(scoped),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const deleteMatter = (id: string) => {
     const idx = latestRef.current.matters.findIndex((m) => m.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.matters[idx]) : null;
     setMatters((prev) => prev.filter((m) => m.id !== id));
-    void legalService.deleteMatter(id, currentStaffId).catch(() => {});
 
+    const opId = generateIdempotencyKey('legal');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'legal_accounting',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1118,17 +1234,27 @@ export const useLegalData = () => {
         }),
         undo: () => {
           restoreAt(setMatters, existing, idx);
-          void syncCoordinator
-            .restoreRow('legal_matters', existing.id, currentStaffId)
-            .then(() => legalService.upsertMatter(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackLegalWrite('legal_matters', existing.id, existing.matterNumber, () =>
+            syncCoordinator
+              .restoreRow('legal_matters', existing.id, currentStaffId)
+              .then(() => legalService.upsertMatter(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setMatters((prev) => prev.filter((m) => m.id !== existing.id));
-          void legalService.deleteMatter(existing.id, currentStaffId).catch(() => {});
+          trackLegalWrite('legal_matters', existing.id, existing.matterNumber, () =>
+            legalService.deleteMatter(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackLegalWrite('legal_matters', id, existing?.matterNumber || id, () =>
+      legalService.deleteMatter(id, currentStaffId),
+      existing ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addHearing = (hearing: LegalHearing) => {
@@ -1136,14 +1262,17 @@ export const useLegalData = () => {
     const snap = cloneSnapshot(scoped);
     setHearings((prev) => [scoped, ...prev]);
     emitGuideAction('legal_add_hearing');
-    void legalService.upsertHearing(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const hearingLabel = scoped.matterTitle || scoped.matterNumber || scoped.courtName;
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'create',
       businessId: activeBusinessId,
       branchId: activeBranchId,
-      entityLabel: scoped.matterTitle || scoped.matterNumber || scoped.courtName,
+      entityLabel: hearingLabel,
       summary: pickLocalizedText(language, {
         fr: `Audience ${scoped.hearingDate} programmée`,
         en: `Hearing ${scoped.hearingDate} scheduled`,
@@ -1151,17 +1280,26 @@ export const useLegalData = () => {
       }),
       undo: () => {
         setHearings((prev) => prev.filter((h) => h.id !== snap.id));
-        void legalService.deleteHearing(snap.id, currentStaffId).catch(() => {});
+        trackLegalWrite('legal_hearings', snap.id, snap.matterTitle || snap.matterNumber || snap.courtName, () =>
+          legalService.deleteHearing(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setHearings((prev) => (prev.some((h) => h.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('legal_hearings', re.id, currentStaffId)
-          .then(() => legalService.upsertHearing(re))
-          .catch(() => {});
+        trackLegalWrite('legal_hearings', re.id, re.matterTitle || re.matterNumber || re.courtName, () =>
+          syncCoordinator
+            .restoreRow('legal_hearings', re.id, currentStaffId)
+            .then(() => legalService.upsertHearing(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_hearings', scoped.id, hearingLabel, () =>
+      legalService.upsertHearing(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateHearing = (hearing: LegalHearing) => {
@@ -1170,15 +1308,19 @@ export const useLegalData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setHearings((prev) => prev.map((h) => (h.id === scoped.id ? scoped : h)));
-    void legalService.upsertHearing(scoped).catch(() => {});
 
+    const hearingLabel = nextSnap.matterTitle || nextSnap.matterNumber || nextSnap.courtName;
+    const opId = generateIdempotencyKey('legal');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'legal_accounting',
         operationType: 'edit',
         businessId: activeBusinessId,
         branchId: activeBranchId,
-        entityLabel: nextSnap.matterTitle || nextSnap.matterNumber || nextSnap.courtName,
+        entityLabel: hearingLabel,
         summary: pickLocalizedText(language, {
           fr: `Audience ${nextSnap.hearingDate} mise à jour`,
           en: `Hearing ${nextSnap.hearingDate} updated`,
@@ -1187,30 +1329,45 @@ export const useLegalData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setHearings((prev) => prev.map((h) => (h.id === prevCopy.id ? prevCopy : h)));
-          void legalService.upsertHearing(withBranch(prevCopy)).catch(() => {});
+          trackLegalWrite('legal_hearings', prevCopy.id, prevCopy.matterTitle || prevCopy.matterNumber || prevCopy.courtName, () =>
+            legalService.upsertHearing(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setHearings((prev) => prev.map((h) => (h.id === nextCopy.id ? nextCopy : h)));
-          void legalService.upsertHearing(nextCopy).catch(() => {});
+          trackLegalWrite('legal_hearings', nextCopy.id, nextCopy.matterTitle || nextCopy.matterNumber || nextCopy.courtName, () =>
+            legalService.upsertHearing(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackLegalWrite('legal_hearings', scoped.id, hearingLabel, () =>
+      legalService.upsertHearing(scoped),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const deleteHearing = (id: string) => {
     const idx = latestRef.current.hearings.findIndex((h) => h.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.hearings[idx]) : null;
     setHearings((prev) => prev.filter((h) => h.id !== id));
-    void legalService.deleteHearing(id, currentStaffId).catch(() => {});
 
+    const existingLabel = existing ? existing.matterTitle || existing.matterNumber || existing.courtName : id;
+    const opId = generateIdempotencyKey('legal');
+    let undoEntryId: string | undefined;
     if (existing) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'legal_accounting',
         operationType: 'delete',
         businessId: activeBusinessId,
         branchId: activeBranchId,
-        entityLabel: existing.matterTitle || existing.matterNumber || existing.courtName,
+        entityLabel: existingLabel,
         summary: pickLocalizedText(language, {
           fr: `Audience ${existing.hearingDate} supprimée`,
           en: `Hearing ${existing.hearingDate} deleted`,
@@ -1218,17 +1375,27 @@ export const useLegalData = () => {
         }),
         undo: () => {
           restoreAt(setHearings, existing, idx);
-          void syncCoordinator
-            .restoreRow('legal_hearings', existing.id, currentStaffId)
-            .then(() => legalService.upsertHearing(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackLegalWrite('legal_hearings', existing.id, existingLabel, () =>
+            syncCoordinator
+              .restoreRow('legal_hearings', existing.id, currentStaffId)
+              .then(() => legalService.upsertHearing(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           setHearings((prev) => prev.filter((h) => h.id !== existing.id));
-          void legalService.deleteHearing(existing.id, currentStaffId).catch(() => {});
+          trackLegalWrite('legal_hearings', existing.id, existingLabel, () =>
+            legalService.deleteHearing(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackLegalWrite('legal_hearings', id, existingLabel, () =>
+      legalService.deleteHearing(id, currentStaffId),
+      existing ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addCPCADeadline = (dl: CPCADeadline) => {
@@ -1236,9 +1403,11 @@ export const useLegalData = () => {
     const snap = cloneSnapshot(scoped);
     setDeadlines((prev) => [scoped, ...prev]);
     emitGuideAction('legal_add_hearing');
-    void legalService.upsertCpcaDeadline(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1251,17 +1420,26 @@ export const useLegalData = () => {
       }),
       undo: () => {
         setDeadlines((prev) => prev.filter((d) => d.id !== snap.id));
-        void legalService.deleteCpcaDeadline(snap.id, currentStaffId).catch(() => {});
+        trackLegalWrite('legal_deadlines', snap.id, snap.caseNumber, () =>
+          legalService.deleteCpcaDeadline(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setDeadlines((prev) => (prev.some((d) => d.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('legal_deadlines', re.id, currentStaffId)
-          .then(() => legalService.upsertCpcaDeadline(re))
-          .catch(() => {});
+        trackLegalWrite('legal_deadlines', re.id, re.caseNumber, () =>
+          syncCoordinator
+            .restoreRow('legal_deadlines', re.id, currentStaffId)
+            .then(() => legalService.upsertCpcaDeadline(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_deadlines', scoped.id, scoped.caseNumber, () =>
+      legalService.upsertCpcaDeadline(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateCPCADeadline = (dl: CPCADeadline) => {
@@ -1270,10 +1448,13 @@ export const useLegalData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setDeadlines((prev) => prev.map((d) => (d.id === scoped.id ? scoped : d)));
-    void legalService.upsertCpcaDeadline(scoped).catch(() => {});
 
+    const opId = generateIdempotencyKey('legal');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'legal_accounting',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1287,15 +1468,26 @@ export const useLegalData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setDeadlines((prev) => prev.map((d) => (d.id === prevCopy.id ? prevCopy : d)));
-          void legalService.upsertCpcaDeadline(withBranch(prevCopy)).catch(() => {});
+          trackLegalWrite('legal_deadlines', prevCopy.id, prevCopy.caseNumber, () =>
+            legalService.upsertCpcaDeadline(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setDeadlines((prev) => prev.map((d) => (d.id === nextCopy.id ? nextCopy : d)));
-          void legalService.upsertCpcaDeadline(nextCopy).catch(() => {});
+          trackLegalWrite('legal_deadlines', nextCopy.id, nextCopy.caseNumber, () =>
+            legalService.upsertCpcaDeadline(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackLegalWrite('legal_deadlines', scoped.id, scoped.caseNumber, () =>
+      legalService.upsertCpcaDeadline(scoped),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addNotaryDeed = (deed: NotaryDeed) => {
@@ -1304,14 +1496,17 @@ export const useLegalData = () => {
     const defaultMatterId = latestRef.current.matters[0]?.id;
     setNotaryDeeds((prev) => [scoped, ...prev]);
     emitGuideAction('legal_add_document');
-    void legalService.upsertNotaryDeed(scoped, defaultMatterId).catch(() => {});
 
-    registerUndoEntry({
+    const deedLabel = scoped.repertoireNumber || scoped.title;
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'create',
       businessId: activeBusinessId,
       branchId: activeBranchId,
-      entityLabel: scoped.repertoireNumber || scoped.title,
+      entityLabel: deedLabel,
       summary: pickLocalizedText(language, {
         fr: `Acte notarié ${scoped.repertoireNumber} créé`,
         en: `Notarial deed ${scoped.repertoireNumber} created`,
@@ -1319,17 +1514,26 @@ export const useLegalData = () => {
       }),
       undo: () => {
         setNotaryDeeds((prev) => prev.filter((n) => n.id !== snap.id));
-        void legalService.deleteNotaryDeed(snap.id, currentStaffId).catch(() => {});
+        trackLegalWrite('legal_documents', snap.id, snap.repertoireNumber || snap.title, () =>
+          legalService.deleteNotaryDeed(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setNotaryDeeds((prev) => (prev.some((n) => n.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('legal_documents', re.id, currentStaffId)
-          .then(() => legalService.upsertNotaryDeed(re, defaultMatterId))
-          .catch(() => {});
+        trackLegalWrite('legal_documents', re.id, re.repertoireNumber || re.title, () =>
+          syncCoordinator
+            .restoreRow('legal_documents', re.id, currentStaffId)
+            .then(() => legalService.upsertNotaryDeed(re, defaultMatterId)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_documents', scoped.id, deedLabel, () =>
+      legalService.upsertNotaryDeed(scoped, defaultMatterId),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateNotaryDeed = (deed: NotaryDeed) => {
@@ -1339,15 +1543,19 @@ export const useLegalData = () => {
     const nextSnap = cloneSnapshot(scoped);
     const defaultMatterId = latestRef.current.matters[0]?.id;
     setNotaryDeeds((prev) => prev.map((d) => (d.id === scoped.id ? scoped : d)));
-    void legalService.upsertNotaryDeed(scoped, defaultMatterId).catch(() => {});
 
+    const deedLabel = nextSnap.repertoireNumber || nextSnap.title;
+    const opId = generateIdempotencyKey('legal');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'legal_accounting',
         operationType: 'edit',
         businessId: activeBusinessId,
         branchId: activeBranchId,
-        entityLabel: nextSnap.repertoireNumber || nextSnap.title,
+        entityLabel: deedLabel,
         summary: pickLocalizedText(language, {
           fr: `Acte notarié ${nextSnap.repertoireNumber} modifié`,
           en: `Notarial deed ${nextSnap.repertoireNumber} updated`,
@@ -1356,15 +1564,26 @@ export const useLegalData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setNotaryDeeds((prev) => prev.map((d) => (d.id === prevCopy.id ? prevCopy : d)));
-          void legalService.upsertNotaryDeed(withBranch(prevCopy), defaultMatterId).catch(() => {});
+          trackLegalWrite('legal_documents', prevCopy.id, prevCopy.repertoireNumber || prevCopy.title, () =>
+            legalService.upsertNotaryDeed(withBranch(prevCopy), defaultMatterId),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setNotaryDeeds((prev) => prev.map((d) => (d.id === nextCopy.id ? nextCopy : d)));
-          void legalService.upsertNotaryDeed(nextCopy, defaultMatterId).catch(() => {});
+          trackLegalWrite('legal_documents', nextCopy.id, nextCopy.repertoireNumber || nextCopy.title, () =>
+            legalService.upsertNotaryDeed(nextCopy, defaultMatterId),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackLegalWrite('legal_documents', scoped.id, deedLabel, () =>
+      legalService.upsertNotaryDeed(scoped, defaultMatterId),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const updateEscrowAccount = (acc: EscrowAccount) => {
@@ -1373,14 +1592,14 @@ export const useLegalData = () => {
     const prevSnap = prevAcc ? cloneSnapshot(prevAcc) : null;
     const nextSnap = cloneSnapshot(scoped);
     setEscrowAccounts((prev) => prev.map((a) => (a.id === scoped.id ? scoped : a)));
-    void legalService.upsertEscrowSnapshot(scoped).catch(() => {});
+
     if (scoped.transactions.length > (prevAcc?.transactions.length ?? 0)) {
       emitGuideAction('legal_add_escrow');
       const existingIds = new Set((prevAcc?.transactions || []).map((t) => t.id));
       const newTxs = scoped.transactions.filter((t) => !existingIds.has(t.id));
       newTxs.forEach((tx) => {
-        void legalService
-          .recordEscrowMovement({
+        trackLegalWrite('legal_escrow_movements', tx.id, tx.bankReference || scoped.matterReference || tx.id, () =>
+          legalService.recordEscrowMovement({
             clientId: scoped.clientName || scoped.id,
             matterId: scoped.matterId,
             movementType: tx.type === 'deposit_received' ? 'deposit' : 'withdrawal',
@@ -1388,17 +1607,22 @@ export const useLegalData = () => {
             reference: tx.bankReference || tx.id,
             notes: tx.notes,
           })
-          .catch(() => {});
+        );
       });
     }
 
+    const escrowLabel = nextSnap.matterReference || nextSnap.clientName;
+    const opId = generateIdempotencyKey('legal');
+    let undoEntryId: string | undefined;
     if (prevSnap) {
-      registerUndoEntry({
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
         vertical: 'legal_accounting',
         operationType: 'edit',
         businessId: activeBusinessId,
         branchId: activeBranchId,
-        entityLabel: nextSnap.matterReference || nextSnap.clientName,
+        entityLabel: escrowLabel,
         summary: pickLocalizedText(language, {
           fr: `Compte séquestre ${nextSnap.matterReference} mis à jour`,
           en: `Escrow account ${nextSnap.matterReference} updated`,
@@ -1407,15 +1631,26 @@ export const useLegalData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setEscrowAccounts((prev) => prev.map((a) => (a.id === prevCopy.id ? prevCopy : a)));
-          void legalService.upsertEscrowSnapshot(withBranch(prevCopy)).catch(() => {});
+          trackLegalWrite('legal_escrow_accounts', prevCopy.id, prevCopy.matterReference || prevCopy.clientName, () =>
+            legalService.upsertEscrowSnapshot(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setEscrowAccounts((prev) => prev.map((a) => (a.id === nextCopy.id ? nextCopy : a)));
-          void legalService.upsertEscrowSnapshot(nextCopy).catch(() => {});
+          trackLegalWrite('legal_escrow_accounts', nextCopy.id, nextCopy.matterReference || nextCopy.clientName, () =>
+            legalService.upsertEscrowSnapshot(nextCopy),
+            { emitPillToast: true }
+          );
         },
       });
+      undoEntryId = undoEntry?.id;
     }
+    trackLegalWrite('legal_escrow_accounts', scoped.id, escrowLabel, () =>
+      legalService.upsertEscrowSnapshot(scoped),
+      prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addSCFEntry = (entry: SCFJournalEntry) => {
@@ -1424,9 +1659,11 @@ export const useLegalData = () => {
     const defaultMatterId = latestRef.current.matters[0]?.id;
     setScfEntries((prev) => [scoped, ...prev]);
     emitGuideAction('add_finance_entry');
-    void legalService.upsertScfEntry(scoped, defaultMatterId).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1439,17 +1676,26 @@ export const useLegalData = () => {
       }),
       undo: () => {
         setScfEntries((prev) => prev.filter((s) => s.id !== snap.id));
-        void legalService.deleteScfEntry(snap.id, currentStaffId).catch(() => {});
+        trackLegalWrite('legal_time_entries', snap.id, snap.entryNumber, () =>
+          legalService.deleteScfEntry(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setScfEntries((prev) => (prev.some((s) => s.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('legal_time_entries', re.id, currentStaffId)
-          .then(() => legalService.upsertScfEntry(re, defaultMatterId))
-          .catch(() => {});
+        trackLegalWrite('legal_time_entries', re.id, re.entryNumber, () =>
+          syncCoordinator
+            .restoreRow('legal_time_entries', re.id, currentStaffId)
+            .then(() => legalService.upsertScfEntry(re, defaultMatterId)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_time_entries', scoped.id, scoped.entryNumber, () =>
+      legalService.upsertScfEntry(scoped, defaultMatterId),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addCashReceipt = (rc: CashReceipt) => {
@@ -1467,7 +1713,6 @@ export const useLegalData = () => {
 
     setCashReceipts((prev) => [scopedRc, ...prev]);
     emitGuideAction('add_finance_entry');
-    void legalService.upsertCashReceipt(scopedRc).catch(() => {});
     setDailyClosure(nextClosure);
 
     // Fiduciary fee receipt only (CARPA escrow updates never emit reward events)
@@ -1489,7 +1734,10 @@ export const useLegalData = () => {
       });
     }
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1503,7 +1751,10 @@ export const useLegalData = () => {
       undo: () => {
         setCashReceipts((prev) => prev.filter((r) => r.id !== snapRc.id));
         setDailyClosure(cloneSnapshot(prevClosure));
-        void legalService.deleteCashReceipt(snapRc.id, currentStaffId).catch(() => {});
+        trackLegalWrite('legal_cash_receipts', snapRc.id, snapRc.receiptNumber, () =>
+          legalService.deleteCashReceipt(snapRc.id, currentStaffId),
+          { emitPillToast: true }
+        );
         atriumActions.reverseRewardEventsForSource(
           'legal_cash_receipt',
           snapRc.id,
@@ -1514,12 +1765,18 @@ export const useLegalData = () => {
         const re = cloneSnapshot(snapRc);
         setCashReceipts((prev) => (prev.some((r) => r.id === re.id) ? prev : [re, ...prev]));
         setDailyClosure(cloneSnapshot(nextClosureSnap));
-        void syncCoordinator
-          .restoreRow('legal_cash_receipts', re.id, currentStaffId)
-          .then(() => legalService.upsertCashReceipt(re))
-          .catch(() => {});
+        trackLegalWrite('legal_cash_receipts', re.id, re.receiptNumber, () =>
+          syncCoordinator
+            .restoreRow('legal_cash_receipts', re.id, currentStaffId)
+            .then(() => legalService.upsertCashReceipt(re)),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_cash_receipts', scopedRc.id, scopedRc.receiptNumber, () =>
+      legalService.upsertCashReceipt(scopedRc),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const updateDailyClosure = (cl: DailyCashClosure) => {
@@ -1591,9 +1848,11 @@ export const useLegalData = () => {
     const scoped = withBranch(entry);
     const snap = cloneSnapshot(scoped);
     setTimeEntries((prev) => [scoped, ...prev]);
-    void legalService.upsertTimeEntry(scoped).catch(() => {});
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1606,14 +1865,24 @@ export const useLegalData = () => {
       }),
       undo: () => {
         setTimeEntries((prev) => prev.filter((t) => t.id !== snap.id));
-        void legalService.deleteTimeEntry(snap.id, currentStaffId).catch(() => {});
+        trackLegalWrite('legal_time_entries', snap.id, snap.description, () =>
+          legalService.deleteTimeEntry(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setTimeEntries((prev) => (prev.some((t) => t.id === re.id) ? prev : [re, ...prev]));
-        void legalService.upsertTimeEntry(re).catch(() => {});
+        trackLegalWrite('legal_time_entries', re.id, re.description, () =>
+          legalService.upsertTimeEntry(re),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_time_entries', scoped.id, scoped.description, () =>
+      legalService.upsertTimeEntry(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const deleteTimeEntry = (id: string) => {
@@ -1621,8 +1890,11 @@ export const useLegalData = () => {
     if (!existing) return;
     const snap = cloneSnapshot(existing);
     setTimeEntries((prev) => prev.filter((t) => t.id !== id));
-    void legalService.deleteTimeEntry(id, currentStaffId).catch(() => {});
-    registerUndoEntry({
+
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'delete',
       businessId: activeBusinessId,
@@ -1636,9 +1908,16 @@ export const useLegalData = () => {
       undo: () => {
         const re = cloneSnapshot(snap);
         setTimeEntries((prev) => [re, ...prev]);
-        void legalService.upsertTimeEntry(re).catch(() => {});
+        trackLegalWrite('legal_time_entries', re.id, re.description, () =>
+          legalService.upsertTimeEntry(re),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_time_entries', id, snap.description, () =>
+      legalService.deleteTimeEntry(id, currentStaffId),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const generateFeeInvoiceFromEntries = (params: {
@@ -1709,7 +1988,9 @@ export const useLegalData = () => {
     });
 
     built.updatedTimeEntries.forEach((te) => {
-      void legalService.upsertTimeEntry(te).catch(() => {});
+      trackLegalWrite('legal_time_entries', te.id, te.description || te.id, () =>
+        legalService.upsertTimeEntry(te)
+      );
     });
 
     return built;
@@ -1725,13 +2006,20 @@ export const useLegalData = () => {
       createdAt: new Date().toISOString(),
     });
     setHolidays((prev) => [newHoliday, ...prev]);
-    void legalService.upsertHoliday(newHoliday).catch(() => {});
+    trackLegalWrite('legal_holiday_calendars', newHoliday.id, newHoliday.label || newHoliday.holidayDate, () =>
+      legalService.upsertHoliday(newHoliday),
+      { emitPillToast: true }
+    );
     return newHoliday;
   };
 
   const deleteHoliday = (id: string) => {
+    const existing = holidays.find((h) => h.id === id);
     setHolidays((prev) => prev.filter((h) => h.id !== id));
-    void legalService.deleteHoliday(id, currentStaffId).catch(() => {});
+    trackLegalWrite('legal_holiday_calendars', id, existing?.label || existing?.holidayDate || id, () =>
+      legalService.deleteHoliday(id, currentStaffId),
+      { emitPillToast: true }
+    );
   };
 
   const recalculateDeadlinesByHolidays = () => {
@@ -1745,10 +2033,15 @@ export const useLegalData = () => {
       const updatedMap = new Map(result.updated.map((u) => [u.id, u]));
       setDeadlines((prev) => prev.map((d) => updatedMap.get(d.id) || d));
       result.updated.forEach((d) => {
-        void legalService.upsertCpcaDeadline(d).catch(() => {});
+        trackLegalWrite('legal_deadlines', d.id, d.caseNumber, () =>
+          legalService.upsertCpcaDeadline(d)
+        );
       });
     }
-    void legalService.recalculateDeadlinesOnHolidaysRpc(activeBranchId, activeDates).catch(() => {});
+    trackLegalWrite('legal_deadlines', activeBranchId, 'CPCA Holidays Recalc', () =>
+      legalService.recalculateDeadlinesOnHolidaysRpc(activeBranchId, activeDates),
+      { emitPillToast: true }
+    );
     return result.recalculatedCount;
   };
 
@@ -1798,9 +2091,11 @@ export const useLegalData = () => {
     };
 
     updateEscrowAccount(updated);
-    void legalService.upsertEscrowLedger(updated).catch(() => {});
-    void legalService
-      .releaseEscrowGuardedRpc({
+    trackLegalWrite('legal_escrow_accounts', updated.id, updated.matterReference || updated.clientName, () =>
+      legalService.upsertEscrowLedger(updated)
+    );
+    trackLegalWrite('legal_escrow_accounts', account.id, account.matterReference || account.clientName, () =>
+      legalService.releaseEscrowGuardedRpc({
         escrowId: account.id,
         payoutDzd: params.payoutAmountDzd,
         pinEntered: params.pinEntered,
@@ -1808,8 +2103,9 @@ export const useLegalData = () => {
         requireCadastre: params.requireCadastre ?? true,
         actorName: params.actorName,
         notes: params.notes,
-      })
-      .catch(() => {});
+      }),
+      { emitPillToast: true }
+    );
 
     return { ok: true, escrow: updated };
   };
@@ -1824,20 +2120,29 @@ export const useLegalData = () => {
       createdAt: new Date().toISOString(),
     });
     setDocTemplates((prev) => [created, ...prev]);
-    void legalService.upsertDocTemplate(created).catch(() => {});
+    trackLegalWrite('legal_doc_templates', created.id, created.title || created.id, () =>
+      legalService.upsertDocTemplate(created),
+      { emitPillToast: true }
+    );
     return created;
   };
 
   const addBailiffAct = (act: LegalBailiffAct) => {
     const scoped = withBranch(act);
     setBailiffActs((prev) => [scoped, ...prev]);
-    void legalService.upsertBailiffAct(scoped).catch(() => {});
+    trackLegalWrite('legal_bailiff_acts', scoped.id, scoped.actNumber || scoped.title || scoped.id, () =>
+      legalService.upsertBailiffAct(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const updateBailiffAct = (act: LegalBailiffAct) => {
     const scoped = withBranch(act);
     setBailiffActs((prev) => prev.map((a) => (a.id === scoped.id ? scoped : a)));
-    void legalService.upsertBailiffAct(scoped).catch(() => {});
+    trackLegalWrite('legal_bailiff_acts', scoped.id, scoped.actNumber || scoped.title || scoped.id, () =>
+      legalService.upsertBailiffAct(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const addArbitrationTimeline = (params: {
@@ -1874,26 +2179,38 @@ export const useLegalData = () => {
       createdAt: new Date().toISOString(),
     });
     setArbitrationTimelines((prev) => [created, ...prev]);
-    void legalService.upsertArbitrationTimeline(created).catch(() => {});
+    trackLegalWrite('legal_arbitration_timelines', created.id, created.caseCode, () =>
+      legalService.upsertArbitrationTimeline(created),
+      { emitPillToast: true }
+    );
     return created;
   };
 
   const updateArbitrationTimeline = (arb: LegalArbitrationTimeline) => {
     const scoped = withBranch(arb);
     setArbitrationTimelines((prev) => prev.map((a) => (a.id === scoped.id ? scoped : a)));
-    void legalService.upsertArbitrationTimeline(scoped).catch(() => {});
+    trackLegalWrite('legal_arbitration_timelines', scoped.id, scoped.caseCode, () =>
+      legalService.upsertArbitrationTimeline(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const addClientLedger = (book: LegalClientLedgerBook) => {
     const scoped = withBranch(book);
     setClientLedgers((prev) => [scoped, ...prev]);
-    void legalService.upsertClientLedger(scoped).catch(() => {});
+    trackLegalWrite('legal_client_ledgers', scoped.id, scoped.clientName || scoped.id, () =>
+      legalService.upsertClientLedger(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const updateClientLedger = (book: LegalClientLedgerBook) => {
     const scoped = withBranch(book);
     setClientLedgers((prev) => prev.map((b) => (b.id === scoped.id ? scoped : b)));
-    void legalService.upsertClientLedger(scoped).catch(() => {});
+    trackLegalWrite('legal_client_ledgers', scoped.id, scoped.clientName || scoped.id, () =>
+      legalService.upsertClientLedger(scoped),
+      { emitPillToast: true }
+    );
   };
 
   const scopedEntities = useMemo(() => entities.filter(belongsToActiveBranch), [entities, belongsToActiveBranch]);
