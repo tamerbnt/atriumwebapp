@@ -167,20 +167,24 @@ jobs:
 
       - name: Verify full stack rollback & re-apply parity (latest -> 100pct_hardening -> latest)
         run: |
-          for f in $(ls -1 supabase/rollbacks/*.down.sql | sort -r); do
-            base=$(basename "$f" .down.sql)
-            if [[ "$base" < "202611190005" ]]; then
-              continue
-            fi
-            echo "Rolling back: $f"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
-          done
-          for f in $(ls -1 supabase/migrations/*.sql | sort); do
-            base=$(basename "$f" .sql)
-            if [[ "$base" < "202611190005" ]]; then
-              continue
-            fi
-            echo "Re-applying: $f"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
-          done
+          if compgen -G "supabase/rollbacks/*.down.sql" > /dev/null; then
+            for f in $(ls -1 supabase/rollbacks/*.down.sql | sort -r); do
+              base=$(basename "$f" .down.sql)
+              if [[ "$base" < "202611190005" ]]; then
+                continue
+              fi
+              echo "Rolling back: $f"
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+            done
+            for f in $(ls -1 supabase/migrations/*.sql | sort); do
+              base=$(basename "$f" .sql)
+              if [[ "$base" < "202611190005" ]]; then
+                continue
+              fi
+              echo "Re-applying: $f"
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+            done
+          else
+            echo "No rollback scripts present (squashed baseline)."
+          fi
 

@@ -1182,7 +1182,6 @@ export const ContractorSitesView: React.FC = () => {
             </div>
           </div>
         </ScreenPod>
-      </div>
       )}
 
       {displaySiteTab === 'guarantees' && (
@@ -1515,6 +1514,7 @@ export const ContractorSitesView: React.FC = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
       )}
       </TabTransitionPanel>
 

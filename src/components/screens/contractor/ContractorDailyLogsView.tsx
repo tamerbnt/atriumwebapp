@@ -1353,7 +1353,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
-            </div>
       </TabTransitionPanel>
         </ScreenPod>
       )}
@@ -1879,6 +1878,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
           </TabTransitionPanel>
         </ScreenPod>
       )}
+        </div>
       </TabTransitionPanel>
 
       <KineticFilterModal

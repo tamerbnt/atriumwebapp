@@ -6,3 +6,10 @@ coverage/
 *.log
 .env*
 !.env.example
+app/
+verification/
+*.tsx-SKIP
+public/assets/aistudio/*.pdf
+public/assets/aistudio/*.png
+public/assets/aistudio/*.html
+public/assets/aistudio/*.md
