@@ -321,6 +321,15 @@ import {
   RewardGrantKind,
   RewardRuleSpec,
   RewardLimitsSpec,
+  MedicalPrescription,
+  ChifaClaimRecord,
+  RealEstateLease,
+  ContractorProject,
+  ContractorDgp,
+  AgriWeighbridgeTicket,
+  ManufacturingOrder,
+  LegalMatter,
+  NotaryDeed,
 } from '../types/index';
 import type { VehicleAsset } from '../components/screens/garage/garageData';
 import {
@@ -618,6 +627,9 @@ import {
   logisticsService,
   realEstateService,
   manufacturingService,
+  contractorService,
+  agricultureService,
+  legalService,
   auditService,
   securityService,
   platformGovernanceService,
@@ -767,6 +779,8 @@ import {
   renderCrmTemplate,
   evaluateCommunicationDispatch,
   type PartyDuplicateCandidate,
+  type GarageOrderTimelineLike,
+  type GroupBTimelineCacheData,
 } from '../utils/crmPartyEngine';
 import {
   REMINDER_EVENT_CATALOG,
@@ -1176,6 +1190,18 @@ export interface AppState {
   garageTechCommissions: GarageTechCommission[];
   realEstateAgentCommissions: RealEstateAgentCommission[];
   mfgPieceRateEntries: MfgPieceRateEntry[];
+  // Group B Synced Operational Slices (for unified CRM 360 & Rewards without localStorage-only dependencies)
+  garageOrders: GarageOrderTimelineLike[];
+  reLeases: RealEstateLease[];
+  medicalPrescriptions: MedicalPrescription[];
+  chifaClaims: ChifaClaimRecord[];
+  contractorProjects: ContractorProject[];
+  contractorDgps: ContractorDgp[];
+  logisticsShipments: LogisticsShipment[];
+  agriTickets: AgriWeighbridgeTicket[];
+  mfgOrders: ManufacturingOrder[];
+  legalMatters: LegalMatter[];
+  notaryDeeds: NotaryDeed[];
   // Phase 2 Shared Horizontal Foundations (6.1, 6.2 & 6.3)
   unifiedDocuments: UnifiedDocument[];
   unifiedPayments: UnifiedPayment[];
@@ -1561,6 +1587,17 @@ const DEFAULT_STATE: AppState = {
   garageTechCommissions: [],
   realEstateAgentCommissions: [],
   mfgPieceRateEntries: [],
+  garageOrders: [],
+  reLeases: [],
+  medicalPrescriptions: [],
+  chifaClaims: [],
+  contractorProjects: [],
+  contractorDgps: [],
+  logisticsShipments: [],
+  agriTickets: [],
+  mfgOrders: [],
+  legalMatters: [],
+  notaryDeeds: [],
   unifiedDocuments: [],
   unifiedPayments: [],
   scfAccounts: [],
@@ -3434,6 +3471,56 @@ export function selectCurrentRewardRedemptionsFromState(state: AppState): Reward
 export function selectCurrentRewardReferralsFromState(state: AppState): RewardReferral[] {
   const bizId = state.currentBusinessId || '';
   return (state.rewardReferrals || []).filter((r) => r.businessId === bizId && !r.deletedAt);
+}
+
+const matchesBranchOrGlobal = (item: { branchId?: string; facilityId?: string }, branchId: string): boolean => {
+  const b = item.branchId || item.facilityId || '';
+  return !branchId || !b || b === branchId;
+};
+
+export function selectCurrentGarageOrdersFromState(state: AppState): GarageOrderTimelineLike[] {
+  const b = state.currentBranchId || '';
+  return (state.garageOrders || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentReLeasesFromState(state: AppState): RealEstateLease[] {
+  const b = state.currentBranchId || '';
+  return (state.reLeases || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentMedicalPrescriptionsFromState(state: AppState): MedicalPrescription[] {
+  const b = state.currentBranchId || '';
+  return (state.medicalPrescriptions || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentChifaClaimsFromState(state: AppState): ChifaClaimRecord[] {
+  const b = state.currentBranchId || '';
+  return (state.chifaClaims || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentContractorProjectsFromState(state: AppState): ContractorProject[] {
+  const b = state.currentBranchId || '';
+  return (state.contractorProjects || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentContractorDgpsFromState(state: AppState): ContractorDgp[] {
+  const b = state.currentBranchId || '';
+  return (state.contractorDgps || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentLogisticsShipmentsFromState(state: AppState): LogisticsShipment[] {
+  const b = state.currentBranchId || '';
+  return (state.logisticsShipments || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentAgriTicketsFromState(state: AppState): AgriWeighbridgeTicket[] {
+  const b = state.currentBranchId || '';
+  return (state.agriTickets || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentMfgOrdersFromState(state: AppState): ManufacturingOrder[] {
+  const b = state.currentBranchId || '';
+  return (state.mfgOrders || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentLegalMattersFromState(state: AppState): LegalMatter[] {
+  const b = state.currentBranchId || '';
+  return (state.legalMatters || []).filter((r) => matchesBranchOrGlobal(r, b));
+}
+export function selectCurrentNotaryDeedsFromState(state: AppState): NotaryDeed[] {
+  const b = state.currentBranchId || '';
+  return (state.notaryDeeds || []).filter((r) => matchesBranchOrGlobal(r, b));
 }
 
 export function selectCurrentSensitiveReadEventsFromState(state: AppState): SensitiveReadEvent[] {
@@ -7527,6 +7614,80 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           if (rows.length > 0) updates.tradingRepCommissions = mergeById(globalState.tradingRepCommissions || [], rows);
         });
       }
+    } else if (activeCategory === 'auto_garage') {
+      if (shouldSyncTable('garage_orders')) {
+        tasks.push(async () => {
+          const rows = await garageService.fetchWorkOrders(branchId, updatedAfter);
+          if (rows.length > 0) updates.garageOrders = mergeById(globalState.garageOrders || [], rows as unknown as GarageOrderTimelineLike[]);
+        });
+      }
+    } else if (activeCategory === 'real_estate') {
+      if (shouldSyncTable('realestate_leases')) {
+        tasks.push(async () => {
+          const rows = await realEstateService.fetchLeases(branchId, updatedAfter);
+          if (rows.length > 0) updates.reLeases = mergeById(globalState.reLeases || [], rows);
+        });
+      }
+    } else if (activeCategory === 'medical_clinic') {
+      if (shouldSyncTable('medical_prescriptions')) {
+        tasks.push(async () => {
+          const rows = await medicalService.fetchPrescriptions(branchId, updatedAfter);
+          if (rows.length > 0) updates.medicalPrescriptions = mergeById(globalState.medicalPrescriptions || [], rows);
+        });
+      }
+      if (shouldSyncTable('medical_chifa_claims')) {
+        tasks.push(async () => {
+          const rows = await medicalService.fetchChifaClaims(branchId, updatedAfter);
+          if (rows.length > 0) updates.chifaClaims = mergeById(globalState.chifaClaims || [], rows);
+        });
+      }
+    } else if (activeCategory === 'construction_contractor') {
+      if (shouldSyncTable('btp_projects')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchProjects(branchId, updatedAfter);
+          if (rows.length > 0) updates.contractorProjects = mergeById(globalState.contractorProjects || [], rows);
+        });
+      }
+      if (shouldSyncTable('btp_decomptes')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchDgps(branchId, updatedAfter);
+          if (rows.length > 0) updates.contractorDgps = mergeById(globalState.contractorDgps || [], rows);
+        });
+      }
+    } else if (activeCategory === 'logistics_delivery') {
+      if (shouldSyncTable('logistics_parcels')) {
+        tasks.push(async () => {
+          const rows = await logisticsService.fetchShipments(branchId, updatedAfter);
+          if (rows.length > 0) updates.logisticsShipments = mergeById(globalState.logisticsShipments || [], rows);
+        });
+      }
+    } else if (activeCategory === 'agriculture_farming') {
+      if (shouldSyncTable('agri_harvests')) {
+        tasks.push(async () => {
+          const rows = await agricultureService.fetchHarvestTickets(branchId, updatedAfter);
+          if (rows.length > 0) updates.agriTickets = mergeById(globalState.agriTickets || [], rows);
+        });
+      }
+    } else if (activeCategory === 'manufacturing_production') {
+      if (shouldSyncTable('mfg_orders')) {
+        tasks.push(async () => {
+          const rows = await manufacturingService.fetchOrders(branchId, updatedAfter);
+          if (rows.length > 0) updates.mfgOrders = mergeById(globalState.mfgOrders || [], rows);
+        });
+      }
+    } else if (activeCategory === 'legal_accounting') {
+      if (shouldSyncTable('legal_matters')) {
+        tasks.push(async () => {
+          const rows = await legalService.fetchMatters(branchId, updatedAfter);
+          if (rows.length > 0) updates.legalMatters = mergeById(globalState.legalMatters || [], rows);
+        });
+      }
+      if (shouldSyncTable('legal_notary_deeds')) {
+        tasks.push(async () => {
+          const rows = await legalService.fetchNotaryDeeds(branchId, updatedAfter);
+          if (rows.length > 0) updates.notaryDeeds = mergeById(globalState.notaryDeeds || [], rows);
+        });
+      }
     }
 
     if (tableFilterSet && tasks.length === 0) {
@@ -9844,14 +10005,16 @@ function createAtriumActions() {
         try {
           postScfDraftOrQueueFailure(
             {
-              sourceVertical: red.sourceDocType,
-              sourceEntityType: 'reward_redemption',
-              sourceEntityId: red.id,
-              eventType: 'manual_adjustment',
-              entryDate: nowIso.slice(0, 10),
               journalCode: 'OD',
-              description: `Rewards Redemption (${red.sourceDocId})`,
+              entryDate: nowIso.slice(0, 10),
+              pieceRef: red.sourceDocId,
+              libelle: `Rewards Redemption (${red.sourceDocId})`,
+              sourceVertical: red.sourceDocType,
+              sourceEventType: 'manual',
+              sourceDocId: red.id,
               idempotencyKey: `scf_rew_redeem_${red.id}`,
+              currency: 'DZD',
+              fxRate: 1,
               lines: scfLines.map((l) => ({
                 accountCode: l.accountCode,
                 accountLabel: l.label,
@@ -10364,7 +10527,7 @@ function createAtriumActions() {
       partyId: party.id,
       entryType:
         input.grantKind === 'prepaid_avoir' || input.grantKind === 'reward_credit'
-          ? 'credit_issue'
+          ? 'credit_add'
           : 'points_earn',
       amountCentimes: centimesDelta,
       pointsDelta: input.grantKind === 'points' ? units : 0,
@@ -10642,14 +10805,16 @@ function createAtriumActions() {
         try {
           postScfDraftOrQueueFailure(
             {
-              sourceVertical: 'rewards',
-              sourceEntityType: 'reward_expiry_batch',
-              sourceEntityId: nowIso,
-              eventType: 'manual_adjustment',
-              entryDate: nowIso.slice(0, 10),
               journalCode: 'OD',
-              description: `Rewards Breakage (${expiredCount} lots)`,
+              entryDate: nowIso.slice(0, 10),
+              pieceRef: `EXP-${nowIso.slice(0, 10)}`,
+              libelle: `Rewards Breakage (${expiredCount} lots)`,
+              sourceVertical: 'rewards',
+              sourceEventType: 'manual',
+              sourceDocId: nowIso,
               idempotencyKey: `scf_rew_breakage_${ctx.businessId}_${nowIso.slice(0, 10)}`,
+              currency: 'DZD',
+              fxRate: 1,
               lines: scfLines.map((l) => ({
                 accountCode: l.accountCode,
                 accountLabel: l.label,
@@ -10667,6 +10832,48 @@ function createAtriumActions() {
     }
 
     return { expiredCount, breakageCentimes };
+  };
+
+  const syncGroupBEntities = (patch: Partial<GroupBTimelineCacheData>, branchScopeId?: string) => {
+    const activeBranch = branchScopeId || globalState.currentBranchId || '';
+    const replaceBranchSlice = <T extends { id: string; branchId?: string; facilityId?: string }>(
+      prev: T[],
+      incoming: T[] | undefined
+    ): T[] => {
+      if (!incoming) return prev;
+      const incomingIds = new Set(incoming.map((x) => x.id));
+      const kept = prev.filter((item) => {
+        if (incomingIds.has(item.id)) return false;
+        const b = item.branchId || item.facilityId || '';
+        return Boolean(activeBranch && b && b !== activeBranch);
+      });
+      return [...incoming, ...kept];
+    };
+
+    globalState = {
+      ...globalState,
+      garageOrders: replaceBranchSlice(globalState.garageOrders || [], patch.garageOrders),
+      reLeases: replaceBranchSlice(globalState.reLeases || [], patch.reLeases),
+      medicalPrescriptions: replaceBranchSlice(
+        globalState.medicalPrescriptions || [],
+        patch.medicalPrescriptions
+      ),
+      chifaClaims: replaceBranchSlice(globalState.chifaClaims || [], patch.chifaClaims),
+      contractorProjects: replaceBranchSlice(
+        globalState.contractorProjects || [],
+        patch.contractorProjects
+      ),
+      contractorDgps: replaceBranchSlice(globalState.contractorDgps || [], patch.contractorDgps),
+      logisticsShipments: replaceBranchSlice(
+        globalState.logisticsShipments || [],
+        patch.logisticsShipments
+      ),
+      agriTickets: replaceBranchSlice(globalState.agriTickets || [], patch.agriTickets),
+      mfgOrders: replaceBranchSlice(globalState.mfgOrders || [], patch.mfgOrders),
+      legalMatters: replaceBranchSlice(globalState.legalMatters || [], patch.legalMatters),
+      notaryDeeds: replaceBranchSlice(globalState.notaryDeeds || [], patch.notaryDeeds),
+    };
+    notify();
   };
 
   const addMember = (newMember: Omit<Member, 'id' | 'tenantId' | 'facilityId' | 'createdAt' | 'updatedAt'>) => {
@@ -11078,7 +11285,8 @@ function createAtriumActions() {
       const checkIns30d = (globalState.memberCheckIns || []).filter(
         (c) =>
           c.memberId === id &&
-          c.accessStatus !== 'Denied' &&
+          c.accessStatus !== 'Denied_Expired' &&
+          c.accessStatus !== 'Denied_Frozen' &&
           Date.now() - new Date(c.timestamp).getTime() <= 30 * 86_400_000
       ).length;
 
@@ -11375,6 +11583,7 @@ function createAtriumActions() {
       customerName?: string;
       partyId?: string;
       rewardRedemptionId?: string;
+      taxIncluded?: boolean;
     }
   ) => {
     const before = captureStoreSlices(['products', 'sales', 'stockMovements', 'posCustomerCreditEntries']);
@@ -11401,7 +11610,9 @@ function createAtriumActions() {
     const taxAmount = extra?.taxAmount || 0;
     const tipAmount = Math.max(0, Number(extra?.tipAmount || 0));
     const deliveryFee = Math.max(0, Number(extra?.deliveryFee || 0));
-    const totalAmount = Math.max(0, subtotal - discountAmount + taxAmount + tipAmount + deliveryFee);
+    const totalAmount = extra?.taxIncluded
+      ? Math.max(0, subtotal - discountAmount + tipAmount + deliveryFee)
+      : Math.max(0, subtotal - discountAmount + taxAmount + tipAmount + deliveryFee);
 
     const member = memberId ? globalState.members.find((m) => m.id === memberId) : undefined;
     const finalCustomerName = extra?.customerName || member?.fullName || (memberId ? undefined : 'Walk-in Customer');
@@ -11704,34 +11915,6 @@ function createAtriumActions() {
         idempotencyKey: `evt_sale_${sale.id}`,
       });
     }
-
-    if (options?.rewardRedemptionId) {
-      commitRewardRedemption(options.rewardRedemptionId);
-    }
-    emitBusinessRewardEvent({
-      eventType: 'appointment_completed',
-      sourceVertical: getActiveCategoryForBranch(globalState.currentBranchId),
-      partyId: options?.partyId,
-      customerLookup: {
-        entityType: 'member',
-        entityId: apt.clientId || `salon_cli_${apt.id}`,
-        displayName: apt.clientName,
-        phone: client?.phoneNumber,
-        email: client?.email,
-      },
-      amountCentimes: dzdToCentimes(saleAmountDzd + centimesToDzd(settlement.depositAppliedCentimes)),
-      items: [
-        {
-          itemId: apt.serviceId,
-          name: apt.serviceName,
-          quantity: 1,
-          amountCentimes: dzdToCentimes(apt.price),
-        },
-      ],
-      sourceRecordType: 'salon_appointment',
-      sourceRecordId: apt.id,
-      idempotencyKey: `evt_apt_${apt.id}`,
-    });
 
     return sale;
   };
@@ -12853,6 +13036,100 @@ function createAtriumActions() {
     return evalRes;
   };
 
+  const renewMemberSubscriptionAction = (
+    memberId: string,
+    options?: {
+      paymentMethod?: UnifiedPaymentMethod | string;
+      planId?: string;
+      nextStartDate?: string;
+      nextExpirationDate?: string;
+      nextRemainingSessions?: number;
+    }
+  ) => {
+    const member = (globalState.members || []).find((m) => m.id === memberId);
+    if (!member) return null;
+    const plans = selectCurrentPlansFromState(globalState);
+    const plan =
+      (options?.planId ? plans.find((p) => p.id === options.planId) : undefined) ||
+      plans.find((p) => p.id === member.membershipPlanId) ||
+      plans.find(
+        (p) =>
+          member.membershipPlanName &&
+          p.name.toLowerCase() === member.membershipPlanName.toLowerCase()
+      );
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const curExp = (member.expirationDate || todayIso).slice(0, 10);
+    const baseStart = options?.nextStartDate || (curExp >= todayIso ? curExp : todayIso);
+    const cycleDays = member.billingCycleDays || plan?.durationDays || 30;
+    const baseMs = Date.parse(`${baseStart}T00:00:00.000Z`);
+    const nextExp =
+      options?.nextExpirationDate ||
+      new Date((Number.isFinite(baseMs) ? baseMs : Date.now()) + cycleDays * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const nextSessions =
+      options?.nextRemainingSessions !== undefined
+        ? options.nextRemainingSessions
+        : plan?.totalSessions != null && plan.totalSessions > 0
+        ? plan.totalSessions
+        : member.remainingSessions;
+
+    updateMember(member.id, {
+      status: 'Active',
+      startDate: baseStart,
+      expirationDate: nextExp,
+      remainingSessions: nextSessions,
+    });
+
+    const ensured = ensurePartyForEntity({
+      entityType: 'member',
+      entityId: member.id,
+      displayName: member.fullName,
+      phone: member.phoneNumber,
+      email: member.email,
+      notes: member.notes,
+    });
+
+    const amountDzd = Math.max(0, Number(plan?.price?.amount ?? 0));
+    if (amountDzd > 0) {
+      recordUnifiedPayment({
+        sourceVertical: 'membership_session',
+        partyId: ensured.party.id,
+        partyName: member.fullName,
+        method: options?.paymentMethod || 'cash',
+        direction: 'inflow',
+        amountDzd,
+        notes: `Renouvellement abonnement · ${plan?.name || member.membershipPlanName || member.id}`,
+        skipRewardEvent: true,
+      });
+    }
+
+    emitBusinessRewardEvent({
+      eventType: 'membership_renewed',
+      sourceVertical: 'membership_session',
+      partyId: ensured.party.id,
+      amountCentimes: dzdToCentimes(amountDzd),
+      sourceRecordType: 'membership_renewal',
+      sourceRecordId: `${member.id}_${nextExp}`,
+      idempotencyKey: `evt_mem_renew_${member.id}_${nextExp}`,
+      payload: {
+        memberId: member.id,
+        planId: plan?.id || member.membershipPlanId,
+        planName: plan?.name || member.membershipPlanName,
+        cycleDays,
+      },
+    });
+
+    return {
+      memberId: member.id,
+      partyId: ensured.party.id,
+      nextStartDate: baseStart,
+      nextExpirationDate: nextExp,
+      nextRemainingSessions: nextSessions,
+      amountDzd,
+    };
+  };
+
   const runAutoRenewalsForEligibleMembers = (leadDays = 3) => {
     const candidates = collectAutoRenewalCandidates({
       members: selectCurrentMembersFromState(globalState),
@@ -12860,11 +13137,11 @@ function createAtriumActions() {
       leadDays,
     });
     for (const c of candidates) {
-      updateMember(c.member.id, {
-        status: 'Active',
-        startDate: c.nextStartDate,
-        expirationDate: c.nextExpirationDate,
-        remainingSessions: c.nextRemainingSessions,
+      renewMemberSubscriptionAction(c.member.id, {
+        planId: c.plan.id,
+        nextStartDate: c.nextStartDate,
+        nextExpirationDate: c.nextExpirationDate,
+        nextRemainingSessions: c.nextRemainingSessions,
       });
     }
     return candidates;
@@ -15438,6 +15715,34 @@ function createAtriumActions() {
         appointmentService.upsertLoyaltyEntry(entry, ctx).catch(() => {});
       }
     }
+
+    if (options?.rewardRedemptionId) {
+      commitRewardRedemption(options.rewardRedemptionId);
+    }
+    emitBusinessRewardEvent({
+      eventType: 'appointment_completed',
+      sourceVertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      partyId: options?.partyId,
+      customerLookup: {
+        entityType: 'member',
+        entityId: apt.clientId || `salon_cli_${apt.id}`,
+        displayName: apt.clientName,
+        phone: client?.phoneNumber,
+        email: client?.email,
+      },
+      amountCentimes: dzdToCentimes(saleAmountDzd + centimesToDzd(settlement.depositAppliedCentimes)),
+      items: [
+        {
+          itemId: apt.serviceId,
+          name: apt.serviceName,
+          quantity: 1,
+          amountCentimes: dzdToCentimes(apt.price),
+        },
+      ],
+      sourceRecordType: 'salon_appointment',
+      sourceRecordId: apt.id,
+      idempotencyKey: `evt_apt_${apt.id}`,
+    });
 
     const checkoutLang = globalState.language || 'fr';
     const localizedService = getLocalizedServiceName(apt.serviceId, apt.serviceName, checkoutLang);
@@ -31198,6 +31503,12 @@ function createAtriumActions() {
         | 'systemLanguage'
         | 'negativeVariancePinThresholdCentimes'
         | 'defaultMotionTier'
+        | 'tradePresetId'
+        | 'enabledModules'
+        | 'disabledModules'
+        | 'terminologyOverrides'
+        | 'activeFieldSets'
+        | 'defaultDocumentTemplate'
         | 'rewardsPolicy'
       >
     >
@@ -32608,6 +32919,7 @@ function createAtriumActions() {
     instrumentDueDate?: string;
     notes?: string;
     idempotencyKey?: string;
+    skipRewardEvent?: boolean;
   }): UnifiedPayment | null => {
     const amountCentimes = dzdToCentimes(Math.max(0, Number(input.amountDzd || 0)));
     if (amountCentimes <= 0) return null;
@@ -32769,7 +33081,11 @@ function createAtriumActions() {
       // Operational payment recording remains resilient
     }
 
-    if (paymentRecord.direction === 'inflow' && paymentRecord.status === 'posted') {
+    if (
+      !input.skipRewardEvent &&
+      paymentRecord.direction === 'inflow' &&
+      paymentRecord.status === 'posted'
+    ) {
       emitBusinessRewardEvent({
         eventType: 'invoice_paid_on_time',
         sourceVertical: ctx.sourceVertical as RewardEventRecord['sourceVertical'],
@@ -33980,7 +34296,7 @@ function createAtriumActions() {
         cr.partyId === source.id ? { ...cr, partyId: target.id, updatedAt: nowIso } : cr
       ),
       clientCards: (globalState.clientCards || []).map((card) =>
-        card.crmPartyId === source.id ? { ...card, crmPartyId: target.id, updatedAt: nowIso } : card
+        card.clientId === source.id ? { ...card, clientId: target.id } : card
       ),
       rewardVouchers: (globalState.rewardVouchers || []).map((v) =>
         v.partyId === source.id ? { ...v, partyId: target.id, updatedAt: nowIso } : v
@@ -39225,6 +39541,7 @@ function createAtriumActions() {
     resumeMemberSubscription,
     switchMemberPlanMidCycle,
     refundMemberUnusedSessions,
+    renewMemberSubscription: renewMemberSubscriptionAction,
     runAutoRenewalsForEligibleMembers,
     recordTrainerCommission,
     postTrainerCommissionsToPayroll,
@@ -39719,6 +40036,7 @@ function createAtriumActions() {
     registerRewardReferral,
     markRewardExpiryNotified,
     processRewardExpiryBatch,
+    syncGroupBEntities,
     showToast,
   };
 }
@@ -40104,6 +40422,17 @@ export function useAtriumStore() {
     garageTechCommissions: currentGarageTechCommissions,
     realEstateAgentCommissions: currentRealEstateAgentCommissions,
     mfgPieceRateEntries: currentMfgPieceRateEntries,
+    garageOrders: selectCurrentGarageOrdersFromState(state),
+    reLeases: selectCurrentReLeasesFromState(state),
+    medicalPrescriptions: selectCurrentMedicalPrescriptionsFromState(state),
+    chifaClaims: selectCurrentChifaClaimsFromState(state),
+    contractorProjects: selectCurrentContractorProjectsFromState(state),
+    contractorDgps: selectCurrentContractorDgpsFromState(state),
+    logisticsShipments: selectCurrentLogisticsShipmentsFromState(state),
+    agriTickets: selectCurrentAgriTicketsFromState(state),
+    mfgOrders: selectCurrentMfgOrdersFromState(state),
+    legalMatters: selectCurrentLegalMattersFromState(state),
+    notaryDeeds: selectCurrentNotaryDeedsFromState(state),
     unifiedDocuments: currentUnifiedDocuments,
     allUnifiedDocuments: state.unifiedDocuments || [],
     unifiedPayments: currentUnifiedPayments,

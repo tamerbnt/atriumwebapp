@@ -26,7 +26,7 @@ import {
   validateEscrowGuardedRelease,
   createDefaultArbitrationMilestones,
 } from '../../../utils/legalDepth';
-import { useAtriumSelector } from '../../../services/store';
+import { atriumActions, useAtriumSelector } from '../../../services/store';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
@@ -747,6 +747,10 @@ export const useLegalData = () => {
   useIdlePersist('atrium_legal_bailiff_acts_v2', bailiffActs);
   useIdlePersist('atrium_legal_arbitration_v2', arbitrationTimelines);
   useIdlePersist('atrium_legal_client_ledgers_v2', clientLedgers);
+
+  useEffect(() => {
+    atriumActions.syncGroupBEntities({ legalMatters: matters, notaryDeeds }, activeBranchId);
+  }, [matters, notaryDeeds, activeBranchId]);
 
   // Hydrate Legal & Notary workspace from Supabase when configured
   useEffect(() => {

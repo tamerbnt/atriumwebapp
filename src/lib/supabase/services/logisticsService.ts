@@ -100,7 +100,7 @@ export const logisticsService = {
         let query = (client as any)
           .from('logistics_parcels')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, tracking_code, merchant_name, recipient_name, recipient_phone, wilaya_name, commune, cod_amount_dzd, delivery_fee_dzd, weight_kg, volumetric_weight_kg, status, delivery_mode, bag_id, pod_signature_url, pod_photo_path, pod_gps_lat, pod_gps_lng, pod_signed_at, pod_signed_by, otp_attempts, otp_locked_until, return_reason_code, attempt_count, assigned_driver_name, public_share_code, settled_at, version, created_at'
+            'id, account_id, business_id, branch_id, staff_id, crm_party_id, tracking_code, merchant_name, recipient_name, recipient_phone, wilaya_name, commune, cod_amount_dzd, delivery_fee_dzd, weight_kg, volumetric_weight_kg, status, delivery_mode, bag_id, pod_signature_url, pod_photo_path, pod_gps_lat, pod_gps_lng, pod_signed_at, pod_signed_by, otp_attempts, otp_locked_until, return_reason_code, attempt_count, assigned_driver_name, public_share_code, settled_at, version, created_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -120,6 +120,7 @@ export const logisticsService = {
           businessId: row.business_id,
           branchId: row.branch_id,
           staffId: row.staff_id || '',
+          crmPartyId: row.crm_party_id || meta.crmPartyId || undefined,
           trackingCode: row.tracking_code,
           merchantName: row.merchant_name,
           recipientName: row.recipient_name,
@@ -172,6 +173,7 @@ export const logisticsService = {
     const payload = {
       id: toValidUuid(ship.id),
       ...trace,
+      crm_party_id: ship.crmPartyId ? toValidUuid(ship.crmPartyId) : null,
       tracking_code: ship.trackingCode,
       merchant_id: null,
       merchant_name: ship.merchantName,
@@ -180,6 +182,7 @@ export const logisticsService = {
       wilaya_code: wilayaCodeMatch ? wilayaCodeMatch[1].padStart(2, '0') : '16',
       wilaya_name: ship.destinationWilaya,
       commune: packMeta(ship.destinationAddress, {
+        crmPartyId: ship.crmPartyId,
         uiStatus: ship.status,
         dimensionsCm: ship.dimensionsCm,
         bagId: ship.bagId,
@@ -458,7 +461,7 @@ export const logisticsService = {
         let query = (client as any)
           .from('logistics_remittances')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, remittance_number, merchant_name, gross_cod_dzd, fees_deducted_dzd, net_paid_dzd, payment_method, status, remitted_at, version'
+            'id, account_id, business_id, branch_id, staff_id, crm_party_id, remittance_number, merchant_name, gross_cod_dzd, fees_deducted_dzd, net_paid_dzd, payment_method, status, remitted_at, version'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -475,6 +478,7 @@ export const logisticsService = {
         if (meta.batch) {
           return {
             ...(meta.batch as MerchantRemittanceBatch),
+            crmPartyId: row.crm_party_id || (meta.batch as MerchantRemittanceBatch).crmPartyId || undefined,
             version: row.version != null ? Number(row.version) : (meta.batch as MerchantRemittanceBatch).version,
           };
         }
@@ -484,6 +488,7 @@ export const logisticsService = {
           businessId: row.business_id,
           branchId: row.branch_id,
           staffId: row.staff_id || '',
+          crmPartyId: row.crm_party_id || undefined,
           batchNumber: row.remittance_number,
           merchantName,
           ccpAccount: meta.ccpAccount || '',
@@ -521,6 +526,7 @@ export const logisticsService = {
     const payload = {
       id: toValidUuid(batch.id),
       ...trace,
+      crm_party_id: batch.crmPartyId ? toValidUuid(batch.crmPartyId) : null,
       remittance_number: batch.batchNumber,
       merchant_id: merchantUuid,
       merchant_name: packMeta(batch.merchantName, { batch }),
@@ -839,6 +845,7 @@ export const logisticsService = {
     const payload = {
       id: toValidUuid(inv.id),
       ...trace,
+      crm_party_id: inv.crmPartyId ? toValidUuid(inv.crmPartyId) : null,
       invoice_number: inv.invoiceNumber,
       merchant_name: inv.merchantName,
       period_label: inv.periodLabel,

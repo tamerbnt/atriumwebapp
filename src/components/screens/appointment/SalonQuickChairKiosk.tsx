@@ -25,11 +25,13 @@ import {
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
-  selectCurrentCrmPartiesFromState,
   selectCurrentCrmCredentialsFromState,
+  selectCurrentCrmPartiesFromState,
+  selectCurrentCrmPartyLinksFromState,
   selectCurrentMembersFromState,
   selectCurrentProductsFromState,
   selectCurrentRbacPermissionsFromState,
+  selectCurrentRewardWalletsFromState,
   selectCurrentSalonChairStationsFromState,
 } from '../../../services/store';
 import { SalonChairStation } from '../../../types/index';
@@ -37,6 +39,8 @@ import { sequenceService, toValidUuid } from '../../../lib/supabase/index';
 import { dzdToCentimes, centimesToDzd } from '../../../utils/money';
 import { computeElapsedMinutesFromIso } from '../../../utils/step6Persistence';
 import { calculateArt317Timbre, formatMoney } from '../../../utils/rules';
+import { normalizeAlgerianPhoneForCrm } from '../../../utils/crmPartyEngine';
+import { computeWalletAvailableBalances } from '../../../utils/rewardsEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { SkeletonKioskGrid } from '../../ui/skeleton/StructuralSkeletons';
@@ -78,7 +82,9 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     currentBranch,
     currentBusiness,
     crmParties,
+    crmPartyLinks,
     crmCredentials,
+    rewardWallets,
     members,
     salonChairStations,
     products,
@@ -100,7 +106,9 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       currentBranch: selectCurrentBranchFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
       crmParties: selectCurrentCrmPartiesFromState(s),
+      crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
+      rewardWallets: selectCurrentRewardWalletsFromState(s),
       members: selectCurrentMembersFromState(s),
       salonChairStations: selectCurrentSalonChairStationsFromState(s),
       products: selectCurrentProductsFromState(s),
@@ -117,7 +125,15 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     shallowEqualObjects
   );
 
-  const { updateSalonChairStation, recordCrmWalletEntry, retryCloudSync } = useAtriumActions();
+  const {
+    updateSalonChairStation,
+    recordCrmWalletEntry,
+    ensurePartyForEntity,
+    reserveRewardRedemption,
+    commitRewardRedemption,
+    emitBusinessRewardEvent,
+    retryCloudSync,
+  } = useAtriumActions();
   const taxContext = useTaxRegimeContext();
   const isRtl = language === 'ar';
 
@@ -200,6 +216,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
   const [isAddClientModalOpen, setIsAddClientModalOpen] = useState(false);
   const [targetStationId, setTargetStationId] = useState('ws_1');
   const [newClientName, setNewClientName] = useState('');
+  const [newClientPhone, setNewClientPhone] = useState('');
+  const [newClientPartyId, setNewClientPartyId] = useState<string | undefined>(undefined);
   const [selectedServiceId, setSelectedServiceId] = useState(servicesCatalog[0]?.id || '');
   const [selectedStylistId, setSelectedStylistId] = useState(staff[0]?.id || '');
   const [inspectedStationId, setInspectedStationId] = useState<string | null>(null);
@@ -250,6 +268,64 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     if (st.servicePriceCentimes != null) return centimesToDzd(st.servicePriceCentimes);
     return Number(st.servicePriceDzd || 0);
   }, []);
+
+  const resolveStationPartyAndWallet = useCallback(
+    (station?: SalonChairStation | null) => {
+      if (!station) return { party: undefined, spendableDzd: 0, availableAvoirCentimes: 0, availableCreditCentimes: 0 };
+      let party = station.partyId
+        ? crmParties.find((p) => !p.deletedAt && p.id === station.partyId)
+        : undefined;
+
+      if (!party && station.partyId) {
+        const link = crmPartyLinks.find((l) => !l.deletedAt && l.entityId === station.partyId);
+        if (link) {
+          party = crmParties.find((p) => !p.deletedAt && p.id === link.partyId);
+        }
+      }
+
+      if (!party && station.clientPhone) {
+        const normPhone = normalizeAlgerianPhoneForCrm(station.clientPhone);
+        if (normPhone.e164) {
+          party = crmParties.find(
+            (p) =>
+              !p.deletedAt &&
+              (p.phoneE164 === normPhone.e164 ||
+                normalizeAlgerianPhoneForCrm(p.phoneRaw).e164 === normPhone.e164)
+          );
+        }
+      }
+
+      if (!party && station.clientName) {
+        const nameLower = station.clientName.trim().toLowerCase();
+        party = crmParties.find(
+          (p) => !p.deletedAt && p.displayName.trim().toLowerCase() === nameLower
+        );
+      }
+
+      if (!party) {
+        return { party: undefined, spendableDzd: 0, availableAvoirCentimes: 0, availableCreditCentimes: 0 };
+      }
+
+      const rw = rewardWallets.find((w) => w.partyId === party!.id && !w.deletedAt);
+      if (rw) {
+        const avail = computeWalletAvailableBalances(rw);
+        return {
+          party,
+          spendableDzd: centimesToDzd(avail.totalSpendableCentimes),
+          availableAvoirCentimes: avail.availableAvoirCentimes,
+          availableCreditCentimes: avail.availableCreditCentimes,
+        };
+      }
+      const legacyCentimes = Math.max(0, party.walletBalanceCentimes || 0);
+      return {
+        party,
+        spendableDzd: Math.round(legacyCentimes / 100),
+        availableAvoirCentimes: legacyCentimes,
+        availableCreditCentimes: 0,
+      };
+    },
+    [crmParties, crmPartyLinks, rewardWallets]
+  );
 
   const metrics = useMemo(() => {
     const occupiedCount = workstationsList.filter((w) => Boolean(activeStations[w.id])).length;
@@ -342,9 +418,39 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         event.lookupHit?.kind === 'client' || event.parsed.tokenType === 'client';
       if (!isClient) return false;
       const clientLabel = event.lookupHit?.label?.trim();
+      const hitEntityId = event.lookupHit?.id || event.parsed.entityId;
+      const credMatch = crmCredentials.find(
+        (c) =>
+          !c.deletedAt &&
+          c.status === 'active' &&
+          (c.credentialValue === event.raw ||
+            c.entityId === hitEntityId ||
+            (event.parsed.entityId && c.entityId === event.parsed.entityId))
+      );
+      const linkMatch = hitEntityId
+        ? crmPartyLinks.find((l) => !l.deletedAt && l.entityId === hitEntityId)
+        : undefined;
+      const resolvedParty =
+        (credMatch?.partyId
+          ? crmParties.find((p) => !p.deletedAt && p.id === credMatch.partyId)
+          : undefined) ||
+        (linkMatch
+          ? crmParties.find((p) => !p.deletedAt && p.id === linkMatch.partyId)
+          : undefined) ||
+        (hitEntityId
+          ? crmParties.find((p) => !p.deletedAt && p.id === hitEntityId)
+          : undefined);
+      const resolvedPhone =
+        resolvedParty?.phoneLocal ||
+        resolvedParty?.phoneRaw ||
+        members.find((m) => m.id === hitEntityId)?.phoneNumber ||
+        '';
+
       if (clientLabel) {
         const activeEntry = Object.entries(activeStations).find(
-          ([, st]) => st.clientName?.toLowerCase() === clientLabel.toLowerCase()
+          ([, st]) =>
+            (resolvedParty && st.partyId === resolvedParty.id) ||
+            st.clientName?.toLowerCase() === clientLabel.toLowerCase()
         );
         if (activeEntry) {
           handleAdvanceStage(activeEntry[0]);
@@ -357,8 +463,10 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         }
         setNewClientName(clientLabel);
       } else if (event.parsed.entityId) {
-        setNewClientName(event.parsed.entityId);
+        setNewClientName(resolvedParty?.displayName || event.parsed.entityId);
       }
+      setNewClientPartyId(resolvedParty?.id);
+      setNewClientPhone(resolvedPhone);
       const firstFree = workstationsList.find((ws) => !activeStations[ws.id]);
       if (firstFree) {
         setTargetStationId(firstFree.id);
@@ -371,7 +479,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       });
       return true;
     });
-  }, [activeStations, workstationsList, handleAdvanceStage, isRtl]);
+  }, [activeStations, workstationsList, handleAdvanceStage, isRtl, crmCredentials, crmPartyLinks, crmParties, members]);
 
   const handleConfirmCheckout = useCallback(async () => {
     if (!checkoutModalStationKey || isCheckingOut) return;
@@ -419,11 +527,9 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       }
 
       const priceDzd = getStationPriceDzd(current);
-      const clientNameLower = (current.clientName || '').trim().toLowerCase();
-      const matchedParty = clientNameLower
-        ? crmParties.find((p) => !p.deletedAt && p.displayName.trim().toLowerCase() === clientNameLower)
-        : undefined;
-      const partyWalletDzd = Math.round((matchedParty?.walletBalanceCentimes || 0) / 100);
+      const walletInfo = resolveStationPartyAndWallet(current);
+      const matchedParty = walletInfo.party;
+      const partyWalletDzd = walletInfo.spendableDzd;
 
       if (paymentMethod === 'wallet' && (!matchedParty || partyWalletDzd < priceDzd)) {
         showToast({
@@ -445,12 +551,57 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       };
 
       if (paymentMethod === 'wallet' && matchedParty) {
-        recordCrmWalletEntry({
+        const targetCentimes = dzdToCentimes(priceDzd);
+        const avoirPortion = Math.min(walletInfo.availableAvoirCentimes, targetCentimes);
+        const creditPortion = Math.min(
+          walletInfo.availableCreditCentimes,
+          Math.max(0, targetCentimes - avoirPortion)
+        );
+        const res = reserveRewardRedemption({
           partyId: matchedParty.id,
-          entryType: 'credit_spend',
-          amountDzd: priceDzd,
-          referenceDocId: seqRes.data.formattedNumber,
-          note: `Salon Express Checkout · ${current.serviceName || ''}`,
+          sourceDocType: 'salon_chair_checkout',
+          sourceDocId: seqRes.data.formattedNumber,
+          avoirCentimes: avoirPortion,
+          creditCentimes: creditPortion,
+        });
+        if (res.ok) {
+          commitRewardRedemption(res.redemption.id);
+        } else {
+          recordCrmWalletEntry({
+            partyId: matchedParty.id,
+            entryType: 'credit_spend',
+            amountDzd: priceDzd,
+            referenceDocId: seqRes.data.formattedNumber,
+            note: `Salon Express Checkout · ${current.serviceName || ''}`,
+          });
+        }
+      }
+
+      const settledParty =
+        matchedParty ||
+        (current.clientName || current.clientPhone
+          ? ensurePartyForEntity({
+              entityType: 'member',
+              entityId: current.currentAppointmentId || `salon_chair_${seqRes.data.formattedNumber}`,
+              displayName: current.clientName || 'Client Salon',
+              phone: current.clientPhone,
+            }).party
+          : null);
+
+      if (settledParty) {
+        emitBusinessRewardEvent({
+          eventType: 'appointment_completed',
+          sourceVertical: 'appointment_service',
+          partyId: settledParty.id,
+          amountCentimes: dzdToCentimes(priceDzd),
+          sourceRecordType: 'salon_chair_checkout',
+          sourceRecordId: seqRes.data.formattedNumber,
+          idempotencyKey: `evt_chair_${seqRes.data.formattedNumber}`,
+          payload: {
+            serviceName: current.serviceName,
+            workstationId: current.workstationId,
+            paymentMethod,
+          },
         });
       }
 
@@ -458,7 +609,9 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         workstationId: current.workstationId || checkoutModalStationKey,
         workstationName: current.workstationName || wsMeta?.name || checkoutModalStationKey,
         stage: 'waiting',
+        partyId: undefined,
         clientName: undefined,
+        clientPhone: undefined,
         serviceName: undefined,
         servicePriceDzd: undefined,
         servicePriceCentimes: undefined,
@@ -484,9 +637,13 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     isRtl,
     language,
     getStationPriceDzd,
+    resolveStationPartyAndWallet,
     paymentMethod,
-    crmParties,
+    reserveRewardRedemption,
+    commitRewardRedemption,
     recordCrmWalletEntry,
+    ensurePartyForEntity,
+    emitBusinessRewardEvent,
     updateSalonChairStation,
   ]);
 
@@ -513,10 +670,24 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         });
         return;
       }
+      let resolvedPartyId = newClientPartyId;
+      const trimmedPhone = newClientPhone.trim();
+      if (!resolvedPartyId && (clientLabel || trimmedPhone)) {
+        const preMatched = resolveStationPartyAndWallet({
+          workstationId: targetStationId,
+          workstationName: wsMeta?.name || targetStationId.toUpperCase(),
+          clientName: clientLabel,
+          clientPhone: trimmedPhone || undefined,
+          stage: 'waiting',
+        }).party;
+        resolvedPartyId = preMatched?.id;
+      }
       updateSalonChairStation({
         workstationId: targetStationId,
         workstationName: wsMeta?.name || targetStationId.toUpperCase(),
+        partyId: resolvedPartyId,
         clientName: clientLabel,
+        clientPhone: trimmedPhone || undefined,
         serviceName: service.name || 'Prestation Salon',
         servicePriceDzd: priceDzd,
         servicePriceCentimes: dzdToCentimes(priceDzd),
@@ -528,9 +699,11 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       });
       setIsAddClientModalOpen(false);
       setNewClientName('');
+      setNewClientPhone('');
+      setNewClientPartyId(undefined);
       setAddClientError(null);
     },
-    [servicesCatalog, selectedServiceId, staff, selectedStylistId, workstationsList, targetStationId, newClientName, isRtl, updateSalonChairStation]
+    [servicesCatalog, selectedServiceId, staff, selectedStylistId, workstationsList, targetStationId, newClientName, newClientPhone, newClientPartyId, resolveStationPartyAndWallet, isRtl, updateSalonChairStation]
   );
 
   const activeCheckoutStation = checkoutModalStationKey
@@ -1012,11 +1185,9 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
               </div>
             </div>
             {(() => {
-              const clientLower = (retainedCheckoutStation.clientName || '').trim().toLowerCase();
-              const matchedParty = clientLower
-                ? crmParties.find((p) => !p.deletedAt && p.displayName.trim().toLowerCase() === clientLower)
-                : undefined;
-              const walletDzd = Math.round((matchedParty?.walletBalanceCentimes || 0) / 100);
+              const walletInfo = resolveStationPartyAndWallet(retainedCheckoutStation);
+              const matchedParty = walletInfo.party;
+              const walletDzd = walletInfo.spendableDzd;
               return (
                 <>
                   {matchedParty && walletDzd > 0 && (
@@ -1117,8 +1288,21 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                   label={isRtl ? 'اسم الزبون' : 'Nom du client'}
                   required
                   value={newClientName}
-                  onChange={setNewClientName}
+                  onChange={(val) => {
+                    setNewClientName(val);
+                    if (newClientPartyId) setNewClientPartyId(undefined);
+                  }}
                   placeholder="Ex: Karim Mansouri"
+                />
+                <LabelInput
+                  field="newClientPhone"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={isRtl ? 'رقم الهاتف' : 'Téléphone'}
+                  value={newClientPhone}
+                  onChange={setNewClientPhone}
+                  placeholder="0550 12 34 56"
                 />
                 <LabelSelect
                   field="selectedServiceId"

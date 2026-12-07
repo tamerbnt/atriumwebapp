@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   BusinessSiteRecord,
   SiteSubmissionLineItem,
@@ -22,6 +23,291 @@ const submissionStore = new Map<string, SiteSubmissionRecord[]>(); // keyed by s
 const submissionIdempotency = new Map<string, SiteSubmissionRecord>();
 const parcelLookupStore = new Map<string, { businessId: string; status: string; updatedAt: string; wilayaName: string }>();
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function getSiteAdminSupabase(): SupabaseClient | null {
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !key || !url.startsWith('http')) return null;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<void> {
+  const admin = getSiteAdminSupabase();
+  if (!admin || !UUID_RE.test(site.id) || !UUID_RE.test(site.accountId) || !UUID_RE.test(site.businessId)) {
+    return;
+  }
+  try {
+    await admin.from('sites').upsert(
+      {
+        id: site.id,
+        account_id: site.accountId,
+        business_id: site.businessId,
+        branch_id: site.branchId && UUID_RE.test(site.branchId) ? site.branchId : null,
+        context: site.context,
+        slug: site.slug,
+        slug_history: site.slugHistory || [],
+        status: site.status,
+        suspension_reason: site.suspensionReason || null,
+        suspended_at: site.suspendedAt || null,
+        template_key: site.templateKey,
+        trade_variant: site.tradeVariant || null,
+        default_lang: site.defaultLang,
+        published_version_id: site.publishedVersionId && UUID_RE.test(site.publishedVersionId) ? site.publishedVersionId : null,
+        draft_content: site.draftContent || {},
+        draft_updated_at: site.draftUpdatedAt || site.updatedAt,
+        published_at: site.publishedAt || null,
+        plan_flags: site.planFlags || {},
+        updated_at: site.updatedAt || new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+    if (site.settings) {
+      await admin.from('site_settings').upsert(
+        {
+          account_id: site.accountId,
+          business_id: site.businessId,
+          site_id: site.id,
+          languages: site.settings.languages || ['fr', 'ar'],
+          whatsapp: site.settings.whatsapp || null,
+          phone: site.settings.phone || null,
+          email: site.settings.email || null,
+          address_fr: site.settings.addressFr || null,
+          address_ar: site.settings.addressAr || null,
+          wilaya_code: site.settings.wilayaCode ?? null,
+          payment_options: site.settings.paymentOptions || {},
+          shipping_options: site.settings.shippingOptions || {},
+          wilaya_delivery_fees: site.settings.wilayaDeliveryFees || {},
+          hours: site.settings.hours || {},
+          after_submit_message: {
+            fr: site.settings.afterSubmitMessageFr,
+            ar: site.settings.afterSubmitMessageAr,
+          },
+          privacy_notice_fr: site.settings.privacyNoticeFr || null,
+          privacy_notice_ar: site.settings.privacyNoticeAr || null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'site_id' }
+      );
+    }
+  } catch (err) {
+    console.warn('[publicSiteEngine] supabase site upsert failed:', err);
+  }
+}
+
+async function persistSiteSubmissionToSupabase(sub: SiteSubmissionRecord): Promise<void> {
+  const admin = getSiteAdminSupabase();
+  if (!admin || !UUID_RE.test(sub.accountId) || !UUID_RE.test(sub.businessId) || !UUID_RE.test(sub.siteId)) {
+    return;
+  }
+  try {
+    await admin.from('site_submissions').upsert(
+      {
+        id: UUID_RE.test(sub.id) ? sub.id : crypto.randomUUID(),
+        account_id: sub.accountId,
+        business_id: sub.businessId,
+        branch_id: sub.branchId && UUID_RE.test(sub.branchId) ? sub.branchId : null,
+        site_id: sub.siteId,
+        reference_code: sub.referenceCode,
+        kind: sub.kind,
+        status: sub.status,
+        customer_name: sub.customerName,
+        customer_phone: sub.customerPhone,
+        customer_email: sub.customerEmail || null,
+        wilaya_code: sub.wilayaCode ?? null,
+        commune: sub.commune || null,
+        delivery_mode: sub.deliveryMode || 'pickup',
+        payment_method: sub.paymentMethod || 'cod',
+        payload: {
+          ...sub.payload,
+          items: sub.items,
+          clientSubmissionId: sub.id,
+        },
+        computed_subtotal_centimes: sub.computedSubtotalCentimes,
+        delivery_fee_centimes: sub.deliveryFeeCentimes,
+        computed_total_centimes: sub.computedTotalCentimes,
+        price_rechecked_at: sub.priceRecheckedAt,
+        stock_deducted_at: sub.stockDeductedAt || null,
+        converted_link_type: sub.convertedLinkType || null,
+        converted_link_id: sub.convertedLinkId || null,
+        utm_source: sub.utmSource || null,
+        utm_medium: sub.utmMedium || null,
+        utm_campaign: sub.utmCampaign || null,
+        updated_at: sub.updatedAt,
+      },
+      { onConflict: 'site_id,reference_code' }
+    );
+  } catch (err) {
+    console.warn('[publicSiteEngine] supabase submission upsert failed:', err);
+  }
+}
+
+export async function hydratePublicSitesFromSupabase(): Promise<number> {
+  const admin = getSiteAdminSupabase();
+  if (!admin) return 0;
+  try {
+    const { data: siteRows } = await admin
+      .from('sites')
+      .select(
+        'id, account_id, business_id, branch_id, context, slug, slug_history, status, suspension_reason, suspended_at, template_key, trade_variant, default_lang, published_version_id, draft_content, draft_updated_at, published_at, plan_flags, created_at, updated_at'
+      )
+      .is('deleted_at', null)
+      .limit(1000);
+    if (!Array.isArray(siteRows) || siteRows.length === 0) return 0;
+
+    const [{ data: settingsRows }, { data: catalogRows }, { data: subRows }] = await Promise.all([
+      admin.from('site_settings').select('*').is('deleted_at', null),
+      admin.from('site_catalog_items').select('*').is('deleted_at', null),
+      admin.from('site_submissions').select('*').is('deleted_at', null).order('created_at', { ascending: false }).limit(2000),
+    ]);
+
+    const settingsBySite = new Map<string, Record<string, unknown>>();
+    for (const s of settingsRows || []) {
+      settingsBySite.set(String(s.site_id), s as Record<string, unknown>);
+    }
+    const catalogBySite = new Map<string, Array<Record<string, unknown>>>();
+    for (const c of catalogRows || []) {
+      const sid = String(c.site_id);
+      const arr = catalogBySite.get(sid) || [];
+      arr.push(c as Record<string, unknown>);
+      catalogBySite.set(sid, arr);
+    }
+
+    for (const r of siteRows) {
+      const siteId = String(r.id);
+      const st = settingsBySite.get(siteId);
+      const msg = (st?.after_submit_message as { fr?: string; ar?: string } | undefined) || {};
+      const record: BusinessSiteRecord = {
+        id: siteId,
+        accountId: String(r.account_id),
+        businessId: String(r.business_id),
+        branchId: r.branch_id ? String(r.branch_id) : undefined,
+        context: r.context as BusinessSiteRecord['context'],
+        slug: String(r.slug),
+        slugHistory: Array.isArray(r.slug_history) ? (r.slug_history as string[]) : [],
+        status: r.status as BusinessSiteRecord['status'],
+        suspensionReason: (r.suspension_reason as string | null) || undefined,
+        suspendedAt: (r.suspended_at as string | null) || undefined,
+        templateKey: String(r.template_key || 'modern'),
+        tradeVariant: (r.trade_variant as string | null) || undefined,
+        defaultLang: (r.default_lang || 'fr') as BusinessSiteRecord['defaultLang'],
+        publishedVersionId: (r.published_version_id as string | null) || undefined,
+        draftContent: (r.draft_content || {}) as BusinessSiteRecord['draftContent'],
+        draftUpdatedAt: String(r.draft_updated_at || r.updated_at),
+        publishedAt: (r.published_at as string | null) || undefined,
+        planFlags: (r.plan_flags || { allowCustomDomain: false, maxShowcaseItems: 12 }) as BusinessSiteRecord['planFlags'],
+        catalogItems: (catalogBySite.get(siteId) || []).map((c) => ({
+          id: String(c.id),
+          siteId,
+          businessId: String(c.business_id),
+          sourceTable: String(c.source_table || 'products'),
+          sourceId: String(c.source_id || ''),
+          itemKind: String(c.item_kind || 'product') as BusinessSiteRecord['catalogItems'][number]['itemKind'],
+          titleFr: String(c.title_fr || ''),
+          titleAr: String(c.title_ar || ''),
+          descFr: (c.desc_fr as string | null) || undefined,
+          descAr: (c.desc_ar as string | null) || undefined,
+          priceCentimes: Number(c.price_centimes || 0),
+          priceOnRequest: Boolean(c.price_on_request),
+          currency: String(c.currency || 'DZD'),
+          stockQty: c.stock_qty != null ? Number(c.stock_qty) : null,
+          available: Boolean(c.available),
+          isVisible: Boolean(c.is_visible),
+          photoUrl: (c.photo_url as string | null) || undefined,
+          badgeFr: (c.badge_fr as string | null) || undefined,
+          badgeAr: (c.badge_ar as string | null) || undefined,
+          sortOrder: Number(c.sort_order || 0),
+          updatedAt: String(c.updated_at || new Date().toISOString()),
+        })),
+        showcaseItems: [],
+        settings: {
+          languages: Array.isArray(st?.languages) ? (st.languages as ('fr' | 'ar' | 'en')[]) : ['fr', 'ar'],
+          whatsapp: (st?.whatsapp as string | null) || '',
+          phone: (st?.phone as string | null) || '',
+          email: (st?.email as string | null) || '',
+          addressFr: (st?.address_fr as string | null) || '',
+          addressAr: (st?.address_ar as string | null) || '',
+          wilayaCode: st?.wilaya_code != null ? Number(st.wilaya_code) : undefined,
+          paymentOptions: (st?.payment_options || { cod: true, pickupCash: true, ccpBaridimobInfo: false }) as BusinessSiteRecord['settings']['paymentOptions'],
+          shippingOptions: (st?.shipping_options || { pickup: true, localDelivery: true, wilayaCourier: true }) as BusinessSiteRecord['settings']['shippingOptions'],
+          wilayaDeliveryFees: (st?.wilaya_delivery_fees || {}) as Record<string, number>,
+          hours: (st?.hours || {}) as Record<string, string>,
+          afterSubmitMessageFr: msg.fr || 'Merci ! Votre demande est enregistrée.',
+          afterSubmitMessageAr: msg.ar || 'شكراً لكم! تم تسجيل طلبكم بنجاح.',
+          privacyNoticeFr: (st?.privacy_notice_fr as string | null) || undefined,
+          privacyNoticeAr: (st?.privacy_notice_ar as string | null) || undefined,
+        },
+        analytics: {
+          views: 0,
+          shares: 0,
+          whatsappClicks: 0,
+          callClicks: 0,
+          submissions: 0,
+          utmSources: {},
+        },
+        createdAt: String(r.created_at || new Date().toISOString()),
+        updatedAt: String(r.updated_at || new Date().toISOString()),
+      };
+      publicSiteStore.set(record.id, record);
+      slugToSiteId.set(record.slug.toLowerCase(), record.id);
+      for (const prevSlug of record.slugHistory || []) {
+        if (!slugToSiteId.has(prevSlug.toLowerCase())) {
+          slugToSiteId.set(prevSlug.toLowerCase(), record.id);
+        }
+      }
+    }
+
+    for (const s of subRows || []) {
+      const sid = String(s.site_id);
+      const payload = (s.payload || {}) as Record<string, unknown>;
+      const rec: SiteSubmissionRecord = {
+        id: typeof payload.clientSubmissionId === 'string' ? payload.clientSubmissionId : String(s.id),
+        accountId: String(s.account_id),
+        businessId: String(s.business_id),
+        branchId: s.branch_id ? String(s.branch_id) : undefined,
+        siteId: sid,
+        referenceCode: String(s.reference_code),
+        kind: s.kind as SiteSubmissionRecord['kind'],
+        status: s.status as WebsiteSubmissionStatus,
+        customerName: String(s.customer_name || ''),
+        customerPhone: String(s.customer_phone || ''),
+        customerEmail: (s.customer_email as string | null) || undefined,
+        wilayaCode: s.wilaya_code != null ? Number(s.wilaya_code) : undefined,
+        commune: (s.commune as string | null) || undefined,
+        deliveryMode: (s.delivery_mode || 'pickup') as SiteSubmissionRecord['deliveryMode'],
+        paymentMethod: (s.payment_method || 'cod') as SiteSubmissionRecord['paymentMethod'],
+        items: Array.isArray(payload.items) ? (payload.items as SiteSubmissionLineItem[]) : [],
+        payload: {
+          notes: typeof payload.notes === 'string' ? payload.notes : '',
+          preferredDate: typeof payload.preferredDate === 'string' ? payload.preferredDate : undefined,
+          regulatedLightMode: Boolean(payload.regulatedLightMode),
+          signupType: payload.signupType === 'client_brief' || payload.signupType === 'talent' ? payload.signupType : undefined,
+        },
+        computedSubtotalCentimes: Number(s.computed_subtotal_centimes || 0),
+        deliveryFeeCentimes: Number(s.delivery_fee_centimes || 0),
+        computedTotalCentimes: Number(s.computed_total_centimes || 0),
+        priceRecheckedAt: String(s.price_rechecked_at || s.created_at),
+        stockDeductedAt: (s.stock_deducted_at as string | null) || null,
+        convertedLinkType: (s.converted_link_type as SiteSubmissionRecord['convertedLinkType']) || undefined,
+        convertedLinkId: (s.converted_link_id as string | null) || undefined,
+        utmSource: (s.utm_source as string | null) || undefined,
+        utmMedium: (s.utm_medium as string | null) || undefined,
+        utmCampaign: (s.utm_campaign as string | null) || undefined,
+        createdAt: String(s.created_at || new Date().toISOString()),
+        updatedAt: String(s.updated_at || new Date().toISOString()),
+      };
+      const arr = submissionStore.get(sid) || [];
+      arr.push(rec);
+      submissionStore.set(sid, arr);
+    }
+
+    return siteRows.length;
+  } catch (err) {
+    console.warn('[publicSiteEngine] supabase hydration failed:', err);
+    return 0;
+  }
+}
+
 // CGNAT-safe sliding-window limiter: keyed by ip+uaHash+slug so shared mobile/carrier NAT IPs don't falsely collide
 const rateBuckets = new Map<string, number[]>();
 
@@ -33,6 +319,7 @@ export function syncPublicSiteSnapshotToServer(site: BusinessSiteRecord): Busine
       slugToSiteId.set(prevSlug.toLowerCase(), site.id);
     }
   }
+  void persistPublicSiteToSupabase(site);
   return site;
 }
 
@@ -273,6 +560,7 @@ export function createPublicSiteSubmission(
   }
   site.analytics.submissions += 1;
   publicSiteStore.set(site.id, site);
+  void persistSiteSubmissionToSupabase(submission);
 
   return { ok: true, submission, deduplicated: false };
 }
@@ -301,6 +589,7 @@ export function updateSiteSubmissionStatus(
   };
   list[idx] = updated;
   submissionStore.set(siteId, list);
+  void persistSiteSubmissionToSupabase(updated);
   return updated;
 }
 

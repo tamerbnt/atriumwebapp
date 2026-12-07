@@ -2,12 +2,14 @@ import { getSupabaseClient, isUuid, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
 import type {
+  RewardEventItemSnapshot,
   RewardEventRecord,
   RewardLedgerEntry,
   RewardProgram,
   RewardRedemption,
   RewardReferral,
   RewardRule,
+  RewardRuleSpec,
   RewardsPolicyConfig,
   RewardTier,
   RewardVoucher,
@@ -27,6 +29,275 @@ export interface RewardsHydrationPayload {
   events: RewardEventRecord[];
 }
 
+interface DynamicSelectQuery {
+  eq: (col: string, val: string) => {
+    order: (col: string, opts: { ascending: boolean }) => {
+      range: (from: number, to: number) => PromiseLike<{
+        data: Record<string, unknown>[] | null;
+        error: { message: string } | null;
+        count?: number | null;
+      }>;
+    };
+  };
+}
+
+interface DynamicFromApi {
+  from: (table: string) => {
+    select: (cols: string) => DynamicSelectQuery;
+  };
+  rpc: (
+    fn: string,
+    args: Record<string, unknown>
+  ) => Promise<{ data: unknown; error: { message: string } | null }>;
+}
+
+const DEFAULT_RULE_SPEC: RewardRuleSpec = {
+  conditions: {},
+  grant: { kind: 'points', mode: 'per_1000_dzd', value: 1, unitValueCentimes: 1000 },
+  limits: {},
+};
+
+const mapProgramFromDb = (r: Record<string, unknown>): RewardProgram => ({
+  id: String(r.id),
+  accountId: String(r.account_id),
+  businessId: String(r.business_id),
+  branchId: r.branch_id ? String(r.branch_id) : undefined,
+  categoryContext: String(r.category_context || 'pos_inventory') as RewardProgram['categoryContext'],
+  name: String(r.name || ''),
+  description: r.description ? String(r.description) : undefined,
+  audienceFilter:
+    (r.audience_filter as RewardProgram['audienceFilter']) || {},
+  scope: (r.scope || 'business') as RewardProgram['scope'],
+  crossBranchRedeem: Boolean(r.cross_branch_redeem ?? true),
+  budgetCapCentimes: r.budget_cap_centimes != null ? Number(r.budget_cap_centimes) : undefined,
+  spentCentimes: Number(r.spent_centimes ?? 0),
+  autoPauseOnBudget: Boolean(r.auto_pause_on_budget ?? true),
+  killSwitchActive: Boolean(r.kill_switch_active ?? false),
+  status: (r.status || 'draft') as RewardProgram['status'],
+  activeFrom: r.active_from ? String(r.active_from) : undefined,
+  activeTo: r.active_to ? String(r.active_to) : undefined,
+  version: r.version != null ? Number(r.version) : undefined,
+  createdByStaffId: r.created_by_staff_id ? String(r.created_by_staff_id) : undefined,
+  createdAt: String(r.created_at || new Date().toISOString()),
+  updatedAt: String(r.updated_at || new Date().toISOString()),
+  deletedAt: r.deleted_at ? String(r.deleted_at) : undefined,
+});
+
+const mapRuleFromDb = (r: Record<string, unknown>): RewardRule => {
+  const rawSpec = (r.rule_spec && typeof r.rule_spec === 'object'
+    ? r.rule_spec
+    : DEFAULT_RULE_SPEC) as Partial<RewardRuleSpec>;
+  const rawLimits = (r.limits_spec && typeof r.limits_spec === 'object'
+    ? r.limits_spec
+    : rawSpec.limits || {}) as RewardRule['limitsSpec'];
+  return {
+    id: String(r.id),
+    accountId: String(r.account_id),
+    businessId: String(r.business_id),
+    branchId: r.branch_id ? String(r.branch_id) : undefined,
+    programId: String(r.program_id),
+    linkedFormuleId: r.linked_formule_id ? String(r.linked_formule_id) : undefined,
+    recipeKey: r.recipe_key ? String(r.recipe_key) : undefined,
+    name: String(r.name || ''),
+    triggerType: String(r.trigger_type || 'sale_paid') as RewardRule['triggerType'],
+    ruleVersion: Number(r.rule_version ?? 1),
+    ruleSpec: {
+      conditions: rawSpec.conditions || {},
+      grant: rawSpec.grant || DEFAULT_RULE_SPEC.grant,
+      limits: rawLimits,
+    },
+    limitsSpec: rawLimits,
+    stackingMode: (r.stacking_mode || 'stack') as RewardRule['stackingMode'],
+    priority: Number(r.priority ?? 100),
+    isActive: Boolean(r.is_active ?? true),
+    version: r.version != null ? Number(r.version) : undefined,
+    createdAt: String(r.created_at || new Date().toISOString()),
+    updatedAt: String(r.updated_at || new Date().toISOString()),
+    deletedAt: r.deleted_at ? String(r.deleted_at) : undefined,
+  };
+};
+
+const mapTierFromDb = (r: Record<string, unknown>): RewardTier => ({
+  id: String(r.id),
+  accountId: String(r.account_id),
+  businessId: String(r.business_id),
+  branchId: r.branch_id ? String(r.branch_id) : undefined,
+  programId: r.program_id ? String(r.program_id) : undefined,
+  name: String(r.name || ''),
+  rankOrder: Number(r.rank_order ?? 1),
+  minLifetimeSpendCentimes: Number(r.min_lifetime_spend_centimes ?? 0),
+  minVisits: Number(r.min_visits ?? 0),
+  pointsMultiplier: Number(r.points_multiplier ?? 1),
+  perks: (r.perks && typeof r.perks === 'object' ? r.perks : {}) as RewardTier['perks'],
+  isActive: Boolean(r.is_active ?? true),
+  version: r.version != null ? Number(r.version) : undefined,
+  createdAt: String(r.created_at || new Date().toISOString()),
+  updatedAt: String(r.updated_at || new Date().toISOString()),
+  deletedAt: r.deleted_at ? String(r.deleted_at) : undefined,
+});
+
+const mapWalletFromDb = (r: Record<string, unknown>): RewardWallet => ({
+  id: String(r.id),
+  accountId: String(r.account_id),
+  businessId: String(r.business_id),
+  branchId: r.branch_id ? String(r.branch_id) : undefined,
+  partyId: String(r.party_id),
+  scopeKey: String(r.scope_key || 'business'),
+  prepaidAvoirCentimes: Number(r.prepaid_avoir_centimes ?? 0),
+  rewardCreditCentimes: Number(r.reward_credit_centimes ?? 0),
+  pointsBalance: Number(r.points_balance ?? 0),
+  stampsByProgram:
+    (r.stamps_by_program && typeof r.stamps_by_program === 'object'
+      ? (r.stamps_by_program as Record<string, number>)
+      : {}),
+  reservedAvoirCentimes: Number(r.reserved_avoir_centimes ?? 0),
+  reservedCreditCentimes: Number(r.reserved_credit_centimes ?? 0),
+  reservedPoints: Number(r.reserved_points ?? 0),
+  lifetimeEarnedPoints: Number(r.lifetime_earned_points ?? 0),
+  lifetimeRedeemedCentimes: Number(r.lifetime_redeemed_centimes ?? 0),
+  currentTierId: r.current_tier_id ? String(r.current_tier_id) : undefined,
+  version: r.version != null ? Number(r.version) : undefined,
+  createdAt: String(r.created_at || new Date().toISOString()),
+  updatedAt: String(r.updated_at || new Date().toISOString()),
+  deletedAt: r.deleted_at ? String(r.deleted_at) : undefined,
+});
+
+const mapLedgerEntryFromDb = (r: Record<string, unknown>): RewardLedgerEntry => ({
+  id: String(r.id),
+  accountId: String(r.account_id),
+  businessId: String(r.business_id),
+  branchId: r.branch_id ? String(r.branch_id) : undefined,
+  issuingBranchId: r.issuing_branch_id ? String(r.issuing_branch_id) : undefined,
+  redeemingBranchId: r.redeeming_branch_id ? String(r.redeeming_branch_id) : undefined,
+  walletId: String(r.wallet_id),
+  partyId: String(r.party_id),
+  programId: r.program_id ? String(r.program_id) : undefined,
+  ruleId: r.rule_id ? String(r.rule_id) : undefined,
+  ruleVersion: r.rule_version != null ? Number(r.rule_version) : undefined,
+  eventId: r.event_id ? String(r.event_id) : undefined,
+  redemptionId: r.redemption_id ? String(r.redemption_id) : undefined,
+  approvalRequestId: r.approval_request_id ? String(r.approval_request_id) : undefined,
+  entryType: String(r.entry_type || 'earn') as RewardLedgerEntry['entryType'],
+  currencyKind: String(r.currency_kind || 'points') as RewardLedgerEntry['currencyKind'],
+  units: Number(r.units ?? 0),
+  remainingUnits: Number(r.remaining_units ?? 0),
+  centimesDelta: Number(r.centimes_delta ?? 0),
+  unitValueCentimes: Number(r.unit_value_centimes ?? 0),
+  balanceAfterUnits: Number(r.balance_after_units ?? 0),
+  balanceAfterCentimes: Number(r.balance_after_centimes ?? 0),
+  idempotencyKey: r.idempotency_key ? String(r.idempotency_key) : undefined,
+  expiresAt: r.expires_at ? String(r.expires_at) : undefined,
+  notificationSentAt: r.notification_sent_at ? String(r.notification_sent_at) : undefined,
+  reasonCode: r.reason_code ? String(r.reason_code) : undefined,
+  note: r.note ? String(r.note) : undefined,
+  staffId: r.staff_id ? String(r.staff_id) : undefined,
+  createdAt: String(r.created_at || new Date().toISOString()),
+});
+
+const mapVoucherFromDb = (r: Record<string, unknown>): RewardVoucher => ({
+  id: String(r.id),
+  accountId: String(r.account_id),
+  businessId: String(r.business_id),
+  branchId: r.branch_id ? String(r.branch_id) : undefined,
+  partyId: r.party_id ? String(r.party_id) : undefined,
+  programId: r.program_id ? String(r.program_id) : undefined,
+  ruleId: r.rule_id ? String(r.rule_id) : undefined,
+  codeDisplay: String(r.code_display || ''),
+  codeHash: String(r.code_hash || ''),
+  rewardKind: String(r.reward_kind || 'discount_fixed_centimes') as RewardVoucher['rewardKind'],
+  rewardValue: Number(r.reward_value ?? 0),
+  targetItemId: r.target_item_id ? String(r.target_item_id) : undefined,
+  maxUses: Number(r.max_uses ?? 1),
+  usedCount: Number(r.used_count ?? 0),
+  status: String(r.status || 'active') as RewardVoucher['status'],
+  issuedAt: String(r.issued_at || r.created_at || new Date().toISOString()),
+  expiresAt: r.expires_at ? String(r.expires_at) : undefined,
+  redeemedAt: r.redeemed_at ? String(r.redeemed_at) : undefined,
+  redeemedBranchId: r.redeemed_branch_id ? String(r.redeemed_branch_id) : undefined,
+  version: r.version != null ? Number(r.version) : undefined,
+  createdAt: String(r.created_at || new Date().toISOString()),
+  updatedAt: String(r.updated_at || new Date().toISOString()),
+  deletedAt: r.deleted_at ? String(r.deleted_at) : undefined,
+});
+
+const mapRedemptionFromDb = (r: Record<string, unknown>): RewardRedemption => ({
+  id: String(r.id),
+  accountId: String(r.account_id),
+  businessId: String(r.business_id),
+  branchId: r.branch_id ? String(r.branch_id) : undefined,
+  issuingBranchId: r.issuing_branch_id ? String(r.issuing_branch_id) : undefined,
+  redeemingBranchId: r.redeeming_branch_id ? String(r.redeeming_branch_id) : undefined,
+  walletId: String(r.wallet_id),
+  partyId: String(r.party_id),
+  voucherId: r.voucher_id ? String(r.voucher_id) : undefined,
+  idempotencyKey: String(r.idempotency_key || ''),
+  sourceDocType: String(r.source_doc_type || 'sale'),
+  sourceDocId: String(r.source_doc_id || ''),
+  avoirCentimes: Number(r.avoir_centimes ?? 0),
+  creditCentimes: Number(r.credit_centimes ?? 0),
+  pointsSpent: Number(r.points_spent ?? 0),
+  stampsSpent: Number(r.stamps_spent ?? 0),
+  discountCentimes: Number(r.discount_centimes ?? 0),
+  status: String(r.status || 'reserved') as RewardRedemption['status'],
+  reservedUntil: r.reserved_until ? String(r.reserved_until) : undefined,
+  committedAt: r.committed_at ? String(r.committed_at) : undefined,
+  reversedAt: r.reversed_at ? String(r.reversed_at) : undefined,
+  reversalReason: r.reversal_reason ? String(r.reversal_reason) : undefined,
+  staffId: r.staff_id ? String(r.staff_id) : undefined,
+  version: r.version != null ? Number(r.version) : undefined,
+  createdAt: String(r.created_at || new Date().toISOString()),
+  updatedAt: String(r.updated_at || new Date().toISOString()),
+  deletedAt: r.deleted_at ? String(r.deleted_at) : undefined,
+});
+
+const mapReferralFromDb = (r: Record<string, unknown>): RewardReferral => ({
+  id: String(r.id),
+  accountId: String(r.account_id),
+  businessId: String(r.business_id),
+  branchId: r.branch_id ? String(r.branch_id) : undefined,
+  programId: r.program_id ? String(r.program_id) : undefined,
+  referrerPartyId: String(r.referrer_party_id),
+  refereePartyId: String(r.referee_party_id),
+  referralCode: r.referral_code ? String(r.referral_code) : undefined,
+  qualifyingEventId: r.qualifying_event_id ? String(r.qualifying_event_id) : undefined,
+  rewardedLedgerEntryId: r.rewarded_ledger_entry_id ? String(r.rewarded_ledger_entry_id) : undefined,
+  status: String(r.status || 'pending') as RewardReferral['status'],
+  qualifiedAt: r.qualified_at ? String(r.qualified_at) : undefined,
+  reversedAt: r.reversed_at ? String(r.reversed_at) : undefined,
+  version: r.version != null ? Number(r.version) : undefined,
+  createdAt: String(r.created_at || new Date().toISOString()),
+  updatedAt: String(r.updated_at || new Date().toISOString()),
+  deletedAt: r.deleted_at ? String(r.deleted_at) : undefined,
+});
+
+const mapEventFromDb = (r: Record<string, unknown>): RewardEventRecord => ({
+  id: String(r.id),
+  accountId: String(r.account_id),
+  businessId: String(r.business_id),
+  branchId: r.branch_id ? String(r.branch_id) : undefined,
+  idempotencyKey: String(r.idempotency_key || ''),
+  eventType: String(r.event_type || 'sale_paid') as RewardEventRecord['eventType'],
+  sourceVertical: String(r.source_vertical || 'pos_inventory') as RewardEventRecord['sourceVertical'],
+  partyId: r.party_id ? String(r.party_id) : undefined,
+  sourceRecordType: r.source_record_type ? String(r.source_record_type) : undefined,
+  sourceRecordId: r.source_record_id ? String(r.source_record_id) : undefined,
+  amountCentimes: Number(r.amount_centimes ?? 0),
+  excludedCentimes: Number(r.excluded_centimes ?? 0),
+  items: Array.isArray(r.items) ? (r.items as RewardEventItemSnapshot[]) : [],
+  staffId: r.staff_id ? String(r.staff_id) : undefined,
+  occurredAt: String(r.occurred_at || r.created_at || new Date().toISOString()),
+  status: String(r.status || 'processed') as RewardEventRecord['status'],
+  matchedRuleIds: Array.isArray(r.matched_rule_ids) ? r.matched_rule_ids.map(String) : [],
+  payload: (r.payload && typeof r.payload === 'object' ? (r.payload as Record<string, unknown>) : {}),
+  createdAt: String(r.created_at || new Date().toISOString()),
+  updatedAt: String(r.updated_at || new Date().toISOString()),
+  deletedAt: r.deleted_at ? String(r.deleted_at) : undefined,
+});
+
+function asDynamicApi(client: NonNullable<ReturnType<typeof getSupabaseClient>>): DynamicFromApi {
+  return client as unknown as DynamicFromApi;
+}
+
 export const rewardsService = {
   async fetchAllRewardsData(accountId: string): Promise<RewardsHydrationPayload> {
     const empty: RewardsHydrationPayload = {
@@ -43,24 +314,16 @@ export const rewardsService = {
     };
     const client = getSupabaseClient();
     if (!client || !isUuid(accountId)) return empty;
+    const api = asDynamicApi(client);
 
-    interface DynamicFromClient {
-      from: (t: string) => {
-        select: (cols: string, opts?: Record<string, unknown>) => {
-          eq: (col: string, val: string) => {
-            order: (col: string, opts: { ascending: boolean }) => {
-              range: (from: number, to: number) => PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>;
-            };
-          };
-        };
-      };
-    }
-
-    const safeFetch = async <T>(table: string, orderCol = 'updated_at'): Promise<T[]> => {
+    const safeFetch = async (
+      table: string,
+      orderCol = 'updated_at'
+    ): Promise<Record<string, unknown>[]> => {
       try {
-        return await fetchAllPages<T>(
+        return await fetchAllPages<Record<string, unknown>>(
           (from, to) =>
-            (client as unknown as DynamicFromClient)
+            api
               .from(table)
               .select('*')
               .eq('account_id', accountId)
@@ -86,16 +349,16 @@ export const rewardsService = {
       referralsRows,
       eventsRows,
     ] = await Promise.all([
-      safeFetch<Record<string, unknown>>('reward_policies'),
-      safeFetch<Record<string, unknown>>('reward_programs'),
-      safeFetch<Record<string, unknown>>('reward_rules'),
-      safeFetch<Record<string, unknown>>('reward_tiers'),
-      safeFetch<Record<string, unknown>>('reward_wallets'),
-      safeFetch<Record<string, unknown>>('reward_ledger_entries', 'created_at'),
-      safeFetch<Record<string, unknown>>('reward_vouchers'),
-      safeFetch<Record<string, unknown>>('reward_redemptions'),
-      safeFetch<Record<string, unknown>>('reward_referrals'),
-      safeFetch<Record<string, unknown>>('reward_events', 'occurred_at'),
+      safeFetch('reward_policies'),
+      safeFetch('reward_programs'),
+      safeFetch('reward_rules'),
+      safeFetch('reward_tiers'),
+      safeFetch('reward_wallets'),
+      safeFetch('reward_ledger_entries', 'created_at'),
+      safeFetch('reward_vouchers'),
+      safeFetch('reward_redemptions'),
+      safeFetch('reward_referrals'),
+      safeFetch('reward_events', 'occurred_at'),
     ]);
 
     return {
@@ -142,15 +405,15 @@ export const rewardsService = {
         version: r.version != null ? Number(r.version) : undefined,
         updatedAt: r.updated_at ? String(r.updated_at) : undefined,
       })),
-      programs: programsRows as unknown as RewardProgram[],
-      rules: rulesRows as unknown as RewardRule[],
-      tiers: tiersRows as unknown as RewardTier[],
-      wallets: walletsRows as unknown as RewardWallet[],
-      ledgerEntries: ledgerRows as unknown as RewardLedgerEntry[],
-      vouchers: vouchersRows as unknown as RewardVoucher[],
-      redemptions: redemptionsRows as unknown as RewardRedemption[],
-      referrals: referralsRows as unknown as RewardReferral[],
-      events: eventsRows as unknown as RewardEventRecord[],
+      programs: programsRows.map(mapProgramFromDb),
+      rules: rulesRows.map(mapRuleFromDb),
+      tiers: tiersRows.map(mapTierFromDb),
+      wallets: walletsRows.map(mapWalletFromDb),
+      ledgerEntries: ledgerRows.map(mapLedgerEntryFromDb),
+      vouchers: vouchersRows.map(mapVoucherFromDb),
+      redemptions: redemptionsRows.map(mapRedemptionFromDb),
+      referrals: referralsRows.map(mapReferralFromDb),
+      events: eventsRows.map(mapEventFromDb),
     };
   },
 
@@ -430,7 +693,7 @@ export const rewardsService = {
         recordId: params.idempotencyKey,
         entityType: 'RewardRedemption',
         entityLabel: params.sourceDocId,
-        localData: params as unknown as Record<string, unknown>,
+        localData: { ...params },
       }
     );
   },
@@ -468,5 +731,60 @@ export const rewardsService = {
         localData: { redemptionId, reason, staffId },
       }
     );
+  },
+
+  async processEventRpc(params: {
+    businessId: string;
+    branchId?: string;
+    partyId: string;
+    eventType: string;
+    sourceVertical: string;
+    amountCentimes: number;
+    excludedCentimes?: number;
+    sourceRecordType?: string;
+    sourceRecordId?: string;
+    idempotencyKey: string;
+    staffId?: string;
+  }) {
+    return syncCoordinator.rpcOrQueue(
+      'rpc_reward_process_event',
+      {
+        p_business_id: toValidUuid(params.businessId),
+        p_branch_id: params.branchId ? toValidUuid(params.branchId) : null,
+        p_party_id: toValidUuid(params.partyId),
+        p_event_type: params.eventType,
+        p_source_vertical: params.sourceVertical,
+        p_amount_centimes: Math.round(params.amountCentimes),
+        p_excluded_centimes: Math.round(params.excludedCentimes || 0),
+        p_source_record_type: params.sourceRecordType || null,
+        p_source_record_id: params.sourceRecordId || null,
+        p_idempotency_key: params.idempotencyKey,
+        p_staff_id: params.staffId ? toValidUuid(params.staffId) : null,
+      },
+      {
+        table: 'reward_events',
+        recordId: params.idempotencyKey,
+        entityType: 'RewardEvent',
+        entityLabel: params.eventType,
+        localData: { ...params },
+      }
+    );
+  },
+
+  async replay90dRpc(businessId: string, days = 90) {
+    const client = getSupabaseClient();
+    if (!client || !isUuid(businessId)) return null;
+    try {
+      const api = asDynamicApi(client);
+      const { data, error } = await api.rpc('rpc_reward_replay_90d', {
+        p_business_id: businessId,
+        p_days: Math.max(1, Math.min(365, Math.round(days))),
+      });
+      if (error) throw error;
+      return data;
+    } catch (err) {
+      console.warn('[rewardsService] replay90dRpc skipped:', err instanceof Error ? err.message : err);
+      return null;
+    }
   },
 };

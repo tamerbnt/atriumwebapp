@@ -16,7 +16,7 @@ import {
   AgriTradeBatch,
   AgriTradeGapMode,
 } from '../../../types/index';
-import { showToast, useAtriumSelector } from '../../../services/store';
+import { atriumActions, showToast, useAtriumSelector } from '../../../services/store';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
@@ -957,6 +957,10 @@ export const useAgricultureData = () => {
   useIdlePersist('atrium_agri_irrigation_schedules_v2', irrigationSchedules);
   useIdlePersist('atrium_agri_trade_batches_v2', tradeBatches);
   useIdlePersist('atrium_agri_trade_mode_v2', activeTradeMode);
+
+  useEffect(() => {
+    atriumActions.syncGroupBEntities({ agriTickets: weighbridgeTickets }, activeBranchId);
+  }, [weighbridgeTickets, activeBranchId]);
 
   // Hydrate agriculture domain records from Supabase when configured
   useEffect(() => {

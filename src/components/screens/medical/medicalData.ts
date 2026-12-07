@@ -1090,6 +1090,13 @@ export const useMedicalData = () => {
   useIdlePersist('atrium_medical_doctor_payouts_v2', doctorPayouts);
   useIdlePersist('atrium_medical_ngap_acts_v2', ngapActs);
 
+  useEffect(() => {
+    atriumActions.syncGroupBEntities(
+      { medicalPrescriptions: prescriptions, chifaClaims },
+      activeBranchId
+    );
+  }, [prescriptions, chifaClaims, activeBranchId]);
+
   // Hydrate medical vertical state from Supabase when configured
   useEffect(() => {
     if (!isSupabaseConfigured()) return;

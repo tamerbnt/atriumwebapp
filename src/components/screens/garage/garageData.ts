@@ -1329,6 +1329,10 @@ export const useGarageData = () => {
   useIdlePersist('atrium_garage_detailing_v1', detailingPackages);
   useIdlePersist('atrium_garage_tire_storage_v1', tireStorage);
 
+  useEffect(() => {
+    atriumActions.syncGroupBEntities({ garageOrders: orders }, activeBranchId);
+  }, [orders, activeBranchId]);
+
   // Cross-component garage sync listener (keeps Vehicles/Orders/Parts/Billing views live-synced)
   useEffect(() => {
     if (typeof window === 'undefined') return;

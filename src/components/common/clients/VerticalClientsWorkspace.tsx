@@ -28,6 +28,13 @@ import {
   selectCurrentSalesFromState,
   selectCurrentUnifiedDocumentsFromState,
   selectCurrentUnifiedPaymentsFromState,
+  selectCurrentGarageOrdersFromState,
+  selectCurrentReLeasesFromState,
+  selectCurrentContractorProjectsFromState,
+  selectCurrentLogisticsShipmentsFromState,
+  selectCurrentAgriTicketsFromState,
+  selectCurrentMfgOrdersFromState,
+  selectCurrentLegalMattersFromState,
   shallowEqualObjects,
   showToast,
   useAtriumActions,
@@ -319,6 +326,13 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     unifiedDocuments,
     unifiedPayments,
     sales,
+    storeGarageOrders,
+    storeReLeases,
+    storeContractorProjects,
+    storeLogisticsShipments,
+    storeAgriTickets,
+    storeMfgOrders,
+    storeLegalMatters,
   } = useAtriumSelector(
     (s) => ({
       accountId: s.account?.id || 'acc_default',
@@ -336,6 +350,13 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
       unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
       sales: selectCurrentSalesFromState(s),
+      storeGarageOrders: selectCurrentGarageOrdersFromState(s),
+      storeReLeases: selectCurrentReLeasesFromState(s),
+      storeContractorProjects: selectCurrentContractorProjectsFromState(s),
+      storeLogisticsShipments: selectCurrentLogisticsShipmentsFromState(s),
+      storeAgriTickets: selectCurrentAgriTicketsFromState(s),
+      storeMfgOrders: selectCurrentMfgOrdersFromState(s),
+      storeLegalMatters: selectCurrentLegalMattersFromState(s),
     }),
     shallowEqualObjects
   );
@@ -473,14 +494,21 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             businessId,
             branchId,
             existingClients: Array.from(mergedMap.values()),
-            garageOrders: groupB.garageOrders,
-            mfgOrders: groupB.mfgOrders,
-            contractorProjects: groupB.contractorProjects,
+            garageOrders:
+              storeGarageOrders.length > 0 ? storeGarageOrders : groupB.garageOrders,
+            mfgOrders: storeMfgOrders.length > 0 ? storeMfgOrders : groupB.mfgOrders,
+            contractorProjects:
+              storeContractorProjects.length > 0
+                ? storeContractorProjects
+                : groupB.contractorProjects,
             posCarnetEntries,
-            agriTickets: groupB.agriTickets,
-            logisticsShipments: groupB.logisticsShipments,
-            legalMatters: groupB.legalMatters,
-            reLeases: groupB.reLeases,
+            agriTickets: storeAgriTickets.length > 0 ? storeAgriTickets : groupB.agriTickets,
+            logisticsShipments:
+              storeLogisticsShipments.length > 0
+                ? storeLogisticsShipments
+                : groupB.logisticsShipments,
+            legalMatters: storeLegalMatters.length > 0 ? storeLegalMatters : groupB.legalMatters,
+            reLeases: storeReLeases.length > 0 ? storeReLeases : groupB.reLeases,
           });
           for (const bf of backfilled) {
             if (!mergedMap.has(bf.id)) {

@@ -15,7 +15,7 @@ export const configService = {
           (client as any)
             .from('business_configs')
             .select(
-              'id, account_id, business_id, branch_id, category, currency, default_tva_rate, apply_timbre_fiscal, fiscal_ids, onboarding_context, category_settings, fiscal_calendar, numbering_series, default_template_ids, currency_locked, setup_state, neg_variance_pin_threshold_centimes, version, updated_at'
+              'id, account_id, business_id, branch_id, category, currency, default_tva_rate, apply_timbre_fiscal, fiscal_ids, onboarding_context, category_settings, fiscal_calendar, numbering_series, default_template_ids, currency_locked, setup_state, neg_variance_pin_threshold_centimes, trade_preset_id, enabled_modules, disabled_modules, terminology_overrides, active_field_sets, default_document_template, invoice_footer, rewards_policy, version, updated_at'
             )
             .eq('account_id', accountId)
             .is('deleted_at', null)
@@ -41,6 +41,26 @@ export const configService = {
       staffId: ctx?.staffId,
     });
 
+    const mirroredSettings = {
+      ...(config.categorySettings || {}),
+      ...(config.fiscalCalendar ? { __fiscalCalendar: config.fiscalCalendar } : {}),
+      ...(config.numberingSeries ? { __numberingSeries: config.numberingSeries } : {}),
+      ...(config.defaultTemplateIds ? { __defaultTemplateIds: config.defaultTemplateIds } : {}),
+      ...(config.currencyLocked !== undefined ? { __currencyLocked: config.currencyLocked } : {}),
+      ...(config.tradePresetId !== undefined ? { __tradePresetId: config.tradePresetId } : {}),
+      ...(config.enabledModules !== undefined ? { __enabledModules: config.enabledModules } : {}),
+      ...(config.disabledModules !== undefined ? { __disabledModules: config.disabledModules } : {}),
+      ...(config.terminologyOverrides !== undefined
+        ? { __terminologyOverrides: config.terminologyOverrides }
+        : {}),
+      ...(config.activeFieldSets !== undefined ? { __activeFieldSets: config.activeFieldSets } : {}),
+      ...(config.defaultDocumentTemplate !== undefined
+        ? { __defaultDocumentTemplate: config.defaultDocumentTemplate }
+        : {}),
+      ...(config.invoiceFooter !== undefined ? { __invoiceFooter: config.invoiceFooter } : {}),
+      ...(config.rewardsPolicy !== undefined ? { __rewardsPolicy: config.rewardsPolicy } : {}),
+    };
+
     const payload = {
       id: toValidUuid(config.id),
       account_id: trace.account_id,
@@ -52,13 +72,7 @@ export const configService = {
       apply_timbre_fiscal: Boolean(config.applyTimbreFiscal),
       fiscal_ids: config.fiscalProfile || {},
       onboarding_context: config.onboardingContext || {},
-      category_settings: {
-        ...(config.categorySettings || {}),
-        ...(config.fiscalCalendar ? { __fiscalCalendar: config.fiscalCalendar } : {}),
-        ...(config.numberingSeries ? { __numberingSeries: config.numberingSeries } : {}),
-        ...(config.defaultTemplateIds ? { __defaultTemplateIds: config.defaultTemplateIds } : {}),
-        ...(config.currencyLocked !== undefined ? { __currencyLocked: config.currencyLocked } : {}),
-      },
+      category_settings: mirroredSettings,
       fiscal_calendar: config.fiscalCalendar || {},
       numbering_series: config.numberingSeries || [],
       default_template_ids: config.defaultTemplateIds || {},
@@ -68,6 +82,14 @@ export const configService = {
         0,
         Math.round(Number(config.negativeVariancePinThresholdCentimes ?? 50000))
       ),
+      trade_preset_id: config.tradePresetId || null,
+      enabled_modules: config.enabledModules ?? null,
+      disabled_modules: config.disabledModules ?? null,
+      terminology_overrides: config.terminologyOverrides ?? null,
+      active_field_sets: config.activeFieldSets ?? null,
+      default_document_template: config.defaultDocumentTemplate || null,
+      invoice_footer: config.invoiceFooter || null,
+      rewards_policy: config.rewardsPolicy ?? null,
       is_active: true,
       staff_id: trace.staff_id,
       updated_by_staff_id: trace.updated_by_staff_id,
@@ -88,6 +110,26 @@ export const configService = {
     config: BusinessCategoryConfig,
     ctx?: { branchId?: string }
   ) {
+    const mirroredSettings = {
+      ...(config.categorySettings || {}),
+      ...(config.fiscalCalendar ? { __fiscalCalendar: config.fiscalCalendar } : {}),
+      ...(config.numberingSeries ? { __numberingSeries: config.numberingSeries } : {}),
+      ...(config.defaultTemplateIds ? { __defaultTemplateIds: config.defaultTemplateIds } : {}),
+      ...(config.currencyLocked !== undefined ? { __currencyLocked: config.currencyLocked } : {}),
+      ...(config.tradePresetId !== undefined ? { __tradePresetId: config.tradePresetId } : {}),
+      ...(config.enabledModules !== undefined ? { __enabledModules: config.enabledModules } : {}),
+      ...(config.disabledModules !== undefined ? { __disabledModules: config.disabledModules } : {}),
+      ...(config.terminologyOverrides !== undefined
+        ? { __terminologyOverrides: config.terminologyOverrides }
+        : {}),
+      ...(config.activeFieldSets !== undefined ? { __activeFieldSets: config.activeFieldSets } : {}),
+      ...(config.defaultDocumentTemplate !== undefined
+        ? { __defaultDocumentTemplate: config.defaultDocumentTemplate }
+        : {}),
+      ...(config.invoiceFooter !== undefined ? { __invoiceFooter: config.invoiceFooter } : {}),
+      ...(config.rewardsPolicy !== undefined ? { __rewardsPolicy: config.rewardsPolicy } : {}),
+    };
+
     return syncCoordinator.rpcOrQueue(
       'upsert_business_config',
       {
@@ -103,7 +145,7 @@ export const configService = {
         p_apply_timbre_fiscal: Boolean(config.applyTimbreFiscal),
         p_fiscal_ids: config.fiscalProfile || {},
         p_onboarding_context: config.onboardingContext || {},
-        p_category_settings: config.categorySettings || {},
+        p_category_settings: mirroredSettings,
         p_setup_state: config.setupState || { dismissed: false },
         p_expected_version: config.version ?? null,
         p_device_id: getActiveDeviceId(),

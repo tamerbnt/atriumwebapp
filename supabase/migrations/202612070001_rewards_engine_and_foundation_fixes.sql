@@ -1040,13 +1040,397 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.rpc_reward_process_event(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_party_id uuid,
+  p_event_type text,
+  p_source_vertical text,
+  p_amount_centimes bigint,
+  p_excluded_centimes bigint DEFAULT 0,
+  p_source_record_type text DEFAULT NULL,
+  p_source_record_id text DEFAULT NULL,
+  p_idempotency_key text DEFAULT NULL,
+  p_staff_id uuid DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_account_id uuid := public.get_auth_account_id();
+  v_idem text := COALESCE(NULLIF(trim(p_idempotency_key), ''), gen_random_uuid()::text);
+  v_existing record;
+  v_policy record;
+  v_biz record;
+  v_wallet record;
+  v_net_centimes bigint := GREATEST(0, COALESCE(p_amount_centimes, 0) - COALESCE(p_excluded_centimes, 0));
+  v_rule record;
+  v_unit_val bigint := 1000;
+  v_pts integer := 0;
+  v_credit bigint := 0;
+  v_stamps integer := 0;
+  v_total_pts integer := 0;
+  v_total_credit bigint := 0;
+  v_matched_ids jsonb := '[]'::jsonb;
+  v_event_id uuid;
+  v_rule_kind text;
+  v_rule_val numeric;
+  v_step_dzd numeric;
+  v_min_spend numeric;
+  v_exp_days integer;
+  v_exp_at timestamptz;
+  v_ref record;
+BEGIN
+  IF v_account_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+  IF NOT public.has_business_access(p_business_id) THEN
+    RAISE EXCEPTION 'Business access denied';
+  END IF;
+
+  SELECT * INTO v_existing
+  FROM public.reward_events
+  WHERE account_id = v_account_id
+    AND business_id = p_business_id
+    AND idempotency_key = v_idem
+    AND deleted_at IS NULL
+  LIMIT 1;
+
+  IF FOUND THEN
+    RETURN jsonb_build_object('ok', true, 'idempotent', true, 'event_id', v_existing.id, 'matched_rule_ids', v_existing.matched_rule_ids);
+  END IF;
+
+  SELECT category INTO v_biz FROM public.businesses WHERE id = p_business_id LIMIT 1;
+  SELECT * INTO v_policy FROM public.reward_policies WHERE business_id = p_business_id AND deleted_at IS NULL ORDER BY branch_id NULLS LAST LIMIT 1;
+
+  IF v_policy IS NOT NULL THEN
+    v_unit_val := GREATEST(1, COALESCE(v_policy.point_unit_value_centimes, 1000));
+    IF NOT COALESCE(v_policy.is_enabled, true) THEN
+      INSERT INTO public.reward_events (
+        account_id, business_id, branch_id, idempotency_key, event_type, source_vertical,
+        party_id, source_record_type, source_record_id, amount_centimes, excluded_centimes,
+        staff_id, status
+      ) VALUES (
+        v_account_id, p_business_id, p_branch_id, v_idem, p_event_type, p_source_vertical,
+        p_party_id, p_source_record_type, p_source_record_id, COALESCE(p_amount_centimes, 0), COALESCE(p_excluded_centimes, 0),
+        p_staff_id, 'ignored'
+      ) RETURNING id INTO v_event_id;
+      RETURN jsonb_build_object('ok', true, 'ignored', true, 'reason', 'policy_disabled', 'event_id', v_event_id);
+    END IF;
+    IF v_biz.category IN ('medical_clinic', 'legal_accounting') AND NOT COALESCE(v_policy.regulated_vertical_unlocked, false) THEN
+      INSERT INTO public.reward_events (
+        account_id, business_id, branch_id, idempotency_key, event_type, source_vertical,
+        party_id, source_record_type, source_record_id, amount_centimes, excluded_centimes,
+        staff_id, status
+      ) VALUES (
+        v_account_id, p_business_id, p_branch_id, v_idem, p_event_type, p_source_vertical,
+        p_party_id, p_source_record_type, p_source_record_id, COALESCE(p_amount_centimes, 0), COALESCE(p_excluded_centimes, 0),
+        p_staff_id, 'ignored'
+      ) RETURNING id INTO v_event_id;
+      RETURN jsonb_build_object('ok', true, 'ignored', true, 'reason', 'regulated_locked', 'event_id', v_event_id);
+    END IF;
+  END IF;
+
+  INSERT INTO public.reward_wallets (account_id, business_id, branch_id, party_id, scope_key)
+  VALUES (v_account_id, p_business_id, p_branch_id, p_party_id, COALESCE(v_policy.wallet_scope, 'business'))
+  ON CONFLICT (business_id, scope_key, party_id) WHERE deleted_at IS NULL DO NOTHING;
+
+  SELECT * INTO v_wallet
+  FROM public.reward_wallets
+  WHERE business_id = p_business_id AND party_id = p_party_id AND deleted_at IS NULL
+  ORDER BY created_at ASC
+  LIMIT 1
+  FOR UPDATE;
+
+  INSERT INTO public.reward_events (
+    account_id, business_id, branch_id, idempotency_key, event_type, source_vertical,
+    party_id, source_record_type, source_record_id, amount_centimes, excluded_centimes,
+    staff_id, status
+  ) VALUES (
+    v_account_id, p_business_id, p_branch_id, v_idem, p_event_type, p_source_vertical,
+    p_party_id, p_source_record_type, p_source_record_id, COALESCE(p_amount_centimes, 0), COALESCE(p_excluded_centimes, 0),
+    p_staff_id, 'processed'
+  ) RETURNING id INTO v_event_id;
+
+  FOR v_rule IN
+    SELECT r.*, p.budget_cap_centimes, p.spent_centimes, p.auto_pause_on_budget
+    FROM public.reward_rules r
+    JOIN public.reward_programs p ON p.id = r.program_id
+    WHERE r.business_id = p_business_id
+      AND r.deleted_at IS NULL
+      AND p.deleted_at IS NULL
+      AND r.is_active = true
+      AND p.status = 'active'
+      AND p.kill_switch_active = false
+      AND r.trigger_type = p_event_type
+    ORDER BY r.priority ASC, r.created_at ASC
+  LOOP
+    IF v_rule.budget_cap_centimes IS NOT NULL AND v_rule.auto_pause_on_budget AND v_rule.spent_centimes >= v_rule.budget_cap_centimes THEN
+      CONTINUE;
+    END IF;
+
+    v_min_spend := COALESCE((v_rule.rule_spec->'conditions'->>'minAmountCentimes')::numeric, 0);
+    IF v_net_centimes < v_min_spend THEN
+      CONTINUE;
+    END IF;
+
+    v_rule_kind := COALESCE(v_rule.rule_spec->'grant'->>'kind', 'points');
+    v_rule_val := COALESCE((v_rule.rule_spec->'grant'->>'value')::numeric, 0);
+    v_step_dzd := COALESCE((v_rule.rule_spec->'grant'->>'unitValueCentimes')::numeric, v_unit_val);
+    v_pts := 0;
+    v_credit := 0;
+    v_stamps := 0;
+
+    IF v_rule_kind = 'points' THEN
+      IF (v_rule.rule_spec->'grant'->>'mode') = 'fixed' THEN
+        v_pts := FLOOR(v_rule_val)::integer;
+      ELSIF (v_rule.rule_spec->'grant'->>'mode') = 'percent_of_spend' THEN
+        v_pts := FLOOR((v_net_centimes * (v_rule_val / 100.0)) / GREATEST(1, v_step_dzd))::integer;
+      ELSE
+        -- per_1000_dzd (100000 centimes)
+        v_pts := FLOOR((v_net_centimes / 100000.0) * v_rule_val)::integer;
+      END IF;
+    ELSIF v_rule_kind = 'stamps' THEN
+      IF (v_rule.rule_spec->'grant'->>'mode') = 'per_1000_dzd' THEN
+        v_stamps := GREATEST(0, FLOOR((v_net_centimes / 100000.0) * v_rule_val)::integer);
+      ELSE
+        v_stamps := GREATEST(1, FLOOR(v_rule_val)::integer);
+      END IF;
+    ELSIF v_rule_kind = 'credit_centimes' THEN
+      IF (v_rule.rule_spec->'grant'->>'mode') = 'percent_of_spend' THEN
+        v_credit := FLOOR(v_net_centimes * (v_rule_val / 100.0))::bigint;
+      ELSIF (v_rule.rule_spec->'grant'->>'mode') = 'per_1000_dzd' THEN
+        v_credit := FLOOR((v_net_centimes / 100000.0) * v_rule_val)::bigint;
+      ELSE
+        v_credit := FLOOR(v_rule_val)::bigint;
+      END IF;
+    END IF;
+
+    IF v_pts = 0 AND v_credit = 0 AND v_stamps = 0 THEN
+      CONTINUE;
+    END IF;
+
+    v_exp_days := NULLIF(COALESCE((v_rule.limits_spec->>'expiryDays')::integer, (v_rule.rule_spec->'limits'->>'expiryDays')::integer), 0);
+    v_exp_at := CASE WHEN v_exp_days IS NOT NULL AND v_exp_days > 0 THEN now() + make_interval(days => v_exp_days) ELSE NULL END;
+
+    v_total_pts := v_total_pts + v_pts;
+    v_total_credit := v_total_credit + v_credit;
+    v_matched_ids := v_matched_ids || to_jsonb(v_rule.id::text);
+
+    IF v_pts > 0 THEN
+      INSERT INTO public.reward_ledger_entries (
+        account_id, business_id, branch_id, issuing_branch_id, wallet_id, party_id,
+        program_id, rule_id, rule_version, event_id, entry_type, currency_kind,
+        units, remaining_units, centimes_delta, unit_value_centimes,
+        balance_after_units, balance_after_centimes, idempotency_key, expires_at, note, staff_id
+      ) VALUES (
+        v_account_id, p_business_id, p_branch_id, p_branch_id, v_wallet.id, p_party_id,
+        v_rule.program_id, v_rule.id, v_rule.rule_version, v_event_id, 'earn', 'points',
+        v_pts, v_pts, 0, v_unit_val,
+        v_wallet.points_balance + v_total_pts, v_wallet.reward_credit_centimes + v_total_credit,
+        v_idem || ':pts:' || v_rule.id::text, v_exp_at, v_rule.name, p_staff_id
+      );
+    END IF;
+
+    IF v_credit > 0 THEN
+      INSERT INTO public.reward_ledger_entries (
+        account_id, business_id, branch_id, issuing_branch_id, wallet_id, party_id,
+        program_id, rule_id, rule_version, event_id, entry_type, currency_kind,
+        units, remaining_units, centimes_delta, unit_value_centimes,
+        balance_after_units, balance_after_centimes, idempotency_key, expires_at, note, staff_id
+      ) VALUES (
+        v_account_id, p_business_id, p_branch_id, p_branch_id, v_wallet.id, p_party_id,
+        v_rule.program_id, v_rule.id, v_rule.rule_version, v_event_id, 'earn', 'reward_credit',
+        v_credit::integer, v_credit::integer, v_credit, 1,
+        v_wallet.points_balance + v_total_pts, v_wallet.reward_credit_centimes + v_total_credit,
+        v_idem || ':crd:' || v_rule.id::text, v_exp_at, v_rule.name, p_staff_id
+      );
+    END IF;
+
+    IF v_stamps > 0 THEN
+      INSERT INTO public.reward_ledger_entries (
+        account_id, business_id, branch_id, issuing_branch_id, wallet_id, party_id,
+        program_id, rule_id, rule_version, event_id, entry_type, currency_kind,
+        units, remaining_units, centimes_delta, unit_value_centimes,
+        balance_after_units, balance_after_centimes, idempotency_key, expires_at, note, staff_id
+      ) VALUES (
+        v_account_id, p_business_id, p_branch_id, p_branch_id, v_wallet.id, p_party_id,
+        v_rule.program_id, v_rule.id, v_rule.rule_version, v_event_id, 'earn', 'stamps',
+        v_stamps, v_stamps, 0, 0,
+        v_wallet.points_balance + v_total_pts, v_wallet.reward_credit_centimes + v_total_credit,
+        v_idem || ':stp:' || v_rule.id::text, v_exp_at, v_rule.name, p_staff_id
+      );
+      UPDATE public.reward_wallets
+      SET stamps_by_program = jsonb_set(
+            COALESCE(stamps_by_program, '{}'::jsonb),
+            ARRAY[v_rule.program_id::text],
+            to_jsonb(COALESCE((stamps_by_program->>v_rule.program_id::text)::integer, 0) + v_stamps),
+            true
+          )
+      WHERE id = v_wallet.id;
+    END IF;
+
+    UPDATE public.reward_programs
+    SET spent_centimes = spent_centimes + v_credit + (v_pts * v_unit_val),
+        updated_at = now()
+    WHERE id = v_rule.program_id;
+  END LOOP;
+
+  UPDATE public.reward_wallets
+  SET points_balance = points_balance + v_total_pts,
+      lifetime_earned_points = lifetime_earned_points + v_total_pts,
+      reward_credit_centimes = reward_credit_centimes + v_total_credit,
+      version = version + 1,
+      updated_at = now()
+  WHERE id = v_wallet.id;
+
+  UPDATE public.reward_events
+  SET matched_rule_ids = v_matched_ids, updated_at = now()
+  WHERE id = v_event_id;
+
+  UPDATE public.crm_parties
+  SET loyalty_points = COALESCE(loyalty_points, 0) + v_total_pts,
+      wallet_balance_centimes = COALESCE(wallet_balance_centimes, 0) + v_total_credit,
+      version = version + 1,
+      updated_at = now()
+  WHERE id = p_party_id;
+
+  -- Qualify pending referral upon first settled payment event
+  IF v_net_centimes > 0 THEN
+    SELECT * INTO v_ref
+    FROM public.reward_referrals
+    WHERE business_id = p_business_id
+      AND referee_party_id = p_party_id
+      AND status = 'pending'
+      AND deleted_at IS NULL
+    LIMIT 1
+    FOR UPDATE;
+    IF FOUND THEN
+      UPDATE public.reward_referrals
+      SET status = 'qualified', qualifying_event_id = v_event_id, qualified_at = now(), version = version + 1, updated_at = now()
+      WHERE id = v_ref.id;
+    END IF;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'idempotent', false,
+    'event_id', v_event_id,
+    'points_awarded', v_total_pts,
+    'credit_awarded_centimes', v_total_credit,
+    'matched_rule_ids', v_matched_ids
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.rpc_reward_replay_90d(
+  p_business_id uuid,
+  p_days integer DEFAULT 90
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_account_id uuid := public.get_auth_account_id();
+  v_days integer := LEAST(365, GREATEST(1, COALESCE(p_days, 90)));
+  v_cutoff timestamptz := now() - make_interval(days => v_days);
+  v_policy record;
+  v_unit_val bigint := 1000;
+  v_event_count integer := 0;
+  v_member_count integer := 0;
+  v_projected_points bigint := 0;
+  v_projected_credit bigint := 0;
+  v_gross_centimes bigint := 0;
+BEGIN
+  IF v_account_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+  IF NOT public.has_business_access(p_business_id) THEN
+    RAISE EXCEPTION 'Business access denied';
+  END IF;
+
+  SELECT * INTO v_policy FROM public.reward_policies WHERE business_id = p_business_id AND deleted_at IS NULL ORDER BY branch_id NULLS LAST LIMIT 1;
+  IF v_policy IS NOT NULL THEN
+    v_unit_val := GREATEST(1, COALESCE(v_policy.point_unit_value_centimes, 1000));
+  END IF;
+
+  SELECT COUNT(*)::integer,
+         COUNT(DISTINCT party_id)::integer,
+         COALESCE(SUM(GREATEST(0, amount_centimes - excluded_centimes)), 0)::bigint
+  INTO v_event_count, v_member_count, v_gross_centimes
+  FROM public.reward_events
+  WHERE account_id = v_account_id
+    AND business_id = p_business_id
+    AND deleted_at IS NULL
+    AND status = 'processed'
+    AND occurred_at >= v_cutoff;
+
+  -- Add historical settled POS sales when reward_events history is sparse
+  IF v_event_count = 0 THEN
+    SELECT COUNT(*)::integer,
+           COUNT(DISTINCT COALESCE(customer_id::text, id::text))::integer,
+           COALESCE(SUM(GREATEST(0, COALESCE(total_amount, 0) * 100)), 0)::bigint
+    INTO v_event_count, v_member_count, v_gross_centimes
+    FROM public.pos_sales
+    WHERE account_id = v_account_id
+      AND business_id = p_business_id
+      AND deleted_at IS NULL
+      AND created_at >= v_cutoff;
+  END IF;
+
+  SELECT
+    COALESCE(SUM(
+      CASE
+        WHEN (r.rule_spec->'grant'->>'kind') = 'points' AND (r.rule_spec->'grant'->>'mode') = 'fixed' THEN
+          v_event_count * FLOOR(COALESCE((r.rule_spec->'grant'->>'value')::numeric, 0))
+        WHEN (r.rule_spec->'grant'->>'kind') = 'points' THEN
+          FLOOR((v_gross_centimes / 100000.0) * COALESCE((r.rule_spec->'grant'->>'value')::numeric, 1))
+        ELSE 0
+      END
+    ), 0)::bigint,
+    COALESCE(SUM(
+      CASE
+        WHEN (r.rule_spec->'grant'->>'kind') = 'credit_centimes' AND (r.rule_spec->'grant'->>'mode') = 'percent_of_spend' THEN
+          FLOOR(v_gross_centimes * (COALESCE((r.rule_spec->'grant'->>'value')::numeric, 0) / 100.0))
+        WHEN (r.rule_spec->'grant'->>'kind') = 'credit_centimes' THEN
+          v_event_count * FLOOR(COALESCE((r.rule_spec->'grant'->>'value')::numeric, 0))
+        ELSE 0
+      END
+    ), 0)::bigint
+  INTO v_projected_points, v_projected_credit
+  FROM public.reward_rules r
+  JOIN public.reward_programs p ON p.id = r.program_id
+  WHERE r.business_id = p_business_id
+    AND r.deleted_at IS NULL
+    AND p.deleted_at IS NULL
+    AND r.is_active = true
+    AND p.kill_switch_active = false;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'window_days', v_days,
+    'sampled_events', v_event_count,
+    'impacted_members', v_member_count,
+    'gross_eligible_centimes', v_gross_centimes,
+    'projected_points', v_projected_points,
+    'projected_credit_centimes', v_projected_credit,
+    'projected_liability_centimes', (v_projected_points * v_unit_val) + v_projected_credit
+  );
+END;
+$$;
+
 -- ----------------------------------------------------------------------------
--- 5. NON-DESTRUCTIVE OPENING-BALANCE BACKFILL (crm_parties -> reward_wallets)
+-- 5. NON-DESTRUCTIVE OPENING-BALANCE BACKFILL (crm_parties & salon_loyalty_ledger)
 -- ----------------------------------------------------------------------------
 DO $$
 DECLARE
   v_p record;
   v_wallet_id uuid;
+  v_sal record;
 BEGIN
   FOR v_p IN
     SELECT id, account_id, business_id, branch_id,
@@ -1083,6 +1467,57 @@ BEGIN
       );
     END IF;
   END LOOP;
+
+  -- Backfill salon_loyalty_ledger net deltas when linked to a canonical crm_party without an existing salon backfill lot
+  IF to_regclass('public.salon_loyalty_ledger') IS NOT NULL THEN
+    FOR v_sal IN
+      SELECT s.account_id, s.business_id, MAX(s.branch_id) AS branch_id,
+             COALESCE(l.party_id, sc.crm_party_id) AS party_id,
+             GREATEST(0, SUM(s.points_delta))::integer AS net_pts
+      FROM public.salon_loyalty_ledger s
+      LEFT JOIN public.salon_clients sc ON sc.id = s.client_id AND sc.deleted_at IS NULL
+      LEFT JOIN public.crm_party_links l
+        ON l.business_id = s.business_id
+       AND l.source_table = 'salon_clients'
+       AND l.source_id = s.client_id::text
+       AND l.deleted_at IS NULL
+      WHERE s.deleted_at IS NULL
+        AND COALESCE(l.party_id, sc.crm_party_id) IS NOT NULL
+      GROUP BY s.account_id, s.business_id, COALESCE(l.party_id, sc.crm_party_id)
+      HAVING SUM(s.points_delta) > 0
+    LOOP
+      INSERT INTO public.reward_wallets (
+        account_id, business_id, branch_id, party_id, scope_key,
+        points_balance, lifetime_earned_points
+      ) VALUES (
+        v_sal.account_id, v_sal.business_id, v_sal.branch_id, v_sal.party_id, 'business',
+        v_sal.net_pts, v_sal.net_pts
+      )
+      ON CONFLICT (business_id, scope_key, party_id) WHERE deleted_at IS NULL DO NOTHING
+      RETURNING id INTO v_wallet_id;
+
+      IF v_wallet_id IS NULL THEN
+        SELECT id INTO v_wallet_id
+        FROM public.reward_wallets
+        WHERE business_id = v_sal.business_id AND scope_key = 'business' AND party_id = v_sal.party_id AND deleted_at IS NULL
+        LIMIT 1;
+      END IF;
+
+      IF v_wallet_id IS NOT NULL THEN
+        INSERT INTO public.reward_ledger_entries (
+          account_id, business_id, branch_id, issuing_branch_id, wallet_id, party_id,
+          entry_type, currency_kind, units, remaining_units, centimes_delta,
+          unit_value_centimes, balance_after_units, balance_after_centimes, idempotency_key, note
+        ) VALUES (
+          v_sal.account_id, v_sal.business_id, v_sal.branch_id, v_sal.branch_id, v_wallet_id, v_sal.party_id,
+          'migration_opening', 'points', v_sal.net_pts, v_sal.net_pts, 0,
+          1000, v_sal.net_pts, 0, 'salon_backfill:' || v_sal.party_id::text,
+          'Opening migration balance from salon_loyalty_ledger'
+        )
+        ON CONFLICT (business_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING;
+      END IF;
+    END LOOP;
+  END IF;
 END $$;
 
 COMMIT;

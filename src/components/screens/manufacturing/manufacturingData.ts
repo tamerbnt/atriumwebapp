@@ -1004,6 +1004,10 @@ export const useManufacturingData = () => {
   useIdlePersist('atrium_mfg_session_logs_v2', sessionLogs);
   useIdlePersist('atrium_mfg_cutting_plans_v2', cuttingPlans);
 
+  useEffect(() => {
+    getAtriumActions().syncGroupBEntities({ mfgOrders: orders }, activeBranchId);
+  }, [orders, activeBranchId]);
+
   // Hydrate manufacturing vertical state from Supabase when configured
   useEffect(() => {
     if (!isSupabaseConfigured()) return;

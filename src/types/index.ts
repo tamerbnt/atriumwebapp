@@ -4114,6 +4114,7 @@ export interface ManufacturingOrder {
   linkedUnifiedDocId?: string;
   clientOrderId?: string;
   clientName?: string;
+  crmPartyId?: string;
   notes?: string;
   version?: number;
   createdAt: string;
@@ -4467,6 +4468,7 @@ export interface LegalMatter {
   clientName: string;
   clientNameAr?: string;
   clientPhone: string;
+  crmPartyId?: string;
   clientNinOrNif?: string;
   adversePartyName?: string;
   adversePartyNameAr?: string;
@@ -4738,6 +4740,7 @@ export interface LegalFeeInvoice {
   matterId?: string;
   matterNumber?: string;
   clientId?: string;
+  crmPartyId?: string;
   clientName: string;
   feesHtDzd: number;
   disbursementsDzd: number;
@@ -4923,6 +4926,7 @@ export interface LogisticsShipment {
   staffId: string;
   trackingCode: string;
   merchantName: string;
+  crmPartyId?: string;
   recipientName: string;
   recipientPhone: string;
   destinationWilaya: string;
@@ -5059,6 +5063,7 @@ export interface MerchantRemittanceBatch {
   staffId: string;
   batchNumber: string;
   merchantName: string;
+  crmPartyId?: string;
   ccpAccount: string;
   ccpKey: number;
   grossCodDzd: number;
@@ -5149,6 +5154,7 @@ export interface LogisticsMerchantFeeInvoice {
   branchId?: string;
   invoiceNumber: string;
   merchantName: string;
+  crmPartyId?: string;
   periodLabel: string;
   deliveredCount: number;
   returnedCount: number;
@@ -5296,6 +5302,7 @@ export interface ContractorProject {
   projectCode: string;
   projectName: string;
   clientName: string;
+  crmPartyId?: string;
   siteLocation: string;
   wilayaNumber?: number;
   tradePresetMode?: 'standard_btp' | 'electrical_plumbing';
@@ -5391,6 +5398,7 @@ export interface ContractorDgp {
   projectId: string;
   dgpNumber: string; // e.g. DGP-04-CHANT-08
   periodLabel: string; // e.g. Situation Mensuelle Mai 2026
+  crmPartyId?: string;
   grossCompletedDzd: number;
   previousCumulDzd: number;
   periodGrossDzd: number;
@@ -5730,6 +5738,7 @@ export interface ContractorQuickQuote {
   quoteNumber: string;
   tradeDomain: 'electrical' | 'plumbing' | 'hvac';
   clientName: string;
+  crmPartyId?: string;
   siteAddress: string;
   interventionSummary: string;
   partsCostDzd: number;
@@ -5954,6 +5963,7 @@ export interface AgriWeighbridgeTicket {
   ticketNumber: string; // e.g. PB-2026-0042
   ticketCode?: string;
   buyerName: string;
+  crmPartyId?: string;
   truckPlate: string;
   vehiclePlate?: string;
   driverName?: string;
@@ -6197,7 +6207,9 @@ export interface SalonChairStation {
   currentStylistId?: string;
   currentStylistName?: string;
   currentAppointmentId?: string;
+  partyId?: string;
   clientName?: string;
+  clientPhone?: string;
   serviceId?: string;
   serviceName?: string;
   servicePriceDzd?: number;

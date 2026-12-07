@@ -16,6 +16,7 @@ import {
   selectCurrentMembersFromState,
   selectCurrentParkedOrdersFromState,
   selectCurrentPosCashSessionsFromState,
+  selectCurrentRewardsPolicyFromState,
   selectCurrentWmsNegativeStockPolicyFromState,
   shallowEqualObjects,
   showToast,
@@ -27,6 +28,7 @@ import type { RefundLineRequest } from '../../../utils/step6Persistence';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { extractAutoIdTokenFromInput } from '../../../utils/autoIdEngine';
 import { buildPosLineKey, parseScaleBarcodeOrPlu } from '../../../utils/posDepth';
+import { computeTicketTotalsWithRewards } from '../../../utils/rewardsEngine';
 import type {
   BusinessCategory,
   ParkedOrder,
@@ -154,6 +156,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
     parkedOrders,
     pendingShopMemberId,
     posCashSessions,
+    rewardsPolicy,
     wmsNegativeStockPolicy,
     language,
     isRtl,
@@ -169,6 +172,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
       parkedOrders: selectCurrentParkedOrdersFromState(s),
       pendingShopMemberId: s.pendingShopMemberId || null,
       posCashSessions: selectCurrentPosCashSessionsFromState(s),
+      rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
       wmsNegativeStockPolicy: selectCurrentWmsNegativeStockPolicyFromState(s),
       language: s.language,
       isRtl: s.language === 'ar',
@@ -369,37 +373,34 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
   }, [ticketLines, selectedLineKey]);
 
   const { grossSubtotal, allDiscountAmount, taxAmount, totalToPay } = useMemo(() => {
-    let gross = 0;
-    let lineDisc = 0;
-    let taxSum = 0;
-
-    ticketLines.forEach((l) => {
+    const lineInputs = ticketLines.map((l) => {
       const unitP =
         l.unitPriceOverride ??
         Math.max(0, l.item.priceDzd + (l.modifiersUnitDeltaDzd || 0));
       const g = unitP * l.quantity;
       const pctD = Math.round((g * (l.lineDiscountPct || 0)) / 100);
       const fixD = l.lineDiscountFixedDzd || 0;
-      const lineNet = Math.max(0, g - pctD - fixD);
-      gross += g;
-      lineDisc += pctD + fixD;
-      const tRate = l.item.taxRate ?? defaultTvaRate;
-      if (tRate > 0) {
-        taxSum += Math.round((lineNet * tRate) / (100 + tRate));
-      }
+      return {
+        grossDzd: g,
+        lineDiscountDzd: pctD + fixD,
+        taxRatePercent: l.item.taxRate ?? defaultTvaRate,
+      };
     });
 
-    const netAfterLines = Math.max(0, gross - lineDisc);
-    const ticketDisc = Math.round((netAfterLines * (ticketDiscountPct || 0)) / 100);
-    const finalTotal = Math.max(0, netAfterLines - ticketDisc);
+    const totals = computeTicketTotalsWithRewards({
+      lines: lineInputs,
+      ticketDiscountPct: ticketDiscountPct || 0,
+      rewardDiscountDzd: 0,
+      taxDiscountMode: rewardsPolicy.taxDiscountMode,
+    });
 
     return {
-      grossSubtotal: gross,
-      allDiscountAmount: lineDisc + ticketDisc,
-      taxAmount: taxSum,
-      totalToPay: finalTotal,
+      grossSubtotal: totals.grossSubtotalDzd,
+      allDiscountAmount: totals.lineDiscountsDzd + totals.ticketDiscountDzd + totals.rewardDiscountDzd,
+      taxAmount: totals.taxAmountDzd,
+      totalToPay: totals.totalToPayDzd,
     };
-  }, [ticketLines, ticketDiscountPct, defaultTvaRate]);
+  }, [ticketLines, ticketDiscountPct, defaultTvaRate, rewardsPolicy.taxDiscountMode]);
 
   const appendTicketLine = useCallback(
     (item: BoutiqueCatalogItem, override?: Partial<BoutiqueTicketLine>) => {
@@ -894,12 +895,6 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
         };
       });
 
-      const ticketDiscountDzd = Math.max(
-        0,
-        allDiscountAmount -
-          saleItems.reduce((s, it) => s + Number(it.discount || 0), 0)
-      );
-
       const sale = processSale(
         saleItems,
         paymentMode,
@@ -907,9 +902,10 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
         ticketNote || undefined,
         {
           subtotal: grossSubtotal,
-          discount: ticketDiscountDzd,
-          discountAmount: ticketDiscountDzd,
+          discount: allDiscountAmount,
+          discountAmount: allDiscountAmount,
           taxAmount,
+          taxIncluded: true,
           amountTendered: paymentMode === 'Cash' ? tenderedDzd : totalToPay,
           changeGiven: paymentMode === 'Cash' ? changeDueDzd : 0,
           cashierName: currentUser?.fullName || 'Caisse',

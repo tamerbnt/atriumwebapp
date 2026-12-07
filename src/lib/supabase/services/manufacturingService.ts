@@ -389,7 +389,7 @@ export const manufacturingService = {
         let query = (client as any)
           .from('mfg_orders')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, of_number, bom_id, product_name, target_quantity, produced_quantity, scrap_quantity, workstation_name, due_date, notes, pinned_bom_version, bom_snapshot, unit_piece_rate_centimes, actual_material_cost_centimes, actual_labor_cost_centimes, cmup_recalc_delta_centimes, linked_unified_doc_id, version, created_at, updated_at'
+            'id, account_id, business_id, branch_id, staff_id, crm_party_id, of_number, bom_id, product_name, target_quantity, produced_quantity, scrap_quantity, workstation_name, due_date, notes, pinned_bom_version, bom_snapshot, unit_piece_rate_centimes, actual_material_cost_centimes, actual_labor_cost_centimes, cmup_recalc_delta_centimes, linked_unified_doc_id, version, created_at, updated_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -415,6 +415,7 @@ export const manufacturingService = {
           businessId: row.business_id,
           branchId: row.branch_id,
           staffId: row.staff_id || '',
+          crmPartyId: row.crm_party_id || meta.crmPartyId || undefined,
           orderNumber: row.of_number,
           bomId: row.bom_id || meta.bomId || '',
           bomCode: meta.bomCode,
@@ -479,6 +480,7 @@ export const manufacturingService = {
     const payload = {
       id: toValidUuid(order.id),
       ...trace,
+      crm_party_id: order.crmPartyId ? toValidUuid(order.crmPartyId) : null,
       of_number: order.orderNumber,
       bom_id: order.bomId ? toValidUuid(order.bomId) : null,
       product_name: order.productName,
@@ -497,6 +499,7 @@ export const manufacturingService = {
       cmup_recalc_delta_centimes: Math.round(Number(order.cmupRecalcDeltaCentimes || 0)),
       linked_unified_doc_id: order.linkedUnifiedDocId ? toValidUuid(order.linkedUnifiedDocId) : null,
       notes: packMeta(order.notes, {
+        crmPartyId: order.crmPartyId,
         uiStatus: order.status,
         bomId: order.bomId,
         bomCode: order.bomCode,

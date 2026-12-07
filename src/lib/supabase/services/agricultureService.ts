@@ -665,7 +665,7 @@ export const agricultureService = {
         let query = (client as any)
           .from('agri_harvests')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, parcel_id, crop_name, harvest_date, gross_weight_kg, net_weight_kg, grade, weighbridge_ticket_number, ticket_code, buyer_name, truck_plate, driver_name, crate_count, crate_unit_tare_kg, truck_tare_kg, total_crate_tare_kg, unit_price_centimes, subtotal_produce_centimes, mandataire_fee_percent, net_farm_payout_centimes, crop_variety, payment_method, timbre_fiscal_centimes, total_amount_centimes, paid_amount_centimes, remaining_due_centimes, destination_wholesale_market, destination_storage, version, created_at'
+            'id, account_id, business_id, branch_id, staff_id, crm_party_id, parcel_id, crop_name, harvest_date, gross_weight_kg, net_weight_kg, grade, weighbridge_ticket_number, ticket_code, buyer_name, truck_plate, driver_name, crate_count, crate_unit_tare_kg, truck_tare_kg, total_crate_tare_kg, unit_price_centimes, subtotal_produce_centimes, mandataire_fee_percent, net_farm_payout_centimes, crop_variety, payment_method, timbre_fiscal_centimes, total_amount_centimes, paid_amount_centimes, remaining_due_centimes, destination_wholesale_market, destination_storage, version, created_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -691,6 +691,7 @@ export const agricultureService = {
           businessId: row.business_id,
           branchId: row.branch_id,
           staffId: row.staff_id || '',
+          crmPartyId: row.crm_party_id || legacy?.crmPartyId || undefined,
           ticketNumber: row.ticket_code || plain || legacy?.ticketNumber || `PB-${row.id.slice(0, 6)}`,
           ticketCode: row.ticket_code || plain || legacy?.ticketCode,
           buyerName: row.buyer_name || legacy?.buyerName || '',
@@ -772,6 +773,7 @@ export const agricultureService = {
     const payload = {
       id: toValidUuid(ticket.id),
       ...trace,
+      crm_party_id: ticket.crmPartyId ? toValidUuid(ticket.crmPartyId) : null,
       parcel_id: toValidUuid(ticket.parcelId || fallbackParcelId),
       crop_cycle_id: null,
       crop_name: ticket.cropDesignation,
@@ -897,7 +899,7 @@ export const agricultureService = {
         let query = (client as any)
           .from('agri_sales')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, sale_number, buyer_name, product_description, quantity, total_amount_dzd, payment_status, sale_date, record_kind, worker_id, worker_name, parcel_id, parcel_name, crates_collected, calculated_wage_centimes, cash_advance_paid_centimes, net_due_centimes, is_paid, paid_at, supervisor_staff_id, version, created_at'
+            'id, account_id, business_id, branch_id, staff_id, crm_party_id, sale_number, buyer_name, product_description, quantity, total_amount_dzd, payment_status, sale_date, record_kind, worker_id, worker_name, parcel_id, parcel_name, crates_collected, calculated_wage_centimes, cash_advance_paid_centimes, net_due_centimes, is_paid, paid_at, supervisor_staff_id, version, created_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)

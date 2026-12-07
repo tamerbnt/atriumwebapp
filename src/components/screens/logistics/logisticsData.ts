@@ -20,7 +20,7 @@ import {
 } from '../../../types';
 import { computeAlgerianFiscalStamp, calculateCcpKey } from '../../../utils/logisticsRules';
 import { validateRemittanceCcpBatch, buildMerchantFeeInvoiceSummary } from '../../../utils/logisticsDepth';
-import { useAtriumSelector } from '../../../services/store';
+import { atriumActions, useAtriumSelector } from '../../../services/store';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
@@ -852,6 +852,10 @@ export const useLogisticsData = () => {
   useIdlePersist('atrium_logistics_cold_chain_v2', coldChainLogs);
   useIdlePersist('atrium_logistics_customs_v2', customsDossiers);
   useIdlePersist('atrium_logistics_towing_v2', towingDispatches);
+
+  useEffect(() => {
+    atriumActions.syncGroupBEntities({ logisticsShipments: shipments }, activeBranchId);
+  }, [shipments, activeBranchId]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;

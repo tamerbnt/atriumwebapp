@@ -20,7 +20,7 @@ import {
   CacobatphDossierRecord,
   ContractorQuickQuote,
 } from '../../../types/index';
-import { useAtriumSelector } from '../../../services/store';
+import { atriumActions, useAtriumSelector } from '../../../services/store';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
@@ -1058,6 +1058,13 @@ export const useContractorData = () => {
   useIdlePersist('atrium_contractor_incidents_v2', safetyIncidents);
   useIdlePersist('atrium_contractor_cacobatph_v2', cacobatphDossiers);
   useIdlePersist('atrium_contractor_quick_quotes_v2', quickQuotes);
+
+  useEffect(() => {
+    atriumActions.syncGroupBEntities(
+      { contractorProjects: projects, contractorDgps: dgps },
+      activeBranchId
+    );
+  }, [projects, dgps, activeBranchId]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;

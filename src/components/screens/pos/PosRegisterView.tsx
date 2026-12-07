@@ -17,6 +17,7 @@ import {
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
+  selectCurrentCrmCredentialsFromState,
   selectCurrentCrmPartiesFromState,
   selectCurrentCrmPartyLinksFromState,
   selectCurrentMembersFromState,
@@ -25,6 +26,7 @@ import {
   selectCurrentPosKitchenOrdersFromState,
   selectCurrentProductsFromState,
   selectCurrentRbacPermissionsFromState,
+  selectCurrentRewardWalletsFromState,
   selectCurrentSalesFromState,
   selectCurrentStaffFromState,
   shallowEqualObjects,
@@ -32,6 +34,7 @@ import {
   useAtriumActions,
   useAtriumSelector,
 } from '../../../services/store';
+import { normalizeAlgerianPhoneForCrm } from '../../../utils/crmPartyEngine';
 import type {
   PosFloorTable,
   PosKitchenOrder,
@@ -118,6 +121,8 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     members,
     crmParties,
     crmPartyLinks,
+    crmCredentials,
+    rewardWallets,
     staff,
     currentBranch,
     currentBusinessConfig,
@@ -137,6 +142,8 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       members: selectCurrentMembersFromState(s),
       crmParties: selectCurrentCrmPartiesFromState(s),
       crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
+      rewardWallets: selectCurrentRewardWalletsFromState(s),
       staff: selectCurrentStaffFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
@@ -164,6 +171,8 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     voidPosKitchenOrder,
     settlePosKitchenOrder,
     recordCrmWalletEntry,
+    reserveRewardRedemption,
+    commitRewardRedemption,
   } = useAtriumActions();
 
   const perms = useMemo(
@@ -263,7 +272,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     [products, configuredDefaultTva]
   );
 
-  // Resolve CRM wallet (Avoir) balance for selected customer
+  // Resolve CRM wallet (Avoir + reward credit) via link -> credential -> normalized +213 phone -> name
   const resolveCustomerPartyAndWallet = useCallback(
     (customerId: string) => {
       if (!customerId) return { party: null, walletDzd: 0 };
@@ -271,8 +280,39 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       let party = link
         ? crmParties.find((p) => p.id === link.partyId && !p.deletedAt) || null
         : null;
+
       if (!party) {
-        const m = members.find((mem) => mem.id === customerId);
+        const cred = crmCredentials.find(
+          (c) =>
+            !c.deletedAt &&
+            c.status === 'active' &&
+            (c.entityId === customerId || c.credentialValue === customerId || c.partyId === customerId)
+        );
+        if (cred) {
+          party =
+            (cred.partyId
+              ? crmParties.find((p) => p.id === cred.partyId && !p.deletedAt)
+              : undefined) ||
+            crmParties.find((p) => p.id === cred.entityId && !p.deletedAt) ||
+            null;
+        }
+      }
+
+      const m = members.find((mem) => mem.id === customerId);
+      if (!party && m?.phoneNumber) {
+        const normPhone = normalizeAlgerianPhoneForCrm(m.phoneNumber);
+        if (normPhone.e164) {
+          party =
+            crmParties.find(
+              (p) =>
+                !p.deletedAt &&
+                (p.phoneE164 === normPhone.e164 ||
+                  normalizeAlgerianPhoneForCrm(p.phoneRaw).e164 === normPhone.e164)
+            ) || null;
+        }
+      }
+
+      if (!party) {
         const nameLower = m?.fullName?.trim().toLowerCase();
         party =
           crmParties.find(
@@ -282,10 +322,15 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                 (nameLower && p.displayName.trim().toLowerCase() === nameLower))
           ) || null;
       }
-      const walletDzd = Math.round((party?.walletBalanceCentimes || 0) / 100);
-      return { party, walletDzd };
+
+      if (!party) return { party: null, walletDzd: 0 };
+      const rewardWallet = rewardWallets.find((w) => w.partyId === party!.id && !w.deletedAt);
+      const spendableCentimes = rewardWallet
+        ? Math.max(0, rewardWallet.prepaidAvoirCentimes - rewardWallet.reservedAvoirCentimes)
+        : Math.max(0, party.walletBalanceCentimes || 0);
+      return { party, walletDzd: Math.round(spendableCentimes / 100) };
     },
-    [crmPartyLinks, crmParties, members]
+    [crmPartyLinks, crmCredentials, crmParties, members, rewardWallets]
   );
 
   const selectedTable = useMemo(
@@ -682,6 +727,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         discount: splitContext.discountAmount,
         discountAmount: splitContext.discountAmount,
         taxAmount: splitContext.taxAmount,
+        taxIncluded: true,
         tipAmount: payload.tipAmount,
         orderChannel: payload.orderChannel,
         tableId: activeTable?.id,
@@ -695,29 +741,42 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         cashierName: payload.cashierName,
         customerPhone: payload.customerPhone || customer?.phoneNumber,
         customerName: customer?.fullName || t('shop_receipt_walkin'),
+        partyId: customerParty?.id,
       }
     );
 
     if (customerParty) {
-      if (payload.paymentMethod === 'MemberBalance') {
-        recordCrmWalletEntry({
+      const requestedWalletDzd =
+        payload.paymentMethod === 'MemberBalance'
+          ? Math.min(walletDzd, sale?.totalAmount || splitContext.totalToPay)
+          : payload.paymentMethod === 'Split' && payload.payments
+          ? Math.min(
+              walletDzd,
+              payload.payments
+                .filter((p) => p.method === 'MemberBalance' && p.amount > 0)
+                .reduce((s, p) => s + Number(p.amount || 0), 0)
+            )
+          : 0;
+      if (requestedWalletDzd > 0) {
+        const docId = sale?.id || `pos_split_${Date.now()}`;
+        const reserveRes = reserveRewardRedemption({
           partyId: customerParty.id,
-          entryType: 'credit_spend',
-          amountDzd: Math.min(walletDzd, sale?.totalAmount || splitContext.totalToPay),
-          referenceDocId: sale?.id,
-          note: 'Règlement POS par Avoir client',
+          sourceDocType: 'pos_sale',
+          sourceDocId: docId,
+          avoirCentimes: dzdToCentimes(requestedWalletDzd),
         });
-      } else if (payload.paymentMethod === 'Split' && payload.payments) {
-        const walletPart = payload.payments
-          .filter((p) => p.method === 'MemberBalance' && p.amount > 0)
-          .reduce((s, p) => s + Number(p.amount || 0), 0);
-        if (walletPart > 0) {
+        if (reserveRes.ok) {
+          commitRewardRedemption(reserveRes.redemption.id);
+        } else {
           recordCrmWalletEntry({
             partyId: customerParty.id,
             entryType: 'credit_spend',
-            amountDzd: Math.min(walletDzd, walletPart),
+            amountDzd: requestedWalletDzd,
             referenceDocId: sale?.id,
-            note: 'Règlement mixte POS (part Avoir)',
+            note:
+              payload.paymentMethod === 'Split'
+                ? 'Règlement mixte POS (part Avoir)'
+                : 'Règlement POS par Avoir client',
           });
         }
       }

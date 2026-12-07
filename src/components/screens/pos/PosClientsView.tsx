@@ -3,12 +3,14 @@ import { Award, BookOpenCheck, Eye, Plus, ShoppingBag, Users, Wallet } from 'luc
 import {
   selectCurrentPosCreditEntriesFromState,
   selectCurrentPosOpticalPrescriptionsFromState,
+  selectCurrentRewardsPolicyFromState,
   selectCurrentSalesFromState,
   shallowEqualObjects,
   showToast,
   useAtriumActions,
   useAtriumSelector,
 } from '../../../services/store';
+import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import type { VerticalClientRecord } from '../../../types/index';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
@@ -26,17 +28,24 @@ export const PosClientsView: React.FC = () => {
     sales,
     posCreditEntries,
     posOpticalPrescriptions,
+    rewardsPolicy,
   } = useAtriumSelector(
     (s) => ({
       language: s.language || 'fr',
       sales: selectCurrentSalesFromState(s),
       posCreditEntries: selectCurrentPosCreditEntriesFromState(s),
       posOpticalPrescriptions: selectCurrentPosOpticalPrescriptionsFromState(s),
+      rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
     }),
     shallowEqualObjects
   );
 
-  const { recordPosCarnetEntry, upsertOpticalPrescription } = useAtriumActions();
+  const {
+    recordPosCarnetEntry,
+    upsertOpticalPrescription,
+    ensurePartyForEntity,
+    manualRewardGrant,
+  } = useAtriumActions();
   const locale: 'en' | 'fr' | 'ar' =
     language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
   const L = (en: string, fr: string, ar: string) =>
@@ -44,6 +53,48 @@ export const PosClientsView: React.FC = () => {
 
   const [repayAmount, setRepayAmount] = useState('');
   const [repayTargetId, setRepayTargetId] = useState<string | null>(null);
+  const [pendingPointsGrant, setPendingPointsGrant] = useState<{
+    client: VerticalClientRecord;
+    upsertClient: (updated: VerticalClientRecord) => Promise<void>;
+  } | null>(null);
+
+  const executeQuickPointsGrant = (
+    client: VerticalClientRecord,
+    upsertClient: (updated: VerticalClientRecord) => Promise<void>,
+    pinVerified: boolean
+  ) => {
+    const ensured = ensurePartyForEntity({
+      entityType: 'member',
+      entityId: client.id,
+      displayName: client.fullName,
+      phone: client.phone,
+      email: client.email,
+      notes: client.notes,
+    });
+    const res = manualRewardGrant({
+      partyId: ensured.party.id,
+      grantKind: 'points',
+      units: 100,
+      reasonCode: 'pos_quick_bonus',
+      note: 'POS Client Quick Grant',
+      pinVerified,
+    });
+    if (res.status === 'granted') {
+      const nextPts = res.entry?.balanceAfterUnits ?? (client.loyaltyPoints || 0) + 100;
+      void upsertClient({ ...client, loyaltyPoints: nextPts });
+      showToast({
+        type: 'success',
+        title: L('Loyalty updated', 'Points ajoutés', 'تمت إضافة النقاط'),
+        message: `${client.fullName}: ${nextPts} pts`,
+      });
+    } else if (res.status === 'rejected') {
+      showToast({
+        type: 'warning',
+        title: L('Grant blocked', 'Attribution refusée', 'تم رفض المنحة'),
+        message: res.errorMessage || res.errorCode || L('Unable to grant points.', 'Impossible d’attribuer des points.', 'تعذر منح النقاط.'),
+      });
+    }
+  };
 
   const carnetSummaries = useMemo(
     () => summarizeCustomerCarnetBalance(posCreditEntries),
@@ -59,6 +110,7 @@ export const PosClientsView: React.FC = () => {
   };
 
   return (
+    <>
     <VerticalClientsWorkspace
       tableName="pos_customers"
       sourceVertical="pos_inventory"
@@ -104,13 +156,11 @@ export const PosClientsView: React.FC = () => {
         label: L('+100 Points', '+100 Pts Fidélité', '+100 نقطة'),
         icon: <Award className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client, upsertClient) => {
-          const nextPts = (client.loyaltyPoints || 0) + 100;
-          void upsertClient({ ...client, loyaltyPoints: nextPts });
-          showToast({
-            type: 'success',
-            title: L('Loyalty updated', 'Points ajoutés', 'تمت إضافة النقاط'),
-            message: `${client.fullName}: ${nextPts} pts`,
-          });
+          if (rewardsPolicy.manualGrantPinRequired) {
+            setPendingPointsGrant({ client, upsertClient });
+            return;
+          }
+          executeQuickPointsGrant(client, upsertClient, false);
         },
       }}
       formatRowOverrides={(client) => {
@@ -299,5 +349,22 @@ export const PosClientsView: React.FC = () => {
         );
       }}
     />
+    <PinVerificationModal
+      isOpen={Boolean(pendingPointsGrant)}
+      onClose={() => setPendingPointsGrant(null)}
+      title={L('Manager PIN · Loyalty Grant', 'Code PIN · Attribution Points', 'رمز المدير · منح النقاط')}
+      description={
+        pendingPointsGrant
+          ? `${pendingPointsGrant.client.fullName} (+100 pts)`
+          : undefined
+      }
+      onSuccess={() => {
+        if (!pendingPointsGrant) return;
+        const target = pendingPointsGrant;
+        setPendingPointsGrant(null);
+        executeQuickPointsGrant(target.client, target.upsertClient, true);
+      }}
+    />
+    </>
   );
 };

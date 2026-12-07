@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   buildCardShortUrl,
   CARD_TEMPLATE_REGISTRY,
@@ -25,7 +26,42 @@ function getCardTokenSecret(): string {
   const configured =
     process.env.CARD_TOKEN_SECRET?.trim() ||
     process.env.AUTOID_SIGNING_SECRET?.trim();
-  return configured && configured.length >= 16 ? configured : EPHEMERAL_CARD_SECRET;
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'CARD_TOKEN_SECRET or AUTOID_SIGNING_SECRET (>= 16 characters) must be set in production.'
+    );
+  }
+  return EPHEMERAL_CARD_SECRET;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function getCardAdminSupabase(): SupabaseClient | null {
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !key || !url.startsWith('http')) return null;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+export interface PublicCardRewardSnapshot {
+  qrPublicVisibility?: 'hidden' | 'points_stamps_only' | 'phone_last4_unlock';
+  pointsBalance?: number;
+  stampsCount?: number;
+  rewardCreditDzd?: number;
+  tierName?: string | null;
+  activeVouchersCount?: number;
+  expiringSoonText?: string | null;
+  phoneLast4?: string | null;
+}
+
+const cardPublicRewardsStore = new Map<string, PublicCardRewardSnapshot>();
+
+export function setServerCardRewardSnapshot(cardId: string, snapshot: PublicCardRewardSnapshot): void {
+  if (!cardId) return;
+  cardPublicRewardsStore.set(cardId, snapshot);
 }
 
 export function encodeBase32Bytes(bytes: Uint8Array): string {
@@ -114,7 +150,132 @@ function appendServerCardEvent(
   if (cardEventsStore.length > 5000) {
     cardEventsStore.length = 5000;
   }
+  const card = cardStore.get(cardId);
+  if (card) {
+    void persistCardEventToSupabase(ev, card.businessId);
+  }
   return ev;
+}
+
+async function persistCardToSupabase(card: CardRecord): Promise<void> {
+  const admin = getCardAdminSupabase();
+  if (!admin || !UUID_RE.test(card.id) || !UUID_RE.test(card.tenantId) || !UUID_RE.test(card.businessId)) {
+    return;
+  }
+  try {
+    await admin.from('card').upsert(
+      {
+        id: card.id,
+        account_id: card.tenantId,
+        business_id: card.businessId,
+        client_id: card.clientId,
+        client_name: card.clientName,
+        vertical: card.vertical,
+        template_key: card.templateKey,
+        template_version: card.templateVersion || 1,
+        brand_hex: card.brandHex,
+        brand_effective_hex: card.brandEffectiveHex,
+        logo_asset_id: card.logoAssetId || null,
+        logo_url: card.logoUrl || null,
+        logo_has_transparency: Boolean(card.logoHasTransparency),
+        logo_engraved: Boolean(card.logoEngraved),
+        display_name: card.displayName,
+        kind_label: card.kindLabel || null,
+        card_number: card.cardNumber,
+        token_hash: card.tokenHash,
+        rotation: card.rotation || 1,
+        nfc_uid: card.nfcUid || null,
+        nfc_fitted: Boolean(card.nfcFitted),
+        nfc_ndef_written_at: card.nfcNdefWrittenAt || null,
+        status: card.status,
+        valid_until: card.validUntil || null,
+        print_batch_id: card.printBatchId || null,
+        created_at: card.createdAt,
+        activated_at: card.activatedAt || null,
+        revoked_at: card.revokedAt || null,
+      },
+      { onConflict: 'id' }
+    );
+  } catch (err) {
+    console.warn('[cardEngine] supabase card upsert failed:', err);
+  }
+}
+
+async function persistCardEventToSupabase(ev: CardEventRecord, businessId: string): Promise<void> {
+  const admin = getCardAdminSupabase();
+  if (!admin || !UUID_RE.test(ev.id) || !UUID_RE.test(ev.cardId) || !UUID_RE.test(ev.tenantId) || !UUID_RE.test(businessId)) {
+    return;
+  }
+  try {
+    await admin.from('card_event').upsert(
+      {
+        id: ev.id,
+        account_id: ev.tenantId,
+        business_id: businessId,
+        card_id: ev.cardId,
+        type: ev.type,
+        actor_id: ev.actorId || null,
+        meta: ev.meta || {},
+        at: ev.at,
+      },
+      { onConflict: 'id' }
+    );
+  } catch (err) {
+    console.warn('[cardEngine] supabase card_event upsert failed:', err);
+  }
+}
+
+export async function hydrateServerCardsFromSupabase(): Promise<number> {
+  const admin = getCardAdminSupabase();
+  if (!admin) return 0;
+  try {
+    const { data: rows } = await admin
+      .from('card')
+      .select(
+        'id, account_id, business_id, client_id, client_name, vertical, template_key, template_version, brand_hex, brand_effective_hex, logo_asset_id, logo_url, logo_has_transparency, logo_engraved, display_name, kind_label, card_number, token_hash, rotation, nfc_uid, nfc_fitted, nfc_ndef_written_at, status, valid_until, print_batch_id, created_at, activated_at, revoked_at'
+      )
+      .is('deleted_at', null)
+      .limit(5000);
+    if (!Array.isArray(rows)) return 0;
+    for (const r of rows) {
+      const card: CardRecord = {
+        id: String(r.id),
+        tenantId: String(r.account_id),
+        businessId: String(r.business_id),
+        clientId: String(r.client_id || ''),
+        clientName: String(r.client_name || 'Client'),
+        vertical: String(r.vertical || 'membership_session'),
+        templateKey: String(r.template_key || 's1-roman'),
+        templateVersion: Number(r.template_version || 1),
+        brandHex: String(r.brand_hex || DEFAULT_ATRIUM_BRAND_HEX),
+        brandEffectiveHex: String(r.brand_effective_hex || r.brand_hex || DEFAULT_ATRIUM_BRAND_HEX),
+        logoAssetId: (r.logo_asset_id as string | null) || null,
+        logoUrl: (r.logo_url as string | null) || null,
+        logoHasTransparency: Boolean(r.logo_has_transparency),
+        logoEngraved: Boolean(r.logo_engraved),
+        displayName: String(r.display_name || ''),
+        kindLabel: (r.kind_label as string | null) || undefined,
+        cardNumber: String(r.card_number || ''),
+        tokenHash: String(r.token_hash || ''),
+        rotation: Number(r.rotation || 1),
+        nfcUid: (r.nfc_uid as string | null) || null,
+        nfcFitted: Boolean(r.nfc_fitted),
+        nfcNdefWrittenAt: (r.nfc_ndef_written_at as string | null) || null,
+        status: (r.status || 'active') as CardStatus,
+        validUntil: (r.valid_until as string | null) || null,
+        printBatchId: (r.print_batch_id as string | null) || null,
+        createdAt: String(r.created_at || new Date().toISOString()),
+        activatedAt: (r.activated_at as string | null) || null,
+        revokedAt: (r.revoked_at as string | null) || null,
+      };
+      cardStore.set(card.id, card);
+      if (card.tokenHash) cardTokenIndex.set(card.tokenHash, card.id);
+    }
+    return rows.length;
+  } catch (err) {
+    console.warn('[cardEngine] supabase card hydration failed:', err);
+    return 0;
+  }
 }
 
 export interface IssueCardParams {
@@ -217,6 +378,7 @@ export function issueOrGetServerCard(params: IssueCardParams): {
   if (idemKey) {
     idempotencyCardIndex.set(idemKey, card.id);
   }
+  void persistCardToSupabase(card);
   appendServerCardEvent(card.id, card.tenantId, 'issued', params.actorId, {
     templateKey: card.templateKey,
     rotation: card.rotation,
@@ -235,11 +397,18 @@ export function getServerCardById(cardId: string): CardRecord | null {
   return cardStore.get(cardId) || null;
 }
 
-export function syncServerCardRecord(record: CardRecord): CardRecord {
+export function syncServerCardRecord(
+  record: CardRecord,
+  rewardsSnapshot?: PublicCardRewardSnapshot
+): CardRecord {
   cardStore.set(record.id, record);
   if (record.tokenHash) {
     cardTokenIndex.set(record.tokenHash, record.id);
   }
+  if (rewardsSnapshot) {
+    setServerCardRewardSnapshot(record.id, rewardsSnapshot);
+  }
+  void persistCardToSupabase(record);
   return record;
 }
 
@@ -310,6 +479,7 @@ export function updateServerCard(
   };
 
   cardStore.set(updated.id, updated);
+  void persistCardToSupabase(updated);
   return updated;
 }
 
@@ -327,6 +497,7 @@ export function revokeServerCard(
     revokedAt: nowIso,
   };
   cardStore.set(updated.id, updated);
+  void persistCardToSupabase(updated);
   appendServerCardEvent(updated.id, updated.tenantId, 'revoked', actorId, {
     reason: reason || 'manual_revoke',
   });
@@ -363,6 +534,7 @@ export function reissueServerCard(
 
   cardStore.set(updated.id, updated);
   cardTokenIndex.set(updated.tokenHash, updated.id);
+  void persistCardToSupabase(updated);
   appendServerCardEvent(updated.id, updated.tenantId, 'reissued', actorId, {
     rotation: nextRotation,
   });
@@ -522,11 +694,97 @@ export function renderCardFragmentOnServer(params: {
   return result.html;
 }
 
+export async function resolvePublicCardRewardSnapshot(token: string): Promise<PublicCardRewardSnapshot | null> {
+  const tokenHash = hashCardPlainToken(token);
+  const cardId = cardTokenIndex.get(tokenHash);
+  const cached = cardId ? cardPublicRewardsStore.get(cardId) || null : null;
+  const card = cardId ? cardStore.get(cardId) : null;
+  if (!card) return cached;
+
+  const admin = getCardAdminSupabase();
+  if (!admin || !UUID_RE.test(card.businessId)) return cached;
+
+  try {
+    const [{ data: policyRow }, { data: linkRow }] = await Promise.all([
+      admin
+        .from('reward_policies')
+        .select('qr_public_visibility, rewards_enabled')
+        .eq('business_id', card.businessId)
+        .is('deleted_at', null)
+        .maybeSingle(),
+      admin
+        .from('crm_party_links')
+        .select('party_id')
+        .eq('business_id', card.businessId)
+        .eq('entity_id', card.clientId)
+        .is('deleted_at', null)
+        .maybeSingle(),
+    ]);
+
+    const partyId = linkRow?.party_id ? String(linkRow.party_id) : null;
+    if (!partyId) {
+      return {
+        ...cached,
+        qrPublicVisibility:
+          (policyRow?.qr_public_visibility as PublicCardRewardSnapshot['qrPublicVisibility']) ||
+          cached?.qrPublicVisibility ||
+          'hidden',
+      };
+    }
+
+    const [{ data: partyRow }, { data: walletRow }, { count: vouchersCount }] = await Promise.all([
+      admin.from('crm_parties').select('phone_norm, phone_raw').eq('id', partyId).maybeSingle(),
+      admin
+        .from('reward_wallets')
+        .select('points_balance, stamps_count, reward_credit_centimes, tier_id')
+        .eq('party_id', partyId)
+        .is('deleted_at', null)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      admin
+        .from('reward_vouchers')
+        .select('id', { count: 'exact', head: true })
+        .eq('party_id', partyId)
+        .eq('status', 'active')
+        .is('deleted_at', null),
+    ]);
+
+    const phoneDigits = String(partyRow?.phone_norm || partyRow?.phone_raw || '').replace(/\D/g, '');
+    return {
+      qrPublicVisibility:
+        policyRow?.rewards_enabled === false
+          ? 'hidden'
+          : (policyRow?.qr_public_visibility as PublicCardRewardSnapshot['qrPublicVisibility']) ||
+            cached?.qrPublicVisibility ||
+            'hidden',
+      pointsBalance: Number(walletRow?.points_balance ?? cached?.pointsBalance ?? 0),
+      stampsCount: Number(walletRow?.stamps_count ?? cached?.stampsCount ?? 0),
+      rewardCreditDzd: Math.round(Number(walletRow?.reward_credit_centimes ?? 0) / 100),
+      tierName: cached?.tierName || null,
+      activeVouchersCount: typeof vouchersCount === 'number' ? vouchersCount : cached?.activeVouchersCount ?? 0,
+      expiringSoonText: cached?.expiringSoonText || null,
+      phoneLast4: phoneDigits.length >= 4 ? phoneDigits.slice(-4) : cached?.phoneLast4 || null,
+    };
+  } catch (err) {
+    void err;
+    return cached;
+  }
+}
+
 /**
  * Renders the public `/c/:token` verification page.
- * Contains ZERO sensitive client PII (shows business name, pass validity badge, and card template art only).
+ * Contains ZERO sensitive client PII (shows business name, pass validity badge, and card template art only,
+ * plus policy-scoped points/stamps or phone-last-4 unlocked credit).
  */
-export function renderPublicCardTokenLandingHtml(token: string, origin?: string): {
+export function renderPublicCardTokenLandingHtml(
+  token: string,
+  origin?: string,
+  options?: {
+    phoneLast4Input?: string;
+    rewardSnapshot?: PublicCardRewardSnapshot | null;
+  }
+): {
   statusCode: number;
   html: string;
 } {
@@ -562,6 +820,57 @@ export function renderPublicCardTokenLandingHtml(token: string, origin?: string)
     `/c/${token}`
   )}`;
 
+  const snap = options?.rewardSnapshot ?? cardPublicRewardsStore.get(card.id) ?? null;
+  const visibility = snap?.qrPublicVisibility || 'hidden';
+  const inputLast4 = (options?.phoneLast4Input || '').replace(/\D/g, '').slice(-4);
+  const storedLast4 = (snap?.phoneLast4 || '').replace(/\D/g, '').slice(-4);
+  const isUnlockedByPhone =
+    visibility === 'phone_last4_unlock' &&
+    inputLast4.length === 4 &&
+    storedLast4.length === 4 &&
+    inputLast4 === storedLast4;
+
+  let rewardsBlockHtml = '';
+  if (snap && effectiveStatus === 'active' && visibility === 'points_stamps_only') {
+    rewardsBlockHtml = `<section style="border:1px solid #E7DFD7;border-radius:12px;padding:12px;margin-bottom:16px;background:#FBF8F5">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#6E665E;margin-bottom:6px">Fidélité</div>
+      <div style="display:flex;gap:14px;font-variant-numeric:tabular-nums;font-size:14px;font-weight:600">
+        <span>${Number(snap.pointsBalance || 0)} pts</span>
+        <span>·</span>
+        <span>${Number(snap.stampsCount || 0)} tampons</span>
+        <span>·</span>
+        <span>${Number(snap.activeVouchersCount || 0)} bons</span>
+      </div>
+      ${snap.tierName ? `<div style="font-size:12px;color:#5C564F;margin-top:4px">Niveau : ${esc(snap.tierName)}</div>` : ''}
+    </section>`;
+  } else if (snap && effectiveStatus === 'active' && visibility === 'phone_last4_unlock') {
+    if (isUnlockedByPhone) {
+      rewardsBlockHtml = `<section style="border:1px solid #166534;border-radius:12px;padding:12px;margin-bottom:16px;background:#F0FDF4">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#166534;margin-bottom:6px">Portefeuille Fidélité Déverrouillé</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;font-variant-numeric:tabular-nums;font-size:14px;font-weight:700;color:#14532D">
+          <span>${Number(snap.pointsBalance || 0)} pts</span>
+          <span>·</span>
+          <span>${Number(snap.stampsCount || 0)} tampons</span>
+          <span>·</span>
+          <span>${Number(snap.rewardCreditDzd || 0).toLocaleString('fr-DZ')} DZD</span>
+          <span>·</span>
+          <span>${Number(snap.activeVouchersCount || 0)} bons</span>
+        </div>
+        ${snap.tierName ? `<div style="font-size:12px;color:#166534;margin-top:4px">Niveau : ${esc(snap.tierName)}</div>` : ''}
+        ${snap.expiringSoonText ? `<div style="font-size:12px;color:#92400E;margin-top:4px">${esc(snap.expiringSoonText)}</div>` : ''}
+      </section>`;
+    } else {
+      rewardsBlockHtml = `<form method="GET" style="border:1px solid #E7DFD7;border-radius:12px;padding:12px;margin-bottom:16px;background:#FBF8F5">
+        <div style="font-size:12px;font-weight:600;color:#1E1B18;margin-bottom:6px">Consulter le solde fidélité</div>
+        <div style="display:flex;gap:8px">
+          <input name="unlock" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="4 derniers chiffres tél." style="flex:1;padding:8px 10px;border:1px solid #D8CFC6;border-radius:8px;font-size:13px" required />
+          <button type="submit" style="padding:8px 12px;border:none;border-radius:8px;background:#1E1B18;color:#fff;font-size:12px;font-weight:600;cursor:pointer">Voir</button>
+        </div>
+        ${inputLast4 ? '<div style="font-size:11px;color:#991B1B;margin-top:6px">Code incorrect.</div>' : ''}
+      </form>`;
+    }
+  }
+
   return {
     statusCode: effectiveStatus === 'active' ? 200 : 410,
     html: `<!doctype html><html lang="fr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${esc(
@@ -572,7 +881,7 @@ export function renderPublicCardTokenLandingHtml(token: string, origin?: string)
       tpl.nameFr
     )} · Rotation #${card.rotation}</p><div class="num">N° Carte : ${esc(
       card.cardNumber.slice(0, 4) + ' •••• ' + card.cardNumber.slice(-4)
-    )}</div><a class="btn" href="${esc(staffDeepLink)}">Vérification terminal Atrium</a></main></body></html>`,
+    )}</div>${rewardsBlockHtml}<a class="btn" href="${esc(staffDeepLink)}">Vérification terminal Atrium</a></main></body></html>`,
   };
 }
 

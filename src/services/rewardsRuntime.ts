@@ -12,8 +12,8 @@ import type {
   RewardTriggerType,
   RewardVoucher,
   RewardWallet,
-  ScfPostingDraft,
 } from '../types/index';
+import type { ScfPostingDraft } from '../utils/scfAccountingEngine';
 import {
   buildRewardScfPostingDraft,
   evaluateRewardRulesForEvent,
@@ -416,14 +416,16 @@ export function processRewardEventPipeline(params: {
   const scfDraft: ScfPostingDraft | undefined =
     scfLines.length > 0
       ? {
-          sourceVertical: params.sourceVertical,
-          sourceEntityType: 'reward_event',
-          sourceEntityId: baseEvent.id,
-          eventType: 'manual_adjustment',
-          entryDate: nowIso.slice(0, 10),
           journalCode: 'OD',
-          description: `Rewards Accrual (${params.eventType})`,
+          entryDate: nowIso.slice(0, 10),
+          pieceRef: params.sourceRecordId || baseEvent.id.slice(0, 8).toUpperCase(),
+          libelle: `Rewards Accrual (${params.eventType})`,
+          sourceVertical: params.sourceVertical,
+          sourceEventType: 'manual',
+          sourceDocId: baseEvent.id,
           idempotencyKey: `scf_rew_grant_${baseEvent.id}`,
+          currency: 'DZD',
+          fxRate: 1,
           lines: scfLines.map((l) => ({
             accountCode: l.accountCode,
             accountLabel: l.label,

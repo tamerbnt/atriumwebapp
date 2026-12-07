@@ -436,6 +436,8 @@ export const REWARDS_RPCS: ReadonlySet<string> = new Set([
   'rpc_reward_commit',
   'rpc_reward_reverse',
   'rpc_reward_manual_grant',
+  'rpc_reward_process_event',
+  'rpc_reward_replay_90d',
   'rpc_crm_merge_parties',
 ]);
 

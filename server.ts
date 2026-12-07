@@ -22,6 +22,7 @@ import {
 import {
   checkCgnatRateLimit,
   createPublicSiteSubmission,
+  hydratePublicSitesFromSupabase,
   listAllPublicSites,
   listSubmissionsForSite,
   lookupCustomerTrackingStatus,
@@ -37,15 +38,18 @@ import {
 import {
   checkCardScanRateLimit,
   getServerCardById,
+  hydrateServerCardsFromSupabase,
   issueOrGetServerCard,
   listAllServerCardTemplates,
   reissueServerCard,
   renderCardFragmentOnServer,
   renderPublicCardTokenLandingHtml,
   resolveCardScanOnServer,
+  resolvePublicCardRewardSnapshot,
   revokeServerCard,
   syncServerCardRecord,
   updateServerCard,
+  type PublicCardRewardSnapshot,
 } from './src/server/cardEngine';
 import type { BusinessSiteRecord } from './src/types/index';
 
@@ -1146,12 +1150,12 @@ async function createApp() {
   });
 
   app.post('/api/cards/sync', requireValidUserIfConfigured, (req, res) => {
-    const body = (req.body || {}) as { card?: any };
+    const body = (req.body || {}) as { card?: any; rewardsSummary?: PublicCardRewardSnapshot };
     if (!body?.card?.id || !body?.card?.tokenHash) {
       res.status(400).json({ ok: false, error: 'Invalid card snapshot' });
       return;
     }
-    const saved = syncServerCardRecord(body.card);
+    const saved = syncServerCardRecord(body.card, body.rewardsSummary);
     const { tokenHash: _omitHash, ...safeCard } = saved;
     res.json({ ok: true, card: safeCard });
   });
@@ -1300,11 +1304,16 @@ async function createApp() {
   });
 
   // Public QR short-URL landing route (/c/:token) — zero sensitive PII
-  app.get('/c/:token', (req, res) => {
+  app.get('/c/:token', async (req, res) => {
     const token = String(req.params.token || '').trim();
     const origin =
       process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
-    const { statusCode, html } = renderPublicCardTokenLandingHtml(token, origin);
+    const phoneLast4Input = typeof req.query.unlock === 'string' ? req.query.unlock : '';
+    const rewardSnapshot = await resolvePublicCardRewardSnapshot(token);
+    const { statusCode, html } = renderPublicCardTokenLandingHtml(token, origin, {
+      phoneLast4Input,
+      rewardSnapshot,
+    });
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     res.status(statusCode).type('html').send(html);
@@ -1340,6 +1349,12 @@ async function createApp() {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  void Promise.all([hydrateServerCardsFromSupabase(), hydratePublicSitesFromSupabase()]).catch(
+    (err) => {
+      console.warn('[Atrium Server] Initial Supabase bridge hydration skipped:', err);
+    }
+  );
 
   app.listen(PORT, HOST, () => {
     console.log(`[Atrium Server] Listening on http://${HOST}:${PORT} (${IS_PROD ? 'prod' : 'dev'})`);

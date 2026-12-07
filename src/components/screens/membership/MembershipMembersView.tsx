@@ -176,6 +176,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   );
 
   const {
+    renewMemberSubscription,
     runAutoRenewalsForEligibleMembers,
     runReminderEngineScan,
     upsertCrmCredential,
@@ -808,11 +809,9 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     (id: string) => {
       const m = membersByIdRef.current.get(String(id));
       if (!m) return;
-      const currentExp = new Date(m.expirationDate || new Date().toISOString());
-      const newExp = new Date(currentExp.getTime() + 2592e6).toISOString().split('T')[0];
-      updateMember(m.id, { expirationDate: newExp, status: 'Active' });
+      renewMemberSubscription(m.id);
     },
-    [updateMember]
+    [renewMemberSubscription]
   );
 
   const handleToggleStatusRow = useCallback(

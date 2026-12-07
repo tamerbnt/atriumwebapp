@@ -60,6 +60,17 @@ import {
   selectCurrentClientCardsFromState,
   selectCurrentClientCardEventsFromState,
   selectCurrentCardBrandingFromState,
+  selectCurrentGarageOrdersFromState,
+  selectCurrentReLeasesFromState,
+  selectCurrentMedicalPrescriptionsFromState,
+  selectCurrentChifaClaimsFromState,
+  selectCurrentContractorProjectsFromState,
+  selectCurrentContractorDgpsFromState,
+  selectCurrentLogisticsShipmentsFromState,
+  selectCurrentAgriTicketsFromState,
+  selectCurrentMfgOrdersFromState,
+  selectCurrentLegalMattersFromState,
+  selectCurrentNotaryDeedsFromState,
 } from '../../../services/store';
 import { CrmPartyMergeModal } from './CrmPartyMergeModal';
 import { ClientSmartPassModal } from '../autoid/ClientSmartPassModal';
@@ -130,6 +141,17 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     clientCards,
     clientCardEvents,
     cardBranding,
+    storeGarageOrders,
+    storeReLeases,
+    storeMedicalPrescriptions,
+    storeChifaClaims,
+    storeContractorProjects,
+    storeContractorDgps,
+    storeLogisticsShipments,
+    storeAgriTickets,
+    storeMfgOrders,
+    storeLegalMatters,
+    storeNotaryDeeds,
   } = useAtriumSelector(
     (s) => {
       const linksList = selectCurrentCrmPartyLinksFromState(s);
@@ -170,6 +192,17 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         clientCards: selectCurrentClientCardsFromState(s),
         clientCardEvents: selectCurrentClientCardEventsFromState(s),
         cardBranding: selectCurrentCardBrandingFromState(s),
+        storeGarageOrders: selectCurrentGarageOrdersFromState(s),
+        storeReLeases: selectCurrentReLeasesFromState(s),
+        storeMedicalPrescriptions: selectCurrentMedicalPrescriptionsFromState(s),
+        storeChifaClaims: selectCurrentChifaClaimsFromState(s),
+        storeContractorProjects: selectCurrentContractorProjectsFromState(s),
+        storeContractorDgps: selectCurrentContractorDgpsFromState(s),
+        storeLogisticsShipments: selectCurrentLogisticsShipmentsFromState(s),
+        storeAgriTickets: selectCurrentAgriTicketsFromState(s),
+        storeMfgOrders: selectCurrentMfgOrdersFromState(s),
+        storeLegalMatters: selectCurrentLegalMattersFromState(s),
+        storeNotaryDeeds: selectCurrentNotaryDeedsFromState(s),
       };
     },
     shallowEqualObjects
@@ -283,10 +316,41 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     );
   }, [activeParty, parties]);
 
-  const groupBCache = useMemo(
-    () => readGroupBTimelineCache(currentBranchId),
-    [currentBranchId, activeParty?.id]
-  );
+  const groupBCache = useMemo(() => {
+    const legacy = readGroupBTimelineCache(currentBranchId);
+    return {
+      garageOrders: storeGarageOrders.length > 0 ? storeGarageOrders : legacy.garageOrders,
+      reLeases: storeReLeases.length > 0 ? storeReLeases : legacy.reLeases,
+      medicalPrescriptions:
+        storeMedicalPrescriptions.length > 0
+          ? storeMedicalPrescriptions
+          : legacy.medicalPrescriptions,
+      chifaClaims: storeChifaClaims.length > 0 ? storeChifaClaims : legacy.chifaClaims,
+      contractorProjects:
+        storeContractorProjects.length > 0 ? storeContractorProjects : legacy.contractorProjects,
+      contractorDgps: storeContractorDgps.length > 0 ? storeContractorDgps : legacy.contractorDgps,
+      logisticsShipments:
+        storeLogisticsShipments.length > 0 ? storeLogisticsShipments : legacy.logisticsShipments,
+      agriTickets: storeAgriTickets.length > 0 ? storeAgriTickets : legacy.agriTickets,
+      mfgOrders: storeMfgOrders.length > 0 ? storeMfgOrders : legacy.mfgOrders,
+      legalMatters: storeLegalMatters.length > 0 ? storeLegalMatters : legacy.legalMatters,
+      notaryDeeds: storeNotaryDeeds.length > 0 ? storeNotaryDeeds : legacy.notaryDeeds,
+    };
+  }, [
+    currentBranchId,
+    activeParty?.id,
+    storeGarageOrders,
+    storeReLeases,
+    storeMedicalPrescriptions,
+    storeChifaClaims,
+    storeContractorProjects,
+    storeContractorDgps,
+    storeLogisticsShipments,
+    storeAgriTickets,
+    storeMfgOrders,
+    storeLegalMatters,
+    storeNotaryDeeds,
+  ]);
 
   const summary = useMemo(() => {
     if (!activeParty) return null;

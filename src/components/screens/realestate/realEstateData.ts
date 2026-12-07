@@ -29,7 +29,7 @@ import {
   renewLeaseContract,
   transitionSaleDealStage,
 } from '../../../utils/realEstateDepth';
-import { useAtriumSelector } from '../../../services/store';
+import { atriumActions, useAtriumSelector } from '../../../services/store';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import {
@@ -964,6 +964,10 @@ export const useRealEstateData = () => {
   useIdlePersist('atrium_realestate_dev_lots_v2', devLots);
   useIdlePersist('atrium_realestate_student_beds_v2', studentBeds);
   useIdlePersist('atrium_realestate_vacation_stays_v2', vacationStays);
+
+  useEffect(() => {
+    atriumActions.syncGroupBEntities({ reLeases: leases }, activeBranchId);
+  }, [leases, activeBranchId]);
 
   // Hydrate real estate vertical state from Supabase when configured
   useEffect(() => {

@@ -169,7 +169,7 @@ export const legalService = {
         let query = (client as any)
           .from('legal_matters')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, matter_number, title, practice_area, client_name, opposing_party, jurisdiction, lead_counsel_name, agreed_fee_dzd, notes, confidentiality_level, allowed_roles, conflict_status, conflict_checked_at, conflict_override_reason, client_portal_token, portal_enabled, is_arbitration, version, created_at'
+            'id, account_id, business_id, branch_id, staff_id, crm_party_id, matter_number, title, practice_area, client_name, opposing_party, jurisdiction, lead_counsel_name, agreed_fee_dzd, notes, confidentiality_level, allowed_roles, conflict_status, conflict_checked_at, conflict_override_reason, client_portal_token, portal_enabled, is_arbitration, version, created_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -189,6 +189,7 @@ export const legalService = {
           businessId: row.business_id,
           branchId: row.branch_id,
           staffId: row.staff_id || '',
+          crmPartyId: row.crm_party_id || meta.crmPartyId || undefined,
           matterNumber: row.matter_number,
           title: row.title,
           titleAr: meta.titleAr,
@@ -235,6 +236,7 @@ export const legalService = {
     const payload = {
       id: toValidUuid(matter.id),
       ...trace,
+      crm_party_id: matter.crmPartyId ? toValidUuid(matter.crmPartyId) : null,
       matter_number: matter.matterNumber,
       title: matter.title,
       practice_area: matter.category,
@@ -256,6 +258,7 @@ export const legalService = {
       portal_enabled: Boolean(matter.portalEnabled),
       is_arbitration: Boolean(matter.isArbitration),
       notes: packMeta(matter.notes, {
+        crmPartyId: matter.crmPartyId,
         uiStatus: matter.status,
         titleAr: matter.titleAr,
         clientNameAr: matter.clientNameAr,
@@ -746,7 +749,7 @@ export const legalService = {
         let query = (client as any)
           .from('legal_invoices')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, invoice_number, matter_id, matter_number, client_id, client_name, fees_ht_dzd, disbursements_dzd, tva_rate, tva_dzd, timbre_dzd, total_ttc_dzd, total_ttc_centimes, paid_amount_dzd, status, issue_date, due_date, line_items, time_entry_ids, unified_document_id, notes, version, created_at'
+            'id, account_id, business_id, branch_id, staff_id, crm_party_id, invoice_number, matter_id, matter_number, client_id, client_name, fees_ht_dzd, disbursements_dzd, tva_rate, tva_dzd, timbre_dzd, total_ttc_dzd, total_ttc_centimes, paid_amount_dzd, status, issue_date, due_date, line_items, time_entry_ids, unified_document_id, notes, version, created_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -764,6 +767,7 @@ export const legalService = {
         businessId: row.business_id,
         branchId: row.branch_id,
         staffId: row.staff_id || '',
+        crmPartyId: row.crm_party_id || undefined,
         invoiceNumber: row.invoice_number,
         matterId: row.matter_id || undefined,
         matterNumber: row.matter_number || undefined,
@@ -802,6 +806,7 @@ export const legalService = {
     const payload = {
       id: toValidUuid(invoice.id),
       ...trace,
+      crm_party_id: invoice.crmPartyId ? toValidUuid(invoice.crmPartyId) : null,
       invoice_number: invoice.invoiceNumber,
       matter_id: invoice.matterId ? toValidUuid(invoice.matterId) : null,
       matter_number: invoice.matterNumber || null,

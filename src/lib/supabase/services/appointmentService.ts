@@ -74,6 +74,48 @@ export const mapStylistPayoutFromDb = (row: any): StylistPayout => {
   };
 };
 
+const CHAIR_META_PREFIX = '__atrium_chair__:';
+
+function packChairMeta(
+  clientName: string | undefined,
+  meta: { partyId?: string; clientPhone?: string }
+): string | null {
+  const cleanName = (clientName || '').trim();
+  const hasMeta = Boolean(meta.partyId || meta.clientPhone);
+  if (!cleanName && !hasMeta) return null;
+  if (!hasMeta) return cleanName;
+  return `${CHAIR_META_PREFIX}${JSON.stringify({
+    name: cleanName,
+    ...(meta.partyId ? { partyId: meta.partyId } : {}),
+    ...(meta.clientPhone ? { clientPhone: meta.clientPhone } : {}),
+  })}`;
+}
+
+function unpackChairMeta(raw: string | null | undefined): {
+  clientName?: string;
+  partyId?: string;
+  clientPhone?: string;
+} {
+  if (!raw) return {};
+  if (raw.startsWith(CHAIR_META_PREFIX)) {
+    try {
+      const parsed = JSON.parse(raw.slice(CHAIR_META_PREFIX.length)) as {
+        name?: string;
+        partyId?: string;
+        clientPhone?: string;
+      };
+      return {
+        clientName: parsed.name || undefined,
+        partyId: parsed.partyId || undefined,
+        clientPhone: parsed.clientPhone || undefined,
+      };
+    } catch (err) {
+      void err;
+    }
+  }
+  return { clientName: raw || undefined };
+}
+
 export const appointmentService = {
   async fetchAppointments(branchId: string, updatedAfter?: string | null): Promise<Appointment[]> {
     const client = getSupabaseClient();
@@ -273,13 +315,16 @@ export const appointmentService = {
           : row.status === 'Free'
           ? 'waiting'
           : 'completed';
+      const decodedClient = unpackChairMeta(row.current_client_name);
       return {
         workstationId: row.id,
         workstationName: row.chair_number,
         currentStylistId: row.stylist_id || undefined,
         currentStylistName: row.stylist_name || '',
         currentAppointmentId: row.current_appointment_id || undefined,
-        clientName: row.current_client_name || undefined,
+        partyId: decodedClient.partyId,
+        clientName: decodedClient.clientName,
+        clientPhone: decodedClient.clientPhone,
         serviceName: row.current_service_name || undefined,
         servicePriceCentimes: priceCentimes,
         servicePriceDzd: priceCentimes != null ? priceCentimes / 100 : undefined,
@@ -318,7 +363,10 @@ export const appointmentService = {
       current_appointment_id: station.currentAppointmentId
         ? toValidUuid(station.currentAppointmentId)
         : null,
-      current_client_name: station.clientName || null,
+      current_client_name: packChairMeta(station.clientName, {
+        partyId: station.partyId,
+        clientPhone: station.clientPhone,
+      }),
       current_service_name: station.serviceName || null,
       service_price_centimes: priceCentimes,
       stage: station.stage || 'waiting',

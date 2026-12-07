@@ -1174,7 +1174,39 @@ describe('staticMigrationLint: Migrations, Paired Rollbacks & SQL Harness Parity
     expect(downSql).toContain('DROP COLUMN IF EXISTS email');
     expect(downSql).toContain('DROP COLUMN IF EXISTS layout_config');
   });
+
+  it('staticMigrationLint: verifies rewards engine, Track 0 RLS/columns/RPCs and paired rollback parity', () => {
+    const mPath = path.join(MIGRATIONS_DIR, '202612070001_rewards_engine_and_foundation_fixes.sql');
+    const downPath = path.join(ROLLBACKS_DIR, '202612070001_rewards_engine_and_foundation_fixes.down.sql');
+    const sql = fs.readFileSync(mPath, 'utf8');
+    const downSql = fs.readFileSync(downPath, 'utf8');
+
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS rewards_policy jsonb');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS trade_preset_id text');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.reward_policies');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.reward_programs');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.reward_rules');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.reward_wallets');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.reward_ledger_entries');
+    expect(sql).toContain('REVOKE UPDATE, DELETE, TRUNCATE ON public.reward_ledger_entries');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.rpc_reward_reserve(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.rpc_reward_commit(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.rpc_reward_reverse(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.rpc_reward_manual_grant(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.rpc_reward_process_event(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.rpc_reward_replay_90d(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.rpc_crm_merge_parties(');
+    expect(sql).toContain('salon_loyalty_ledger');
+
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.rpc_reward_replay_90d(');
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.rpc_reward_process_event(');
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.rpc_reward_reserve(');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.reward_ledger_entries CASCADE;');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.reward_policies CASCADE;');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS rewards_policy');
+  });
 });
+
 
 
 

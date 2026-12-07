@@ -80,7 +80,7 @@ export const contractorService = {
         let query = (client as any)
           .from('btp_projects')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, project_code, title, client_name, location, wilaya, trade_preset_mode, contract_amount_ht_dzd, approved_avenants_dzd, retention_guarantee_percent, retention_released_dzd, handover_stage, site_notes, start_date, expected_end_date, progress_percent, version, created_at'
+            'id, account_id, business_id, branch_id, staff_id, crm_party_id, project_code, title, client_name, location, wilaya, trade_preset_mode, contract_amount_ht_dzd, approved_avenants_dzd, retention_guarantee_percent, retention_released_dzd, handover_stage, site_notes, start_date, expected_end_date, progress_percent, version, created_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -102,6 +102,7 @@ export const contractorService = {
           businessId: row.business_id,
           branchId: row.branch_id,
           staffId: row.staff_id || '',
+          crmPartyId: row.crm_party_id || meta.crmPartyId || undefined,
           projectCode: row.project_code,
           projectName: row.title,
           clientName: row.client_name,
@@ -142,12 +143,14 @@ export const contractorService = {
     const payload = {
       id: toValidUuid(proj.id),
       ...trace,
+      crm_party_id: proj.crmPartyId ? toValidUuid(proj.crmPartyId) : null,
       project_code: proj.projectCode,
       title: proj.projectName,
       client_name: proj.clientName,
       wilaya: proj.wilayaNumber ? String(proj.wilayaNumber) : null,
       trade_preset_mode: proj.tradePresetMode || 'standard_btp',
       location: packMeta(proj.siteLocation, {
+        crmPartyId: proj.crmPartyId,
         wilayaNumber: proj.wilayaNumber,
         retentionAmountDzd: proj.retentionAmountDzd,
         hasBankCautionReplacement: proj.hasBankCautionReplacement,
@@ -363,7 +366,7 @@ export const contractorService = {
         let query = (client as any)
           .from('btp_decomptes')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, project_id, situation_number, period_label, gross_cumulative_dzd, previous_cumulative_dzd, period_gross_dzd, retention_deducted_dzd, net_payable_ttc_dzd, avenant_ref, verified_by, signed_at, status, version, created_at'
+            'id, account_id, business_id, branch_id, staff_id, crm_party_id, project_id, situation_number, period_label, gross_cumulative_dzd, previous_cumulative_dzd, period_gross_dzd, retention_deducted_dzd, net_payable_ttc_dzd, avenant_ref, verified_by, signed_at, status, version, created_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -380,6 +383,7 @@ export const contractorService = {
         if (meta.dgp) {
           return {
             ...(meta.dgp as ContractorDgp),
+            crmPartyId: row.crm_party_id ?? meta.dgp.crmPartyId ?? undefined,
             avenantRef: row.avenant_ref ?? meta.dgp.avenantRef,
             verifiedBy: row.verified_by ?? meta.dgp.verifiedBy,
             signedAt: row.signed_at ?? meta.dgp.signedAt,
@@ -392,6 +396,7 @@ export const contractorService = {
           businessId: row.business_id,
           branchId: row.branch_id,
           staffId: row.staff_id || '',
+          crmPartyId: row.crm_party_id || undefined,
           projectId: row.project_id,
           dgpNumber: `DGP-${String(row.situation_number).padStart(2, '0')}`,
           periodLabel,
@@ -436,6 +441,7 @@ export const contractorService = {
     const payload = {
       id: toValidUuid(dgp.id),
       ...trace,
+      crm_party_id: dgp.crmPartyId ? toValidUuid(dgp.crmPartyId) : null,
       project_id: toValidUuid(dgp.projectId),
       situation_number: numMatch ? Number(numMatch[1]) : 1,
       period_label: packMeta(dgp.periodLabel, { dgp }),
@@ -1063,6 +1069,7 @@ export const contractorService = {
     const payload = {
       id: toValidUuid(item.id),
       ...trace,
+      crm_party_id: item.crmPartyId ? toValidUuid(item.crmPartyId) : null,
       project_id: item.projectId ? toValidUuid(item.projectId) : null,
       name: item.name,
       unit: item.unit,
@@ -1523,6 +1530,7 @@ export const contractorService = {
         businessId: row.business_id,
         branchId: row.branch_id,
         staffId: row.staff_id || '',
+        crmPartyId: row.crm_party_id || undefined,
         projectId: row.project_id || undefined,
         quoteNumber: row.quote_number,
         tradeDomain: row.trade_domain,
