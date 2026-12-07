@@ -758,37 +758,6 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         ]}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات الحظيرة ونشاط الصيانة' : isEn ? 'Fleet & Maintenance KPIs' : 'Indicateurs de Flotte & Atelier'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'مركبات أساطيل B2B' : isEn ? 'Corporate Fleet Vehicles' : 'Véhicules Flottes B2B',
-          badgeText: isAr ? 'أساطيل' : isEn ? 'Fleets' : 'B2B',
-          count: fleetVehiclesCount,
-          isActive: filterSegment === 'Fleet',
-          onToggle: () => setFilterSegment((prev) => (prev === 'Fleet' ? 'All' : 'Fleet')),
-          tone: 'emerald',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        secondaryCard={{
-          label: isAr ? 'تنبيهات تغيير الزيت' : isEn ? 'Oil Service Due' : 'Vidanges À Prévoir',
-          badgeText: isAr ? 'صيانة' : isEn ? 'Service Due' : 'Alerte Km',
-          count: vidangeDueCount,
-          isActive: filterSegment === 'VidangeDue',
-          onToggle: () => setFilterSegment((prev) => (prev === 'VidangeDue' ? 'All' : 'VidangeDue')),
-          tone: 'terracotta',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        darkCard={{
-          label: isAr ? 'إجمالي الحظيرة المسجلة' : isEn ? 'Registered Fleet Assets' : 'Parc Total Enregistré',
-          badgeCount: activeVehiclesInShop,
-          badgeSuffix: isAr ? ' بالورشة' : isEn ? ' in shop' : ' en atelier',
-          valueCount: vehicles.length,
-          valueSuffix: isAr ? ' مركبة' : ' véhicules',
-          caption: isAr ? 'أرقام الهياكل (VIN) والترقيم موثقة' : 'N° Châssis (VIN) & immatriculations certifiés',
-        }}
-      />
-
       <TabTransitionPanel
         isSwitching={modeTransition.isSwitching}
         revealKey={modeTransition.revealKey}
@@ -905,7 +874,38 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
           </div>
         </ScreenPod>
       ) : (
-      <ScreenPod>
+      <div className="space-y-6">
+        <ScreenKpiBanner
+          heading={isAr ? 'مؤشرات الحظيرة ونشاط الصيانة' : isEn ? 'Fleet & Maintenance KPIs' : 'Indicateurs de Flotte & Atelier'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'مركبات أساطيل B2B' : isEn ? 'Corporate Fleet Vehicles' : 'Véhicules Flottes B2B',
+            badgeText: isAr ? 'أساطيل' : isEn ? 'Fleets' : 'B2B',
+            count: fleetVehiclesCount,
+            isActive: filterSegment === 'Fleet',
+            onToggle: () => setFilterSegment((prev) => (prev === 'Fleet' ? 'All' : 'Fleet')),
+            tone: 'emerald',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          secondaryCard={{
+            label: isAr ? 'تنبيهات تغيير الزيت' : isEn ? 'Oil Service Due' : 'Vidanges À Prévoir',
+            badgeText: isAr ? 'صيانة' : isEn ? 'Service Due' : 'Alerte Km',
+            count: vidangeDueCount,
+            isActive: filterSegment === 'VidangeDue',
+            onToggle: () => setFilterSegment((prev) => (prev === 'VidangeDue' ? 'All' : 'VidangeDue')),
+            tone: 'terracotta',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          darkCard={{
+            label: isAr ? 'إجمالي الحظيرة المسجلة' : isEn ? 'Registered Fleet Assets' : 'Parc Total Enregistré',
+            badgeCount: activeVehiclesInShop,
+            badgeSuffix: isAr ? ' بالورشة' : isEn ? ' in shop' : ' en atelier',
+            valueCount: vehicles.length,
+            valueSuffix: isAr ? ' مركبة' : ' véhicules',
+            caption: isAr ? 'أرقام الهياكل (VIN) والترقيم موثقة' : 'N° Châssis (VIN) & immatriculations certifiés',
+          }}
+        />
+        <ScreenPod>
         <ScreenCollectionToolbar
           title={isAr ? 'دليل السيارات' : isEn ? 'Vehicle Registry' : 'Registre Automobile'}
           language={language}
@@ -1014,6 +1014,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
       )}
       </TabTransitionPanel>
 

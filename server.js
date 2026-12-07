@@ -3274,7 +3274,10 @@ async function hydratePublicSitesFromSupabase() {
           updatedAt: String(c.updated_at || (/* @__PURE__ */ new Date()).toISOString())
         })),
         showcaseItems: [],
+        versions: [],
         settings: {
+          siteId,
+          businessId: String(r.business_id),
           languages: Array.isArray(st?.languages) ? st.languages : ["fr", "ar"],
           whatsapp: st?.whatsapp || "",
           phone: st?.phone || "",
@@ -7384,7 +7387,7 @@ function buildCardShortUrl(token, origin) {
 }
 
 // src/lib/cards/renderCard.ts
-var NFC_WAVE_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 8.5a7.5 7.5 0 0 1 0 7"/><path d="M8.5 6.5a11 11 0 0 1 0 11"/><path d="M12 4.5a14.5 14.5 0 0 1 0 15"/><circle cx="17" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>';
+var NFC_WAVE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 8.5a7.5 7.5 0 0 1 0 7"/><path d="M8.5 6.5a11 11 0 0 1 0 11"/><path d="M12 4.5a14.5 14.5 0 0 1 0 15"/><circle cx="17" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>';
 var NFC_HINT_LABELS = {
   fr: "Approcher du lecteur",
   en: "Tap reader",
@@ -7396,7 +7399,7 @@ var RETURN_TITLE_LABELS = {
   ar: "\u0628\u0637\u0627\u0642\u0629 \u0639\u0645\u064A\u0644 \xB7 \u0641\u064A \u062D\u0627\u0644 \u0627\u0644\u0636\u064A\u0627\u0639 \u062A\u064F\u0639\u0627\u062F \u0625\u0644\u0649"
 };
 function escapeCardHtml(raw) {
-  return String(raw || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  return String(raw || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 function hasArabicText(raw) {
   return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(raw || "");
@@ -7446,7 +7449,7 @@ function buildNamespacedOrnSvg(templateKey, instanceId, extraClass = "") {
     ornInner = ornInner.replace(new RegExp(`url\\(#${defId}\\)`, "g"), `url(#${namespaced})`);
   }
   const cls = extraClass ? `orn ${extraClass}` : "orn";
-  return `<svg class="${cls}" viewBox="0 0 296 187" aria-hidden="true">${defsXml ? `<defs>${defsXml}</defs>` : ""}${ornInner}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="0 0 296 187" aria-hidden="true">${defsXml ? `<defs>${defsXml}</defs>` : ""}${ornInner}</svg>`;
 }
 function fitClientNameForSlot(clientName, templateCssClass, isRtl) {
   const normalized = (clientName || "CLIENT ATRIUM").trim().replace(/\s+/g, " ");
@@ -7535,7 +7538,7 @@ function renderCard(input) {
     `data-bleed="${input.showBleed ? "1" : "0"}"`
   ].join(" ");
   const logoTileHtml = `<div class="lt2" data-slot="logo">${hasLogo ? `<img src="${escapeCardHtml(safeLogoUrl)}" alt="" /><span>${monogram}</span>` : `<span>${monogram}</span>`}</div>`;
-  const atriumSignatureHtml = `<div class="by" data-slot="atrium-signature"><svg width="11" height="11" viewBox="0 0 44 44" aria-hidden="true">${ATRIUM_MARK_SYMBOL_SVG}<use href="#atrium-mk" fill="#E8643F"/></svg><span>by Atrium</span></div>`;
+  const atriumSignatureHtml = `<div class="by" data-slot="atrium-signature"><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 44 44" aria-hidden="true">${ATRIUM_MARK_SYMBOL_SVG}<use href="#atrium-mk" fill="#E8643F"/></svg><span>by Atrium</span></div>`;
   if (input.side === "front") {
     const ornSvg = buildNamespacedOrnSvg(template.key, instanceNs);
     const qrSvg = sanitizeEmbeddedInlineSvg(input.qrSvg);
@@ -8073,28 +8076,38 @@ async function resolvePublicCardRewardSnapshot(token) {
   if (!admin || !UUID_RE2.test(card.businessId)) return cached;
   try {
     const [{ data: policyRow }, { data: linkRow }] = await Promise.all([
-      admin.from("reward_policies").select("qr_public_visibility, rewards_enabled").eq("business_id", card.businessId).is("deleted_at", null).maybeSingle(),
+      admin.from("reward_policies").select("qr_public_visibility, is_enabled").eq("business_id", card.businessId).is("deleted_at", null).is("branch_id", null).maybeSingle(),
       admin.from("crm_party_links").select("party_id").eq("business_id", card.businessId).eq("entity_id", card.clientId).is("deleted_at", null).maybeSingle()
     ]);
+    const policyVisibility = policyRow?.is_enabled === false ? "hidden" : policyRow?.qr_public_visibility || cached?.qrPublicVisibility || "hidden";
     const partyId = linkRow?.party_id ? String(linkRow.party_id) : null;
     if (!partyId) {
       return {
         ...cached,
-        qrPublicVisibility: policyRow?.qr_public_visibility || cached?.qrPublicVisibility || "hidden"
+        qrPublicVisibility: policyVisibility
       };
     }
     const [{ data: partyRow }, { data: walletRow }, { count: vouchersCount }] = await Promise.all([
       admin.from("crm_parties").select("phone_norm, phone_raw").eq("id", partyId).maybeSingle(),
-      admin.from("reward_wallets").select("points_balance, stamps_count, reward_credit_centimes, tier_id").eq("party_id", partyId).is("deleted_at", null).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+      admin.from("reward_wallets").select("points_balance, stamps_by_program, reward_credit_centimes, current_tier_id").eq("party_id", partyId).is("deleted_at", null).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       admin.from("reward_vouchers").select("id", { count: "exact", head: true }).eq("party_id", partyId).eq("status", "active").is("deleted_at", null)
     ]);
+    let tierName = cached?.tierName || null;
+    if (walletRow?.current_tier_id && UUID_RE2.test(String(walletRow.current_tier_id))) {
+      const { data: tierRow } = await admin.from("reward_tiers").select("name").eq("id", String(walletRow.current_tier_id)).is("deleted_at", null).maybeSingle();
+      if (tierRow?.name) {
+        tierName = String(tierRow.name);
+      }
+    }
+    const stampsObj = walletRow?.stamps_by_program && typeof walletRow.stamps_by_program === "object" ? walletRow.stamps_by_program : null;
+    const summedStamps = stampsObj ? Object.values(stampsObj).reduce((sum, val) => sum + Math.max(0, Number(val || 0)), 0) : null;
     const phoneDigits = String(partyRow?.phone_norm || partyRow?.phone_raw || "").replace(/\D/g, "");
     return {
-      qrPublicVisibility: policyRow?.rewards_enabled === false ? "hidden" : policyRow?.qr_public_visibility || cached?.qrPublicVisibility || "hidden",
+      qrPublicVisibility: policyVisibility,
       pointsBalance: Number(walletRow?.points_balance ?? cached?.pointsBalance ?? 0),
-      stampsCount: Number(walletRow?.stamps_count ?? cached?.stampsCount ?? 0),
-      rewardCreditDzd: Math.round(Number(walletRow?.reward_credit_centimes ?? 0) / 100),
-      tierName: cached?.tierName || null,
+      stampsCount: summedStamps !== null ? summedStamps : Number(cached?.stampsCount ?? 0),
+      rewardCreditDzd: walletRow?.reward_credit_centimes !== void 0 && walletRow?.reward_credit_centimes !== null ? Math.round(Number(walletRow.reward_credit_centimes) / 100) : Number(cached?.rewardCreditDzd ?? 0),
+      tierName,
       activeVouchersCount: typeof vouchersCount === "number" ? vouchersCount : cached?.activeVouchersCount ?? 0,
       expiringSoonText: cached?.expiringSoonText || null,
       phoneLast4: phoneDigits.length >= 4 ? phoneDigits.slice(-4) : cached?.phoneLast4 || null
@@ -9095,6 +9108,9 @@ async function createApp() {
       baseTypography: typeof body.baseTypography === "string" ? body.baseTypography : void 0,
       baseUppercase: typeof body.baseUppercase === "boolean" ? body.baseUppercase : void 0
     });
+    if (body.rewardsSummary && typeof body.rewardsSummary === "object") {
+      setServerCardRewardSnapshot(issued.card.id, body.rewardsSummary);
+    }
     const { tokenHash: _omitHash, ...safeCard } = issued.card;
     res.status(issued.deduplicated ? 200 : 201).json({
       ok: true,

@@ -659,38 +659,6 @@ export const ManufacturingBomView: React.FC<any> = () => {
         ]}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'هندسة المنتجات والمكونات المعيارية' : 'Ingénierie Produits & Standard de Coût'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'جداول المكونات السارية' : 'BOM Actives en Série',
-          badgeText: isAr ? 'جاهزة لإطلاق OF' : 'Actives',
-          count: activeBomsCount,
-          tone: 'emerald',
-          isActive: filterActive === 'Active',
-          onToggle: () => setFilterActive((prev) => (prev === 'Active' ? 'All' : 'Active')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'تركيبات موقوفة / أرشيف' : 'BOM Suspendues / Inactives',
-          badgeText: isAr ? 'قيد المراجعة' : 'Inactives',
-          count: inactiveBomsCount,
-          tone: 'terracotta',
-          isActive: filterActive === 'Inactive',
-          onToggle: () => setFilterActive((prev) => (prev === 'Inactive' ? 'All' : 'Inactive')),
-        }}
-        darkCard={{
-          label: isAr ? 'متوسط تكلفة التصنيع المعيارية' : 'Coût Moyen Estimé (Prix Revient)',
-          badgeCount: totalComponents,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'مكون' : 'composants',
-          valueCount: avgCost,
-          valuePrefix: '',
-          valueSuffix: ' DA',
-          formatValue: (v) => formatMoney(v, language),
-          caption: isAr ? 'تقدير معياري شامل للمواد وساعات التشغيل' : 'Matériaux & gammes opératoires',
-        }}
-      />
-
       <TabTransitionPanel
         isSwitching={bomSubTabTransition.isSwitching}
         revealKey={bomSubTabTransition.revealKey}
@@ -962,6 +930,39 @@ export const ManufacturingBomView: React.FC<any> = () => {
       )}
 
       {displayBomSubTab === 'boms' && (
+      <div className="space-y-6">
+      <ScreenKpiBanner
+        heading={isAr ? 'هندسة المنتجات والمكونات المعيارية' : 'Ingénierie Produits & Standard de Coût'}
+        language={language}
+        primaryCard={{
+          label: isAr ? 'جداول المكونات السارية' : 'BOM Actives en Série',
+          badgeText: isAr ? 'جاهزة لإطلاق OF' : 'Actives',
+          count: activeBomsCount,
+          tone: 'emerald',
+          isActive: filterActive === 'Active',
+          onToggle: () => setFilterActive((prev) => (prev === 'Active' ? 'All' : 'Active')),
+        }}
+        secondaryCard={{
+          label: isAr ? 'تركيبات موقوفة / أرشيف' : 'BOM Suspendues / Inactives',
+          badgeText: isAr ? 'قيد المراجعة' : 'Inactives',
+          count: inactiveBomsCount,
+          tone: 'terracotta',
+          isActive: filterActive === 'Inactive',
+          onToggle: () => setFilterActive((prev) => (prev === 'Inactive' ? 'All' : 'Inactive')),
+        }}
+        darkCard={{
+          label: isAr ? 'متوسط تكلفة التصنيع المعيارية' : 'Coût Moyen Estimé (Prix Revient)',
+          badgeCount: totalComponents,
+          badgePrefix: '',
+          badgeSuffix: isAr ? 'مكون' : 'composants',
+          valueCount: avgCost,
+          valuePrefix: '',
+          valueSuffix: ' DA',
+          formatValue: (v) => formatMoney(v, language),
+          caption: isAr ? 'تقدير معياري شامل للمواد وساعات التشغيل' : 'Matériaux & gammes opératoires',
+        }}
+      />
+
       <ScreenPod>
         <ScreenCollectionToolbar
           title={isAr ? 'قوائم المكونات الصناعية والتركيبات (BOM)' : 'Nomenclatures Produits & Formules BOM'}
@@ -1167,6 +1168,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
       )}
       </TabTransitionPanel>
 

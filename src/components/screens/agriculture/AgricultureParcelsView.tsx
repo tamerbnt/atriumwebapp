@@ -765,83 +765,102 @@ export const AgricultureParcelsView: React.FC = () => {
         }}
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'توزيع الأراضي الزراعية ونظم الري'
-            : isEn
-            ? 'Estate Acreage & Irrigation Allocation'
-            : 'Répartition du Domaine & Assolement'
+      <BeadTabs
+        value={activeSection}
+        onValueChange={(val) =>
+          setActiveSection(val as 'parcelles' | 'irrigation' | 'profitability')
         }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'القطع قيد الإنتاج الفعلي' : isEn ? 'Active Crops' : 'Cultures Actives en Terre',
-          badgeText: isAr ? 'نشط' : isEn ? 'Growing' : 'En Végétation',
-          count: activeCrops,
-          tone: 'emerald',
-          isActive: filterStatus === 'ActiveCrops',
-          onToggle: () =>
-            setFilterStatus((prev) => (prev === 'ActiveCrops' ? 'All' : 'ActiveCrops')),
-        }}
-        secondaryCard={{
-          label: isAr
-            ? 'المساحة المسقية بالتقطير'
-            : isEn
-            ? 'Drip Irrigated Ha'
-            : 'Surfaces Goutte-à-Goutte',
-          badgeText: isAr ? 'بالتقطير' : 'Drip',
-          count: Math.round(dripSurface * 10),
-          formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
-          tone: 'terracotta',
-          isActive: filterIrrigation === 'Drip',
-          onToggle: () => setFilterIrrigation((prev) => (prev === 'Drip' ? 'All' : 'Drip')),
-        }}
-        darkCard={{
-          label: isAr
-            ? 'المساحة الكلية للمستثمرة'
-            : isEn
-            ? 'Total Estate Area'
-            : 'Superficie Totale Domaine',
-          badgeCount: parcels.length,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'قطعة' : isEn ? 'parcels' : 'parcelles',
-          valueCount: Math.round(totalHectares * 10),
-          valuePrefix: '',
-          formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
-          caption: isAr ? 'سجل المسح الفلاحي والموارد' : isEn ? 'Estate Cadastre & Irrigated Registry' : 'Agri-Exploitation · Parcellaire cadastral',
-        }}
+        onTransitionSettle={sectionTransition.notifySettled}
+        aria-label={isAr ? 'أقسام القطع الفلاحية' : isEn ? 'Parcels Sections' : 'Sections Parcelles'}
+        options={[
+          {
+            id: 'parcelles',
+            value: 'parcelles',
+            label: isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles',
+            count: parcels.length,
+          },
+          {
+            id: 'irrigation',
+            value: 'irrigation',
+            label: isAr ? 'الري ANRH' : isEn ? 'Irrigation' : 'Irrigation ANRH',
+            count: irrigationSchedules.length,
+          },
+          {
+            id: 'profitability',
+            value: 'profitability',
+            label: isAr ? 'الربحية P&L' : isEn ? 'P&L Margin' : 'Rentabilité P&L',
+          },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={activeSection}
-            onValueChange={(val) =>
-              setActiveSection(val as 'parcelles' | 'irrigation' | 'profitability')
+      <TabTransitionPanel
+        isSwitching={sectionTransition.isSwitching}
+        revealKey={sectionTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeSection === 'irrigation'
+                ? 'split_workspace'
+                : activeSection === 'profitability'
+                ? 'collection_grid'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
             }
-            onTransitionSettle={sectionTransition.notifySettled}
-            aria-label={isAr ? 'أقسام القطع الفلاحية' : isEn ? 'Parcels Sections' : 'Sections Parcelles'}
-            options={[
-              {
-                id: 'parcelles',
-                value: 'parcelles',
-                label: isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles',
-                count: parcels.length,
-              },
-              {
-                id: 'irrigation',
-                value: 'irrigation',
-                label: isAr ? 'الري ANRH' : isEn ? 'Irrigation' : 'Irrigation ANRH',
-                count: irrigationSchedules.length,
-              },
-              {
-                id: 'profitability',
-                value: 'profitability',
-                label: isAr ? 'الربحية P&L' : isEn ? 'P&L Margin' : 'Rentabilité P&L',
-              },
-            ]}
           />
-        </div>
+        }
+      >
+        <div className="space-y-6">
+          {displaySection === 'parcelles' && (
+            <ScreenKpiBanner
+              heading={
+                isAr
+                  ? 'توزيع الأراضي الزراعية ونظم الري'
+                  : isEn
+                  ? 'Estate Acreage & Irrigation Allocation'
+                  : 'Répartition du Domaine & Assolement'
+              }
+              language={language}
+              primaryCard={{
+                label: isAr ? 'القطع قيد الإنتاج الفعلي' : isEn ? 'Active Crops' : 'Cultures Actives en Terre',
+                badgeText: isAr ? 'نشط' : isEn ? 'Growing' : 'En Végétation',
+                count: activeCrops,
+                tone: 'emerald',
+                isActive: filterStatus === 'ActiveCrops',
+                onToggle: () =>
+                  setFilterStatus((prev) => (prev === 'ActiveCrops' ? 'All' : 'ActiveCrops')),
+              }}
+              secondaryCard={{
+                label: isAr
+                  ? 'المساحة المسقية بالتقطير'
+                  : isEn
+                  ? 'Drip Irrigated Ha'
+                  : 'Surfaces Goutte-à-Goutte',
+                badgeText: isAr ? 'بالتقطير' : 'Drip',
+                count: Math.round(dripSurface * 10),
+                formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
+                tone: 'terracotta',
+                isActive: filterIrrigation === 'Drip',
+                onToggle: () => setFilterIrrigation((prev) => (prev === 'Drip' ? 'All' : 'Drip')),
+              }}
+              darkCard={{
+                label: isAr
+                  ? 'المساحة الكلية للمستثمرة'
+                  : isEn
+                  ? 'Total Estate Area'
+                  : 'Superficie Totale Domaine',
+                badgeCount: parcels.length,
+                badgePrefix: '',
+                badgeSuffix: isAr ? 'قطعة' : isEn ? 'parcels' : 'parcelles',
+                valueCount: Math.round(totalHectares * 10),
+                valuePrefix: '',
+                formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
+                caption: isAr ? 'سجل المسح الفلاحي والموارد' : isEn ? 'Estate Cadastre & Irrigated Registry' : 'Agri-Exploitation · Parcellaire cadastral',
+              }}
+            />
+          )}
+
+          <ScreenPod>
         <ScreenCollectionToolbar
           title={
             activeSection === 'irrigation'
@@ -907,19 +926,11 @@ export const AgricultureParcelsView: React.FC = () => {
         />
 
         <TabTransitionPanel
-          isSwitching={sectionTransition.isSwitching || viewTransition.isSwitching}
-          revealKey={`${sectionTransition.revealKey}-${viewTransition.revealKey}`}
+          isSwitching={displaySection === 'parcelles' && viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
           skeleton={
             <VerticalTabSkeleton
-              preset={
-                activeSection === 'irrigation'
-                  ? 'split_workspace'
-                  : activeSection === 'profitability'
-                  ? 'collection_grid'
-                  : viewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-              }
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
             />
           }
         >
@@ -1307,7 +1318,9 @@ export const AgricultureParcelsView: React.FC = () => {
           </div>
         )}
         </TabTransitionPanel>
-      </ScreenPod>
+          </ScreenPod>
+        </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

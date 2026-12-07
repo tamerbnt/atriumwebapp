@@ -1076,51 +1076,6 @@ export const ContractorSitesView: React.FC = () => {
         }}
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'توزيع الورشات والالتزامات التعاقدية'
-            : isEn
-            ? 'Operational Sites & BTP Portfolio'
-            : 'Suivi Opérationnel & Engagements BTP'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'الورشات النشطة قيد الإنجاز' : isEn ? 'Active Sites' : 'Chantiers en Cours',
-          badgeText: isAr ? 'نشط' : 'En Cours',
-          count: activeCount,
-          tone: 'terracotta',
-          isActive: filterStatus === 'InProgress',
-          onToggle: () =>
-            setFilterStatus((prev) => (prev === 'InProgress' ? 'All' : 'InProgress')),
-        }}
-        secondaryCard={{
-          label: isAr
-            ? 'الاستلامات المؤقتة والنهائية'
-            : isEn
-            ? 'Handovers'
-            : 'Réceptions & Clôtures',
-          badgeText: isAr ? 'مُسلّم' : 'Réception',
-          count: handoverCount,
-          tone: 'emerald',
-          isActive: filterStatus === 'ProvisionalHandover',
-          onToggle: () =>
-            setFilterStatus((prev) =>
-              prev === 'ProvisionalHandover' ? 'All' : 'ProvisionalHandover'
-            ),
-        }}
-        darkCard={{
-          label: isAr ? 'إجمالي محفظة الصفقات' : isEn ? 'Contract Portfolio' : 'Montant Total Engagé',
-          badgeCount: totalRetentionDzd,
-          badgePrefix: 'Ret. ',
-          badgeSuffix: ' DZD',
-          formatBadgeValue: (v) => Math.round(v).toLocaleString(),
-          valueCount: totalContractDzd,
-          formatValue: (v) => formatMoney(Math.round(v), language),
-          caption: isAr ? 'ضمان مالي محتجز 5%' : 'Marchés BTP & retenues de garantie',
-        }}
-      />
-
       <BeadTabs
         value={siteWorkspaceTab}
         onValueChange={(v) => setSiteWorkspaceTab(v as typeof siteWorkspaceTab)}
@@ -1227,6 +1182,7 @@ export const ContractorSitesView: React.FC = () => {
             </div>
           </div>
         </ScreenPod>
+      </div>
       )}
 
       {displaySiteTab === 'guarantees' && (
@@ -1368,6 +1324,51 @@ export const ContractorSitesView: React.FC = () => {
       )}
 
       {displaySiteTab === 'sites' && (
+      <div className="space-y-6">
+        <ScreenKpiBanner
+          heading={
+            isAr
+              ? 'توزيع الورشات والالتزامات التعاقدية'
+              : isEn
+              ? 'Operational Sites & BTP Portfolio'
+              : 'Suivi Opérationnel & Engagements BTP'
+          }
+          language={language}
+          primaryCard={{
+            label: isAr ? 'الورشات النشطة قيد الإنجاز' : isEn ? 'Active Sites' : 'Chantiers en Cours',
+            badgeText: isAr ? 'نشط' : 'En Cours',
+            count: activeCount,
+            tone: 'terracotta',
+            isActive: filterStatus === 'InProgress',
+            onToggle: () =>
+              setFilterStatus((prev) => (prev === 'InProgress' ? 'All' : 'InProgress')),
+          }}
+          secondaryCard={{
+            label: isAr
+              ? 'الاستلامات المؤقتة والنهائية'
+              : isEn
+              ? 'Handovers'
+              : 'Réceptions & Clôtures',
+            badgeText: isAr ? 'مُسلّم' : 'Réception',
+            count: handoverCount,
+            tone: 'emerald',
+            isActive: filterStatus === 'ProvisionalHandover',
+            onToggle: () =>
+              setFilterStatus((prev) =>
+                prev === 'ProvisionalHandover' ? 'All' : 'ProvisionalHandover'
+              ),
+          }}
+          darkCard={{
+            label: isAr ? 'إجمالي محفظة الصفقات' : isEn ? 'Contract Portfolio' : 'Montant Total Engagé',
+            badgeCount: totalRetentionDzd,
+            badgePrefix: 'Ret. ',
+            badgeSuffix: ' DZD',
+            formatBadgeValue: (v) => Math.round(v).toLocaleString(),
+            valueCount: totalContractDzd,
+            formatValue: (v) => formatMoney(Math.round(v), language),
+            caption: isAr ? 'ضمان مالي محتجز 5%' : 'Marchés BTP & retenues de garantie',
+          }}
+        />
       <ScreenPod>
         <ScreenCollectionToolbar
           title={

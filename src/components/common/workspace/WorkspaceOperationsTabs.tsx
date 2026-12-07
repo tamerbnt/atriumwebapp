@@ -39,7 +39,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSelect } from '../../ui/live/LiveSelect';
 import { DashboardPod } from '../dashboard/DashboardPod';
 import { DashboardMetricCard } from '../dashboard/DashboardMetricCard';
@@ -111,6 +111,8 @@ export const WorkspaceCustomersTab: React.FC<{
 }) => {
   const [selectedBizId, setSelectedBizId] = useState<string>(scopedBusinesses[0]?.id || '');
   const [subView, setSubView] = useState<'customers' | 'leads' | 'segments' | 'feedback'>('customers');
+  const subViewTransition = useTabTransition(subView, { kind: 'bead' });
+  const displaySubView = subViewTransition.settledTab;
   const [perPersonView, setPerPersonView] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [balanceFilter, setBalanceFilter] = useState<'all' | 'open_balance' | 'multi_branch'>('all');
@@ -405,19 +407,6 @@ export const WorkspaceCustomersTab: React.FC<{
           'تبقى قوائم العملاء معزولة لكل منشأة، مع إمكانية دمج الفروع ضمن نفس النشاط فقط.'
         )}
         icon={<Users size={16} />}
-        rightControls={
-          <LiveSegmentedControl
-            size="sm"
-            value={subView}
-            onValueChange={(v) => setSubView(v as 'customers' | 'leads' | 'segments' | 'feedback')}
-            options={[
-              { value: 'customers', label: otxt(language, 'Customers', 'Clients', 'العملاء') },
-              { value: 'leads', label: otxt(language, 'Leads', 'Prospects', 'المحتملون') },
-              { value: 'segments', label: otxt(language, 'Segments', 'Segments', 'الشرائح') },
-              { value: 'feedback', label: otxt(language, 'Privacy & Consent', 'Consentement', 'الخصوصية') },
-            ]}
-          />
-        }
       >
         <div
           data-sq="card"
@@ -464,52 +453,80 @@ export const WorkspaceCustomersTab: React.FC<{
         </div>
       </DashboardPod>
 
-      <ScreenKpiBanner
-        heading={otxt(
-          language,
-          'Customer Base & Pipeline Health',
-          'Base Clients & Prospects',
-          'قاعدة العملاء والفرص'
-        )}
-        language={language}
-        primaryCard={{
-          label: otxt(language, 'Active Customers', 'Base Clients', 'العملاء'),
-          badgeText: `${multiBranchCount} ${otxt(
-            language,
-            'multi-branch visitors',
-            'multi-succursales',
-            'زوار عدة فروع'
-          )}`,
-          count: activeCount,
-          tone: 'emerald',
-          isActive: balanceFilter === 'multi_branch',
-          onToggle: () =>
-            setBalanceFilter((b) => (b === 'multi_branch' ? 'all' : 'multi_branch')),
-        }}
-        secondaryCard={{
-          label: otxt(language, 'With Open Balance', 'Avec solde dû', 'بأرصدة مفتوحة'),
-          badgeText: otxt(language, 'accounts due', 'comptes dus', 'حسابات مستحقة'),
-          count: withBalanceCount,
-          tone: 'terracotta',
-          isActive: balanceFilter === 'open_balance',
-          onToggle: () =>
-            setBalanceFilter((b) => (b === 'open_balance' ? 'all' : 'open_balance')),
-        }}
-        darkCard={{
-          label: otxt(language, 'Cumulative Lifetime Value', 'Valeur client totale', 'إجمالي قيمة العملاء'),
-          badgePrefix: '',
-          badgeCount: bizLeads.length,
-          badgeSuffix: otxt(language, 'leads', 'prospects', 'محتمل'),
-          valuePrefix: '',
-          valueCount: totalLtvDzd,
-          valueSuffix: ` ${bizCurrency}`,
-          formatValue: (n) => `${Math.round(n).toLocaleString()} ${bizCurrency}`,
-          caption: activeBiz?.displayName || activeBiz?.name || '—',
-        }}
+      <BeadTabs
+        value={subView}
+        onValueChange={(v) => setSubView(v as 'customers' | 'leads' | 'segments' | 'feedback')}
+        onTransitionSettle={subViewTransition.notifySettled}
+        aria-label={otxt(language, 'Customer CRM Views', 'Vues CRM Clients', 'أقسام العملاء')}
+        options={[
+          { value: 'customers', label: otxt(language, 'Customers', 'Clients', 'العملاء'), count: baseRows.length },
+          { value: 'leads', label: otxt(language, 'Leads', 'Prospects', 'المحتملون'), count: bizLeads.length },
+          { value: 'segments', label: otxt(language, 'Segments', 'Segments', 'الشرائح') },
+          { value: 'feedback', label: otxt(language, 'Privacy & Consent', 'Consentement', 'الخصوصية') },
+        ]}
       />
 
-      {subView === 'customers' && (
+      <TabTransitionPanel
+        isSwitching={subViewTransition.isSwitching}
+        revealKey={subViewTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              subView === 'segments' || subView === 'feedback'
+                ? 'collection_grid'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displaySubView === 'customers' && (
         <>
+          <ScreenKpiBanner
+            heading={otxt(
+              language,
+              'Customer Base & Pipeline Health',
+              'Base Clients & Prospects',
+              'قاعدة العملاء والفرص'
+            )}
+            language={language}
+            primaryCard={{
+              label: otxt(language, 'Active Customers', 'Base Clients', 'العملاء'),
+              badgeText: `${multiBranchCount} ${otxt(
+                language,
+                'multi-branch visitors',
+                'multi-succursales',
+                'زوار عدة فروع'
+              )}`,
+              count: activeCount,
+              tone: 'emerald',
+              isActive: balanceFilter === 'multi_branch',
+              onToggle: () =>
+                setBalanceFilter((b) => (b === 'multi_branch' ? 'all' : 'multi_branch')),
+            }}
+            secondaryCard={{
+              label: otxt(language, 'With Open Balance', 'Avec solde dû', 'بأرصدة مفتوحة'),
+              badgeText: otxt(language, 'accounts due', 'comptes dus', 'حسابات مستحقة'),
+              count: withBalanceCount,
+              tone: 'terracotta',
+              isActive: balanceFilter === 'open_balance',
+              onToggle: () =>
+                setBalanceFilter((b) => (b === 'open_balance' ? 'all' : 'open_balance')),
+            }}
+            darkCard={{
+              label: otxt(language, 'Cumulative Lifetime Value', 'Valeur client totale', 'إجمالي قيمة العملاء'),
+              badgePrefix: '',
+              badgeCount: bizLeads.length,
+              badgeSuffix: otxt(language, 'leads', 'prospects', 'محتمل'),
+              valuePrefix: '',
+              valueCount: totalLtvDzd,
+              valueSuffix: ` ${bizCurrency}`,
+              formatValue: (n) => `${Math.round(n).toLocaleString()} ${bizCurrency}`,
+              caption: activeBiz?.displayName || activeBiz?.name || '—',
+            }}
+          />
+
           <ScreenPod>
             <ScreenCollectionToolbar
               title={otxt(language, 'Customers Directory', 'Répertoire Clients', 'دليل العملاء')}
@@ -682,7 +699,7 @@ export const WorkspaceCustomersTab: React.FC<{
         </>
       )}
 
-      {subView === 'leads' && (
+      {displaySubView === 'leads' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={otxt(language, 'Business Leads Pipeline', 'Prospects de l’établissement', 'العملاء المحتملون')}
@@ -787,7 +804,7 @@ export const WorkspaceCustomersTab: React.FC<{
         </ScreenPod>
       )}
 
-      {subView === 'segments' && (
+      {displaySubView === 'segments' && (
         <DashboardPod
           title={otxt(language, 'Customer Segments Breakdown', 'Segmentation Clientèle', 'شرائح العملاء')}
           icon={<Users size={16} />}
@@ -816,7 +833,7 @@ export const WorkspaceCustomersTab: React.FC<{
         </DashboardPod>
       )}
 
-      {subView === 'feedback' && (
+      {displaySubView === 'feedback' && (
         <DashboardPod
           title={otxt(
             language,
@@ -848,6 +865,7 @@ export const WorkspaceCustomersTab: React.FC<{
           </div>
         </DashboardPod>
       )}
+      </TabTransitionPanel>
     </div>
   );
 };

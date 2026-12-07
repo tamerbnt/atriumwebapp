@@ -1033,117 +1033,132 @@ export const AgricultureCyclesView: React.FC = () => {
         }}
       />
 
-      {activeDarCyclesCount > 0 && (
-        <div
-          data-sq="card"
-          data-sq-border="solid"
-          style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties}
-          className="p-4 bg-amber-500/10 flex items-center gap-3 text-amber-800 dark:text-amber-300 t-cap"
-        >
-          <AlertTriangle size={20} className="shrink-0 text-amber-600" />
-          <div className="flex-1">
-            <span className="font-semibold">
-              {isAr
-                ? `تنبيه أمان صحي: توجد ${activeDarCyclesCount} قطع فلاحية خاضعة لفترة الأمان الكيميائي (DAR)`
-                : `Alerte Sanitaire : ${activeDarCyclesCount} cycle(s) sous verrouillage phytosanitaire DAR`}
-            </span>
-            <p className="t-cap opacity-85 mt-0.5">
-              {isAr
-                ? 'الجني محظور ومقفل نظامياً حتى انقضاء مدة الأمان المقررة في المعهد الوطني لحماية النباتات (INPV).'
-                : "L'émission de bons de récolte et de pesée reste bloquée jusqu'à expiration des délais de rémanence homologués."}
-            </p>
-          </div>
-        </div>
-      )}
-
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'متابعة المواسم الزراعية وفترة الأمان DAR'
-            : isEn
-            ? 'Seasonal Rotation & DAR Biosecurity'
-            : 'Assolement Actif & Conformité Phytosanitaire'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr
-            ? 'جاهز للحصاد والجني'
-            : isEn
-            ? 'Ready for Harvest'
-            : 'Cultures Prêtes Récolte',
-          badgeText: isAr ? 'حصاد' : 'Prêt Pesée',
-          count: readyHarvestCount,
-          tone: 'emerald',
-          isActive: activeTabMode === 'cycles' && phaseFilter === 'ready_harvest',
-          onToggle: () => {
-            setActiveTabMode('cycles');
-            setPhaseFilter((prev) => (prev === 'ready_harvest' ? 'All' : 'ready_harvest'));
+      <BeadTabs
+        value={activeTabMode}
+        onValueChange={(val) => {
+          setSelectedIds(new Set<string>());
+          setActiveTabMode(val as 'cycles' | 'treatments' | 'pnl');
+        }}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label={isAr ? 'أقسام الدورات الزراعية' : 'Sections Cycles & Phyto'}
+        options={[
+          {
+            id: 'cycles',
+            value: 'cycles',
+            label: isAr ? 'الدورات' : 'Cycles',
+            count: cropCycles.length,
           },
-        }}
-        secondaryCard={{
-          label: isAr
-            ? 'دورات قيد الحظر DAR'
-            : isEn
-            ? 'DAR Locked Cycles'
-            : 'Cycles Verrouillés DAR',
-          badgeText: isAr ? 'حظر' : 'DAR Actifs',
-          count: activeDarCyclesCount,
-          tone: 'terracotta',
-          isActive: activeTabMode === 'cycles' && phaseFilter === 'treatment_locked',
-          onToggle: () => {
-            setActiveTabMode('cycles');
-            setPhaseFilter((prev) =>
-              prev === 'treatment_locked' ? 'All' : 'treatment_locked'
-            );
+          {
+            id: 'treatments',
+            value: 'treatments',
+            label: isAr ? 'المعالجات' : 'Phyto DAR',
+            count: treatmentLogs.length,
           },
-        }}
-        darkCard={{
-          label: isAr
-            ? 'المساحة الإجمالية للدورات'
-            : isEn
-            ? 'Total Allocated Acreage'
-            : 'Superficie Assolement Actif',
-          badgeCount: totalTreatmentsLogged,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'معالجة' : 'traitements',
-          valueCount: Math.round(totalAllocatedHa * 10),
-          valuePrefix: '',
-          formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
-          caption: `${cropCycles.length} ${isAr ? 'دورات موسمية' : 'cycles en exploitation'}`,
-        }}
+          {
+            id: 'pnl',
+            value: 'pnl',
+            label: isAr ? 'التكاليف P&L' : 'Coûts & P&L',
+          },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={activeTabMode}
-            onValueChange={(val) => {
-              setSelectedIds(new Set<string>());
-              setActiveTabMode(val as 'cycles' | 'treatments' | 'pnl');
-            }}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label={isAr ? 'أقسام الدورات الزراعية' : 'Sections Cycles & Phyto'}
-            options={[
-              {
-                id: 'cycles',
-                value: 'cycles',
-                label: isAr ? 'الدورات' : 'Cycles',
-                count: cropCycles.length,
-              },
-              {
-                id: 'treatments',
-                value: 'treatments',
-                label: isAr ? 'المعالجات' : 'Phyto DAR',
-                count: treatmentLogs.length,
-              },
-              {
-                id: 'pnl',
-                value: 'pnl',
-                label: isAr ? 'التكاليف P&L' : 'Coûts & P&L',
-              },
-            ]}
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTabMode === 'pnl'
+                ? 'collection_grid'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
           />
-        </div>
+        }
+      >
+        <div className="space-y-6">
+          {activeDarCyclesCount > 0 && displayTabMode !== 'pnl' && (
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties}
+              className="p-4 bg-amber-500/10 flex items-center gap-3 text-amber-800 dark:text-amber-300 t-cap"
+            >
+              <AlertTriangle size={20} className="shrink-0 text-amber-600" />
+              <div className="flex-1">
+                <span className="font-semibold">
+                  {isAr
+                    ? `تنبيه أمان صحي: توجد ${activeDarCyclesCount} قطع فلاحية خاضعة لفترة الأمان الكيميائي (DAR)`
+                    : `Alerte Sanitaire : ${activeDarCyclesCount} cycle(s) sous verrouillage phytosanitaire DAR`}
+                </span>
+                <p className="t-cap opacity-85 mt-0.5">
+                  {isAr
+                    ? 'الجني محظور ومقفل نظامياً حتى انقضاء مدة الأمان المقررة في المعهد الوطني لحماية النباتات (INPV).'
+                    : "L'émission de bons de récolte et de pesée reste bloquée jusqu'à expiration des délais de rémanence homologués."}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {displayTabMode === 'cycles' && (
+            <ScreenKpiBanner
+              heading={
+                isAr
+                  ? 'متابعة المواسم الزراعية وفترة الأمان DAR'
+                  : isEn
+                  ? 'Seasonal Rotation & DAR Biosecurity'
+                  : 'Assolement Actif & Conformité Phytosanitaire'
+              }
+              language={language}
+              primaryCard={{
+                label: isAr
+                  ? 'جاهز للحصاد والجني'
+                  : isEn
+                  ? 'Ready for Harvest'
+                  : 'Cultures Prêtes Récolte',
+                badgeText: isAr ? 'حصاد' : 'Prêt Pesée',
+                count: readyHarvestCount,
+                tone: 'emerald',
+                isActive: phaseFilter === 'ready_harvest',
+                onToggle: () => {
+                  setPhaseFilter((prev) => (prev === 'ready_harvest' ? 'All' : 'ready_harvest'));
+                },
+              }}
+              secondaryCard={{
+                label: isAr
+                  ? 'دورات قيد الحظر DAR'
+                  : isEn
+                  ? 'DAR Locked Cycles'
+                  : 'Cycles Verrouillés DAR',
+                badgeText: isAr ? 'حظر' : 'DAR Actifs',
+                count: activeDarCyclesCount,
+                tone: 'terracotta',
+                isActive: phaseFilter === 'treatment_locked',
+                onToggle: () => {
+                  setPhaseFilter((prev) =>
+                    prev === 'treatment_locked' ? 'All' : 'treatment_locked'
+                  );
+                },
+              }}
+              darkCard={{
+                label: isAr
+                  ? 'المساحة الإجمالية للدورات'
+                  : isEn
+                  ? 'Total Allocated Acreage'
+                  : 'Superficie Assolement Actif',
+                badgeCount: totalTreatmentsLogged,
+                badgePrefix: '',
+                badgeSuffix: isAr ? 'معالجة' : 'traitements',
+                valueCount: Math.round(totalAllocatedHa * 10),
+                valuePrefix: '',
+                formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
+                caption: `${cropCycles.length} ${isAr ? 'دورات موسمية' : 'cycles en exploitation'}`,
+              }}
+            />
+          )}
+
+          <ScreenPod>
         <ScreenCollectionToolbar
           title={
             activeTabMode === 'cycles'
@@ -1205,17 +1220,11 @@ export const AgricultureCyclesView: React.FC = () => {
         />
 
         <TabTransitionPanel
-          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
-          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
+          isSwitching={displayTabMode !== 'pnl' && viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
           skeleton={
             <VerticalTabSkeleton
-              preset={
-                activeTabMode === 'pnl'
-                  ? 'collection_grid'
-                  : viewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-              }
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
             />
           }
         >
@@ -1554,7 +1563,9 @@ export const AgricultureCyclesView: React.FC = () => {
           </div>
         )}
         </TabTransitionPanel>
-      </ScreenPod>
+          </ScreenPod>
+        </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

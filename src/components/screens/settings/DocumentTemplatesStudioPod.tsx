@@ -38,9 +38,12 @@ import {
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Modal } from '../../ui/Modal';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 const ACCENT_PRESETS = ['#E8643F', '#1F6F5C', '#2F4B8A', '#B7791F', '#8A3FA8', '#1F2937'];
 
@@ -115,6 +118,8 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
   }, [blueprint.verticalTemplates, currentBusiness.category, isAr, isFr]);
 
   const [viewMode, setViewMode] = useState<'templates' | 'defaults'>(initialView);
+  const viewModeTransition = useTabTransition(viewMode, { kind: 'bead' });
+  const displayViewMode = viewModeTransition.settledTab;
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [scopeFilter, setScopeFilter] = useState<'all' | 'custom_only' | 'vertical_only'>('all');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
@@ -244,16 +249,6 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <LiveSegmentedControl
-              aria-label="Template view mode"
-              size="sm"
-              value={viewMode}
-              onValueChange={(val) => setViewMode(val as 'templates' | 'defaults')}
-              options={[
-                { value: 'templates', label: L('Templates', 'Modèles', 'النماذج') },
-                { value: 'defaults', label: L('Defaults', 'Par défaut', 'الافتراضية') },
-              ]}
-            />
             {canEdit && viewMode === 'templates' && visibleGroups[0]?.templates[0] && (
               <AtriumButton
                 type="button"
@@ -265,6 +260,19 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
               </AtriumButton>
             )}
           </div>
+        </div>
+
+        <div className="px-[var(--s3,12px)]">
+          <BeadTabs
+            aria-label="Template view mode"
+            value={viewMode}
+            onValueChange={(val) => setViewMode(val as 'templates' | 'defaults')}
+            onTransitionSettle={viewModeTransition.notifySettled}
+            options={[
+              { value: 'templates', label: L('Templates', 'Modèles', 'النماذج') },
+              { value: 'defaults', label: L('Defaults', 'Par défaut', 'الافتراضية') },
+            ]}
+          />
         </div>
 
         {/* Filter Bar */}
@@ -296,8 +304,13 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
           </div>
         </div>
 
+        <TabTransitionPanel
+          isSwitching={viewModeTransition.isSwitching}
+          revealKey={viewModeTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset="collection_table" />}
+        >
         {/* View 1: Grouped Templates Accordion */}
-        {viewMode === 'templates' ? (
+        {displayViewMode === 'templates' ? (
           <div className="flex flex-col gap-2.5 px-1">
             {visibleGroups.map((group) => {
               const isOpen = Boolean(expandedGroups[group.docTypeKey]);
@@ -463,6 +476,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
             ))}
           </div>
         )}
+        </TabTransitionPanel>
       </div>
 
       {/* Split-Pane Structured Template Studio Modal */}

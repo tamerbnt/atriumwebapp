@@ -49,6 +49,7 @@ import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Button } from '@/atrium/core';
 import { isPhase2_5Enabled, isRewardsModuleEnabled } from '../../../config/featureFlags';
 import { useTabTransition } from '../../../hooks/useTabTransition';
@@ -120,6 +121,8 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   const currency: CurrencyCode = currentBusinessConfig.currency || 'DZD';
   const showRewardsStudio = isRewardsModuleEnabled(account?.id);
   const [studioSection, setStudioSection] = useState<'formules' | 'rewards'>('formules');
+  const studioSectionTransition = useTabTransition(studioSection, { kind: 'bead' });
+  const displayStudioSection = studioSectionTransition.settledTab;
 
   const activeTradeId =
     currentBusinessConfig.tradePresetId || getDefaultTradeIdForCategory(category);
@@ -425,37 +428,32 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   return (
     <div className="flex flex-col gap-[var(--pod-gap,16px)]">
       {showRewardsStudio && (
-        <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)]">
-          <LiveSegmentedControl
-            size="md"
-            value={studioSection}
-            onValueChange={(val) => setStudioSection(val as 'formules' | 'rewards')}
-            aria-label={L('Formules & Rewards Studio', 'Formules & Studio Fidélité', 'الصيغ واستوديو المكافآت')}
-            options={[
-              {
-                value: 'formules',
-                label: (
-                  <span className="flex items-center gap-1.5">
-                    <Layers size={14} />
-                    {L('Commercial Formules & Presets', 'Formules & Préréglages', 'الصيغ والإعدادات')}
-                  </span>
-                ),
-              },
-              {
-                value: 'rewards',
-                label: (
-                  <span className="flex items-center gap-1.5">
-                    <Award size={14} />
-                    {L('Rewards & Loyalty Studio', 'Studio Fidélité & Récompenses', 'استوديو الولاء والمكافآت')}
-                  </span>
-                ),
-              },
-            ]}
-          />
-        </div>
+        <BeadTabs
+          value={studioSection}
+          onValueChange={(val) => setStudioSection(val as 'formules' | 'rewards')}
+          onTransitionSettle={studioSectionTransition.notifySettled}
+          aria-label={L('Formules & Rewards Studio', 'Formules & Studio Fidélité', 'الصيغ واستوديو المكافآت')}
+          options={[
+            {
+              value: 'formules',
+              icon: <Layers size={14} />,
+              label: L('Commercial Formules & Presets', 'Formules & Préréglages', 'الصيغ والإعدادات'),
+            },
+            {
+              value: 'rewards',
+              icon: <Award size={14} />,
+              label: L('Rewards & Loyalty Studio', 'Studio Fidélité & Récompenses', 'استوديو الولاء والمكافآت'),
+            },
+          ]}
+        />
       )}
 
-      {showRewardsStudio && studioSection === 'rewards' ? (
+      <TabTransitionPanel
+        isSwitching={showRewardsStudio && studioSectionTransition.isSwitching}
+        revealKey={studioSectionTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="form_cards" />}
+      >
+      {showRewardsStudio && displayStudioSection === 'rewards' ? (
         <RewardsStudioView />
       ) : (
         <>
@@ -952,6 +950,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
       </SettingsAccordionRow>
         </>
       )}
+      </TabTransitionPanel>
 
       {/* Create / Edit Modal */}
       <Modal

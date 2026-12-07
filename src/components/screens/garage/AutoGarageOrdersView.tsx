@@ -863,6 +863,26 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         }}
       />
 
+      <BeadTabs
+        value={displayMode}
+        onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection')}
+        onTransitionSettle={displayModeTransition.notifySettled}
+        aria-label="Garage View Mode"
+        options={[
+          {
+            value: 'kanban',
+            label: isAr ? 'جسور' : language === 'fr' ? 'Ponts' : 'Lifts',
+            tooltip: isAr ? 'لوحة الجسور (كانبان)' : language === 'fr' ? 'Vue Ponts (Kanban)' : 'Lifts Kanban board',
+            count: orders.length,
+          },
+          {
+            value: 'collection',
+            label: isAr ? 'سجل' : language === 'fr' ? 'Registre' : 'Table',
+            tooltip: isAr ? 'سجل أوامر التصليح' : language === 'fr' ? 'Registre des ordres (Tableau)' : 'Repair orders table',
+          },
+        ]}
+      />
+
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات الورشة وجسور الرفع' : isEn ? 'Workshop & Lifts KPIs' : 'Indicateurs Atelier & Ponts'}
         language={language}
@@ -972,27 +992,6 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
       </ScreenPod>
 
       <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={displayMode}
-            onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection')}
-            onTransitionSettle={displayModeTransition.notifySettled}
-            aria-label="Garage View Mode"
-            options={[
-              {
-                value: 'kanban',
-                label: isAr ? 'جسور' : language === 'fr' ? 'Ponts' : 'Lifts',
-                tooltip: isAr ? 'لوحة الجسور (كانبان)' : language === 'fr' ? 'Vue Ponts (Kanban)' : 'Lifts Kanban board',
-                count: orders.length,
-              },
-              {
-                value: 'collection',
-                label: isAr ? 'سجل' : language === 'fr' ? 'Registre' : 'Table',
-                tooltip: isAr ? 'سجل أوامر التصليح' : language === 'fr' ? 'Registre des ordres (Tableau)' : 'Repair orders table',
-              },
-            ]}
-          />
-        </div>
         <ScreenCollectionToolbar
           title={
             displayMode === 'kanban'

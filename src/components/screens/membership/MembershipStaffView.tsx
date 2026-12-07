@@ -368,41 +368,43 @@ export const MembershipStaffView: React.FC<any> = () => {
         newStaffButtonLabel={newBtnLabel}
         statusFilter={foundation.statusFilter}
         onStatusFilterChange={foundation.setStatusFilter}
-      />
-
-      <BeadTabs
-        value={foundation.activeSubTab}
-        onValueChange={(val) => foundation.setActiveSubTab(val as any)}
-        onTransitionSettle={subTabTransition.notifySettled}
-        aria-label={isAr ? 'أقسام الموظفين' : isEn ? 'Staff Sections' : 'Sections Équipe'}
-        options={[
-          {
-            value: 'directory',
-            label: isAr ? 'الفريق' : isEn ? 'Directory' : 'Annuaire',
-            tooltip: isAr ? 'دليل الفريق والمدربين' : isEn ? 'Staff Directory' : 'Annuaire & RH',
-            icon: <Users size={15} />,
-            count: foundation.facilityStaff.length,
-          },
-          {
-            value: 'attendance',
-            label: isAr ? 'الحضور' : isEn ? 'Attendance' : 'Pointage',
-            tooltip: isAr ? 'الحضور والتوقيع اليومي' : isEn ? 'Attendance & Clock-in' : 'Pointage & Présence',
-            icon: <Clock size={15} />,
-            count: foundation.todayPresentCount,
-          },
-          {
-            value: 'payroll',
-            label: isAr ? 'الرواتب' : isEn ? 'Payroll' : 'Paie',
-            tooltip: isAr ? 'الرواتب والأجور وكشوف الأجر' : isEn ? 'Payroll & Slips' : 'Salaires & Paie',
-            icon: <DollarSign size={15} />,
-          },
-          {
-            value: 'history',
-            label: isAr ? 'الأرشيف' : isEn ? 'History' : 'Historique',
-            tooltip: isAr ? 'الأرشيف والسجلات الإدارية' : isEn ? 'History & Audits' : 'Historique & Audit',
-            icon: <History size={15} />,
-          },
-        ]}
+        hideKpiBanner={foundation.activeSubTab !== 'directory'}
+        tabsSlot={
+          <BeadTabs
+            value={foundation.activeSubTab}
+            onValueChange={(val) => foundation.setActiveSubTab(val as any)}
+            onTransitionSettle={subTabTransition.notifySettled}
+            aria-label={isAr ? 'أقسام الموظفين' : isEn ? 'Staff Sections' : 'Sections Équipe'}
+            options={[
+              {
+                value: 'directory',
+                label: isAr ? 'الفريق' : isEn ? 'Directory' : 'Annuaire',
+                tooltip: isAr ? 'دليل الفريق والمدربين' : isEn ? 'Staff Directory' : 'Annuaire & RH',
+                icon: <Users size={15} />,
+                count: foundation.facilityStaff.length,
+              },
+              {
+                value: 'attendance',
+                label: isAr ? 'الحضور' : isEn ? 'Attendance' : 'Pointage',
+                tooltip: isAr ? 'الحضور والتوقيع اليومي' : isEn ? 'Attendance & Clock-in' : 'Pointage & Présence',
+                icon: <Clock size={15} />,
+                count: foundation.todayPresentCount,
+              },
+              {
+                value: 'payroll',
+                label: isAr ? 'الرواتب' : isEn ? 'Payroll' : 'Paie',
+                tooltip: isAr ? 'الرواتب والأجور وكشوف الأجر' : isEn ? 'Payroll & Slips' : 'Salaires & Paie',
+                icon: <DollarSign size={15} />,
+              },
+              {
+                value: 'history',
+                label: isAr ? 'الأرشيف' : isEn ? 'History' : 'Historique',
+                tooltip: isAr ? 'الأرشيف والسجلات الإدارية' : isEn ? 'History & Audits' : 'Historique & Audit',
+                icon: <History size={15} />,
+              },
+            ]}
+          />
+        }
       />
 
       <TabTransitionPanel

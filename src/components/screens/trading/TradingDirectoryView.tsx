@@ -619,106 +619,110 @@ export const TradingDirectoryView: React.FC = () => {
         }}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات الشركاء B2B' : isEn ? 'B2B Partners Metrics' : 'Indicateurs Partenaires B2B'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'العملاء التجاريون المعتمدون' : 'Clients B2B Référencés',
-          count: b2bClients.length,
-          badgeText: `${b2bClients.length} comptes`,
-          tone: 'emerald',
-          title: `Plafond global: ${formatMoney(metrics.totalCreditLimit)}`,
-          isActive: mode === 'clients',
-          onToggle: () => {
-            setMode('clients');
-            setSelectedEntity(null);
-            setSelectedEntityIds(new Set<string>());
-          },
+      <BeadTabs
+        value={mode}
+        onValueChange={(val) => {
+          setMode(val as DirectoryMode);
+          setSelectedEntity(null);
+          setSelectedEntityIds(new Set<string>());
         }}
-        secondaryCard={{
-          label: isAr ? 'الموردون والمستحقات' : 'Fournisseurs & Dettes Achats',
-          count: metrics.totalSupplierDebt,
-          formatValue: (v) => formatMoney(v),
-          badgeText: `(${b2bSuppliers.length} fournisseurs)`,
-          tone: 'terracotta',
-          title: 'Dettes fournisseurs exigibles sous 30/60j',
-          isActive: mode === 'suppliers',
-          onToggle: () => {
-            setMode('suppliers');
-            setSelectedEntity(null);
-            setSelectedEntityIds(new Set<string>());
-          },
-        }}
-        darkCard={{
-          label: isAr ? 'إجمالي الديون التجارية للعملاء' : 'Encours B2B & Risque Crédit',
-          valueCount: metrics.totalClientDebt,
-          valuePrefix: '',
-          formatValue: (v) => formatMoney(v),
-          badgeCount: Math.round(metrics.creditUtilization),
-          badgePrefix: '',
-          badgeSuffix: '% Plafond',
-          caption:
-            metrics.overLimitClients > 0
-              ? `${metrics.overLimitClients} dépassement(s) de plafond`
-              : 'Tous les encours dans les limites',
-        }}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label={t('trading_directory_sections', isAr ? 'أقسام الدليل' : isEn ? 'Directory Sections' : 'Sections annuaire')}
+        options={[
+          { value: 'clients', label: isAr ? 'العملاء' : 'Clients', count: b2bClients.length },
+          { value: 'suppliers', label: isAr ? 'الموردون' : isEn ? 'Suppliers' : 'Fournisseurs', count: b2bSuppliers.length },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={mode}
-            onValueChange={(val) => {
-              setMode(val as DirectoryMode);
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+      >
+      <div className="space-y-6">
+        <ScreenKpiBanner
+          heading={isAr ? 'مؤشرات الشركاء B2B' : isEn ? 'B2B Partners Metrics' : 'Indicateurs Partenaires B2B'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'العملاء التجاريون المعتمدون' : 'Clients B2B Référencés',
+            count: b2bClients.length,
+            badgeText: `${b2bClients.length} comptes`,
+            tone: 'emerald',
+            title: `Plafond global: ${formatMoney(metrics.totalCreditLimit)}`,
+            isActive: mode === 'clients',
+            onToggle: () => {
+              setMode('clients');
               setSelectedEntity(null);
               setSelectedEntityIds(new Set<string>());
-            }}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label={t('trading_directory_sections', isAr ? 'أقسام الدليل' : isEn ? 'Directory Sections' : 'Sections annuaire')}
-            options={[
-              { value: 'clients', label: isAr ? 'العملاء' : 'Clients', count: b2bClients.length },
-              { value: 'suppliers', label: isAr ? 'الموردون' : isEn ? 'Suppliers' : 'Fournisseurs', count: b2bSuppliers.length },
-            ]}
-          />
-        </div>
-
-        <ScreenCollectionToolbar
-          title={
-            displayMode === 'clients'
-              ? t('trading_directory_clients_title', 'Portefeuille Clients')
-              : t('trading_directory_suppliers_title', 'Fournisseurs Référencés')
-          }
-          liveRegionText={
-            displayMode === 'clients' ? `${filteredClients.length} clients` : `${filteredSuppliers.length} fournisseurs`
-          }
-          language={language}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={
-            isAr ? 'بحث باسم الشركة، المسؤول، NIF...' : 'Rechercher raison sociale, contact, NIF...'
-          }
-          hasActiveAdvancedFilters={activeFiltersCount > 0}
-          activeFiltersCount={activeFiltersCount}
-          isFilterModalOpen={isFilterModalOpen}
-          filterButtonRef={filterButtonRef}
-          onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
-          viewMode={viewMode}
-          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-          onViewTransitionSettle={viewTransition.notifySettled}
-          onExport={handleExportCsv}
-          activeChips={activeChips}
-          onResetAllFilters={() => {
-            setBranchFilter('All');
-            setOverLimitOnly(false);
-            setSearchQuery('');
+            },
+          }}
+          secondaryCard={{
+            label: isAr ? 'الموردون والمستحقات' : 'Fournisseurs & Dettes Achats',
+            count: metrics.totalSupplierDebt,
+            formatValue: (v) => formatMoney(v),
+            badgeText: `(${b2bSuppliers.length} fournisseurs)`,
+            tone: 'terracotta',
+            title: 'Dettes fournisseurs exigibles sous 30/60j',
+            isActive: mode === 'suppliers',
+            onToggle: () => {
+              setMode('suppliers');
+              setSelectedEntity(null);
+              setSelectedEntityIds(new Set<string>());
+            },
+          }}
+          darkCard={{
+            label: isAr ? 'إجمالي الديون التجارية للعملاء' : 'Encours B2B & Risque Crédit',
+            valueCount: metrics.totalClientDebt,
+            valuePrefix: '',
+            formatValue: (v) => formatMoney(v),
+            badgeCount: Math.round(metrics.creditUtilization),
+            badgePrefix: '',
+            badgeSuffix: '% Plafond',
+            caption:
+              metrics.overLimitClients > 0
+                ? `${metrics.overLimitClients} dépassement(s) de plafond`
+                : 'Tous les encours dans les limites',
           }}
         />
 
-        <TabTransitionPanel
-          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
-          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
-          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
-        >
+        <ScreenPod>
+          <ScreenCollectionToolbar
+            title={
+              displayMode === 'clients'
+                ? t('trading_directory_clients_title', 'Portefeuille Clients')
+                : t('trading_directory_suppliers_title', 'Fournisseurs Référencés')
+            }
+            liveRegionText={
+              displayMode === 'clients' ? `${filteredClients.length} clients` : `${filteredSuppliers.length} fournisseurs`
+            }
+            language={language}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder={
+              isAr ? 'بحث باسم الشركة، المسؤول، NIF...' : 'Rechercher raison sociale, contact, NIF...'
+            }
+            hasActiveAdvancedFilters={activeFiltersCount > 0}
+            activeFiltersCount={activeFiltersCount}
+            isFilterModalOpen={isFilterModalOpen}
+            filterButtonRef={filterButtonRef}
+            onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
+            viewMode={viewMode}
+            onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+            onViewTransitionSettle={viewTransition.notifySettled}
+            onExport={handleExportCsv}
+            activeChips={activeChips}
+            onResetAllFilters={() => {
+              setBranchFilter('All');
+              setOverLimitOnly(false);
+              setSearchQuery('');
+            }}
+          />
+
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+          >
         {displayMode === 'clients' ? (
           <UniversalDataCollection<B2bClient>
             hideToolbar
@@ -1085,6 +1089,8 @@ export const TradingDirectoryView: React.FC = () => {
         )}
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

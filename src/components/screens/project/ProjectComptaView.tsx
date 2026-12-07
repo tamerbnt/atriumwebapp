@@ -998,127 +998,130 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         }
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'خزينة الوكالة والمدفوعات البريدية CCP SFP 01'
-            : isEn
-            ? 'Agency Treasury & Algérie Poste Disbursements'
-            : 'Trésorerie Agence & Décaissements Postaux'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'حوالات CCP المُصدرة' : isEn ? 'Issued CCP Slips' : 'Bordereaux CCP Émis',
-          count: pmCcpSlips.length,
-          badgeText: `${pmCcpSlips.filter((s) => s.isPrinted).length} ${
-            isAr ? 'مطبوع' : isEn ? 'printed' : 'imprimés'
-          }`,
-          tone: 'emerald',
-          isActive: activeTab === 'ccp',
-          onToggle: () => setActiveTab('ccp'),
-        }}
-        secondaryCard={{
-          label: isAr
-            ? 'استرداد المشتريات المصادق عليها'
-            : isEn
-            ? 'Approved Expense Claims'
-            : 'Remboursements DG Validés',
-          count: approvedExpensesCount,
-          badgeText: `/ ${pmExpenses.length} ${isAr ? 'وصل' : isEn ? 'claims' : 'reçus'}`,
-          tone: 'terracotta',
-          isActive: activeTab === 'expenses',
-          onToggle: () => setActiveTab('expenses'),
-        }}
-        darkCard={{
-          label: isAr
-            ? 'إجمالي حوالات CCP SFP 01'
-            : isEn
-            ? 'Total CCP SFP 01 Volume'
-            : 'Volume Mandats CCP SFP 01',
-          valueCount: totalCcpVolume,
-          formatValue: (v) => formatMoney(Math.round(v), 'DZD'),
-          badgeCount: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
-          badgePrefix: 'POSTE ALGÉRIE · ',
-          badgeSuffix: isAr ? ' دفعات' : ' lots',
-          caption: isAr
-            ? 'السيولة البريدية للصرف الفعلي'
-            : isEn
-            ? 'Postal disbursement liquidity ready'
-            : 'Liquidité postale décaissement effectif',
-        }}
+      <BeadTabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val)}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label="Project Compta Sub-Tabs"
+        options={[
+          {
+            value: 'payroll',
+            label: isAr ? 'كشوف الأجور' : isEn ? 'Payroll' : 'Paies Validées DG',
+            count: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
+          },
+          {
+            value: 'ccp',
+            label: isAr ? 'صكوك CCP' : isEn ? 'CCP Slips' : 'Bordereaux CCP',
+            count: pmCcpSlips.length,
+          },
+          {
+            value: 'expenses',
+            label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Remboursements',
+            count: approvedExpensesCount,
+          },
+          {
+            value: 'stock',
+            label: isAr ? 'العتاد' : isEn ? 'Equipment' : 'Stock & Mobilier',
+            count: pmEquipmentStock.length,
+          },
+          {
+            value: 'receivables',
+            label: t('pm_depth_tab_receivables_short'),
+            count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
+          },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="t-label font-semibold text-[var(--ink)]">
-              {isAr
-                ? 'مركز المحاسبة، الأجور وجرد العتاد'
-                : isEn
-                ? 'Accounting, CCP Payroll & Equipment Inventory'
-                : 'Comptabilité Agence, Mandats CCP & Stock Mobilier'}
-            </h2>
-            {activeTab === 'payroll' && (
-              <ListAdvancedMenuButton language={language} />
-            )}
-          </div>
-          <BeadTabs
-            value={activeTab}
-            onValueChange={(val) => setActiveTab(val)}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label="Project Compta Sub-Tabs"
-            options={[
-              {
-                value: 'payroll',
-                label: isAr ? 'كشوف الأجور' : isEn ? 'Payroll' : 'Paies Validées DG',
-                count: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
-              },
-              {
-                value: 'ccp',
-                label: isAr ? 'صكوك CCP' : isEn ? 'CCP Slips' : 'Bordereaux CCP',
-                count: pmCcpSlips.length,
-              },
-              {
-                value: 'expenses',
-                label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Remboursements',
-                count: approvedExpensesCount,
-              },
-              {
-                value: 'stock',
-                label: isAr ? 'العتاد' : isEn ? 'Equipment' : 'Stock & Mobilier',
-                count: pmEquipmentStock.length,
-              },
-              {
-                value: 'receivables',
-                label: t('pm_depth_tab_receivables_short'),
-                count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
-              },
-            ]}
-          />
-
-          <TabTransitionPanel
-            isSwitching={tabTransition.isSwitching}
-            revealKey={tabTransition.revealKey}
-            skeleton={
-              <VerticalTabSkeleton
-                preset={
-                  activeTab === 'ccp'
-                    ? ccpViewMode === 'grid'
-                      ? 'collection_grid'
-                      : 'collection_table'
-                    : activeTab === 'expenses'
-                    ? expenseViewMode === 'grid'
-                      ? 'collection_grid'
-                      : 'collection_table'
-                    : activeTab === 'stock'
-                    ? stockViewMode === 'grid'
-                      ? 'collection_grid'
-                      : 'collection_table'
-                    : 'finance_ledger'
-                }
-              />
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTab === 'ccp'
+                ? ccpViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : activeTab === 'expenses'
+                ? expenseViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : activeTab === 'stock'
+                ? stockViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : 'finance_ledger'
             }
-          >
+          />
+        }
+      >
+      <div className="space-y-6">
+        {(displayTab === 'ccp' || displayTab === 'expenses') && (
+          <ScreenKpiBanner
+            heading={
+              isAr
+                ? 'خزينة الوكالة والمدفوعات البريدية CCP SFP 01'
+                : isEn
+                ? 'Agency Treasury & Algérie Poste Disbursements'
+                : 'Trésorerie Agence & Décaissements Postaux'
+            }
+            language={language}
+            primaryCard={{
+              label: isAr ? 'حوالات CCP المُصدرة' : isEn ? 'Issued CCP Slips' : 'Bordereaux CCP Émis',
+              count: pmCcpSlips.length,
+              badgeText: `${pmCcpSlips.filter((s) => s.isPrinted).length} ${
+                isAr ? 'مطبوع' : isEn ? 'printed' : 'imprimés'
+              }`,
+              tone: 'emerald',
+              isActive: activeTab === 'ccp',
+              onToggle: () => setActiveTab('ccp'),
+            }}
+            secondaryCard={{
+              label: isAr
+                ? 'استرداد المشتريات المصادق عليها'
+                : isEn
+                ? 'Approved Expense Claims'
+                : 'Remboursements DG Validés',
+              count: approvedExpensesCount,
+              badgeText: `/ ${pmExpenses.length} ${isAr ? 'وصل' : isEn ? 'claims' : 'reçus'}`,
+              tone: 'terracotta',
+              isActive: activeTab === 'expenses',
+              onToggle: () => setActiveTab('expenses'),
+            }}
+            darkCard={{
+              label: isAr
+                ? 'إجمالي حوالات CCP SFP 01'
+                : isEn
+                ? 'Total CCP SFP 01 Volume'
+                : 'Volume Mandats CCP SFP 01',
+              valueCount: totalCcpVolume,
+              formatValue: (v) => formatMoney(Math.round(v), 'DZD'),
+              badgeCount: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
+              badgePrefix: 'POSTE ALGÉRIE · ',
+              badgeSuffix: isAr ? ' دفعات' : ' lots',
+              caption: isAr
+                ? 'السيولة البريدية للصرف الفعلي'
+                : isEn
+                ? 'Postal disbursement liquidity ready'
+                : 'Liquidité postale décaissement effectif',
+            }}
+          />
+        )}
+
+        <ScreenPod>
+          <div className="space-y-5">
+            {displayTab === 'payroll' && (
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="t-label font-semibold text-[var(--ink)]">
+                  {isAr
+                    ? 'مركز المحاسبة، الأجور وجرد العتاد'
+                    : isEn
+                    ? 'Accounting, CCP Payroll & Equipment Inventory'
+                    : 'Comptabilité Agence, Mandats CCP & Stock Mobilier'}
+                </h2>
+                <ListAdvancedMenuButton language={language} />
+              </div>
+            )}
           {displayTab === 'payroll' && (
             <div className="space-y-4">
               <div className="sq-elev-card">
@@ -1853,9 +1856,10 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
               )}
             </div>
           )}
-          </TabTransitionPanel>
-        </div>
-      </ScreenPod>
+          </div>
+        </ScreenPod>
+      </div>
+      </TabTransitionPanel>
 
       {/* Filter Modals */}
       <KineticFilterModal

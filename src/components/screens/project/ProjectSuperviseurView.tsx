@@ -993,125 +993,128 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         }
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'الإشراف العملياتي والانتشار الميداني'
-            : isEn
-            ? 'Field Operations & Workforce Deployment'
-            : 'Supervision Opérationnelle & Déploiement Terrains'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr
-            ? 'المنشطون النشطون المجندون'
-            : isEn
-            ? 'Active Mobilized Talents'
-            : 'Talents Actifs Mobilisés',
-          count: pmTalents.filter((tal) => tal.status === 'active').length,
-          badgeText: `${pmTalents.length} ${isAr ? 'ملف مؤهل' : isEn ? 'qualified' : 'profils qualifiés'}`,
-          tone: 'emerald',
-          isActive: activeTab === 'staffing',
-          onToggle: () => setActiveTab('staffing'),
-        }}
-        secondaryCard={{
-          label: isAr
-            ? 'المهام الميدانية المنشورة'
-            : isEn
-            ? 'Deployed Missions'
-            : 'Missions Déployées',
-          count: pmMissions.length,
-          badgeText: `${new Set(pmMissions.map((m) => m.wilayaCode)).size} ${
-            isAr ? 'ولايات' : 'wilayas'
-          }`,
-          tone: 'terracotta',
-          isActive: activeTab === 'missions',
-          onToggle: () => setActiveTab('missions'),
-        }}
-        darkCard={{
-          label: isAr
-            ? 'معدل الالتزام بإغلاق الحضور'
-            : isEn
-            ? 'SLA Closure Compliance'
-            : 'SLA Conformité Clôture',
-          valueCount: slaSummary.closureCompliancePct,
-          formatValue: (v) => (slaSummary.hasData ? `${v.toFixed(1)}%` : '—'),
-          badgeCount: slaSummary.activeWilayasCount,
-          badgePrefix: '',
-          badgeSuffix: isAr ? ' ولايات' : isEn ? ' WILAYAS' : ' WILAYAS',
-          caption: isAr
-            ? 'توقيعات حضور محددة جغرافياً ومؤكدة'
-            : isEn
-            ? 'Geolocated attendance roll-calls closed'
-            : 'Émargements géolocalisés clôturés',
-        }}
+      <BeadTabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val)}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label="Project Superviseur Sub-Tabs"
+        options={[
+          {
+            value: 'missions',
+            label: isAr ? 'المهام' : isEn ? 'Missions' : 'Missions Terrain',
+            count: pmMissions.length,
+          },
+          {
+            value: 'attendance',
+            label: isAr ? 'التنقيط والأجور' : isEn ? 'Roll Call' : 'Pointage & Paie',
+            count: missionAttendances.length,
+          },
+          {
+            value: 'staffing',
+            label: isAr ? 'المنشطون' : isEn ? 'Staffing' : 'Équipes',
+            count: pmTalents.length,
+          },
+          {
+            value: 'expense',
+            label: isAr ? 'نفقات طارئة' : isEn ? 'Expenses' : 'Déclaration Frais',
+          },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="t-label font-semibold text-[var(--ink)]">
-              {isAr
-                ? 'مركز العمليات الميدانية والتنقيط الحي'
-                : isEn
-                ? 'Live Field Operations Console'
-                : 'Console Terrain & Pointage Équipes'}
-            </h2>
-            {activeTab === 'expense' && (
-              <ListAdvancedMenuButton language={language} />
-            )}
-          </div>
-          <BeadTabs
-            value={activeTab}
-            onValueChange={(val) => setActiveTab(val)}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label="Project Superviseur Sub-Tabs"
-            options={[
-              {
-                value: 'missions',
-                label: isAr ? 'المهام' : isEn ? 'Missions' : 'Missions Terrain',
-                count: pmMissions.length,
-              },
-              {
-                value: 'attendance',
-                label: isAr ? 'التنقيط والأجور' : isEn ? 'Roll Call' : 'Pointage & Paie',
-                count: missionAttendances.length,
-              },
-              {
-                value: 'staffing',
-                label: isAr ? 'المنشطون' : isEn ? 'Staffing' : 'Équipes',
-                count: pmTalents.length,
-              },
-              {
-                value: 'expense',
-                label: isAr ? 'نفقات طارئة' : isEn ? 'Expenses' : 'Déclaration Frais',
-              },
-            ]}
-          />
-
-          <TabTransitionPanel
-            isSwitching={tabTransition.isSwitching}
-            revealKey={tabTransition.revealKey}
-            skeleton={
-              <VerticalTabSkeleton
-                preset={
-                  activeTab === 'missions'
-                    ? missionsViewMode === 'grid'
-                      ? 'collection_grid'
-                      : 'collection_table'
-                    : activeTab === 'attendance'
-                    ? attendanceViewMode === 'grid'
-                      ? 'collection_grid'
-                      : 'collection_table'
-                    : activeTab === 'staffing'
-                    ? staffingViewMode === 'grid'
-                      ? 'collection_grid'
-                      : 'collection_table'
-                    : 'form_cards'
-                }
-              />
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTab === 'missions'
+                ? missionsViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : activeTab === 'attendance'
+                ? attendanceViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : activeTab === 'staffing'
+                ? staffingViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : 'form_cards'
             }
-          >
+          />
+        }
+      >
+      <div className="space-y-6">
+        {displayTab !== 'expense' && (
+          <ScreenKpiBanner
+            heading={
+              isAr
+                ? 'الإشراف العملياتي والانتشار الميداني'
+                : isEn
+                ? 'Field Operations & Workforce Deployment'
+                : 'Supervision Opérationnelle & Déploiement Terrains'
+            }
+            language={language}
+            primaryCard={{
+              label: isAr
+                ? 'المنشطون النشطون المجندون'
+                : isEn
+                ? 'Active Mobilized Talents'
+                : 'Talents Actifs Mobilisés',
+              count: pmTalents.filter((tal) => tal.status === 'active').length,
+              badgeText: `${pmTalents.length} ${isAr ? 'ملف مؤهل' : isEn ? 'qualified' : 'profils qualifiés'}`,
+              tone: 'emerald',
+              isActive: activeTab === 'staffing',
+              onToggle: () => setActiveTab('staffing'),
+            }}
+            secondaryCard={{
+              label: isAr
+                ? 'المهام الميدانية المنشورة'
+                : isEn
+                ? 'Deployed Missions'
+                : 'Missions Déployées',
+              count: pmMissions.length,
+              badgeText: `${new Set(pmMissions.map((m) => m.wilayaCode)).size} ${
+                isAr ? 'ولايات' : 'wilayas'
+              }`,
+              tone: 'terracotta',
+              isActive: activeTab === 'missions',
+              onToggle: () => setActiveTab('missions'),
+            }}
+            darkCard={{
+              label: isAr
+                ? 'معدل الالتزام بإغلاق الحضور'
+                : isEn
+                ? 'SLA Closure Compliance'
+                : 'SLA Conformité Clôture',
+              valueCount: slaSummary.closureCompliancePct,
+              formatValue: (v) => (slaSummary.hasData ? `${v.toFixed(1)}%` : '—'),
+              badgeCount: slaSummary.activeWilayasCount,
+              badgePrefix: '',
+              badgeSuffix: isAr ? ' ولايات' : isEn ? ' WILAYAS' : ' WILAYAS',
+              caption: isAr
+                ? 'توقيعات حضور محددة جغرافياً ومؤكدة'
+                : isEn
+                ? 'Geolocated attendance roll-calls closed'
+                : 'Émargements géolocalisés clôturés',
+            }}
+          />
+        )}
+
+        <ScreenPod>
+          <div className="space-y-4">
+            {displayTab === 'expense' && (
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="t-label font-semibold text-[var(--ink)]">
+                  {isAr
+                    ? 'مركز العمليات الميدانية والتنقيط الحي'
+                    : isEn
+                    ? 'Live Field Operations Console'
+                    : 'Console Terrain & Pointage Équipes'}
+                </h2>
+                <ListAdvancedMenuButton language={language} />
+              </div>
+            )}
           {displayTab === 'missions' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
@@ -1697,9 +1700,10 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
               </div>
             </div>
           )}
-          </TabTransitionPanel>
-        </div>
-      </ScreenPod>
+          </div>
+        </ScreenPod>
+      </div>
+      </TabTransitionPanel>
 
       {/* Filter Modals */}
       <KineticFilterModal

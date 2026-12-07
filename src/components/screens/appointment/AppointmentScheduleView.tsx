@@ -805,6 +805,15 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         </div>
       )}
 
+      <TabTransitionPanel
+        isSwitching={scheduleTabTransition.isSwitching}
+        revealKey={scheduleTabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={scheduleTab === 'hammam' ? 'split_workspace' : 'timeline'} />}
+      >
+      {displayScheduleTab === 'hammam' ? (
+        <SalonHammamPanel />
+      ) : (
+      <div className="space-y-6">
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات جدول المواعيد' : isEn ? 'Daily Chair Schedule' : 'Occupation des Postes & Recette Jour'}
         language={language}
@@ -836,14 +845,6 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         }}
       />
 
-      <TabTransitionPanel
-        isSwitching={scheduleTabTransition.isSwitching}
-        revealKey={scheduleTabTransition.revealKey}
-        skeleton={<VerticalTabSkeleton preset={scheduleTab === 'hammam' ? 'split_workspace' : 'timeline'} />}
-      >
-      {displayScheduleTab === 'hammam' ? (
-        <SalonHammamPanel />
-      ) : (
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
@@ -1174,6 +1175,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
       )}
       </TabTransitionPanel>
 

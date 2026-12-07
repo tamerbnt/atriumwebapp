@@ -949,41 +949,6 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         options={partsTabOptions}
       />
 
-      {displayPartsTab !== 'caisse' && (
-        <ScreenKpiBanner
-          heading={
-            isAr ? 'مؤشرات المستودع والقطع الحرجة' : isEn ? 'Inventory & Stock Alerts' : 'Niveaux de Stock & Approvisionnement'
-          }
-          language={language}
-          primaryCard={{
-            label: isAr ? 'أصناف متوفرة بشكل طبيعي' : isEn ? 'Healthy Stock SKUs' : 'Références Conformes',
-            badgeText: isAr ? 'متوفرة' : isEn ? 'In Stock' : 'Stock OK',
-            count: normalStockCount,
-            isActive: categoryFilter === 'Healthy',
-            onToggle: () => setCategoryFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy')),
-            tone: 'emerald',
-            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-          }}
-          secondaryCard={{
-            label: isAr ? 'قطع تحت حد الأمان' : isEn ? 'Low Stock Alerts' : 'Alertes Réapprovisionnement',
-            badgeText: isAr ? 'حرج' : isEn ? 'Low Stock' : 'Seuil Bas',
-            count: lowStockCount,
-            isActive: categoryFilter === 'LowStock',
-            onToggle: () => setCategoryFilter((prev) => (prev === 'LowStock' ? 'All' : 'LowStock')),
-            tone: 'terracotta',
-            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-          }}
-          darkCard={{
-            label: isAr ? 'القيمة التقديرية للمخزون' : isEn ? 'Total Stock Valuation' : 'Valeur Estimée Stock',
-            badgeCount: totalStockUnits,
-            badgeSuffix: isAr ? ' وحدة' : ' u.',
-            valueCount: totalValuation,
-            valueSuffix: ' DA',
-            caption: isAr ? 'تقييم المخزون بسعر البيع الورشة' : 'Valorisation active prix vente atelier',
-          }}
-        />
-      )}
-
       <TabTransitionPanel
         isSwitching={partsTabTransition.isSwitching}
         revealKey={partsTabTransition.revealKey}
@@ -1042,6 +1007,39 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       ) : displayPartsTab !== 'catalog' && (displayPartsTab !== 'purchasing' || perms.canViewSuppliers) ? (
         <AutoGaragePurchasingPanel mode={displayPartsTab === 'warranties' ? 'warranties' : 'purchasing'} language={language} />
       ) : (
+      <div className="space-y-6">
+      <ScreenKpiBanner
+        heading={
+          isAr ? 'مؤشرات المستودع والقطع الحرجة' : isEn ? 'Inventory & Stock Alerts' : 'Niveaux de Stock & Approvisionnement'
+        }
+        language={language}
+        primaryCard={{
+          label: isAr ? 'أصناف متوفرة بشكل طبيعي' : isEn ? 'Healthy Stock SKUs' : 'Références Conformes',
+          badgeText: isAr ? 'متوفرة' : isEn ? 'In Stock' : 'Stock OK',
+          count: normalStockCount,
+          isActive: categoryFilter === 'Healthy',
+          onToggle: () => setCategoryFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy')),
+          tone: 'emerald',
+          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+        }}
+        secondaryCard={{
+          label: isAr ? 'قطع تحت حد الأمان' : isEn ? 'Low Stock Alerts' : 'Alertes Réapprovisionnement',
+          badgeText: isAr ? 'حرج' : isEn ? 'Low Stock' : 'Seuil Bas',
+          count: lowStockCount,
+          isActive: categoryFilter === 'LowStock',
+          onToggle: () => setCategoryFilter((prev) => (prev === 'LowStock' ? 'All' : 'LowStock')),
+          tone: 'terracotta',
+          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+        }}
+        darkCard={{
+          label: isAr ? 'القيمة التقديرية للمخزون' : isEn ? 'Total Stock Valuation' : 'Valeur Estimée Stock',
+          badgeCount: totalStockUnits,
+          badgeSuffix: isAr ? ' وحدة' : ' u.',
+          valueCount: totalValuation,
+          valueSuffix: ' DA',
+          caption: isAr ? 'تقييم المخزون بسعر البيع الورشة' : 'Valorisation active prix vente atelier',
+        }}
+      />
       <ScreenPod>
         {!perms.canManageCatalogue && (
           <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
@@ -1249,6 +1247,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
       )}
       </TabTransitionPanel>
 

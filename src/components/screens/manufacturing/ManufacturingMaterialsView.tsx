@@ -1102,57 +1102,60 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         ]}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات المخزون والامتثال للمرسوم 05-468' : 'Valorisation PMP & Traçabilité Décret 05-468'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'المواد تحت العتبة الحرجة' : 'Alertes Réapprovisionnement',
-          badgeText: isAr ? 'تتطلب تمويناً' : 'Sous sécurité',
-          count: lowStockCount,
-          tone: 'terracotta',
-          isActive: activeSubTab === 'inventory' && stockAlertFilter === 'Low',
-          onToggle: () => {
-            setActiveSubTab('inventory');
-            setStockAlertFilter((prev) => (prev === 'Low' ? 'All' : 'Low'));
-          },
-        }}
-        secondaryCard={{
-          label: isAr ? 'سجل السندات الموقعة' : 'Bons BSM / BR / BT',
-          badgeText: isAr ? 'المرسوم 05-468' : 'Mouvements',
-          count: vouchers.length,
-          tone: 'emerald',
-          isActive: activeSubTab === 'vouchers',
-          onToggle: () => setActiveSubTab((prev) => (prev === 'vouchers' ? 'inventory' : 'vouchers')),
-        }}
-        darkCard={{
-          label: isAr ? 'إجمالي قيمة المخزون PMP' : 'Valeur Totale du Dépôt (PMP)',
-          badgeCount: materials.length,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'صنف' : 'réf.',
-          valueCount: Math.round(totalValuation),
-          valuePrefix: '',
-          valueSuffix: ' DA',
-          formatValue: (v) => formatMoney(v, language),
-          caption: isAr ? 'حساب المتوسط المرجح للتكلفة' : 'Coût Moyen Unitaire Pondéré',
-        }}
-      />
-
-      <ScreenPod>
-        <TabTransitionPanel
-          isSwitching={subTabTransition.isSwitching}
-          revealKey={subTabTransition.revealKey}
-          skeleton={
-            <VerticalTabSkeleton
-              preset={
-                activeSubTab === 'traceability'
-                  ? 'collection_grid'
-                  : (activeSubTab === 'inventory' || activeSubTab === 'vouchers') && viewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-              }
+      <TabTransitionPanel
+        isSwitching={subTabTransition.isSwitching}
+        revealKey={subTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeSubTab === 'traceability'
+                ? 'collection_grid'
+                : (activeSubTab === 'inventory' || activeSubTab === 'vouchers') && viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+        <div className="space-y-6">
+          {(displaySubTab === 'inventory' || displaySubTab === 'vouchers') && (
+            <ScreenKpiBanner
+              heading={isAr ? 'مؤشرات المخزون والامتثال للمرسوم 05-468' : 'Valorisation PMP & Traçabilité Décret 05-468'}
+              language={language}
+              primaryCard={{
+                label: isAr ? 'المواد تحت العتبة الحرجة' : 'Alertes Réapprovisionnement',
+                badgeText: isAr ? 'تتطلب تمويناً' : 'Sous sécurité',
+                count: lowStockCount,
+                tone: 'terracotta',
+                isActive: activeSubTab === 'inventory' && stockAlertFilter === 'Low',
+                onToggle: () => {
+                  setActiveSubTab('inventory');
+                  setStockAlertFilter((prev) => (prev === 'Low' ? 'All' : 'Low'));
+                },
+              }}
+              secondaryCard={{
+                label: isAr ? 'سجل السندات الموقعة' : 'Bons BSM / BR / BT',
+                badgeText: isAr ? 'المرسوم 05-468' : 'Mouvements',
+                count: vouchers.length,
+                tone: 'emerald',
+                isActive: activeSubTab === 'vouchers',
+                onToggle: () => setActiveSubTab((prev) => (prev === 'vouchers' ? 'inventory' : 'vouchers')),
+              }}
+              darkCard={{
+                label: isAr ? 'إجمالي قيمة المخزون PMP' : 'Valeur Totale du Dépôt (PMP)',
+                badgeCount: materials.length,
+                badgePrefix: '',
+                badgeSuffix: isAr ? 'صنف' : 'réf.',
+                valueCount: Math.round(totalValuation),
+                valuePrefix: '',
+                valueSuffix: ' DA',
+                formatValue: (v) => formatMoney(v, language),
+                caption: isAr ? 'حساب المتوسط المرجح للتكلفة' : 'Coût Moyen Unitaire Pondéré',
+              }}
             />
-          }
-        >
+          )}
+
+          <ScreenPod>
         {(displaySubTab === 'inventory' || displaySubTab === 'vouchers') && (
           <ScreenCollectionToolbar
             title={
@@ -1838,8 +1841,9 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             ) : null}
           </div>
         )}
-        </TabTransitionPanel>
-      </ScreenPod>
+          </ScreenPod>
+        </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

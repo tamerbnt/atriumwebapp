@@ -698,110 +698,121 @@ export const TradingCatalogView: React.FC = () => {
         }
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات الكتالوج والهوامش' : isEn ? 'Catalog & Margin Metrics' : 'Indicateurs Catalogue & Marges'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'مواد وسلع المخزن' : 'Articles & Matériaux',
-          count: stats.productsCount,
-          badgeText: `${stats.productsCount} réf.`,
-          tone: 'terracotta',
-          title: `Prix de vente HT moyen: ${formatMoney(1850)}`,
-          isActive: activeTab === 'products',
-          onToggle: () => setActiveTab('products'),
-        }}
-        secondaryCard={{
-          label: isAr ? 'الخدمات والاستشارات' : 'Prestations & Services',
-          count: stats.servicesCount,
-          badgeText: `Marge ${stats.avgMargin}%`,
-          tone: 'emerald',
-          title: `Marge commerciale brute: ${stats.avgMargin}%`,
-          isActive: activeTab === 'services',
-          onToggle: () => setActiveTab('services'),
-        }}
-        darkCard={{
-          label: isAr ? 'القيمة الإجمالية للكتالوج' : 'Valorisation Globale du Stock',
-          valueCount: stats.totalValuation,
-          valuePrefix: '',
-          formatValue: (v) => formatMoney(v),
-          badgeCount: stats.totalSalesPotential,
-          badgePrefix: '',
-          formatBadgeValue: (v) => formatMoney(v),
-          badgeSuffix: 'HT',
-          caption: isAr ? 'تكلفة المخزون الفعلية وإجمالي المبيعات المتوقعة' : "Coût d'Achat & Potentiel Vente HT",
-        }}
+      <BeadTabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as CatalogTab)}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label={t('trading_catalog_sections', isAr ? 'أقسام الكتالوج' : isEn ? 'Catalog Sections' : 'Sections du catalogue')}
+        options={[
+          { value: 'products', label: isAr ? 'منتجات' : isEn ? 'Products' : 'Produits', count: stats.productsCount },
+          { value: 'services', label: isAr ? 'خدمات' : 'Services', count: stats.servicesCount },
+          { value: 'pricelists', label: isAr ? 'الأسعار' : isEn ? 'Price Lists' : 'Tarifs', count: tradingPriceLists.length },
+        ]}
       />
 
-      <ScreenPod>
-        {!perms.canManageCatalogue && (
-          <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
-            <ShieldAlert size={15} className="text-[var(--brand-text)] shrink-0" />
-            <span>{boutiqueStrings.readOnlyBanner}</span>
-          </div>
-        )}
-        <div className="mb-4">
-          <BeadTabs
-            value={activeTab}
-            onValueChange={(val) => setActiveTab(val as CatalogTab)}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label={t('trading_catalog_sections', isAr ? 'أقسام الكتالوج' : isEn ? 'Catalog Sections' : 'Sections du catalogue')}
-            options={[
-              { value: 'products', label: isAr ? 'منتجات' : isEn ? 'Products' : 'Produits', count: stats.productsCount },
-              { value: 'services', label: isAr ? 'خدمات' : 'Services', count: stats.servicesCount },
-              { value: 'pricelists', label: isAr ? 'الأسعار' : isEn ? 'Price Lists' : 'Tarifs', count: tradingPriceLists.length },
-            ]}
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTab === 'pricelists'
+                ? 'collection_table'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
           />
-        </div>
+        }
+      >
+      <div className="space-y-6">
+        {(displayTab === 'products' || displayTab === 'services') && (
+          <ScreenKpiBanner
+            heading={isAr ? 'مؤشرات الكتالوج والهوامش' : isEn ? 'Catalog & Margin Metrics' : 'Indicateurs Catalogue & Marges'}
+            language={language}
+            primaryCard={{
+              label: isAr ? 'مواد وسلع المخزن' : 'Articles & Matériaux',
+              count: stats.productsCount,
+              badgeText: `${stats.productsCount} réf.`,
+              tone: 'terracotta',
+              title: `Prix de vente HT moyen: ${formatMoney(1850)}`,
+              isActive: activeTab === 'products',
+              onToggle: () => setActiveTab('products'),
+            }}
+            secondaryCard={{
+              label: isAr ? 'الخدمات والاستشارات' : 'Prestations & Services',
+              count: stats.servicesCount,
+              badgeText: `Marge ${stats.avgMargin}%`,
+              tone: 'emerald',
+              title: `Marge commerciale brute: ${stats.avgMargin}%`,
+              isActive: activeTab === 'services',
+              onToggle: () => setActiveTab('services'),
+            }}
+            darkCard={{
+              label: isAr ? 'القيمة الإجمالية للكتالوج' : 'Valorisation Globale du Stock',
+              valueCount: stats.totalValuation,
+              valuePrefix: '',
+              formatValue: (v) => formatMoney(v),
+              badgeCount: stats.totalSalesPotential,
+              badgePrefix: '',
+              formatBadgeValue: (v) => formatMoney(v),
+              badgeSuffix: 'HT',
+              caption: isAr ? 'تكلفة المخزون الفعلية وإجمالي المبيعات المتوقعة' : "Coût d'Achat & Potentiel Vente HT",
+            }}
+          />
+        )}
 
-        <ScreenCollectionToolbar
-          title={
-            displayTab === 'pricelists'
-              ? t('trading_catalog_pricelists_title', isAr ? 'قوائم الأسعار والخصومات' : isEn ? 'Tier Price Lists' : 'Grilles Tarifaires & Paliers')
-              : displayTab === 'products'
-              ? t('trading_catalog_articles_title', 'Articles de Négoce')
-              : t('trading_catalog_services_title', 'Prestations & Forfaits')
-          }
-          liveRegionText={
-            displayTab === 'pricelists'
-              ? `${tradingPriceLists.length} ${isAr ? 'قوائم' : isEn ? 'lists' : 'grilles'}`
-              : `${sortedItems.length} ${isAr ? 'مرجع' : 'références'}`
-          }
-          language={language}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={isAr ? 'بحث بالاسم، الرمز، الفئة...' : 'Filtrer nom, SKU, catégorie...'}
-          hasActiveAdvancedFilters={activeFiltersCount > 0}
-          activeFiltersCount={activeFiltersCount}
-          isFilterModalOpen={isFilterModalOpen}
-          filterButtonRef={filterButtonRef}
-          onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
-          viewMode={viewMode}
-          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-          onViewTransitionSettle={viewTransition.notifySettled}
-          onExport={handleExportCSV}
-          activeChips={activeChips}
-          onResetAllFilters={() => {
-            setBranchFilter('All');
-            setTvaFilter('all');
-            setSearchQuery('');
-          }}
-        />
+        <ScreenPod>
+          {!perms.canManageCatalogue && (
+            <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
+              <ShieldAlert size={15} className="text-[var(--brand-text)] shrink-0" />
+              <span>{boutiqueStrings.readOnlyBanner}</span>
+            </div>
+          )}
 
-        <TabTransitionPanel
-          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
-          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
-          skeleton={
-            <VerticalTabSkeleton
-              preset={
-                activeTab === 'pricelists'
-                  ? 'collection_table'
-                  : viewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-              }
-            />
-          }
-        >
+          <ScreenCollectionToolbar
+            title={
+              displayTab === 'pricelists'
+                ? t('trading_catalog_pricelists_title', isAr ? 'قوائم الأسعار والخصومات' : isEn ? 'Tier Price Lists' : 'Grilles Tarifaires & Paliers')
+                : displayTab === 'products'
+                ? t('trading_catalog_articles_title', 'Articles de Négoce')
+                : t('trading_catalog_services_title', 'Prestations & Forfaits')
+            }
+            liveRegionText={
+              displayTab === 'pricelists'
+                ? `${tradingPriceLists.length} ${isAr ? 'قوائم' : isEn ? 'lists' : 'grilles'}`
+                : `${sortedItems.length} ${isAr ? 'مرجع' : 'références'}`
+            }
+            language={language}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder={isAr ? 'بحث بالاسم، الرمز، الفئة...' : 'Filtrer nom, SKU, catégorie...'}
+            hasActiveAdvancedFilters={activeFiltersCount > 0}
+            activeFiltersCount={activeFiltersCount}
+            isFilterModalOpen={isFilterModalOpen}
+            filterButtonRef={filterButtonRef}
+            onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
+            viewMode={viewMode}
+            onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+            onViewTransitionSettle={viewTransition.notifySettled}
+            onExport={handleExportCSV}
+            activeChips={activeChips}
+            onResetAllFilters={() => {
+              setBranchFilter('All');
+              setTvaFilter('all');
+              setSearchQuery('');
+            }}
+          />
+
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
         {displayTab === 'pricelists' ? (
           <div className="pt-4">
             {filteredPriceLists.length === 0 ? (
@@ -1115,6 +1126,8 @@ export const TradingCatalogView: React.FC = () => {
         )}
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

@@ -23,6 +23,8 @@ interface StaffHeaderTrayProps {
   newStaffButtonLabel?: string;
   statusFilter?: 'all' | StaffLifecycleStatus;
   onStatusFilterChange?: (next: 'all' | StaffLifecycleStatus) => void;
+  tabsSlot?: React.ReactNode;
+  hideKpiBanner?: boolean;
 }
 
 export const StaffHeaderTray: React.FC<StaffHeaderTrayProps> = React.memo(({
@@ -44,6 +46,8 @@ export const StaffHeaderTray: React.FC<StaffHeaderTrayProps> = React.memo(({
   newStaffButtonLabel,
   statusFilter = 'all',
   onStatusFilterChange,
+  tabsSlot,
+  hideKpiBanner = false,
 }) => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -86,7 +90,10 @@ export const StaffHeaderTray: React.FC<StaffHeaderTrayProps> = React.memo(({
         }
       />
 
-      <ScreenKpiBanner
+      {tabsSlot}
+
+      {!hideKpiBanner && (
+        <ScreenKpiBanner
         heading={resolvedBannerHeading}
         language={language}
         primaryCard={{
@@ -139,7 +146,8 @@ export const StaffHeaderTray: React.FC<StaffHeaderTrayProps> = React.memo(({
                 caption: resolvedMetricLabel || (isAr ? 'مقيد للإدارة' : isEn ? 'Restricted payroll' : 'Paie restreinte'),
               }
         }
-      />
+        />
+      )}
     </div>
   );
 });

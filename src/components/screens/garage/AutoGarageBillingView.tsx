@@ -1117,43 +1117,6 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         ]}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'المؤشرات المالية والضريبية DGI' : isEn ? 'Billing & DGI Tax KPIs' : 'Trésorerie Caisse & Fiscalité DGI'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'أوامر محصّلة ومغلقة' : isEn ? 'Settled Orders' : 'Ordres Réglés & Livrés',
-          badgeText: isAr ? 'محصّل' : 'Encaissés',
-          count: settledOrdersCount,
-          isActive: billingFilter === 'settled',
-          onToggle: () => {
-            setActiveScreenTab('orders');
-            setBillingFilter((prev) => (prev === 'settled' ? 'all' : 'settled'));
-          },
-          tone: 'emerald',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        secondaryCard={{
-          label: isAr ? 'مستحقات قيد التحصيل' : isEn ? 'Pending Collection' : 'En Attente Règlement',
-          badgeText: isAr ? 'مستحق' : 'À Encaisser',
-          count: pendingOrdersCount,
-          isActive: billingFilter === 'pending',
-          onToggle: () => {
-            setActiveScreenTab('orders');
-            setBillingFilter((prev) => (prev === 'pending' ? 'all' : 'pending'));
-          },
-          tone: 'terracotta',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        darkCard={{
-          label: isAr ? 'إجمالي المداخيل والديون B2B' : isEn ? 'Revenue & B2B Receivables' : 'Chiffre Encaissé & Encours B2B',
-          badgeCount: timbreTotal,
-          badgeSuffix: ' DA timbre',
-          valueCount: settledAmount,
-          valueSuffix: ' DA',
-          caption: `${isAr ? 'ديون أساطيل B2B:' : 'Créances Flottes B2B:'} ${formatMoney(corporateFleetArTotal, language)} · ${isAr ? 'الإجمالي المتوقع:' : 'Total OR:'} ${formatMoney(totalOrdersAmount, language)}`,
-        }}
-      />
-
       <TabTransitionPanel
         isSwitching={screenTabTransition.isSwitching}
         revealKey={screenTabTransition.revealKey}
@@ -1170,6 +1133,43 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         }
       >
       {displayScreenTab === 'orders' && (
+        <div className="space-y-6">
+        <ScreenKpiBanner
+          heading={isAr ? 'المؤشرات المالية والضريبية DGI' : isEn ? 'Billing & DGI Tax KPIs' : 'Trésorerie Caisse & Fiscalité DGI'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'أوامر محصّلة ومغلقة' : isEn ? 'Settled Orders' : 'Ordres Réglés & Livrés',
+            badgeText: isAr ? 'محصّل' : 'Encaissés',
+            count: settledOrdersCount,
+            isActive: billingFilter === 'settled',
+            onToggle: () => {
+              setActiveScreenTab('orders');
+              setBillingFilter((prev) => (prev === 'settled' ? 'all' : 'settled'));
+            },
+            tone: 'emerald',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          secondaryCard={{
+            label: isAr ? 'مستحقات قيد التحصيل' : isEn ? 'Pending Collection' : 'En Attente Règlement',
+            badgeText: isAr ? 'مستحق' : 'À Encaisser',
+            count: pendingOrdersCount,
+            isActive: billingFilter === 'pending',
+            onToggle: () => {
+              setActiveScreenTab('orders');
+              setBillingFilter((prev) => (prev === 'pending' ? 'all' : 'pending'));
+            },
+            tone: 'terracotta',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          darkCard={{
+            label: isAr ? 'إجمالي المداخيل والديون B2B' : isEn ? 'Revenue & B2B Receivables' : 'Chiffre Encaissé & Encours B2B',
+            badgeCount: timbreTotal,
+            badgeSuffix: ' DA timbre',
+            valueCount: settledAmount,
+            valueSuffix: ' DA',
+            caption: `${isAr ? 'ديون أساطيل B2B:' : 'Créances Flottes B2B:'} ${formatMoney(corporateFleetArTotal, language)} · ${isAr ? 'الإجمالي المتوقع:' : 'Total OR:'} ${formatMoney(totalOrdersAmount, language)}`,
+          }}
+        />
         <ScreenPod>
           <ScreenCollectionToolbar
             title={isAr ? 'أوامر التصليح للتسوية' : 'Ordres de Réparation à Encaisser'}
@@ -1253,6 +1253,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
           />
           </TabTransitionPanel>
         </ScreenPod>
+        </div>
       )}
 
       {displayScreenTab === 'fleets' && (

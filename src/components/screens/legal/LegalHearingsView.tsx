@@ -807,6 +807,25 @@ export const LegalHearingsView: React.FC<any> = () => {
         }}
       />
 
+      <BeadTabs
+        value={hybridView}
+        onValueChange={(val) => setHybridView(val as 'docket' | 'register')}
+        onTransitionSettle={hybridTransition.notifySettled}
+        aria-label={isAr ? 'عرض الجلسات' : isEn ? 'Hearings Layout' : 'Mode d’affichage des audiences'}
+        options={[
+          {
+            id: 'docket',
+            label: isAr ? 'الجلسات' : isEn ? 'Docket' : 'Rôle',
+            tooltip: isAr ? 'رول الجلسات اليومي' : "Rôle d'Audience",
+          },
+          {
+            id: 'register',
+            label: isAr ? 'السجل' : isEn ? 'Registry' : 'Registre',
+            tooltip: isAr ? 'الجدول الشامل للجلسات' : 'Registre UDC complet',
+          },
+        ]}
+      />
+
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات الرول والآجال القانونية' : "Indicateurs d'Audiencier & Délais CPCA"}
         language={language}
@@ -842,26 +861,6 @@ export const LegalHearingsView: React.FC<any> = () => {
       />
 
       <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={hybridView}
-            onValueChange={(val) => setHybridView(val as 'docket' | 'register')}
-            onTransitionSettle={hybridTransition.notifySettled}
-            aria-label={isAr ? 'عرض الجلسات' : isEn ? 'Hearings Layout' : 'Mode d’affichage des audiences'}
-            options={[
-              {
-                id: 'docket',
-                label: isAr ? 'الجلسات' : isEn ? 'Docket' : 'Rôle',
-                tooltip: isAr ? 'رول الجلسات اليومي' : "Rôle d'Audience",
-              },
-              {
-                id: 'register',
-                label: isAr ? 'السجل' : isEn ? 'Registry' : 'Registre',
-                tooltip: isAr ? 'الجدول الشامل للجلسات' : 'Registre UDC complet',
-              },
-            ]}
-          />
-        </div>
         <ScreenCollectionToolbar
           title={
             hybridView === 'docket'

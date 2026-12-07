@@ -1136,42 +1136,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         }
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'مؤشرات التواجد الميداني والأمان الفني'
-            : 'Pointages Météo, Béton & Effectifs Chantier'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'التقارير اليومية الموقعة' : 'Rapports Journaliers Signés',
-          badgeText: isAr ? 'محضر' : 'Journaux',
-          count: projectLogs.length,
-          tone: 'terracotta',
-          isActive: activeSection === 'logs',
-          onToggle: () => setActiveSection('logs'),
-        }}
-        secondaryCard={{
-          label: isAr ? 'صبات الخرسانة المقبولة CTC' : 'Coulées Béton & CTC (CBA 93)',
-          badgeText: isAr ? 'خرسانة' : 'Béton',
-          count: projectConcretePours.length,
-          tone: 'emerald',
-          isActive: activeSection === 'concrete',
-          onToggle: () => setActiveSection('concrete'),
-        }}
-        darkCard={{
-          label: isAr ? 'العتاد والعمالة المتوسطة' : 'Engins & Effectif Moyen',
-          badgeCount: avgHeadcount,
-          badgeSuffix: ' ouvriers/j',
-          valueCount: projectEquipmentLogs.length,
-          valueSuffix: ' engins',
-          caption:
-            projectEquipmentLogs.filter((eq) => eq.hasOverconsumptionAlert).length > 0
-              ? `${projectEquipmentLogs.filter((eq) => eq.hasOverconsumptionAlert).length} alerte(s) surconsommation gasoil`
-              : 'Ratios consommation conformes',
-        }}
-      />
-
       <BeadTabs
         value={activeSection}
         onValueChange={(v) => setActiveSection(v as typeof activeSection)}
@@ -1234,6 +1198,44 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
           />
         }
       >
+        <div className="space-y-6">
+          {(displaySection === 'logs' || displaySection === 'concrete' || displaySection === 'equipment') && (
+            <ScreenKpiBanner
+              heading={
+                isAr
+                  ? 'مؤشرات التواجد الميداني والأمان الفني'
+                  : 'Pointages Météo, Béton & Effectifs Chantier'
+              }
+              language={language}
+              primaryCard={{
+                label: isAr ? 'التقارير اليومية الموقعة' : 'Rapports Journaliers Signés',
+                badgeText: isAr ? 'محضر' : 'Journaux',
+                count: projectLogs.length,
+                tone: 'terracotta',
+                isActive: displaySection === 'logs',
+                onToggle: () => setActiveSection('logs'),
+              }}
+              secondaryCard={{
+                label: isAr ? 'صبات الخرسانة المقبولة CTC' : 'Coulées Béton & CTC (CBA 93)',
+                badgeText: isAr ? 'خرسانة' : 'Béton',
+                count: projectConcretePours.length,
+                tone: 'emerald',
+                isActive: displaySection === 'concrete',
+                onToggle: () => setActiveSection('concrete'),
+              }}
+              darkCard={{
+                label: isAr ? 'العتاد والعمالة المتوسطة' : 'Engins & Effectif Moyen',
+                badgeCount: avgHeadcount,
+                badgeSuffix: ' ouvriers/j',
+                valueCount: projectEquipmentLogs.length,
+                valueSuffix: ' engins',
+                caption:
+                  projectEquipmentLogs.filter((eq) => eq.hasOverconsumptionAlert).length > 0
+                    ? `${projectEquipmentLogs.filter((eq) => eq.hasOverconsumptionAlert).length} alerte(s) surconsommation gasoil`
+                    : 'Ratios consommation conformes',
+              }}
+            />
+          )}
       {displaySection === 'logs' && (
         <ScreenPod>
           <ScreenCollectionToolbar
@@ -1351,7 +1353,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
-          </TabTransitionPanel>
+            </div>
+      </TabTransitionPanel>
         </ScreenPod>
       )}
 

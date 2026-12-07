@@ -561,91 +561,97 @@ export const TradingPurchasesView: React.FC = () => {
         }}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات التموين والمشتريات' : isEn ? 'Procurement Metrics' : 'Indicateurs Approvisionnement'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'طلبيات الشراء قيد التنفيذ' : "Commandes d'Achat (PO) Ouvertes",
-          count: metrics.pendingPoTtc,
-          formatValue: (v) => formatMoney(v),
-          badgeText: `(${metrics.pendingPoCount} ${isAr ? 'جارية' : 'en cours'})`,
-          tone: 'terracotta',
-          title: isAr ? 'في انتظار الاستلام بالمستودع' : 'En attente de livraison quai fournisseur',
-          isActive: statusFilter === 'Ordered',
-          onToggle: () => setStatusFilter((prev) => (prev === 'Ordered' ? 'all' : 'Ordered')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'الاستلامات الفعلية بالمستودع' : 'Bons de Réception à Quai (BR)',
-          count: metrics.receivedBrTtc,
-          formatValue: (v) => formatMoney(v),
-          badgeText: `${metrics.receivedBrCount} ${isAr ? 'استلامات' : 'réceptions'}`,
-          tone: 'emerald',
-          title: isAr ? 'تمت إضافة المخزون' : 'Stock incrémenté dans les dépôts désignés',
-          isActive: statusFilter === 'Received',
-          onToggle: () => setStatusFilter((prev) => (prev === 'Received' ? 'all' : 'Received')),
-        }}
-        darkCard={{
-          label: isAr ? 'إجمالي تعهدات الشراء TTC' : 'Total Engagements Achats',
-          valueCount: metrics.totalPurchasesTtc,
-          valuePrefix: '',
-          formatValue: (v) => formatMoney(v),
-          badgeCount: Math.round(metrics.receivedRatio),
-          badgePrefix: '',
-          badgeSuffix: isAr ? '% مستلم' : '% Livré',
-          caption: isAr ? 'تدفقات التموين متعدد المستودعات (TTC)' : 'Flux réapprovisionnement multi-dépôts (TTC)',
-        }}
+      <BeadTabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as PurchaseTab)}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label={t('trading_purchases_docs_register', 'Registre des Achats')}
+        options={[
+          { value: 'all', label: t('trading_purchases_tab_all', 'Toutes'), count: tabCounts.all },
+          { value: 'po', label: t('trading_purchases_tab_po', 'Commandes'), count: tabCounts.po },
+          { value: 'br', label: t('trading_purchases_tab_br', 'Réceptions'), count: tabCounts.br },
+          {
+            value: 'facture_fournisseur',
+            label: t('trading_purchases_tab_bills', 'Factures'),
+            count: tabCounts.facture_fournisseur,
+          },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={activeTab}
-            onValueChange={(val) => setActiveTab(val as PurchaseTab)}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label={t('trading_purchases_docs_register', 'Registre des Achats')}
-            options={[
-              { value: 'all', label: t('trading_purchases_tab_all', 'Toutes'), count: tabCounts.all },
-              { value: 'po', label: t('trading_purchases_tab_po', 'Commandes'), count: tabCounts.po },
-              { value: 'br', label: t('trading_purchases_tab_br', 'Réceptions'), count: tabCounts.br },
-              {
-                value: 'facture_fournisseur',
-                label: t('trading_purchases_tab_bills', 'Factures'),
-                count: tabCounts.facture_fournisseur,
-              },
-            ]}
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+      >
+      <div className="space-y-6">
+        {tabTransition.settledTab !== 'facture_fournisseur' && (
+          <ScreenKpiBanner
+            heading={isAr ? 'مؤشرات التموين والمشتريات' : isEn ? 'Procurement Metrics' : 'Indicateurs Approvisionnement'}
+            language={language}
+            primaryCard={{
+              label: isAr ? 'طلبيات الشراء قيد التنفيذ' : "Commandes d'Achat (PO) Ouvertes",
+              count: metrics.pendingPoTtc,
+              formatValue: (v) => formatMoney(v),
+              badgeText: `(${metrics.pendingPoCount} ${isAr ? 'جارية' : 'en cours'})`,
+              tone: 'terracotta',
+              title: isAr ? 'في انتظار الاستلام بالمستودع' : 'En attente de livraison quai fournisseur',
+              isActive: statusFilter === 'Ordered',
+              onToggle: () => setStatusFilter((prev) => (prev === 'Ordered' ? 'all' : 'Ordered')),
+            }}
+            secondaryCard={{
+              label: isAr ? 'الاستلامات الفعلية بالمستودع' : 'Bons de Réception à Quai (BR)',
+              count: metrics.receivedBrTtc,
+              formatValue: (v) => formatMoney(v),
+              badgeText: `${metrics.receivedBrCount} ${isAr ? 'استلامات' : 'réceptions'}`,
+              tone: 'emerald',
+              title: isAr ? 'تمت إضافة المخزون' : 'Stock incrémenté dans les dépôts désignés',
+              isActive: statusFilter === 'Received',
+              onToggle: () => setStatusFilter((prev) => (prev === 'Received' ? 'all' : 'Received')),
+            }}
+            darkCard={{
+              label: isAr ? 'إجمالي تعهدات الشراء TTC' : 'Total Engagements Achats',
+              valueCount: metrics.totalPurchasesTtc,
+              valuePrefix: '',
+              formatValue: (v) => formatMoney(v),
+              badgeCount: Math.round(metrics.receivedRatio),
+              badgePrefix: '',
+              badgeSuffix: isAr ? '% مستلم' : '% Livré',
+              caption: isAr ? 'تدفقات التموين متعدد المستودعات (TTC)' : 'Flux réapprovisionnement multi-dépôts (TTC)',
+            }}
           />
-        </div>
+        )}
 
-        <ScreenCollectionToolbar
-          title={t('trading_purchases_docs_register', 'Registre des Achats')}
-          liveRegionText={`${sortedDocs.length} ${isAr ? 'مستند' : 'pièces'}`}
-          language={language}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={isAr ? 'بحث برقم المستند، المورد...' : 'Rechercher document, fournisseur...'}
-          hasActiveAdvancedFilters={activeFiltersCount > 0}
-          activeFiltersCount={activeFiltersCount}
-          isFilterModalOpen={isFilterModalOpen}
-          filterButtonRef={filterButtonRef}
-          onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
-          viewMode={viewMode}
-          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-          onViewTransitionSettle={viewTransition.notifySettled}
-          onExport={handleExportCsv}
-          activeChips={activeChips}
-          onResetAllFilters={() => {
-            setBranchFilter('All');
-            setStatusFilter('all');
-            setActiveTab('all');
-            setSearchQuery('');
-          }}
-        />
+        <ScreenPod>
+          <ScreenCollectionToolbar
+            title={t('trading_purchases_docs_register', 'Registre des Achats')}
+            liveRegionText={`${sortedDocs.length} ${isAr ? 'مستند' : 'pièces'}`}
+            language={language}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder={isAr ? 'بحث برقم المستند، المورد...' : 'Rechercher document, fournisseur...'}
+            hasActiveAdvancedFilters={activeFiltersCount > 0}
+            activeFiltersCount={activeFiltersCount}
+            isFilterModalOpen={isFilterModalOpen}
+            filterButtonRef={filterButtonRef}
+            onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
+            viewMode={viewMode}
+            onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+            onViewTransitionSettle={viewTransition.notifySettled}
+            onExport={handleExportCsv}
+            activeChips={activeChips}
+            onResetAllFilters={() => {
+              setBranchFilter('All');
+              setStatusFilter('all');
+              setActiveTab('all');
+              setSearchQuery('');
+            }}
+          />
 
-        <TabTransitionPanel
-          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
-          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
-          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
-        >
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+          >
         <UniversalDataCollection<PurchaseDocument>
           hideToolbar
           items={sortedDocs}
@@ -752,6 +758,8 @@ export const TradingPurchasesView: React.FC = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

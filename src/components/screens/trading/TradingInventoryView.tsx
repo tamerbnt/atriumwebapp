@@ -669,191 +669,203 @@ export const TradingInventoryView: React.FC = () => {
         }
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات المخزون والمستودعات' : isEn ? 'Inventory Metrics' : 'Indicateurs Stocks & Dépôts'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'المقالات والوحدات المخزنة' : 'Références & Volume Réel',
-          count: metrics.totalUnits,
-          formatValue: (v) => `${v}${isAr ? ' وحدة' : ' u'}`,
-          badgeText: `${products.length} SKUs · ${metrics.lowStockCount} alerte`,
-          tone: metrics.lowStockCount > 0 ? 'terracotta' : 'emerald',
-          title:
-            metrics.lowStockCount > 0
-              ? `${metrics.lowStockCount} en rupture imminente`
-              : 'Niveaux de stocks nominaux',
-          isActive: stockAlertOnly,
-          onToggle: () => {
-            setSubTab('stock_state');
-            setStockAlertOnly((v) => !v);
-          },
-        }}
-        secondaryCard={{
-          label: isAr ? 'المستودعات وسندات النقل' : 'Maillage & Mouvements',
-          count: metrics.vouchersCount,
-          badgeText: `${metrics.depotsCount} sites`,
-          tone: 'emerald',
-          title: "Bons d'entrée, sortie et transferts",
-          isActive: subTab === 'vouchers',
-          onToggle: () => setSubTab((prev) => (prev === 'vouchers' ? 'stock_state' : 'vouchers')),
-        }}
-        darkCard={{
-          label: isAr ? 'إجمالي قيمة المخزون الحالية' : 'Valorisation Totale du Stock',
-          valueCount: metrics.totalValuation,
-          valuePrefix: '',
-          formatValue: (v) => formatMoney(v),
-          badgeCount: metrics.depotsCount,
-          badgePrefix: '',
-          badgeSuffix: 'Dépôts',
-          caption: 'Coût PMP (HT) — Actif circulant multi-dépôts',
-        }}
+      <BeadTabs
+        value={subTab}
+        onValueChange={(val) => setSubTab(val as InventoryViewTab)}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label={t('trading_inventory_sections', isAr ? 'أقسام المخزون' : isEn ? 'Inventory Sections' : 'Sections de stock')}
+        options={[
+          { value: 'stock_state', label: isAr ? 'المخزون' : isEn ? 'Stock' : 'Stocks', count: products.length },
+          { value: 'vouchers', label: isAr ? 'السندات' : isEn ? 'Vouchers' : 'Bons', count: stockVouchers.length },
+          ...(isPhase2_5Enabled() ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
+        ]}
       />
 
-      <ScreenPod>
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-          <div className="flex items-center gap-2">
-            <div
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="w-8 h-8 bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)]"
-            >
-              <Warehouse size={16} />
-            </div>
-            <div>
-              <span className="t-small font-semibold text-[var(--ink)]">
-                {t('trading_inventory_depots_hub', 'Réseau des Dépôts & Hubs Logistiques')}
-              </span>
-              <span className="t-cap text-[var(--muted)] block">
-                Filtrage actif du stock par entrepôt physique ou valorisation consolidée
-              </span>
-            </div>
-          </div>
-          <span className="t-small tabular-nums font-semibold text-[var(--muted)]">
-            {warehouses.length} {t('trading_depots_active', 'dépôts configurés')}
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3">
-          <div className="sq-elev-card">
-          <button
-            type="button"
-            onClick={() => setSelectedDepotId('all')}
-            data-sq="card"
-            data-sq-border={selectedDepotId === 'all' ? 'solid' : 'solid'}
-            data-sq-stroke-w={selectedDepotId === 'all' ? '2' : '1'}
-            className={`w-full h-full p-4 text-left rtl:text-right transition-all cursor-pointer ${
-              selectedDepotId === 'all'
-                ? '[--sq-stroke:var(--pri)] bg-[var(--card)]'
-                : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-semibold t-small text-[var(--ink)]">
-                {t('trading_inventory_all_depots', 'Tous')}
-              </span>
-              <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--atr-ink-2)] font-semibold">
-                GLOBAL
-              </span>
-            </div>
-            <div className="t-small font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(metrics.globalValuation)}</div>
-          </button>
-          </div>
-          {warehouses.map((w) => (
-            <div key={w.id} className="sq-elev-card sq-elev-card-hover">
-            <button
-              type="button"
-              onClick={() => setSelectedDepotId(w.id)}
-              data-sq="card"
-              data-sq-border="solid"
-              data-sq-stroke-w={selectedDepotId === w.id ? '2' : '1'}
-              className={`w-full h-full p-4 text-left rtl:text-right transition-colors cursor-pointer ${
-                selectedDepotId === w.id
-                  ? '[--sq-stroke:var(--pri)] bg-[var(--card)]'
-                  : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold t-small text-[var(--ink)] truncate">{w.name}</span>
-                <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--atr-ink-2)] font-semibold">
-                  {w.code}
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              subTab === 'wms'
+                ? 'split_workspace'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      <div className="space-y-6">
+        {(displayTab === 'stock_state' || displayTab === 'vouchers') && (
+          <>
+            <ScreenKpiBanner
+              heading={isAr ? 'مؤشرات المخزون والمستودعات' : isEn ? 'Inventory Metrics' : 'Indicateurs Stocks & Dépôts'}
+              language={language}
+              primaryCard={{
+                label: isAr ? 'المقالات والوحدات المخزنة' : 'Références & Volume Réel',
+                count: metrics.totalUnits,
+                formatValue: (v) => `${v}${isAr ? ' وحدة' : ' u'}`,
+                badgeText: `${products.length} SKUs · ${metrics.lowStockCount} alerte`,
+                tone: metrics.lowStockCount > 0 ? 'terracotta' : 'emerald',
+                title:
+                  metrics.lowStockCount > 0
+                    ? `${metrics.lowStockCount} en rupture imminente`
+                    : 'Niveaux de stocks nominaux',
+                isActive: stockAlertOnly,
+                onToggle: () => {
+                  setSubTab('stock_state');
+                  setStockAlertOnly((v) => !v);
+                },
+              }}
+              secondaryCard={{
+                label: isAr ? 'المستودعات وسندات النقل' : 'Maillage & Mouvements',
+                count: metrics.vouchersCount,
+                badgeText: `${metrics.depotsCount} sites`,
+                tone: 'emerald',
+                title: "Bons d'entrée, sortie et transferts",
+                isActive: subTab === 'vouchers',
+                onToggle: () => setSubTab((prev) => (prev === 'vouchers' ? 'stock_state' : 'vouchers')),
+              }}
+              darkCard={{
+                label: isAr ? 'إجمالي قيمة المخزون الحالية' : 'Valorisation Totale du Stock',
+                valueCount: metrics.totalValuation,
+                valuePrefix: '',
+                formatValue: (v) => formatMoney(v),
+                badgeCount: metrics.depotsCount,
+                badgePrefix: '',
+                badgeSuffix: 'Dépôts',
+                caption: 'Coût PMP (HT) — Actif circulant multi-dépôts',
+              }}
+            />
+
+            <ScreenPod>
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+                <div className="flex items-center gap-2">
+                  <div
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="w-8 h-8 bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)]"
+                  >
+                    <Warehouse size={16} />
+                  </div>
+                  <div>
+                    <span className="t-small font-semibold text-[var(--ink)]">
+                      {t('trading_inventory_depots_hub', 'Réseau des Dépôts & Hubs Logistiques')}
+                    </span>
+                    <span className="t-cap text-[var(--muted)] block">
+                      Filtrage actif du stock par entrepôt physique ou valorisation consolidée
+                    </span>
+                  </div>
+                </div>
+                <span className="t-small tabular-nums font-semibold text-[var(--muted)]">
+                  {warehouses.length} {t('trading_depots_active', 'dépôts configurés')}
                 </span>
               </div>
-              <div className="t-cap text-[var(--muted)] mb-0.5">{w.city}</div>
-              <div className="t-small tabular-nums font-semibold text-[var(--ink)]">
-                {formatMoney(metrics.depotValuations.get(w.id) ?? w.totalValuationDzd ?? 0)}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3">
+                <div className="sq-elev-card">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDepotId('all')}
+                  data-sq="card"
+                  data-sq-border={selectedDepotId === 'all' ? 'solid' : 'solid'}
+                  data-sq-stroke-w={selectedDepotId === 'all' ? '2' : '1'}
+                  className={`w-full h-full p-4 text-left rtl:text-right transition-all cursor-pointer ${
+                    selectedDepotId === 'all'
+                      ? '[--sq-stroke:var(--pri)] bg-[var(--card)]'
+                      : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-semibold t-small text-[var(--ink)]">
+                      {t('trading_inventory_all_depots', 'Tous')}
+                    </span>
+                    <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--atr-ink-2)] font-semibold">
+                      GLOBAL
+                    </span>
+                  </div>
+                  <div className="t-small font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(metrics.globalValuation)}</div>
+                </button>
+                </div>
+                {warehouses.map((w) => (
+                  <div key={w.id} className="sq-elev-card sq-elev-card-hover">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDepotId(w.id)}
+                    data-sq="card"
+                    data-sq-border="solid"
+                    data-sq-stroke-w={selectedDepotId === w.id ? '2' : '1'}
+                    className={`w-full h-full p-4 text-left rtl:text-right transition-colors cursor-pointer ${
+                      selectedDepotId === w.id
+                        ? '[--sq-stroke:var(--pri)] bg-[var(--card)]'
+                        : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-semibold t-small text-[var(--ink)] truncate">{w.name}</span>
+                      <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--atr-ink-2)] font-semibold">
+                        {w.code}
+                      </span>
+                    </div>
+                    <div className="t-cap text-[var(--muted)] mb-0.5">{w.city}</div>
+                    <div className="t-small tabular-nums font-semibold text-[var(--ink)]">
+                      {formatMoney(metrics.depotValuations.get(w.id) ?? w.totalValuationDzd ?? 0)}
+                    </div>
+                  </button>
+                  </div>
+                ))}
               </div>
-            </button>
-            </div>
-          ))}
-        </div>
-      </ScreenPod>
+            </ScreenPod>
+          </>
+        )}
 
-      <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={subTab}
-            onValueChange={(val) => setSubTab(val as InventoryViewTab)}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label={t('trading_inventory_sections', isAr ? 'أقسام المخزون' : isEn ? 'Inventory Sections' : 'Sections de stock')}
-            options={[
-              { value: 'stock_state', label: isAr ? 'المخزون' : isEn ? 'Stock' : 'Stocks', count: products.length },
-              { value: 'vouchers', label: isAr ? 'السندات' : isEn ? 'Vouchers' : 'Bons', count: stockVouchers.length },
-              ...(isPhase2_5Enabled() ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
-            ]}
+        <ScreenPod>
+          <ScreenCollectionToolbar
+            title={
+              displayTab === 'stock_state'
+                ? t('trading_inventory_tab_state', 'État des Stocks')
+                : displayTab === 'vouchers'
+                ? t('trading_inventory_tab_vouchers', 'Bons de Mouvements')
+                : t('phase2_wms_tab_title', isAr ? 'المستودع والدفعات WMS' : isEn ? 'WMS & FEFO Lots' : 'Entrepôt WMS & Lots FEFO')
+            }
+            liveRegionText={
+              displayTab === 'stock_state'
+                ? `${sortedProducts.length} SKUs`
+                : displayTab === 'vouchers'
+                ? `${filteredVouchers.length} bons`
+                : 'WMS'
+            }
+            language={language}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder={isAr ? 'بحث برمز المادة، التسمية، السند...' : 'Filtrer article, bon, SKU...'}
+            hasActiveAdvancedFilters={activeFiltersCount > 0}
+            activeFiltersCount={activeFiltersCount}
+            isFilterModalOpen={isFilterModalOpen}
+            filterButtonRef={filterButtonRef}
+            onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
+            viewMode={viewMode}
+            onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+            onViewTransitionSettle={viewTransition.notifySettled}
+            onExport={handleExportCsv}
+            activeChips={activeChips}
+            onResetAllFilters={() => {
+              setBranchFilter('All');
+              setSelectedDepotId('all');
+              setStockAlertOnly(false);
+              setSearchQuery('');
+            }}
           />
-        </div>
 
-        <ScreenCollectionToolbar
-          title={
-            displayTab === 'stock_state'
-              ? t('trading_inventory_tab_state', 'État des Stocks')
-              : displayTab === 'vouchers'
-              ? t('trading_inventory_tab_vouchers', 'Bons de Mouvements')
-              : t('phase2_wms_tab_title', isAr ? 'المستودع والدفعات WMS' : isEn ? 'WMS & FEFO Lots' : 'Entrepôt WMS & Lots FEFO')
-          }
-          liveRegionText={
-            displayTab === 'stock_state'
-              ? `${sortedProducts.length} SKUs`
-              : displayTab === 'vouchers'
-              ? `${filteredVouchers.length} bons`
-              : 'WMS'
-          }
-          language={language}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={isAr ? 'بحث برمز المادة، التسمية، السند...' : 'Filtrer article, bon, SKU...'}
-          hasActiveAdvancedFilters={activeFiltersCount > 0}
-          activeFiltersCount={activeFiltersCount}
-          isFilterModalOpen={isFilterModalOpen}
-          filterButtonRef={filterButtonRef}
-          onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
-          viewMode={viewMode}
-          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-          onViewTransitionSettle={viewTransition.notifySettled}
-          onExport={handleExportCsv}
-          activeChips={activeChips}
-          onResetAllFilters={() => {
-            setBranchFilter('All');
-            setSelectedDepotId('all');
-            setStockAlertOnly(false);
-            setSearchQuery('');
-          }}
-        />
-
-        <TabTransitionPanel
-          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
-          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
-          skeleton={
-            <VerticalTabSkeleton
-              preset={
-                subTab === 'wms'
-                  ? 'split_workspace'
-                  : viewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-              }
-            />
-          }
-        >
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
         {isPhase2_5Enabled() && displayTab === 'wms' ? (
           <div className="pt-4">
             <WmsWorkspace />
@@ -1110,6 +1122,8 @@ export const TradingInventoryView: React.FC = () => {
         )}
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

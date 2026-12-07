@@ -1405,130 +1405,148 @@ export const AgricultureLivestockView: React.FC = () => {
         }}
       />
 
-      {treatmentCount > 0 && (
-        <div
-          data-sq="card"
-          data-sq-border="solid"
-          style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties}
-          className="flex items-center gap-3 px-4 py-3 bg-amber-500/10 text-amber-800 dark:text-amber-300 t-cap"
-        >
-          <AlertTriangle size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
-          <div className="flex-1">
-            <span className="font-semibold">
-              {isAr
-                ? 'تنبيه فترة السحب الدوائي (Délai d’attente antibiotique) :'
-                : "Alerte Retrait Antibiotique (Délai d'Attente) :"}
-            </span>{' '}
-            {isAr
-              ? `يوجد ${treatmentCount} أبقار خاضعة للعلاج البيطري. حليبها مستبعد تلقائياً من خزان التبريد لضمان مطابقة الدعم.`
-              : `${treatmentCount} vache(s) sous antibiothérapie. Lait consigné comme non-conforme et exclu du volume subventionné ONIL.`}
-          </div>
-        </div>
-      )}
-
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'إنتاج الحليب والرقابة الصحية للقطيع'
-            : isEn
-            ? 'Dairy Yield & ONIL Subsidy Compliance'
-            : 'Production Laitière & Conformité Prime ONIL'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr
-            ? 'القطيع السليم المطابق'
-            : isEn
-            ? 'Healthy Conforming Herd'
-            : 'Cheptel Sain & Conforme',
-          badgeText: isAr ? 'رأس' : 'Têtes',
-          count: Math.max(0, livestock.length - treatmentCount),
-          tone: 'emerald',
-          isActive: healthFilter === 'Healthy',
-          onToggle: () => {
-            setActiveTabMode('cheptel');
-            setHealthFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy'));
+      <BeadTabs
+        value={activeTabMode}
+        onValueChange={(val) => {
+          setSelectedIds(new Set<string>());
+          setActiveTabMode(
+            val as 'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
+          );
+        }}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label={isAr ? 'أقسام الثروة الحيوانية' : 'Sections Élevage'}
+        options={[
+          {
+            id: 'cheptel',
+            value: 'cheptel',
+            label: isAr ? 'القطيع' : 'Cheptel',
+            count: livestock.length,
           },
-        }}
-        secondaryCard={{
-          label: isAr
-            ? 'أبقار قيد السحب الدوائي'
-            : isEn
-            ? 'Antibiotic Withholding'
-            : 'En Retrait Antibiotique',
-          badgeText: isAr ? 'مستبعد' : 'Exclus ONIL',
-          count: treatmentCount,
-          tone: 'terracotta',
-          isActive: healthFilter === 'Withholding',
-          onToggle: () => {
-            setActiveTabMode('cheptel');
-            setHealthFilter((prev) => (prev === 'Withholding' ? 'All' : 'Withholding'));
+          {
+            id: 'milking',
+            value: 'milking',
+            label: isAr ? 'الحلب' : 'Traite',
+            count: milkingRecords.length,
           },
-        }}
-        darkCard={{
-          label: isAr
-            ? 'إجمالي مستحقات دعم ONIL'
-            : isEn
-            ? 'ONIL State Subsidy (12 DA/L)'
-            : 'Total Prime État ONIL (12 DA/L)',
-          badgeCount: totalMonthlyDeliveredLiters,
-          badgePrefix: '',
-          badgeSuffix: 'L',
-          valueCount: Math.round(totalMonthlyOnilSubsidyDzd),
-          valuePrefix: '',
-          formatValue: (v) => formatMoney(v, language),
-          caption: `${milkingRecords.length} ${
-            isAr ? 'وصولات تسليم مسجلة' : 'bons de livraison enregistrés'
-          }`,
-        }}
+          {
+            id: 'health',
+            value: 'health',
+            label: t('agri_depth_tab_herd_health', language),
+            count: herdHealthEvents.length,
+          },
+          {
+            id: 'cold_storage',
+            value: 'cold_storage',
+            label: t('agri_depth_tab_cold_storage', language),
+            count: coldStorageChambers.length,
+          },
+          {
+            id: 'multi_trade',
+            value: 'multi_trade',
+            label: t('agri_depth_tab_multi_trade', language),
+            count: tradeBatches.length,
+          },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={activeTabMode}
-            onValueChange={(val) => {
-              setSelectedIds(new Set<string>());
-              setActiveTabMode(
-                val as 'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
-              );
-            }}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label={isAr ? 'أقسام الثروة الحيوانية' : 'Sections Élevage'}
-            options={[
-              {
-                id: 'cheptel',
-                value: 'cheptel',
-                label: isAr ? 'القطيع' : 'Cheptel',
-                count: livestock.length,
-              },
-              {
-                id: 'milking',
-                value: 'milking',
-                label: isAr ? 'الحلب' : 'Traite',
-                count: milkingRecords.length,
-              },
-              {
-                id: 'health',
-                value: 'health',
-                label: t('agri_depth_tab_herd_health', language),
-                count: herdHealthEvents.length,
-              },
-              {
-                id: 'cold_storage',
-                value: 'cold_storage',
-                label: t('agri_depth_tab_cold_storage', language),
-                count: coldStorageChambers.length,
-              },
-              {
-                id: 'multi_trade',
-                value: 'multi_trade',
-                label: t('agri_depth_tab_multi_trade', language),
-                count: tradeBatches.length,
-              },
-            ]}
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTabMode === 'health' ||
+              activeTabMode === 'cold_storage' ||
+              activeTabMode === 'multi_trade' ||
+              viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
           />
-        </div>
+        }
+      >
+        <div className="space-y-6">
+          {treatmentCount > 0 && (displayTabMode === 'cheptel' || displayTabMode === 'milking' || displayTabMode === 'health') && (
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties}
+              className="flex items-center gap-3 px-4 py-3 bg-amber-500/10 text-amber-800 dark:text-amber-300 t-cap"
+            >
+              <AlertTriangle size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="flex-1">
+                <span className="font-semibold">
+                  {isAr
+                    ? 'تنبيه فترة السحب الدوائي (Délai d’attente antibiotique) :'
+                    : "Alerte Retrait Antibiotique (Délai d'Attente) :"}
+                </span>{' '}
+                {isAr
+                  ? `يوجد ${treatmentCount} أبقار خاضعة للعلاج البيطري. حليبها مستبعد تلقائياً من خزان التبريد لضمان مطابقة الدعم.`
+                  : `${treatmentCount} vache(s) sous antibiothérapie. Lait consigné comme non-conforme et exclu du volume subventionné ONIL.`}
+              </div>
+            </div>
+          )}
+
+          {(displayTabMode === 'cheptel' || displayTabMode === 'milking') && (
+            <ScreenKpiBanner
+              heading={
+                isAr
+                  ? 'إنتاج الحليب والرقابة الصحية للقطيع'
+                  : isEn
+                  ? 'Dairy Yield & ONIL Subsidy Compliance'
+                  : 'Production Laitière & Conformité Prime ONIL'
+              }
+              language={language}
+              primaryCard={{
+                label: isAr
+                  ? 'القطيع السليم المطابق'
+                  : isEn
+                  ? 'Healthy Conforming Herd'
+                  : 'Cheptel Sain & Conforme',
+                badgeText: isAr ? 'رأس' : 'Têtes',
+                count: Math.max(0, livestock.length - treatmentCount),
+                tone: 'emerald',
+                isActive: healthFilter === 'Healthy',
+                onToggle: () => {
+                  setActiveTabMode('cheptel');
+                  setHealthFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy'));
+                },
+              }}
+              secondaryCard={{
+                label: isAr
+                  ? 'أبقار قيد السحب الدوائي'
+                  : isEn
+                  ? 'Antibiotic Withholding'
+                  : 'En Retrait Antibiotique',
+                badgeText: isAr ? 'مستبعد' : 'Exclus ONIL',
+                count: treatmentCount,
+                tone: 'terracotta',
+                isActive: healthFilter === 'Withholding',
+                onToggle: () => {
+                  setActiveTabMode('cheptel');
+                  setHealthFilter((prev) => (prev === 'Withholding' ? 'All' : 'Withholding'));
+                },
+              }}
+              darkCard={{
+                label: isAr
+                  ? 'إجمالي مستحقات دعم ONIL'
+                  : isEn
+                  ? 'ONIL State Subsidy (12 DA/L)'
+                  : 'Total Prime État ONIL (12 DA/L)',
+                badgeCount: totalMonthlyDeliveredLiters,
+                badgePrefix: '',
+                badgeSuffix: 'L',
+                valueCount: Math.round(totalMonthlyOnilSubsidyDzd),
+                valuePrefix: '',
+                formatValue: (v) => formatMoney(v, language),
+                caption: `${milkingRecords.length} ${
+                  isAr ? 'وصولات تسليم مسجلة' : 'bons de livraison enregistrés'
+                }`,
+              }}
+            />
+          )}
+
+          <ScreenPod>
         <ScreenCollectionToolbar
           title={
             activeTabMode === 'cheptel'
@@ -1601,18 +1619,11 @@ export const AgricultureLivestockView: React.FC = () => {
         />
 
         <TabTransitionPanel
-          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
-          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
+          isSwitching={(displayTabMode === 'cheptel' || displayTabMode === 'milking') && viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
           skeleton={
             <VerticalTabSkeleton
-              preset={
-                activeTabMode === 'health' ||
-                activeTabMode === 'cold_storage' ||
-                activeTabMode === 'multi_trade' ||
-                viewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-              }
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
             />
           }
         >
@@ -2294,7 +2305,9 @@ export const AgricultureLivestockView: React.FC = () => {
           </div>
         )}
         </TabTransitionPanel>
-      </ScreenPod>
+          </ScreenPod>
+        </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

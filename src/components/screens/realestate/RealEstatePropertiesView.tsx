@@ -674,47 +674,6 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         }}
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'مؤشرات المحفظة العقارية ونسبة الإشغال'
-            : isEn
-            ? 'Portfolio Indicators & Occupancy Rate'
-            : "Indicateurs de Portefeuille & Taux d'Occupation"
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'شاغرة متاحة' : isEn ? 'Available Lots' : 'Biens Disponibles',
-          badgeText: isAr ? 'جاهز للتأجير/البيع' : isEn ? 'Available' : 'Disponibles',
-          count: availableCount,
-          tone: 'emerald',
-          isActive: statusFilter === 'Available',
-          onToggle: () => setStatusFilter((prev) => (prev === 'Available' ? 'All' : 'Available')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'وحدات مؤجرة' : isEn ? 'Rented Units' : 'Biens Loués',
-          badgeText: isAr ? 'عقد سارٍ' : isEn ? 'Active lease' : 'Sous bail actif',
-          count: rentedCount,
-          tone: 'terracotta',
-          isActive: statusFilter === 'Rented',
-          onToggle: () => setStatusFilter((prev) => (prev === 'Rented' ? 'All' : 'Rented')),
-        }}
-        darkCard={{
-          label: isAr ? 'نسبة الإشغال والتوثيق' : isEn ? 'Occupancy & Escrow Security' : 'Taux Occupation & Sécurité',
-          badgeCount: properties.length,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'عقار' : isEn ? 'units' : 'lots',
-          valueCount: occupancyRate,
-          valuePrefix: '',
-          valueSuffix: '%',
-          caption: isAr
-            ? 'عقود موثقة وضمانات محفوظة'
-            : isEn
-            ? 'Notarized leases & escrowed deposits'
-            : 'Baux notariés & cautions séquestrées',
-        }}
-      />
-
       <BeadTabs
         value={workspaceMode}
         onValueChange={(v) => setWorkspaceMode(v as 'portfolio' | 'matching' | 'pipeline' | 'maintenance' | 'trades')}
@@ -801,7 +760,48 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
       )}
 
       {displayMode === 'portfolio' && (
-      <ScreenPod>
+      <div className="space-y-6">
+        <ScreenKpiBanner
+          heading={
+            isAr
+              ? 'مؤشرات المحفظة العقارية ونسبة الإشغال'
+              : isEn
+              ? 'Portfolio Indicators & Occupancy Rate'
+              : "Indicateurs de Portefeuille & Taux d'Occupation"
+          }
+          language={language}
+          primaryCard={{
+            label: isAr ? 'شاغرة متاحة' : isEn ? 'Available Lots' : 'Biens Disponibles',
+            badgeText: isAr ? 'جاهز للتأجير/البيع' : isEn ? 'Available' : 'Disponibles',
+            count: availableCount,
+            tone: 'emerald',
+            isActive: statusFilter === 'Available',
+            onToggle: () => setStatusFilter((prev) => (prev === 'Available' ? 'All' : 'Available')),
+          }}
+          secondaryCard={{
+            label: isAr ? 'وحدات مؤجرة' : isEn ? 'Rented Units' : 'Biens Loués',
+            badgeText: isAr ? 'عقد سارٍ' : isEn ? 'Active lease' : 'Sous bail actif',
+            count: rentedCount,
+            tone: 'terracotta',
+            isActive: statusFilter === 'Rented',
+            onToggle: () => setStatusFilter((prev) => (prev === 'Rented' ? 'All' : 'Rented')),
+          }}
+          darkCard={{
+            label: isAr ? 'نسبة الإشغال والتوثيق' : isEn ? 'Occupancy & Escrow Security' : 'Taux Occupation & Sécurité',
+            badgeCount: properties.length,
+            badgePrefix: '',
+            badgeSuffix: isAr ? 'عقار' : isEn ? 'units' : 'lots',
+            valueCount: occupancyRate,
+            valuePrefix: '',
+            valueSuffix: '%',
+            caption: isAr
+              ? 'عقود موثقة وضمانات محفوظة'
+              : isEn
+              ? 'Notarized leases & escrowed deposits'
+              : 'Baux notariés & cautions séquestrées',
+          }}
+        />
+        <ScreenPod>
         <ScreenCollectionToolbar
           title={isAr ? 'دليل العقارات' : isEn ? 'Property Portfolio' : 'Inventaire Immobilier'}
           liveRegionText={`${sortedProperties.length} ${isAr ? 'عقار' : 'biens'}`}
@@ -934,6 +934,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+      </div>
       )}
       </TabTransitionPanel>
 

@@ -775,140 +775,173 @@ export const EducationAttendanceView: React.FC = () => {
         }
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات الحضور والانضباط الأكاديمي' : isEn ? 'Attendance Overview' : 'Assiduité & Santé Pédagogique'}
-        language={language}
-        primaryCard={{
-          label: t('edu_kpi_cohort_att_rate'),
-          count: cohortAttRate,
-          formatValue: (v) => `${v}%`,
-          badgeText: t('edu_verified_rate'),
-          tone: 'emerald',
-          isActive: activeTab === 'attendance',
-          onToggle: () => setActiveTab('attendance'),
-        }}
-        secondaryCard={{
-          label: t('edu_kpi_active_roster'),
-          count: cohortStudents.length,
-          badgeText: activeCohort?.scheduleSummary || 'Regular session',
-          tone: 'terracotta',
-        }}
-        darkCard={{
-          label: t('edu_kpi_academic_perf'),
-          valueCount: avgGrade,
-          valueSuffix: `/${activeScale}`,
-          badgeCount: cohortGrades.length,
-          badgeSuffix: isAr ? ' تقييم' : ' notes',
-          caption: isAr ? `المعدل العام (سلم /${activeScale})` : `Moyenne pondérée (/${activeScale})`,
-        }}
+      <BeadTabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as ModeKey)}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label="Attendance or Gradebook Mode"
+        options={[
+          { value: 'attendance', label: t('edu_tab_rollcall') },
+          { value: 'gradebook', label: t('edu_tab_gradebook'), count: cohortGrades.length },
+        ]}
       />
 
-      {selectedStudentIds.size > 0 && activeTab === 'attendance' && (
-        <div
-          data-sq="card"
-          data-sq-border="solid"
-          className="p-3 px-4 bg-[var(--atr-hl)] [--sq-stroke:var(--pri)] flex items-center justify-between gap-3 flex-wrap animate-in slide-in-from-top-2 duration-150"
-        >
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center justify-center">
-              {selectedStudentIds.size}
-            </span>
-            <span className="t-small font-semibold text-[var(--ink)]">
-              {selectedStudentIds.size} {selectedStudentIds.size === 1 ? 'student' : 'students'} selected
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              onClick={() => handleBatchMarkStatus('Present')}
-              className="px-3 py-2 bg-emerald-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-emerald-700 transition-colors cursor-pointer"
-            >
-              <CheckCircle2 size={13} />
-              <span>Mark Present</span>
-            </button>
-            <button
-              type="button"
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              onClick={() => handleBatchMarkStatus('Late')}
-              className="px-3 py-2 bg-amber-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-amber-700 transition-colors cursor-pointer"
-            >
-              <Clock size={13} />
-              <span>Mark Late</span>
-            </button>
-            <button
-              type="button"
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              onClick={() => handleBatchMarkStatus('Absent')}
-              className="px-3 py-2 bg-rose-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-rose-700 transition-colors cursor-pointer"
-            >
-              <XCircle size={13} />
-              <span>Mark Absent</span>
-            </button>
-            <button
-              type="button"
-              data-sq="ctl-sm"
-              data-sq-border="solid"
-              onClick={() => setSelectedStudentIds(new Set<string>())}
-              className="px-3 py-2 bg-[var(--chip)] text-[var(--ink)] t-small font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer"
-            >
-              Deselect All
-            </button>
-          </div>
-        </div>
-      )}
-
-      <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={activeTab}
-            onValueChange={(val) => setActiveTab(val as ModeKey)}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label="Attendance or Gradebook Mode"
-            options={[
-              { value: 'attendance', label: t('edu_tab_rollcall') },
-              { value: 'gradebook', label: t('edu_tab_gradebook'), count: cohortGrades.length },
-            ]}
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
           />
-        </div>
-        <ScreenCollectionToolbar
-          title={activeTab === 'attendance' ? t('edu_tab_rollcall') : t('edu_tab_gradebook')}
-          liveRegionText={`${sortedStudents.length} ${isAr ? 'طالب' : 'apprenants'}`}
-          language={language}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={t('edu_search_in_cohort')}
-          hasActiveAdvancedFilters={activeFiltersCount > 0}
-          activeFiltersCount={activeFiltersCount}
-          isFilterModalOpen={isFilterModalOpen}
-          filterButtonRef={filterButtonRef}
-          onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
-          viewMode={viewMode}
-          showViewToggle
-          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-          onViewTransitionSettle={viewTransition.notifySettled}
-          onExport={handleExportCSV}
-          activeChips={activeChips}
-          onResetAllFilters={() => {
-            setBranchFilter('All');
-            setSelectedCohortId('all');
-            setSearchQuery('');
-          }}
-        />
-
-        <TabTransitionPanel
-          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
-          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
-          skeleton={
-            <VerticalTabSkeleton
-              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+        }
+      >
+        <div className="space-y-6">
+          {displayTab === 'attendance' ? (
+            <ScreenKpiBanner
+              heading={isAr ? 'مؤشرات الحضور والانضباط الأكاديمي' : isEn ? 'Attendance Overview' : 'Assiduité & Santé Pédagogique'}
+              language={language}
+              primaryCard={{
+                label: t('edu_kpi_cohort_att_rate'),
+                count: cohortAttRate,
+                formatValue: (v) => `${v}%`,
+                badgeText: t('edu_verified_rate'),
+                tone: 'emerald',
+              }}
+              secondaryCard={{
+                label: t('edu_kpi_active_roster'),
+                count: cohortStudents.length,
+                badgeText: activeCohort?.scheduleSummary || 'Regular session',
+                tone: 'terracotta',
+              }}
+              darkCard={{
+                label: t('edu_kpi_sessions_logged', isAr ? 'سجلات الحضور' : isEn ? 'Attendance Records' : 'Relevés de Présence'),
+                valueCount: cohortAttendance.length,
+                badgeCount: cohortSessions.length,
+                badgeSuffix: isAr ? ' حصص' : isEn ? ' sessions' : ' séances',
+                caption: activeCohort?.scheduleSummary || (isAr ? 'متابعة الانضباط اليومي' : isEn ? 'Daily attendance tracking' : 'Suivi assiduité'),
+              }}
             />
-          }
-        >
+          ) : (
+            <ScreenKpiBanner
+              heading={isAr ? 'مؤشرات التقييم والنتائج' : isEn ? 'Gradebook & Academic Results' : 'Évaluations & Résultats Académiques'}
+              language={language}
+              primaryCard={{
+                label: t('edu_kpi_academic_perf'),
+                count: avgGrade,
+                formatValue: (v) => `${v}/${activeScale}`,
+                badgeText: `/${activeScale}`,
+                tone: 'emerald',
+              }}
+              secondaryCard={{
+                label: isAr ? 'التقييمات المسجلة' : isEn ? 'Recorded Assessments' : 'Notes Saisies',
+                count: cohortGrades.length,
+                badgeText: `${assessmentTitles.length} ${isAr ? 'اختبارات' : isEn ? 'exams' : 'épreuves'}`,
+                tone: 'terracotta',
+              }}
+              darkCard={{
+                label: t('edu_kpi_active_roster'),
+                valueCount: cohortStudents.length,
+                badgeCount: cohortGrades.length,
+                badgeSuffix: isAr ? ' تقييم' : ' notes',
+                caption: isAr ? `المعدل العام (سلم /${activeScale})` : `Moyenne pondérée (/${activeScale})`,
+              }}
+            />
+          )}
+
+          {selectedStudentIds.size > 0 && displayTab === 'attendance' && (
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              className="p-3 px-4 bg-[var(--atr-hl)] [--sq-stroke:var(--pri)] flex items-center justify-between gap-3 flex-wrap animate-in slide-in-from-top-2 duration-150"
+            >
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center justify-center">
+                  {selectedStudentIds.size}
+                </span>
+                <span className="t-small font-semibold text-[var(--ink)]">
+                  {selectedStudentIds.size} {selectedStudentIds.size === 1 ? 'student' : 'students'} selected
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  data-sq="ctl-sm"
+                  data-sq-border="none"
+                  onClick={() => handleBatchMarkStatus('Present')}
+                  className="px-3 py-2 bg-emerald-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-emerald-700 transition-colors cursor-pointer"
+                >
+                  <CheckCircle2 size={13} />
+                  <span>Mark Present</span>
+                </button>
+                <button
+                  type="button"
+                  data-sq="ctl-sm"
+                  data-sq-border="none"
+                  onClick={() => handleBatchMarkStatus('Late')}
+                  className="px-3 py-2 bg-amber-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-amber-700 transition-colors cursor-pointer"
+                >
+                  <Clock size={13} />
+                  <span>Mark Late</span>
+                </button>
+                <button
+                  type="button"
+                  data-sq="ctl-sm"
+                  data-sq-border="none"
+                  onClick={() => handleBatchMarkStatus('Absent')}
+                  className="px-3 py-2 bg-rose-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-rose-700 transition-colors cursor-pointer"
+                >
+                  <XCircle size={13} />
+                  <span>Mark Absent</span>
+                </button>
+                <button
+                  type="button"
+                  data-sq="ctl-sm"
+                  data-sq-border="solid"
+                  onClick={() => setSelectedStudentIds(new Set<string>())}
+                  className="px-3 py-2 bg-[var(--chip)] text-[var(--ink)] t-small font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                >
+                  Deselect All
+                </button>
+              </div>
+            </div>
+          )}
+
+          <ScreenPod>
+            <ScreenCollectionToolbar
+              title={displayTab === 'attendance' ? t('edu_tab_rollcall') : t('edu_tab_gradebook')}
+              liveRegionText={`${sortedStudents.length} ${isAr ? 'طالب' : 'apprenants'}`}
+              language={language}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder={t('edu_search_in_cohort')}
+              hasActiveAdvancedFilters={activeFiltersCount > 0}
+              activeFiltersCount={activeFiltersCount}
+              isFilterModalOpen={isFilterModalOpen}
+              filterButtonRef={filterButtonRef}
+              onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
+              viewMode={viewMode}
+              showViewToggle
+              onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+              onViewTransitionSettle={viewTransition.notifySettled}
+              onExport={handleExportCSV}
+              activeChips={activeChips}
+              onResetAllFilters={() => {
+                setBranchFilter('All');
+                setSelectedCohortId('all');
+                setSearchQuery('');
+              }}
+            />
+
+            <TabTransitionPanel
+              isSwitching={viewTransition.isSwitching}
+              revealKey={viewTransition.revealKey}
+              skeleton={
+                <VerticalTabSkeleton
+                  preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+                />
+              }
+            >
         {displayTab === 'attendance' ? (
           <UniversalDataCollection<EduStudent>
             hideToolbar
@@ -1139,7 +1172,9 @@ export const EducationAttendanceView: React.FC = () => {
           />
         )}
         </TabTransitionPanel>
-      </ScreenPod>
+          </ScreenPod>
+        </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

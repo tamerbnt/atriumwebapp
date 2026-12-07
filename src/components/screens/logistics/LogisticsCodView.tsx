@@ -734,49 +734,6 @@ export const LogisticsCodView: React.FC<any> = () => {
         }
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'مؤشرات صندوق التحصيل وأموال التجار'
-            : isEn
-            ? 'COD Treasury & Merchant Payouts'
-            : 'Trésorerie des Encaissements & Reversements'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'قيد التحويل للتجار' : isEn ? 'Pending Payouts' : 'À Régler aux Marchands',
-          badgeText: isAr ? 'قيد التسوية' : 'À Régler',
-          count: pendingCount,
-          tone: 'terracotta',
-          isActive: settlementFilter === 'Pending',
-          onToggle: () => {
-            setActiveTab('shipments');
-            setSettlementFilter((prev) => (prev === 'Pending' ? 'All' : 'Pending'));
-          },
-        }}
-        secondaryCard={{
-          label: isAr ? 'مستحقات محوّلة' : isEn ? 'Settled Parcels' : 'Colis Virés',
-          badgeText: isAr ? 'محوّل' : 'Virés',
-          count: settledCount,
-          tone: 'emerald',
-          isActive: settlementFilter === 'Settled',
-          onToggle: () => {
-            setActiveTab('shipments');
-            setSettlementFilter((prev) => (prev === 'Settled' ? 'All' : 'Settled'));
-          },
-        }}
-        darkCard={{
-          label: isAr ? 'صافي مستحقات المتاجر للتحويل' : isEn ? 'Net Merchant Payout' : 'Solde Net à Reverser',
-          badgeCount: totalShippingFees,
-          badgePrefix: 'Comm. ',
-          badgeSuffix: ' DZD',
-          formatBadgeValue: (v) => Math.round(v).toLocaleString(),
-          valueCount: totalNetToMerchants,
-          formatValue: (v) => formatMoney(Math.round(v), language),
-          caption: isAr ? 'جاهز للتحويل البريدي CCP / BaridiMob' : 'Prêt pour virement CCP / BaridiMob',
-        }}
-      />
-
       <BeadTabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val)}
@@ -837,7 +794,49 @@ export const LogisticsCodView: React.FC<any> = () => {
         }
       >
       {displayTab === 'shipments' && (
-        <ScreenPod>
+        <div className="space-y-6">
+          <ScreenKpiBanner
+            heading={
+              isAr
+                ? 'مؤشرات صندوق التحصيل وأموال التجار'
+                : isEn
+                ? 'COD Treasury & Merchant Payouts'
+                : 'Trésorerie des Encaissements & Reversements'
+            }
+            language={language}
+            primaryCard={{
+              label: isAr ? 'قيد التحويل للتجار' : isEn ? 'Pending Payouts' : 'À Régler aux Marchands',
+              badgeText: isAr ? 'قيد التسوية' : 'À Régler',
+              count: pendingCount,
+              tone: 'terracotta',
+              isActive: settlementFilter === 'Pending',
+              onToggle: () => {
+                setSettlementFilter((prev) => (prev === 'Pending' ? 'All' : 'Pending'));
+              },
+            }}
+            secondaryCard={{
+              label: isAr ? 'مستحقات محوّلة' : isEn ? 'Settled Parcels' : 'Colis Virés',
+              badgeText: isAr ? 'محوّل' : 'Virés',
+              count: settledCount,
+              tone: 'emerald',
+              isActive: settlementFilter === 'Settled',
+              onToggle: () => {
+                setSettlementFilter((prev) => (prev === 'Settled' ? 'All' : 'Settled'));
+              },
+            }}
+            darkCard={{
+              label: isAr ? 'صافي مستحقات المتاجر للتحويل' : isEn ? 'Net Merchant Payout' : 'Solde Net à Reverser',
+              badgeCount: totalShippingFees,
+              badgePrefix: 'Comm. ',
+              badgeSuffix: ' DZD',
+              formatBadgeValue: (v) => Math.round(v).toLocaleString(),
+              valueCount: totalNetToMerchants,
+              formatValue: (v) => formatMoney(Math.round(v), language),
+              caption: isAr ? 'جاهز للتحويل البريدي CCP / BaridiMob' : 'Prêt pour virement CCP / BaridiMob',
+            }}
+          />
+
+          <ScreenPod>
           <ScreenCollectionToolbar
             title={isAr ? 'طرود جاهزة لتسوية المستحقات' : 'Colis Livrés & Encaissements'}
             liveRegionText={`${sortedShipments.length} ${isAr ? 'طرد' : 'colis'}`}
@@ -958,6 +957,7 @@ export const LogisticsCodView: React.FC<any> = () => {
           />
           </TabTransitionPanel>
         </ScreenPod>
+        </div>
       )}
 
       {displayTab === 'discharges' && (

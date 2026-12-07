@@ -1478,170 +1478,173 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         }
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'مؤشرات التنسيق الميداني والإنتاج الطباعي'
-            : isEn
-            ? 'Coordination & Print Production Metrics'
-            : 'Indicateurs de Coordination & Production Print'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr
-            ? 'المشاريع الخاضعة للمتابعة'
-            : isEn
-            ? 'Supervised Projects'
-            : 'Campagnes Supervisées',
-          count: pmProjects.length,
-          badgeText: `${pmProjects.length} ${isAr ? 'نشطة' : isEn ? 'active' : 'actives'}`,
-          tone: 'emerald',
-          isActive: activeTab === 'portfolio',
-          onToggle: () => setActiveTab('portfolio'),
-        }}
-        secondaryCard={{
-          label: isAr
-            ? 'أوامر الطباعة ومراجعة BAT'
-            : isEn
-            ? 'Pending BAT & Print Orders'
-            : 'BAT en Attente & Commandes',
-          count: pendingBatCount,
-          badgeText: `${pmPrintOrders.length} ${isAr ? 'أمر' : isEn ? 'orders' : 'ordres'}`,
-          tone: 'terracotta',
-          isActive: activeTab === 'bat',
-          onToggle: () => setActiveTab('bat'),
-        }}
-        darkCard={{
-          label: isAr
-            ? 'المشتريات الميدانية المستهلكة'
-            : isEn
-            ? 'Field Expenses Consumed'
-            : 'Dépenses Terrain Consommées',
-          valueCount: totalExpensesSpent,
-          formatValue: (v) => formatMoney(Math.round(v), 'DZD'),
-          badgeCount: burnRatePercent,
-          badgePrefix: '',
-          badgeSuffix: `% ${isAr ? 'مستهلك' : isEn ? 'used' : 'consommé'}`,
-          caption: isAr
-            ? `سقف المشروع: ${formatMoney(fieldExpensesLimit, 'DZD')}`
-            : isEn
-            ? `Project Cap: ${formatMoney(fieldExpensesLimit, 'DZD')}`
-            : `Plafond : ${formatMoney(fieldExpensesLimit, 'DZD')}`,
-        }}
+      <BeadTabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val)}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label="Project Chef de Projet Sections"
+        options={[
+          {
+            value: 'portfolio',
+            label: isAr ? 'المشاريع' : isEn ? 'Projects' : 'Pilotage',
+            tooltip: isAr ? 'متابعة المشاريع والتنفيذ' : isEn ? 'Portfolio oversight' : 'Pilotage du portefeuille',
+            count: pmProjects.length,
+          },
+          {
+            value: 'gantt',
+            label: t('pm_depth_tab_gantt'),
+            tooltip: t('pm_depth_gantt_title'),
+            count: pmMilestones.length,
+          },
+          {
+            value: 'billing',
+            label: t('pm_depth_tab_billing_short'),
+            tooltip: t('pm_depth_tab_billing_portal'),
+            count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
+          },
+          {
+            value: 'timesheets',
+            label: t('pm_depth_tab_timesheets_short'),
+            tooltip: t('pm_depth_tab_timesheets'),
+            count: pmTimesheets.length,
+          },
+          ...(!isNonPrintMode
+            ? [
+                {
+                  value: 'catalog',
+                  label: isAr ? 'الكتالوج' : isEn ? 'Catalog' : 'Catalogue',
+                  tooltip: isAr ? 'كتالوج POSM والدعائم' : isEn ? 'POSM & print catalog' : 'Catalogue POSM & PLV',
+                  count: pmCollateralCatalog.length,
+                },
+                {
+                  value: 'orders',
+                  label: isAr ? 'الطباعة' : isEn ? 'Orders' : 'Commandes',
+                  tooltip: isAr ? 'طلبات الطباعة' : isEn ? 'Print orders' : 'Commandes Print',
+                  count: pmPrintOrders.length,
+                },
+              ]
+            : []),
+          {
+            value: 'bat',
+            label: isNonPrintMode
+              ? t('pm_depth_nav_deliverables')
+              : isAr
+              ? 'الاعتماد'
+              : isEn
+              ? 'Proofs'
+              : 'BAT',
+            tooltip: isAr ? 'مراجعة المخرجات' : isEn ? 'Deliverables review' : 'Revue Livrables',
+            count: pmBatDeliverables.length,
+          },
+          {
+            value: 'expenses',
+            label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Dépenses',
+            tooltip: isAr ? 'مصاريف المشروع' : isEn ? 'Project expenses' : 'Dépenses terrain',
+            count: pmExpenses.length,
+          },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="t-label font-semibold text-[var(--ink)]">
-              {isAr
-                ? 'سير العمليات ومخطط الإنتاج والتنفيذ'
-                : isEn
-                ? 'Deployment Matrix & Operational Pipeline'
-                : 'Matrice de Déploiement & Pipeline Opérationnel'}
-            </h2>
-            {activeTab === 'portfolio' && (
-              <ListAdvancedMenuButton language={language} />
-            )}
-          </div>
-          <BeadTabs
-            value={activeTab}
-            onValueChange={(val) => setActiveTab(val)}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label="Project Chef de Projet Sections"
-            options={[
-              {
-                value: 'portfolio',
-                label: isAr ? 'المشاريع' : isEn ? 'Projects' : 'Pilotage',
-                tooltip: isAr ? 'متابعة المشاريع والتنفيذ' : isEn ? 'Portfolio oversight' : 'Pilotage du portefeuille',
-                count: pmProjects.length,
-              },
-              {
-                value: 'gantt',
-                label: t('pm_depth_tab_gantt'),
-                tooltip: t('pm_depth_gantt_title'),
-                count: pmMilestones.length,
-              },
-              {
-                value: 'billing',
-                label: t('pm_depth_tab_billing_short'),
-                tooltip: t('pm_depth_tab_billing_portal'),
-                count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
-              },
-              {
-                value: 'timesheets',
-                label: t('pm_depth_tab_timesheets_short'),
-                tooltip: t('pm_depth_tab_timesheets'),
-                count: pmTimesheets.length,
-              },
-              ...(!isNonPrintMode
-                ? [
-                    {
-                      value: 'catalog',
-                      label: isAr ? 'الكتالوج' : isEn ? 'Catalog' : 'Catalogue',
-                      tooltip: isAr ? 'كتالوج POSM والدعائم' : isEn ? 'POSM & print catalog' : 'Catalogue POSM & PLV',
-                      count: pmCollateralCatalog.length,
-                    },
-                    {
-                      value: 'orders',
-                      label: isAr ? 'الطباعة' : isEn ? 'Orders' : 'Commandes',
-                      tooltip: isAr ? 'طلبات الطباعة' : isEn ? 'Print orders' : 'Commandes Print',
-                      count: pmPrintOrders.length,
-                    },
-                  ]
-                : []),
-              {
-                value: 'bat',
-                label: isNonPrintMode
-                  ? t('pm_depth_nav_deliverables')
-                  : isAr
-                  ? 'الاعتماد'
-                  : isEn
-                  ? 'Proofs'
-                  : 'BAT',
-                tooltip: isAr ? 'مراجعة المخرجات' : isEn ? 'Deliverables review' : 'Revue Livrables',
-                count: pmBatDeliverables.length,
-              },
-              {
-                value: 'expenses',
-                label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Dépenses',
-                tooltip: isAr ? 'مصاريف المشروع' : isEn ? 'Project expenses' : 'Dépenses terrain',
-                count: pmExpenses.length,
-              },
-            ]}
-          />
-
-          <TabTransitionPanel
-            isSwitching={tabTransition.isSwitching}
-            revealKey={tabTransition.revealKey}
-            skeleton={
-              <VerticalTabSkeleton
-                preset={
-                  activeTab === 'gantt'
-                    ? 'timeline'
-                    : activeTab === 'billing'
-                    ? 'finance_ledger'
-                    : activeTab === 'timesheets'
-                    ? 'collection_table'
-                    : activeTab === 'portfolio'
-                    ? 'collection_grid'
-                    : activeTab === 'catalog'
-                    ? catalogViewMode === 'grid'
-                      ? 'collection_grid'
-                      : 'collection_table'
-                    : activeTab === 'orders'
-                    ? ordersViewMode === 'grid'
-                      ? 'collection_grid'
-                      : 'collection_table'
-                    : activeTab === 'bat'
-                    ? batViewMode === 'grid'
-                      ? 'collection_grid'
-                      : 'collection_table'
-                    : 'split_workspace'
-                }
-              />
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTab === 'gantt'
+                ? 'timeline'
+                : activeTab === 'billing'
+                ? 'finance_ledger'
+                : activeTab === 'timesheets'
+                ? 'collection_table'
+                : activeTab === 'portfolio'
+                ? 'collection_grid'
+                : activeTab === 'catalog'
+                ? catalogViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : activeTab === 'orders'
+                ? ordersViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : activeTab === 'bat'
+                ? batViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : 'split_workspace'
             }
-          >
+          />
+        }
+      >
+      <div className="space-y-6">
+        {(displayTab === 'portfolio' || displayTab === 'bat') && (
+          <ScreenKpiBanner
+            heading={
+              isAr
+                ? 'مؤشرات التنسيق الميداني والإنتاج الطباعي'
+                : isEn
+                ? 'Coordination & Print Production Metrics'
+                : 'Indicateurs de Coordination & Production Print'
+            }
+            language={language}
+            primaryCard={{
+              label: isAr
+                ? 'المشاريع الخاضعة للمتابعة'
+                : isEn
+                ? 'Supervised Projects'
+                : 'Campagnes Supervisées',
+              count: pmProjects.length,
+              badgeText: `${pmProjects.length} ${isAr ? 'نشطة' : isEn ? 'active' : 'actives'}`,
+              tone: 'emerald',
+              isActive: activeTab === 'portfolio',
+              onToggle: () => setActiveTab('portfolio'),
+            }}
+            secondaryCard={{
+              label: isAr
+                ? 'أوامر الطباعة ومراجعة BAT'
+                : isEn
+                ? 'Pending BAT & Print Orders'
+                : 'BAT en Attente & Commandes',
+              count: pendingBatCount,
+              badgeText: `${pmPrintOrders.length} ${isAr ? 'أمر' : isEn ? 'orders' : 'ordres'}`,
+              tone: 'terracotta',
+              isActive: activeTab === 'bat',
+              onToggle: () => setActiveTab('bat'),
+            }}
+            darkCard={{
+              label: isAr
+                ? 'المشتريات الميدانية المستهلكة'
+                : isEn
+                ? 'Field Expenses Consumed'
+                : 'Dépenses Terrain Consommées',
+              valueCount: totalExpensesSpent,
+              formatValue: (v) => formatMoney(Math.round(v), 'DZD'),
+              badgeCount: burnRatePercent,
+              badgePrefix: '',
+              badgeSuffix: `% ${isAr ? 'مستهلك' : isEn ? 'used' : 'consommé'}`,
+              caption: isAr
+                ? `سقف المشروع: ${formatMoney(fieldExpensesLimit, 'DZD')}`
+                : isEn
+                ? `Project Cap: ${formatMoney(fieldExpensesLimit, 'DZD')}`
+                : `Plafond : ${formatMoney(fieldExpensesLimit, 'DZD')}`,
+            }}
+          />
+        )}
+
+        <ScreenPod>
+          <div className="space-y-4">
+            {displayTab === 'portfolio' && (
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="t-label font-semibold text-[var(--ink)]">
+                  {isAr
+                    ? 'سير العمليات ومخطط الإنتاج والتنفيذ'
+                    : isEn
+                    ? 'Deployment Matrix & Operational Pipeline'
+                    : 'Matrice de Déploiement & Pipeline Opérationnel'}
+                </h2>
+                <ListAdvancedMenuButton language={language} />
+              </div>
+            )}
           {displayTab === 'gantt' && (
             <ProjectGanttPanel
               projects={pmProjects}
@@ -2594,9 +2597,10 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               </div>
             </div>
           )}
-          </TabTransitionPanel>
-        </div>
-      </ScreenPod>
+          </div>
+        </ScreenPod>
+      </div>
+      </TabTransitionPanel>
 
       {/* Filter Modals */}
       <KineticFilterModal

@@ -25,7 +25,10 @@ import type {
 } from '../../../types/index';
 import { formatMoney } from '../../../utils/rules';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { B2bEntityModal } from '../../screens/trading/B2bEntityModal';
 import { LabelInput } from '../../ui/LabelInput';
@@ -94,6 +97,8 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
     useDashboardShellState();
 
   const [subMode, setSubMode] = useState<'orders' | 'suppliers'>('orders');
+  const subModeTransition = useTabTransition(subMode, { kind: 'bead' });
+  const displaySubMode = subModeTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
 
@@ -346,6 +351,36 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
+      <BeadTabs
+        value={subMode}
+        onValueChange={(v) => setSubMode(v as 'orders' | 'suppliers')}
+        onTransitionSettle={subModeTransition.notifySettled}
+        aria-label={strings.tabSuppliers}
+        options={[
+          {
+            value: 'orders',
+            icon: <FileText size={15} />,
+            label: strings.poTabTitle,
+            count: purchaseDocs.length,
+          },
+          {
+            value: 'suppliers',
+            icon: <Building2 size={15} />,
+            label: strings.suppliersTabTitle,
+            count: b2bSuppliers.length,
+          },
+        ]}
+      />
+
+      <TabTransitionPanel
+        isSwitching={subModeTransition.isSwitching}
+        revealKey={subModeTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+          />
+        }
+      >
       <ScreenKpiBanner
         heading={strings.tabSuppliers}
         language={language}
@@ -410,56 +445,36 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
       )}
 
       <ScreenPod>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <LiveSegmentedControl
-            size="md"
-            value={subMode}
-            onChange={(v) => setSubMode(v as 'orders' | 'suppliers')}
-            options={[
-              {
-                value: 'orders',
-                label: strings.poTabTitle,
-                icon: <FileText size={15} />,
-              },
-              {
-                value: 'suppliers',
-                label: strings.suppliersTabTitle,
-                icon: <Building2 size={15} />,
-              },
-            ]}
-          />
-
-          {canManageSuppliers && (
-            <div className="flex items-center gap-2">
-              <AtriumButton
-                variant="secondary"
-                size="sm"
-                icon={<Plus size={14} />}
-                onClick={() => {
-                  setEditingSupplier(null);
-                  setIsSupplierModalOpen(true);
-                }}
-              >
-                {strings.newSupplier}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                size="sm"
-                icon={<Plus size={14} />}
-                onClick={() => {
-                  setPoSupplierId(b2bSuppliers[0]?.id || '');
-                  setPoProductId(lowStockProducts[0]?.id || products[0]?.id || '');
-                  setIsNewPoOpen(true);
-                }}
-              >
-                {strings.newPurchaseOrder}
-              </AtriumButton>
-            </div>
-          )}
-        </div>
+        {canManageSuppliers && (
+          <div className="flex flex-wrap items-center justify-end gap-2 mb-3">
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              icon={<Plus size={14} />}
+              onClick={() => {
+                setEditingSupplier(null);
+                setIsSupplierModalOpen(true);
+              }}
+            >
+              {strings.newSupplier}
+            </AtriumButton>
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<Plus size={14} />}
+              onClick={() => {
+                setPoSupplierId(b2bSuppliers[0]?.id || '');
+                setPoProductId(lowStockProducts[0]?.id || products[0]?.id || '');
+                setIsNewPoOpen(true);
+              }}
+            >
+              {strings.newPurchaseOrder}
+            </AtriumButton>
+          </div>
+        )}
 
         <ScreenCollectionToolbar
-          title={subMode === 'orders' ? strings.poTabTitle : strings.suppliersTabTitle}
+          title={displaySubMode === 'orders' ? strings.poTabTitle : strings.suppliersTabTitle}
           language={language}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -468,7 +483,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
         />
 
-        {subMode === 'orders' ? (
+        {displaySubMode === 'orders' ? (
           <UniversalDataCollection<PurchaseDocument>
             items={filteredDocs}
             columns={poColumns}
@@ -558,6 +573,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
           />
         )}
       </ScreenPod>
+      </TabTransitionPanel>
 
       <KineticSlideOverInspector<PurchaseDocument>
         isOpen={Boolean(inspectingPo)}

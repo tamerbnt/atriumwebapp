@@ -198,41 +198,60 @@ export function VerticalHistoryScaffold<T>({
     <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar icon={icon} title={title} primaryAction={primaryAction} />
 
-      <ScreenKpiBanner
-        heading={kpiHeading}
-        language={language}
-        primaryCard={primaryCard}
-        secondaryCard={secondaryCard}
-        darkCard={darkCard}
+      <BeadTabs
+        value={activeHistoryTab}
+        onValueChange={(val) => {
+          const next = val as 'history' | 'annulations';
+          setSectionTab(next);
+          if (next === 'history' && statusValue === 'annulations') {
+            onStatusChange(String(statusOptions[0]?.value ?? 'all'));
+          }
+        }}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label={title}
+        options={[
+          {
+            value: 'history',
+            label: isAr ? 'سجل العمليات' : isEn ? 'Records' : 'Registre',
+            count: totalItemCount ?? items.length,
+          },
+          {
+            value: 'annulations',
+            label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations',
+            count: moduleUndoAvailableCount,
+          },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={activeHistoryTab}
-            onValueChange={(val) => {
-              const next = val as 'history' | 'annulations';
-              setSectionTab(next);
-              if (next === 'history' && statusValue === 'annulations') {
-                onStatusChange(String(statusOptions[0]?.value ?? 'all'));
-              }
-            }}
-            onTransitionSettle={tabTransition.notifySettled}
-            aria-label={title}
-            options={[
-              {
-                value: 'history',
-                label: isAr ? 'سجل العمليات' : isEn ? 'Records' : 'Registre',
-                count: totalItemCount ?? items.length,
-              },
-              {
-                value: 'annulations',
-                label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations',
-                count: moduleUndoAvailableCount,
-              },
-            ]}
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              tabTransition.activeTab === 'annulations'
+                ? 'collection_table'
+                : viewTransition.activeTab === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+            rowCount={6}
+            cardCount={6}
           />
-        </div>
+        }
+      >
+        <div className="space-y-6">
+          {displayHistoryTab !== 'annulations' && (
+            <ScreenKpiBanner
+              heading={kpiHeading}
+              language={language}
+              primaryCard={primaryCard}
+              secondaryCard={secondaryCard}
+              darkCard={darkCard}
+            />
+          )}
+
+          <ScreenPod>
 
         <ScreenCollectionToolbar
           title={podTitle}
@@ -270,20 +289,11 @@ export function VerticalHistoryScaffold<T>({
         />
 
         <TabTransitionPanel
-          isSwitching={
-            tabTransition.isSwitching ||
-            (displayHistoryTab === 'history' && viewTransition.isSwitching)
-          }
-          revealKey={`${tabTransition.revealKey}|${viewTransition.revealKey}`}
+          isSwitching={displayHistoryTab === 'history' && viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
           skeleton={
             <VerticalTabSkeleton
-              preset={
-                tabTransition.activeTab === 'annulations'
-                  ? 'collection_table'
-                  : viewTransition.activeTab === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-              }
+              preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
               rowCount={6}
               cardCount={6}
             />
@@ -342,7 +352,9 @@ export function VerticalHistoryScaffold<T>({
           />
         )}
         </TabTransitionPanel>
-      </ScreenPod>
+          </ScreenPod>
+        </div>
+      </TabTransitionPanel>
 
       {filterSections.length > 0 && (
         <KineticFilterModal
