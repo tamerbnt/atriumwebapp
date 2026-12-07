@@ -3129,7 +3129,7 @@ export const useGarageData = () => {
       const idx = prev.findIndex((t) => t.id === scoped.id);
       return idx >= 0 ? prev.map((t) => (t.id === scoped.id ? scoped : t)) : [scoped, ...prev];
     });
-    trackGarageWrite('garage_tire_storage', scoped.id, scoped.vehiclePlate || scoped.id, () =>
+    trackGarageWrite('garage_tire_storage', scoped.id, scoped.plateNumber || scoped.storageTag || scoped.id, () =>
       garageService.upsertTireStorage(scoped, garageCtx),
       { emitPillToast: true }
     );

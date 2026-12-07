@@ -672,6 +672,10 @@ export const syncCoordinator = {
     return cursors[`${branchId}:${category}`] || null;
   },
 
+  getLastSyncedAt(branchId: string, category: BusinessCategory | string): string | null {
+    return this.getDeltaCursor(branchId, category);
+  },
+
   markSynced(branchId: string, category: BusinessCategory | string, isoTimestamp?: string): void {
     const cursors = readCursors();
     cursors[`${branchId}:${category}`] = isoTimestamp || new Date().toISOString();

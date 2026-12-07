@@ -3795,6 +3795,7 @@ export function selectHomeSetupProgressFromState(
   overrides?: Partial<SetupEvaluationContext>
 ): HomeSetupProgress {
   const biz = selectCurrentBusinessFromState(state);
+  const branchId = state.currentBranchId || '';
   const config = selectCurrentBusinessConfigFromState(state);
   const staff = selectCurrentStaffFromState(state);
   const plans = selectCurrentPlansFromState(state);

@@ -1280,7 +1280,7 @@ export const useLegalData = () => {
       }),
       undo: () => {
         setHearings((prev) => prev.filter((h) => h.id !== snap.id));
-        trackLegalWrite('legal_hearings', snap.id, snap.matterTitle || snap.matterNumber || snap.courtName, () =>
+        trackLegalWrite('legal_hearings', snap.id, snap.matterTitle || snap.matterNumber || snap.courtName || snap.id, () =>
           legalService.deleteHearing(snap.id, currentStaffId),
           { emitPillToast: true }
         );
@@ -1288,7 +1288,7 @@ export const useLegalData = () => {
       redo: () => {
         const re = cloneSnapshot(snap);
         setHearings((prev) => (prev.some((h) => h.id === re.id) ? prev : [re, ...prev]));
-        trackLegalWrite('legal_hearings', re.id, re.matterTitle || re.matterNumber || re.courtName, () =>
+        trackLegalWrite('legal_hearings', re.id, re.matterTitle || re.matterNumber || re.courtName || re.id, () =>
           syncCoordinator
             .restoreRow('legal_hearings', re.id, currentStaffId)
             .then(() => legalService.upsertHearing(re)),
@@ -1296,7 +1296,7 @@ export const useLegalData = () => {
         );
       },
     });
-    trackLegalWrite('legal_hearings', scoped.id, hearingLabel, () =>
+    trackLegalWrite('legal_hearings', scoped.id, hearingLabel || scoped.id, () =>
       legalService.upsertHearing(scoped),
       { opId, undoEntryId: undoEntry?.id }
     );
@@ -1309,7 +1309,7 @@ export const useLegalData = () => {
     const nextSnap = cloneSnapshot(scoped);
     setHearings((prev) => prev.map((h) => (h.id === scoped.id ? scoped : h)));
 
-    const hearingLabel = nextSnap.matterTitle || nextSnap.matterNumber || nextSnap.courtName;
+    const hearingLabel = nextSnap.matterTitle || nextSnap.matterNumber || nextSnap.courtName || nextSnap.id;
     const opId = generateIdempotencyKey('legal');
     let undoEntryId: string | undefined;
     if (prevSnap) {
@@ -1329,7 +1329,7 @@ export const useLegalData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setHearings((prev) => prev.map((h) => (h.id === prevCopy.id ? prevCopy : h)));
-          trackLegalWrite('legal_hearings', prevCopy.id, prevCopy.matterTitle || prevCopy.matterNumber || prevCopy.courtName, () =>
+          trackLegalWrite('legal_hearings', prevCopy.id, prevCopy.matterTitle || prevCopy.matterNumber || prevCopy.courtName || prevCopy.id, () =>
             legalService.upsertHearing(withBranch(prevCopy)),
             { emitPillToast: true }
           );
@@ -1337,7 +1337,7 @@ export const useLegalData = () => {
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setHearings((prev) => prev.map((h) => (h.id === nextCopy.id ? nextCopy : h)));
-          trackLegalWrite('legal_hearings', nextCopy.id, nextCopy.matterTitle || nextCopy.matterNumber || nextCopy.courtName, () =>
+          trackLegalWrite('legal_hearings', nextCopy.id, nextCopy.matterTitle || nextCopy.matterNumber || nextCopy.courtName || nextCopy.id, () =>
             legalService.upsertHearing(nextCopy),
             { emitPillToast: true }
           );
@@ -1356,7 +1356,7 @@ export const useLegalData = () => {
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.hearings[idx]) : null;
     setHearings((prev) => prev.filter((h) => h.id !== id));
 
-    const existingLabel = existing ? existing.matterTitle || existing.matterNumber || existing.courtName : id;
+    const existingLabel = (existing ? existing.matterTitle || existing.matterNumber || existing.courtName : id) || id;
     const opId = generateIdempotencyKey('legal');
     let undoEntryId: string | undefined;
     if (existing) {
@@ -2130,7 +2130,7 @@ export const useLegalData = () => {
   const addBailiffAct = (act: LegalBailiffAct) => {
     const scoped = withBranch(act);
     setBailiffActs((prev) => [scoped, ...prev]);
-    trackLegalWrite('legal_bailiff_acts', scoped.id, scoped.actNumber || scoped.title || scoped.id, () =>
+    trackLegalWrite('legal_bailiff_acts', scoped.id, scoped.actNumber || scoped.recipientName || scoped.id, () =>
       legalService.upsertBailiffAct(scoped),
       { emitPillToast: true }
     );
@@ -2139,7 +2139,7 @@ export const useLegalData = () => {
   const updateBailiffAct = (act: LegalBailiffAct) => {
     const scoped = withBranch(act);
     setBailiffActs((prev) => prev.map((a) => (a.id === scoped.id ? scoped : a)));
-    trackLegalWrite('legal_bailiff_acts', scoped.id, scoped.actNumber || scoped.title || scoped.id, () =>
+    trackLegalWrite('legal_bailiff_acts', scoped.id, scoped.actNumber || scoped.recipientName || scoped.id, () =>
       legalService.upsertBailiffAct(scoped),
       { emitPillToast: true }
     );

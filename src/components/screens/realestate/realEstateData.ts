@@ -1590,7 +1590,7 @@ export const useRealEstateData = () => {
       }),
       undo: () => {
         setLeases((prev) => prev.filter((l) => l.id !== snap.id));
-        trackRealEstateWrite('re_leases', snap.id, snap.leaseNumber, () =>
+        trackRealEstateWrite('re_leases', snap.id, snap.leaseNumber || snap.id, () =>
           realEstateService.deleteLease(snap.id, currentStaffId),
           { emitPillToast: true }
         );
@@ -1598,7 +1598,7 @@ export const useRealEstateData = () => {
       redo: () => {
         const re = cloneSnapshot(snap);
         setLeases((prev) => (prev.some((l) => l.id === re.id) ? prev : [re, ...prev]));
-        trackRealEstateWrite('re_leases', re.id, re.leaseNumber, () =>
+        trackRealEstateWrite('re_leases', re.id, re.leaseNumber || re.id, () =>
           syncCoordinator
             .restoreRow('re_leases', re.id, currentStaffId)
             .then(() => realEstateService.upsertLease(re)),
@@ -1606,7 +1606,7 @@ export const useRealEstateData = () => {
         );
       },
     });
-    trackRealEstateWrite('re_leases', scoped.id, scoped.leaseNumber, () =>
+    trackRealEstateWrite('re_leases', scoped.id, scoped.leaseNumber || scoped.id, () =>
       realEstateService.upsertLease(scoped),
       { opId, undoEntryId: undoEntry?.id }
     );
@@ -1638,7 +1638,7 @@ export const useRealEstateData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setLeases((prev) => prev.map((l) => (l.id === prevCopy.id ? prevCopy : l)));
-          trackRealEstateWrite('re_leases', prevCopy.id, prevCopy.leaseNumber, () =>
+          trackRealEstateWrite('re_leases', prevCopy.id, prevCopy.leaseNumber || prevCopy.id, () =>
             realEstateService.upsertLease(withBranch(prevCopy)),
             { emitPillToast: true }
           );
@@ -1646,7 +1646,7 @@ export const useRealEstateData = () => {
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setLeases((prev) => prev.map((l) => (l.id === nextCopy.id ? nextCopy : l)));
-          trackRealEstateWrite('re_leases', nextCopy.id, nextCopy.leaseNumber, () =>
+          trackRealEstateWrite('re_leases', nextCopy.id, nextCopy.leaseNumber || nextCopy.id, () =>
             realEstateService.upsertLease(nextCopy),
             { emitPillToast: true }
           );
@@ -1654,7 +1654,7 @@ export const useRealEstateData = () => {
       });
       undoEntryId = undoEntry?.id;
     }
-    trackRealEstateWrite('re_leases', scoped.id, scoped.leaseNumber, () =>
+    trackRealEstateWrite('re_leases', scoped.id, scoped.leaseNumber || scoped.id, () =>
       realEstateService.upsertLease(scoped),
       prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
     );
@@ -1683,7 +1683,7 @@ export const useRealEstateData = () => {
         }),
         undo: () => {
           restoreAt(setLeases, existing, idx);
-          trackRealEstateWrite('re_leases', existing.id, existing.leaseNumber, () =>
+          trackRealEstateWrite('re_leases', existing.id, existing.leaseNumber || existing.id, () =>
             syncCoordinator
               .restoreRow('re_leases', existing.id, currentStaffId)
               .then(() => realEstateService.upsertLease(withBranch(cloneSnapshot(existing)))),
@@ -1692,7 +1692,7 @@ export const useRealEstateData = () => {
         },
         redo: () => {
           setLeases((prev) => prev.filter((l) => l.id !== existing.id));
-          trackRealEstateWrite('re_leases', existing.id, existing.leaseNumber, () =>
+          trackRealEstateWrite('re_leases', existing.id, existing.leaseNumber || existing.id, () =>
             realEstateService.deleteLease(existing.id, currentStaffId),
             { emitPillToast: true }
           );
@@ -1946,7 +1946,7 @@ export const useRealEstateData = () => {
     if (!res.ok || !res.updatedLease) return res;
     const scoped = withBranch(res.updatedLease);
     updateLease(scoped);
-    trackRealEstateWrite('re_leases', scoped.id, scoped.leaseNumber, () =>
+    trackRealEstateWrite('re_leases', scoped.id, scoped.leaseNumber || scoped.id, () =>
       realEstateService.applyLeaseIndexationRpc({
         leaseId: scoped.id,
         ratePercent,
@@ -2141,7 +2141,7 @@ export const useRealEstateData = () => {
   const addSyndicBuilding = (b: SyndicBuilding) => {
     const scoped = withBranch(b);
     setSyndicBuildings((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
-    trackRealEstateWrite('re_syndic_buildings', scoped.id, scoped.residenceName || scoped.id, () =>
+    trackRealEstateWrite('re_syndic_buildings', scoped.id, scoped.name || scoped.buildingCode || scoped.id, () =>
       realEstateService.upsertSyndicBuilding(scoped),
       { emitPillToast: true }
     );
@@ -2168,7 +2168,7 @@ export const useRealEstateData = () => {
   const addDevProgram = (p: DevProgram) => {
     const scoped = withBranch(p);
     setDevPrograms((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
-    trackRealEstateWrite('re_dev_programs', scoped.id, scoped.programName || scoped.id, () =>
+    trackRealEstateWrite('re_dev_programs', scoped.id, scoped.name || scoped.programCode || scoped.id, () =>
       realEstateService.upsertDevProgram(scoped),
       { emitPillToast: true }
     );

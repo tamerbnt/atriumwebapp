@@ -9,6 +9,7 @@ import {
   setQueueSyncProgress,
   updateQueueMetrics,
 } from './syncStatusStore';
+export { generateIdempotencyKey } from './syncStatusStore';
 
 export type OfflineMutationKind = 'upsert' | 'update' | 'soft_delete' | 'restore' | 'rpc';
 

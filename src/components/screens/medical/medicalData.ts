@@ -38,6 +38,7 @@ import { requireTenantAccountId } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 import { generateIdempotencyKey } from '../../../lib/supabase/syncStatusStore';
+import { DEMO_SEED_ACCOUNT_ID } from '../../../services/seedData';
 import {
   hydrateUnifiedSliceFromRemote,
   pruneUnifiedBranchSlice,
@@ -2300,7 +2301,7 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setChifaClaims((prev) => prev.filter((c) => c.id !== snap.id));
-        trackMedWrite('medical_invoices', `chifa_${snap.id}`, snap.claimNumber, () =>
+        trackMedWrite('medical_invoices', `chifa_${snap.id}`, snap.claimNumber || snap.id, () =>
           syncCoordinator.softDeleteRow('medical_invoices', `chifa_${snap.id}`, currentStaffId),
           { emitPillToast: true }
         );
@@ -2308,7 +2309,7 @@ export const useMedicalData = () => {
       redo: () => {
         const re = cloneSnapshot(snap);
         setChifaClaims((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        trackMedWrite('medical_invoices', `chifa_${re.id}`, re.claimNumber, () =>
+        trackMedWrite('medical_invoices', `chifa_${re.id}`, re.claimNumber || re.id, () =>
           syncCoordinator
             .restoreRow('medical_invoices', `chifa_${re.id}`, currentStaffId)
             .then(() => medicalService.upsertChifaClaim(re, medCtx)),
@@ -2316,7 +2317,7 @@ export const useMedicalData = () => {
         );
       },
     });
-    trackMedWrite('medical_invoices', `chifa_${scoped.id}`, scoped.claimNumber, () =>
+    trackMedWrite('medical_invoices', `chifa_${scoped.id}`, scoped.claimNumber || scoped.id, () =>
       medicalService.upsertChifaClaim(scoped, medCtx),
       { opId, undoEntryId: undoEntry?.id }
     );
@@ -2715,7 +2716,7 @@ export const useMedicalData = () => {
           { emitPillToast: true }
         );
         prevClaims.forEach((cl) => {
-          trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber, () =>
+          trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber || cl.id, () =>
             medicalService.upsertChifaClaim(cl, medCtx)
           );
         });
@@ -2732,7 +2733,7 @@ export const useMedicalData = () => {
           { emitPillToast: true }
         );
         updatedClaims.forEach((cl) => {
-          trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber, () =>
+          trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber || cl.id, () =>
             medicalService.upsertChifaClaim(cl, medCtx)
           );
         });
@@ -2743,7 +2744,7 @@ export const useMedicalData = () => {
       { opId, undoEntryId: undoEntry?.id }
     );
     updatedClaims.forEach((cl) => {
-      trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber, () =>
+      trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber || cl.id, () =>
         medicalService.upsertChifaClaim(cl, medCtx)
       );
     });
@@ -2839,7 +2840,7 @@ export const useMedicalData = () => {
       { opId, undoEntryId: undoEntry?.id }
     );
     prevClaimsSnap.forEach((cl) => {
-      trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber, () =>
+      trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber || cl.id, () =>
         medicalService.upsertChifaClaim({ ...cl, status: 'Reimbursed', isTransmitted: true }, medCtx)
       );
     });

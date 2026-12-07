@@ -2426,19 +2426,33 @@ div[tabindex],
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 44px;
+  min-height: var(--edge-fab-size, 40px);
   min-width: 220px;
   max-width: min(520px, calc(100vw - 24px));
-  border-radius: 22px;
-  padding: 0 18px 0 16px;
-  background: var(--atr-pop, var(--atr-card, var(--card)));
+  border-radius: 9999px;
+  padding: 0 14px 0 16px;
+  background-color: var(--pri);
   border: 0;
-  box-shadow: var(--atr-shadow-pop);
-  color: var(--atr-ink, var(--ink));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--app) 88%, transparent),
+    0 8px 22px -4px color-mix(in srgb, var(--pri) 55%, transparent),
+    0 3px 10px color-mix(in srgb, var(--hero, var(--ink)) 22%, transparent);
+  color: var(--on-pri);
   font-family: var(--font-ui);
   overflow: hidden;
+  transition:
+    background-color 150ms ease,
+    box-shadow 220ms ease;
   animation:
     toast-enter 320ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+}
+
+.atrium-toast-card:hover {
+  background-color: var(--pri-h);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--app) 94%, transparent),
+    0 10px 26px -4px color-mix(in srgb, var(--pri) 65%, transparent),
+    0 4px 12px color-mix(in srgb, var(--hero, var(--ink)) 26%, transparent);
 }
 
 .atrium-toast-card.exiting {
@@ -2451,42 +2465,98 @@ div[tabindex],
   display: grid;
   grid-template-columns: auto 1fr auto auto;
   align-items: center;
-  min-height: 42px;
+  min-height: var(--edge-fab-size, 40px);
 }
 
 .atrium-toast-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
   margin-inline-end: 10px;
   flex-shrink: 0;
+  color: var(--on-pri);
+  background-color: color-mix(in srgb, var(--on-pri) 16%, transparent);
+}
+
+.atrium-toast-icon[data-tone="success"] {
+  background-color: var(--card);
+  background-image: linear-gradient(var(--ok-bg), var(--ok-bg));
+  color: var(--ok-fg);
+}
+
+.atrium-toast-icon[data-tone="warning"] {
+  background-color: var(--card);
+  background-image: linear-gradient(var(--warn-bg), var(--warn-bg));
+  color: var(--warn-fg);
+}
+
+.atrium-toast-icon[data-tone="danger"] {
+  background-color: var(--card);
+  background-image: linear-gradient(var(--danger-bg), var(--danger-bg));
+  color: var(--danger-fg);
 }
 
 .atrium-toast-msg {
-  font-size: 13px;
-  font-weight: 500;
+  font: var(--t-small);
+  font-weight: 600;
   line-height: 18px;
-  color: var(--atr-ink, var(--ink));
+  color: var(--on-pri);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-inline-end: 16px;
+  margin-inline-end: 12px;
   min-width: 0;
+}
+
+.atrium-sync-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--on-pri);
+  background-color: color-mix(in srgb, var(--on-pri) 16%, transparent);
+}
+
+.atrium-sync-tag[data-sync-status="synced"] {
+  background-color: var(--card);
+  background-image: linear-gradient(var(--ok-bg), var(--ok-bg));
+  color: var(--ok-fg);
+}
+
+.atrium-sync-tag[data-sync-status="local"],
+.atrium-sync-tag[data-sync-status="conflict"] {
+  background-color: var(--card);
+  background-image: linear-gradient(var(--warn-bg), var(--warn-bg));
+  color: var(--warn-fg);
+}
+
+.atrium-sync-tag[data-sync-status="error"] {
+  background-color: var(--card);
+  background-image: linear-gradient(var(--danger-bg), var(--danger-bg));
+  color: var(--danger-fg);
 }
 
 .atrium-undo-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 6px;
-  border-radius: 8px;
-  background: transparent;
+  padding: 4px 11px;
+  border-radius: 9999px;
+  background-color: var(--on-pri);
   border: none;
   cursor: pointer;
-  color: var(--facility-accent, var(--brand-fill, var(--pri)));
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 18px;
+  color: var(--pri);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
   white-space: nowrap;
   flex-shrink: 0;
   transition: background-color 150ms ease, transform 120ms ease;
@@ -2494,11 +2564,11 @@ div[tabindex],
 
 .atrium-undo-btn:hover,
 .atrium-undo-btn:active {
-  background: var(--facility-accent-dim, var(--atr-hl));
+  background-color: color-mix(in srgb, var(--on-pri) 88%, var(--app));
 }
 
 .atrium-undo-btn:focus-visible {
-  outline: 2px solid var(--facility-accent, var(--focus-ring, var(--pri)));
+  outline: 2px solid var(--on-pri);
   outline-offset: 2px;
 }
 
@@ -2506,38 +2576,44 @@ div[tabindex],
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   margin-inline-start: 6px;
   border: none;
   background: transparent;
-  color: var(--atr-ink-3, var(--muted));
-  opacity: 0.5;
+  color: var(--on-pri);
+  opacity: 0.85;
   cursor: pointer;
-  border-radius: 999px;
+  border-radius: 9999px;
   flex-shrink: 0;
-  transition: opacity 150ms ease, color 150ms ease;
+  transition: opacity 150ms ease, background-color 150ms ease;
 }
 
 .atrium-dismiss-btn:hover {
   opacity: 1;
-  color: var(--atr-ink, var(--ink));
+  background: color-mix(in srgb, var(--on-pri) 18%, transparent);
+}
+
+.atrium-dismiss-btn:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--on-pri);
+  outline-offset: 1px;
 }
 
 .atrium-fuse-track {
   position: relative;
-  height: 2px;
-  margin: 0 0 3px 0;
-  border-radius: 1px;
-  background: var(--atr-soft, var(--chip));
+  height: 3px;
+  margin: 0 22px 4px 22px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--on-pri) 28%, transparent);
   overflow: hidden;
 }
 
 .atrium-fuse-bar {
   position: absolute;
   inset: 0;
-  border-radius: 1px;
-  background: var(--facility-accent, var(--brand-fill, var(--pri)));
+  border-radius: 9999px;
+  background: var(--on-pri);
   transform-origin: left center;
   animation: fuse-burn 6s linear forwards;
 }

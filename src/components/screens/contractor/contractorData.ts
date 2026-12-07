@@ -1818,7 +1818,7 @@ export const useContractorData = () => {
       }),
       undo: () => {
         setDailyLogs((prev) => prev.filter((l) => l.id !== snap.id));
-        trackContractorWrite('btp_daily_logs', snap.id, snap.date || snap.logDate, () =>
+        trackContractorWrite('btp_daily_logs', snap.id, snap.date || snap.logDate || snap.id, () =>
           contractorService.deleteDailyLog(snap.id, currentStaffId),
           { emitPillToast: true }
         );
@@ -1826,7 +1826,7 @@ export const useContractorData = () => {
       redo: () => {
         const re = cloneSnapshot(snap);
         setDailyLogs((prev) => (prev.some((l) => l.id === re.id) ? prev : [re, ...prev]));
-        trackContractorWrite('btp_daily_logs', re.id, re.date || re.logDate, () =>
+        trackContractorWrite('btp_daily_logs', re.id, re.date || re.logDate || re.id, () =>
           syncCoordinator
             .restoreRow('btp_daily_logs', re.id, currentStaffId)
             .then(() => contractorService.upsertDailyLog(re)),
@@ -1834,7 +1834,7 @@ export const useContractorData = () => {
         );
       },
     });
-    trackContractorWrite('btp_daily_logs', scoped.id, scoped.date || scoped.logDate, () =>
+    trackContractorWrite('btp_daily_logs', scoped.id, scoped.date || scoped.logDate || scoped.id, () =>
       contractorService.upsertDailyLog(scoped),
       { opId, undoEntryId: undoEntry?.id }
     );

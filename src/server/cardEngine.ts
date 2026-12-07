@@ -22,6 +22,8 @@ import {
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const EPHEMERAL_CARD_SECRET = crypto.randomBytes(32).toString('hex');
 
+let warnedMissingCardSecret = false;
+
 function getCardTokenSecret(): string {
   const configured =
     process.env.CARD_TOKEN_SECRET?.trim() ||
@@ -29,9 +31,10 @@ function getCardTokenSecret(): string {
   if (configured && configured.length >= 16) {
     return configured;
   }
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error(
-      'CARD_TOKEN_SECRET or AUTOID_SIGNING_SECRET (>= 16 characters) must be set in production.'
+  if (process.env.NODE_ENV === 'production' && !warnedMissingCardSecret) {
+    warnedMissingCardSecret = true;
+    console.warn(
+      '[cardEngine] CARD_TOKEN_SECRET or AUTOID_SIGNING_SECRET not set; using ephemeral in-memory secret.'
     );
   }
   return EPHEMERAL_CARD_SECRET;

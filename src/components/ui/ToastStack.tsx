@@ -59,19 +59,20 @@ function getSyncPillTag(syncStatus: ToastSyncStatus | undefined, lang: Supported
   }
 }
 
-function getSyncTagColor(syncStatus: ToastSyncStatus | undefined): string {
-  switch (syncStatus) {
-    case "synced":
-      return "var(--ok-fg)";
-    case "local":
-    case "conflict":
-      return "var(--atr-warn)";
-    case "error":
-      return "var(--atr-danger)";
-    case "saving":
-    default:
-      return "var(--atr-ink-3, var(--muted))";
-  }
+type ToastIconTone = "neutral" | "success" | "warning" | "danger";
+
+function getToastIconTone(
+  syncStatus: ToastSyncStatus | undefined,
+  toastType: ToastType | undefined
+): ToastIconTone {
+  if (syncStatus === "synced") return "success";
+  if (syncStatus === "local" || syncStatus === "conflict") return "warning";
+  if (syncStatus === "error") return "danger";
+  if (syncStatus === "saving") return "neutral";
+  if (toastType === "success") return "success";
+  if (toastType === "warning") return "warning";
+  if (toastType === "error") return "danger";
+  return "neutral";
 }
 
 export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
@@ -92,44 +93,32 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
   const displayMessage = activeToast.message || activeToast.title;
   const durationMs = activeToast.duration ?? (isUndo ? 6000 : 3000);
   const syncTag = getSyncPillTag(activeToast.syncStatus, language);
+  const iconTone = getToastIconTone(activeToast.syncStatus, activeToast.type);
 
   const renderStatusIcon = () => {
     if (activeToast.syncStatus === "saving") {
-      return (
-        <Loader2
-          size={14}
-          strokeWidth={2.25}
-          className="animate-spin"
-          style={{ color: activeToast.facilityAccent || "var(--facility-accent, var(--pri))" }}
-        />
-      );
+      return <Loader2 size={13} strokeWidth={2.25} className="animate-spin" />;
     }
     if (activeToast.syncStatus === "local") {
-      return <HardDriveUpload size={14} strokeWidth={2.1} style={{ color: "var(--atr-warn)" }} />;
+      return <HardDriveUpload size={13} strokeWidth={2.1} />;
     }
     if (activeToast.syncStatus === "conflict") {
-      return <AlertTriangle size={14} strokeWidth={2.1} style={{ color: "var(--atr-warn)" }} />;
+      return <AlertTriangle size={13} strokeWidth={2.1} />;
     }
     if (activeToast.syncStatus === "error") {
-      return <AlertOctagon size={14} strokeWidth={2.2} style={{ color: "var(--atr-danger)" }} />;
+      return <AlertOctagon size={13} strokeWidth={2.2} />;
     }
 
     switch (activeToast.type) {
       case "success":
-        return <Check size={14} strokeWidth={2.25} style={{ color: "var(--ok-fg)" }} />;
+        return <Check size={13} strokeWidth={2.25} />;
       case "error":
-        return <X size={14} strokeWidth={2.25} style={{ color: "var(--atr-danger)" }} />;
+        return <X size={13} strokeWidth={2.25} />;
       case "warning":
-        return <AlertTriangle size={14} strokeWidth={2} style={{ color: "var(--atr-warn)" }} />;
+        return <AlertTriangle size={13} strokeWidth={2} />;
       case "info":
       default:
-        return (
-          <Info
-            size={14}
-            strokeWidth={2}
-            style={{ color: activeToast.facilityAccent || "var(--facility-accent, var(--pri))" }}
-          />
-        );
+        return <Info size={13} strokeWidth={2} />;
     }
   };
 
@@ -146,17 +135,16 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
         data-sync-status={activeToast.syncStatus || "none"}
         data-has-undo={isUndo ? "true" : "false"}
         className={`atrium-toast-card ${activeToast.isExiting ? "exiting" : ""}`}
-        style={
-          activeToast.facilityAccent
-            ? ({ "--facility-accent": activeToast.facilityAccent } as React.CSSProperties)
-            : undefined
-        }
         onMouseEnter={() => pauseToast(activeToast.id)}
         onMouseLeave={() => resumeToast(activeToast.id)}
       >
         <div className="atrium-toast-row">
           {/* Col 0: Live Sync / Status Icon */}
-          <span className="atrium-toast-icon" aria-hidden="true">
+          <span
+            className="atrium-toast-icon"
+            data-tone={iconTone}
+            aria-hidden="true"
+          >
             {renderStatusIcon()}
           </span>
 
@@ -164,15 +152,12 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
           <span className="atrium-toast-msg flex items-center gap-1.5" title={displayMessage}>
             <span className="truncate">{displayMessage}</span>
             {syncTag && (
-              <>
-                <span aria-hidden="true" className="opacity-40">·</span>
-                <span
-                  className="text-[11px] font-semibold whitespace-nowrap shrink-0 tabular-nums"
-                  style={{ color: getSyncTagColor(activeToast.syncStatus) }}
-                >
-                  {syncTag}
-                </span>
-              </>
+              <span
+                className="atrium-sync-tag tabular-nums"
+                data-sync-status={activeToast.syncStatus || "none"}
+              >
+                {syncTag}
+              </span>
             )}
           </span>
 
