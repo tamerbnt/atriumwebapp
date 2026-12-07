@@ -55,6 +55,11 @@ import { BoutiqueWorkspace } from '../../shared/boutique/BoutiqueWorkspace';
 import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
 import type { BoutiqueCatalogItem } from '../../shared/boutique/boutiqueTypes';
 import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
+import {
   KineticEmptyStateMotion,
   KineticModalShell,
   useRetainedModalValue,
@@ -210,9 +215,16 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
 
   const [stationFilter, setStationFilter] = useState<'all' | 'occupied' | 'free'>('all');
   const [checkoutModalStationKey, setCheckoutModalStationKey] = useState<string | null>(null);
+  const [checkoutRewardsDraft, setCheckoutRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [lastReceipt, setLastReceipt] = useState<any>(null);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+
+  useEffect(() => {
+    setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+  }, [checkoutModalStationKey]);
   const [isAddClientModalOpen, setIsAddClientModalOpen] = useState(false);
   const [targetStationId, setTargetStationId] = useState('ws_1');
   const [newClientName, setNewClientName] = useState('');
@@ -528,10 +540,16 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
 
       const priceDzd = getStationPriceDzd(current);
       const walletInfo = resolveStationPartyAndWallet(current);
-      const matchedParty = walletInfo.party;
+      const matchedParty =
+        walletInfo.party ||
+        (checkoutRewardsDraft.resolvedPartyId
+          ? crmParties.find((p) => p.id === checkoutRewardsDraft.resolvedPartyId && !p.deletedAt) || null
+          : null);
       const partyWalletDzd = walletInfo.spendableDzd;
+      const widgetDiscountDzd = Math.min(priceDzd, checkoutRewardsDraft.totalDiscountDzd || 0);
+      const netPriceDzd = Math.max(0, priceDzd - widgetDiscountDzd);
 
-      if (paymentMethod === 'wallet' && (!matchedParty || partyWalletDzd < priceDzd)) {
+      if (paymentMethod === 'wallet' && (!matchedParty || partyWalletDzd < netPriceDzd)) {
         showToast({
           type: 'warning',
           title: isRtl ? 'رصيد Avoir غير كافٍ' : 'Solde Avoir insuffisant',
@@ -540,27 +558,54 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         return;
       }
 
-      const timbre = paymentMethod === 'cash' ? calculateArt317Timbre(priceDzd) : 0;
+      if (widgetDiscountDzd > 0 && matchedParty) {
+        const res = reserveRewardRedemption({
+          partyId: matchedParty.id,
+          sourceDocType: 'salon_chair_checkout',
+          sourceDocId: seqRes.data.formattedNumber,
+          avoirCentimes: dzdToCentimes(checkoutRewardsDraft.avoirDzd),
+          creditCentimes: dzdToCentimes(checkoutRewardsDraft.creditDzd),
+          points: checkoutRewardsDraft.pointsSpent,
+          voucherId: checkoutRewardsDraft.voucherId,
+        });
+        if (!res.ok) {
+          showToast({
+            type: 'warning',
+            title: isRtl ? 'تعذر خصم المكافأة' : 'Déduction fidélité refusée',
+            message: res.errorMessage,
+          });
+          return;
+        }
+        commitRewardRedemption(res.redemption.id);
+      }
+
+      const timbre =
+        paymentMethod === 'cash' && netPriceDzd > 0 ? calculateArt317Timbre(netPriceDzd) : 0;
       const nextReceipt = {
         clientName: current.clientName,
         serviceName: current.serviceName,
-        amountDzd: priceDzd,
+        amountDzd: netPriceDzd,
         timbreFiscalDzd: timbre,
         paymentMethod,
         receiptNumber: seqRes.data.formattedNumber,
       };
 
-      if (paymentMethod === 'wallet' && matchedParty) {
-        const targetCentimes = dzdToCentimes(priceDzd);
-        const avoirPortion = Math.min(walletInfo.availableAvoirCentimes, targetCentimes);
-        const creditPortion = Math.min(
-          walletInfo.availableCreditCentimes,
-          Math.max(0, targetCentimes - avoirPortion)
+      if (paymentMethod === 'wallet' && matchedParty && netPriceDzd > 0) {
+        const targetCentimes = dzdToCentimes(netPriceDzd);
+        const remAvoir = Math.max(
+          0,
+          walletInfo.availableAvoirCentimes - dzdToCentimes(checkoutRewardsDraft.avoirDzd)
         );
+        const remCredit = Math.max(
+          0,
+          walletInfo.availableCreditCentimes - dzdToCentimes(checkoutRewardsDraft.creditDzd)
+        );
+        const avoirPortion = Math.min(remAvoir, targetCentimes);
+        const creditPortion = Math.min(remCredit, Math.max(0, targetCentimes - avoirPortion));
         const res = reserveRewardRedemption({
           partyId: matchedParty.id,
           sourceDocType: 'salon_chair_checkout',
-          sourceDocId: seqRes.data.formattedNumber,
+          sourceDocId: `${seqRes.data.formattedNumber}_w`,
           avoirCentimes: avoirPortion,
           creditCentimes: creditPortion,
         });
@@ -570,7 +615,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           recordCrmWalletEntry({
             partyId: matchedParty.id,
             entryType: 'credit_spend',
-            amountDzd: priceDzd,
+            amountDzd: netPriceDzd,
             referenceDocId: seqRes.data.formattedNumber,
             note: `Salon Express Checkout · ${current.serviceName || ''}`,
           });
@@ -581,6 +626,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         matchedParty ||
         (current.clientName || current.clientPhone
           ? ensurePartyForEntity({
+              sourceVertical: 'appointment_service',
               entityType: 'member',
               entityId: current.currentAppointmentId || `salon_chair_${seqRes.data.formattedNumber}`,
               displayName: current.clientName || 'Client Salon',
@@ -593,7 +639,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           eventType: 'appointment_completed',
           sourceVertical: 'appointment_service',
           partyId: settledParty.id,
-          amountCentimes: dzdToCentimes(priceDzd),
+          amountCentimes: dzdToCentimes(netPriceDzd),
           sourceRecordType: 'salon_chair_checkout',
           sourceRecordId: seqRes.data.formattedNumber,
           idempotencyKey: `evt_chair_${seqRes.data.formattedNumber}`,
@@ -645,6 +691,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     ensurePartyForEntity,
     emitBusinessRewardEvent,
     updateSalonChairStation,
+    checkoutRewardsDraft,
+    crmParties,
   ]);
 
   const [addClientError, setAddClientError] = useState<string | null>(null);
@@ -1141,78 +1189,90 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         zIndexClass="z-50"
         scrimClassName="bg-black/45"
       >
-        {retainedCheckoutStation && (
-          <div
-            data-sq="panel"
-            data-sq-border="solid"
-            className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
-          >
-            <h3 className="t-card font-semibold text-[var(--ink)]">
-              {isRtl ? 'تحصيل فاتورة الصالون' : 'Encaissement Express Salon'}
-            </h3>
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2"
-            >
-              <div className="flex justify-between font-medium text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
-                <span>{retainedCheckoutStation.clientName}</span>
-                <span className="text-[var(--muted)]">{retainedCheckoutStation.serviceName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>{isRtl ? 'سعر الخدمة' : 'Prestation'}</span>
-                <span className="tabular-nums font-semibold">
-                  {formatMoney(getStationPriceDzd(retainedCheckoutStation), 'DZD')}
-                </span>
-              </div>
-              {paymentMethod === 'cash' && (
-                <div className="flex justify-between text-amber-600 font-medium">
-                  <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
-                  <span>+{calculateArt317Timbre(getStationPriceDzd(retainedCheckoutStation))} DA</span>
-                </div>
-              )}
-              <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
-                <span>{isRtl ? 'الإجمالي' : 'Total Net'}</span>
-                <span className="text-[var(--brand-text)] tabular-nums">
-                  {formatMoney(
-                    getStationPriceDzd(retainedCheckoutStation) +
-                      (paymentMethod === 'cash'
-                        ? calculateArt317Timbre(getStationPriceDzd(retainedCheckoutStation))
-                        : 0),
-                    'DZD'
-                  )}
-                </span>
-              </div>
-            </div>
-            {(() => {
-              const walletInfo = resolveStationPartyAndWallet(retainedCheckoutStation);
-              const matchedParty = walletInfo.party;
-              const walletDzd = walletInfo.spendableDzd;
-              return (
-                <>
-                  {matchedParty && walletDzd > 0 && (
-                    <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold tabular-nums">
-                      <span>{isRtl ? 'رصيد Avoir متاح' : 'Solde Avoir disponible'}</span>
-                      <span>{walletDzd.toLocaleString('en-US')} DZD</span>
+        {retainedCheckoutStation &&
+          (() => {
+            const grossPrice = getStationPriceDzd(retainedCheckoutStation);
+            const netAfterRewards = Math.max(0, grossPrice - checkoutRewardsDraft.totalDiscountDzd);
+            const timbreAmt =
+              paymentMethod === 'cash' && netAfterRewards > 0
+                ? calculateArt317Timbre(netAfterRewards)
+                : 0;
+            const walletInfo = resolveStationPartyAndWallet(retainedCheckoutStation);
+            const matchedParty = walletInfo.party;
+            const walletDzd = walletInfo.spendableDzd;
+            return (
+              <div
+                data-sq="panel"
+                data-sq-border="solid"
+                className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+              >
+                <h3 className="t-card font-semibold text-[var(--ink)]">
+                  {isRtl ? 'تحصيل فاتورة الصالون' : 'Encaissement Express Salon'}
+                </h3>
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2"
+                >
+                  <div className="flex justify-between font-medium text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
+                    <span>{retainedCheckoutStation.clientName}</span>
+                    <span className="text-[var(--muted)]">{retainedCheckoutStation.serviceName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>{isRtl ? 'سعر الخدمة' : 'Prestation'}</span>
+                    <span className="tabular-nums font-semibold">
+                      {formatMoney(grossPrice, 'DZD')}
+                    </span>
+                  </div>
+                  {checkoutRewardsDraft.totalDiscountDzd > 0 && (
+                    <div className="flex justify-between text-[var(--ok-fg)] font-medium tabular-nums">
+                      <span>{isRtl ? 'خصم المكافآت / الرصيد' : 'Déduction Fidélité / Avoir'}</span>
+                      <span>-{formatMoney(checkoutRewardsDraft.totalDiscountDzd, 'DZD')}</span>
                     </div>
                   )}
-                  <LiveSegmentedControl
-                    size="md"
-                    fullWidth
-                    value={paymentMethod}
-                    onChange={setPaymentMethod}
-                    options={[
-                      { value: 'cash', label: 'Espèces' },
-                      { value: 'baridimob', label: 'BaridiMob' },
-                      { value: 'cib', label: 'CIB' },
-                      ...(matchedParty && walletDzd > 0
-                        ? [{ value: 'wallet', label: isRtl ? 'رصيد Avoir' : 'Avoir' }]
-                        : []),
-                    ]}
-                  />
-                </>
-              );
-            })()}
+                  {paymentMethod === 'cash' && netAfterRewards > 0 && (
+                    <div className="flex justify-between text-amber-600 font-medium">
+                      <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
+                      <span>+{timbreAmt} DA</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
+                    <span>{isRtl ? 'الإجمالي' : 'Total Net'}</span>
+                    <span className="text-[var(--brand-text)] tabular-nums">
+                      {formatMoney(netAfterRewards + timbreAmt, 'DZD')}
+                    </span>
+                  </div>
+                </div>
+
+                <CheckoutRewardsWidget
+                  partyId={matchedParty?.id}
+                  phone={retainedCheckoutStation.clientPhone}
+                  grossPayableDzd={grossPrice}
+                  value={checkoutRewardsDraft}
+                  onChange={setCheckoutRewardsDraft}
+                  compact
+                />
+
+                {matchedParty && walletDzd > 0 && (
+                  <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold tabular-nums">
+                    <span>{isRtl ? 'رصيد Avoir متاح' : 'Solde Avoir disponible'}</span>
+                    <span>{walletDzd.toLocaleString('en-US')} DZD</span>
+                  </div>
+                )}
+                <LiveSegmentedControl
+                  size="md"
+                  fullWidth
+                  value={paymentMethod}
+                  onChange={setPaymentMethod}
+                  options={[
+                    { value: 'cash', label: 'Espèces' },
+                    { value: 'baridimob', label: 'BaridiMob' },
+                    { value: 'cib', label: 'CIB' },
+                    ...(matchedParty && walletDzd > 0
+                      ? [{ value: 'wallet', label: isRtl ? 'رصيد Avoir' : 'Avoir' }]
+                      : []),
+                  ]}
+                />
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
               <Button
                 type="button"
@@ -1233,7 +1293,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
               </Button>
             </div>
           </div>
-        )}
+          );
+        })()}
       </KineticModalShell>
 
       <KineticModalShell

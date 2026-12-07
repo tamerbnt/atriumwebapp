@@ -30,6 +30,7 @@ import {
   transitionSaleDealStage,
 } from '../../../utils/realEstateDepth';
 import { atriumActions, useAtriumSelector } from '../../../services/store';
+import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import {
@@ -1721,6 +1722,26 @@ export const useRealEstateData = () => {
       paymentDate: new Date().toISOString().slice(0, 10),
     });
     setQuittances((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
+    const lease = latestRef.current.leases.find((l) => l.id === existing.leaseId);
+    if (calc.appliedPaymentDzd > 0) {
+      atriumActions.emitBusinessRewardEvent({
+        eventType: 'lease_rent_paid',
+        sourceVertical: 'real_estate',
+        partyId: lease?.crmPartyId,
+        customerLookup: {
+          entityType: 're_client',
+          entityId: existing.leaseId || existing.id,
+          displayName: existing.tenantName,
+          phone: lease?.tenantPhone,
+        },
+        amountCentimes: dzdToCentimes(calc.appliedPaymentDzd),
+        sourceRecordType: 're_quittance',
+        sourceRecordId: `${updated.id}_${calc.partialPaymentSeq}`,
+        idempotencyKey: `evt_re_${updated.id}_${calc.partialPaymentSeq}`,
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+      });
+    }
     void realEstateService.recordPartialRentPaymentRpc({
       scheduleId: updated.id,
       paymentDzd: calc.appliedPaymentDzd,

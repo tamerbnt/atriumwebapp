@@ -71,7 +71,17 @@ import {
   selectCurrentMfgOrdersFromState,
   selectCurrentLegalMattersFromState,
   selectCurrentNotaryDeedsFromState,
+  selectCurrentRewardsPolicyFromState,
+  selectCurrentRewardWalletsFromState,
+  selectCurrentRewardTiersFromState,
+  selectCurrentRewardVouchersFromState,
 } from '../../../services/store';
+import {
+  computeWalletAvailableBalances,
+  isRegulatedRewardCategory,
+  isRewardsActiveForBusiness,
+} from '../../../utils/rewardsEngine';
+import { centimesToDzd } from '../../../utils/money';
 import { CrmPartyMergeModal } from './CrmPartyMergeModal';
 import { ClientSmartPassModal } from '../autoid/ClientSmartPassModal';
 import { CardCanvasPreview } from '../cards/CardCanvasPreview';
@@ -152,6 +162,10 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     storeMfgOrders,
     storeLegalMatters,
     storeNotaryDeeds,
+    rewardsPolicy,
+    rewardWallets,
+    rewardTiers,
+    rewardVouchers,
   } = useAtriumSelector(
     (s) => {
       const linksList = selectCurrentCrmPartyLinksFromState(s);
@@ -203,6 +217,10 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         storeMfgOrders: selectCurrentMfgOrdersFromState(s),
         storeLegalMatters: selectCurrentLegalMattersFromState(s),
         storeNotaryDeeds: selectCurrentNotaryDeedsFromState(s),
+        rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
+        rewardWallets: selectCurrentRewardWalletsFromState(s),
+        rewardTiers: selectCurrentRewardTiersFromState(s),
+        rewardVouchers: selectCurrentRewardVouchersFromState(s),
       };
     },
     shallowEqualObjects
@@ -474,7 +492,34 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const entityCreds = credentials.filter(
     (c) => (c.entityId === entityId || c.partyId === activeParty.id) && c.status === 'active'
   );
-  const walletBalanceDzd = Math.round((activeParty.walletBalanceCentimes || 0) / 100);
+  const activeWallet = useMemo(
+    () => rewardWallets.find((w) => w.partyId === activeParty.id && !w.deletedAt) || null,
+    [rewardWallets, activeParty.id]
+  );
+  const walletAvail = useMemo(() => computeWalletAvailableBalances(activeWallet), [activeWallet]);
+  const avoirDzd = activeWallet
+    ? centimesToDzd(walletAvail.availableAvoirCentimes)
+    : Math.round((activeParty.walletBalanceCentimes || 0) / 100);
+  const promoCreditDzd = centimesToDzd(walletAvail.availableCreditCentimes);
+  const pointsAvail = activeWallet ? walletAvail.availablePoints : activeParty.loyaltyPoints || 0;
+  const activeTier = activeWallet?.currentTierId
+    ? rewardTiers.find((t) => t.id === activeWallet.currentTierId && !t.deletedAt) || null
+    : null;
+  const activeVouchersCount = useMemo(
+    () =>
+      rewardVouchers.filter(
+        (v) =>
+          v.partyId === activeParty.id &&
+          v.status === 'active' &&
+          v.usedCount < v.maxUses &&
+          !v.deletedAt
+      ).length,
+    [rewardVouchers, activeParty.id]
+  );
+  const isRegulatedLocked =
+    isRegulatedRewardCategory(currentBusiness.category) && !rewardsPolicy.regulatedVerticalUnlocked;
+  const isRewardsActive = isRewardsActiveForBusiness(currentBusiness.category, rewardsPolicy);
+  const walletBalanceDzd = avoirDzd;
 
   const handleAddTag = () => {
     const clean = newTagInput.trim();
@@ -989,10 +1034,23 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
           </div>
         </div>
         <div className="p-3 rounded-2xl bg-[var(--panel)] text-[var(--ink)]">
-          <div className="t-cap text-[var(--muted)]">{L('Avoir / Points', 'Avoir / Fidélité', 'الرصيد / النقاط')}</div>
-          <div className="t-kpi-s font-bold tabular-nums">
-            {walletBalanceDzd.toLocaleString('en-US')} DA · {activeParty.loyaltyPoints || 0} pts
+          <div className="t-cap text-[var(--muted)]">
+            {isRegulatedLocked
+              ? L('Prepaid Avoir', 'Avoir Prépayé', 'الرصيد المسبق')
+              : L('Wallet & Rewards', 'Avoir & Fidélité', 'المحفظة والمكافآت')}
           </div>
+          <div className="t-kpi-s font-bold tabular-nums">
+            {avoirDzd.toLocaleString('en-US')} DA
+          </div>
+          {!isRegulatedLocked && isRewardsActive && (
+            <div className="t-cap text-[var(--muted)] tabular-nums truncate">
+              +{promoCreditDzd.toLocaleString('en-US')} DA · {pointsAvail} pts
+              {activeTier ? ` · ${activeTier.name}` : ''}
+              {walletAvail.stampsCount > 0 || activeVouchersCount > 0
+                ? ` · ${walletAvail.stampsCount}★/${activeVouchersCount}🎫`
+                : ''}
+            </div>
+          )}
         </div>
         <div className="p-3 rounded-2xl bg-[var(--panel)] text-[var(--ink)]">
           <div className="t-cap text-[var(--muted)]">{L('Open tasks', 'Relances', 'المهام')}</div>

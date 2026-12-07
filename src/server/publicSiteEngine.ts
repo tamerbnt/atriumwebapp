@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   BusinessSiteRecord,
+  RewardVoucher,
   SiteSubmissionLineItem,
   SiteSubmissionRecord,
   WebsiteSubmissionStatus,
@@ -22,6 +23,7 @@ const domainToSiteId = new Map<string, string>();
 const submissionStore = new Map<string, SiteSubmissionRecord[]>(); // keyed by siteId
 const submissionIdempotency = new Map<string, SiteSubmissionRecord>();
 const parcelLookupStore = new Map<string, { businessId: string; status: string; updatedAt: string; wilayaName: string }>();
+const publicVoucherStore = new Map<string, Map<string, RewardVoucher>>(); // businessId -> upperCode -> voucher
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -282,6 +284,9 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
           preferredDate: typeof payload.preferredDate === 'string' ? payload.preferredDate : undefined,
           regulatedLightMode: Boolean(payload.regulatedLightMode),
           signupType: payload.signupType === 'client_brief' || payload.signupType === 'talent' ? payload.signupType : undefined,
+          voucherId: typeof payload.voucherId === 'string' ? payload.voucherId : undefined,
+          voucherCode: typeof payload.voucherCode === 'string' ? payload.voucherCode : undefined,
+          voucherDiscountCentimes: typeof payload.voucherDiscountCentimes === 'number' ? payload.voucherDiscountCentimes : undefined,
         },
         computedSubtotalCentimes: Number(s.computed_subtotal_centimes || 0),
         deliveryFeeCentimes: Number(s.delivery_fee_centimes || 0),
@@ -352,6 +357,67 @@ export function setParcelTrackingProjection(
   parcelLookupStore.set(trackingNumber.trim().toUpperCase(), info);
 }
 
+export function syncPublicVouchersForBusiness(
+  businessId: string,
+  vouchers: RewardVoucher[]
+): number {
+  const byCode = new Map<string, RewardVoucher>();
+  for (const v of vouchers) {
+    if (!v || v.businessId !== businessId || v.deletedAt) continue;
+    const key = String(v.codeDisplay || '').trim().toUpperCase();
+    if (!key) continue;
+    byCode.set(key, structuredClone(v));
+  }
+  publicVoucherStore.set(businessId, byCode);
+  return byCode.size;
+}
+
+export function validatePublicSiteVoucher(
+  slug: string,
+  rawCode: string,
+  subtotalCentimes = 0
+):
+  | {
+      ok: true;
+      voucherId: string;
+      codeDisplay: string;
+      rewardKind: RewardVoucher['rewardKind'];
+      rewardValue: number;
+      discountCentimes: number;
+    }
+  | { ok: false; error: string } {
+  const site = resolveSiteBySlugOrHost(slug);
+  if (!site) return { ok: false, error: 'SITE_NOT_FOUND' };
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) return { ok: false, error: 'VOUCHER_CODE_REQUIRED' };
+  const bizMap = publicVoucherStore.get(site.businessId);
+  const v = bizMap?.get(code);
+  if (!v || v.deletedAt) return { ok: false, error: 'VOUCHER_NOT_FOUND' };
+  if (v.status !== 'active' || v.usedCount >= v.maxUses) {
+    return { ok: false, error: 'VOUCHER_ALREADY_USED' };
+  }
+  const nowIso = new Date().toISOString();
+  if (v.expiresAt && v.expiresAt < nowIso) {
+    return { ok: false, error: 'VOUCHER_EXPIRED' };
+  }
+  const safeSub = Math.max(0, Math.round(Number(subtotalCentimes || 0)));
+  let discountCentimes = 0;
+  if (v.rewardKind === 'credit_centimes' || v.rewardKind === 'discount_fixed_centimes') {
+    discountCentimes = Math.min(safeSub, Math.max(0, Math.round(Number(v.rewardValue || 0))));
+  } else if (v.rewardKind === 'discount_percent') {
+    const pct = Math.min(100, Math.max(0, Number(v.rewardValue || 0)));
+    discountCentimes = Math.min(safeSub, Math.round((safeSub * pct) / 100));
+  }
+  return {
+    ok: true,
+    voucherId: v.id,
+    codeDisplay: v.codeDisplay,
+    rewardKind: v.rewardKind,
+    rewardValue: v.rewardValue,
+    discountCentimes,
+  };
+}
+
 export function checkCgnatRateLimit(params: {
   ip: string;
   userAgent: string;
@@ -419,6 +485,7 @@ export interface PublicSubmissionInput {
   honeypot?: string;
   consentGiven?: boolean;
   signupType?: 'client_brief' | 'talent';
+  voucherCode?: string;
 }
 
 export function createPublicSiteSubmission(
@@ -510,7 +577,34 @@ export function createPublicSiteSubmission(
     );
   }
 
-  const totalCentimes = subtotalCentimes + deliveryFeeCentimes;
+  let voucherId: string | undefined;
+  let voucherCodeApplied: string | undefined;
+  let voucherDiscountCentimes = 0;
+  const rawVoucherCode = (input.voucherCode || '').trim();
+  if (rawVoucherCode) {
+    const vRes = validatePublicSiteVoucher(slug, rawVoucherCode, subtotalCentimes);
+    if (!vRes.ok) {
+      const errMsg = 'error' in vRes ? vRes.error : 'VOUCHER_INVALID';
+      return { ok: false, statusCode: 400, error: errMsg };
+    }
+    voucherId = vRes.voucherId;
+    voucherCodeApplied = vRes.codeDisplay;
+    voucherDiscountCentimes = vRes.discountCentimes;
+    const bizMap = publicVoucherStore.get(site.businessId);
+    const vEntry = bizMap?.get(vRes.codeDisplay.trim().toUpperCase());
+    if (vEntry) {
+      const nextUsed = vEntry.usedCount + 1;
+      bizMap!.set(vRes.codeDisplay.trim().toUpperCase(), {
+        ...vEntry,
+        usedCount: nextUsed,
+        status: nextUsed >= vEntry.maxUses ? 'reserved' : 'active',
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  const netSubtotalCentimes = Math.max(0, subtotalCentimes - voucherDiscountCentimes);
+  const totalCentimes = netSubtotalCentimes + deliveryFeeCentimes;
   const list = submissionStore.get(site.id) || [];
   const seq = list.length + 1;
   const year = new Date().getUTCFullYear();
@@ -540,6 +634,9 @@ export function createPublicSiteSubmission(
       preferredDate: input.preferredDate || undefined,
       regulatedLightMode: tpl.isRegulatedLight,
       signupType: input.signupType || undefined,
+      voucherId,
+      voucherCode: voucherCodeApplied,
+      voucherDiscountCentimes,
     },
     computedSubtotalCentimes: subtotalCentimes,
     deliveryFeeCentimes,
@@ -1254,6 +1351,18 @@ export function renderPublishedPublicSiteHtml(params: {
               </label>`
             : ''
         }
+        ${
+          !tpl.isRegulatedLight && tpl.supportsDirectOrder
+            ? `<div style="display:grid;gap:6px">
+                <label class="field" for="voucherCodeInput">${isAr ? 'رمز القسيمة أو المكافأة (اختياري)' : 'Code promo / Bon fidélité (optionnel)'}</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <input id="voucherCodeInput" name="voucherCode" placeholder="${isAr ? 'مثال: ATR-1234' : 'Ex: ATR-1234'}" style="flex:1 1 180px;text-transform:uppercase" />
+                  <button type="button" id="applyVoucherBtn" class="btn btn-outline">${isAr ? 'تطبيق' : 'Appliquer'}</button>
+                </div>
+                <div id="voucherStatusMsg" class="notice"></div>
+              </div>`
+            : ''
+        }
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:.84rem">
           <input type="checkbox" name="consentGiven" required checked style="min-height:auto;margin-top:3px" />
           <span>${escapeHtml(getNeutralPrivacyNotice(lang))}</span>
@@ -1313,6 +1422,7 @@ export function renderPublishedPublicSiteHtml(params: {
       var activeCat = 'all';
       var modal = document.getElementById('itemDetailModal');
       var modalTargetItem = null;
+      var appliedVoucher = null;
 
       function showToastMsg(msg){
         if (!toastEl || !msg) return;
@@ -1322,7 +1432,7 @@ export function renderPublishedPublicSiteHtml(params: {
         toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2200);
       }
 
-      function updateSummary(){
+      function computeCartSubtotalCentimes(){
         var inputs = document.querySelectorAll('input[data-catalog-id]');
         var sub = 0;
         var totalQty = 0;
@@ -1332,15 +1442,27 @@ export function renderPublishedPublicSiteHtml(params: {
           totalQty += q;
           sub += q * p;
         });
+        return { sub: sub, totalQty: totalQty };
+      }
+
+      function updateSummary(){
+        var cart = computeCartSubtotalCentimes();
+        var sub = cart.sub;
+        var totalQty = cart.totalQty;
+        var discount = appliedVoucher ? Math.min(sub, Number(appliedVoucher.discountCentimes || 0)) : 0;
+        var netSub = Math.max(0, sub - discount);
         var modeEl = document.getElementById('deliveryModeSelect');
         var wEl = document.getElementById('wilayaSelect');
         var fee = 0;
         if (modeEl && modeEl.value === 'wilaya_courier' && wEl && wEl.value) {
           fee = Number(fees[String(wEl.value)] || 60000);
         }
-        var totalTxt = Math.round((sub + fee) / 100).toLocaleString('fr-FR') + ' DZD';
+        var totalTxt = Math.round((netSub + fee) / 100).toLocaleString('fr-FR') + ' DZD';
         if (sub > 0 || fee > 0) {
-          sumLine.textContent = (isAr ? 'المجموع التقديري: ' : 'Total estimé : ') + totalTxt;
+          var discLabel = discount > 0
+            ? (' · -' + Math.round(discount / 100).toLocaleString('fr-FR') + ' DZD')
+            : '';
+          sumLine.textContent = (isAr ? 'المجموع التقديري: ' : 'Total estimé : ') + totalTxt + discLabel;
         } else {
           sumLine.textContent = '';
         }
@@ -1563,6 +1685,46 @@ export function renderPublishedPublicSiteHtml(params: {
         });
       }
 
+      var applyVoucherBtn = document.getElementById('applyVoucherBtn');
+      var voucherInp = document.getElementById('voucherCodeInput');
+      var voucherOut = document.getElementById('voucherStatusMsg');
+      if (applyVoucherBtn && voucherInp && voucherOut) {
+        applyVoucherBtn.addEventListener('click', function(){
+          var code = (voucherInp.value || '').trim();
+          if (!code) {
+            appliedVoucher = null;
+            voucherOut.textContent = '';
+            updateSummary();
+            return;
+          }
+          var cart = computeCartSubtotalCentimes();
+          fetch('/api/public/sites/${escapeHtml(site.slug)}/validate-voucher', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: code, subtotalCentimes: cart.sub })
+          })
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+              if (d && d.ok) {
+                appliedVoucher = d;
+                voucherOut.style.color = '#065F46';
+                voucherOut.textContent = (isAr ? 'تم تطبيق القسيمة: ' : 'Bon appliqué : ') + d.codeDisplay + (d.discountCentimes > 0 ? (' (-' + Math.round(d.discountCentimes / 100).toLocaleString('fr-FR') + ' DZD)') : '');
+              } else {
+                appliedVoucher = null;
+                voucherOut.style.color = '#991B1B';
+                voucherOut.textContent = (d && d.error) ? d.error : (isAr ? 'رمز غير صالح' : 'Code invalide');
+              }
+              updateSummary();
+            })
+            .catch(function(){
+              appliedVoucher = null;
+              voucherOut.style.color = '#991B1B';
+              voucherOut.textContent = isAr ? 'تعذر التحقق من الرمز' : 'Erreur de validation';
+              updateSummary();
+            });
+        });
+      }
+
       document.addEventListener('input', updateSummary);
       document.addEventListener('change', updateSummary);
       if (navigator.sendBeacon) {
@@ -1587,6 +1749,7 @@ export function renderPublishedPublicSiteHtml(params: {
             preferredDate: fd.get('preferredDate') || undefined,
             notes: fd.get('notes') || '',
             signupType: fd.get('signupType') || undefined,
+            voucherCode: appliedVoucher ? appliedVoucher.codeDisplay : (fd.get('voucherCode') ? String(fd.get('voucherCode')).trim() : undefined),
             honeypot: fd.get('website_hp') || '',
             consentGiven: Boolean(fd.get('consentGiven')),
             items: items,
@@ -1598,6 +1761,8 @@ export function renderPublishedPublicSiteHtml(params: {
             resBox.className = 'status-box';
             resBox.textContent = (data.submission && data.submission.referenceCode ? ('Ref: ' + data.submission.referenceCode + ' — ') : '') + '${escapeHtml(isAr ? settings.afterSubmitMessageAr : settings.afterSubmitMessageFr)}';
             form.reset();
+            appliedVoucher = null;
+            if (voucherOut) voucherOut.textContent = '';
             updateSummary();
             showToastMsg(isAr ? 'تم إرسال الطلب بنجاح' : 'Demande enregistrée');
           } else {

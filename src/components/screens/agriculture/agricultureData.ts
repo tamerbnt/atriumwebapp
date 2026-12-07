@@ -17,6 +17,7 @@ import {
   AgriTradeGapMode,
 } from '../../../types/index';
 import { atriumActions, showToast, useAtriumSelector } from '../../../services/store';
+import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
@@ -2235,6 +2236,25 @@ export const useAgricultureData = () => {
     emitGuideAction('agri_add_ticket');
     void agricultureService.upsertHarvestTicket(scoped, fallbackParcelId).catch(() => {});
 
+    if (Number(scoped.paidAmountDzd || 0) > 0 && (scoped.crmPartyId || scoped.buyerName)) {
+      atriumActions.emitBusinessRewardEvent({
+        eventType: 'agri_wholesale_settled',
+        sourceVertical: 'agriculture_farming',
+        partyId: scoped.crmPartyId,
+        customerLookup: {
+          entityType: 'agri_client',
+          entityId: scoped.buyerName || scoped.id,
+          displayName: scoped.buyerName,
+        },
+        amountCentimes: dzdToCentimes(Number(scoped.paidAmountDzd || 0)),
+        sourceRecordType: 'agri_weighbridge',
+        sourceRecordId: scoped.id,
+        idempotencyKey: `evt_agri_${scoped.id}_${Math.round(Number(scoped.paidAmountDzd || 0))}`,
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+      });
+    }
+
     registerUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
@@ -2249,6 +2269,11 @@ export const useAgricultureData = () => {
       undo: () => {
         setWeighbridgeTickets((prev) => prev.filter((t) => t.id !== snap.id));
         void agricultureService.deleteHarvestTicket(snap.id, currentStaffId).catch(() => {});
+        atriumActions.reverseRewardEventsForSource(
+          'agri_weighbridge',
+          snap.id,
+          'Weighbridge ticket undone'
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
@@ -2270,6 +2295,26 @@ export const useAgricultureData = () => {
     const fallbackParcelId = selectedParcelId || latestRef.current.parcels[0]?.id || 'parc_01';
     setWeighbridgeTickets((prev) => prev.map((t) => (t.id === scoped.id ? scoped : t)));
     void agricultureService.upsertHarvestTicket(scoped, fallbackParcelId).catch(() => {});
+
+    const deltaPaid = Math.max(0, Number(scoped.paidAmountDzd || 0) - Number(existing?.paidAmountDzd || 0));
+    if (deltaPaid > 0 && (scoped.crmPartyId || scoped.buyerName)) {
+      atriumActions.emitBusinessRewardEvent({
+        eventType: 'agri_wholesale_settled',
+        sourceVertical: 'agriculture_farming',
+        partyId: scoped.crmPartyId,
+        customerLookup: {
+          entityType: 'agri_client',
+          entityId: scoped.buyerName || scoped.id,
+          displayName: scoped.buyerName,
+        },
+        amountCentimes: dzdToCentimes(deltaPaid),
+        sourceRecordType: 'agri_weighbridge',
+        sourceRecordId: scoped.id,
+        idempotencyKey: `evt_agri_${scoped.id}_${Math.round(Number(scoped.paidAmountDzd || 0))}`,
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+      });
+    }
 
     if (prevSnap) {
       registerUndoEntry({
@@ -2304,6 +2349,11 @@ export const useAgricultureData = () => {
     const fallbackParcelId = selectedParcelId || latestRef.current.parcels[0]?.id || 'parc_01';
     setWeighbridgeTickets((prev) => prev.filter((t) => t.id !== id));
     void agricultureService.deleteHarvestTicket(id, currentStaffId).catch(() => {});
+    atriumActions.reverseRewardEventsForSource(
+      'agri_weighbridge',
+      id,
+      'Weighbridge ticket deleted'
+    );
 
     if (existing) {
       registerUndoEntry({

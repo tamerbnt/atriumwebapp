@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -23,6 +23,11 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { Button } from '@/atrium/core';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
 
 interface PosSplitTipModalProps {
   isOpen: boolean;
@@ -35,6 +40,7 @@ interface PosSplitTipModalProps {
   tableLabel?: string;
   initialCustomerName?: string;
   initialCustomerPhone?: string;
+  customerPartyId?: string | null;
   initialDeliveryAddress?: string;
   initialDeliveryCourier?: string;
   initialDeliveryFeeDzd?: number;
@@ -57,6 +63,7 @@ interface PosSplitTipModalProps {
     cashierName: string;
     customerPhone?: string;
     notes?: string;
+    rewardsRedemption?: CheckoutRewardRedemptionDraft;
   }) => void;
 }
 
@@ -70,6 +77,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   onOrderChannelChange,
   tableLabel,
   initialCustomerPhone = '',
+  customerPartyId = null,
   initialDeliveryAddress = '',
   initialDeliveryCourier = '',
   initialDeliveryFeeDzd = 0,
@@ -107,8 +115,18 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   const [cashierName, setCashierName] = useState<string>(staff[0]?.fullName || 'Cashier Desk');
   const [customerPhone, setCustomerPhone] = useState<string>(initialCustomerPhone);
   const [notes, setNotes] = useState<string>('');
+  const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+    setCustomerPhone(initialCustomerPhone);
+  }, [isOpen, initialCustomerPhone]);
 
   const effectiveDeliveryFee = orderChannel === 'delivery' ? Math.max(0, deliveryFee || 0) : 0;
+  const grossPayableBeforeRewards = Math.max(0, subtotalDzd - discountDzd);
 
   const splitComputation = useMemo(() => {
     const shareTemplates: SplitBillShareInput[] =
@@ -123,7 +141,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
 
     return computeSplitBillShares({
       billSubtotalDzd: subtotalDzd,
-      discountDzd,
+      discountDzd: discountDzd + rewardsDraft.totalDiscountDzd,
       taxDzd,
       deliveryFeeDzd: effectiveDeliveryFee,
       tipDzd: tipInput,
@@ -134,6 +152,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   }, [
     subtotalDzd,
     discountDzd,
+    rewardsDraft.totalDiscountDzd,
     taxDzd,
     effectiveDeliveryFee,
     tipInput,
@@ -155,9 +174,10 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
       : 0;
 
   const usesCash =
-    settlementMode === 'single'
+    payableDzd > 0 &&
+    (settlementMode === 'single'
       ? singleMethod === 'Cash'
-      : splitComputation.shares.some((s) => s.paymentMethod === 'Cash' && s.amountDzd > 0);
+      : splitComputation.shares.some((s) => s.paymentMethod === 'Cash' && s.amountDzd > 0));
 
   const handleConfirmClick = () => {
     if (settlementMode === 'split' && !splitComputation.isBalanced) return;
@@ -187,6 +207,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
       cashierName,
       customerPhone: customerPhone.trim() || undefined,
       notes: notes.trim() || undefined,
+      rewardsRedemption: rewardsDraft.totalDiscountDzd > 0 ? rewardsDraft : undefined,
     });
   };
 
@@ -304,6 +325,15 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
             />
           </div>
         </div>
+
+        <CheckoutRewardsWidget
+          partyId={customerPartyId}
+          phone={customerPhone || initialCustomerPhone}
+          grossPayableDzd={grossPayableBeforeRewards}
+          value={rewardsDraft}
+          onChange={setRewardsDraft}
+          compact
+        />
 
         {/* Payable summary */}
         <div

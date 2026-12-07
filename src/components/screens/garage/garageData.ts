@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { atriumActions, useAtriumSelector } from '../../../services/store';
+import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import {
@@ -2407,6 +2408,25 @@ export const useGarageData = () => {
     setInvoices((prev) => prev.map((i) => (i.id === id ? next : i)));
     void garageService.upsertInvoice(next).catch(() => {});
 
+    if (!existing.isPaid) {
+      atriumActions.emitBusinessRewardEvent({
+        eventType: 'repair_order_settled',
+        sourceVertical: 'auto_garage',
+        customerLookup: {
+          entityType: 'garage_client',
+          entityId: existing.clientId || existing.id,
+          displayName: existing.clientName,
+          phone: existing.clientPhone,
+        },
+        amountCentimes: dzdToCentimes(Number(existing.netToPayDzd || existing.totalTtc || 0)),
+        sourceRecordType: 'garage_invoice',
+        sourceRecordId: existing.id,
+        idempotencyKey: `evt_garage_${existing.id}`,
+        businessId: garageCtx.businessId,
+        branchId: activeBranchId,
+      });
+    }
+
     registerUndoEntry({
       vertical: 'auto_garage',
       operationType: 'status',
@@ -2422,6 +2442,13 @@ export const useGarageData = () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setInvoices((prev) => prev.map((i) => (i.id === prevCopy.id ? prevCopy : i)));
         void garageService.upsertInvoice(withBranch(prevCopy)).catch(() => {});
+        if (!prevCopy.isPaid) {
+          atriumActions.reverseRewardEventsForSource(
+            'garage_invoice',
+            prevCopy.id,
+            'Garage invoice payment undone'
+          );
+        }
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);

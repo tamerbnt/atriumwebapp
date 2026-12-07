@@ -21,6 +21,7 @@ import {
 import { computeAlgerianFiscalStamp, calculateCcpKey } from '../../../utils/logisticsRules';
 import { validateRemittanceCcpBatch, buildMerchantFeeInvoiceSummary } from '../../../utils/logisticsDepth';
 import { atriumActions, useAtriumSelector } from '../../../services/store';
+import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
@@ -1432,6 +1433,34 @@ export const useLogisticsData = () => {
         isSettled: !isAlready,
         settledAt: !isAlready ? new Date().toISOString() : undefined,
       });
+      if (!isAlready) {
+        const policy = atriumActions.getRewardsPolicyForContext(activeBusinessId, activeBranchId);
+        const feeCentimes = dzdToCentimes(Math.max(0, Number(target.shippingFeeDzd || 0)));
+        const codCentimes = dzdToCentimes(Math.max(0, Number(target.codAmountDzd || 0)));
+        atriumActions.emitBusinessRewardEvent({
+          eventType: 'shipment_settled_tier',
+          sourceVertical: 'logistics_delivery',
+          partyId: target.crmPartyId,
+          customerLookup: {
+            entityType: 'merchant',
+            entityId: target.merchantName || target.id,
+            displayName: target.merchantName || target.recipientName,
+          },
+          amountCentimes: feeCentimes + codCentimes,
+          excludedCentimes: policy.excludeCodPrincipal ? codCentimes : 0,
+          sourceRecordType: 'logistics_shipment',
+          sourceRecordId: target.id,
+          idempotencyKey: `evt_log_${target.id}`,
+          businessId: activeBusinessId,
+          branchId: activeBranchId,
+        });
+      } else {
+        atriumActions.reverseRewardEventsForSource(
+          'logistics_shipment',
+          target.id,
+          'Shipment settlement toggled off'
+        );
+      }
     }
   };
 

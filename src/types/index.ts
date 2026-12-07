@@ -8977,7 +8977,8 @@ export type NotificationKind =
   | 'routine_checklist_due'
   | 'site_new_submission'
   | 'site_new_order'
-  | 'delivery_dead_letter_alert';
+  | 'delivery_dead_letter_alert'
+  | 'reward_expiry_notice';
 
 export type NotificationPreset = 'recommended' | 'minimal' | 'custom';
 export type NotificationChannel = 'in_app' | 'email' | 'web_push';

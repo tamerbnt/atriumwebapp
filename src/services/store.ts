@@ -79,6 +79,7 @@ import {
   ToastSyncStatus,
   AppNotification,
   NotificationCategory,
+  NotificationChannel,
   EduCourse,
   EduClassroom,
   EduCohort,
@@ -10726,6 +10727,104 @@ function createAtriumActions() {
     return count;
   };
 
+  const processRewardExpiryNotifications = (): {
+    notifiedLots: number;
+    notifiedParties: number;
+  } => {
+    const ctx = resolveUnifiedContext();
+    const policy = getRewardsPolicyForContext(ctx.businessId, ctx.branchId);
+    const biz = selectCurrentBusinessFromState(globalState);
+    const nowMs = Date.now();
+    const horizonMs = nowMs + Math.max(1, Number(policy.expiryNoticeDays || 14)) * 86_400_000;
+
+    const dueLots = (globalState.rewardLedgerEntries || []).filter((l) => {
+      if (l.businessId !== ctx.businessId) return false;
+      if (l.remainingUnits <= 0 || !l.expiresAt || l.notificationSentAt) return false;
+      const expMs = new Date(l.expiresAt).getTime();
+      return Number.isFinite(expMs) && expMs <= horizonMs;
+    });
+    if (dueLots.length === 0) {
+      return { notifiedLots: 0, notifiedParties: 0 };
+    }
+
+    const notifiedLots = markRewardExpiryNotified(dueLots.map((l) => l.id));
+    const byParty = new Map<string, { partyName: string; lotsCount: number; earliestExp: string }>();
+    for (const lot of dueLots) {
+      const p = resolveActivePartyRecord(lot.partyId);
+      const prev = byParty.get(lot.partyId);
+      const exp = lot.expiresAt || new Date().toISOString();
+      if (!prev) {
+        byParty.set(lot.partyId, {
+          partyName: p?.displayName || 'Customer',
+          lotsCount: 1,
+          earliestExp: exp,
+        });
+      } else {
+        byParty.set(lot.partyId, {
+          partyName: prev.partyName,
+          lotsCount: prev.lotsCount + 1,
+          earliestExp: exp < prev.earliestExp ? exp : prev.earliestExp,
+        });
+      }
+    }
+
+    const isRegulated = biz ? isRegulatedRewardCategory(biz.category) : false;
+    const enabledChannels: NotificationChannel[] = ['in_app'];
+    if (policy.notificationChannels?.email) enabledChannels.push('email');
+    if (policy.notificationChannels?.qr) enabledChannels.push('web_push');
+
+    for (const [partyId, info] of byParty.entries()) {
+      const notifTitle = isRegulated
+        ? ul('Account notice pending', 'Notification dossier client', 'إشعار ملف العميل')
+        : ul(
+            `Reward expiry reminder: ${info.partyName}`,
+            `Rappel expiration fidélité : ${info.partyName}`,
+            `تذكير انتهاء صلاحية المكافآت: ${info.partyName}`
+          );
+      const notifBody = isRegulated
+        ? ul(
+            `${info.lotsCount} credit item(s) nearing validity threshold.`,
+            `${info.lotsCount} élément(s) approchent de la date limite.`,
+            `${info.lotsCount} عناصر تقترب من تاريخ الصلاحية.`
+          )
+        : ul(
+            `${info.lotsCount} reward lot(s) expire by ${info.earliestExp.slice(0, 10)}.`,
+            `${info.lotsCount} lot(s) expirent le ${info.earliestExp.slice(0, 10)}.`,
+            `${info.lotsCount} أرصدة مكافآت تنتهي في ${info.earliestExp.slice(0, 10)}.`
+          );
+
+      const notif = addNotification({
+        title: notifTitle,
+        message: notifBody,
+        type: 'warning',
+        category: 'activity',
+        targetScreen: 'crm',
+      });
+
+      if (typeof window !== 'undefined' && typeof fetch === 'function') {
+        fetch('/api/notifications/enqueue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            notificationId: `${notif.id}_${partyId}`,
+            accountId: ctx.accountId,
+            businessId: ctx.businessId,
+            category: biz?.category || 'pos_inventory',
+            staffId: globalState.currentUser?.id || 'staff_owner',
+            kind: 'reward_expiry_notice',
+            title: notifTitle,
+            body: notifBody,
+            language: globalState.language || 'fr',
+            channels: enabledChannels,
+            dueDispatchAt: new Date().toISOString(),
+          }),
+        }).catch(() => {});
+      }
+    }
+
+    return { notifiedLots, notifiedParties: byParty.size };
+  };
+
   const processRewardExpiryBatch = (): { expiredCount: number; breakageCentimes: number } => {
     const ctx = resolveUnifiedContext();
     const policy = getRewardsPolicyForContext(ctx.businessId, ctx.branchId);
@@ -13044,6 +13143,13 @@ function createAtriumActions() {
       nextStartDate?: string;
       nextExpirationDate?: string;
       nextRemainingSessions?: number;
+      rewardRedemption?: {
+        avoirDzd?: number;
+        creditDzd?: number;
+        pointsSpent?: number;
+        voucherId?: string;
+        totalDiscountDzd?: number;
+      };
     }
   ) => {
     const member = (globalState.members || []).find((m) => m.id === memberId);
@@ -13074,6 +13180,46 @@ function createAtriumActions() {
         ? plan.totalSessions
         : member.remainingSessions;
 
+    const ensured = ensurePartyForEntity({
+      sourceVertical: 'membership_session',
+      entityType: 'member',
+      entityId: member.id,
+      displayName: member.fullName,
+      phone: member.phoneNumber,
+      email: member.email,
+    });
+
+    const grossAmountDzd = Math.max(0, Number(plan?.price?.amount ?? 0));
+    let redeemedDzd = 0;
+    const redOpts = options?.rewardRedemption;
+    if (
+      redOpts &&
+      ((redOpts.avoirDzd || 0) > 0 ||
+        (redOpts.creditDzd || 0) > 0 ||
+        (redOpts.pointsSpent || 0) > 0 ||
+        Boolean(redOpts.voucherId))
+    ) {
+      const res = reserveRewardRedemption({
+        partyId: ensured.party.id,
+        sourceDocType: 'membership_renewal',
+        sourceDocId: `${member.id}_${nextExp}`,
+        avoirCentimes: dzdToCentimes(Math.max(0, redOpts.avoirDzd || 0)),
+        creditCentimes: dzdToCentimes(Math.max(0, redOpts.creditDzd || 0)),
+        points: Math.max(0, Math.round(redOpts.pointsSpent || 0)),
+        voucherId: redOpts.voucherId,
+      });
+      if (!res.ok) {
+        showToast({
+          type: 'warning',
+          title: ul('Redemption Failed', 'Déduction refusée', 'فشل خصم المكافأة'),
+          message: res.errorMessage,
+        });
+        return null;
+      }
+      commitRewardRedemption(res.redemption.id);
+      redeemedDzd = Math.min(grossAmountDzd, Math.round(res.redemption.discountCentimes / 100));
+    }
+
     updateMember(member.id, {
       status: 'Active',
       startDate: baseStart,
@@ -13081,34 +13227,30 @@ function createAtriumActions() {
       remainingSessions: nextSessions,
     });
 
-    const ensured = ensurePartyForEntity({
-      entityType: 'member',
-      entityId: member.id,
-      displayName: member.fullName,
-      phone: member.phoneNumber,
-      email: member.email,
-      notes: member.notes,
-    });
-
-    const amountDzd = Math.max(0, Number(plan?.price?.amount ?? 0));
-    if (amountDzd > 0) {
+    const netCashDzd = Math.max(0, grossAmountDzd - redeemedDzd);
+    if (netCashDzd > 0) {
       recordUnifiedPayment({
         sourceVertical: 'membership_session',
         partyId: ensured.party.id,
         partyName: member.fullName,
         method: options?.paymentMethod || 'cash',
         direction: 'inflow',
-        amountDzd,
-        notes: `Renouvellement abonnement · ${plan?.name || member.membershipPlanName || member.id}`,
+        amountDzd: netCashDzd,
+        notes: [
+          `Renouvellement abonnement · ${plan?.name || member.membershipPlanName || member.id}`,
+          redeemedDzd > 0 ? `Rewards/Avoir: -${redeemedDzd} DA` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
         skipRewardEvent: true,
       });
     }
 
-    emitBusinessRewardEvent({
+    const evt = emitBusinessRewardEvent({
       eventType: 'membership_renewed',
       sourceVertical: 'membership_session',
       partyId: ensured.party.id,
-      amountCentimes: dzdToCentimes(amountDzd),
+      amountCentimes: dzdToCentimes(netCashDzd),
       sourceRecordType: 'membership_renewal',
       sourceRecordId: `${member.id}_${nextExp}`,
       idempotencyKey: `evt_mem_renew_${member.id}_${nextExp}`,
@@ -13120,13 +13262,28 @@ function createAtriumActions() {
       },
     });
 
+    let finalExp = nextExp;
+    if (evt && evt.status === 'processed') {
+      const bonusDays = (globalState.rewardLedgerEntries || [])
+        .filter((l) => l.eventId === evt.id && l.currencyKind === 'days' && l.units > 0)
+        .reduce((s, l) => s + l.units, 0);
+      if (bonusDays > 0) {
+        const expMs = Date.parse(`${nextExp}T00:00:00.000Z`);
+        if (Number.isFinite(expMs)) {
+          finalExp = new Date(expMs + bonusDays * 86_400_000).toISOString().slice(0, 10);
+          updateMember(member.id, { expirationDate: finalExp });
+        }
+      }
+    }
+
     return {
       memberId: member.id,
       partyId: ensured.party.id,
       nextStartDate: baseStart,
-      nextExpirationDate: nextExp,
+      nextExpirationDate: finalExp,
       nextRemainingSessions: nextSessions,
-      amountDzd,
+      amountDzd: netCashDzd,
+      discountDzd: redeemedDzd,
     };
   };
 
@@ -15249,6 +15406,9 @@ function createAtriumActions() {
     }
 
     const after = captureStoreSlices(['appointments']);
+    if (status === 'Cancelled' || status === 'NoShow') {
+      reverseRewardEventsForSource('salon_appointment', id, `Appointment ${status}`);
+    }
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'status',
@@ -16908,6 +17068,8 @@ function createAtriumActions() {
     customerPhone?: string;
     amountTendered?: number;
     changeGiven?: number;
+    rewardRedemptionId?: string;
+    partyId?: string;
   }) => {
     const order = (globalState.posKitchenOrders || []).find((o) => o.id === input.orderId);
     if (!order || order.kdsStatus === 'settled' || order.kdsStatus === 'voided') {
@@ -16964,6 +17126,8 @@ function createAtriumActions() {
         changeGiven: input.changeGiven,
         customerName: input.customerName || order.customerName,
         customerPhone: input.customerPhone || order.customerPhone,
+        partyId: input.partyId,
+        rewardRedemptionId: input.rewardRedemptionId,
       }
     );
 
@@ -21557,6 +21721,37 @@ function createAtriumActions() {
       if (checkInLog) rentalService.upsertAssetCheckLog(checkInLog).catch(console.warn);
     }
 
+    const alreadyRewarded = (globalState.rewardEvents || []).some(
+      (e) => e.sourceRecordType === 'rental_booking' && e.sourceRecordId === booking.id && e.status !== 'reversed'
+    );
+    if (nextBooking && nextBooking.balanceDue <= 0 && Number(nextBooking.paidAmount || 0) > 0 && !alreadyRewarded) {
+      const policy = getRewardsPolicyForContext(
+        booking.businessId || globalState.currentBusinessId,
+        booking.branchId || globalState.currentBranchId
+      );
+      const depositDzd = Math.max(0, Number(booking.depositAmount || 0));
+      const paidCentimes = dzdToCentimes(Number(nextBooking.paidAmount || 0));
+      emitBusinessRewardEvent({
+        eventType: 'rental_settled',
+        sourceVertical: 'rental_booking',
+        customerLookup: {
+          entityType: 'renter',
+          entityId: booking.renterId || booking.id,
+          displayName: booking.renterName,
+          phone: booking.renterPhone,
+          email: booking.renterEmail,
+        },
+        amountCentimes: paidCentimes,
+        excludedCentimes:
+          policy.excludeRentalDeposits && depositDzd > 0
+            ? Math.max(0, paidCentimes - dzdToCentimes(Number(nextBooking.totalAmount || 0)))
+            : 0,
+        sourceRecordType: 'rental_booking',
+        sourceRecordId: booking.id,
+        idempotencyKey: `evt_rental_chk_${booking.id}`,
+      });
+    }
+
     const after = captureStoreSlices(['rentalBookings', 'rentableUnits', 'rentalAssetLogs']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
@@ -22545,6 +22740,7 @@ function createAtriumActions() {
       instrumentNumber: input.instrumentNumber,
       instrumentBank: input.instrumentBank,
       notes: input.notes || `Rental booking ${booking.unitName} (${booking.id})`,
+      skipRewardEvent: true,
     });
 
     if (payment) {
@@ -22564,6 +22760,31 @@ function createAtriumActions() {
         balanceDue: nextBalance,
         stagedPaymentSchedule: nextSchedule,
       });
+
+      if (payment.status === 'posted') {
+        const policy = getRewardsPolicyForContext(
+          booking.businessId || globalState.currentBusinessId,
+          booking.branchId || globalState.currentBranchId
+        );
+        const depositCentimes = dzdToCentimes(Math.max(0, Number(booking.depositAmount || 0)));
+        const overTotalCentimes = Math.max(
+          0,
+          dzdToCentimes(nextPaid) - dzdToCentimes(Number(booking.totalAmount || 0))
+        );
+        const excludedCentimes = policy.excludeRentalDeposits
+          ? Math.min(payment.amountCentimes, Math.min(depositCentimes, overTotalCentimes))
+          : 0;
+        emitBusinessRewardEvent({
+          eventType: 'rental_settled',
+          sourceVertical: 'rental_booking',
+          partyId: partyLink.party.id,
+          amountCentimes: payment.amountCentimes,
+          excludedCentimes,
+          sourceRecordType: 'rental_booking',
+          sourceRecordId: booking.id,
+          idempotencyKey: `evt_rental_pay_${payment.id}`,
+        });
+      }
     }
     return payment;
   };
@@ -23604,6 +23825,26 @@ function createAtriumActions() {
     if (updatedEn && isSupabaseConfigured()) {
       educationService.upsertEnrollment(updatedEn).catch(() => {});
     }
+    const student = (globalState.eduStudents || []).find((s) => s.id === prevEn.studentId);
+    const tuitionSourceId = `${enrollmentId}_${installmentIndex}`;
+    if (amount > 0) {
+      emitBusinessRewardEvent({
+        eventType: 'tuition_paid',
+        sourceVertical: 'education_cohort',
+        customerLookup: {
+          entityType: 'student',
+          entityId: prevEn.studentId,
+          displayName: student?.guardianName || prevEn.studentName,
+          phone: student?.guardianPhone || student?.phone,
+          email: student?.email,
+        },
+        amountCentimes: dzdToCentimes(amount),
+        sourceRecordType: 'edu_tuition',
+        sourceRecordId: tuitionSourceId,
+        idempotencyKey: `evt_edu_${enrollmentId}_${installmentIndex}_${Math.round(amount)}`,
+      });
+    }
+
     const after = captureStoreSlices(['eduEnrollments']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
@@ -23617,6 +23858,7 @@ function createAtriumActions() {
       toastType: 'success',
       undo: () => {
         restoreStoreSlices(before);
+        reverseRewardEventsForSource('edu_tuition', tuitionSourceId, 'Tuition payment undone');
         if (isSupabaseConfigured()) {
           educationService.upsertEnrollment(prevEn).catch(() => {});
         }
@@ -24481,6 +24723,25 @@ function createAtriumActions() {
     notify();
     if (isSupabaseConfigured()) {
       educationService.upsertEnrollment(updatedEn).catch(() => {});
+    }
+
+    if (additionalRefundDzd > 0) {
+      const matchingTuitionEvents = (globalState.rewardEvents || []).filter(
+        (ev) =>
+          ev.sourceRecordType === 'edu_tuition' &&
+          typeof ev.sourceRecordId === 'string' &&
+          ev.sourceRecordId.startsWith(`${en.id}_`) &&
+          ev.status === 'processed'
+      );
+      for (const ev of matchingTuitionEvents) {
+        if (ev.sourceRecordId) {
+          reverseRewardEventsForSource(
+            'edu_tuition',
+            ev.sourceRecordId,
+            input.refundReason || 'Tuition refunded'
+          );
+        }
+      }
     }
 
     const after = captureStoreSlices(['eduEnrollments', 'unifiedDocuments', 'unifiedPayments']);
@@ -26397,6 +26658,32 @@ function createAtriumActions() {
         additionalInvoicedDzd ?? null
       )
       .catch(() => {});
+    const proj = (globalState.pmProjects || []).find((p) => p.id === prev.projectId);
+    const eventAmountDzd =
+      Number(additionalInvoicedDzd || 0) > 0
+        ? Number(additionalInvoicedDzd)
+        : clampedPct >= 100 && Number(prev.amountDzd || 0) > 0 && Number(prev.invoicedAmountDzd || 0) === 0
+        ? Number(prev.amountDzd)
+        : 0;
+    if (
+      eventAmountDzd > 0 &&
+      (clampedPct > Number(prev.approvedPct || 0) || Number(additionalInvoicedDzd || 0) > 0)
+    ) {
+      emitBusinessRewardEvent({
+        eventType: 'milestone_approved',
+        sourceVertical: 'project_milestone',
+        customerLookup: {
+          entityType: 'b2b_client',
+          entityId: proj?.clientId || prev.projectId,
+          displayName: proj?.clientName || prev.title,
+        },
+        amountCentimes: dzdToCentimes(eventAmountDzd),
+        sourceRecordType: 'pm_milestone',
+        sourceRecordId: milestoneId,
+        idempotencyKey: `evt_pm_${milestoneId}_${clampedPct}_${Math.round(eventAmountDzd)}`,
+      });
+    }
+
     const after = captureStoreSlices(['pmMilestones']);
     registerUndoEntry({
       vertical: 'project_milestone',
@@ -26410,6 +26697,7 @@ function createAtriumActions() {
       toastType: 'success',
       undo: () => {
         restoreStoreSlices(before);
+        reverseRewardEventsForSource('pm_milestone', milestoneId, 'Milestone approval undone');
         if (isSupabaseConfigured()) {
           projectMilestoneService.upsertMilestone(prev).catch(() => {});
         }
@@ -28425,6 +28713,37 @@ function createAtriumActions() {
     if (isSupabaseConfigured()) {
       tradingService.upsertCommercialDoc(newDoc).catch(() => {});
     }
+
+    if ((newDoc.type === 'avoir' || newDoc.type === 'retour') && newDoc.linkedDocId && newDoc.status !== 'Canceled') {
+      reverseRewardEventsForSource(
+        'commercial_doc',
+        newDoc.linkedDocId,
+        `Credit note ${newDoc.docNumber}`
+      );
+    } else if (newDoc.type === 'facture' && newDoc.status === 'Paid') {
+      const linkedAvoirsDzd = (globalState.commercialDocs || [])
+        .filter((d) => (d.type === 'avoir' || d.type === 'retour') && d.linkedDocId === newDoc.id && d.status !== 'Canceled')
+        .reduce((s, d) => s + Number(d.totalTtc || 0), 0);
+      const netEligibleCentimes = Math.max(0, dzdToCentimes(Number(newDoc.totalTtc || 0) - linkedAvoirsDzd));
+      if (netEligibleCentimes > 0) {
+        emitBusinessRewardEvent({
+          eventType: 'invoice_paid_on_time',
+          sourceVertical: 'trading_commercial',
+          customerLookup: {
+            entityType: 'b2b_client',
+            entityId: newDoc.clientId,
+            displayName: targetClient?.companyName || newDoc.clientName,
+            phone: targetClient?.phone,
+            email: targetClient?.email,
+          },
+          amountCentimes: netEligibleCentimes,
+          sourceRecordType: 'commercial_doc',
+          sourceRecordId: newDoc.id,
+          idempotencyKey: `evt_cdoc_${newDoc.id}`,
+        });
+      }
+    }
+
     const after = captureStoreSlices(['commercialDocs']);
     registerUndoEntry({
       vertical: 'trading_commercial',
@@ -28438,6 +28757,7 @@ function createAtriumActions() {
       toastType: 'success',
       undo: () => {
         restoreStoreSlices(before);
+        reverseRewardEventsForSource('commercial_doc', id, 'Document creation undone');
         if (isSupabaseConfigured()) {
           tradingService.deleteCommercialDoc(id, globalState.currentUser?.id).catch(() => {});
         }
@@ -28558,6 +28878,36 @@ function createAtriumActions() {
     if (target && isSupabaseConfigured()) {
       tradingService.upsertCommercialDoc(target).catch(() => {});
     }
+    if (target) {
+      if (target.type === 'facture' && target.status === 'Paid' && prev.status !== 'Paid') {
+        const linkedAvoirsDzd = updatedDocs
+          .filter((d) => (d.type === 'avoir' || d.type === 'retour') && d.linkedDocId === target.id && d.status !== 'Canceled')
+          .reduce((s, d) => s + Number(d.totalTtc || 0), 0);
+        const netEligibleCentimes = Math.max(0, dzdToCentimes(Number(target.totalTtc || 0) - linkedAvoirsDzd));
+        if (netEligibleCentimes > 0) {
+          emitBusinessRewardEvent({
+            eventType: 'invoice_paid_on_time',
+            sourceVertical: 'trading_commercial',
+            customerLookup: {
+              entityType: 'b2b_client',
+              entityId: target.clientId,
+              displayName: targetClient?.companyName || target.clientName,
+              phone: targetClient?.phone,
+              email: targetClient?.email,
+            },
+            amountCentimes: netEligibleCentimes,
+            sourceRecordType: 'commercial_doc',
+            sourceRecordId: target.id,
+            idempotencyKey: `evt_cdoc_${target.id}`,
+          });
+        }
+      } else if (prev.status === 'Paid' && target.status !== 'Paid') {
+        reverseRewardEventsForSource('commercial_doc', target.id, `Document status changed to ${target.status}`);
+      } else if ((target.type === 'avoir' || target.type === 'retour') && target.linkedDocId && target.status !== 'Canceled') {
+        reverseRewardEventsForSource('commercial_doc', target.linkedDocId, `Credit note ${target.docNumber}`);
+      }
+    }
+
     const after = captureStoreSlices(['commercialDocs']);
     const opType: UndoOperationType = updates.status && updates.status !== prev.status ? 'status' : 'edit';
     registerUndoEntry({
@@ -28572,6 +28922,9 @@ function createAtriumActions() {
       toastType: 'info',
       undo: () => {
         restoreStoreSlices(before);
+        if (target?.status === 'Paid' && prev.status !== 'Paid') {
+          reverseRewardEventsForSource('commercial_doc', id, 'Document payment undone');
+        }
         if (isSupabaseConfigured()) {
           tradingService.upsertCommercialDoc(prev).catch(() => {});
         }
@@ -32910,6 +33263,7 @@ function createAtriumActions() {
     method: UnifiedPaymentMethod | string;
     direction?: 'inflow' | 'outflow';
     amountDzd: number;
+    excludedCentimes?: number;
     currency?: UnifiedCurrency;
     fxRate?: number;
     paymentDate?: string;
@@ -33098,6 +33452,7 @@ function createAtriumActions() {
               displayName: paymentRecord.partyName,
             },
         amountCentimes: paymentRecord.amountCentimes,
+        excludedCentimes: input.excludedCentimes,
         sourceRecordType: 'unified_payment',
         sourceRecordId: paymentRecord.id,
         idempotencyKey: `evt_upay_${paymentRecord.id}`,
@@ -34201,9 +34556,15 @@ function createAtriumActions() {
       (w) => w.partyId === target.id && !w.deletedAt
     );
 
-    const movedAvoir = sourceWallets.reduce((s, w) => s + w.prepaidAvoirCentimes, 0);
+    const movedAvoir =
+      sourceWallets.length > 0
+        ? sourceWallets.reduce((s, w) => s + w.prepaidAvoirCentimes, 0)
+        : Math.max(0, Math.round(source.walletBalanceCentimes || 0));
     const movedCredit = sourceWallets.reduce((s, w) => s + w.rewardCreditCentimes, 0);
-    const movedPoints = sourceWallets.reduce((s, w) => s + w.pointsBalance, 0);
+    const movedPoints =
+      sourceWallets.length > 0
+        ? sourceWallets.reduce((s, w) => s + w.pointsBalance, 0)
+        : Math.max(0, Math.round(source.loyaltyPoints || 0));
     const movedValueCentimes =
       movedAvoir + movedCredit + movedPoints * Math.max(0, policy.pointUnitValueCentimes || 0);
 
@@ -34218,7 +34579,7 @@ function createAtriumActions() {
 
     const { wallet: resolvedTargetWallet } = findOrInitRewardWallet({
       wallets: targetWallet ? [targetWallet] : [],
-      party: plan.mergedTarget,
+      party: target,
       accountId: target.accountId,
       businessId: target.businessId,
       branchId: globalState.currentBranchId,
@@ -34242,6 +34603,12 @@ function createAtriumActions() {
       stampsByProgram: mergedStamps,
       updatedAt: nowIso,
       version: (resolvedTargetWallet.version ?? 1) + 1,
+    };
+
+    const syncedMergedTarget: CrmParty = {
+      ...plan.mergedTarget,
+      walletBalanceCentimes: updatedTargetWallet.prepaidAvoirCentimes,
+      loyaltyPoints: updatedTargetWallet.pointsBalance,
     };
 
     const mergeLedgerEntry: RewardLedgerEntry | null =
@@ -34273,7 +34640,7 @@ function createAtriumActions() {
     globalState = {
       ...globalState,
       crmParties: (globalState.crmParties || []).map((p) => {
-        if (p.id === target.id) return plan.mergedTarget;
+        if (p.id === target.id) return syncedMergedTarget;
         if (p.id === source.id) return plan.sourceParty;
         return p;
       }),
@@ -40018,6 +40385,7 @@ function createAtriumActions() {
     extendActingStaffActivity: extendActingStaffActivityAction,
     openQuickTaskModal: openQuickTaskModalAction,
     closeQuickTaskModal: closeQuickTaskModalAction,
+    getRewardsPolicyForContext,
     upsertRewardPolicy,
     upsertRewardProgram,
     toggleRewardProgramKillSwitch,
@@ -40035,6 +40403,7 @@ function createAtriumActions() {
     issueRewardVoucher,
     registerRewardReferral,
     markRewardExpiryNotified,
+    processRewardExpiryNotifications,
     processRewardExpiryBatch,
     syncGroupBEntities,
     showToast,

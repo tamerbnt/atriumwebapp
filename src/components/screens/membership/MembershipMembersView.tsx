@@ -51,6 +51,12 @@ import {
   ClientSmartPassModal,
   type ClientSmartPassSubject,
 } from '../../common/autoid/ClientSmartPassModal';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
+import { selectCurrentCrmPartyLinksFromState } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
@@ -216,10 +222,16 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const [memberSortDir, setMemberSortDir] = useState<'asc' | 'desc'>('asc');
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [isAutoRenewModalOpen, setIsAutoRenewModalOpen] = useState(false);
+  const [renewTargetMember, setRenewTargetMember] = useState<Member | null>(null);
+  const [renewPaymentMethod, setRenewPaymentMethod] = useState<string>('cash');
+  const [renewRewardsDraft, setRenewRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
   const [smartPassMember, setSmartPassMember] = useState<Member | null>(null);
   const [batchBadgeMembers, setBatchBadgeMembers] = useState<Member[] | null>(null);
   const [panelInitialTab, setPanelInitialTab] = useState<'overview' | 'access' | 'billing'>('overview');
   const [isFilterPopoverOpen, setIsFilterPopoverOpen] = useState(false);
+  const crmPartyLinks = useAtriumSelector(selectCurrentCrmPartyLinksFromState);
 
   const panelOpenerRef = useRef<any>(null);
   const lastSelectedIdxRef = useRef(-1);
@@ -809,9 +821,11 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     (id: string) => {
       const m = membersByIdRef.current.get(String(id));
       if (!m) return;
-      renewMemberSubscription(m.id);
+      setRenewPaymentMethod('cash');
+      setRenewRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+      setRenewTargetMember(m);
     },
-    [renewMemberSubscription]
+    []
   );
 
   const handleToggleStatusRow = useCallback(
@@ -2010,6 +2024,119 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           </div>
         </div>
       </KineticModalShell>
+
+      {renewTargetMember && (() => {
+        const matchedPlan =
+          plans.find((p) => p.id === renewTargetMember.membershipPlanId) ||
+          plans.find(
+            (p) =>
+              renewTargetMember.membershipPlanName &&
+              p.name.toLowerCase() === renewTargetMember.membershipPlanName.toLowerCase()
+          );
+        const grossPlanDzd = Math.max(0, Number(matchedPlan?.price?.amount ?? 0));
+        const netRenewalDzd = Math.max(0, grossPlanDzd - renewRewardsDraft.totalDiscountDzd);
+        const linkedPartyId = crmPartyLinks.find(
+          (l) => !l.deletedAt && l.entityId === renewTargetMember.id
+        )?.partyId;
+
+        return (
+          <KineticModalShell
+            isOpen={Boolean(renewTargetMember)}
+            onClose={() => setRenewTargetMember(null)}
+            maxWidthClass="max-w-md"
+            zIndexClass="z-50"
+            ariaLabel={language === 'ar' ? 'تجديد الاشتراك' : language === 'en' ? 'Renew Membership' : 'Renouveler l’abonnement'}
+          >
+            <div
+              dir={language === 'ar' ? 'rtl' : 'ltr'}
+              data-sq="panel"
+              data-sq-border="solid"
+              className="w-full bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+                <h3 className="t-card font-semibold">
+                  {language === 'ar' ? 'تجديد الاشتراك' : language === 'en' ? 'Renew Subscription' : 'Renouveler l’abonnement'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setRenewTargetMember(null)}
+                  className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1.5 t-cap">
+                <div className="flex justify-between font-semibold">
+                  <span>{renewTargetMember.fullName}</span>
+                  <span>{matchedPlan?.name || renewTargetMember.membershipPlanName || '—'}</span>
+                </div>
+                <div className="flex justify-between tabular-nums text-[var(--muted)]">
+                  <span>{language === 'ar' ? 'سعر الباقة' : language === 'en' ? 'Plan Rate' : 'Tarif formule'}</span>
+                  <span className="font-semibold text-[var(--ink)]">{formatMoney(grossPlanDzd)}</span>
+                </div>
+                {renewRewardsDraft.totalDiscountDzd > 0 && (
+                  <div className="flex justify-between tabular-nums text-[var(--ok-fg)] font-semibold">
+                    <span>{language === 'ar' ? 'خصم المكافآت' : language === 'en' ? 'Rewards / Avoir' : 'Fidélité / Avoir'}</span>
+                    <span>-{formatMoney(renewRewardsDraft.totalDiscountDzd)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-1.5 border-t border-[var(--atr-divider)] font-semibold tabular-nums">
+                  <span>{language === 'ar' ? 'الصافي للدفع' : language === 'en' ? 'Net Payable' : 'Net à payer'}</span>
+                  <span className="text-[var(--brand-text)]">{formatMoney(netRenewalDzd)}</span>
+                </div>
+              </div>
+
+              <CheckoutRewardsWidget
+                partyId={linkedPartyId}
+                phone={renewTargetMember.phoneNumber}
+                grossPayableDzd={grossPlanDzd}
+                value={renewRewardsDraft}
+                onChange={setRenewRewardsDraft}
+                compact
+              />
+
+              {netRenewalDzd > 0 && (
+                <label className="flex flex-col gap-1 t-cap">
+                  <span className="text-[var(--muted)] font-semibold">
+                    {language === 'ar' ? 'طريقة الدفع' : language === 'en' ? 'Payment Method' : 'Mode de règlement'}
+                  </span>
+                  <select
+                    value={renewPaymentMethod}
+                    onChange={(e) => setRenewPaymentMethod(e.target.value)}
+                    className="h-9 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--line)] text-[var(--ink)]"
+                  >
+                    <option value="cash">{language === 'ar' ? 'نقداً' : language === 'en' ? 'Cash' : 'Espèces'}</option>
+                    <option value="baridimob">BaridiMob</option>
+                    <option value="cib">CIB / Edahabia</option>
+                    <option value="bank_transfer">{language === 'ar' ? 'تحويل بنكي' : language === 'en' ? 'Bank Transfer' : 'Virement'}</option>
+                  </select>
+                </label>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+                <Button type="button" tone="soft" size={36} onClick={() => setRenewTargetMember(null)}>
+                  {language === 'ar' ? 'إلغاء' : language === 'en' ? 'Cancel' : 'Annuler'}
+                </Button>
+                <Button
+                  type="button"
+                  tone="accent"
+                  size={36}
+                  onClick={() => {
+                    renewMemberSubscription(renewTargetMember.id, {
+                      paymentMethod: renewPaymentMethod,
+                      rewardRedemption: renewRewardsDraft.totalDiscountDzd > 0 ? renewRewardsDraft : undefined,
+                    });
+                    setRenewTargetMember(null);
+                  }}
+                >
+                  <RefreshCw className="w-4 h-4 mr-1.5" />
+                  {language === 'ar' ? 'تأكيد التجديد' : language === 'en' ? 'Confirm Renewal' : 'Valider renouvellement'}
+                </Button>
+              </div>
+            </div>
+          </KineticModalShell>
+        );
+      })()}
 
       {(smartPassMember || (batchBadgeMembers && batchBadgeMembers.length > 0)) && (() => {
         const toSubject = (m: Member): ClientSmartPassSubject => ({

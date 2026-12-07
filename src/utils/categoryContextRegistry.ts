@@ -577,6 +577,7 @@ export const NOTIFICATION_KIND_LIST: readonly NotificationKind[] = [
   'site_new_submission',
   'site_new_order',
   'delivery_dead_letter_alert',
+  'reward_expiry_notice',
 ] as const;
 
 export function buildNotificationDefaultsForPreset(

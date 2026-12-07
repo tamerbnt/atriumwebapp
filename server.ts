@@ -33,7 +33,9 @@ import {
   renderPublicTrackPageHtml,
   resolveSiteBySlugOrHost,
   syncPublicSiteSnapshotToServer,
+  syncPublicVouchersForBusiness,
   updateSiteSubmissionStatus,
+  validatePublicSiteVoucher,
 } from './src/server/publicSiteEngine';
 import {
   checkCardScanRateLimit,
@@ -949,6 +951,16 @@ async function createApp() {
     res.json({ ok: true, siteId: saved.id, slug: saved.slug, status: saved.status });
   });
 
+  app.post('/api/sites/:siteId/vouchers/sync', requireValidUserIfConfigured, (req, res) => {
+    const body = (req.body || {}) as { businessId?: string; vouchers?: any[] };
+    if (!body.businessId || !Array.isArray(body.vouchers)) {
+      res.status(400).json({ ok: false, error: 'Missing businessId or vouchers array' });
+      return;
+    }
+    const syncedCount = syncPublicVouchersForBusiness(String(body.businessId), body.vouchers);
+    res.json({ ok: true, siteId: String(req.params.siteId || ''), syncedCount });
+  });
+
   app.get('/api/sites/:siteId/submissions', requireValidUserIfConfigured, (req, res) => {
     res.json({ ok: true, submissions: listSubmissionsForSite(String(req.params.siteId || '')) });
   });
@@ -1017,6 +1029,32 @@ async function createApp() {
       deduplicated: result.deduplicated,
       submission: result.submission,
     });
+  });
+
+  app.post('/api/public/sites/:slug/validate-voucher', (req, res) => {
+    const slug = String(req.params.slug || '');
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      '127.0.0.1';
+    const userAgent = String(req.headers['user-agent'] || '');
+    const rl = checkCgnatRateLimit({ ip, userAgent, slug: `${slug}_voucher`, maxRequests: 25 });
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many requests' });
+      return;
+    }
+    const body = (req.body || {}) as { code?: string; subtotalCentimes?: number };
+    const result = validatePublicSiteVoucher(
+      slug,
+      String(body.code || ''),
+      Number(body.subtotalCentimes || 0)
+    );
+    if (!result.ok) {
+      res.status(400).json(result);
+      return;
+    }
+    res.json(result);
   });
 
   app.get('/api/public/sites/:slug/track', (req, res) => {

@@ -1,15 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Wallet, X } from 'lucide-react';
 import type { UnifiedDocument, UnifiedPayment, UnifiedPaymentMethod } from '../../../types/index';
-import { centimesToDzd } from '../../../utils/money';
+import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
-import { useAtriumActions, useAtriumSelector, shallowEqualObjects } from '../../../services/store';
+import {
+  useAtriumActions,
+  useAtriumSelector,
+  shallowEqualObjects,
+  selectCurrentCrmPartiesFromState,
+  showToast,
+} from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { FiscalDateWarningBanner } from '../governance/FiscalDateWarningBanner';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../rewards/CheckoutRewardsWidget';
 
 interface UnifiedPaymentModalProps {
   isOpen: boolean;
@@ -17,6 +28,7 @@ interface UnifiedPaymentModalProps {
   sourceVertical?: string;
   partyId?: string;
   partyName: string;
+  partyPhone?: string;
   defaultAmountDzd?: number;
   initialSelectedDocId?: string;
   onRecorded?: (payment: UnifiedPayment) => void;
@@ -28,6 +40,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
   sourceVertical,
   partyId,
   partyName,
+  partyPhone,
   defaultAmountDzd = 0,
   initialSelectedDocId,
   onRecorded,
@@ -35,22 +48,35 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
   const { language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { recordUnifiedPayment } = useAtriumActions();
-  const { unifiedDocuments } = useAtriumSelector(
+  const {
+    recordUnifiedPayment,
+    reserveRewardRedemption,
+    commitRewardRedemption,
+  } = useAtriumActions();
+  const { unifiedDocuments, crmParties } = useAtriumSelector(
     (s) => ({
       unifiedDocuments: s.unifiedDocuments || [],
+      crmParties: selectCurrentCrmPartiesFromState(s),
     }),
     shallowEqualObjects
   );
+
+  const resolvedPartyId = useMemo(() => {
+    if (partyId) return partyId;
+    const match = crmParties.find(
+      (p) => !p.deletedAt && p.displayName.trim().toLowerCase() === (partyName || '').trim().toLowerCase()
+    );
+    return match?.id;
+  }, [partyId, crmParties, partyName]);
 
   const openInvoices = useMemo(() => {
     return unifiedDocuments.filter((doc) => {
       if (doc.balanceDueCentimes <= 0) return false;
       if (doc.status === 'Voided' || doc.status === 'Canceled') return false;
-      if (partyId && doc.partyId) return doc.partyId === partyId;
+      if (resolvedPartyId && doc.partyId) return doc.partyId === resolvedPartyId;
       return doc.partyName.toLowerCase() === (partyName || '').toLowerCase();
     });
-  }, [unifiedDocuments, partyId, partyName]);
+  }, [unifiedDocuments, resolvedPartyId, partyName]);
 
   const [amountDzd, setAmountDzd] = useState(defaultAmountDzd);
   const [method, setMethod] = useState<UnifiedPaymentMethod>('cash');
@@ -60,6 +86,9 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
   const [instrumentBank, setInstrumentBank] = useState('');
   const [instrumentDueDate, setInstrumentDueDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -69,6 +98,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
     setInstrumentBank('');
     setInstrumentDueDate('');
     setNotes('');
+    setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     const initSet = new Set<string>();
     if (initialSelectedDocId) {
       initSet.add(initialSelectedDocId);
@@ -89,27 +119,69 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
   }, [isOpen, defaultAmountDzd, initialSelectedDocId, openInvoices.length]);
 
   const isInstrument = method === 'cheque' || method === 'traite';
+  const netCashToCollectDzd = Math.max(0, amountDzd - rewardsDraft.totalDiscountDzd);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (amountDzd <= 0) return;
-    if (isInstrument && !instrumentNumber.trim()) return;
+    if (amountDzd <= 0 && rewardsDraft.totalDiscountDzd <= 0) return;
+    if (isInstrument && netCashToCollectDzd > 0 && !instrumentNumber.trim()) return;
     const allocations = Array.from(selectedDocIds).map((docId) => ({ documentId: docId }));
-    const payment = recordUnifiedPayment({
-      sourceVertical,
-      partyId,
-      partyName,
-      method,
-      amountDzd,
-      paymentDate,
-      allocations,
-      instrumentNumber: isInstrument ? instrumentNumber.trim() : undefined,
-      instrumentBank: isInstrument ? instrumentBank.trim() || undefined : undefined,
-      instrumentDueDate: isInstrument ? instrumentDueDate || undefined : undefined,
-      notes: notes.trim() || undefined,
-    });
-    if (payment) {
-      onRecorded?.(payment);
+
+    const targetPartyId = rewardsDraft.resolvedPartyId || resolvedPartyId;
+    if (rewardsDraft.totalDiscountDzd > 0 && targetPartyId) {
+      const docRef = allocations[0]?.documentId || `upay_${Date.now()}`;
+      const res = reserveRewardRedemption({
+        partyId: targetPartyId,
+        sourceDocType: 'unified_payment',
+        sourceDocId: docRef,
+        avoirCentimes: dzdToCentimes(rewardsDraft.avoirDzd),
+        creditCentimes: dzdToCentimes(rewardsDraft.creditDzd),
+        points: rewardsDraft.pointsSpent,
+        voucherId: rewardsDraft.voucherId,
+      });
+      if (!res.ok) {
+        showToast({
+          type: 'error',
+          title: isAr ? 'تعذر خصم المكافأة' : isEn ? 'Redemption Failed' : 'Échec de déduction fidélité',
+          message: res.errorMessage,
+        });
+        return;
+      }
+      commitRewardRedemption(res.redemption.id);
+    }
+
+    const rewardNote =
+      rewardsDraft.totalDiscountDzd > 0
+        ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} DZD${
+            rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''
+          }`
+        : '';
+    const mergedNotes = [notes.trim(), rewardNote].filter(Boolean).join(' · ') || undefined;
+
+    if (netCashToCollectDzd > 0) {
+      const payment = recordUnifiedPayment({
+        sourceVertical,
+        partyId: targetPartyId,
+        partyName,
+        method,
+        amountDzd: netCashToCollectDzd,
+        paymentDate,
+        allocations,
+        instrumentNumber: isInstrument ? instrumentNumber.trim() : undefined,
+        instrumentBank: isInstrument ? instrumentBank.trim() || undefined : undefined,
+        instrumentDueDate: isInstrument ? instrumentDueDate || undefined : undefined,
+        notes: mergedNotes,
+      });
+      if (payment) {
+        onRecorded?.(payment);
+        onClose();
+      }
+    } else if (rewardsDraft.totalDiscountDzd > 0) {
+      showToast({
+        type: 'success',
+        title: isAr ? 'تمت التسوية بالمكافآت / الرصيد' : isEn ? 'Settled via Rewards / Avoir' : 'Réglé par Fidélité / Avoir',
+        message: `${partyName} · -${rewardsDraft.totalDiscountDzd.toLocaleString('en-US')} DZD`,
+      });
       onClose();
     }
   };
@@ -151,7 +223,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <LabelInput
-              label={isAr ? 'المبلغ (DZD) *' : isEn ? 'Amount (DZD) *' : 'Montant encaissé (DZD) *'}
+              label={isAr ? 'المبلغ المستحق (DZD) *' : isEn ? 'Amount Due (DZD) *' : 'Montant dû (DZD) *'}
               type="number"
               value={String(amountDzd)}
               onChange={(v) => setAmountDzd(Math.max(0, Number(v) || 0))}
@@ -167,23 +239,41 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
           </div>
           <FiscalDateWarningBanner dateIso={paymentDate} compact />
 
-          <LabelSelect
-            label={isAr ? 'طريقة الدفع *' : isEn ? 'Payment Method *' : 'Mode de règlement *'}
-            value={method}
-            onChange={(v) => setMethod(v as UnifiedPaymentMethod)}
-            options={[
-              { value: 'cash', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces (Caisse)' },
-              { value: 'ccp', label: 'CCP / Mandat' },
-              { value: 'bank_transfer', label: isAr ? 'تحويل بنكي' : isEn ? 'Bank Transfer' : 'Virement bancaire' },
-              { value: 'cib', label: 'CIB / Edahabia' },
-              { value: 'baridimob', label: 'BaridiMob' },
-              { value: 'cheque', label: isAr ? 'شيك بنكي' : isEn ? 'Cheque' : 'Chèque bancaire' },
-              { value: 'traite', label: isAr ? 'كمبيالة' : isEn ? 'Traite / Bill' : 'Traite / Effet' },
-              { value: 'member_balance', label: isAr ? 'رصيد العضو' : isEn ? 'Member Credit' : 'Solde / Acompte' },
-            ]}
+          <CheckoutRewardsWidget
+            partyId={resolvedPartyId}
+            phone={partyPhone}
+            grossPayableDzd={amountDzd}
+            value={rewardsDraft}
+            onChange={setRewardsDraft}
+            compact
           />
 
-          {isInstrument && (
+          {rewardsDraft.totalDiscountDzd > 0 && (
+            <div className="p-2.5 rounded-xl bg-[var(--chip)] flex items-center justify-between t-cap font-semibold tabular-nums">
+              <span>{isAr ? 'صافي التحصيل النقدي' : isEn ? 'Net Cash / Bank Due' : 'Net à encaisser'}</span>
+              <span className="text-[var(--brand-text)]">{formatMoney(netCashToCollectDzd)}</span>
+            </div>
+          )}
+
+          {netCashToCollectDzd > 0 && (
+            <LabelSelect
+              label={isAr ? 'طريقة الدفع *' : isEn ? 'Payment Method *' : 'Mode de règlement *'}
+              value={method}
+              onChange={(v) => setMethod(v as UnifiedPaymentMethod)}
+              options={[
+                { value: 'cash', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces (Caisse)' },
+                { value: 'ccp', label: 'CCP / Mandat' },
+                { value: 'bank_transfer', label: isAr ? 'تحويل بنكي' : isEn ? 'Bank Transfer' : 'Virement bancaire' },
+                { value: 'cib', label: 'CIB / Edahabia' },
+                { value: 'baridimob', label: 'BaridiMob' },
+                { value: 'cheque', label: isAr ? 'شيك بنكي' : isEn ? 'Cheque' : 'Chèque bancaire' },
+                { value: 'traite', label: isAr ? 'كمبيالة' : isEn ? 'Traite / Bill' : 'Traite / Effet' },
+                { value: 'member_balance', label: isAr ? 'رصيد العضو' : isEn ? 'Member Credit' : 'Solde / Acompte' },
+              ]}
+            />
+          )}
+
+          {isInstrument && netCashToCollectDzd > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
               <LabelInput
                 label={isAr ? 'رقم الصك *' : isEn ? 'Instrument # *' : 'N° Chèque / Effet *'}
@@ -266,7 +356,10 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
               variant="primary"
               size="sm"
               icon={<CheckCircle2 size={14} />}
-              disabled={amountDzd <= 0 || (isInstrument && !instrumentNumber.trim())}
+              disabled={
+                (amountDzd <= 0 && rewardsDraft.totalDiscountDzd <= 0) ||
+                (isInstrument && netCashToCollectDzd > 0 && !instrumentNumber.trim())
+              }
             >
               {isAr ? 'تأكيد التحصيل' : isEn ? 'Record Payment' : 'Valider l’encaissement'}
             </AtriumButton>

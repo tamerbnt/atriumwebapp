@@ -41,6 +41,7 @@ const KIND_LABELS: Record<
   site_new_submission: { en: 'New Website Inquiry / Booking', fr: 'Nouvelle demande site web', ar: 'طلب جديد من الموقع' },
   site_new_order: { en: 'New Website Order (COD)', fr: 'Nouvelle commande site web', ar: 'طلب شراء جديد من الموقع' },
   delivery_dead_letter_alert: { en: 'Notification Failure Alert', fr: 'Alerte échec de livraison', ar: 'تنبيه فشل الإرسال' },
+  reward_expiry_notice: { en: 'Reward Expiry Notice', fr: 'Rappel expiration fidélité', ar: 'تنبيه انتهاء صلاحية المكافآت' },
 };
 
 export const NotificationsPwaTab: React.FC = () => {

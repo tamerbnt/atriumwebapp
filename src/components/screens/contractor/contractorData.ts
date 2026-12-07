@@ -21,6 +21,7 @@ import {
   ContractorQuickQuote,
 } from '../../../types/index';
 import { atriumActions, useAtriumSelector } from '../../../services/store';
+import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
@@ -1722,6 +1723,37 @@ export const useContractorData = () => {
     setDgps((prev) => prev.map((d) => (d.id === id ? updated : d)));
     void contractorService.upsertDgp(updated).catch(() => {});
 
+    if (status === 'Paid' && existing.status !== 'Paid') {
+      const proj = latestRef.current.projects.find((p) => p.id === existing.projectId);
+      const amountCentimes = dzdToCentimes(
+        Math.max(0, Number(existing.netPayableDzd || existing.periodGrossDzd || 0))
+      );
+      if (amountCentimes > 0) {
+        atriumActions.emitBusinessRewardEvent({
+          eventType: 'btp_decompte_settled',
+          sourceVertical: 'construction_contractor',
+          partyId: existing.crmPartyId,
+          customerLookup: {
+            entityType: 'contractor_client',
+            entityId: proj?.id || existing.projectId,
+            displayName: proj?.clientName || existing.dgpNumber,
+          },
+          amountCentimes,
+          sourceRecordType: 'contractor_dgp',
+          sourceRecordId: existing.id,
+          idempotencyKey: `evt_btp_${existing.id}`,
+          businessId: activeBusinessId,
+          branchId: activeBranchId,
+        });
+      }
+    } else if (existing.status === 'Paid' && status !== 'Paid') {
+      atriumActions.reverseRewardEventsForSource(
+        'contractor_dgp',
+        existing.id,
+        `DGP status reverted to ${status}`
+      );
+    }
+
     registerUndoEntry({
       vertical: 'construction_contractor',
       operationType: 'status',
@@ -1737,6 +1769,13 @@ export const useContractorData = () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setDgps((prev) => prev.map((d) => (d.id === prevCopy.id ? prevCopy : d)));
         void contractorService.upsertDgp(withBranch(prevCopy)).catch(() => {});
+        if (nextSnap.status === 'Paid' && prevCopy.status !== 'Paid') {
+          atriumActions.reverseRewardEventsForSource(
+            'contractor_dgp',
+            prevCopy.id,
+            'DGP payment undone'
+          );
+        }
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);

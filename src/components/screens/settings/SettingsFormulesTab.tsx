@@ -12,6 +12,7 @@ import {
   Lock,
   CheckCircle2,
   Sparkles,
+  Award,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -49,14 +50,16 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { Button } from '@/atrium/core';
-import { isPhase2_5Enabled } from '../../../config/featureFlags';
+import { isPhase2_5Enabled, isRewardsModuleEnabled } from '../../../config/featureFlags';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
+import { RewardsStudioView } from './rewards/RewardsStudioView';
 
 export const SettingsFormulesTab: React.FC = () => {
   const {
+    account,
     currentBusiness,
     currentBusinessConfig,
     currentCategoryFormules,
@@ -68,6 +71,7 @@ export const SettingsFormulesTab: React.FC = () => {
     language,
   } = useAtriumSelector(
     (s) => ({
+      account: s.account,
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentCategoryFormules: selectCurrentFormulesFromState(s),
@@ -105,6 +109,8 @@ export const SettingsFormulesTab: React.FC = () => {
   const category = currentBusiness.category;
   const descriptor = useMemo(() => getFormuleKindForCategory(category), [category]);
   const currency: CurrencyCode = currentBusinessConfig.currency || 'DZD';
+  const showRewardsStudio = isRewardsModuleEnabled(account?.id);
+  const [studioSection, setStudioSection] = useState<'formules' | 'rewards'>('formules');
 
   const activeTradeId =
     currentBusinessConfig.tradePresetId || getDefaultTradeIdForCategory(category);
@@ -402,6 +408,41 @@ export const SettingsFormulesTab: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-[var(--pod-gap,16px)]">
+      {showRewardsStudio && (
+        <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)]">
+          <LiveSegmentedControl
+            size="md"
+            value={studioSection}
+            onValueChange={(val) => setStudioSection(val as 'formules' | 'rewards')}
+            aria-label={L('Formules & Rewards Studio', 'Formules & Studio Fidélité', 'الصيغ واستوديو المكافآت')}
+            options={[
+              {
+                value: 'formules',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <Layers size={14} />
+                    {L('Commercial Formules & Presets', 'Formules & Préréglages', 'الصيغ والإعدادات')}
+                  </span>
+                ),
+              },
+              {
+                value: 'rewards',
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <Award size={14} />
+                    {L('Rewards & Loyalty Studio', 'Studio Fidélité & Récompenses', 'استوديو الولاء والمكافآت')}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {showRewardsStudio && studioSection === 'rewards' ? (
+        <RewardsStudioView />
+      ) : (
+        <>
       {!canEdit && (
         <div
           data-sq="card"
@@ -898,6 +939,8 @@ export const SettingsFormulesTab: React.FC = () => {
           </TabTransitionPanel>
         </div>
       </div>
+        </>
+      )}
 
       {/* Create / Edit Modal */}
       <Modal

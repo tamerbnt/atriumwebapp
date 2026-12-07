@@ -27,6 +27,7 @@ import {
   createDefaultArbitrationMilestones,
 } from '../../../utils/legalDepth';
 import { atriumActions, useAtriumSelector } from '../../../services/store';
+import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
@@ -1469,6 +1470,25 @@ export const useLegalData = () => {
     void legalService.upsertCashReceipt(scopedRc).catch(() => {});
     setDailyClosure(nextClosure);
 
+    // Fiduciary fee receipt only (CARPA escrow updates never emit reward events)
+    if (Number(scopedRc.netCollectedDzd || 0) > 0) {
+      atriumActions.emitBusinessRewardEvent({
+        eventType: 'invoice_paid_on_time',
+        sourceVertical: 'legal_accounting',
+        customerLookup: {
+          entityType: 'legal_client',
+          entityId: scopedRc.clientName || scopedRc.id,
+          displayName: scopedRc.clientName,
+        },
+        amountCentimes: dzdToCentimes(Number(scopedRc.netCollectedDzd || 0)),
+        sourceRecordType: 'legal_cash_receipt',
+        sourceRecordId: scopedRc.id,
+        idempotencyKey: `evt_legal_rc_${scopedRc.id}`,
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+      });
+    }
+
     registerUndoEntry({
       vertical: 'legal_accounting',
       operationType: 'create',
@@ -1484,6 +1504,11 @@ export const useLegalData = () => {
         setCashReceipts((prev) => prev.filter((r) => r.id !== snapRc.id));
         setDailyClosure(cloneSnapshot(prevClosure));
         void legalService.deleteCashReceipt(snapRc.id, currentStaffId).catch(() => {});
+        atriumActions.reverseRewardEventsForSource(
+          'legal_cash_receipt',
+          snapRc.id,
+          'Legal cash receipt undone'
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snapRc);

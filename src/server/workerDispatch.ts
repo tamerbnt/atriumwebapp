@@ -105,6 +105,37 @@ export function enqueueNotificationForDispatch(envelope: QueuedNotificationEnvel
   return { queued: true, notificationId: envelope.notificationId };
 }
 
+export function enqueueRewardExpiryNotification(params: {
+  notificationId: string;
+  accountId: string;
+  businessId: string;
+  category: string;
+  staffId: string;
+  title: string;
+  body: string;
+  recipientEmail?: string;
+  language: SupportedLanguage;
+  channels?: NotificationChannel[];
+  dueDispatchAt?: string;
+}) {
+  return enqueueNotificationForDispatch({
+    notificationId: params.notificationId,
+    accountId: params.accountId,
+    businessId: params.businessId,
+    category: params.category,
+    staffId: params.staffId,
+    kind: 'reward_expiry_notice',
+    title: params.title,
+    body: params.body,
+    recipientEmail: params.recipientEmail,
+    language: params.language,
+    channels:
+      params.channels && params.channels.length > 0 ? params.channels : ['in_app'],
+    pushSubscriptions: listPushSubscriptionsForStaff(params.staffId),
+    dueDispatchAt: params.dueDispatchAt || new Date().toISOString(),
+  });
+}
+
 export function getDeadLetterAlerts(businessId?: string): DeadLetterAlert[] {
   if (!businessId) return [...deadLetterAlerts];
   return deadLetterAlerts.filter((a) => a.businessId === businessId);

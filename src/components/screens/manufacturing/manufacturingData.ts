@@ -1484,6 +1484,32 @@ export const useManufacturingData = () => {
     setOrders((prev) => prev.map((o) => (o.id === id ? next : o)));
     void manufacturingService.upsertOrder(next).catch(() => {});
 
+    const rewardAmt = dzdToCentimes(Number(existing.totalCostDzd || 0));
+    if (status === 'Completed' && existing.status !== 'Completed' && rewardAmt > 0 && (existing.crmPartyId || existing.clientName)) {
+      getAtriumActions().emitBusinessRewardEvent({
+        eventType: 'production_order_delivered',
+        sourceVertical: 'manufacturing_production',
+        partyId: existing.crmPartyId,
+        customerLookup: {
+          entityType: 'mfg_client',
+          entityId: existing.clientOrderId || existing.id,
+          displayName: existing.clientName || existing.productName,
+        },
+        amountCentimes: rewardAmt,
+        sourceRecordType: 'mfg_order',
+        sourceRecordId: existing.id,
+        idempotencyKey: `evt_mfg_${existing.id}`,
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+      });
+    } else if (existing.status === 'Completed' && status !== 'Completed') {
+      getAtriumActions().reverseRewardEventsForSource(
+        'mfg_order',
+        existing.id,
+        `Manufacturing order reverted to ${status}`
+      );
+    }
+
     registerUndoEntry({
       vertical: 'manufacturing_production',
       operationType: 'status',
@@ -1499,6 +1525,13 @@ export const useManufacturingData = () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setOrders((prev) => prev.map((o) => (o.id === prevCopy.id ? prevCopy : o)));
         void manufacturingService.upsertOrder(withBranch(prevCopy)).catch(() => {});
+        if (nextSnap.status === 'Completed' && prevCopy.status !== 'Completed') {
+          getAtriumActions().reverseRewardEventsForSource(
+            'mfg_order',
+            prevCopy.id,
+            'Manufacturing completion undone'
+          );
+        }
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);

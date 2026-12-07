@@ -83,6 +83,8 @@ import {
   selectCurrentPmTalentsFromState,
   selectCurrentProductsFromState,
   selectCurrentRentableUnitsFromState,
+  selectCurrentRewardVouchersFromState,
+  selectCurrentRewardsPolicyFromState,
   selectCurrentServicesFromState,
   clearWebsiteNavigationHintAction,
   shallowEqualObjects,
@@ -182,6 +184,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     leads,
     eduAdmissions,
     pmTalents,
+    rewardVouchers,
+    rewardsPolicy,
     currentUser,
     activeMembershipRole,
     activeEducationRole,
@@ -206,6 +210,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       leads: selectCurrentLeadsFromState(s),
       eduAdmissions: selectCurrentEduAdmissionsFromState(s),
       pmTalents: selectCurrentPmTalentsFromState(s),
+      rewardVouchers: selectCurrentRewardVouchersFromState(s),
+      rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
       currentUser: s.currentUser,
       activeMembershipRole: s.activeMembershipRole,
       activeEducationRole: s.activeEducationRole,
@@ -228,6 +234,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     addEduAdmissionLead,
     addPmTalent,
     updateBusinessIdentity,
+    ensurePartyForEntity,
+    reserveRewardRedemption,
+    commitRewardRedemption,
+    emitBusinessRewardEvent,
+    reverseRewardEventsForSource,
   } = useAtriumActions();
 
   const category = normalizeBusinessCategory(currentBusiness.category) as BusinessCategory;
@@ -409,6 +420,17 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   useEffect(() => {
     void loadWorkspace();
   }, [loadWorkspace]);
+
+  useEffect(() => {
+    if (!site || !currentBusiness?.id || typeof fetch === 'undefined') return;
+    fetch(`/api/sites/${encodeURIComponent(site.id)}/vouchers/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ businessId: currentBusiness.id, vouchers: rewardVouchers }),
+    }).catch(() => {
+      // Offline/local preview tolerance
+    });
+  }, [site, currentBusiness?.id, rewardVouchers]);
 
   const publicSiteUrl = useMemo(() => {
     if (!site || typeof window === 'undefined') return '';
@@ -636,6 +658,21 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         nextStatus: 'rejected',
       });
       if (rej) {
+        reverseRewardEventsForSource(
+          'website_submission',
+          sub.id,
+          `Website submission ${sub.referenceCode} rejected`
+        );
+        if (
+          (sub.convertedLinkType === 'pos_order' || sub.convertedLinkType === 'invoice') &&
+          sub.convertedLinkId
+        ) {
+          reverseRewardEventsForSource(
+            'pos_sale',
+            sub.convertedLinkId,
+            `Website order ${sub.referenceCode} rejected`
+          );
+        }
         setSubmissions((prev) => prev.map((x) => (x.id === rej.id ? rej : x)));
         showToast({
           type: 'info',
@@ -644,7 +681,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         });
       }
     },
-    [site, L]
+    [site, reverseRewardEventsForSource, L]
   );
 
   const handleConvertSubmissionToErp = useCallback(
@@ -652,6 +689,37 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       if (!site) return;
       const conv = websiteService.buildErpConversionTarget({ category, submission: sub });
       let createdRef = conv.erpRecordId;
+      const subPayload = (sub.payload || {}) as Record<string, unknown>;
+      const voucherId = typeof subPayload.voucherId === 'string' ? subPayload.voucherId : undefined;
+      const voucherDiscountCentimes = Math.max(0, Number(subPayload.voucherDiscountCentimes || 0));
+
+      let partyIdForOrder: string | undefined;
+      let reservedRedemptionId: string | undefined;
+      if (sub.kind === 'order' || voucherId) {
+        const ensured = ensurePartyForEntity({
+          businessId: currentBusiness.id,
+          branchId: mainBranch?.id,
+          sourceVertical: category,
+          entityType: 'lead',
+          entityId: sub.id,
+          displayName: sub.customerName,
+          phone: sub.customerPhone,
+          email: sub.customerEmail,
+        });
+        partyIdForOrder = ensured.party.id;
+        if (voucherId) {
+          const res = reserveRewardRedemption({
+            partyId: ensured.party.id,
+            sourceDocType: 'website_submission',
+            sourceDocId: sub.id,
+            voucherId,
+            idempotencyKey: `web_voucher_${sub.id}`,
+          });
+          if (res.ok) {
+            reservedRedemptionId = res.redemption.id;
+          }
+        }
+      }
 
       if (category === 'pos_inventory' && sub.kind === 'order' && sub.items.length > 0) {
         const saleItems = sub.items
@@ -661,12 +729,17 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           })
           .filter((x): x is { product: (typeof products)[number]; quantity: number } => Boolean(x));
         if (saleItems.length > 0) {
-          processSale(saleItems, 'Cash', undefined, `source=website · ${sub.referenceCode}`, {
+          const sale = processSale(saleItems, 'Cash', undefined, `source=website · ${sub.referenceCode}`, {
             orderChannel: 'delivery',
             deliveryFee: centimesToDzd(sub.deliveryFeeCentimes),
+            discountAmount: centimesToDzd(voucherDiscountCentimes),
             customerName: sub.customerName,
             customerPhone: sub.customerPhone,
+            partyId: partyIdForOrder,
+            rewardRedemptionId: reservedRedemptionId,
           });
+          createdRef = sale.id;
+          reservedRedemptionId = undefined; // committed inside processSale
         }
       } else if (
         (category === 'appointment_service' || category === 'medical_clinic') &&
@@ -708,8 +781,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         createdRef = eduLead.id;
       } else if (
         category === 'project_milestone' &&
-        ((sub.payload as Record<string, unknown> | undefined)?.signupType === 'talent' ||
-          sub.kind === 'callback')
+        (subPayload.signupType === 'talent' || sub.kind === 'callback')
       ) {
         const wilayaCodeVal = String(sub.wilayaCode ?? 16).padStart(2, '0');
         const newTalent = addPmTalent({
@@ -756,6 +828,29 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         createdRef = lead.id;
       }
 
+      if (reservedRedemptionId) {
+        commitRewardRedemption(reservedRedemptionId);
+      }
+      if (sub.kind === 'order' && partyIdForOrder) {
+        const totalCentimes = Math.max(0, sub.computedTotalCentimes || 0);
+        emitBusinessRewardEvent({
+          eventType: 'website_order_settled',
+          sourceVertical: category,
+          partyId: partyIdForOrder,
+          amountCentimes: totalCentimes,
+          excludedCentimes: rewardsPolicy.excludeCodPrincipal ? sub.deliveryFeeCentimes : 0,
+          items: sub.items.map((it) => ({
+            itemId: it.sourceId || it.catalogItemId || it.title,
+            name: it.title,
+            quantity: it.quantity,
+            amountCentimes: it.lineTotalCentimes,
+          })),
+          sourceRecordType: 'website_submission',
+          sourceRecordId: sub.id,
+          idempotencyKey: `evt_web_order_${sub.id}`,
+        });
+      }
+
       const updated = await websiteService.transitionSubmissionStatus({
         siteId: site.id,
         submissionId: sub.id,
@@ -798,6 +893,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       account?.id,
       currentUser.id,
       currentUser.fullName,
+      rewardsPolicy.excludeCodPrincipal,
+      ensurePartyForEntity,
+      reserveRewardRedemption,
+      commitRewardRedemption,
+      emitBusinessRewardEvent,
       processSale,
       createAppointment,
       addLead,

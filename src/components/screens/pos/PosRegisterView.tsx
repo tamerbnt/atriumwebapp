@@ -27,6 +27,7 @@ import {
   selectCurrentProductsFromState,
   selectCurrentRbacPermissionsFromState,
   selectCurrentRewardWalletsFromState,
+  selectCurrentRewardsPolicyFromState,
   selectCurrentSalesFromState,
   selectCurrentStaffFromState,
   shallowEqualObjects,
@@ -34,6 +35,8 @@ import {
   useAtriumActions,
   useAtriumSelector,
 } from '../../../services/store';
+import { computeTicketTotalsWithRewards } from '../../../utils/rewardsEngine';
+import type { CheckoutRewardRedemptionDraft } from '../../common/rewards/CheckoutRewardsWidget';
 import { normalizeAlgerianPhoneForCrm } from '../../../utils/crmPartyEngine';
 import type {
   PosFloorTable,
@@ -123,6 +126,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     crmPartyLinks,
     crmCredentials,
     rewardWallets,
+    rewardsPolicy,
     staff,
     currentBranch,
     currentBusinessConfig,
@@ -144,6 +148,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
       rewardWallets: selectCurrentRewardWalletsFromState(s),
+      rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
       staff: selectCurrentStaffFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
@@ -651,16 +656,53 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     cashierName: string;
     customerPhone?: string;
     notes?: string;
+    rewardsRedemption?: CheckoutRewardRedemptionDraft;
   }) => {
+    const preRedemption = payload.rewardsRedemption;
+    let reservedRedemptionId: string | undefined;
+
+    if (preRedemption && preRedemption.totalDiscountDzd > 0) {
+      const targetPartyId =
+        preRedemption.resolvedPartyId ||
+        resolveCustomerPartyAndWallet(
+          splitContext?.customerId || settlingKitchenOrder?.customerId || ''
+        ).party?.id;
+      if (targetPartyId) {
+        const res = reserveRewardRedemption({
+          partyId: targetPartyId,
+          sourceDocType: 'pos_sale',
+          sourceDocId: settlingKitchenOrder?.id || `pos_${Date.now()}`,
+          avoirCentimes: dzdToCentimes(preRedemption.avoirDzd),
+          creditCentimes: dzdToCentimes(preRedemption.creditDzd),
+          points: preRedemption.pointsSpent,
+          voucherId: preRedemption.voucherId,
+        });
+        if (!res.ok) {
+          showToast({
+            type: 'warning',
+            title: L('Reward Redemption Failed', 'Échec déduction fidélité', 'فشل خصم المكافأة'),
+            message: res.errorMessage,
+          });
+          return;
+        }
+        reservedRedemptionId = res.redemption.id;
+      }
+    }
+
     if (settlingKitchenOrder) {
       const res = settlePosKitchenOrder({
         orderId: settlingKitchenOrder.id,
         paymentMethod: payload.paymentMethod,
+        discountDzd:
+          settlingKitchenOrder.discountCentimes / 100 +
+          (preRedemption?.totalDiscountDzd || 0),
         tipDzd: payload.tipAmount,
         payments: payload.payments,
         amountTendered: payload.amountTendered,
         changeGiven: payload.changeGiven,
         customerPhone: payload.customerPhone,
+        rewardRedemptionId: reservedRedemptionId,
+        partyId: preRedemption?.resolvedPartyId,
       });
       if (res.success && res.sale) {
         if (soundEnabled) playBeep(1200, 0.15);
@@ -717,16 +759,47 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       };
     });
 
+    const rewardDiscDzd = preRedemption?.totalDiscountDzd || 0;
+    const recomputedTotals =
+      rewardDiscDzd > 0
+        ? computeTicketTotalsWithRewards({
+            lines: splitContext.lines.map((l) => {
+              const unitP =
+                l.unitPriceOverride ??
+                Math.max(0, l.item.priceDzd + (l.modifiersUnitDeltaDzd || 0));
+              const g = unitP * l.quantity;
+              const lineDisc =
+                Math.round((g * (l.lineDiscountPct || 0)) / 100) +
+                (l.lineDiscountFixedDzd || 0);
+              return {
+                grossDzd: g,
+                lineDiscountDzd: lineDisc,
+                taxRatePercent: l.item.taxRate ?? configuredDefaultTva,
+              };
+            }),
+            ticketDiscountPct: 0,
+            rewardDiscountDzd: rewardDiscDzd,
+            taxDiscountMode: rewardsPolicy.taxDiscountMode,
+          })
+        : null;
+
     const sale = processSale(
       saleItems,
       payload.paymentMethod,
       splitContext.customerId || undefined,
-      payload.notes || undefined,
+      [
+        payload.notes?.trim(),
+        rewardDiscDzd > 0
+          ? `Rewards/Avoir: -${rewardDiscDzd} DA${preRedemption?.voucherCode ? ` (${preRedemption.voucherCode})` : ''}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · ') || undefined,
       {
         subtotal: splitContext.subtotal,
-        discount: splitContext.discountAmount,
-        discountAmount: splitContext.discountAmount,
-        taxAmount: splitContext.taxAmount,
+        discount: splitContext.discountAmount + rewardDiscDzd,
+        discountAmount: splitContext.discountAmount + rewardDiscDzd,
+        taxAmount: recomputedTotals ? recomputedTotals.taxAmountDzd : splitContext.taxAmount,
         taxIncluded: true,
         tipAmount: payload.tipAmount,
         orderChannel: payload.orderChannel,
@@ -741,7 +814,8 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         cashierName: payload.cashierName,
         customerPhone: payload.customerPhone || customer?.phoneNumber,
         customerName: customer?.fullName || t('shop_receipt_walkin'),
-        partyId: customerParty?.id,
+        partyId: customerParty?.id || preRedemption?.resolvedPartyId,
+        rewardRedemptionId: reservedRedemptionId,
       }
     );
 
@@ -1212,9 +1286,11 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
 
   const canSendKitchen = canPerformPosActionBySubRole(activePosSubRole, 'send_to_kitchen').allowed;
 
-  const activeSplitWallet = splitContext
-    ? resolveCustomerPartyAndWallet(splitContext.customerId).walletDzd
-    : 0;
+  const activeSplitResolved = resolveCustomerPartyAndWallet(
+    splitContext?.customerId || settlingKitchenOrder?.customerId || ''
+  );
+  const activeSplitWallet = activeSplitResolved.walletDzd;
+  const activeSplitPartyId = activeSplitResolved.party?.id || null;
 
   return (
     <>
@@ -1367,6 +1443,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
           settlingKitchenOrder?.customerPhone ||
           members.find((m) => m.id === splitContext?.customerId)?.phoneNumber
         }
+        customerPartyId={activeSplitPartyId}
         initialDeliveryAddress={settlingKitchenOrder?.deliveryAddress}
         initialDeliveryCourier={settlingKitchenOrder?.deliveryCourier}
         initialDeliveryFeeDzd={

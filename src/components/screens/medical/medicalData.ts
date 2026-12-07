@@ -19,6 +19,7 @@ import {
   showToast,
   useAtriumSelector,
 } from '../../../services/store';
+import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import {
@@ -1744,6 +1745,36 @@ export const useMedicalData = () => {
     setConsultations((prev) => prev.map((c) => (c.id === id ? next : c)));
     void medicalService.upsertConsultation(next).catch(() => {});
 
+    if (!existing.isPaid) {
+      const policy = atriumActions.getRewardsPolicyForContext(medCtx.businessId, activeBranchId);
+      const totalFeeCentimes = dzdToCentimes(Math.max(0, Number(existing.consultationFeeDzd || 0)));
+      const insuranceCentimes =
+        method === 'ChifaDirect'
+          ? totalFeeCentimes
+          : dzdToCentimes(Math.max(0, Number(existing.insuranceShareDzd || 0)));
+      const excludedCentimes = policy.excludeChifaThirdParty
+        ? Math.min(totalFeeCentimes, insuranceCentimes)
+        : 0;
+      const patient = latestRef.current.patients.find((p) => p.id === existing.patientId);
+      atriumActions.emitBusinessRewardEvent({
+        eventType: 'appointment_completed',
+        sourceVertical: 'medical_clinic',
+        customerLookup: {
+          entityType: 'patient',
+          entityId: existing.patientId,
+          displayName: existing.patientName,
+          phone: patient?.phone,
+        },
+        amountCentimes: totalFeeCentimes,
+        excludedCentimes,
+        sourceRecordType: 'medical_consultation',
+        sourceRecordId: existing.id,
+        idempotencyKey: `evt_med_${existing.id}`,
+        businessId: medCtx.businessId,
+        branchId: activeBranchId,
+      });
+    }
+
     registerUndoEntry({
       vertical: 'medical_clinic',
       operationType: 'status',
@@ -1759,6 +1790,13 @@ export const useMedicalData = () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setConsultations((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
         void medicalService.upsertConsultation(withBranch(prevCopy)).catch(() => {});
+        if (!prevCopy.isPaid) {
+          atriumActions.reverseRewardEventsForSource(
+            'medical_consultation',
+            prevCopy.id,
+            'Consultation payment undone'
+          );
+        }
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);

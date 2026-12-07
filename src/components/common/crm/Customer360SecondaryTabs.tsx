@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Award,
   Building2,
   CheckCircle2,
   Clock,
   CreditCard,
   FilePlus2,
+  Lock,
   Mail,
   MessageSquare,
   Phone,
@@ -13,6 +16,7 @@ import {
   Send,
   ShieldBan,
   StickyNote,
+  Ticket,
   Trash2,
   Wallet,
 } from 'lucide-react';
@@ -25,6 +29,12 @@ import {
   normalizeAlgerianPhoneForCrm,
   renderCrmTemplate,
 } from '../../../utils/crmPartyEngine';
+import {
+  computeWalletAvailableBalances,
+  isRegulatedRewardCategory,
+  isRewardsActiveForBusiness,
+} from '../../../utils/rewardsEngine';
+import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import type {
   CrmChannel,
   CrmCommunicationLog,
@@ -47,6 +57,12 @@ import {
   selectCurrentPlatformAttachmentsFromState,
   selectCurrentPlatformCustomFieldsFromState,
   selectCurrentBusinessFromState,
+  selectCurrentRewardsPolicyFromState,
+  selectCurrentRewardWalletsFromState,
+  selectCurrentRewardLedgerEntriesFromState,
+  selectCurrentRewardVouchersFromState,
+  selectCurrentRewardTiersFromState,
+  selectCurrentRewardProgramsFromState,
 } from '../../../services/store';
 
 export type CrmSecondarySubView = 'tasks' | 'comms' | 'vault';
@@ -658,20 +674,43 @@ const Customer360VaultTab: React.FC<{
   entityId: string;
   language: Language;
 }> = ({ activeParty, sourceVertical, entityType, entityId, language }) => {
-  const { parties, relationships, walletEntries, attachments, customFields } = useAtriumSelector(
+  const {
+    currentBusiness,
+    parties,
+    relationships,
+    walletEntries,
+    attachments,
+    customFields,
+    rewardsPolicy,
+    rewardWallets,
+    rewardLedgerEntries,
+    rewardVouchers,
+    rewardTiers,
+    rewardPrograms,
+  } = useAtriumSelector(
     (s) => ({
+      currentBusiness: selectCurrentBusinessFromState(s),
       parties: selectCurrentCrmPartiesFromState(s),
       relationships: selectCurrentCrmPartyRelationshipsFromState(s),
       walletEntries: selectCurrentCrmWalletEntriesFromState(s),
       attachments: selectCurrentPlatformAttachmentsFromState(s),
       customFields: selectCurrentPlatformCustomFieldsFromState(s),
+      rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
+      rewardWallets: selectCurrentRewardWalletsFromState(s),
+      rewardLedgerEntries: selectCurrentRewardLedgerEntriesFromState(s),
+      rewardVouchers: selectCurrentRewardVouchersFromState(s),
+      rewardTiers: selectCurrentRewardTiersFromState(s),
+      rewardPrograms: selectCurrentRewardProgramsFromState(s),
     }),
     shallowEqualObjects
   );
   const {
     upsertCrmRelationship,
     removeCrmRelationship,
-    recordCrmWalletEntry,
+    manualRewardGrant,
+    reserveRewardRedemption,
+    commitRewardRedemption,
+    issueRewardVoucher,
     registerPlatformAttachment,
     upsertPlatformCustomField,
     showToast,
@@ -683,9 +722,21 @@ const Customer360VaultTab: React.FC<{
 
   const hydrated = useDeferredTabHydration('vault', true);
 
+  const isRegulatedLocked =
+    isRegulatedRewardCategory(currentBusiness.category) && !rewardsPolicy.regulatedVerticalUnlocked;
+  const rewardsActive = isRewardsActiveForBusiness(currentBusiness.category, rewardsPolicy);
+
+  const [grantKind, setGrantKind] = useState<'prepaid_avoir' | 'reward_credit' | 'points' | 'stamps'>(
+    'prepaid_avoir'
+  );
+  const [grantProgramId, setGrantProgramId] = useState('');
   const [walletAmountInput, setWalletAmountInput] = useState('');
   const [walletPointsInput, setWalletPointsInput] = useState('');
+  const [reasonCode, setReasonCode] = useState('cash_deposit');
   const [walletNoteInput, setWalletNoteInput] = useState('');
+  const [pinInput, setPinInput] = useState('');
+  const [grantFeedback, setGrantFeedback] = useState<{ tone: 'error' | 'info' | 'ok'; text: string } | null>(null);
+  const [debitAvoirInput, setDebitAvoirInput] = useState('');
 
   const [relTargetPartyId, setRelTargetPartyId] = useState('');
   const [relKind, setRelKind] = useState<CrmRelationshipKind>('company_contact');
@@ -708,6 +759,37 @@ const Customer360VaultTab: React.FC<{
     () => walletEntries.filter((w) => w.partyId === activeParty.id),
     [walletEntries, activeParty.id]
   );
+  const activeWallet = useMemo(
+    () => rewardWallets.find((w) => w.partyId === activeParty.id && !w.deletedAt) || null,
+    [rewardWallets, activeParty.id]
+  );
+  const walletAvail = useMemo(() => computeWalletAvailableBalances(activeWallet), [activeWallet]);
+  const partyLedger = useMemo(
+    () =>
+      rewardLedgerEntries
+        .filter((l) => l.partyId === activeParty.id)
+        .sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1)),
+    [rewardLedgerEntries, activeParty.id]
+  );
+  const partyVouchers = useMemo(
+    () =>
+      rewardVouchers.filter(
+        (v) => v.partyId === activeParty.id && !v.deletedAt && v.status === 'active'
+      ),
+    [rewardVouchers, activeParty.id]
+  );
+  const activeTier = activeWallet?.currentTierId
+    ? rewardTiers.find((t) => t.id === activeWallet.currentTierId && !t.deletedAt) || null
+    : null;
+  const expiringSoonLots = useMemo(() => {
+    const cutoffIso = new Date(
+      Date.now() + Math.max(1, rewardsPolicy.expiryNoticeDays || 14) * 86_400_000
+    ).toISOString();
+    return partyLedger.filter(
+      (l) => l.remainingUnits > 0 && l.expiresAt && l.expiresAt <= cutoffIso
+    );
+  }, [partyLedger, rewardsPolicy.expiryNoticeDays]);
+
   const partyAttachments = useMemo(
     () => attachments.filter((a) => a.entityId === entityId || a.entityId === activeParty.id),
     [attachments, entityId, activeParty.id]
@@ -720,22 +802,97 @@ const Customer360VaultTab: React.FC<{
     () => parties.filter((p) => p.id !== activeParty.id && !p.deletedAt),
     [parties, activeParty.id]
   );
-  const walletBalanceDzd = Math.round((activeParty.walletBalanceCentimes || 0) / 100);
 
-  const handleWalletAdjust = (kind: 'credit_add' | 'credit_spend' | 'points_earn') => {
+  const avoirDzd = activeWallet
+    ? centimesToDzd(walletAvail.availableAvoirCentimes)
+    : Math.round((activeParty.walletBalanceCentimes || 0) / 100);
+  const creditDzd = centimesToDzd(walletAvail.availableCreditCentimes);
+  const pointsAvail = activeWallet ? walletAvail.availablePoints : activeParty.loyaltyPoints || 0;
+
+  const handleManualGrantSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setGrantFeedback(null);
+    const effectiveKind = isRegulatedLocked ? 'prepaid_avoir' : grantKind;
+    const isMoneyKind = effectiveKind === 'prepaid_avoir' || effectiveKind === 'reward_credit';
     const dzd = Number(walletAmountInput || 0);
-    const pts = Number(walletPointsInput || 0);
-    if (dzd <= 0 && pts <= 0) return;
-    recordCrmWalletEntry({
+    const units = Number(walletPointsInput || 0);
+
+    if ((isMoneyKind && dzd <= 0) || (!isMoneyKind && units <= 0)) {
+      setGrantFeedback({
+        tone: 'error',
+        text: L('Enter a positive amount or units.', 'Saisissez un montant ou nombre positif.', 'أدخل مبلغاً أو عدداً موجباً.'),
+      });
+      return;
+    }
+
+    const res = manualRewardGrant({
       partyId: activeParty.id,
-      entryType: kind,
-      amountDzd: dzd > 0 ? dzd : 0,
-      pointsDelta: pts > 0 ? pts : 0,
-      note: walletNoteInput || L('Manual adjustment', 'Ajustement manuel', 'تعديل يدوي'),
+      grantKind: effectiveKind,
+      programId:
+        effectiveKind === 'stamps'
+          ? grantProgramId || rewardPrograms[0]?.id
+          : undefined,
+      amountDzd: isMoneyKind ? dzd : undefined,
+      units: !isMoneyKind ? units : undefined,
+      reasonCode,
+      note: walletNoteInput.trim() || undefined,
+      pinCode: pinInput.trim() || undefined,
     });
+
+    if (!res.ok) {
+      setGrantFeedback({
+        tone: 'error',
+        text: res.errorMessage || L('Adjustment rejected.', 'Ajustement refusé.', 'تم رفض التعديل.'),
+      });
+      return;
+    }
+
+    if (res.status === 'pending_approval') {
+      setGrantFeedback({
+        tone: 'info',
+        text: L(
+          'Queued for dual-control manager approval.',
+          'Soumis à la double validation du gérant.',
+          'بانتظار موافقة المدير المزدوجة.'
+        ),
+      });
+    } else {
+      setGrantFeedback({
+        tone: 'ok',
+        text: L('Posted to append-only wallet ledger.', 'Enregistré dans le grand livre.', 'تم التسجيل في سجل المحفظة.'),
+      });
+    }
     setWalletAmountInput('');
     setWalletPointsInput('');
     setWalletNoteInput('');
+    setPinInput('');
+  };
+
+  const handleRedeemBalanceQuick = (mode: 'prepaid_avoir' | 'reward_credit') => {
+    setGrantFeedback(null);
+    const dzd = Number(debitAvoirInput || 0);
+    if (dzd <= 0) return;
+    const centimes = dzdToCentimes(dzd);
+    const res = reserveRewardRedemption({
+      partyId: activeParty.id,
+      sourceDocType: 'crm_drawer_debit',
+      sourceDocId: `crm_${Date.now()}`,
+      avoirCentimes: mode === 'prepaid_avoir' ? centimes : 0,
+      creditCentimes: mode === 'reward_credit' ? centimes : 0,
+    });
+    if (!res.ok) {
+      setGrantFeedback({
+        tone: 'error',
+        text: res.errorMessage,
+      });
+      return;
+    }
+    commitRewardRedemption(res.redemption.id);
+    setDebitAvoirInput('');
+    setGrantFeedback({
+      tone: 'ok',
+      text: L('Balance redeemed cleanly.', 'Débit validé avec succès.', 'تم خصم الرصيد بنجاح.'),
+    });
   };
 
   const handleVaultFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -776,61 +933,291 @@ const Customer360VaultTab: React.FC<{
 
   return (
     <div className="space-y-4">
-      {/* Wallet / Digital Avoir */}
+      {/* Redesigned Wallet & Rewards Panel */}
       <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="m-0 font-semibold t-label flex items-center gap-2">
             <Wallet className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
-            {L('Digital Wallet / Avoir & Loyalty', 'Portefeuille Avoir & Points Fidélité', 'المحفظة ونقاط الولاء')}
+            {isRegulatedLocked
+              ? L('Prepaid Cash Avoir (Deposit Account)', 'Compte Avoir Cash Prépayé', 'حساب الرصيد النقدي المسبق')
+              : L('Unified Wallet & Rewards', 'Portefeuille Unifié & Fidélité', 'المحفظة الموحدة والمكافآت')}
           </h4>
-          <span className="t-small font-bold tabular-nums">
-            {walletBalanceDzd.toLocaleString('en-US')} DA · {activeParty.loyaltyPoints || 0} pts
-          </span>
+          {isRegulatedLocked ? (
+            <span className="t-cap text-[var(--warn-fg)] flex items-center gap-1 font-medium">
+              <Lock className="w-3.5 h-3.5" />
+              {L('Promotional rewards locked', 'Fidélité promo verrouillée', 'المكافآت مقفلة مهنياً')}
+            </span>
+          ) : activeTier ? (
+            <span className="t-cap font-semibold text-[var(--brand-text)] flex items-center gap-1">
+              <Award className="w-3.5 h-3.5" />
+              {activeTier.name} ({activeTier.pointsMultiplier}x)
+            </span>
+          ) : null}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <LabelInput
-            field="walletAmt"
-            type="number"
-            label={L('Amount (DZD)', 'Montant (DA)', 'المبلغ (دج)')}
-            value={walletAmountInput}
-            onChange={setWalletAmountInput}
-          />
-          <LabelInput
-            field="walletPts"
-            type="number"
-            label={L('Points', 'Points', 'نقاط')}
-            value={walletPointsInput}
-            onChange={setWalletPointsInput}
-          />
-          <LabelInput
-            field="walletNote"
-            label={L('Reference / Note', 'Réf. / Motif', 'المرجع')}
-            value={walletNoteInput}
-            onChange={setWalletNoteInput}
-          />
+
+        {/* 4 Separated Balances */}
+        <div className={`grid grid-cols-1 ${isRegulatedLocked ? '' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-2`}>
+          <div className="p-3 rounded-xl bg-[var(--card)] border border-[var(--line)]">
+            <div className="t-cap text-[var(--muted)]">{L('Prepaid Cash Avoir', 'Avoir Cash (Dépôt)', 'الرصيد النقدي المسبق')}</div>
+            <div className="t-kpi-s font-bold tabular-nums">{avoirDzd.toLocaleString('en-US')} DA</div>
+          </div>
+          {!isRegulatedLocked && (
+            <>
+              <div className="p-3 rounded-xl bg-[var(--card)] border border-[var(--line)]">
+                <div className="t-cap text-[var(--muted)]">{L('Reward Credit', 'Crédit Récompense', 'رصيد المكافآت')}</div>
+                <div className="t-kpi-s font-bold tabular-nums text-[var(--brand-text)]">
+                  {creditDzd.toLocaleString('en-US')} DA
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-[var(--card)] border border-[var(--line)]">
+                <div className="t-cap text-[var(--muted)]">{L('Points Balance', 'Points Fidélité', 'رصيد النقاط')}</div>
+                <div className="t-kpi-s font-bold tabular-nums">{pointsAvail.toLocaleString('en-US')} pts</div>
+              </div>
+              <div className="p-3 rounded-xl bg-[var(--card)] border border-[var(--line)]">
+                <div className="t-cap text-[var(--muted)]">{L('Stamps & Vouchers', 'Tampons & Bons', 'الأختام والقسائم')}</div>
+                <div className="t-kpi-s font-bold tabular-nums">
+                  {walletAvail.stampsCount} ★ · {partyVouchers.length} 🎫
+                </div>
+              </div>
+            </>
+          )}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" tone="accent" size={32} onClick={() => handleWalletAdjust('credit_add')}>
-            {L('+ Credit Avoir', '+ Créditer Avoir', '+ شحن رصيد')}
+
+        {/* Expiring Soon Breakdown */}
+        {!isRegulatedLocked && expiringSoonLots.length > 0 && (
+          <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 t-cap text-[var(--warn-fg)] flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 font-medium">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              {L(
+                `${expiringSoonLots.length} reward lot(s) expiring within ${rewardsPolicy.expiryNoticeDays} days`,
+                `${expiringSoonLots.length} lot(s) expirent sous ${rewardsPolicy.expiryNoticeDays} jours`,
+                `${expiringSoonLots.length} رصيد ينتهي خلال ${rewardsPolicy.expiryNoticeDays} يوماً`
+              )}
+            </span>
+            <span className="tabular-nums font-semibold">
+              {expiringSoonLots[0]?.expiresAt?.slice(0, 10)}
+            </span>
+          </div>
+        )}
+
+        {/* Active Vouchers List */}
+        {!isRegulatedLocked && rewardsActive && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="t-cap font-semibold text-[var(--muted)] flex items-center gap-1">
+                <Ticket className="w-3.5 h-3.5" />
+                {L('Personal Vouchers', 'Bons Personnels', 'القسائم الشخصية')}
+              </span>
+              <Button
+                type="button"
+                tone="soft"
+                size={32}
+                onClick={() =>
+                  issueRewardVoucher({
+                    partyId: activeParty.id,
+                    rewardKind: 'discount_fixed_centimes',
+                    rewardValue: dzdToCentimes(500),
+                    expiryDays: 60,
+                  })
+                }
+              >
+                {L('+ Issue 500 DA Voucher', '+ Émettre Bon 500 DA', '+ قسيمة 500 دج')}
+              </Button>
+            </div>
+            {partyVouchers.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {partyVouchers.map((v) => (
+                  <span
+                    key={v.id}
+                    className="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--line)] t-cap font-mono tabular-nums"
+                  >
+                    {v.codeDisplay} ·{' '}
+                    {v.rewardKind === 'discount_percent'
+                      ? `-${v.rewardValue}%`
+                      : `${centimesToDzd(v.rewardValue)} DA`}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Guarded Manual Grant / Deposit Form */}
+        <form onSubmit={handleManualGrantSubmit} className="space-y-2 pt-2 border-t border-[var(--line)]">
+          <div className="t-cap font-semibold text-[var(--muted)]">
+            {isRegulatedLocked
+              ? L('Record Prepaid Cash Avoir Deposit', 'Enregistrer Dépôt Avoir Cash', 'تسجيل إيداع نقدي مسبق')
+              : L('Guarded Manual Grant / Deposit (PIN & Audit Logged)', 'Attribution Manuelle Sécurisée (PIN & Audit)', 'منح يدوي مؤمّن (رمز سري وسجل تدقيق)')}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {!isRegulatedLocked && (
+              <LabelSelect
+                field="grantKind"
+                label={L('Balance Type', 'Type de solde', 'نوع الرصيد')}
+                value={grantKind}
+                onChange={(v) => setGrantKind(v as typeof grantKind)}
+                options={[
+                  { value: 'prepaid_avoir', label: L('Prepaid Cash Avoir (DZD)', 'Avoir Cash (DA)', 'رصيد نقدي (دج)') },
+                  ...(rewardsActive
+                    ? [
+                        { value: 'reward_credit', label: L('Reward Credit (DZD)', 'Crédit Récompense (DA)', 'رصيد مكافأة (دج)') },
+                        { value: 'points', label: L('Loyalty Points', 'Points Fidélité', 'نقاط ولاء') },
+                        { value: 'stamps', label: L('Stamp Card (+)', 'Tampons (+)', 'أختام (+)') },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
+            {(grantKind === 'prepaid_avoir' || grantKind === 'reward_credit' || isRegulatedLocked) ? (
+              <LabelInput
+                field="walletAmt"
+                type="number"
+                min={0}
+                label={L('Amount (DZD)', 'Montant (DA)', 'المبلغ (دج)')}
+                value={walletAmountInput}
+                onChange={setWalletAmountInput}
+              />
+            ) : (
+              <LabelInput
+                field="walletPts"
+                type="number"
+                min={0}
+                label={grantKind === 'stamps' ? L('Stamps', 'Tampons', 'أختام') : L('Points', 'Points', 'نقاط')}
+                value={walletPointsInput}
+                onChange={setWalletPointsInput}
+              />
+            )}
+            <LabelSelect
+              field="reasonCode"
+              label={L('Mandatory Reason', 'Motif obligatoire', 'السبب الإلزامي')}
+              value={reasonCode}
+              onChange={setReasonCode}
+              options={[
+                { value: 'cash_deposit', label: L('Customer Cash Deposit', 'Dépôt espèces client', 'إيداع نقدي') },
+                { value: 'customer_goodwill', label: L('Goodwill Gesture', 'Geste commercial', 'لفتة تجارية') },
+                { value: 'service_recovery', label: L('Service Recovery', 'Compensation incident', 'تعويض خدمة') },
+                { value: 'promo_campaign', label: L('Campaign Bonus', 'Bonus campagne', 'مكافأة حملة') },
+                { value: 'correction', label: L('Ledger Correction', 'Régularisation', 'تصحيح رصيد') },
+              ]}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+            {grantKind === 'stamps' && !isRegulatedLocked && rewardPrograms.length > 0 && (
+              <LabelSelect
+                field="grantProg"
+                label={L('Stamp Program', 'Programme tampon', 'برنامج الأختام')}
+                value={grantProgramId || rewardPrograms[0]?.id || ''}
+                onChange={setGrantProgramId}
+                options={rewardPrograms.map((p) => ({ value: p.id, label: p.name }))}
+              />
+            )}
+            <LabelInput
+              field="walletNote"
+              label={L('Audit Note', 'Commentaire audit', 'ملاحظة التدقيق')}
+              value={walletNoteInput}
+              onChange={setWalletNoteInput}
+            />
+            {rewardsPolicy.manualGrantPinRequired && (
+              <LabelInput
+                field="grantPin"
+                type="password"
+                label={L('Staff / Manager PIN *', 'Code PIN Gérant / Staff *', 'الرمز السري للموظف *')}
+                value={pinInput}
+                onChange={setPinInput}
+              />
+            )}
+            <Button type="submit" tone="accent" size={32}>
+              {L('Post Entry', 'Valider Écriture', 'تأكيد العملية')}
+            </Button>
+          </div>
+        </form>
+
+        {/* Atomic Overdraft-Protected Debit / Redemption */}
+        <div className="flex flex-wrap items-end gap-2 pt-2 border-t border-[var(--line)]">
+          <div className="w-40">
+            <LabelInput
+              field="debitAvoirAmt"
+              type="number"
+              min={0}
+              label={L('Redeem / Debit (DZD)', 'Débiter / Utiliser (DA)', 'خصم / استبدال (دج)')}
+              value={debitAvoirInput}
+              onChange={setDebitAvoirInput}
+            />
+          </div>
+          <Button
+            type="button"
+            tone="soft"
+            size={32}
+            onClick={() => handleRedeemBalanceQuick('prepaid_avoir')}
+          >
+            {L('- Debit Avoir', '- Débiter Avoir', '- خصم من الرصيد المسبق')}
           </Button>
-          <Button type="button" tone="soft" size={32} onClick={() => handleWalletAdjust('credit_spend')}>
-            {L('- Debit Wallet', '- Débiter', '- خصم من المحفظة')}
-          </Button>
-          <Button type="button" tone="soft" size={32} onClick={() => handleWalletAdjust('points_earn')}>
-            {L('+ Add Points', '+ Points', '+ إضافة نقاط')}
-          </Button>
+          {!isRegulatedLocked && rewardsActive && (
+            <Button
+              type="button"
+              tone="soft"
+              size={32}
+              onClick={() => handleRedeemBalanceQuick('reward_credit')}
+            >
+              {L('- Redeem Reward Credit', '- Utiliser Crédit Fidélité', '- استبدال رصيد المكافآت')}
+            </Button>
+          )}
         </div>
-        {partyWallets.length > 0 && (
-          <div className="space-y-1.5 pt-2 border-t border-[var(--line)]">
-            {partyWallets.slice(0, 5).map((w) => (
-              <div key={w.id} className="atr-cv-auto flex items-center justify-between px-3 py-1.5 rounded-xl bg-[var(--card)] text-[var(--ink)] t-cap">
-                <span>{w.note || w.entryType}</span>
-                <span className="font-semibold tabular-nums">
-                  {w.amountCentimes !== 0 ? `${Math.round(w.amountCentimes / 100)} DA` : ''}{' '}
-                  {w.pointsDelta !== 0 ? `${w.pointsDelta > 0 ? '+' : ''}${w.pointsDelta} pts` : ''}
+
+        {grantFeedback && (
+          <div
+            className={`p-2.5 rounded-xl t-cap flex items-center gap-2 ${
+              grantFeedback.tone === 'error'
+                ? 'bg-rose-500/10 text-[var(--err-fg)]'
+                : grantFeedback.tone === 'info'
+                ? 'bg-amber-500/10 text-[var(--warn-fg)]'
+                : 'bg-emerald-500/10 text-[var(--ok-fg)]'
+            }`}
+          >
+            {grantFeedback.tone === 'error' ? (
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>{grantFeedback.text}</span>
+          </div>
+        )}
+
+        {/* Append-Only Wallet & Rewards Ledger */}
+        {(partyLedger.length > 0 || partyWallets.length > 0) && (
+          <div className="space-y-1.5 pt-2 border-t border-[var(--line)] max-h-48 overflow-y-auto">
+            {partyLedger.slice(0, 8).map((l) => (
+              <div
+                key={l.id}
+                className="atr-cv-auto flex items-center justify-between px-3 py-1.5 rounded-xl bg-[var(--card)] text-[var(--ink)] t-cap tabular-nums"
+              >
+                <span className="truncate">
+                  {l.entryType} · {l.currencyKind}
+                  {l.reasonCode ? ` · ${l.reasonCode}` : ''}
+                  {l.note ? ` (${l.note})` : ''}
+                </span>
+                <span className="font-semibold shrink-0 ms-2">
+                  {l.centimesDelta !== 0
+                    ? `${l.centimesDelta > 0 ? '+' : ''}${centimesToDzd(l.centimesDelta)} DA`
+                    : ''}
+                  {l.units !== 0 ? `${l.units > 0 ? '+' : ''}${l.units} ${l.currencyKind}` : ''}
                 </span>
               </div>
             ))}
+            {partyLedger.length === 0 &&
+              partyWallets.slice(0, 5).map((w) => (
+                <div
+                  key={w.id}
+                  className="atr-cv-auto flex items-center justify-between px-3 py-1.5 rounded-xl bg-[var(--card)] text-[var(--ink)] t-cap"
+                >
+                  <span>{w.note || w.entryType}</span>
+                  <span className="font-semibold tabular-nums">
+                    {w.amountCentimes !== 0 ? `${Math.round(w.amountCentimes / 100)} DA` : ''}{' '}
+                    {w.pointsDelta !== 0 ? `${w.pointsDelta > 0 ? '+' : ''}${w.pointsDelta} pts` : ''}
+                  </span>
+                </div>
+              ))}
           </div>
         )}
       </div>
