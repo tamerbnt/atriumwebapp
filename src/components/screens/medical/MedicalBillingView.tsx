@@ -18,9 +18,11 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { MedicalConsultation } from '../../../types';
 import { useMedicalData } from './medicalData';
 import { Button } from '@/atrium/core';
@@ -78,10 +80,11 @@ const MEMBER_PILL_WARN =
   'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 
 export const MedicalBillingView: React.FC<any> = () => {
-  const { language, currentBranch, branches, currentUser, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, currentBusinessConfig, branches, currentUser, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
       isSyncing: s.isSyncing,
@@ -90,6 +93,8 @@ export const MedicalBillingView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -113,6 +118,11 @@ export const MedicalBillingView: React.FC<any> = () => {
   const [billingMainTab, setBillingMainTab] = useState<
     'invoices' | 'bordereau' | 'honoraires' | 'caisse' | 'consumables'
   >('invoices');
+  React.useEffect(() => {
+    if (!cnasEnabled && billingMainTab === 'bordereau') {
+      setBillingMainTab('invoices');
+    }
+  }, [cnasEnabled, billingMainTab]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending'>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
@@ -552,18 +562,22 @@ export const MedicalBillingView: React.FC<any> = () => {
           })),
         ],
       },
-      {
-        id: 'coverage',
-        label: isAr ? 'نسبة التأمين Chifa' : isFr ? 'Régime Chifa' : 'Chifa Tier',
-        value: coverageFilter,
-        onChange: (val) => setCoverageFilter(val as 'All' | '100' | '80'),
-        kind: 'segmented',
-        options: [
-          { value: 'All', label: isAr ? 'الكل' : 'Tous' },
-          { value: '80', label: '80% Standard' },
-          { value: '100', label: '100% ALD' },
-        ],
-      },
+      ...(cnasEnabled
+        ? [
+            {
+              id: 'coverage',
+              label: isAr ? 'نسبة التأمين Chifa' : isFr ? 'Régime Chifa' : 'Chifa Tier',
+              value: coverageFilter,
+              onChange: (val: string) => setCoverageFilter(val as 'All' | '100' | '80'),
+              kind: 'segmented' as const,
+              options: [
+                { value: 'All', label: isAr ? 'الكل' : 'Tous' },
+                { value: '80', label: '80% Standard' },
+                { value: '100', label: '100% ALD' },
+              ],
+            },
+          ]
+        : []),
     ],
     [
       statusFilter,
@@ -574,6 +588,7 @@ export const MedicalBillingView: React.FC<any> = () => {
       branchCounts,
       isAr,
       isFr,
+      cnasEnabled,
     ]
   );
 
@@ -623,30 +638,34 @@ export const MedicalBillingView: React.FC<any> = () => {
         width: '1.4*',
         renderCell: (c) => (
           <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(c.consultationFeeDzd, 'DZD')}
+            {formatMoney(c.consultationFeeDzd, businessCurrency)}
           </div>
         ),
       },
       {
         key: 'copayAmountDzd',
-        header: isAr ? 'حصة المريض' : 'Part Patient (TM)',
+        header: isAr ? 'حصة المريض' : cnasEnabled ? 'Part Patient (TM)' : 'Part Patient',
         width: '1.4*',
         renderCell: (c) => (
           <div className="tabular-nums t-cap text-[var(--atr-ink-2)]">
-            {formatMoney(c.copayAmountDzd || 0, 'DZD')}
+            {formatMoney(c.copayAmountDzd || 0, businessCurrency)}
           </div>
         ),
       },
-      {
-        key: 'insuranceShareDzd',
-        header: isAr ? 'تغطية Chifa' : 'Tiers Payant Chifa',
-        width: '1.4*',
-        renderCell: (c) => (
-          <div className="tabular-nums t-small text-blue-600 dark:text-blue-400 font-semibold">
-            {formatMoney(c.insuranceShareDzd || 0, 'DZD')}
-          </div>
-        ),
-      },
+      ...(cnasEnabled
+        ? [
+            {
+              key: 'insuranceShareDzd',
+              header: isAr ? 'تغطية Chifa' : 'Tiers Payant Chifa',
+              width: '1.4*',
+              renderCell: (c: MedicalConsultation) => (
+                <div className="tabular-nums t-small text-blue-600 dark:text-blue-400 font-semibold">
+                  {formatMoney(c.insuranceShareDzd || 0, businessCurrency)}
+                </div>
+              ),
+            },
+          ]
+        : []),
       {
         key: 'isPaid',
         header: isAr ? 'حالة التحصيل' : 'Statut Recouvrement',
@@ -665,7 +684,7 @@ export const MedicalBillingView: React.FC<any> = () => {
         ),
       },
     ],
-    [pinnedIds, branchesById, currentBranch, language, isAr, isFr]
+    [pinnedIds, branchesById, currentBranch, language, isAr, isFr, businessCurrency, cnasEnabled]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -703,8 +722,8 @@ export const MedicalBillingView: React.FC<any> = () => {
           <div data-sq="ctl" data-sq-border="none" className="flex flex-wrap items-center p-[3px] bg-[var(--pod)] gap-1">
             {(
               [
-                { id: 'invoices', label: isAr ? 'الفواتير والتحصيل' : 'Factures & Tiers-Payant' },
-                { id: 'bordereau', label: isAr ? 'جدول CNAS' : 'Bordereau CNAS' },
+                { id: 'invoices', label: isAr ? 'الفواتير والتحصيل' : cnasEnabled ? 'Factures & Tiers-Payant' : 'Factures & Encaissements' },
+                ...(cnasEnabled ? [{ id: 'bordereau', label: isAr ? 'جدول CNAS' : 'Bordereau CNAS' }] : []),
                 { id: 'honoraires', label: isAr ? 'أتعاب الأطباء' : 'Honoraires' },
                 { id: 'caisse', label: isAr ? 'إغلاق الصندوق' : 'Clôture Caisse' },
                 { id: 'consumables', label: isAr ? 'المستهلكات' : 'Consommables' },
@@ -732,7 +751,7 @@ export const MedicalBillingView: React.FC<any> = () => {
 
       <ScreenKpiBanner
         heading={
-          isAr ? 'مؤشرات التحصيل الطبي والتأمين' : 'Indicateurs de Recouvrement & Tiers-Payant'
+          isAr ? 'مؤشرات التحصيل الطبي والتأمين' : cnasEnabled ? 'Indicateurs de Recouvrement & Tiers-Payant' : 'Indicateurs de Recouvrement Médical'
         }
         language={language}
         primaryCard={{
@@ -758,14 +777,14 @@ export const MedicalBillingView: React.FC<any> = () => {
           },
         }}
         darkCard={{
-          label: isAr ? 'المتحصلات الفعلية' : 'Encaissements & Chifa',
-          badgeCount: totalInsurance,
-          badgeSuffix: ' DA Chifa',
+          label: isAr ? 'المتحصلات الفعلية' : cnasEnabled ? 'Encaissements & Chifa' : 'Encaissements Réels',
+          badgeCount: cnasEnabled ? totalInsurance : billingCounts.paid,
+          badgeSuffix: cnasEnabled ? ` ${businessCurrency} Chifa` : ` ${isAr ? 'مدفوعة' : 'encaissées'}`,
           valueCount: totalPaid,
-          valueSuffix: ' DA',
+          valueSuffix: ` ${businessCurrency}`,
           caption: `${isAr ? 'المتبقي' : 'Reste à percevoir'}: ${formatMoney(
             Math.max(0, totalFee - totalPaid),
-            'DZD'
+            businessCurrency
           )}`,
         }}
       />
@@ -857,15 +876,19 @@ export const MedicalBillingView: React.FC<any> = () => {
               categoryLabel: c.ngapCode || 'NGAP',
               statusLabel: c.isPaid ? (isAr ? 'مدفوع' : 'Encaissé') : isAr ? 'معلق' : 'En attente',
               statusVariant: c.isPaid ? 'active' : 'warning',
-              metricPrimary: formatMoney(c.consultationFeeDzd, 'DZD'),
-              metricSecondary: `TM: ${formatMoney(c.copayAmountDzd || 0, 'DZD')} · Chifa: ${formatMoney(
-                c.insuranceShareDzd || 0,
-                'DZD'
-              )}`,
+              metricPrimary: formatMoney(c.consultationFeeDzd, businessCurrency),
+              metricSecondary: cnasEnabled
+                ? `TM: ${formatMoney(c.copayAmountDzd || 0, businessCurrency)} · Chifa: ${formatMoney(
+                    c.insuranceShareDzd || 0,
+                    businessCurrency
+                  )}`
+                : `Patient: ${formatMoney(c.copayAmountDzd || 0, businessCurrency)}`,
               isPinned: pinnedIds.has(c.id),
               detailCol1: { heading: 'NGAP', primaryText: c.ngapCode || 'C' },
-              detailCol2: { heading: 'Ticket Modérateur', primaryText: formatMoney(c.copayAmountDzd || 0, 'DZD') },
-              detailCol3: { heading: 'Part Chifa', primaryText: formatMoney(c.insuranceShareDzd || 0, 'DZD') },
+              detailCol2: { heading: cnasEnabled ? 'Ticket Modérateur' : 'Part Patient', primaryText: formatMoney(c.copayAmountDzd || 0, businessCurrency) },
+              detailCol3: cnasEnabled
+                ? { heading: 'Part Chifa', primaryText: formatMoney(c.insuranceShareDzd || 0, businessCurrency) }
+                : { heading: 'Total Honoraires', primaryText: formatMoney(c.consultationFeeDzd, businessCurrency) },
             })}
             getFanActions={(c): KineticRowFanAction<MedicalConsultation>[] => [
               ...(!c.isPaid
@@ -922,7 +945,7 @@ export const MedicalBillingView: React.FC<any> = () => {
         </ScreenPod>
       )}
 
-      {billingMainTab === 'bordereau' && (
+      {cnasEnabled && billingMainTab === 'bordereau' && (
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-[var(--atr-divider)]">
@@ -959,10 +982,10 @@ export const MedicalBillingView: React.FC<any> = () => {
                           cl.patientName,
                           cl.chifaNumber,
                           `${cl.ngapCode} (${cl.coverageRate ?? cl.chifaCoveragePercent ?? 80}%)`,
-                          formatMoney(cl.cnasShareDzd ?? cl.chifaShareDzd ?? 0, 'DZD'),
-                          formatMoney(cl.ticketModerateurDzd ?? cl.copayPaidDzd ?? 0, 'DZD'),
+                          formatMoney(cl.cnasShareDzd ?? cl.chifaShareDzd ?? 0, businessCurrency),
+                          formatMoney(cl.ticketModerateurDzd ?? cl.copayPaidDzd ?? 0, businessCurrency),
                         ]),
-                        footerNote: `Total Créance CNAS: ${formatMoney(totalCnasShare, 'DZD')} · Ticket Modérateur: ${formatMoney(totalTicketModerateur, 'DZD')}`,
+                        footerNote: `Total Créance CNAS: ${formatMoney(totalCnasShare, businessCurrency)} · Ticket Modérateur: ${formatMoney(totalTicketModerateur, businessCurrency)}`,
                         signatureLeft: 'Direction Polyclinique',
                         signatureRight: 'Visa Centre CNAS 1601',
                       },
@@ -1004,7 +1027,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                     Total Honoraires NGAP
                   </span>
                   <div className="t-dialog font-semibold tabular-nums text-[var(--ink)] mt-1">
-                    {formatMoney(totalClaimsFeeDzd, 'DZD')}
+                    {formatMoney(totalClaimsFeeDzd, businessCurrency)}
                   </div>
                   <span className="t-cap text-[var(--muted)] tabular-nums">
                     Tarifs conventionnels
@@ -1017,7 +1040,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                     Créance Due par la CNAS
                   </span>
                   <div className="t-dialog font-semibold tabular-nums text-blue-600 dark:text-blue-400 mt-1">
-                    {formatMoney(totalCnasShare, 'DZD')}
+                    {formatMoney(totalCnasShare, businessCurrency)}
                   </div>
                   <span className="t-small text-blue-500 font-medium">
                     À virer au compte polyclinique
@@ -1030,7 +1053,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                     Ticket Modérateur Encaissé
                   </span>
                   <div className="t-dialog font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 mt-1">
-                    {formatMoney(totalTicketModerateur, 'DZD')}
+                    {formatMoney(totalTicketModerateur, businessCurrency)}
                   </div>
                   <span className="t-cap text-[var(--muted)]">
                     Payé par les assurés
@@ -1063,7 +1086,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                         <div className="t-cap text-[var(--muted)] tabular-nums flex items-center justify-between">
                           <span>{b.claimsCount} dossier(s) · Centre {b.cnasCenterCode}</span>
                           <strong className="text-blue-600 dark:text-blue-400">
-                            {formatMoney(centimesToDzd(b.totalCnasCentimes), 'DZD')}
+                            {formatMoney(centimesToDzd(b.totalCnasCentimes), businessCurrency)}
                           </strong>
                         </div>
                         {isSettled ? (
@@ -1190,7 +1213,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                   width: '1.3*',
                   renderCell: (claim) => (
                     <span className="tabular-nums font-semibold t-small text-blue-600">
-                      {formatMoney(claim.cnasShareDzd ?? claim.chifaShareDzd ?? 0, 'DZD')}
+                      {formatMoney(claim.cnasShareDzd ?? claim.chifaShareDzd ?? 0, businessCurrency)}
                     </span>
                   ),
                 },
@@ -1200,7 +1223,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                   width: '1.2*',
                   renderCell: (claim) => (
                     <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
-                      {formatMoney(claim.ticketModerateurDzd ?? claim.copayPaidDzd ?? 0, 'DZD')}
+                      {formatMoney(claim.ticketModerateurDzd ?? claim.copayPaidDzd ?? 0, businessCurrency)}
                     </span>
                   ),
                 },
@@ -1236,8 +1259,8 @@ export const MedicalBillingView: React.FC<any> = () => {
                   categoryLabel: `${claim.ngapCode} · ${rate}%`,
                   statusLabel: transmitted ? 'Transmis ✓' : "Prêt à l'envoi",
                   statusVariant: transmitted ? 'active' : 'warning',
-                  metricPrimary: formatMoney(cnasShare, 'DZD'),
-                  metricSecondary: `TM ${formatMoney(tm, 'DZD')}`,
+                  metricPrimary: formatMoney(cnasShare, businessCurrency),
+                  metricSecondary: `TM ${formatMoney(tm, businessCurrency)}`,
                   isPinned: pinnedClaimIds.has(claim.id),
                   detailCol1: {
                     heading: 'Assuré & Chifa',
@@ -1251,8 +1274,8 @@ export const MedicalBillingView: React.FC<any> = () => {
                   },
                   detailCol3: {
                     heading: 'Décompte CNAS / TM',
-                    primaryText: `CNAS ${formatMoney(cnasShare, 'DZD')}`,
-                    secondaryText: `TM ${formatMoney(tm, 'DZD')}`,
+                    primaryText: `CNAS ${formatMoney(cnasShare, businessCurrency)}`,
+                    secondaryText: `TM ${formatMoney(tm, businessCurrency)}`,
                   },
                 };
               }}
@@ -1295,8 +1318,8 @@ export const MedicalBillingView: React.FC<any> = () => {
                           {
                             heading: 'Décompte Tiers-Payant',
                             rows: [
-                              { label: 'Part CNAS', value: formatMoney(cnasShare, 'DZD') },
-                              { label: 'Ticket Modérateur', value: formatMoney(tm, 'DZD') },
+                              { label: 'Part CNAS', value: formatMoney(cnasShare, businessCurrency) },
+                              { label: 'Ticket Modérateur', value: formatMoney(tm, businessCurrency) },
                               {
                                 label: 'Statut',
                                 value: (claim.isTransmitted ?? claim.status === 'Submitted') ? 'Transmis' : "Prêt à l'envoi",
@@ -1356,8 +1379,8 @@ export const MedicalBillingView: React.FC<any> = () => {
                           {
                             heading: 'Décompte Tiers-Payant',
                             rows: [
-                              { label: 'Part CNAS', value: formatMoney(cnasShare, 'DZD') },
-                              { label: 'Ticket Modérateur', value: formatMoney(tm, 'DZD') },
+                              { label: 'Part CNAS', value: formatMoney(cnasShare, businessCurrency) },
+                              { label: 'Ticket Modérateur', value: formatMoney(tm, businessCurrency) },
                               {
                                 label: 'Statut',
                                 value: (claim.isTransmitted ?? claim.status === 'Submitted') ? 'Transmis' : "Prêt à l'envoi",
@@ -1447,21 +1470,21 @@ export const MedicalBillingView: React.FC<any> = () => {
                         <div className="flex justify-between text-[var(--muted)]">
                           <span>Chiffre d&apos;affaires brut:</span>
                           <span className="font-semibold text-[var(--ink)]">
-                            {formatMoney(grossTurnover, 'DZD')}
+                            {formatMoney(grossTurnover, businessCurrency)}
                           </span>
                         </div>
                         <div className="flex justify-between text-emerald-600">
                           <span>Net Médecin ({docShare}%):</span>
-                          <span className="font-semibold">{formatMoney(doctorPayout, 'DZD')}</span>
+                          <span className="font-semibold">{formatMoney(doctorPayout, businessCurrency)}</span>
                         </div>
                         <div className="flex justify-between text-[var(--muted)] t-cap">
                           <span>Quote-part Polyclinique:</span>
-                          <span>{formatMoney(polyclinicRetention, 'DZD')}</span>
+                          <span>{formatMoney(polyclinicRetention, businessCurrency)}</span>
                         </div>
                         <div className="flex justify-between text-[var(--muted)] t-cap border-t border-[var(--atr-divider)] pt-1.5">
                           <span>Déjà réglé / Reste à payer:</span>
                           <span className="font-semibold">
-                            {formatMoney(alreadyPaidDzd, 'DZD')} / {formatMoney(pendingDzd, 'DZD')}
+                            {formatMoney(alreadyPaidDzd, businessCurrency)} / {formatMoney(pendingDzd, businessCurrency)}
                           </span>
                         </div>
                       </div>
@@ -1512,27 +1535,29 @@ export const MedicalBillingView: React.FC<any> = () => {
               <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
                 <span className="t-cap text-[var(--muted)] block">Espèces Attendues</span>
                 <strong className="t-label font-semibold tabular-nums text-[var(--ink)]">
-                  {formatMoney(centimesToDzd(dailyCashSummary.totalCashCollectedCentimes), 'DZD')}
+                  {formatMoney(centimesToDzd(dailyCashSummary.totalCashCollectedCentimes), businessCurrency)}
                 </strong>
               </div>
               <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
                 <span className="t-cap text-[var(--muted)] block">BaridiMob</span>
                 <strong className="t-label font-semibold tabular-nums text-[var(--ink)]">
-                  {formatMoney(centimesToDzd(dailyCashSummary.totalBaridiMobCentimes), 'DZD')}
+                  {formatMoney(centimesToDzd(dailyCashSummary.totalBaridiMobCentimes), businessCurrency)}
                 </strong>
               </div>
               <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
                 <span className="t-cap text-[var(--muted)] block">Carte / Dahabia</span>
                 <strong className="t-label font-semibold tabular-nums text-[var(--ink)]">
-                  {formatMoney(centimesToDzd(dailyCashSummary.totalCardCentimes), 'DZD')}
+                  {formatMoney(centimesToDzd(dailyCashSummary.totalCardCentimes), businessCurrency)}
                 </strong>
               </div>
-              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
-                <span className="t-cap text-[var(--muted)] block">Tiers-Payant Chifa</span>
-                <strong className="t-label font-semibold tabular-nums text-blue-600 dark:text-blue-400">
-                  {formatMoney(centimesToDzd(dailyCashSummary.totalChifaVouchersCentimes), 'DZD')}
-                </strong>
-              </div>
+              {cnasEnabled && (
+                <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
+                  <span className="t-cap text-[var(--muted)] block">Tiers-Payant Chifa</span>
+                  <strong className="t-label font-semibold tabular-nums text-blue-600 dark:text-blue-400">
+                    {formatMoney(centimesToDzd(dailyCashSummary.totalChifaVouchersCentimes), businessCurrency)}
+                  </strong>
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <div className="sq-elev-card">
@@ -1546,7 +1571,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                         Espèces Attendues (Système)
                       </span>
                       <div className="t-dialog font-semibold tabular-nums text-[var(--ink)] mt-1">
-                        {formatMoney(expectedCashTotal, 'DZD')}
+                        {formatMoney(expectedCashTotal, businessCurrency)}
                       </div>
                       <span className="t-cap text-[var(--muted)]">
                         {dailyCashSummary.paidConsultationsCount} consultation(s) réglée(s)
@@ -1558,7 +1583,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                         width="100%"
                         height={40}
                         corner={12}
-                        label="Espèces Comptées Physiquement (DZD)"
+                        label={`Espèces Comptées Physiquement (${businessCurrency})`}
                         type="number"
                         placeholder={String(Math.round(expectedCashTotal))}
                         value={countedCash}
@@ -1576,7 +1601,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                                 : 'text-rose-600'
                             }`}
                           >
-                            Écart: {diff >= 0 ? `+${diff}` : diff} DZD{' '}
+                            Écart: {diff >= 0 ? `+${diff}` : diff} {businessCurrency}{' '}
                             {diff === 0
                               ? '(Caisse Juste ✓)'
                               : diff > 0
@@ -1636,7 +1661,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                             Compté:{' '}
                             {formatMoney(
                               cl.countedCashDzd ?? cl.actualCashInDrawerDzd ?? 0,
-                              'DZD'
+                              businessCurrency
                             )}
                           </span>
                           <span
@@ -1650,7 +1675,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                             {cl.discrepancyDzd >= 0
                               ? `+${cl.discrepancyDzd}`
                               : cl.discrepancyDzd}{' '}
-                            DZD
+                            {businessCurrency}
                           </span>
                         </div>
                         <p className="t-cap text-[var(--muted)] italic">
@@ -1902,7 +1927,7 @@ export const MedicalBillingView: React.FC<any> = () => {
         statusClassName={activeConsultation?.isPaid ? MEMBER_PILL_OK : MEMBER_PILL_WARN}
         tabs={[
           { id: 'decompte', label: isAr ? 'البيان المالي' : isFr ? 'Décompte' : 'Breakdown' },
-          { id: 'tiers_payant', label: isAr ? 'الشفاء Chifa' : 'Chifa & NGAP' },
+          ...(cnasEnabled ? [{ id: 'tiers_payant', label: isAr ? 'الشفاء Chifa' : 'Chifa & NGAP' }] : []),
           { id: 'actions', label: isAr ? 'الإجراءات' : 'Actions' },
         ]}
         activeTab={activeInspectorTab}
@@ -1952,19 +1977,21 @@ export const MedicalBillingView: React.FC<any> = () => {
                   <InspectorCard>
                     <InspectorKeyValue
                       label={isAr ? 'المبلغ الإجمالي' : 'Montant Total Acte'}
-                      value={formatMoney(consultation.consultationFeeDzd, 'DZD')}
+                      value={formatMoney(consultation.consultationFeeDzd, businessCurrency)}
                       mono
                     />
                     <InspectorKeyValue
-                      label={isAr ? 'حصة المريض' : 'Ticket Modérateur (Part Patient)'}
-                      value={formatMoney(consultation.copayAmountDzd ?? 0, 'DZD')}
+                      label={isAr ? 'حصة المريض' : cnasEnabled ? 'Ticket Modérateur (Part Patient)' : 'Part Patient'}
+                      value={formatMoney(consultation.copayAmountDzd ?? 0, businessCurrency)}
                       mono
                     />
-                    <InspectorKeyValue
-                      label={isAr ? 'تغطية CNAS / Chifa' : 'Prise en charge CNAS/CASNOS'}
-                      value={formatMoney(consultation.insuranceShareDzd ?? 0, 'DZD')}
-                      mono
-                    />
+                    {cnasEnabled && (
+                      <InspectorKeyValue
+                        label={isAr ? 'تغطية CNAS / Chifa' : 'Prise en charge CNAS/CASNOS'}
+                        value={formatMoney(consultation.insuranceShareDzd ?? 0, businessCurrency)}
+                        mono
+                      />
+                    )}
                     <InspectorKeyValue
                       label={isAr ? 'حالة التحصيل' : "Statut d'encaissement"}
                       value={consultation.isPaid ? 'Règlement effectué ✓' : 'Solde débiteur'}
@@ -2111,9 +2138,9 @@ export const MedicalBillingView: React.FC<any> = () => {
                       rows: [
                         { label: 'Acte NGAP', value: receiptToPrint.ngapCode || 'C' },
                         { label: 'Date', value: receiptToPrint.consultationDate.split('T')[0] },
-                        { label: 'Honoraires Totaux', value: formatMoney(receiptToPrint.consultationFeeDzd, 'DZD') },
-                        { label: 'Ticket Modérateur', value: formatMoney(receiptToPrint.copayAmountDzd || 0, 'DZD') },
-                        { label: 'Tiers-Payant Chifa', value: formatMoney(receiptToPrint.insuranceShareDzd || 0, 'DZD') },
+                        { label: 'Honoraires Totaux', value: formatMoney(receiptToPrint.consultationFeeDzd, businessCurrency) },
+                        { label: cnasEnabled ? 'Ticket Modérateur' : 'Part Patient', value: formatMoney(receiptToPrint.copayAmountDzd || 0, businessCurrency) },
+                        ...(cnasEnabled ? [{ label: 'Tiers-Payant Chifa', value: formatMoney(receiptToPrint.insuranceShareDzd || 0, businessCurrency) }] : []),
                       ],
                     },
                   ],

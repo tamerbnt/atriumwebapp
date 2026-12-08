@@ -5,6 +5,7 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   showToast,
 } from '../../../services/store';
@@ -42,11 +43,12 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
   onSave,
   preselectedPatientId,
 }) => {
-  const { account, language, currentBusiness, currentBranch, currentUser } = useAtriumSelector(
+  const { account, language, currentBusiness, currentBusinessConfig, currentBranch, currentUser } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
     }),
@@ -54,6 +56,8 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
   );
   const { allocateDocumentNumber } = useAtriumActions();
   const { practitioners, getNextAvailableGeneralist, depleteForAct, ngapActs } = useMedicalData();
+  const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
+  const ticketPrefix = currentBusinessConfig?.categorySettings?.queueTicketPrefix?.trim() || '';
   const effectivePatients = patient
     ? (patients.some((p) => p.id === patient.id) ? patients : [patient, ...patients])
     : patients;
@@ -79,7 +83,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     const patObj = effectivePatients.find((p) => p.id === nextPatId) || patient;
     const split = computeNgapFeeSplit({
       ngapCode: 'C',
-      hasChifa100PercentAld: Boolean(patObj?.hasChifa100PercentAld),
+      hasChifa100PercentAld: cnasEnabled && Boolean(patObj?.hasChifa100PercentAld),
     });
     setPatientId(nextPatId);
     setDoctorId('auto');
@@ -92,9 +96,9 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     setUrgency('Normal');
     setDiagnosis('');
     setFee(String(split.totalFeeDzd));
-    setCopay(String(split.copayDzd));
+    setCopay(String(cnasEnabled ? split.copayDzd : split.totalFeeDzd));
     setErrorMessage('');
-  }, [isOpen, patient, preselectedPatientId]);
+  }, [isOpen, patient, preselectedPatientId, cnasEnabled]);
 
   const applyNgapAndPatientSplit = (nextPatId: string, nextNgap: NgapActDefinition['code']) => {
     const patObj = effectivePatients.find((p) => p.id === nextPatId) || patient;
@@ -102,10 +106,10 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     const split = computeNgapFeeSplit({
       ngapCode: nextNgap,
       customFeeDzd: matchedAct?.conventionFeeDzd,
-      hasChifa100PercentAld: Boolean(patObj?.hasChifa100PercentAld),
+      hasChifa100PercentAld: cnasEnabled && Boolean(patObj?.hasChifa100PercentAld),
     });
     setFee(String(split.totalFeeDzd));
-    setCopay(String(split.copayDzd));
+    setCopay(String(cnasEnabled ? split.copayDzd : split.totalFeeDzd));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -182,11 +186,20 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
       urgencyLevel: urgency,
       ngapCode,
       consultationFeeDzd: feeNum,
-      copayAmountDzd: copayNum,
-      insuranceShareDzd: Math.max(0, feeNum - copayNum),
+      copayAmountDzd: cnasEnabled ? copayNum : feeNum,
+      insuranceShareDzd: cnasEnabled ? Math.max(0, feeNum - copayNum) : 0,
       isPaid: false,
-      paymentMethod: copayNum === 0 && feeNum > 0 ? 'ChifaDirect' : 'Cash',
-      ticketNumber: allocateDocumentNumber('med_consult', new Date().toISOString().slice(0, 10), 'CONS').formattedNumber,
+      paymentMethod: cnasEnabled && copayNum === 0 && feeNum > 0 ? 'ChifaDirect' : 'Cash',
+      ticketNumber: (() => {
+        const alloc = allocateDocumentNumber(
+          'med_consult',
+          new Date().toISOString().slice(0, 10),
+          ticketPrefix ? ticketPrefix.replace(/-+$/, '') : 'CONS'
+        );
+        return ticketPrefix
+          ? `${ticketPrefix}${String(alloc.seqNumber).padStart(3, '0')}`
+          : alloc.formattedNumber;
+      })(),
       notes: urgency !== 'Normal' ? `Priorité: ${urgency}` : undefined,
       createdAt: new Date().toISOString(),
     };
@@ -272,7 +285,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
               options={patientOptions}
             />
 
-            {selectedPatObj?.hasChifa100PercentAld && (
+            {cnasEnabled && selectedPatObj?.hasChifa100PercentAld && (
               <div data-sq="ctl" data-sq-border="none" className="px-3 py-2 bg-purple-500/10 text-purple-700 dark:text-purple-300 t-cap font-semibold">
                 {language === 'ar'
                   ? 'إعفاء 100% أمراض مزمنة ALD — حصة المريض 0 دج'

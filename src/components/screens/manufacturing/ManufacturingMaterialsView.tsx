@@ -32,6 +32,8 @@ import {
 import { t } from '../../../utils/i18n';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { centimesToDzd } from '../../../utils/money';
 import { calculateCmupWeightedAverage } from '../../../utils/manufacturingRules';
 import {
@@ -109,6 +111,9 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const taxContext = useTaxRegimeContext();
+  const configuredTvaRate = taxContext.isZeroTva ? 0 : (currentBusinessConfig?.defaultTvaRate ?? 19);
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -663,14 +668,14 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               quantity: remainingQty,
               unit: lot.unit || 'Unité',
               unitPriceHt,
-              tvaPercent: 19,
+              tvaPercent: configuredTvaRate,
               discountPercent: 0,
             },
           ],
         },
       });
     },
-    [orders]
+    [orders, configuredTvaRate]
   );
 
   const handleTogglePin = useCallback((m: RawMaterialStockItem) => {
@@ -929,10 +934,10 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         renderCell: (m) => (
           <div>
             <div className="tabular-nums t-small font-semibold text-[var(--ink)]">
-              {formatMoney(m.currentStock * m.unitCostPmpDzd, language)}
+              {formatMoney(m.currentStock * m.unitCostPmpDzd, businessCurrency)}
             </div>
             <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
-              PMP: {formatMoney(m.unitCostPmpDzd, language)} / {m.unit}
+              PMP: {formatMoney(m.unitCostPmpDzd, businessCurrency)} / {m.unit}
             </div>
           </div>
         ),
@@ -948,7 +953,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         ),
       },
     ],
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, currentBranch, language, businessCurrency, isAr, isEn]
   );
 
   const voucherColumns: ColumnDefinition<MaterialTransferVoucher>[] = useMemo(
@@ -999,7 +1004,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         width: '1.8*',
         sortable: true,
         renderCell: (v) => (
-          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">{formatMoney(v.totalValueDzd, language)}</span>
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">{formatMoney(v.totalValueDzd, businessCurrency)}</span>
         ),
       },
       {
@@ -1021,7 +1026,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         ),
       },
     ],
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, currentBranch, language, businessCurrency, isAr, isEn]
   );
 
   const retainedPrintableVoucher = useRetainedModalValue(printableVoucher);
@@ -1148,8 +1153,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 badgeSuffix: isAr ? 'صنف' : 'réf.',
                 valueCount: Math.round(totalValuation),
                 valuePrefix: '',
-                valueSuffix: ' DA',
-                formatValue: (v) => formatMoney(v, language),
+                valueSuffix: '',
+                formatValue: (v) => formatMoney(v, businessCurrency),
                 caption: isAr ? 'حساب المتوسط المرجح للتكلفة' : 'Coût Moyen Unitaire Pondéré',
               }}
             />
@@ -1261,7 +1266,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 statusLabel: isLow ? (isAr ? 'مخزون منخفض' : 'Sous Seuil') : isAr ? 'متوفر' : 'Optimal',
                 statusVariant: isLow ? 'warning' : 'active',
                 metricPrimary: `${m.currentStock} ${m.unit}`,
-                metricSecondary: `PMP ${formatMoney(m.unitCostPmpDzd, language)}`,
+                metricSecondary: `PMP ${formatMoney(m.unitCostPmpDzd, businessCurrency)}`,
                 branchName: bInfo.name,
                 branchCode: bInfo.code,
                 isPinned: pinnedIds.has(m.id),
@@ -1279,8 +1284,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 },
                 detailCol3: {
                   heading: isAr ? 'التقييم (PMP)' : isEn ? 'Valuation (PMP)' : 'Valorisation PMP',
-                  primaryText: formatMoney(stockVal, language),
-                  secondaryText: `${formatMoney(m.unitCostPmpDzd, language)} / ${m.unit}`,
+                  primaryText: formatMoney(stockVal, businessCurrency),
+                  secondaryText: `${formatMoney(m.unitCostPmpDzd, businessCurrency)} / ${m.unit}`,
                 },
               };
             }}
@@ -1413,7 +1418,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 categoryLabel: typeCode,
                 statusLabel: v.transferDate,
                 statusVariant: v.voucherType === 'BonDeSortie' ? 'warning' : v.voucherType === 'BonDeReception' ? 'active' : 'info',
-                metricPrimary: formatMoney(v.totalValueDzd, language),
+                metricPrimary: formatMoney(v.totalValueDzd, businessCurrency),
                 metricSecondary: firstItem ? `${firstItem.quantity} ${firstItem.unit}` : undefined,
                 branchName: bInfo.name,
                 branchCode: bInfo.code,
@@ -1430,7 +1435,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 },
                 detailCol3: {
                   heading: isAr ? 'القيمة والمستلم' : isEn ? 'Value & Recipient' : 'Valeur & Bénéficiaire',
-                  primaryText: formatMoney(v.totalValueDzd, language),
+                  primaryText: formatMoney(v.totalValueDzd, businessCurrency),
                   secondaryText: v.recipientStaffName || v.orderNumber || v.notes || undefined,
                 },
               };
@@ -1496,7 +1501,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 </div>
                 <div className="t-small font-semibold text-[var(--ink)] truncate">{v.items[0]?.materialName}</div>
                 <div className="t-cap text-[var(--muted)] tabular-nums">
-                  {v.items[0]?.quantity} {v.items[0]?.unit} • {formatMoney(v.totalValueDzd, language)}
+                  {v.items[0]?.quantity} {v.items[0]?.unit} • {formatMoney(v.totalValueDzd, businessCurrency)}
                 </div>
               </div>
             )}
@@ -1555,7 +1560,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                           {lot.qtyProduced - lot.qtyDelivered} / {lot.qtyProduced} {lot.unit}
                         </td>
                         <td className="py-2.5 px-3 text-right font-medium text-[var(--ink)]">
-                          {formatMoney(centimesToDzd(lot.unitCmupCentimes), language)}
+                          {formatMoney(centimesToDzd(lot.unitCmupCentimes), businessCurrency)}
                         </td>
                         <td className="py-2.5 px-3 text-[var(--atr-ink-2)]">{lot.warehouseLocation || 'Magasin PF'}</td>
                         <td className="py-2.5 px-3">
@@ -1701,7 +1706,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                           )}
                         </td>
                         <td className="py-2.5 px-3 text-right font-semibold text-[var(--ink)]">
-                          {formatMoney(centimesToDzd(s.estimatedOrderTotalCentimes), language)}
+                          {formatMoney(centimesToDzd(s.estimatedOrderTotalCentimes), businessCurrency)}
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           <AtriumButton
@@ -1812,7 +1817,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                       <div key={fg.id} className="p-2 rounded bg-[var(--card)] border border-[var(--atr-divider)]">
                         <div className="font-semibold text-[var(--ink)]">{fg.lotNumber} · {fg.releaseStatus}</div>
                         <div className="t-small text-[var(--muted)] tabular-nums">
-                          {fg.qtyProduced} u · CMUP {formatMoney(centimesToDzd(fg.unitCmupCentimes), language)}
+                          {fg.qtyProduced} u · CMUP {formatMoney(centimesToDzd(fg.unitCmupCentimes), businessCurrency)}
                         </div>
                       </div>
                     ))
@@ -1831,7 +1836,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                       <div key={d.id} className="p-2 rounded bg-[var(--card)] border border-[var(--atr-divider)]">
                         <div className="font-semibold text-[var(--ink)]">{d.documentNumber} ({d.documentType})</div>
                         <div className="t-small text-[var(--muted)] tabular-nums">
-                          {d.customerName} · {formatMoney(centimesToDzd(d.totalCentimes), language)}
+                          {d.customerName} · {formatMoney(centimesToDzd(d.totalCentimes), businessCurrency)}
                         </div>
                       </div>
                     ))
@@ -1967,13 +1972,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
                     <span className="text-[var(--muted)]">Coût Unitaire PMP :</span>
                     <span className="tabular-nums font-semibold text-[var(--brand-text)]">
-                      {formatMoney(mat.unitCostPmpDzd, language)} / {mat.unit}
+                      {formatMoney(mat.unitCostPmpDzd, businessCurrency)} / {mat.unit}
                     </span>
                   </div>
                   <div className="flex justify-between py-1 font-semibold t-label">
                     <span className="text-[var(--ink)]">Valeur Totale :</span>
                     <span className="tabular-nums text-[var(--ink)]">
-                      {formatMoney(mat.currentStock * mat.unitCostPmpDzd, language)}
+                      {formatMoney(mat.currentStock * mat.unitCostPmpDzd, businessCurrency)}
                     </span>
                   </div>
                 </div>
@@ -2015,7 +2020,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-[var(--muted)]">Valeur Totale :</span>
-                  <span className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(v.totalValueDzd, language)}</span>
+                  <span className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(v.totalValueDzd, businessCurrency)}</span>
                 </div>
               </div>
               {v.notes && (
@@ -2306,14 +2311,14 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   </span>
                 </div>
                 <div className="tabular-nums">
-                  PMP: {formatMoney(centimesToDzd(lateReceiptPreview.previousCmupCentimes), language)} →{' '}
-                  <strong>{formatMoney(centimesToDzd(lateReceiptPreview.newCmupCentimes), language)}</strong>
+                  PMP: {formatMoney(centimesToDzd(lateReceiptPreview.previousCmupCentimes), businessCurrency)} →{' '}
+                  <strong>{formatMoney(centimesToDzd(lateReceiptPreview.newCmupCentimes), businessCurrency)}</strong>
                 </div>
                 {lateReceiptPreview.affectedOrders.length > 0 && (
                   <div className="t-small">
                     {lateReceiptPreview.affectedOrders.length}{' '}
                     {isAr ? 'أمر تصنيع سيتأثر بالفرق:' : 'OF actif(s) impacté(s):'}{' '}
-                    {lateReceiptPreview.affectedOrders.map((a) => `${a.orderNumber} (${formatMoney(centimesToDzd(a.recalcDeltaCentimes), language)})`).join(', ')}
+                    {lateReceiptPreview.affectedOrders.map((a) => `${a.orderNumber} (${formatMoney(centimesToDzd(a.recalcDeltaCentimes), businessCurrency)})`).join(', ')}
                   </div>
                 )}
               </div>
@@ -2440,9 +2445,9 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                       <td className="p-2 text-center tabular-nums font-semibold">
                         {item.quantity} {item.unit}
                       </td>
-                      <td className="p-2 text-end tabular-nums">{formatMoney(item.unitCostDzd, language)}</td>
+                      <td className="p-2 text-end tabular-nums">{formatMoney(item.unitCostDzd, businessCurrency)}</td>
                       <td className="p-2 text-end tabular-nums font-semibold">
-                        {formatMoney(item.quantity * item.unitCostDzd, language)}
+                        {formatMoney(item.quantity * item.unitCostDzd, businessCurrency)}
                       </td>
                     </tr>
                   ))}
@@ -2450,7 +2455,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               </table>
               <div className="flex justify-end pt-2 t-small font-semibold text-black">
                 <span>Total Mouvement : </span>
-                <span className="tabular-nums text-[var(--brand-text)]">{formatMoney(retainedPrintableVoucher.totalValueDzd, language)}</span>
+                <span className="tabular-nums text-[var(--brand-text)]">{formatMoney(retainedPrintableVoucher.totalValueDzd, businessCurrency)}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-6 border-t border-black/[0.12] text-center t-cap">
                 <div>
@@ -2490,7 +2495,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         onClose={() => setShareVoucher(null)}
         language={language}
         title={shareVoucher ? `${shareVoucher.voucherNumber} · ${shareVoucher.voucherType}` : ''}
-        subtitle={shareVoucher ? `${shareVoucher.recipientStaffName} · ${formatMoney(shareVoucher.totalValueDzd, language)}` : undefined}
+        subtitle={shareVoucher ? `${shareVoucher.recipientStaffName} · ${formatMoney(shareVoucher.totalValueDzd, businessCurrency)}` : undefined}
         shareText={
           shareVoucher
             ? `Bon Magasin ${shareVoucher.voucherNumber} (${shareVoucher.voucherType}) — Bénéficiaire: ${shareVoucher.recipientStaffName}`
@@ -2504,7 +2509,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             ? exportCompositeCardSvgMarkup({
                 title: shareVoucher.voucherNumber,
                 subtitle: `${shareVoucher.voucherType} · ${shareVoucher.recipientStaffName}`,
-                badgeText: formatMoney(shareVoucher.totalValueDzd, language),
+                badgeText: formatMoney(shareVoucher.totalValueDzd, businessCurrency),
                 qrValue: buildVerificationUrl(`ATRIUM:BON:${shareVoucher.voucherNumber}`),
                 barcodeValue: shareVoucher.voucherNumber,
                 barcodeFormat: 'code128',
@@ -2517,7 +2522,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 renderCardOrLabelPngBlob({
                   title: shareVoucher.voucherNumber,
                   subtitle: `${shareVoucher.voucherType} · ${shareVoucher.recipientStaffName}`,
-                  badgeText: formatMoney(shareVoucher.totalValueDzd, language),
+                  badgeText: formatMoney(shareVoucher.totalValueDzd, businessCurrency),
                   qrValue: buildVerificationUrl(`ATRIUM:BON:${shareVoucher.voucherNumber}`),
                   barcodeValue: shareVoucher.voucherNumber,
                   barcodeFormat: 'code128',

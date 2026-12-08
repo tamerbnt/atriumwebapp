@@ -7,7 +7,9 @@ import {
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
 import { LogisticsShipment } from '../../../types';
@@ -62,16 +64,21 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
   onSave,
   shipmentToEdit,
 }) => {
-  const { account, language, currentBusiness, currentBranch, currentUser } = useAtriumSelector(
+  const { account, language, currentBusiness, currentBranch, currentBusinessConfig, currentUser } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentUser: s.currentUser,
     }),
     shallowEqualObjects
   );
+  const businessCurrency = useBusinessCurrency();
+  const baseWeightThresholdKg = currentBusinessConfig?.categorySettings?.baseWeightThresholdKg ?? 5;
+  const parcelTrackingPrefix = (currentBusinessConfig?.categorySettings?.parcelTrackingPrefix || 'ATR-').trim() || 'ATR-';
+  const cleanTrackingPrefix = parcelTrackingPrefix.replace(/-+$/, '').toUpperCase() || 'ATR';
   const isAr = language === 'ar';
   const { allocateDocumentNumber } = useAtriumActions();
 
@@ -82,7 +89,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
   const [address, setAddress] = useState(shipmentToEdit?.destinationAddress || '');
   const [deliveryMode, setDeliveryMode] = useState<'HomeDelivery' | 'StopDesk'>(shipmentToEdit?.deliveryMode || 'HomeDelivery');
   const [codAmount, setCodAmount] = useState(shipmentToEdit ? String(shipmentToEdit.codAmountDzd) : '');
-  const [weightKg, setWeightKg] = useState(shipmentToEdit ? String(shipmentToEdit.weightKg) : '1.5');
+  const [weightKg, setWeightKg] = useState(shipmentToEdit ? String(shipmentToEdit.weightKg) : String(baseWeightThresholdKg));
   const [lengthCm, setLengthCm] = useState('25');
   const [widthCm, setWidthCm] = useState('20');
   const [heightCm, setHeightCm] = useState('10');
@@ -151,13 +158,13 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
       setAddress('');
       setDeliveryMode('HomeDelivery');
       setCodAmount('');
-      setWeightKg('1.5');
+      setWeightKg(String(baseWeightThresholdKg));
       setLengthCm('25');
       setWidthCm('20');
       setHeightCm('10');
       setIsFragile(false);
     }
-  }, [shipmentToEdit]);
+  }, [shipmentToEdit, baseWeightThresholdKg]);
 
   // Phone Validation & Operator Detection
   const phoneValidation = validateAlgerianPhone(recipientPhone);
@@ -170,6 +177,10 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
   );
   const currentZone = zoneResolution.zone;
   const activeRule = savedTariffs[currentZone] || DEFAULT_TARIFF_RULES[currentZone];
+  const effectiveRule: TariffRule = {
+    ...activeRule,
+    baseWeightKg: baseWeightThresholdKg,
+  };
 
   const parsedDims = {
     length: parseFloat(lengthCm) || 0,
@@ -181,7 +192,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
   const volumetricDetails = computeVolumetricBillingDetails({
     actualWeightKg: parsedWeight,
     dimensionsCm: parsedDims,
-    rule: activeRule,
+    rule: effectiveRule,
   });
 
   // Dynamic Tariff Calculation using tenant saved tariff rules
@@ -192,7 +203,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
     deliveryType: deliveryMode,
     codAmountDzd: parseFloat(codAmount) || 0,
     isFragile,
-    customRules: activeRule,
+    customRules: effectiveRule,
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -216,9 +227,12 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
       return;
     }
 
+    const rawAllocated = allocateDocumentNumber('log_parcel', new Date().toISOString().slice(0, 10), cleanTrackingPrefix).formattedNumber;
     const trackingCode = shipmentToEdit
       ? shipmentToEdit.trackingCode
-      : allocateDocumentNumber('log_parcel', new Date().toISOString().slice(0, 10), 'ATR').formattedNumber;
+      : cleanTrackingPrefix !== 'ATR' && rawAllocated.startsWith('ATR-')
+        ? `${cleanTrackingPrefix}-${rawAllocated.slice(4)}`
+        : rawAllocated;
     const seqDigits = parseInt(trackingCode.replace(/\D/g, '').slice(-4) || '1', 10) || 1;
     const rackLetter = String.fromCharCode(65 + (seqDigits % 4));
     const rackSlot = String((seqDigits % 20) + 1).padStart(2, '0');
@@ -472,8 +486,8 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
             <label className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--atr-divider)] cursor-pointer select-none">
               <span className="t-cap font-medium text-[var(--ink)]">
                 {isAr
-                  ? `معاملة خاصة (طرد قابل للكسر / هش +${activeRule.fragileHandlingSurchargeDzd} دج)`
-                  : `Manutention Fragile (+${activeRule.fragileHandlingSurchargeDzd} DZD)`}
+                  ? `معاملة خاصة (طرد قابل للكسر / هش +${formatMoney(effectiveRule.fragileHandlingSurchargeDzd, businessCurrency)})`
+                  : `Manutention Fragile (+${formatMoney(effectiveRule.fragileHandlingSurchargeDzd, businessCurrency)})`}
               </span>
               <input
                 type="checkbox"
@@ -492,28 +506,28 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
               </span>
               <div className="flex items-center gap-2 w-40">
                 <LabelInput
-                  label="COD (DZD)"
+                  label={`COD (${businessCurrency})`}
                   type="number"
                   placeholder="5000"
                   value={codAmount}
                   onChange={setCodAmount}
-                  suffix={<span className="t-cap text-white/65">DZD</span>}
+                  suffix={<span className="t-cap text-white/65">{businessCurrency}</span>}
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 t-cap text-white/80 pt-1">
               <div>
-                <span className="text-white/75 block">Frais Livraison:</span>
-                <span className="tabular-nums font-semibold text-white">{formatMoney(tariffCalc.totalDeliveryFeeDzd, language)}</span>
+                <span className="text-white/75 block">Frais Livraison (Franchise {effectiveRule.baseWeightKg} kg):</span>
+                <span className="tabular-nums font-semibold text-white">{formatMoney(tariffCalc.totalDeliveryFeeDzd, businessCurrency)}</span>
               </div>
               <div>
                 <span className="text-white/75 block">Timbre Art. 317:</span>
-                <span className="tabular-nums font-semibold text-amber-400">+{tariffCalc.stampDutyDzd} DZD</span>
+                <span className="tabular-nums font-semibold text-amber-400">+{formatMoney(tariffCalc.stampDutyDzd, businessCurrency)}</span>
               </div>
               <div>
                 <span className="text-white/75 block">Net Client au pas de porte:</span>
-                <span className="tabular-nums font-semibold text-emerald-400">{formatMoney(tariffCalc.totalRecipientPayableDzd, language)}</span>
+                <span className="tabular-nums font-semibold text-emerald-400">{formatMoney(tariffCalc.totalRecipientPayableDzd, businessCurrency)}</span>
               </div>
             </div>
           </div>

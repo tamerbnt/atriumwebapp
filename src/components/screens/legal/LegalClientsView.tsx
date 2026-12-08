@@ -6,11 +6,12 @@ import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWo
 import type { EscrowAccount, LegalClientEntity, LegalMatter, NotaryDeed, VerticalClientRecord } from '../../../types/index';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { centimesToDzd } from '../../../utils/money';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { formatMoney } from '../../../utils/rules';
 
 export const LegalClientsView: React.FC = () => {
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const { matters, notaryDeeds, escrowAccounts, entities } = useLegalData();
 
   const safeMatters: LegalMatter[] = Array.isArray(matters) ? matters : [];
@@ -41,7 +42,7 @@ export const LegalClientsView: React.FC = () => {
       primaryKpiLabel="Mandants actifs"
       secondaryKpiLabel="Conflits / Provision ouverte"
       darkKpiLabel="Fonds Séquestre CARPA"
-      balanceLabel="Solde Séquestre / CARPA (DZD)"
+      balanceLabel={`Solde Séquestre / CARPA (${businessCurrency})`}
       domainTabLabel="Dossiers & Actes"
       extraFields={[
         {
@@ -145,7 +146,7 @@ export const LegalClientsView: React.FC = () => {
           <>
             <InspectorSection index={0} title="Compte Séquestre / CARPA">
               <InspectorBigStat
-                value={formatMoney(escrowDzd)}
+                value={formatMoney(escrowDzd, businessCurrency)}
                 tone={escrowDzd > 0 ? 'ok' : 'default'}
                 caption={`${clientEscrows.length} compte(s) séquestre dédié(s)`}
               />
@@ -180,7 +181,7 @@ export const LegalClientsView: React.FC = () => {
                       key={d.id}
                       title={`${d.repertoireNumber || d.id} · ${d.title || d.actType}`}
                       subtitle={d.signedAt?.slice(0, 10) || d.createdAt?.slice(0, 10) || '—'}
-                      metaRight={d.transactionValueDzd ? formatMoney(d.transactionValueDzd) : undefined}
+                      metaRight={d.transactionValueDzd ? formatMoney(d.transactionValueDzd, businessCurrency) : undefined}
                       badge={{ label: d.status || 'Acte', tone: 'neutral' }}
                       isLast={idx === clientDeeds.length - 1}
                     />

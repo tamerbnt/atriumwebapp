@@ -22,6 +22,7 @@ import {
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { LogisticsManifest } from '../../../types';
 import { useLogisticsData } from './logisticsData';
 import { optimizeManifestRouteStops } from '../../../utils/logisticsDepth';
@@ -83,6 +84,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -373,7 +375,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         statusLabel: isCompleted
           ? isAr ? 'مكتملة' : isEn ? 'Completed' : 'Clôturée'
           : isAr ? 'في التوزيع' : isEn ? 'Dispatched' : 'En Tournée',
-        metricPrimary: formatMoney(m.totalCodExpectedDzd || 0, language),
+        metricPrimary: formatMoney(m.totalCodExpectedDzd || 0, businessCurrency),
         metricSecondary: `${m.totalShipmentsCount} ${isAr ? 'طرد' : isEn ? 'parcels' : 'colis'}`,
         detailCol1: {
           heading: isAr ? 'السائق والمركبة' : isEn ? 'Driver & Vehicle' : 'Chauffeur & Véhicule',
@@ -382,7 +384,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         },
         detailCol2: {
           heading: isAr ? 'الطرود والتحصيل' : isEn ? 'Parcels & COD' : 'Colis & COD Attendu',
-          primaryText: formatMoney(m.totalCodExpectedDzd || 0, language),
+          primaryText: formatMoney(m.totalCodExpectedDzd || 0, businessCurrency),
           secondaryText: `${m.totalShipmentsCount} ${isAr ? 'طرد' : isEn ? 'parcels' : 'colis'}`,
         },
         detailCol3: {
@@ -392,7 +394,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         },
       };
     },
-    [branchesById, currentBranch, isAr, isEn, language]
+    [branchesById, currentBranch, isAr, isEn, language, businessCurrency]
   );
 
   const getManifestFanActions = useCallback(
@@ -465,7 +467,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       'Agence / Hub',
       'Wilaya / Zone',
       'Nombre Colis',
-      'COD Attendu DZD',
+      `COD Attendu (${businessCurrency})`,
       'Date Dispatch',
       'Statut',
     ];
@@ -490,7 +492,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       rows
     );
     showToast(isAr ? 'تم تصدير أوراق الطريق CSV' : 'Export CSV des manifestes généré', 'info');
-  }, [sortedManifests, branchesById, currentBranch, language, isAr]);
+  }, [sortedManifests, branchesById, currentBranch, language, isAr, businessCurrency]);
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
@@ -633,7 +635,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(m.totalCodExpectedDzd)}
+            {formatMoney(m.totalCodExpectedDzd, businessCurrency)}
           </div>
         ),
       },
@@ -654,7 +656,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         ),
       },
     ],
-    [pinnedIds, isAr, isEn, branchesById, currentBranch, language]
+    [pinnedIds, isAr, isEn, branchesById, currentBranch, language, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -723,7 +725,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
           badgeCount: totalParcelsInManifests,
           badgeSuffix: isAr ? ' طرد' : ' colis',
           valueCount: totalCodInManifests,
-          formatValue: (v) => formatMoney(Math.round(v), language),
+          formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
           caption: isAr ? 'تحت عهدة السائقين' : 'Bordereaux scellés',
         }}
       />
@@ -1008,7 +1010,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                             </div>
                           </div>
                           <span className="tabular-nums font-semibold text-[var(--ink)] shrink-0">
-                            {formatMoney(stop.codAmountDzd, language)}
+                            {formatMoney(stop.codAmountDzd, businessCurrency)}
                           </span>
                         </div>
                       ))}
@@ -1034,7 +1036,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(m.totalCodExpectedDzd, language)}
+                    value={formatMoney(m.totalCodExpectedDzd, businessCurrency)}
                     tone="accent"
                     caption={isAr ? 'مجموع مبالغ COD المطلوبة' : 'Total COD Attendu'}
                     action={{
@@ -1050,11 +1052,11 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                   <InspectorCard>
                     <InspectorKeyValue
                       label={isAr ? 'المبلغ المطلوب' : 'COD Attendu'}
-                      value={formatMoney(m.totalCodExpectedDzd, language)}
+                      value={formatMoney(m.totalCodExpectedDzd, businessCurrency)}
                     />
                     <InspectorKeyValue
                       label={isAr ? 'المبلغ المحصّل بالصندوق' : 'Montant Reversé'}
-                      value={formatMoney(m.totalCodCollectedDzd || 0, language)}
+                      value={formatMoney(m.totalCodCollectedDzd || 0, businessCurrency)}
                       tone="ok"
                       isLast
                     />

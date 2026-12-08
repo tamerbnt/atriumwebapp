@@ -76,7 +76,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
   const { retryCloudSync } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
-  const scrapTolerancePercent = currentBusinessConfig?.categorySettings?.scrapTolerancePercent ?? 2;
+  const scrapTolerancePercent = currentBusinessConfig?.categorySettings?.scrapTolerancePercent ?? 3;
   const isAr = language === 'ar';
   const isEn = language === 'en';
 

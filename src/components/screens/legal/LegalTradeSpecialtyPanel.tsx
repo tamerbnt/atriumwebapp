@@ -25,7 +25,7 @@ import {
   summarizeMultiClientBooks,
 } from '../../../utils/legalDepth';
 import { t } from '../../../utils/i18n';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import type {
   CPCADeadline,
   EscrowAccount,
@@ -45,6 +45,8 @@ interface LegalTradeSpecialtyPanelProps {
   branchId: string;
   staffId: string;
   activeLegalRole: string;
+  practiceMode?: 'Avocat' | 'Notaire' | 'Comptable';
+  cpcaAlertDays?: number;
   matters: LegalMatter[];
   escrowAccounts: EscrowAccount[];
   holidays: LegalHolidayEntry[];
@@ -80,6 +82,8 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
   branchId,
   staffId,
   activeLegalRole,
+  practiceMode,
+  cpcaAlertDays = 10,
   matters,
   escrowAccounts,
   holidays,
@@ -98,10 +102,15 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
   onRecalculateDeadlines,
 }) => {
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const defaultTab =
     activeLegalRole === 'expert_comptable'
       ? 'g50'
       : activeLegalRole === 'notaire_titulaire'
+      ? 'carpa'
+      : practiceMode === 'Comptable'
+      ? 'g50'
+      : practiceMode === 'Notaire'
       ? 'carpa'
       : 'bailiff';
   const [tab, setTab] = useState<'g50' | 'bailiff' | 'arbitration' | 'carpa'>(defaultTab);
@@ -248,7 +257,13 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         terminalExpiryDate: cpcaCalculation.terminalExpiryDate,
         isRolledOver: cpcaCalculation.isRolledOver,
         rolloverReason: cpcaCalculation.rolloverReason,
-        status: cpcaCalculation.isCritical ? 'critical' : 'running',
+        status: cpcaCalculation.isExpired
+          ? 'expired'
+          : cpcaCalculation.isCritical
+          ? 'critical'
+          : cpcaCalculation.daysRemaining <= cpcaAlertDays
+          ? 'approaching'
+          : 'running',
         notes: `Généré depuis acte d'huissier ${actNumber}`,
         createdAt: new Date().toISOString(),
       });
@@ -337,7 +352,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         </div>
 
         <div className="flex items-center gap-3 text-xs text-stone-500 tabular-nums">
-          <span>G50 Net Portfolio: {formatMoney(booksSummary.aggregateG50DueDzd, language)}</span>
+          <span>G50 Net Portfolio: {formatMoney(booksSummary.aggregateG50DueDzd, businessCurrency)}</span>
           <span aria-hidden="true">·</span>
           <span>{bailiffActs.length} Huissier</span>
           <span aria-hidden="true">·</span>
@@ -379,7 +394,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100 font-mono"
             />
             <AtriumButton type="submit" variant="primary" icon={<Plus size={14} />}>
-              {t('legal_depth_save_g50_btn', language)} ({formatMoney(g50Preview.totalG50DueCentimes / 100, language)})
+              {t('legal_depth_save_g50_btn', language)} ({formatMoney(g50Preview.totalG50DueCentimes / 100, businessCurrency)})
             </AtriumButton>
 
             <div>
@@ -441,7 +456,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-semibold tabular-nums">
-                      G50 Net: {formatMoney(book.totalG50DueCentimes / 100, language)}
+                      G50 Net: {formatMoney(book.totalG50DueCentimes / 100, businessCurrency)}
                     </span>
                     <button
                       type="button"
@@ -553,7 +568,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                     <span className="text-stone-500">{act.serviceDate} ({act.serviceMode})</span>
                   </div>
                   <div className="flex items-center gap-3 font-mono tabular-nums">
-                    <span>{formatMoney(act.feeCentimes / 100, language)}</span>
+                    <span>{formatMoney(act.feeCentimes / 100, businessCurrency)}</span>
                     {act.linkedCpcaDeadlineId && (
                       <span className="text-emerald-700 dark:text-emerald-400 font-sans font-medium">
                         Délai CPCA lié
@@ -700,7 +715,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                           recon.isReconciled ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                         }`}
                       >
-                        {recon.statusLabel} ({formatMoney(recon.varianceCentimes / 100, language)})
+                        {recon.statusLabel} ({formatMoney(recon.varianceCentimes / 100, businessCurrency)})
                       </span>
                     </div>
                     {!isReadOnlyAuditor && (

@@ -9,7 +9,7 @@ import {
   X,
   Check,
 } from 'lucide-react';
-import { shallowEqualObjects, useAtriumSelector, showToast, resolveActiveScopeOrFail } from '../../services/store';
+import { shallowEqualObjects, useAtriumSelector, showToast, resolveActiveScopeOrFail, selectCurrentBusinessConfigFromState } from '../../services/store';
 import { requireActorStaffId } from '../../lib/supabase/tenantContext';
 import { Modal } from '../ui/Modal';
 import { AtriumButton } from '../ui/AtriumButton';
@@ -38,10 +38,15 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
   holidays = [],
   onSaveDeadline,
 }) => {
-  const { language, networkMode } = useAtriumSelector(
-    (s) => ({ language: s.language, networkMode: s.networkMode || 'online' }),
+  const { language, networkMode, businessConfig } = useAtriumSelector(
+    (s) => ({
+      language: s.language,
+      networkMode: s.networkMode || 'online',
+      businessConfig: selectCurrentBusinessConfigFromState(s),
+    }),
     shallowEqualObjects
   );
+  const cpcaAlertDays = businessConfig?.categorySettings?.cpcaAlertDays ?? 10;
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -98,6 +103,13 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
       return;
     }
     const actorStaffId = requireActorStaffId(scope.staffId);
+    const derivedStatus: CPCADeadline['status'] = preview.isExpired
+      ? 'expired'
+      : preview.isCritical
+      ? 'critical'
+      : preview.daysRemaining <= cpcaAlertDays
+      ? 'approaching'
+      : 'running';
 
     const newDeadline: CPCADeadline = {
       id: `cpca_${Date.now()}`,
@@ -118,7 +130,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
       terminalExpiryDate: preview.terminalExpiryDate,
       isRolledOver: preview.isRolledOver,
       rolloverReason: preview.rolloverReason,
-      status: preview.isCritical ? 'critical' : 'running',
+      status: derivedStatus,
       notes,
       createdAt: new Date().toISOString(),
     };

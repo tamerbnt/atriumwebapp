@@ -9,6 +9,7 @@ import {
 } from '../../../services/store';
 import { LogisticsManifest } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { buildUnifiedFiscalHeader } from '../../../utils/invoicingEngine';
 import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
 import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
@@ -55,6 +56,7 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 	    ),
 	  [currentBusinessConfig?.fiscalProfile, manifestTemplate.visibleLegalIds, currentBusiness?.category, language]
 	);
+	const businessCurrency = useBusinessCurrency();
 	const isAr = language === 'ar';
 	const isEn = language === 'en';
 	const manifest = useRetainedModalValue(isOpen ? rawManifest : null);
@@ -255,7 +257,7 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 											{manifest.totalGrossWeightKg ?? 0}
 											{' kg'}
 										</td>
-										<td className="p-2 text-end tabular-nums font-semibold">{formatMoney(manifest.totalCodExpectedDzd, language)}</td>
+										<td className="p-2 text-end tabular-nums font-semibold">{formatMoney(manifest.totalCodExpectedDzd, businessCurrency)}</td>
 									</tr>
 								</tbody>
 							</table>

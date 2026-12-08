@@ -20,6 +20,7 @@ import {
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { evaluatePortalReadiness } from '../../../utils/realEstateDepth';
 import { RealEstateProperty } from '../../../types';
 import { useRealEstateData } from './realEstateData';
@@ -86,6 +87,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -588,7 +590,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (p) => (
           <div>
-            <span className="t-small tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(p.priceDzd, language)}</span>
+            <span className="t-small tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(p.priceDzd, businessCurrency)}</span>
             <div className="t-cap text-[var(--muted)]">
               {p.listingType === 'Rental' ? (isAr ? '/ شهر' : '/ mois') : (isAr ? 'بيع' : 'Vente')}
             </div>
@@ -619,7 +621,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         },
       },
     ],
-    [pinnedIds, branchesById, currentBranch, language, isAr, isEn]
+    [pinnedIds, branchesById, currentBranch, language, businessCurrency, isAr, isEn]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -871,7 +873,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
               isPinned: pinnedIds.has(p.id),
               statusLabel: isRented ? (isAr ? 'مؤجر' : 'Loué') : isAr ? 'شاغر' : 'Disponible',
               statusVariant: isRented ? 'info' : 'active',
-              metricPrimary: formatMoney(p.priceDzd, language),
+              metricPrimary: formatMoney(p.priceDzd, businessCurrency),
               metricSecondary: p.listingType === 'Rental' ? '/ mois' : 'Vente',
               detailCol1: { heading: isAr ? 'المالك' : 'Bailleur', primaryText: p.ownerName },
               detailCol2: { heading: isAr ? 'المساحة' : 'Surface', primaryText: `${p.surfaceM2} m²` },
@@ -962,7 +964,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         openerElement={drawerOpenerEl}
         language={language}
         title={activeProperty?.title || ''}
-        subtitle={activeProperty ? `${activeProperty.propertyType} · ${formatMoney(activeProperty.priceDzd, language)}` : ''}
+        subtitle={activeProperty ? `${activeProperty.propertyType} · ${formatMoney(activeProperty.priceDzd, businessCurrency)}` : ''}
         avatarText={activeProperty?.title?.slice(0, 2).toUpperCase() || 'RE'}
         avatarColor="var(--pri)"
         branchName={activeBranchInfo?.name}
@@ -1021,7 +1023,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                 <>
                   <InspectorSection index={1} title={isAr ? 'القيمة' : 'Tarification'}>
                     <InspectorBigStat
-                      value={formatMoney(prop.priceDzd, language)}
+                      value={formatMoney(prop.priceDzd, businessCurrency)}
                       tone="accent"
                       caption={`${prop.propertyType} · ${prop.surfaceM2} m² · ${prop.roomsCount} ${isAr ? 'غرف' : 'pièces'}`}
                     />
@@ -1083,7 +1085,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                               title: prop.title,
                               subtitle: `${prop.cityWilaya} · ${prop.surfaceM2} m²`,
                               badgeText: prop.livretFoncierNumber || prop.listingType,
-                              metaLines: [formatMoney(prop.priceDzd, language)],
+                              metaLines: [formatMoney(prop.priceDzd, businessCurrency)],
                               qrValue: url,
                               barcodeValue: prop.livretFoncierNumber || prop.id.toUpperCase(),
                               barcodeFormat: 'code128',
@@ -1103,7 +1105,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                               title: prop.title,
                               subtitle: `${prop.cityWilaya} · ${prop.surfaceM2} m²`,
                               badgeText: prop.livretFoncierNumber || prop.listingType,
-                              metaLines: [formatMoney(prop.priceDzd, language)],
+                              metaLines: [formatMoney(prop.priceDzd, businessCurrency)],
                               qrValue: url,
                               barcodeValue: prop.livretFoncierNumber || prop.id.toUpperCase(),
                               barcodeFormat: 'code128',
@@ -1132,7 +1134,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                               id: prop.id,
                               title: prop.title,
                               subtitle: `${prop.cityWilaya} · ${prop.surfaceM2} m² · ${prop.roomsCount}P`,
-                              badgeText: formatMoney(prop.priceDzd, language),
+                              badgeText: formatMoney(prop.priceDzd, businessCurrency),
                               sections: [
                                 {
                                   rows: [
@@ -1184,7 +1186,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                           <InspectorListItem
                             title={activeLeaseForProp.tenantName}
                             subtitle={`${activeLeaseForProp.startDate} → ${activeLeaseForProp.endDate}`}
-                            metaRight={formatMoney(activeLeaseForProp.monthlyRentDzd, language)}
+                            metaRight={formatMoney(activeLeaseForProp.monthlyRentDzd, businessCurrency)}
                             badge={{ label: isAr ? 'عقد سارٍ' : 'Bail Actif', tone: 'ok' }}
                             isLast
                           />
@@ -1291,7 +1293,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
             showToast({
               type: 'success',
               title: found.title,
-              message: `${found.cityWilaya} · ${formatMoney(found.priceDzd, language)}`,
+              message: `${found.cityWilaya} · ${formatMoney(found.priceDzd, businessCurrency)}`,
             });
           }
         }}
@@ -1304,7 +1306,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           language={language}
           title={shareProperty.title}
           subtitle={`${shareProperty.cityWilaya} · ${shareProperty.surfaceM2} m²`}
-          shareText={`${shareProperty.title} — ${shareProperty.cityWilaya} (${formatMoney(shareProperty.priceDzd, language)})`}
+          shareText={`${shareProperty.title} — ${shareProperty.cityWilaya} (${formatMoney(shareProperty.priceDzd, businessCurrency)})`}
           verifyUrl={buildVerificationUrl(`ATRIUM:PROP:${shareProperty.id}:${shareProperty.livretFoncierNumber || shareProperty.cityWilaya}`)}
           qrValue={buildVerificationUrl(`ATRIUM:PROP:${shareProperty.id}:${shareProperty.livretFoncierNumber || shareProperty.cityWilaya}`)}
           filenameBase={`bien-${shareProperty.id}`}
@@ -1312,7 +1314,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
             title: shareProperty.title,
             subtitle: `${shareProperty.cityWilaya} · ${shareProperty.surfaceM2} m²`,
             badgeText: shareProperty.livretFoncierNumber || shareProperty.listingType,
-            metaLines: [formatMoney(shareProperty.priceDzd, language)],
+            metaLines: [formatMoney(shareProperty.priceDzd, businessCurrency)],
             qrValue: buildVerificationUrl(`ATRIUM:PROP:${shareProperty.id}:${shareProperty.livretFoncierNumber || shareProperty.cityWilaya}`),
             barcodeValue: shareProperty.livretFoncierNumber || shareProperty.id.toUpperCase(),
             barcodeFormat: 'code128',
@@ -1323,7 +1325,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
               title: shareProperty.title,
               subtitle: `${shareProperty.cityWilaya} · ${shareProperty.surfaceM2} m²`,
               badgeText: shareProperty.livretFoncierNumber || shareProperty.listingType,
-              metaLines: [formatMoney(shareProperty.priceDzd, language)],
+              metaLines: [formatMoney(shareProperty.priceDzd, businessCurrency)],
               qrValue: buildVerificationUrl(`ATRIUM:PROP:${shareProperty.id}:${shareProperty.livretFoncierNumber || shareProperty.cityWilaya}`),
               barcodeValue: shareProperty.livretFoncierNumber || shareProperty.id.toUpperCase(),
               barcodeFormat: 'code128',

@@ -6,8 +6,11 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
 } from '../../../services/store';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
 import {
@@ -62,18 +65,35 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
   existingClients = [],
   existingDeeds = [],
 }) => {
-  const { account, language, currentBusiness, currentBranch, currentUser } = useAtriumSelector(
+  const { account, language, currentBusiness, businessConfig, currentBranch, currentUser } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      businessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
     }),
     shallowEqualObjects
   );
+  const businessCurrency = useBusinessCurrency();
+  const legalPracticeMode = businessConfig?.categorySettings?.legalPracticeMode || 'Avocat';
+  const defaultRetainerPercent = businessConfig?.categorySettings?.defaultRetainerPercent ?? 40;
   const isAr = language === 'ar';
   const { allocateDocumentNumber } = useAtriumActions();
+
+  const defaultJurisdiction =
+    legalPracticeMode === 'Notaire'
+      ? 'Étude Notariale / Conservation'
+      : legalPracticeMode === 'Comptable'
+      ? 'Direction des Impôts / CAC'
+      : "Tribunal de Sidi M'Hamed";
+  const defaultChamber =
+    legalPracticeMode === 'Notaire'
+      ? 'Actes & Minutes'
+      : legalPracticeMode === 'Comptable'
+      ? 'Audit & Liasse G50'
+      : 'Chambre Commerciale 2';
 
   const [title, setTitle] = useState(matterToEdit?.title || '');
   const [titleAr, setTitleAr] = useState(matterToEdit?.titleAr || '');
@@ -86,9 +106,9 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
   const [clientNinOrNif, setClientNinOrNif] = useState(matterToEdit?.clientNinOrNif || '');
   const [adverseParty, setAdverseParty] = useState(matterToEdit?.adversePartyName || '');
   const [jurisdiction, setJurisdiction] = useState(
-    matterToEdit?.courtJurisdiction || "Tribunal de Sidi M'Hamed"
+    matterToEdit?.courtJurisdiction || defaultJurisdiction
   );
-  const [chamber, setChamber] = useState(matterToEdit?.chamber || 'Chambre Commerciale 2');
+  const [chamber, setChamber] = useState(matterToEdit?.chamber || defaultChamber);
   const [retainer, setRetainer] = useState(
     matterToEdit ? String(matterToEdit.retainerAmountDzd) : ''
   );
@@ -141,8 +161,8 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
       setClientPhone('');
       setClientNinOrNif('');
       setAdverseParty('');
-      setJurisdiction("Tribunal de Sidi M'Hamed");
-      setChamber('Chambre Commerciale 2');
+      setJurisdiction(defaultJurisdiction);
+      setChamber(defaultChamber);
       setRetainer('');
       setHearingDate('');
       setNotes('');
@@ -152,7 +172,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
       setPortalEnabled(false);
       setConflictOverrideReason('');
     }
-  }, [matterToEdit, isOpen]);
+  }, [matterToEdit, isOpen, defaultJurisdiction, defaultChamber]);
 
   const conflictResult = useMemo(
     () =>
@@ -347,14 +367,26 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
                 { value: 'Administrative', label: isAr ? 'إداري وصفقات عمومية' : 'Administratif & Marchés' },
               ]}
             />
-            <LabelInput
-              label={isAr ? 'المبلغ المبدئي للأتعاب (دج)' : "Convention d'Honoraires (DZD)"}
-              type="number"
-              placeholder="200000"
-              value={retainer}
-              onChange={setRetainer}
-              required
-            />
+            <div className="space-y-1">
+              <LabelInput
+                label={isAr ? `المبلغ المبدئي للأتعاب (${businessCurrency})` : `Convention d'Honoraires (${businessCurrency})`}
+                type="number"
+                placeholder="200000"
+                value={retainer}
+                onChange={setRetainer}
+                required
+              />
+              {Number.isFinite(parseFloat(retainer)) && parseFloat(retainer) > 0 && (
+                <div className="t-small text-[var(--muted)] tabular-nums">
+                  {isAr
+                    ? `التسبيق الافتراضي (${defaultRetainerPercent}%): `
+                    : `Provision initiale (${defaultRetainerPercent}%): `}
+                  <span className="font-semibold text-[var(--brand-text)]">
+                    {formatMoney(Math.round(parseFloat(retainer) * (defaultRetainerPercent / 100)), businessCurrency)}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
           <div

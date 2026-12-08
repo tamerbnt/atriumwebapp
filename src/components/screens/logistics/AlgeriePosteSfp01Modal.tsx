@@ -5,6 +5,7 @@ import { MerchantRemittanceBatch } from '../../../types';
 import { formatCcpSfp01Line } from '../../../utils/logisticsRules';
 import { validateRemittanceCcpBatch } from '../../../utils/logisticsDepth';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell } from '../../ui/kinetic';
 
@@ -20,6 +21,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
   batches,
 }) => {
   const language = useAtriumSelector((s) => s.language);
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const [copied, setCopied] = useState(false);
 
@@ -123,7 +125,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
               {isAr ? 'إجمالي مستحقات الدفعة' : 'Total Net à Verser'}
             </span>
             <span className="t-pod font-semibold tabular-nums text-[var(--brand-text)]">
-              {formatMoney(totalNet, language)}
+              {formatMoney(totalNet, businessCurrency)}
             </span>
           </div>
         </div>

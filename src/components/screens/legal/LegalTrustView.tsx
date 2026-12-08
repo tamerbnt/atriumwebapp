@@ -20,6 +20,7 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   selectCurrentScfPostingFailuresFromState,
   showToast,
@@ -28,7 +29,8 @@ import { emitGuideAction } from '../../../guide/guideStore';
 import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
 import { useLegalData } from './legalData';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { LegalTimeBillingPanel } from './LegalTimeBillingPanel';
 import { LegalTradeSpecialtyPanel } from './LegalTradeSpecialtyPanel';
 import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWorkspace';
@@ -97,6 +99,7 @@ export const LegalTrustView: React.FC<any> = () => {
     language,
     activeLegalRole,
     currentBusiness,
+    businessConfig,
     currentBranch,
     currentUser,
     branches,
@@ -109,6 +112,7 @@ export const LegalTrustView: React.FC<any> = () => {
       language: s.language,
       activeLegalRole: s.activeLegalRole,
       currentBusiness: selectCurrentBusinessFromState(s),
+      businessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
       branches: s.branches,
@@ -119,6 +123,10 @@ export const LegalTrustView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync, postLegalScfEntryToLedger } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const taxContext = useTaxRegimeContext();
+  const practiceMode = businessConfig?.categorySettings?.legalPracticeMode || 'Avocat';
+  const cpcaAlertDays = businessConfig?.categorySettings?.cpcaAlertDays ?? 10;
   const [legalScfViewMode, setLegalScfViewMode] = useState<'shared_scf' | 'cabinet_journal'>(
     isPhase2_5Enabled() ? 'shared_scf' : 'cabinet_journal'
   );
@@ -222,7 +230,7 @@ export const LegalTrustView: React.FC<any> = () => {
   const [scfJournal, setScfJournal] = useState<SCFJournalEntry['journalCode']>('VE');
   const [scfRefPiece, setScfRefPiece] = useState('');
   const [scfDebitAmount, setScfDebitAmount] = useState('');
-  const [scfTvaRate, setScfTvaRate] = useState(19);
+  const [scfTvaRate, setScfTvaRate] = useState(() => taxContext.defaultTvaRate);
 
   const [receiptMethodFilter, setReceiptMethodFilter] = useState<string>('All');
   const [isClosureModalOpen, setIsClosureModalOpen] = useState(false);
@@ -375,7 +383,8 @@ export const LegalTrustView: React.FC<any> = () => {
       });
       return;
     }
-    const tvaAmount = Math.round(baseAmount * (scfTvaRate / 100));
+    const effectiveScfTvaRate = taxContext.isZeroTva ? 0 : scfTvaRate;
+    const tvaAmount = Math.round(baseAmount * (effectiveScfTvaRate / 100));
     const totalTtc = baseAmount + tvaAmount;
     const lines = [
       {
@@ -395,7 +404,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: `l_${Date.now()}_3`,
         accountNumber: '445700',
-        accountLabel: 'TVA collectée sur prestations (19%)',
+        accountLabel: `TVA collectée sur prestations (${effectiveScfTvaRate}%)`,
         debitDzd: 0,
         creditDzd: tvaAmount,
       },
@@ -458,7 +467,7 @@ export const LegalTrustView: React.FC<any> = () => {
       });
       return;
     }
-    const tva = Math.round(ht * 0.19);
+    const tva = Math.round(ht * (taxContext.defaultTvaRate / 100));
     const ttc = ht + tva;
     const stamp = calculateArticle317Stamp(ttc, 'especes');
     const netCollected = ttc + stamp;
@@ -525,6 +534,7 @@ export const LegalTrustView: React.FC<any> = () => {
 
   const openReceiptPrintSheet = useCallback(
     (rc: CashReceipt) => {
+      const rcTvaRate = rc.totalHtDzd > 0 ? Math.round((rc.tvaDzd / rc.totalHtDzd) * 100) : taxContext.defaultTvaRate;
       setCustomPrintSheet({
         title: isAr ? 'وصل قبض نقدي رسمي (المادة 317)' : 'Quittance Officielle & Timbre Fiscal Art. 317',
         subtitle: `${rc.receiptNumber} · ${rc.clientName}`,
@@ -551,10 +561,10 @@ export const LegalTrustView: React.FC<any> = () => {
               {
                 heading: isAr ? 'التفصيل المالي' : 'Décompte Fiscal & Timbre',
                 rows: [
-                  { label: 'Montant HT', value: formatMoney(rc.totalHtDzd, language) },
-                  { label: 'TVA (19%)', value: formatMoney(rc.tvaDzd, language) },
-                  { label: 'Timbre Art. 317', value: `+${formatMoney(rc.timbreFiscalDzd, language)}` },
-                  { label: 'NET ENCAISSÉ', value: formatMoney(rc.netCollectedDzd, language) },
+                  { label: 'Montant HT', value: formatMoney(rc.totalHtDzd, businessCurrency) },
+                  { label: `TVA (${rcTvaRate}%)`, value: formatMoney(rc.tvaDzd, businessCurrency) },
+                  { label: 'Timbre Art. 317', value: `+${formatMoney(rc.timbreFiscalDzd, businessCurrency)}` },
+                  { label: 'NET ENCAISSÉ', value: formatMoney(rc.netCollectedDzd, businessCurrency) },
                 ],
               },
             ],
@@ -564,7 +574,7 @@ export const LegalTrustView: React.FC<any> = () => {
         ],
       });
     },
-    [isAr, language]
+    [businessCurrency, isAr, taxContext.defaultTvaRate]
   );
 
   const getEscrowRowMeta = useCallback(
@@ -1457,7 +1467,7 @@ export const LegalTrustView: React.FC<any> = () => {
                           subtitle={`${tx.date} · ${tx.paymentMode} · ${tx.bankReference || ''}`}
                           metaRight={`${tx.type === 'deposit_received' ? '+' : '-'}${formatMoney(
                             tx.amountDzd,
-                            language
+                            businessCurrency
                           )}`}
                           badge={{
                             label: tx.type === 'deposit_received' ? 'Crédit' : 'Virement',
@@ -1654,6 +1664,10 @@ export const LegalTrustView: React.FC<any> = () => {
           branchId={currentBranch?.id || 'branch_legal_main'}
           staffId={currentUser?.id || ''}
           activeLegalRole={activeLegalRole}
+          practiceMode={practiceMode}
+          cpcaAlertDays={cpcaAlertDays}
+          practiceMode={practiceMode}
+          cpcaAlertDays={cpcaAlertDays}
           matters={matters}
           escrowAccounts={escrowAccounts}
           holidays={holidays}
@@ -1907,7 +1921,7 @@ export const LegalTrustView: React.FC<any> = () => {
           }}
           secondaryCard={{
             label: isAr ? 'إجمالي حركات الدائن (Crédit)' : 'Total Mouvements Crédit',
-            badgeText: isLedgerBalanced ? 'Δ = 0 DZD' : 'Écart',
+            badgeText: isLedgerBalanced ? `Δ = ${formatMoney(0, businessCurrency)}` : 'Écart',
             count: totalCreditAll,
             formatValue: (v) => formatMoney(v, language),
             isActive: scfJournalFilter === 'CA',
@@ -2090,7 +2104,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   <InspectorCard>
                     <InspectorKeyValue label="Total Débit" value={formatMoney(entry.totalDebitDzd, language)} />
                     <InspectorKeyValue label="Total Crédit" value={formatMoney(entry.totalCreditDzd, language)} />
-                    <InspectorKeyValue label="Écart" value="0 DZD" tone="ok" isLast />
+                    <InspectorKeyValue label="Écart" value={formatMoney(0, businessCurrency)} tone="ok" isLast />
                   </InspectorCard>
                 </InspectorSection>
               );
@@ -2201,18 +2215,23 @@ export const LegalTrustView: React.FC<any> = () => {
                 />
                 <LabelSelect
                   label={isAr ? 'نسبة الرسم TVA' : 'Taux TVA'}
-                  value={scfTvaRate.toString()}
+                  value={(taxContext.isZeroTva ? 0 : scfTvaRate).toString()}
                   onChange={(v) => setScfTvaRate(Number(extractStr(v)))}
-                  options={[
-                    { value: '19', label: '19% (Taux Normal)' },
-                    { value: '9', label: '9% (Taux Réduit)' },
-                    { value: '0', label: '0% (Exonéré)' },
-                  ]}
+                  options={
+                    taxContext.isZeroTva
+                      ? [{ value: '0', label: `0% (${taxContext.shortBadge})` }]
+                      : [
+                          { value: '19', label: '19% (Taux Normal)' },
+                          { value: '9', label: '9% (Taux Réduit)' },
+                          { value: '0', label: '0% (Exonéré)' },
+                        ]
+                  }
                 />
               </div>
               {(() => {
                 const scfBase = parseFloat(scfDebitAmount) || 0;
-                const scfTvaAmt = Math.round(scfBase * (scfTvaRate / 100));
+                const effectivePreviewTvaRate = taxContext.isZeroTva ? 0 : scfTvaRate;
+                const scfTvaAmt = Math.round(scfBase * (effectivePreviewTvaRate / 100));
                 return (
                   <div
                     data-sq="card"
@@ -2221,18 +2240,18 @@ export const LegalTrustView: React.FC<any> = () => {
                   >
                     <div className="flex justify-between">
                       <span>Compte 706000 (Crédit HT):</span>
-                      <span className="font-semibold">{formatMoney(scfBase, language)}</span>
+                      <span className="font-semibold">{formatMoney(scfBase, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Compte 445700 (TVA {scfTvaRate}%):</span>
+                      <span>Compte 445700 (TVA {effectivePreviewTvaRate}%):</span>
                       <span className="font-semibold">
-                        {formatMoney(scfTvaAmt, language)}
+                        {formatMoney(scfTvaAmt, businessCurrency)}
                       </span>
                     </div>
                     <div className="flex justify-between border-t border-[var(--atr-divider)] pt-1 font-semibold text-[var(--brand-text)]">
                       <span>Compte 411000 (Débit TTC):</span>
                       <span>
-                        {formatMoney(scfBase + scfTvaAmt, language)}
+                        {formatMoney(scfBase + scfTvaAmt, businessCurrency)}
                       </span>
                     </div>
                   </div>
@@ -2458,7 +2477,7 @@ export const LegalTrustView: React.FC<any> = () => {
             valueCount: dailyClosure.actualPhysicalCashCountedDzd || 0,
             valuePrefix: '',
             formatValue: (v) => formatMoney(v, language),
-            caption: isAr ? 'مطابق تماماً بدون أي فارق' : 'Écart = 0 DZD (Validé)',
+            caption: isAr ? 'مطابق تماماً بدون أي فارق' : `Écart = ${formatMoney(0, businessCurrency)} (Validé)`,
           }}
         />
 
@@ -2596,13 +2615,14 @@ export const LegalTrustView: React.FC<any> = () => {
           onClose={() => setSelectedReceipt(null)}
           renderBody={(rc, tab) => {
             if (tab === 'timbre') {
+              const rcTvaRate = rc.totalHtDzd > 0 ? Math.round((rc.tvaDzd / rc.totalHtDzd) * 100) : taxContext.defaultTvaRate;
               return (
                 <InspectorSection index={0} title={isAr ? 'تفصيل طابع المادة 317' : 'Calcul Timbre Progressif (Art. 317)'}>
                   <InspectorCard>
-                    <InspectorKeyValue label="Montant HT" value={formatMoney(rc.totalHtDzd, language)} />
-                    <InspectorKeyValue label="TVA 19%" value={formatMoney(rc.tvaDzd, language)} />
-                    <InspectorKeyValue label="Timbre Art. 317" value={`+${formatMoney(rc.timbreFiscalDzd, language)}`} tone="warn" />
-                    <InspectorKeyValue label="Net Encaissé" value={formatMoney(rc.netCollectedDzd, language)} tone="ok" isLast />
+                    <InspectorKeyValue label="Montant HT" value={formatMoney(rc.totalHtDzd, businessCurrency)} />
+                    <InspectorKeyValue label={`TVA ${rcTvaRate}%`} value={formatMoney(rc.tvaDzd, businessCurrency)} />
+                    <InspectorKeyValue label="Timbre Art. 317" value={`+${formatMoney(rc.timbreFiscalDzd, businessCurrency)}`} tone="warn" />
+                    <InspectorKeyValue label="Net Encaissé" value={formatMoney(rc.netCollectedDzd, businessCurrency)} tone="ok" isLast />
                   </InspectorCard>
                 </InspectorSection>
               );
@@ -2702,7 +2722,7 @@ export const LegalTrustView: React.FC<any> = () => {
                 onChange={setReceiptMatterTitle}
               />
               <LabelInput
-                label={isAr ? 'المبلغ الصافي الخاضع (HT) بالدينار *' : 'Montant HT (DZD) *'}
+                label={isAr ? `المبلغ الصافي الخاضع (HT) (${businessCurrency}) *` : `Montant HT (${businessCurrency}) *`}
                 type="number"
                 placeholder="50000"
                 value={receiptAmountHt}
@@ -2711,7 +2731,7 @@ export const LegalTrustView: React.FC<any> = () => {
               />
               {(() => {
                 const ht = parseFloat(receiptAmountHt) || 0;
-                const tva = Math.round(ht * 0.19);
+                const tva = Math.round(ht * (taxContext.defaultTvaRate / 100));
                 const ttc = ht + tva;
                 const stamp = calculateArticle317Stamp(ttc, 'especes');
                 const netCollected = ttc + stamp;
@@ -2723,19 +2743,19 @@ export const LegalTrustView: React.FC<any> = () => {
                   >
                     <div className="flex justify-between">
                       <span>Montant HT:</span>
-                      <span>{formatMoney(ht, language)}</span>
+                      <span>{formatMoney(ht, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>TVA (19%):</span>
-                      <span>{formatMoney(tva, language)}</span>
+                      <span>TVA ({taxContext.defaultTvaRate}%):</span>
+                      <span>{formatMoney(tva, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between text-amber-600 font-semibold">
                       <span>Timbre Fiscal Progressif (Art. 317):</span>
-                      <span>+{formatMoney(stamp, language)}</span>
+                      <span>+{formatMoney(stamp, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between border-t border-[var(--atr-divider)] pt-1 font-semibold t-label text-emerald-600">
                       <span>Total Net à Encaisser en Espèces:</span>
-                      <span>{formatMoney(netCollected, language)}</span>
+                      <span>{formatMoney(netCollected, businessCurrency)}</span>
                     </div>
                     <p className="t-cap text-[var(--muted)] font-sans mt-1">
                       Droit de timbre gradué (Art. 317) : Exonéré &lt; 500 DA, 20-200 DA, puis 1% plafonné à 2 500 DA.
@@ -3179,7 +3199,7 @@ export const LegalTrustView: React.FC<any> = () => {
                     value={formatMoney(m.retainerAmountDzd, language)}
                     tone="accent"
                   />
-                  <InspectorKeyValue label="Droits de plaidoirie & timbres" value="12 000 DZD" isLast />
+                  <InspectorKeyValue label="Droits de plaidoirie & timbres" value={formatMoney(12000, businessCurrency)} isLast />
                 </InspectorCard>
               </InspectorSection>
             );
@@ -3335,6 +3355,8 @@ export const LegalTrustView: React.FC<any> = () => {
         branchId={currentBranch?.id || 'branch_legal_main'}
         staffId={currentUser?.id || ''}
         activeLegalRole={activeLegalRole}
+        practiceMode={practiceMode}
+        cpcaAlertDays={cpcaAlertDays}
         matters={matters}
         escrowAccounts={escrowAccounts}
         holidays={holidays}

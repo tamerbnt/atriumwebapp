@@ -19,6 +19,7 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   showToast,
 } from '../../../services/store';
@@ -83,6 +84,7 @@ export const LegalHearingsView: React.FC<any> = () => {
     language,
     activeLegalRole,
     currentBusiness,
+    businessConfig,
     currentBranch,
     currentUser,
     branches,
@@ -94,6 +96,7 @@ export const LegalHearingsView: React.FC<any> = () => {
       language: s.language,
       activeLegalRole: s.activeLegalRole,
       currentBusiness: selectCurrentBusinessFromState(s),
+      businessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
       branches: s.branches,
@@ -106,6 +109,8 @@ export const LegalHearingsView: React.FC<any> = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const cpcaAlertDays = businessConfig?.categorySettings?.cpcaAlertDays ?? 10;
+  const legalPracticeMode = businessConfig?.categorySettings?.legalPracticeMode || 'Avocat';
 
   const {
     entities,
@@ -253,10 +258,16 @@ export const LegalHearingsView: React.FC<any> = () => {
     () => hearings.filter((h) => h.status === 'Postponed').length,
     [hearings]
   );
-  const totalCriticalDeadlines = useMemo(
-    () => deadlines.filter((d) => d.status === 'approaching' || d.status === 'critical').length,
-    [deadlines]
-  );
+  const totalCriticalDeadlines = useMemo(() => {
+    const todayMs = Date.now();
+    return deadlines.filter((d) => {
+      if (d.status === 'approaching' || d.status === 'critical') return true;
+      if (d.status === 'expired' || d.status === 'completed') return false;
+      if (!d.terminalExpiryDate) return false;
+      const daysLeft = Math.ceil((new Date(d.terminalExpiryDate).getTime() - todayMs) / 86400000);
+      return Number.isFinite(daysLeft) && daysLeft >= 0 && daysLeft <= cpcaAlertDays;
+    }).length;
+  }, [deadlines, cpcaAlertDays]);
   const totalCompleted = useMemo(() => hearings.filter((h) => h.isCompleted).length, [hearings]);
 
   const hearingDateCheck = useMemo(
@@ -755,30 +766,36 @@ export const LegalHearingsView: React.FC<any> = () => {
     return acc;
   }, {});
 
-  const screenTitle =
-    activeLegalRole === 'notaire_titulaire'
-      ? isAr
-        ? 'الشهر العقاري'
-        : isEn
-        ? 'Registry'
-        : 'Foncier'
-      : activeLegalRole === 'expert_comptable'
-      ? isAr
-        ? 'المواعيد'
-        : isEn
-        ? 'Tax Dates'
-        : 'Échéances'
-      : activeLegalRole === 'secretaire_caisse'
-      ? isAr
-        ? 'التبليغ'
-        : isEn
-        ? 'Service Log'
-        : 'Courrier'
-      : isAr
-      ? 'الجلسات'
+  const isNotaryRole =
+    activeLegalRole === 'notaire_titulaire' ||
+    (activeLegalRole === 'avocat_associe' && legalPracticeMode === 'Notaire');
+  const isAccountantRole =
+    activeLegalRole === 'expert_comptable' ||
+    (activeLegalRole === 'avocat_associe' && legalPracticeMode === 'Comptable');
+
+  const screenTitle = isNotaryRole
+    ? isAr
+      ? 'الشهر العقاري'
       : isEn
-      ? 'Hearings'
-      : 'Audiences';
+      ? 'Registry'
+      : 'Foncier'
+    : isAccountantRole
+    ? isAr
+      ? 'المواعيد'
+      : isEn
+      ? 'Tax Dates'
+      : 'Échéances'
+    : activeLegalRole === 'secretaire_caisse'
+    ? isAr
+      ? 'التبليغ'
+      : isEn
+      ? 'Service Log'
+      : 'Courrier'
+    : isAr
+    ? 'الجلسات'
+    : isEn
+    ? 'Hearings'
+    : 'Audiences';
 
   const handleBulkRecalcCpca = () => {
     const updatedCount = recalculateDeadlinesByHolidays();
@@ -887,12 +904,12 @@ export const LegalHearingsView: React.FC<any> = () => {
           label: isAr ? 'قضايا نوقشت / قيد المداولة' : 'Affaires Plaidées & Délibérés',
           badgeCount: totalCriticalDeadlines,
           badgePrefix: '',
-          badgeSuffix: isAr ? 'مواعيد CPCA' : 'délais CPCA',
+          badgeSuffix: isAr ? `مواعيد CPCA (≤${cpcaAlertDays}ي)` : `délais CPCA (≤${cpcaAlertDays}j)`,
           valueCount: totalCompleted,
           valuePrefix: '',
           caption: isAr
-            ? 'في انتظار النطق بالحكم · مراقبة المادة 336'
-            : 'En délibéré · Péremption Art. 336 surveillée',
+            ? `في انتظار النطق بالحكم · تنبيه CPCA قبل ${cpcaAlertDays} أيام`
+            : `En délibéré · Alerte CPCA à J-${cpcaAlertDays}`,
         }}
       />
 

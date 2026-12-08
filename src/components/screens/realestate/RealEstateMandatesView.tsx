@@ -23,9 +23,11 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentStaffFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -56,7 +58,7 @@ import {
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const RealEstateMandatesView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode, staffList } = useAtriumSelector(
+  const { language, currentBranch, branches, isSyncing, networkMode, staffList, businessConfig } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
@@ -64,6 +66,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       staffList: selectCurrentStaffFromState(s),
+      businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -71,6 +74,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
   const { retryCloudSync } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const taxContext = useTaxRegimeContext();
+  const configuredTvaRate = taxContext.isZeroTva ? 0 : (businessConfig.defaultTvaRate ?? 19);
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -412,7 +417,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="t-cap">
-            <div className="tabular-nums font-semibold text-[var(--ink)]">{formatMoney(m.askingPriceDzd, language)}</div>
+            <div className="tabular-nums font-semibold text-[var(--ink)]">{formatMoney(m.askingPriceDzd, businessCurrency)}</div>
             <div className="t-cap text-[var(--muted)] mt-0.5">
               {m.mandateType.replace(/_/g, ' ')} · {m.listingType === 'Sale' ? 'Vente' : 'Location'}
             </div>
@@ -426,7 +431,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="t-cap">
-            <div className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(m.commissionEstimatedTtcDzd, language)}</div>
+            <div className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(m.commissionEstimatedTtcDzd, businessCurrency)}</div>
             <div className="t-cap text-[var(--muted)]">
               {m.commissionCalculationMode === 'DecreeTranches' ? 'Décret 09-18' : `${m.commissionRatePercent}% Négocié`}
             </div>
@@ -466,7 +471,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         },
       },
     ],
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, currentBranch, language, businessCurrency, isAr, isEn]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -659,8 +664,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                       rows: [
                         { label: isAr ? 'الموكل' : 'Mandant', value: item.ownerFullName },
                         { label: isAr ? 'الهاتف' : 'Téléphone', value: item.ownerPhone || '—' },
-                        { label: isAr ? 'السعر المطلوب' : 'Prix Demandé', value: formatMoney(item.askingPriceDzd, language) },
-                        { label: isAr ? 'الأتعاب المقدرة' : 'Honoraires TTC', value: formatMoney(item.commissionEstimatedTtcDzd, language) },
+                        { label: isAr ? 'السعر المطلوب' : 'Prix Demandé', value: formatMoney(item.askingPriceDzd, businessCurrency) },
+                        { label: isAr ? 'الأتعاب المقدرة' : 'Honoraires TTC', value: formatMoney(item.commissionEstimatedTtcDzd, businessCurrency) },
                         { label: isAr ? 'الصلاحية' : 'Échéance', value: item.endDate },
                       ],
                     },
@@ -873,16 +878,16 @@ export const RealEstateMandatesView: React.FC<any> = () => {
               <>
                 <InspectorSection index={1} title={isAr ? 'إجمالي الأتعاب' : 'Honoraires TTC (Décret 09-18)'}>
                   <InspectorBigStat
-                    value={formatMoney(m.commissionEstimatedTtcDzd, language)}
+                    value={formatMoney(m.commissionEstimatedTtcDzd, businessCurrency)}
                     tone="ok"
                     caption={m.commissionCalculationMode === 'DecreeTranches' ? 'Barème Décret 09-18' : `${m.commissionRatePercent}% Négocié`}
                   />
                 </InspectorSection>
                 <InspectorSection index={2} title={isAr ? 'التفصيل الضريبي' : 'Détail Fiscal'}>
                   <InspectorCard>
-                    <InspectorKeyValue label="Base HT" value={formatMoney(m.commissionEstimatedHtDzd, language)} />
-                    <InspectorKeyValue label="TVA Légale (19%)" value={formatMoney(Math.round(m.commissionEstimatedHtDzd * 0.19), language)} />
-                    <InspectorKeyValue label="Total TTC Estimé" value={formatMoney(m.commissionEstimatedTtcDzd, language)} tone="accent" isLast />
+                    <InspectorKeyValue label="Base HT" value={formatMoney(m.commissionEstimatedHtDzd, businessCurrency)} />
+                    <InspectorKeyValue label={`TVA Légale (${configuredTvaRate}%)`} value={formatMoney(Math.round(m.commissionEstimatedHtDzd * (configuredTvaRate / 100)), businessCurrency)} />
+                    <InspectorKeyValue label="Total TTC Estimé" value={formatMoney(m.commissionEstimatedTtcDzd, businessCurrency)} tone="accent" isLast />
                   </InspectorCard>
                 </InspectorSection>
               </>

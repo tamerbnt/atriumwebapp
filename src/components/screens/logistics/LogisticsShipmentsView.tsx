@@ -22,6 +22,7 @@ import {
 } from '../../../services/store';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { LogisticsShipment } from '../../../types';
 import { useLogisticsData } from './logisticsData';
 import { LogisticsShipmentModal } from './LogisticsShipmentModal';
@@ -76,6 +77,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -321,7 +323,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
           : isOut
           ? isAr ? 'في التوزيع' : isEn ? 'Out' : 'En Tournée'
           : isAr ? 'في المستودع' : isEn ? 'At Hub' : 'Au Hub',
-        metricPrimary: formatMoney(s.codAmountDzd, language),
+        metricPrimary: formatMoney(s.codAmountDzd, businessCurrency),
         metricSecondary:
           s.assignedDriverName || (isAr ? 'بانتظار التعيين' : isEn ? 'Unassigned' : 'Au Hub'),
         detailCol1: {
@@ -331,7 +333,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         },
         detailCol2: {
           heading: isAr ? 'التحصيل والتاجر' : isEn ? 'COD & Merchant' : 'COD & Marchand',
-          primaryText: formatMoney(s.codAmountDzd, language),
+          primaryText: formatMoney(s.codAmountDzd, businessCurrency),
           secondaryText: s.merchantName || modeLabel,
         },
         detailCol3: {
@@ -342,7 +344,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         },
       };
     },
-    [branchesById, currentBranch, isAr, isEn, language]
+    [branchesById, currentBranch, isAr, isEn, language, businessCurrency]
   );
 
   const getShipmentFanActions = useCallback(
@@ -434,8 +436,8 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
       'Wilaya',
       'Address',
       'Mode',
-      'COD Amount (DZD)',
-      'Shipping Fee (DZD)',
+      `COD Amount (${businessCurrency})`,
+      `Shipping Fee (${businessCurrency})`,
       'Status',
       'Driver',
     ];
@@ -462,7 +464,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
       rows
     );
     showToast(isAr ? 'تم تصدير سجل الشحنات' : 'Export du registre des colis terminé', 'info');
-  }, [sortedShipments, branchesById, currentBranch, language, isAr]);
+  }, [sortedShipments, branchesById, currentBranch, language, isAr, businessCurrency]);
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
@@ -628,10 +630,10 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         renderCell: (s) => (
           <div>
             <span className="t-small tabular-nums font-semibold text-[var(--ink)]">
-              {formatMoney(s.codAmountDzd)}
+              {formatMoney(s.codAmountDzd, businessCurrency)}
             </span>
             <div className="t-cap text-[var(--muted)] tabular-nums">
-              + {formatMoney(s.shippingFeeDzd)} frais
+              + {formatMoney(s.shippingFeeDzd, businessCurrency)} frais
             </div>
           </div>
         ),
@@ -668,7 +670,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         },
       },
     ],
-    [pinnedIds, isAr, isEn, branchesById, currentBranch, language]
+    [pinnedIds, isAr, isEn, branchesById, currentBranch, language, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -738,7 +740,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
           badgeCount: shipments.length,
           badgeSuffix: isAr ? ' طرد' : ' AWB',
           valueCount: totalCodValue,
-          formatValue: (v) => formatMoney(Math.round(v), language),
+          formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
           caption: isAr ? 'أموال مستحقة للتسوية مع التجار' : 'À reverser aux commerçants',
         }}
       />
@@ -961,7 +963,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         title={activeShipment?.trackingCode || ''}
         subtitle={
           activeShipment
-            ? `${activeShipment.recipientName} · ${formatMoney(activeShipment.codAmountDzd)}`
+            ? `${activeShipment.recipientName} · ${formatMoney(activeShipment.codAmountDzd, businessCurrency)}`
             : undefined
         }
         categoryLabel={
@@ -1004,7 +1006,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(s.codAmountDzd + s.shippingFeeDzd, language)}
+                    value={formatMoney(s.codAmountDzd + s.shippingFeeDzd, businessCurrency)}
                     tone="accent"
                     caption={isAr ? 'المبلغ الإجمالي للتحصيل' : 'Total Cash à Récupérer'}
                     action={{
@@ -1017,11 +1019,11 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                   <InspectorCard>
                     <InspectorKeyValue
                       label={isAr ? 'مبلغ السلعة' : 'Prix marchandise'}
-                      value={formatMoney(s.codAmountDzd, language)}
+                      value={formatMoney(s.codAmountDzd, businessCurrency)}
                     />
                     <InspectorKeyValue
                       label={isAr ? 'رسوم التوصيل' : "Frais d'expédition"}
-                      value={formatMoney(s.shippingFeeDzd, language)}
+                      value={formatMoney(s.shippingFeeDzd, businessCurrency)}
                       tone="accent"
                       isLast
                     />

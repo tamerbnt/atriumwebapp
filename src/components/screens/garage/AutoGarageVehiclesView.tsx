@@ -42,6 +42,7 @@ import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
@@ -92,6 +93,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync, ensurePartyForEntity } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
@@ -194,7 +196,9 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
     () =>
       vehicles.filter((v) => {
         const estKm = calculateEstimatedMileage(v.mileageKm, v.lastServiceDate, v.dailyAvgKm || 50);
-        return estKm - (v.lastServiceKm || v.mileageKm - 5000) >= 9500;
+        const intervalKm = v.serviceIntervalKm || 10000;
+        const warnThresholdKm = Math.round(intervalKm * 0.95);
+        return estKm - (v.lastServiceKm || v.mileageKm - 5000) >= warnThresholdKm;
       }).length,
     [vehicles]
   );
@@ -210,7 +214,9 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
       if (filterSegment === 'Individual' && v.isFleet) return false;
       if (filterSegment === 'VidangeDue') {
         const estKm = calculateEstimatedMileage(v.mileageKm, v.lastServiceDate, v.dailyAvgKm || 50);
-        if (estKm - (v.lastServiceKm || v.mileageKm - 5000) < 9500) return false;
+        const intervalKm = v.serviceIntervalKm || 10000;
+        const warnThresholdKm = Math.round(intervalKm * 0.95);
+        if (estKm - (v.lastServiceKm || v.mileageKm - 5000) < warnThresholdKm) return false;
       }
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(v, branchesById, currentBranch, language).name;
@@ -337,7 +343,9 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
   const getRowMeta = useCallback(
     (v: VehicleAsset): Partial<KineticRowData> => {
       const estKm = calculateEstimatedMileage(v.mileageKm, v.lastServiceDate, v.dailyAvgKm || 50);
-      const isDue = estKm - (v.lastServiceKm || v.mileageKm - 5000) >= 9500;
+      const intervalKm = v.serviceIntervalKm || 10000;
+      const warnThresholdKm = Math.round(intervalKm * 0.95);
+      const isDue = estKm - (v.lastServiceKm || v.mileageKm - 5000) >= warnThresholdKm;
       const inShop = orders.some((o) => o.vehiclePlate === v.plateNumber && o.status !== 'Delivered');
       const br = resolveRecordBranch(v, branchesById, currentBranch, language);
       return {
@@ -505,7 +513,11 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
           const estKm = calculateEstimatedMileage(v.mileageKm, v.lastServiceDate, v.dailyAvgKm || 50);
           const reminders = evaluateVehicleServiceReminders(v);
           const urgentReminder = reminders.find((r) => r.severity === 'overdue' || r.severity === 'due_soon');
-          const needsOilChange = estKm - (v.lastServiceKm || v.mileageKm - 5000) >= 9500 || urgentReminder?.kind === 'vidange';
+          const intervalKm = v.serviceIntervalKm || 10000;
+          const warnThresholdKm = Math.round(intervalKm * 0.95);
+          const needsOilChange =
+            estKm - (v.lastServiceKm || v.mileageKm - 5000) >= warnThresholdKm ||
+            urgentReminder?.kind === 'vidange';
           return (
             <div className="space-y-0.5">
               <div className="t-small tabular-nums font-semibold text-[var(--ink)] flex items-center gap-2">
@@ -1071,12 +1083,13 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         holdToDelete
         renderBody={(v, tab) => {
           const estKm = calculateEstimatedMileage(v.mileageKm, v.lastServiceDate, v.dailyAvgKm || 50);
+          const intervalKm = v.serviceIntervalKm || 10000;
           const lastKm = v.lastServiceKm || v.mileageKm - 5000;
           const kmSince = estKm - lastKm;
-          const nextVidange = lastKm + 10000;
+          const nextVidange = lastKm + intervalKm;
           const isOverdue = estKm >= nextVidange;
           const vehOrders = vehicleOrdersMap.get(v.plateNumber) || [];
-          const vidangePercent = Math.min(100, Math.round((kmSince / 10000) * 100));
+          const vidangePercent = Math.min(100, Math.round((kmSince / intervalKm) * 100));
 
           if (tab === 'orders') {
             return (
@@ -1088,7 +1101,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                         key={o.id}
                         title={o.orderNumber}
                         subtitle={`${new Date(o.intakeDate).toLocaleDateString()} · ${o.diagnosticNotes}`}
-                        metaRight={formatMoney(o.finalCostDzd || o.estimatedCostDzd, language)}
+                        metaRight={formatMoney(o.finalCostDzd || o.estimatedCostDzd, businessCurrency)}
                         badge={{ label: o.status, tone: o.status === 'Delivered' ? 'ok' : 'warn' }}
                         isLast={i === vehOrders.length - 1}
                       />
@@ -1110,7 +1123,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                 <InspectorSection index={0} title={isAr ? 'الصيانة التنبؤية' : 'Échéancier Vidange & Distribution'}>
                   <InspectorCard>
                     <InspectorKeyValue
-                      label="Vidange (10,000 km)"
+                      label={`Vidange (${intervalKm.toLocaleString()} km)`}
                       value={isOverdue ? 'À effectuer d’urgence' : 'Statut Conforme'}
                       tone={isOverdue ? 'warn' : 'ok'}
                       mono={false}

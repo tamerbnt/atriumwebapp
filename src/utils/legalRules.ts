@@ -169,7 +169,8 @@ export interface NotaryTariffResult {
 
 export function calculateNotaryDecret08243(
   actType: 'vente_immobiliere' | 'donation' | 'bail_commercial' | 'fredha' | 'statuts_societe' | 'procuration',
-  transactionValueDzd: number
+  transactionValueDzd: number,
+  tvaRatePercent = 19
 ): NotaryTariffResult {
   let honorairesHt = 0;
   const tranches: NotaryTariffResult['tranchesBreakdown'] = [];
@@ -287,7 +288,7 @@ export function calculateNotaryDecret08243(
   }
 
   const roundedHonorairesHt = Math.round(honorairesHt);
-  const tvaAmount = Math.round(roundedHonorairesHt * 0.19);
+  const tvaAmount = Math.round(roundedHonorairesHt * (Math.max(0, tvaRatePercent) / 100));
   const totalHonorairesTtc = roundedHonorairesHt + tvaAmount;
 
   // Real estate taxes (Enregistrement 2.5% + Conservation Foncière 1.0%)

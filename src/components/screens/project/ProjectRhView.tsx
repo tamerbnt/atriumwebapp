@@ -269,7 +269,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   const verifiedKycPct = useMemo(() => {
     if (pmTalents.length === 0) return 0;
     const verified = pmTalents.filter(
-      (item) => item.isHrVerified && validateCcpAccount(item.ccpNumber || '', item.ccpKey || '').valid
+      (item) => item.isHrVerified && validateCcpAccount(item.ccpNumber || '', item.ccpKey || '').isValid
     ).length;
     return Math.round((verified / pmTalents.length) * 100);
   }, [pmTalents]);

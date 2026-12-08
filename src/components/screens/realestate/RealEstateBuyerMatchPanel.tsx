@@ -3,6 +3,7 @@ import { MessageSquare, Plus, Sparkles, X } from 'lucide-react';
 import type { BuyerDemandProfile, RealEstateProperty } from '../../../types/index';
 import { buildBuyerMatchAlerts } from '../../../utils/realEstateDepth';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
@@ -39,6 +40,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
     shallowEqualObjects
   );
 
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
@@ -126,7 +128,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
               onChange={setSelectedPropertyId}
               options={properties.map((p) => ({
                 value: p.id,
-                label: `${p.title} · ${p.cityWilaya} (${formatMoney(p.priceDzd, language)})`,
+                label: `${p.title} · ${p.cityWilaya} (${formatMoney(p.priceDzd, businessCurrency)})`,
               }))}
             />
           </div>
@@ -163,7 +165,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
                   <div>
                     <span className="t-label font-semibold text-[var(--ink)] block">{m.buyer.clientFullName}</span>
                     <span className="t-cap text-[var(--muted)] tabular-nums">
-                      {m.buyer.clientPhone} · Max {formatMoney(m.buyer.maxBudgetDzd, language)}
+                      {m.buyer.clientPhone} · Max {formatMoney(m.buyer.maxBudgetDzd, businessCurrency)}
                     </span>
                   </div>
                   <span

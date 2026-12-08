@@ -21,6 +21,9 @@ import {
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
+import { formatMoney } from '../../../utils/rules';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { KineticModalShell } from '../../ui/kinetic';
 
 interface MandateModalProps {
@@ -65,8 +68,10 @@ export const MandateModal: React.FC<MandateModalProps> = ({
   const agents = useMemo(() => (staffList && staffList.length > 0 ? staffList : storeStaff || []), [staffList, storeStaff]);
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const taxContext = useTaxRegimeContext();
+  const businessCurrency = useBusinessCurrency();
   const defaultSaleCommission = businessConfig.categorySettings?.defaultSaleCommissionPercent ?? 2;
-  const configuredTvaRate = businessConfig.defaultTvaRate ?? 19;
+  const configuredTvaRate = taxContext.isZeroTva ? 0 : (businessConfig.defaultTvaRate ?? 19);
 
   const [propertyId, setPropertyId] = useState(selectedProperty?.id || (properties[0]?.id ?? ''));
   const activeProp = properties.find((p) => p.id === propertyId) || selectedProperty || properties[0];
@@ -405,17 +410,17 @@ export const MandateModal: React.FC<MandateModalProps> = ({
                 <div className="t-label font-semibold text-[var(--ink)]">
                   Base HT:{' '}
                   <span className="tabular-nums text-[var(--brand-text)] font-semibold">
-                    {commissionCalc.baseHt.toLocaleString()} DZD
+                    {formatMoney(commissionCalc.baseHt, businessCurrency)}
                   </span>
                   {' · TVA (' + configuredTvaRate + '%): '}
-                  <span className="tabular-nums">{commissionCalc.tva.toLocaleString()} DZD</span>
+                  <span className="tabular-nums">{formatMoney(commissionCalc.tva, businessCurrency)}</span>
                 </div>
               </div>
             </div>
             <div className="text-right">
               <span className="t-small text-[var(--atr-ink-2)] font-semibold">Total TTC</span>
               <div className="t-pod font-semibold tabular-nums text-[var(--brand-text)]">
-                {commissionCalc.totalTtc.toLocaleString()} DZD
+                {formatMoney(commissionCalc.totalTtc, businessCurrency)}
               </div>
             </div>
           </div>

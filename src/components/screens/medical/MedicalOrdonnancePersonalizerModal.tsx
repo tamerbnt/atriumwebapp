@@ -53,6 +53,9 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 		shallowEqualObjects
 	);
 	const ordTemplate = useResolvedPrintTemplate('med_ordonnance', 'vertical_doc');
+	const defaultPaperSize: 'A4' | 'A5' =
+		currentBusinessConfig?.categorySettings?.ordonnancePaperSize === 'A4' ? 'A4' : 'A5';
+	const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
 	const legalLines = React.useMemo(
 		() =>
 			formatLegalIdsSummaryLines(
@@ -74,7 +77,7 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 			cabinetPhone: "023 45 67 89",
 			emergencyPhone: "0550 00 00 00",
 			clinicAddress: "14 Rue Didouche Mourad, Alger",
-			paperFormat: "A5",
+			paperFormat: defaultPaperSize,
 			printMode: "full_digital",
 			themeAccent: "emerald",
 			showWatermark: true,
@@ -102,8 +105,8 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 				licenseNumber: doc?.licenseNumber || "N° d'Ordre: 16/00000",
 				cabinetPhone: doc?.phone || "023 45 67 89",
 				emergencyPhone: "0550 00 00 00",
-				clinicAddress: "Polyclinique El-Chifa, 14 Rue Didouche Mourad, Alger",
-				paperFormat: "A5",
+				clinicAddress: currentBusiness?.displayName || currentBusiness?.name || "14 Rue Didouche Mourad, Alger",
+				paperFormat: defaultPaperSize,
 				printMode: "full_digital",
 				themeAccent: "emerald",
 				showWatermark: true,
@@ -116,7 +119,10 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 	}, [
 		selectedDoctorId,
 		doctorConfigs,
-		practitioners
+		practitioners,
+		defaultPaperSize,
+		currentBusiness?.displayName,
+		currentBusiness?.name
 	]);
 	const handleSave = () => {
 		onSaveConfig(selectedDoctorId, formData);
@@ -357,7 +363,7 @@ Aperçu Réel Ordonnance (
 <div className="flex items-center gap-2">
 <div className="w-11 h-11 border border-black/[0.18] rounded-[var(--r-check,6px)] p-1 flex items-center justify-center bg-white"><IsoQrSvg value={buildVerificationUrl('ATRIUM:RX:CHIFA-9921-DZ')} className="w-9 h-9" /></div>
 <div className="t-cap tabular-nums text-black/55">
-<span className="block font-semibold text-black/75">VÉRIFICATION CNAS</span>
+<span className="block font-semibold text-black/75">{cnasEnabled ? "VÉRIFICATION CNAS" : "VÉRIFICATION QR"}</span>
 <span>SHA: CF-9921-DZ</span>
 </div>
 </div>

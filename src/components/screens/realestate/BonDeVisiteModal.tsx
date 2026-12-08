@@ -13,6 +13,8 @@ import {
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { formatVisitGpsLabel, normalizeVisitGpsState } from '../../../utils/realEstateDepth';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
@@ -43,6 +45,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
     }),
     shallowEqualObjects
   );
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const activeProp = selectedProperty || properties[0];
@@ -243,7 +246,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
   const buildVisitCardParams = () => ({
     title: activeProp?.title || 'Bon de Visite Certifié',
     subtitle: currentBusiness?.name || 'ATRIUM IMMOBILIER',
-    badgeText: `${(activeProp?.priceDzd || 0).toLocaleString()} DZD`,
+    badgeText: formatMoney(activeProp?.priceDzd || 0, businessCurrency),
     metaLines: [
       `Bien: ${activeProp?.address || '—'} (${activeProp?.cityWilaya || '—'})`,
       `Acquéreur: ${clientFullName.trim() || 'Candidat Visiteur'}`,
@@ -327,7 +330,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
               <div className="text-right">
                 <div className="t-cap text-[var(--atr-ink-2)]">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
                 <div className="t-label font-semibold tabular-nums text-[var(--brand-text)]">
-                  {(activeProp?.priceDzd || 0).toLocaleString()} DZD
+                  {formatMoney(activeProp?.priceDzd || 0, businessCurrency)}
                 </div>
               </div>
               <div className="p-1 rounded-lg bg-white border border-black/10">

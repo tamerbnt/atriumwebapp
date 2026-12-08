@@ -5,6 +5,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
@@ -29,16 +30,18 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
   onSave,
   patientToEdit,
 }) => {
-  const { account, language, currentBusiness, currentBranch, currentUser } = useAtriumSelector(
+  const { account, language, currentBusiness, currentBusinessConfig, currentBranch, currentUser } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
     }),
     shallowEqualObjects
   );
+  const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
   const [fullName, setFullName] = useState(patientToEdit?.fullName || '');
   const [nationalId, setNationalId] = useState(patientToEdit?.nationalId || '');
   const [chifaCardNumber, setChifaCardNumber] = useState(patientToEdit?.chifaCardNumber || '');
@@ -222,50 +225,54 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                field="chifaCardNumber"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'رقم بطاقة الشفاء' : 'N° Carte Chifa'}
-                value={chifaCardNumber}
-                onChange={setChifaCardNumber}
-                placeholder="CHIFA-16-..."
-              />
-              <LabelInput
-                field="socialSecurityNumber"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'رقم الضمان الاجتماعي NSS' : 'N° Sécurité Sociale (NSS)'}
-                value={socialSecurityNumber}
-                onChange={setSocialSecurityNumber}
-                placeholder="881601002345 12"
-              />
-            </div>
+            {cnasEnabled && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <LabelInput
+                    field="chifaCardNumber"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={language === 'ar' ? 'رقم بطاقة الشفاء' : 'N° Carte Chifa'}
+                    value={chifaCardNumber}
+                    onChange={setChifaCardNumber}
+                    placeholder="CHIFA-16-..."
+                  />
+                  <LabelInput
+                    field="socialSecurityNumber"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={language === 'ar' ? 'رقم الضمان الاجتماعي NSS' : 'N° Sécurité Sociale (NSS)'}
+                    value={socialSecurityNumber}
+                    onChange={setSocialSecurityNumber}
+                    placeholder="881601002345 12"
+                  />
+                </div>
 
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
-            >
-              <div>
-                <span className="t-small font-semibold text-[var(--ink)] block">
-                  {language === 'ar' ? 'تغطية 100% (مرض مزمن ALD)' : 'Exonération 100% ALD (CNAS / Chifa)'}
-                </span>
-                <span className="t-cap text-[var(--muted)]">
-                  {language === 'ar'
-                    ? 'تطبيق حصة المريض 0 دج تلقائياً في الفوترة'
-                    : 'Ticket modérateur patient automatiquement fixé à 0 DZD'}
-                </span>
-              </div>
-              <LiveSwitch
-                checked={hasChifa100PercentAld}
-                onCheckedChange={setHasChifa100PercentAld}
-                aria-label="Exonération 100% ALD"
-              />
-            </div>
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
+                >
+                  <div>
+                    <span className="t-small font-semibold text-[var(--ink)] block">
+                      {language === 'ar' ? 'تغطية 100% (مرض مزمن ALD)' : 'Exonération 100% ALD (CNAS / Chifa)'}
+                    </span>
+                    <span className="t-cap text-[var(--muted)]">
+                      {language === 'ar'
+                        ? 'تطبيق حصة المريض 0 دج تلقائياً في الفوترة'
+                        : 'Ticket modérateur patient automatiquement fixé à 0 DZD'}
+                    </span>
+                  </div>
+                  <LiveSwitch
+                    checked={hasChifa100PercentAld}
+                    onCheckedChange={setHasChifa100PercentAld}
+                    aria-label="Exonération 100% ALD"
+                  />
+                </div>
+              </>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput

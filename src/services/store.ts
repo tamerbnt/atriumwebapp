@@ -12003,7 +12003,7 @@ function createAtriumActions() {
         duplicateWindowMinutes: options?.duplicateWindowMinutes,
         overrideReason: options?.overrideReason,
         allowExpiredOrQuotaOverride: options?.allowExpiredOrQuotaOverride,
-        expiringWarningDays: currentBiz?.config?.categorySettings?.rfidExpiryWarningDays,
+        expiringWarningDays: selectCurrentBusinessConfigFromState(globalState)?.categorySettings?.rfidExpiryWarningDays,
       }
     );
 
@@ -29973,6 +29973,46 @@ function createAtriumActions() {
     const sourceDoc = (globalState.commercialDocs || []).find((d) => d.id === sourceDocId);
     if (!sourceDoc) return null;
 
+    if (targetType === 'facture') {
+      const cfg = selectCurrentBusinessConfigFromState(globalState);
+      const requireLegal = cfg?.categorySettings?.requireLegalIdsOnFacture ?? true;
+      if (requireLegal) {
+        const linkedClient = (globalState.b2bClients || []).find((c) => c.id === sourceDoc.clientId);
+        const hasClientLegal = Boolean(
+          sourceDoc.clientNif?.trim() ||
+          sourceDoc.clientRc?.trim() ||
+          linkedClient?.nif?.trim() ||
+          linkedClient?.rc?.trim()
+        );
+        const hasIssuerLegal = Boolean(
+          cfg?.fiscalProfile?.nif?.trim() ||
+          cfg?.fiscalProfile?.rc?.trim()
+        );
+        if (!hasClientLegal || !hasIssuerLegal) {
+          showToast({
+            type: 'error',
+            title: ul(
+              'Legal IDs Required (Decree 05-468)',
+              'Mentions légales requises (Décret 05-468)',
+              'معرفات قانونية ناقصة (المرسوم 05-468)'
+            ),
+            message: !hasIssuerLegal
+              ? ul(
+                  'Configure your company RC or NIF in Settings before converting to an invoice.',
+                  "Renseignez le RC ou le NIF de votre entreprise dans Paramètres avant d'émettre une facture.",
+                  'يرجى إدخال السجل التجاري أو الرقم الجبائي للمؤسسة قبل التحويل إلى فاتورة.'
+                )
+              : ul(
+                  'The client must have an RC or NIF before converting to a commercial invoice.',
+                  "Le client doit disposer d'un RC ou d'un NIF pour convertir ce document en facture.",
+                  'يجب توفر السجل التجاري أو الرقم الجبائي للزبون للتحويل إلى فاتورة.'
+                ),
+          });
+          return null;
+        }
+      }
+    }
+
     const before = captureStoreSlices(['commercialDocs']);
     const currentYear = new Date().getFullYear();
     const count = (globalState.commercialDocs || []).filter((d) => d.type === targetType).length + 1;
@@ -30060,6 +30100,46 @@ function createAtriumActions() {
   ) => {
     const sourceDoc = (globalState.commercialDocs || []).find((d) => d.id === sourceDocId);
     if (!sourceDoc) return null;
+
+    if (targetType === 'facture') {
+      const cfg = selectCurrentBusinessConfigFromState(globalState);
+      const requireLegal = cfg?.categorySettings?.requireLegalIdsOnFacture ?? true;
+      if (requireLegal) {
+        const linkedClient = (globalState.b2bClients || []).find((c) => c.id === sourceDoc.clientId);
+        const hasClientLegal = Boolean(
+          sourceDoc.clientNif?.trim() ||
+          sourceDoc.clientRc?.trim() ||
+          linkedClient?.nif?.trim() ||
+          linkedClient?.rc?.trim()
+        );
+        const hasIssuerLegal = Boolean(
+          cfg?.fiscalProfile?.nif?.trim() ||
+          cfg?.fiscalProfile?.rc?.trim()
+        );
+        if (!hasClientLegal || !hasIssuerLegal) {
+          showToast({
+            type: 'error',
+            title: ul(
+              'Legal IDs Required (Decree 05-468)',
+              'Mentions légales requises (Décret 05-468)',
+              'معرفات قانونية ناقصة (المرسوم 05-468)'
+            ),
+            message: !hasIssuerLegal
+              ? ul(
+                  'Configure your company RC or NIF in Settings before converting to an invoice.',
+                  "Renseignez le RC ou le NIF de votre entreprise dans Paramètres avant d'émettre une facture.",
+                  'يرجى إدخال السجل التجاري أو الرقم الجبائي للمؤسسة قبل التحويل إلى فاتورة.'
+                )
+              : ul(
+                  'The client must have an RC or NIF before converting to a commercial invoice.',
+                  "Le client doit disposer d'un RC ou d'un NIF pour convertir ce document en facture.",
+                  'يجب توفر السجل التجاري أو الرقم الجبائي للزبون للتحويل إلى فاتورة.'
+                ),
+          });
+          return null;
+        }
+      }
+    }
 
     const conv = applyPartialDocConversion({
       sourceDoc,

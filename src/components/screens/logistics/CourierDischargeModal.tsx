@@ -12,6 +12,7 @@ import { computeCourierDischargeWithVariance } from '../../../utils/logisticsDep
 import { dzdToCentimes } from '../../../utils/money';
 import { logisticsService } from '../../../lib/supabase';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -37,6 +38,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
     }),
     shallowEqualObjects
   );
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const { allocateDocumentNumber } = useAtriumActions();
   const manifest = useRetainedModalValue(isOpen ? rawManifest : null);
@@ -219,7 +221,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
                 {isAr ? 'المبلغ النظري المتوقع' : 'Montant Théorique Attendu'}
               </span>
               <span className="t-pod font-semibold tabular-nums text-[var(--ink)]">
-                {formatMoney(expectedAmount, language)}
+                {formatMoney(expectedAmount, businessCurrency)}
               </span>
             </div>
 
@@ -228,7 +230,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
                 {isAr ? 'الصافي الصالح للصندوق' : 'Net Utilisable Compté'}
               </span>
               <span className="t-pod font-semibold tabular-nums text-[var(--brand-text)]">
-                {formatMoney(balance.usableCashDzd, language)}
+                {formatMoney(balance.usableCashDzd, businessCurrency)}
               </span>
             </div>
 
@@ -247,7 +249,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
                 {isAr ? 'الفارق / الفائض' : 'Écart de Caisse'}
               </span>
               <span className="t-pod font-semibold tabular-nums">
-                {balance.cashDiscrepancyDzd > 0 ? `+${balance.cashDiscrepancyDzd}` : balance.cashDiscrepancyDzd} DZD
+                {balance.cashDiscrepancyDzd > 0 ? `+${formatMoney(balance.cashDiscrepancyDzd, businessCurrency)}` : formatMoney(balance.cashDiscrepancyDzd, businessCurrency)}
               </span>
             </div>
           </div>
@@ -279,13 +281,13 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 t-cap">
-              <LabelInput label="Billets 2 000 DZD" type="number" min="0" value={n2000} onChange={(v) => setN2000(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n2000 * 2000, language)}</span>} />
-              <LabelInput label="Billets 1 000 DZD" type="number" min="0" value={n1000} onChange={(v) => setN1000(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n1000 * 1000, language)}</span>} />
-              <LabelInput label="Billets 500 DZD" type="number" min="0" value={n500} onChange={(v) => setN500(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n500 * 500, language)}</span>} />
-              <LabelInput label="Billets 200 DZD" type="number" min="0" value={n200} onChange={(v) => setN200(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n200 * 200, language)}</span>} />
-              <LabelInput label="Pièces de monnaie (DZD)" type="number" min="0" value={coins} onChange={(v) => setCoins(parseFloat(v) || 0)} />
-              <LabelInput label={isAr ? 'أوراق مزورة مرفوضة (DZD)' : 'Faux Billets (DZD)'} type="number" min="0" value={counterfeitDzd} onChange={(v) => setCounterfeitDzd(parseFloat(v) || 0)} />
-              <LabelInput label={isAr ? 'أوراق تالفة (DZD)' : 'Billets Déchirés (DZD)'} type="number" min="0" value={damagedDzd} onChange={(v) => setDamagedDzd(parseFloat(v) || 0)} />
+              <LabelInput label={`Billets 2 000 ${businessCurrency}`} type="number" min="0" value={n2000} onChange={(v) => setN2000(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n2000 * 2000, businessCurrency)}</span>} />
+              <LabelInput label={`Billets 1 000 ${businessCurrency}`} type="number" min="0" value={n1000} onChange={(v) => setN1000(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n1000 * 1000, businessCurrency)}</span>} />
+              <LabelInput label={`Billets 500 ${businessCurrency}`} type="number" min="0" value={n500} onChange={(v) => setN500(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n500 * 500, businessCurrency)}</span>} />
+              <LabelInput label={`Billets 200 ${businessCurrency}`} type="number" min="0" value={n200} onChange={(v) => setN200(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n200 * 200, businessCurrency)}</span>} />
+              <LabelInput label={`Pièces de monnaie (${businessCurrency})`} type="number" min="0" value={coins} onChange={(v) => setCoins(parseFloat(v) || 0)} />
+              <LabelInput label={isAr ? `أوراق مزورة مرفوضة (${businessCurrency})` : `Faux Billets (${businessCurrency})`} type="number" min="0" value={counterfeitDzd} onChange={(v) => setCounterfeitDzd(parseFloat(v) || 0)} />
+              <LabelInput label={isAr ? `أوراق تالفة (${businessCurrency})` : `Billets Déchirés (${businessCurrency})`} type="number" min="0" value={damagedDzd} onChange={(v) => setDamagedDzd(parseFloat(v) || 0)} />
               <LabelInput label={isAr ? 'الطرود المُسلّمة' : 'Colis Livrés'} type="number" min="0" value={deliveredCount} onChange={(v) => setDeliveredCount(parseInt(v, 10) || 0)} />
               <LabelInput label={isAr ? 'الطرود المرتجعة' : 'Colis Retournés'} type="number" min="0" value={returnedCount} onChange={(v) => setReturnedCount(parseInt(v, 10) || 0)} />
             </div>

@@ -22,6 +22,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { MedicalPrescription, DoctorOrdonnanceConfig } from '../../../types';
@@ -95,16 +96,20 @@ const MEMBER_PILL_OK =
   'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 
 export const MedicalPrescriptionsView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
     }),
     shallowEqualObjects
   );
+  const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
+  const defaultPaperSize: 'A4' | 'A5' =
+    currentBusinessConfig?.categorySettings?.ordonnancePaperSize === 'A4' ? 'A4' : 'A5';
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -587,8 +592,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       councilOrderNumber: '16/4820-DZ',
       cabinetPhone: '021 74 88 90',
       emergencyPhone: '0550 12 34 56',
-      paperFormat: 'A5',
-      paperSize: 'A5',
+      paperFormat: defaultPaperSize,
+      paperSize: defaultPaperSize,
       printMode: 'full_digital',
       themeAccent: 'navy',
       accentColor: '#1e3a8a',
@@ -598,9 +603,9 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       isStampEnabled: true,
       showWatermark: true,
       footerConsultationHours: 'Dim-Jeu 08:30-17:30',
-      footerLegalNotice: 'Polyclinique El-Chifa',
+      footerLegalNotice: 'Polyclinique',
     };
-  }, [doctorConfigs, activeDoctorId]);
+  }, [doctorConfigs, activeDoctorId, defaultPaperSize]);
 
   const columns: ColumnDefinition<MedicalPrescription>[] = useMemo(
     () => [
@@ -671,12 +676,12 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         renderCell: () => (
           <div className="flex items-center gap-2 t-small text-emerald-600 font-medium">
             <QrCode size={13} className="shrink-0" />
-            <span className="tabular-nums t-cap">Certifié Chifa</span>
+            <span className="tabular-nums t-cap">{cnasEnabled ? 'Certifié Chifa' : 'Certifié QR'}</span>
           </div>
         ),
       },
     ],
-    [pinnedIds, branchesById, currentBranch, language, isAr, isFr]
+    [pinnedIds, branchesById, currentBranch, language, isAr, isFr, cnasEnabled]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -994,7 +999,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 setFilterStatus((prev) => (prev === 'recent' ? 'all' : 'recent')),
             }}
             darkCard={{
-              label: isAr ? 'التأمين والصيدليات' : 'Sécurité & Chifa',
+              label: isAr ? 'التأمين والصيدليات' : cnasEnabled ? 'Sécurité & Chifa' : 'Sécurité Pharmacologique',
               badgeCount: totalDrugsPrescribed,
               badgeSuffix: isAr ? ' دواء' : ' lignes',
               valueCount: 100,
@@ -1088,8 +1093,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 title: rx.patientName,
                 subline: `${rx.qrCodeHash} · ${rx.prescribingDoctorName || rx.doctorName || 'Dr. Polyclinique'}`,
                 avatarText: getInitials2(rx.patientName),
-                categoryLabel: 'Chifa',
-                statusLabel: 'Certifié Chifa',
+                categoryLabel: cnasEnabled ? 'Chifa' : 'Rx QR',
+                statusLabel: cnasEnabled ? 'Certifié Chifa' : 'Certifié QR',
                 statusVariant: 'active',
                 metricPrimary: `${rx.items.length} ${isAr ? 'أدوية' : 'spécialités'}`,
                 metricSecondary: `${rx.items[0]?.drugName || 'Ordonnance'} · ${rx.prescriptionDate}`,
@@ -1175,7 +1180,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
             subtitle={activeRx ? `Réf: ${activeRx.qrCodeHash} · ${activeRx.prescriptionDate}` : ''}
             avatarText={activeRx ? getInitials2(activeRx.patientName) : 'RX'}
             avatarColor="var(--pri)"
-            categoryLabel={isAr ? 'وصفة طبية' : isFr ? 'ORDONNANCE CHIFA' : 'PRESCRIPTION'}
+            categoryLabel={isAr ? 'وصفة طبية' : isFr ? (cnasEnabled ? 'ORDONNANCE CHIFA' : 'ORDONNANCE MÉDICALE') : 'PRESCRIPTION'}
             branchName={
               activeRx
                 ? resolveRecordBranch(activeRx, branchesById, currentBranch, language).name

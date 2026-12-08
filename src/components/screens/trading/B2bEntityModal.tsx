@@ -15,6 +15,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { B2bClient, B2bSupplier, TradingPriceTier } from '../../../types';
@@ -40,10 +41,11 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
   onSaved,
 }) => {
   const { t, isRtl, language } = useTranslation();
-  const { account, currentBranch } = useAtriumSelector(
+  const { account, currentBranch, currentBusinessConfig } = useAtriumSelector(
     (s) => ({
       account: s.account,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -56,6 +58,8 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
 
   const isEdit = !!editingEntity;
   const isSupplier = entityType === 'supplier';
+  const defaultNetDays = currentBusinessConfig?.categorySettings?.defaultNetDays ?? 30;
+  const defaultCreditLimit = currentBusinessConfig?.categorySettings?.defaultCreditLimitDzd ?? 500000;
 
   // State
   const [companyName, setCompanyName] = useState<string>(
@@ -90,10 +94,10 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
 
   // Financial terms
   const [paymentTermsDays, setPaymentTermsDays] = useState<number>(
-    editingEntity?.paymentTermsDays || 30
+    editingEntity?.paymentTermsDays ?? defaultNetDays
   );
   const [creditLimit, setCreditLimit] = useState<number>(
-    editingEntity && 'creditLimit' in editingEntity ? (editingEntity as B2bClient).creditLimit : 1000000
+    editingEntity && 'creditLimit' in editingEntity ? (editingEntity as B2bClient).creditLimit : defaultCreditLimit
   );
   const [defaultPaymentMethod, setDefaultPaymentMethod] = useState<string>(
     editingEntity && 'defaultPaymentMethod' in editingEntity
@@ -105,6 +109,14 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
       ? (editingEntity as B2bClient).priceTier || 'standard'
       : 'standard'
   );
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setPaymentTermsDays(editingEntity?.paymentTermsDays ?? defaultNetDays);
+    setCreditLimit(
+      editingEntity && 'creditLimit' in editingEntity ? (editingEntity as B2bClient).creditLimit : defaultCreditLimit
+    );
+  }, [isOpen, editingEntity, defaultNetDays, defaultCreditLimit]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

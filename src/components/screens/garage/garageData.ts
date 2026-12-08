@@ -212,6 +212,7 @@ export interface VehicleAsset {
   lastServiceKm?: number;
   lastServiceDate?: string;
   nextServiceKm?: number;
+  serviceIntervalKm?: number;
   nextServiceDate?: string;
   dailyAvgKm?: number;
   techControlExpiry?: string;
@@ -279,6 +280,8 @@ export interface GarageInvoice {
   netToPayDzd: number;
   issuedAt: string;
   isPaid: boolean;
+  warrantyDays?: number;
+  warrantyKm?: number;
   version?: number;
 }
 

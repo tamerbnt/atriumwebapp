@@ -12,6 +12,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   selectCurrentStaffFromState,
 } from '../../../services/store';
@@ -50,17 +51,20 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
   existingOrders = [],
   onSave,
 }) => {
-  const { account, language, currentBusiness, currentBranch, currentUser, staff } = useAtriumSelector(
+  const { account, language, currentBusiness, currentBusinessConfig, currentBranch, currentUser, staff } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
       staff: selectCurrentStaffFromState(s),
     }),
     shallowEqualObjects
   );
+  const warrantyDays = currentBusinessConfig?.categorySettings?.warrantyDays ?? 90;
+  const warrantyKm = currentBusinessConfig?.categorySettings?.warrantyKm ?? 5000;
 
   const garageStaff = React.useMemo(
     () => (staff || []).filter((m) => !m.status || m.status === 'active'),
@@ -568,6 +572,11 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </div>
 <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
 {language === "ar" ? "يصرح الزبون ومسؤول الاستقبال بصحة فحص الهيكل، مستوى الوقود والعداد المدونين أعلاه. الورشة مسؤولة عن حراسة المركبة طيلة فترة التصليح ضمن حدود الأضرار المبينة في هذا الأمر." : "Le propriétaire et le chef d'atelier attestent de l'exactitude de l'état descriptif, du kilométrage et de la jauge carburant consignés ci-dessus. L'atelier assume la garde juridique du véhicule dans les strictes limites de la présente fiche d'entrée."}
+</p>
+<p className="t-cap text-[var(--brand-text)] font-medium tabular-nums pt-1 border-t border-[var(--atr-divider)]">
+{language === "ar"
+  ? `ضمان الورشة على القطع واليد العاملة: ${warrantyDays} يوماً أو ${warrantyKm.toLocaleString()} كلم (أيهما أسبق).`
+  : `Garantie atelier pièces & main-d'œuvre : ${warrantyDays} jours ou ${warrantyKm.toLocaleString()} km (au premier terme atteint).`}
 </p>
 </div>
 <div data-sq="card" data-sq-border="none" className="p-5 bg-[var(--panel)] space-y-4">

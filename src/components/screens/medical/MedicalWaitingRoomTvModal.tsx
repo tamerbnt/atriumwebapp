@@ -13,6 +13,12 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { MedicalConsultation, MedicalPractitioner } from '../../../types';
+import {
+  useAtriumSelector,
+  shallowEqualObjects,
+  selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
+} from '../../../services/store';
 import { useMedicalData } from './medicalData';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion, KineticModalShell } from '../../ui/kinetic';
@@ -30,6 +36,16 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
   consultations,
   practitioners,
 }) => {
+  const { currentBusiness, currentBusinessConfig } = useAtriumSelector(
+    (s) => ({
+      currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+    }),
+    shallowEqualObjects
+  );
+  const clinicTitle = currentBusiness?.displayName || currentBusiness?.name || 'Polyclinique';
+  const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
+  const ticketPrefix = currentBusinessConfig?.categorySettings?.queueTicketPrefix || 'M-';
   const { isEmergencyAlarmActive, toggleEmergencyAlarm } = useMedicalData();
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -155,7 +171,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
           </div>
           <div className="flex items-center gap-2">
             <span className="t-dialog font-semibold tracking-wide text-white">
-              Centre Médical El-Chifa
+              {clinicTitle}
             </span>
             <span className="px-2.5 py-1 rounded-full t-small font-semibold bg-[#0D9488]/20 text-[#14B8A6]">
               Écran Salle d'Attente
@@ -307,7 +323,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
 
                   {/* Gigantic Ticket ID */}
                   <div className="text-7xl tabular-nums font-semibold text-white mb-4">
-                    {currentCall.ticketNumber || 'T-101'}
+                    {currentCall.ticketNumber || `${ticketPrefix}101`}
                   </div>
 
                   {/* Patient Initials / Name Display */}
@@ -452,7 +468,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="t-card tabular-nums font-semibold text-white">
-                          {patient.ticketNumber || `T-${105 + idx}`}
+                          {patient.ticketNumber || `${ticketPrefix}${105 + idx}`}
                         </span>
                         {patient.urgencyLevel === 'Urgence' && (
                           <span className="px-2 py-1 rounded-full t-small font-semibold bg-red-500/20 text-red-400">
@@ -502,8 +518,17 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
             <div>
               <span className="font-semibold block mb-0.5">Consignes aux Patients</span>
               <p className="t-cap text-blue-300/80 leading-relaxed">
-                Prière de préparer votre <strong>carte Chifa</strong> et vos ordonnances antérieures avant d'entrer en cabinet.
-                Les enfants en bas âge et urgences prioritaires bénéficient d'un accès accéléré.
+                {cnasEnabled ? (
+                  <>
+                    Prière de préparer votre <strong>carte Chifa</strong> et vos ordonnances antérieures avant d&apos;entrer en cabinet.
+                    Les enfants en bas âge et urgences prioritaires bénéficient d&apos;un accès accéléré.
+                  </>
+                ) : (
+                  <>
+                    Prière de préparer votre dossier médical et vos ordonnances antérieures avant d&apos;entrer en cabinet.
+                    Les enfants en bas âge et urgences prioritaires bénéficient d&apos;un accès accéléré.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -517,7 +542,9 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
           <span>Informations Polyclinique:</span>
         </div>
         <div className="truncate text-white/80 t-cap tabular-nums px-4">
-          Permanence médicale assurée 7j/7 · Laboratoire d'analyses et Imagerie ouverts jusqu'à 18h00 · Télétransmission Chifa instantanée · Conventionné CNAS & CASNOS
+          {cnasEnabled
+            ? "Permanence médicale assurée 7j/7 · Laboratoire d'analyses et Imagerie ouverts jusqu'à 18h00 · Télétransmission Chifa instantanée · Conventionné CNAS & CASNOS"
+            : "Permanence médicale assurée 7j/7 · Laboratoire d'analyses et Imagerie ouverts jusqu'à 18h00 · Accueil et triage continu"}
         </div>
         <div className="text-white/60 t-cap tabular-nums shrink-0">
           Urgences Médicales: 023 45 67 00

@@ -681,6 +681,7 @@ export interface MerchantFeeInvoiceSummary {
   grossCodDzd: number;
   deliveryFeesHtDzd: number;
   returnFeesHtDzd: number;
+  codRemittanceFeeHtDzd: number;
   tva19Dzd: number;
   stampDutyDzd: number;
   totalFeesTtcDzd: number;
@@ -699,6 +700,7 @@ export function buildMerchantFeeInvoiceSummary(params: {
   shipments: ReadonlyArray<LogisticsShipment>;
   periodLabel: string;
   returnFeePerParcelDzd?: number;
+  codRemittanceFeePercent?: number;
   tvaRatePercent?: number;
 }): MerchantFeeInvoiceSummary {
   const cleanMerchant = params.merchantName.trim();
@@ -712,7 +714,9 @@ export function buildMerchantFeeInvoiceSummary(params: {
   const deliveryFeesHtDzd = delivered.reduce((sum, s) => sum + (s.shippingFeeDzd || 0), 0);
   const returnFeeUnit = params.returnFeePerParcelDzd ?? 200;
   const returnFeesHtDzd = returned.length * returnFeeUnit;
-  const taxableFees = deliveryFeesHtDzd + returnFeesHtDzd;
+  const codFeeRate = Math.max(0, params.codRemittanceFeePercent ?? 0);
+  const codRemittanceFeeHtDzd = roundDecimals((grossCodDzd * codFeeRate) / 100, 0);
+  const taxableFees = deliveryFeesHtDzd + returnFeesHtDzd + codRemittanceFeeHtDzd;
   const tvaRate = params.tvaRatePercent ?? 19;
   const tva19Dzd = roundDecimals((taxableFees * tvaRate) / 100, 0);
   const stampDutyDzd = delivered.reduce(
@@ -725,7 +729,7 @@ export function buildMerchantFeeInvoiceSummary(params: {
   const scfLines = [
     { accountCode: '530', label: 'Caisse COD Collectée', debitDzd: grossCodDzd, creditDzd: 0 },
     { accountCode: '706', label: 'Prestations Livraison & Retours HT', debitDzd: 0, creditDzd: taxableFees },
-    { accountCode: '4457', label: 'TVA Collectée 19% sur Frais Port', debitDzd: 0, creditDzd: tva19Dzd },
+    { accountCode: '4457', label: `TVA Collectée ${tvaRate}% sur Frais Port`, debitDzd: 0, creditDzd: tva19Dzd },
     { accountCode: '467', label: 'Compte Courant Marchand E-Commerce', debitDzd: 0, creditDzd: netMerchantPayableDzd },
   ];
 
@@ -737,6 +741,7 @@ export function buildMerchantFeeInvoiceSummary(params: {
     grossCodDzd,
     deliveryFeesHtDzd,
     returnFeesHtDzd,
+    codRemittanceFeeHtDzd,
     tva19Dzd,
     stampDutyDzd,
     totalFeesTtcDzd,

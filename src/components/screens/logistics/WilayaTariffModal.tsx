@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, X, Save, RotateCcw } from 'lucide-react';
-import { showToast, useAtriumSelector } from '../../../services/store';
+import { showToast, useAtriumSelector, selectCurrentBusinessConfigFromState } from '../../../services/store';
 import { DEFAULT_TARIFF_RULES, TariffRule, WilayaZone } from '../../../utils/logisticsRules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { isSupabaseConfigured, logisticsService, referenceDataService, syncCoordinator } from '../../../lib/supabase';
@@ -39,6 +40,9 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
   const currentBusinessId = useAtriumSelector((s) => s.currentBusinessId);
   const currentAccountId = useAtriumSelector((s) => s.account?.id || '');
   const currentStaffId = useAtriumSelector((s) => s.currentUser?.id || '');
+  const businessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const businessCurrency = useBusinessCurrency();
+  const baseWeightThresholdKg = businessConfig?.categorySettings?.baseWeightThresholdKg ?? 5;
   const activeBranchId = currentBranchId || '';
   const isAr = language === 'ar';
 
@@ -301,14 +305,14 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
                     </span>
                   </div>
                   <span className="t-small tabular-nums font-semibold px-2.5 py-1 rounded-full bg-[var(--pri)]/15 text-[var(--brand-text)]">
-                    Franchise: {rule.baseWeightKg} kg
+                    Franchise: {baseWeightThresholdKg} kg
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 t-cap">
                   <LabelInput
                     type="number"
-                    label={isAr ? 'توصيل للمنزل (DZD)' : 'Domicile (DZD)'}
+                    label={isAr ? `توصيل للمنزل (${businessCurrency})` : `Domicile (${businessCurrency})`}
                     value={rule.homeBasePriceDzd}
                     onChange={(val) =>
                       handleUpdate(z.id, 'homeBasePriceDzd', parseFloat(val) || 0)
@@ -317,7 +321,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
 
                   <LabelInput
                     type="number"
-                    label={isAr ? 'استلام مكتب Stop-Desk' : 'Stop-Desk (DZD)'}
+                    label={isAr ? 'استلام مكتب Stop-Desk' : `Stop-Desk (${businessCurrency})`}
                     value={rule.stopDeskBasePriceDzd}
                     onChange={(val) =>
                       handleUpdate(z.id, 'stopDeskBasePriceDzd', parseFloat(val) || 0)
@@ -326,7 +330,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
 
                   <LabelInput
                     type="number"
-                    label={isAr ? 'زيادة الكيلوغرام (+DZD/kg)' : '+ Par Kg supp.'}
+                    label={isAr ? `زيادة الكيلوغرام (+${businessCurrency}/kg)` : `+ Par Kg supp. (${businessCurrency})`}
                     value={rule.overweightPerKgDzd}
                     onChange={(val) =>
                       handleUpdate(z.id, 'overweightPerKgDzd', parseFloat(val) || 0)
@@ -335,7 +339,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
 
                   <LabelInput
                     type="number"
-                    label={isAr ? 'عناية هشة (+DZD)' : 'Fragile (+DZD)'}
+                    label={isAr ? `عناية هشة (+${businessCurrency})` : `Fragile (+${businessCurrency})`}
                     value={rule.fragileHandlingSurchargeDzd}
                     onChange={(val) =>
                       handleUpdate(z.id, 'fragileHandlingSurchargeDzd', parseFloat(val) || 0)

@@ -15,6 +15,7 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
@@ -22,7 +23,8 @@ import { formatMoney } from '../../../utils/rules';
 import { LegalMatter, NotaryDeed } from '../../../types';
 import { LegalCabinetRoleKey, filterMattersByRole, buildLegalPortalTokenAndUrl } from '../../../utils/legalDepth';
 import { useLegalData } from './legalData';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { LegalMatterModal } from './LegalMatterModal';
 import { NotaryDeedModal } from '../../modals/NotaryDeedModal';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
@@ -63,6 +65,7 @@ export const LegalMattersView: React.FC<any> = () => {
     language,
     activeLegalRole,
     currentBranch,
+    businessConfig,
     branches,
     isSyncing,
     networkMode,
@@ -71,6 +74,7 @@ export const LegalMattersView: React.FC<any> = () => {
       language: s.language,
       activeLegalRole: s.activeLegalRole,
       currentBranch: selectCurrentBranchFromState(s),
+      businessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode,
@@ -78,9 +82,15 @@ export const LegalMattersView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const taxContext = useTaxRegimeContext();
+  const configuredTvaRate = taxContext.defaultTvaRate;
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const isNotary = activeLegalRole === 'notaire_titulaire';
+  const isNotary =
+    activeLegalRole === 'notaire_titulaire' ||
+    (activeLegalRole === 'avocat_associe' &&
+      businessConfig?.categorySettings?.legalPracticeMode === 'Notaire');
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const {
@@ -1404,15 +1414,15 @@ export const LegalMattersView: React.FC<any> = () => {
                       value={formatMoney(d.financials.honorairesHtDzd, language)}
                     />
                     <InspectorKeyValue
-                      label={isAr ? 'الرسم 19% TVA' : 'TVA (19%)'}
-                      value={`+${formatMoney(d.financials.tvaAmountDzd, language)}`}
+                      label={isAr ? `الرسم ${d.financials.tvaAmountDzd === 0 ? 0 : configuredTvaRate}% TVA` : `TVA (${d.financials.tvaAmountDzd === 0 ? 0 : configuredTvaRate}%)`}
+                      value={`+${formatMoney(d.financials.tvaAmountDzd, businessCurrency)}`}
                       tone="accent"
                     />
                     <InspectorKeyValue
                       label={isAr ? 'حقوق التسجيل والشهر' : 'Enregistrement & Publicité'}
                       value={`+${formatMoney(
                         d.financials.droitsEnregistrementDzd + d.financials.droitsPubliciteDzd,
-                        language
+                        businessCurrency
                       )}`}
                       isLast
                     />
@@ -1757,15 +1767,15 @@ export const LegalMattersView: React.FC<any> = () => {
                           value: formatMoney(deedToPrint.financials.honorairesHtDzd, language),
                         },
                         {
-                          label: 'TVA (19%)',
-                          value: formatMoney(deedToPrint.financials.tvaAmountDzd, language),
+                          label: `TVA (${deedToPrint.financials.tvaAmountDzd === 0 ? 0 : configuredTvaRate}%)`,
+                          value: formatMoney(deedToPrint.financials.tvaAmountDzd, businessCurrency),
                         },
                         {
                           label: isAr ? 'حقوق التسجيل والشهر' : 'Enregistrement & Publicité',
                           value: formatMoney(
                             deedToPrint.financials.droitsEnregistrementDzd +
                               deedToPrint.financials.droitsPubliciteDzd,
-                            language
+                            businessCurrency
                           ),
                         },
                         {

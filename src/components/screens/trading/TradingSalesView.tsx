@@ -89,6 +89,7 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 const STATUS_PILL_OK =
   'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
@@ -103,6 +104,7 @@ type DrawerTab = 'overview' | 'items' | 'reglement';
 
 export const TradingSalesView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const {
@@ -678,7 +680,7 @@ export const TradingSalesView: React.FC = () => {
         sortable: true,
         renderCell: (doc) => (
           <span className="t-small tabular-nums font-semibold text-[var(--atr-ink-2)]">
-            {formatMoney(doc.totalHtFinal || doc.totalHtRaw || 0)}
+            {formatMoney(doc.totalHtFinal || doc.totalHtRaw || 0, businessCurrency)}
           </span>
         ),
       },
@@ -689,7 +691,7 @@ export const TradingSalesView: React.FC = () => {
         sortable: true,
         renderCell: (doc) => (
           <span className="t-small tabular-nums font-semibold text-[var(--ink)]">
-            {formatMoney(doc.netToPay)}
+            {formatMoney(doc.netToPay, businessCurrency)}
           </span>
         ),
       },
@@ -1030,9 +1032,9 @@ export const TradingSalesView: React.FC = () => {
                         <td className="py-2.5 px-3 text-right">
                           {stats.deliveredCount}/{stats.totalStops}
                         </td>
-                        <td className="py-2.5 px-3 text-right">{formatMoney(stats.totalExpectedDzd)}</td>
+                        <td className="py-2.5 px-3 text-right">{formatMoney(stats.totalExpectedDzd, businessCurrency)}</td>
                         <td className="py-2.5 px-3 text-right font-semibold text-emerald-600 dark:text-emerald-400">
-                          {formatMoney(stats.totalCollectedDzd)}
+                          {formatMoney(stats.totalCollectedDzd, businessCurrency)}
                         </td>
                         <td className="py-2.5 px-3">
                           <span
@@ -1096,7 +1098,7 @@ export const TradingSalesView: React.FC = () => {
           primaryCard={{
             label: isAr ? 'إجمالي المبيعات المفوترة HT' : 'Facturation Nette H.T.',
             count: metrics.totalInvoicedHt,
-            formatValue: (v) => formatMoney(v),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             badgeText: `${metrics.invoicesCount} ${isAr ? 'فاتورة' : 'factures'} · ${metrics.recoveryRate.toFixed(0)}%`,
             tone: 'emerald',
             title: isAr ? 'تصفية حسب الفواتير' : 'Filtrer sur les factures',
@@ -1106,7 +1108,7 @@ export const TradingSalesView: React.FC = () => {
           secondaryCard={{
             label: isAr ? 'سندات التسليم غير المفوترة' : 'BLs Livrés Non Facturés',
             count: metrics.unbilledBlAmount,
-            formatValue: (v) => formatMoney(v),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             badgeText: `(${metrics.unbilledBlCount} ${isAr ? 'في الانتظار' : 'en attente'})`,
             tone: 'terracotta',
             title: isAr ? 'تصفية حسب سندات التسليم' : 'Filtrer sur les BLs',
@@ -1117,7 +1119,7 @@ export const TradingSalesView: React.FC = () => {
             label: isAr ? 'الفواتير المستحقة غير المسددة' : 'Créances Clients Exigibles',
             valueCount: metrics.totalUnpaidAmount,
             valuePrefix: '',
-            formatValue: (v) => formatMoney(v),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             badgeCount: metrics.unpaidInvoicesCount,
             badgePrefix: '',
             badgeSuffix: isAr ? 'مفتوحة' : 'en attente',
@@ -1288,8 +1290,8 @@ export const TradingSalesView: React.FC = () => {
                   : doc.status === 'Validated'
                   ? 'warning'
                   : 'neutral',
-              metricPrimary: formatMoney(doc.netToPay),
-              metricSecondary: `HT ${formatMoney(doc.totalHtFinal || doc.totalHtRaw || 0)}`,
+              metricPrimary: formatMoney(doc.netToPay, businessCurrency),
+              metricSecondary: `HT ${formatMoney(doc.totalHtFinal || doc.totalHtRaw || 0, businessCurrency)}`,
               branchName: branchInfo.name,
               isPinned: pinnedDocIds.has(doc.id),
               detailCol1: { heading: 'Client', primaryText: doc.clientName },
@@ -1465,8 +1467,8 @@ export const TradingSalesView: React.FC = () => {
                       <InspectorListItem
                         key={it.id}
                         title={it.description}
-                        subtitle={`${it.quantity} ${it.unit} × ${formatMoney(it.unitPriceHt)}`}
-                        metaRight={formatMoney(it.totalHt)}
+                        subtitle={`${it.quantity} ${it.unit} × ${formatMoney(it.unitPriceHt, businessCurrency)}`}
+                        metaRight={formatMoney(it.totalHt, businessCurrency)}
                         isLast={idx === doc.items.length - 1}
                       />
                     ))}
@@ -1481,10 +1483,10 @@ export const TradingSalesView: React.FC = () => {
               <div className="space-y-4">
                 <InspectorSection index={0} title="Détails fiscaux & règlement">
                   <InspectorCard>
-                    <InspectorKeyValue label="Total HT" value={formatMoney(doc.totalHtFinal)} mono />
-                    <InspectorKeyValue label="TVA" value={formatMoney(doc.totalTva)} mono />
-                    <InspectorKeyValue label="Timbre fiscal" value={formatMoney(doc.timbreFiscal || 0)} mono />
-                    <InspectorKeyValue label="Net à Payer" value={formatMoney(doc.netToPay)} mono tone="accent" />
+                    <InspectorKeyValue label="Total HT" value={formatMoney(doc.totalHtFinal, businessCurrency)} mono />
+                    <InspectorKeyValue label="TVA" value={formatMoney(doc.totalTva, businessCurrency)} mono />
+                    <InspectorKeyValue label="Timbre fiscal" value={formatMoney(doc.timbreFiscal || 0, businessCurrency)} mono />
+                    <InspectorKeyValue label="Net à Payer" value={formatMoney(doc.netToPay, businessCurrency)} mono tone="accent" />
                     <InspectorKeyValue label="Mode règlement" value={doc.paymentMethod} isLast />
                   </InspectorCard>
                 </InspectorSection>
@@ -1525,7 +1527,7 @@ export const TradingSalesView: React.FC = () => {
               />
               <InspectorSection index={0} title="Synthèse Document">
                 <InspectorBigStat
-                  value={formatMoney(doc.netToPay)}
+                  value={formatMoney(doc.netToPay, businessCurrency)}
                   tone="accent"
                   caption={`Net à Payer · ${doc.clientName}`}
                 />
@@ -1533,8 +1535,8 @@ export const TradingSalesView: React.FC = () => {
                   <InspectorKeyValue label="Client" value={doc.clientName} />
                   <InspectorKeyValue label="NIF" value={doc.clientNif || 'Non renseigné'} mono copyText={doc.clientNif} />
                   <InspectorKeyValue label="Mode règlement" value={doc.paymentMethod} />
-                  <InspectorKeyValue label="Total HT" value={formatMoney(doc.totalHtFinal)} mono />
-                  <InspectorKeyValue label="TVA" value={formatMoney(doc.totalTva)} mono isLast />
+                  <InspectorKeyValue label="Total HT" value={formatMoney(doc.totalHtFinal, businessCurrency)} mono />
+                  <InspectorKeyValue label="TVA" value={formatMoney(doc.totalTva, businessCurrency)} mono isLast />
                 </InspectorCard>
               </InspectorSection>
               {!perms.isReadOnlyAuditor && (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) && (
@@ -1576,7 +1578,7 @@ export const TradingSalesView: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="tabular-nums font-semibold t-label">
-                    {formatMoney(centimesToDzd(ud.totalTtcCentimes))}
+                    {formatMoney(centimesToDzd(ud.totalTtcCentimes), ud.currency || businessCurrency)}
                   </span>
                   {!perms.isReadOnlyAuditor && ud.status === 'Draft' && (
                     <AtriumButton
@@ -1843,14 +1845,14 @@ export const TradingSalesView: React.FC = () => {
                   <div className="col-span-4">
                     <span className="block font-semibold text-[var(--ink)]">{stop.clientName}</span>
                     <span className="tabular-nums text-[var(--muted)]">
-                      Attendu: {formatMoney(stop.expectedAmountDzd)}
+                      Attendu: {formatMoney(stop.expectedAmountDzd, businessCurrency)}
                     </span>
                   </div>
                   <div className="col-span-4">
                     <LabelInput
                       type="number"
                       min={0}
-                      label="Encaissé (DA)"
+                      label={`Encaissé (${businessCurrency})`}
                       value={stop.collectedAmountDzd}
                       onChange={(val) =>
                         setReconcileStops((prev) =>
@@ -1885,16 +1887,16 @@ export const TradingSalesView: React.FC = () => {
                 <div data-sq="ctl-sm" data-sq-border="none" className="grid grid-cols-3 gap-3 p-3 bg-[var(--panel)] t-cap tabular-nums">
                   <div>
                     <span className="text-[var(--muted)] block">Total Attendu</span>
-                    <span className="font-semibold">{formatMoney(summary.totalExpectedDzd)}</span>
+                    <span className="font-semibold">{formatMoney(summary.totalExpectedDzd, businessCurrency)}</span>
                   </div>
                   <div>
                     <span className="text-[var(--muted)] block">Total Encaissé</span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(summary.totalCollectedDzd)}</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(summary.totalCollectedDzd, businessCurrency)}</span>
                   </div>
                   <div>
                     <span className="text-[var(--muted)] block">Écart</span>
                     <span className={`font-semibold ${summary.varianceDzd < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                      {formatMoney(summary.varianceDzd)}
+                      {formatMoney(summary.varianceDzd, businessCurrency)}
                     </span>
                   </div>
                 </div>

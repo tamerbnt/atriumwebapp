@@ -6,6 +6,7 @@ import { computeAlgerianFiscalStamp } from '../../../utils/logisticsRules';
 import { evaluateOtpAttemptLockout, STOP_DESK_MAX_OTP_ATTEMPTS } from '../../../utils/logisticsDepth';
 import { logisticsService } from '../../../lib/supabase';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -20,6 +21,7 @@ interface StopDeskHandoverModalProps {
 
 export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ isOpen, onClose, shipment: rawShipment, onConfirmDelivery }) => {
 	const language = useAtriumSelector((s) => s.language);
+	const businessCurrency = useBusinessCurrency();
 	const isAr = language === 'ar';
 	const shipment = useRetainedModalValue(isOpen ? rawShipment : null);
 	const [enteredOtp, setEnteredOtp] = useState('');
@@ -254,18 +256,15 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 						<div data-sq="card" data-sq-border="none" data-surface="dark" className="p-4 bg-[var(--hero)] text-[var(--hero-t)] space-y-2">
 							<div className="flex justify-between t-cap text-white/80">
 								<span>{isAr ? 'مبلغ السلعة COD' : 'Montant Colis (COD)'}</span>
-								<span className="tabular-nums">{formatMoney(shipment.codAmountDzd, language)}</span>
+								<span className="tabular-nums">{formatMoney(shipment.codAmountDzd, businessCurrency)}</span>
 							</div>
 							<div className="flex justify-between t-cap text-white/80">
 								<span>{isAr ? 'طابع المادة 317 (نقداً)' : 'Droit de Timbre (Art. 317)'}</span>
-								<span className="tabular-nums">
-									{stampDuty}
-									{' DZD'}
-								</span>
+								<span className="tabular-nums">{formatMoney(stampDuty, businessCurrency)}</span>
 							</div>
 							<div className="pt-2 border-t border-white/[0.12] flex justify-between t-label font-semibold">
 								<span>{isAr ? 'إجمالي المقبوض من الزبون' : 'Net à Encaisser'}</span>
-								<span className="tabular-nums text-emerald-400">{formatMoney(totalToCollect, language)}</span>
+								<span className="tabular-nums text-emerald-400">{formatMoney(totalToCollect, businessCurrency)}</span>
 							</div>
 						</div>
 						<div className="flex items-center justify-between pt-2 border-t border-[var(--atr-divider)] shrink-0">

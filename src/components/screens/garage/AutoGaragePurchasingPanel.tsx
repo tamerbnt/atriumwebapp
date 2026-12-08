@@ -15,6 +15,7 @@ import {
 } from '../../../services/store';
 import { evaluatePartWarrantyStatus, type GaragePurchaseOrderRecord } from '../../../utils/garageDepth';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData } from './garageData';
 import { ScreenPod } from '../../ui/kinetic/ScreenPod';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
@@ -35,6 +36,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
 }) => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const businessCurrency = useBusinessCurrency();
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const { currentUser } = useAtriumSelector((s) => ({ currentUser: s.currentUser }), shallowEqualObjects);
@@ -397,7 +399,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                       <td className="py-2 px-3 text-[var(--atr-ink-2)]">
                         {po.items.map((l) => `${l.name} (×${l.quantity})`).join(', ')}
                       </td>
-                      <td className="py-2 px-3 text-right font-semibold">{formatMoney(po.totalDzd, language)}</td>
+                      <td className="py-2 px-3 text-right font-semibold">{formatMoney(po.totalDzd, businessCurrency)}</td>
                       <td className="py-2 px-3">
                         <span
                           className={`inline-flex px-2 py-0.5 rounded-[var(--r-check,6px)] t-small font-semibold ${

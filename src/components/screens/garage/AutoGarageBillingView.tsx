@@ -56,6 +56,7 @@ import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabT
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { useResolvedPrintTemplate, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -119,10 +120,13 @@ export const AutoGarageBillingView: React.FC<any> = () => {
     postManualJournalEntry,
   } = useAtriumActions();
   const taxContext = useTaxRegimeContext();
+  const businessCurrency = useBusinessCurrency();
   const garagePrintTemplate = useResolvedPrintTemplate('facture', 'invoice');
   const configuredTvaRate = taxContext.isZeroTva ? 0 : (currentBusinessConfig.defaultTvaRate ?? 19);
   const applyTimbre = currentBusinessConfig.applyTimbreFiscal !== false;
   const workshopHourlyRate = currentBusinessConfig.categorySettings?.workshopHourlyRateDzd ?? 2500;
+  const warrantyDays = currentBusinessConfig.categorySettings?.warrantyDays ?? 90;
+  const warrantyKm = currentBusinessConfig.categorySettings?.warrantyKm ?? 5000;
   const defaultLaborFallback = Math.round(workshopHourlyRate * 1.5);
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -550,6 +554,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       netToPayDzd,
       issuedAt: new Date().toISOString(),
       isPaid: true,
+      warrantyDays,
+      warrantyKm,
     };
 
     try {
@@ -629,7 +635,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
 
   const handleExportCsv = useCallback(() => {
     if (activeScreenTab === 'invoices') {
-      const headers = ['Invoice', 'Order', 'Client', 'Plate', 'Branch', 'Type', 'TVA 19%', 'Timbre', 'Net DZD'];
+      const headers = ['Invoice', 'Order', 'Client', 'Plate', 'Branch', 'Type', `TVA ${configuredTvaRate}%`, 'Timbre', `Net ${businessCurrency}`];
       const rows = filteredInvoices.map((inv) => {
         const b = resolveRecordBranch(inv, branchesById, currentBranch, language);
         return [
@@ -646,7 +652,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       });
       downloadCsvSafe(`factures_garage_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     } else {
-      const headers = ['OR', 'Plate', 'Vehicle', 'Client', 'Type', 'Branch', 'Status', 'Total DZD'];
+      const headers = ['OR', 'Plate', 'Vehicle', 'Client', 'Type', 'Branch', 'Status', `Total ${businessCurrency}`];
       const rows = sortedBillingOrders.map((o) => {
         const b = resolveRecordBranch(o, branchesById, currentBranch, language);
         return [
@@ -667,7 +673,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       title: isAr ? 'تصدير CSV' : 'Export CSV',
       message: isAr ? 'تم تصدير البيانات المحاسبية' : 'Export comptable généré',
     });
-  }, [activeScreenTab, filteredInvoices, sortedBillingOrders, branchesById, currentBranch, language, isAr]);
+  }, [activeScreenTab, filteredInvoices, sortedBillingOrders, branchesById, currentBranch, language, isAr, configuredTvaRate, businessCurrency]);
 
   const getOrderRowMeta = useCallback(
     (o: RepairOrder): Partial<KineticRowData> => {
@@ -682,7 +688,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
           ? isAr ? 'مسوى' : isEn ? 'Settled' : 'Réglé'
           : isAr ? 'قيد التحصيل' : isEn ? 'Pending' : 'À Encaisser',
         statusVariant: settled ? 'active' : 'warning',
-        metricPrimary: formatMoney(o.finalCostDzd || o.estimatedCostDzd, language),
+        metricPrimary: formatMoney(o.finalCostDzd || o.estimatedCostDzd, businessCurrency),
         metricSecondary: br.name,
         branchName: br.name,
         branchCode: br.code,
@@ -693,7 +699,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         },
         detailCol2: {
           heading: isAr ? 'التكلفة والوضع' : isEn ? 'Amount & Type' : 'Montant & Type',
-          primaryText: formatMoney(o.finalCostDzd || o.estimatedCostDzd, language),
+          primaryText: formatMoney(o.finalCostDzd || o.estimatedCostDzd, businessCurrency),
           secondaryText:
             o.clientType === 'corporate_fleet'
               ? isAr ? 'أسطول B2B' : isEn ? 'Fleet B2B' : 'Flotte B2B'
@@ -755,7 +761,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         categoryLabel: inv.billingType === 'facture_dgi' ? 'Facture DGI' : 'Bon Caisse',
         statusLabel: inv.billingType === 'facture_dgi' ? `DGI ${inv.tvaRate}%` : 'Bon Caisse',
         statusVariant: inv.billingType === 'facture_dgi' ? 'info' : 'neutral',
-        metricPrimary: formatMoney(inv.netToPayDzd, language),
+        metricPrimary: formatMoney(inv.netToPayDzd, businessCurrency),
         metricSecondary: br.name,
         branchName: br.name,
         branchCode: br.code,
@@ -766,8 +772,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         },
         detailCol2: {
           heading: isAr ? 'الصافي والرسوم' : isEn ? 'Net & Tax' : 'Net TTC & Timbre',
-          primaryText: formatMoney(inv.netToPayDzd, language),
-          secondaryText: `TVA ${inv.tvaRate}% · Timbre ${formatMoney(inv.timbreFiscal, language)}`,
+          primaryText: formatMoney(inv.netToPayDzd, businessCurrency),
+          secondaryText: `TVA ${inv.tvaRate}% · Timbre ${formatMoney(inv.timbreFiscal, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'الدفع والفرع' : isEn ? 'Payment & Branch' : 'Paiement & Succursale',
@@ -776,7 +782,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         },
       };
     },
-    [pinnedInvoiceIds, branchesById, currentBranch, language, isAr, isEn]
+    [pinnedInvoiceIds, branchesById, currentBranch, language, isAr, isEn, businessCurrency]
   );
 
   const getInvoiceFanActions = useCallback(
@@ -892,12 +898,12 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         sortable: true,
         renderCell: (o) => (
           <div className="text-right tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(o.finalCostDzd || o.estimatedCostDzd, language)}
+            {formatMoney(o.finalCostDzd || o.estimatedCostDzd, businessCurrency)}
           </div>
         ),
       },
     ],
-    [isAr, branchesById, currentBranch, language]
+    [isAr, branchesById, currentBranch, language, businessCurrency]
   );
 
   const invoiceColumns: ColumnDefinition<GarageInvoice>[] = useMemo(
@@ -967,15 +973,15 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         width: '1.6*',
         renderCell: (inv) => (
           <div className="text-right tabular-nums">
-            <span className="t-small font-semibold text-[var(--brand-text)] block">{formatMoney(inv.netToPayDzd, language)}</span>
+            <span className="t-small font-semibold text-[var(--brand-text)] block">{formatMoney(inv.netToPayDzd, businessCurrency)}</span>
             <span className="t-cap text-[var(--muted)]">
-              TVA: {formatMoney(inv.tvaAmount, language)} · Timbre: {formatMoney(inv.timbreFiscal, language)}
+              TVA: {formatMoney(inv.tvaAmount, businessCurrency)} · Timbre: {formatMoney(inv.timbreFiscal, businessCurrency)}
             </span>
           </div>
         ),
       },
     ],
-    [isAr, branchesById, currentBranch, language]
+    [isAr, branchesById, currentBranch, language, businessCurrency]
   );
 
   const hasAdvancedFilters = branchFilter !== 'All' || clientTypeFilter !== 'All';
@@ -1164,10 +1170,10 @@ export const AutoGarageBillingView: React.FC<any> = () => {
           darkCard={{
             label: isAr ? 'إجمالي المداخيل والديون B2B' : isEn ? 'Revenue & B2B Receivables' : 'Chiffre Encaissé & Encours B2B',
             badgeCount: timbreTotal,
-            badgeSuffix: ' DA timbre',
+            badgeSuffix: ` ${businessCurrency} timbre`,
             valueCount: settledAmount,
-            valueSuffix: ' DA',
-            caption: `${isAr ? 'ديون أساطيل B2B:' : 'Créances Flottes B2B:'} ${formatMoney(corporateFleetArTotal, language)} · ${isAr ? 'الإجمالي المتوقع:' : 'Total OR:'} ${formatMoney(totalOrdersAmount, language)}`,
+            valueSuffix: ` ${businessCurrency}`,
+            caption: `${isAr ? 'ديون أساطيل B2B:' : 'Créances Flottes B2B:'} ${formatMoney(corporateFleetArTotal, businessCurrency)} · ${isAr ? 'الإجمالي المتوقع:' : 'Total OR:'} ${formatMoney(totalOrdersAmount, businessCurrency)}`,
           }}
         />
         <ScreenPod>
@@ -1314,7 +1320,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     <div className="flex justify-between t-cap tabular-nums">
                       <span className="text-[var(--muted)]">Encours Actuel :</span>
                       <span className={`font-semibold ${isOverLimit ? 'text-rose-600' : 'text-[var(--ink)]'}`}>
-                        {formatMoney(fleet.currentOutstandingDzd, language)}
+                        {formatMoney(fleet.currentOutstandingDzd, businessCurrency)}
                       </span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-[var(--chip)] overflow-hidden">
@@ -1326,7 +1332,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                       />
                     </div>
                     <div className="flex justify-between t-cap text-[var(--muted)] tabular-nums">
-                      <span>Plafond: {formatMoney(fleet.creditLimitDzd, language)}</span>
+                      <span>Plafond: {formatMoney(fleet.creditLimitDzd, businessCurrency)}</span>
                       <span>{percentUsed}% utilisé</span>
                     </div>
                   </div>
@@ -1352,7 +1358,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                           inv.issuedAt.slice(0, 10),
                           inv.vehiclePlate || '—',
                           inv.paymentMethod,
-                          formatMoney(inv.netToPayDzd, language),
+                          formatMoney(inv.netToPayDzd, businessCurrency),
                           inv.isPaid ? (isAr ? 'مسدد' : 'Payée') : (isAr ? 'آجل' : 'En attente'),
                         ]);
                         setBillingPrintState({
@@ -1370,8 +1376,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                               {
                                 rows: [
                                   { label: isAr ? 'العميل' : 'Raison Sociale', value: fleet.companyName },
-                                  { label: isAr ? 'الرصيد المستحق' : 'Encours Actuel', value: formatMoney(fleet.currentOutstandingDzd, language) },
-                                  { label: isAr ? 'السقف الائتماني' : 'Plafond Accordé', value: formatMoney(fleet.creditLimitDzd, language) },
+                                  { label: isAr ? 'الرصيد المستحق' : 'Encours Actuel', value: formatMoney(fleet.currentOutstandingDzd, businessCurrency) },
+                                  { label: isAr ? 'السقف الائتماني' : 'Plafond Accordé', value: formatMoney(fleet.creditLimitDzd, businessCurrency) },
                                   { label: isAr ? 'أوامر التصليح' : 'OR Flotte', value: String(fleetOrders.length) },
                                 ],
                               },
@@ -1384,7 +1390,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                               'Net TTC',
                               'Statut',
                             ],
-                            tableRows: rows.length > 0 ? rows : [['—', '—', '—', '—', formatMoney(fleet.currentOutstandingDzd, language), 'Encours reporté']],
+                            tableRows: rows.length > 0 ? rows : [['—', '—', '—', '—', formatMoney(fleet.currentOutstandingDzd, businessCurrency), 'Encours reporté']],
                             signatureLeft: isAr ? 'إدارة الأسطول' : 'Visa Gestionnaire Flotte',
                             signatureRight: isAr ? 'ختم الورشة' : 'Cachet Atelier & Comptabilité',
                           },
@@ -1619,7 +1625,16 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                   <InspectorCard>
                     <InspectorKeyValue
                       label="Régime"
-                      value={existingInv?.billingType === 'bon_caisse' ? 'Bon de Caisse' : 'Facture DGI (19% TVA)'}
+                      value={
+                        existingInv?.billingType === 'bon_caisse'
+                          ? 'Bon de Caisse'
+                          : `Facture DGI (${existingInv?.tvaRate ?? configuredTvaRate}% TVA)`
+                      }
+                      mono={false}
+                    />
+                    <InspectorKeyValue
+                      label="Garantie Atelier"
+                      value={`${existingInv?.warrantyDays ?? warrantyDays} j / ${(existingInv?.warrantyKm ?? warrantyKm).toLocaleString()} km`}
                       mono={false}
                     />
                     <InspectorKeyValue
@@ -1667,7 +1682,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
             <>
               <InspectorSection index={0}>
                 <InspectorBigStat
-                  value={formatMoney(o.finalCostDzd || o.estimatedCostDzd, language)}
+                  value={formatMoney(o.finalCostDzd || o.estimatedCostDzd, businessCurrency)}
                   tone={settled ? 'ok' : 'accent'}
                   caption={settled ? 'Règlement soldé & livré (verrouillé)' : 'Montant atelier TTC en attente d’encaissement'}
                 />
@@ -1682,7 +1697,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                       </p>
                       <p className="opacity-85 tabular-nums">
                         {priceDrift.items.length} pièce(s) · Delta: {priceDrift.totalDeltaDzd > 0 ? '+' : ''}
-                        {formatMoney(priceDrift.totalDeltaDzd, language)}
+                        {formatMoney(priceDrift.totalDeltaDzd, businessCurrency)}
                       </p>
                     </div>
                   </div>
@@ -1690,11 +1705,11 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               )}
               <InspectorSection index={2} title={isAr ? 'تفصيل الفاتورة' : 'Décompte Atelier HT'}>
                 <InspectorCard>
-                  <InspectorKeyValue label="Main d'œuvre HT" value={formatMoney(labor, language)} />
-                  <InspectorKeyValue label="Pièces utilisées HT" value={formatMoney(partsCost, language)} />
+                  <InspectorKeyValue label="Main d'œuvre HT" value={formatMoney(labor, businessCurrency)} />
+                  <InspectorKeyValue label="Pièces utilisées HT" value={formatMoney(partsCost, businessCurrency)} />
                   <InspectorKeyValue
                     label="Total Atelier"
-                    value={formatMoney(o.finalCostDzd || o.estimatedCostDzd, language)}
+                    value={formatMoney(o.finalCostDzd || o.estimatedCostDzd, businessCurrency)}
                     tone="accent"
                     isLast
                   />
@@ -1802,7 +1817,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     billingType === 'facture_dgi' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
                   }`}
                 >
-                  Facture DGI (19% TVA)
+                  {`Facture DGI (${configuredTvaRate}% TVA)`}
                 </button>
                 <button
                   type="button"
@@ -1897,36 +1912,36 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     >
                       <div className="flex justify-between text-[var(--muted)]">
                         <span>Main d'œuvre HT :</span>
-                        <span>{formatMoney(totals.laborTotalHt, language)}</span>
+                        <span>{formatMoney(totals.laborTotalHt, businessCurrency)}</span>
                       </div>
                       <div className="flex justify-between text-[var(--muted)]">
                         <span>Pièces utilisées HT :</span>
-                        <span>{formatMoney(totals.partsTotalHt, language)}</span>
+                        <span>{formatMoney(totals.partsTotalHt, businessCurrency)}</span>
                       </div>
                       {totals.discountHt > 0 && (
                         <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                           <span>Remise Pièces ({parsedDiscPct}%) :</span>
-                          <span>-{formatMoney(totals.discountHt, language)}</span>
+                          <span>-{formatMoney(totals.discountHt, businessCurrency)}</span>
                         </div>
                       )}
                       {billingType === 'facture_dgi' && configuredTvaRate > 0 && (
                         <div className="flex justify-between text-[var(--muted)]">
                           <span>TVA Réglementaire ({configuredTvaRate}%) :</span>
                           <span className="text-[var(--brand-text)] font-semibold">
-                            {formatMoney(totals.tvaAmount, language)}
+                            {formatMoney(totals.tvaAmount, businessCurrency)}
                           </span>
                         </div>
                       )}
                       {applyTimbre && paymentMethod === 'especes' && (
                         <div className="flex justify-between text-amber-700 dark:text-amber-400">
                           <span>Droit de Timbre Fiscal (Espèces) :</span>
-                          <span className="font-semibold">{formatMoney(modalTimbre, language)}</span>
+                          <span className="font-semibold">{formatMoney(modalTimbre, businessCurrency)}</span>
                         </div>
                       )}
                       <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] t-label font-semibold text-[var(--ink)]">
                         <span>Net à Payer Client :</span>
                         <span className="text-[var(--brand-text)]">
-                          {formatMoney(modalNet, language)}
+                          {formatMoney(modalNet, businessCurrency)}
                         </span>
                       </div>
                     </div>
@@ -2051,16 +2066,16 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               <tbody className="divide-y divide-black/[0.10]">
                 <tr>
                   <td className="py-2">Main d'œuvre mécanique spécialisée & diagnostic</td>
-                  <td className="py-2 text-right font-semibold">{retainedPrintInvoice.laborTotalHt.toLocaleString()} DA</td>
+                  <td className="py-2 text-right font-semibold">{formatMoney(retainedPrintInvoice.laborTotalHt, businessCurrency)}</td>
                 </tr>
                 <tr>
                   <td className="py-2">Pièces de rechange et lubrifiants certifiés conformes</td>
-                  <td className="py-2 text-right font-semibold">{retainedPrintInvoice.partsTotalHt.toLocaleString()} DA</td>
+                  <td className="py-2 text-right font-semibold">{formatMoney(retainedPrintInvoice.partsTotalHt, businessCurrency)}</td>
                 </tr>
                 {retainedPrintInvoice.discountHt > 0 && (
                   <tr className="text-emerald-700">
                     <td className="py-2">Remise commerciale accordée</td>
-                    <td className="py-2 text-right font-semibold">-{retainedPrintInvoice.discountHt.toLocaleString()} DA</td>
+                    <td className="py-2 text-right font-semibold">-{formatMoney(retainedPrintInvoice.discountHt, businessCurrency)}</td>
                   </tr>
                 )}
               </tbody>
@@ -2069,12 +2084,12 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               <div className="w-64 space-y-2 t-cap tabular-nums">
                 <div className="flex justify-between text-black/55">
                   <span>Total HT :</span>
-                  <span>{retainedPrintInvoice.subtotalHt.toLocaleString()} DA</span>
+                  <span>{formatMoney(retainedPrintInvoice.subtotalHt, businessCurrency)}</span>
                 </div>
                 {retainedPrintInvoice.tvaAmount > 0 && (
                   <div className="flex justify-between text-black/55">
                     <span>TVA ({retainedPrintInvoice.tvaRate}%) :</span>
-                    <span>{retainedPrintInvoice.tvaAmount.toLocaleString()} DA</span>
+                    <span>{formatMoney(retainedPrintInvoice.tvaAmount, businessCurrency)}</span>
                   </div>
                 )}
                 {retainedPrintInvoice.tvaAmount === 0 && taxContext.isZeroTva && (
@@ -2085,17 +2100,20 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 {retainedPrintInvoice.timbreFiscal > 0 && (
                   <div className="flex justify-between text-amber-700 font-semibold">
                     <span>Timbre Fiscal (Espèces) :</span>
-                    <span>{retainedPrintInvoice.timbreFiscal.toLocaleString()} DA</span>
+                    <span>{formatMoney(retainedPrintInvoice.timbreFiscal, businessCurrency)}</span>
                   </div>
                 )}
                 <div className="flex justify-between pt-2 border-t border-black/[0.16] t-label font-semibold text-black">
                   <span>Net à Payer :</span>
-                  <span style={{ color: garagePrintTemplate.accentColor }}>{retainedPrintInvoice.netToPayDzd.toLocaleString()} DA</span>
+                  <span style={{ color: garagePrintTemplate.accentColor }}>{formatMoney(retainedPrintInvoice.netToPayDzd, businessCurrency)}</span>
                 </div>
               </div>
             </div>
             <div className="p-3 bg-neutral-50 rounded-[var(--r-ctl,12px)] t-cap text-black/75 italic border border-black/[0.09]">
-              Arrêté la présente facture à la somme de : {retainedPrintInvoice.netToPayDzd.toLocaleString()} Dinars Algériens.
+              Arrêté la présente facture à la somme de : {formatMoney(retainedPrintInvoice.netToPayDzd, businessCurrency)}.
+              <div className="not-italic text-[11px] text-black/70 mt-1">
+                Garantie atelier : {(retainedPrintInvoice.warrantyDays ?? warrantyDays)} jours ou {(retainedPrintInvoice.warrantyKm ?? warrantyKm).toLocaleString()} km (pièces & main-d'œuvre).
+              </div>
               {garagePrintTemplate.footerNote && (
                 <div className="not-italic text-[11px] text-black/60 mt-1">{garagePrintTemplate.footerNote}</div>
               )}
@@ -2111,7 +2129,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     const blob = await renderCardOrLabelPngBlob({
                       title: `${retainedPrintInvoice.invoiceNumber} · ${retainedPrintInvoice.clientName}`,
                       subtitle: `${retainedPrintInvoice.vehiclePlate} · ${retainedPrintInvoice.vehicleModel}`,
-                      badgeText: `${retainedPrintInvoice.netToPayDzd.toLocaleString()} DA`,
+                      badgeText: formatMoney(retainedPrintInvoice.netToPayDzd, businessCurrency),
                       qrValue: buildVerificationUrl(`ATRIUM:INV:${retainedPrintInvoice.invoiceNumber}`),
                       barcodeValue: retainedPrintInvoice.invoiceNumber,
                       barcodeFormat: 'code128',
@@ -2127,7 +2145,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     const svg = exportCompositeCardSvgMarkup({
                       title: `${retainedPrintInvoice.invoiceNumber} · ${retainedPrintInvoice.clientName}`,
                       subtitle: `${retainedPrintInvoice.vehiclePlate} · ${retainedPrintInvoice.vehicleModel}`,
-                      badgeText: `${retainedPrintInvoice.netToPayDzd.toLocaleString()} DA`,
+                      badgeText: formatMoney(retainedPrintInvoice.netToPayDzd, businessCurrency),
                       qrValue: buildVerificationUrl(`ATRIUM:INV:${retainedPrintInvoice.invoiceNumber}`),
                       barcodeValue: retainedPrintInvoice.invoiceNumber,
                       barcodeFormat: 'code128',
@@ -2186,7 +2204,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               <span className="font-semibold text-emerald-600">
                 {formatMoney(
                   invoices.filter((i) => i.paymentMethod === 'especes').reduce((acc, i) => acc + i.netToPayDzd, 0),
-                  language
+                  businessCurrency
                 )}
               </span>
             </div>
@@ -2195,7 +2213,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               <span className="font-semibold text-blue-600">
                 {formatMoney(
                   invoices.filter((i) => i.paymentMethod === 'cib_dahabia').reduce((acc, i) => acc + i.netToPayDzd, 0),
-                  language
+                  businessCurrency
                 )}
               </span>
             </div>
@@ -2206,7 +2224,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                   invoices
                     .filter((i) => i.paymentMethod === 'cheque' || i.paymentMethod === 'virement')
                     .reduce((acc, i) => acc + i.netToPayDzd, 0),
-                  language
+                  businessCurrency
                 )}
               </span>
             </div>
@@ -2236,12 +2254,12 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     sections: [
                       {
                         rows: [
-                          { label: isAr ? 'نقداً (Espèces)' : 'Espèces', value: formatMoney(closure.cashTotalDzd, language) },
-                          { label: 'CIB / Edahabia', value: formatMoney(closure.cardTotalDzd, language) },
-                          { label: isAr ? 'تحويلات بنكية' : 'Virements', value: formatMoney(closure.transferTotalDzd, language) },
-                          { label: isAr ? 'شيكات' : 'Chèques', value: formatMoney(closure.checkTotalDzd, language) },
-                          { label: 'Timbre Fiscal (Art. 317)', value: formatMoney(closure.timbreFiscalTotalDzd, language) },
-                          { label: isAr ? 'الإجمالي الكلي' : 'Total Général Z', value: formatMoney(closure.grandTotalDzd, language) },
+                          { label: isAr ? 'نقداً (Espèces)' : 'Espèces', value: formatMoney(closure.cashTotalDzd, businessCurrency) },
+                          { label: 'CIB / Edahabia', value: formatMoney(closure.cardTotalDzd, businessCurrency) },
+                          { label: isAr ? 'تحويلات بنكية' : 'Virements', value: formatMoney(closure.transferTotalDzd, businessCurrency) },
+                          { label: isAr ? 'شيكات' : 'Chèques', value: formatMoney(closure.checkTotalDzd, businessCurrency) },
+                          { label: 'Timbre Fiscal (Art. 317)', value: formatMoney(closure.timbreFiscalTotalDzd, businessCurrency) },
+                          { label: isAr ? 'الإجمالي الكلي' : 'Total Général Z', value: formatMoney(closure.grandTotalDzd, businessCurrency) },
                         ],
                       },
                     ],
@@ -2367,10 +2385,10 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         onClose={() => setShareInvoiceTarget(null)}
         language={language}
         title={shareInvoiceTarget ? `${shareInvoiceTarget.invoiceNumber} · ${shareInvoiceTarget.clientName}` : ''}
-        subtitle={shareInvoiceTarget ? `${shareInvoiceTarget.vehiclePlate} · ${shareInvoiceTarget.netToPayDzd.toLocaleString()} DA` : undefined}
+        subtitle={shareInvoiceTarget ? `${shareInvoiceTarget.vehiclePlate} · ${formatMoney(shareInvoiceTarget.netToPayDzd, businessCurrency)}` : undefined}
         shareText={
           shareInvoiceTarget
-            ? `Facture Atelier ${shareInvoiceTarget.invoiceNumber} (${shareInvoiceTarget.vehiclePlate}) — Net à payer: ${shareInvoiceTarget.netToPayDzd.toLocaleString()} DA`
+            ? `Facture Atelier ${shareInvoiceTarget.invoiceNumber} (${shareInvoiceTarget.vehiclePlate}) — Net à payer: ${formatMoney(shareInvoiceTarget.netToPayDzd, businessCurrency)}`
             : ''
         }
         verifyUrl={shareInvoiceTarget ? buildVerificationUrl(`ATRIUM:INV:${shareInvoiceTarget.invoiceNumber}`) : undefined}

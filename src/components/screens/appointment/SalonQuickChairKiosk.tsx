@@ -32,6 +32,7 @@ import {
   selectCurrentRewardWalletsFromState,
   selectCurrentSalonChairStationsFromState,
 } from '../../../services/store';
+import { INITIAL_SALON_WORKSTATIONS } from '../../../services/seedData';
 import { SalonChairStation } from '../../../types/index';
 import { sequenceService, toValidUuid } from '../../../lib/supabase/index';
 import { dzdToCentimes, centimesToDzd } from '../../../utils/money';
@@ -95,6 +96,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     rewardWallets,
     members,
     salonChairStations,
+    salonWorkstations,
     products,
     account,
     currentUser,
@@ -119,6 +121,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       rewardWallets: selectCurrentRewardWalletsFromState(s),
       members: selectCurrentMembersFromState(s),
       salonChairStations: selectCurrentSalonChairStationsFromState(s),
+      salonWorkstations: s.salonWorkstations || INITIAL_SALON_WORKSTATIONS,
       products: selectCurrentProductsFromState(s),
       account: s.account,
       currentUser: s.currentUser,
@@ -244,15 +247,21 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
-  const workstationsList = useMemo(
-    () => [
+  const workstationsList = useMemo(() => {
+    if (salonWorkstations.length > 0) {
+      return salonWorkstations.map((ws) => ({
+        id: ws.id,
+        name: ws.name,
+        type: ws.type || 'Hair',
+      }));
+    }
+    return [
       { id: 'ws_1', name: isRtl ? 'محطة 1 - حلاقة وقص' : 'Fauteuil 1 - Coupe & Coiffage', type: 'Hair' },
       { id: 'ws_2', name: isRtl ? 'محطة 2 - ذقن وعناية' : 'Fauteuil 2 - Barbe & Soins Visage', type: 'Beard' },
       { id: 'ws_3', name: isRtl ? 'محطة 3 - غسيل وعلاج' : 'Bac Lavage & Traitement Capillaire', type: 'Wash' },
       { id: 'ws_4', name: isRtl ? 'محطة 4 - VIP بريميوم' : 'Cabine VIP & Esthétique', type: 'VIP' },
-    ],
-    [isRtl]
-  );
+    ];
+  }, [salonWorkstations, isRtl]);
 
   const activeStations = useMemo(() => {
     const map: Record<string, SalonChairStation> = {};

@@ -87,7 +87,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
   const isEn = language === 'en';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
-  const managementFeePct = businessConfig.categorySettings?.defaultAgencyManagementFeePercent ?? 10;
+  const managementFeePct = businessConfig.categorySettings?.defaultAgencyManagementFeePercent ?? 7;
   const managementFeeRate = managementFeePct / 100;
   const netOwnerRate = Math.max(0, 1 - managementFeeRate);
 

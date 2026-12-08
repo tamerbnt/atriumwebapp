@@ -20,7 +20,13 @@ import {
 } from '../../../types';
 import { computeAlgerianFiscalStamp, calculateCcpKey } from '../../../utils/logisticsRules';
 import { validateRemittanceCcpBatch, buildMerchantFeeInvoiceSummary } from '../../../utils/logisticsDepth';
-import { atriumActions, getGlobalState, useAtriumSelector } from '../../../services/store';
+import {
+  atriumActions,
+  getGlobalState,
+  selectCurrentBusinessConfigFromState,
+  useAtriumSelector,
+} from '../../../services/store';
+import { resolveEffectiveTaxRate } from '../../../utils/organizationGovernanceEngine';
 import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
@@ -833,6 +839,7 @@ export const useLogisticsData = () => {
   const currentAccountId = useAtriumSelector((s) => s.account.id);
   const currentStaffId = useAtriumSelector((s) => s.currentUser.id);
   const language = useAtriumSelector((s) => s.language);
+  const businessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
   const activeBranchId = currentBranchId || 'branch_logistics_main';
   const activeBusinessId = currentBusinessId || 'biz_logistics';
   const belongsToActiveBranch = useCallback(
@@ -1748,10 +1755,14 @@ export const useLogisticsData = () => {
   };
 
   const issueMerchantFeeInvoice = (params: { merchantName: string; periodLabel: string }) => {
+    const tvaRatePercent = resolveEffectiveTaxRate(19, businessConfig?.fiscalProfile);
+    const codRemittanceFeePercent = businessConfig?.categorySettings?.codRemittanceFeePercent ?? 1.5;
     const summary = buildMerchantFeeInvoiceSummary({
       merchantName: params.merchantName,
       shipments: scopedShipments,
       periodLabel: params.periodLabel,
+      codRemittanceFeePercent,
+      tvaRatePercent,
     });
     const inv: LogisticsMerchantFeeInvoice = withBranch({
       id: `mfi_${Date.now()}_${merchantFeeInvoices.length}`,

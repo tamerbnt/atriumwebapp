@@ -4,6 +4,8 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { calculateNotaryClosingCosts } from '../../../utils/realEstateRules';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { KineticModalShell } from '../../ui/kinetic';
 
 interface NotarySimulatorModalProps {
@@ -16,6 +18,7 @@ interface NotarySimulatorModalProps {
 
 
 export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOpen, onClose, defaultPriceDzd = 2e7, propertyTitle = "Simulation d'Acquisition Immobilière" }) => {
+	const businessCurrency = useBusinessCurrency();
 	const [priceDzd, setPriceDzd] = React.useState(defaultPriceDzd);
 	const [propertyType, setPropertyType] = React.useState("Residential");
 	const [deboursDzd, setDeboursDzd] = React.useState(25e3);
@@ -79,8 +82,7 @@ Taux Moyen: ~
 </div>
 </div>
 <span className="tabular-nums font-semibold t-label">
-{sim.droitsEnregistrementDzd.toLocaleString()}
-{" DZD"}
+{formatMoney(sim.droitsEnregistrementDzd, businessCurrency)}
 </span>
 </div>
 <div className="flex justify-between items-center py-2 border-b border-[var(--atr-divider)]">
@@ -89,8 +91,7 @@ Taux Moyen: ~
 <div className="t-cap text-[var(--atr-ink-2)]">Taux uniforme 1.0% pour inscription à la Conservation Foncière (Livret foncier)</div>
 </div>
 <span className="tabular-nums font-semibold t-label">
-{sim.taxePubliciteFonciereDzd.toLocaleString()}
-{" DZD"}
+{formatMoney(sim.taxePubliciteFonciereDzd, businessCurrency)}
 </span>
 </div>
 <div className="flex justify-between items-center py-2 border-b border-[var(--atr-divider)]">
@@ -100,14 +101,13 @@ Taux Moyen: ~
 </div>
 <div className="text-right">
 <span className="tabular-nums font-semibold t-label">
-{(sim.notaryEmolumentsHtDzd + sim.notaryTvaDzd).toLocaleString()}
-{" DZD"}
+{formatMoney(sim.notaryEmolumentsHtDzd + sim.notaryTvaDzd, businessCurrency)}
 </span>
 <div className="t-cap text-[var(--atr-ink-2)]">
 {"HT: "}
-{sim.notaryEmolumentsHtDzd.toLocaleString()}
+{formatMoney(sim.notaryEmolumentsHtDzd, businessCurrency)}
 {" · TVA: "}
-{sim.notaryTvaDzd.toLocaleString()}
+{formatMoney(sim.notaryTvaDzd, businessCurrency)}
 </div>
 </div>
 </div>
@@ -117,15 +117,13 @@ Taux Moyen: ~
 <div className="t-cap text-[var(--atr-ink-2)]">Certificats d'urbanisme, extraits cadastraux, timbres de dimension</div>
 </div>
 <span className="tabular-nums font-semibold">
-{sim.deboursAndStampsDzd.toLocaleString()}
-{" DZD"}
+{formatMoney(sim.deboursAndStampsDzd, businessCurrency)}
 </span>
 </div>
 <div className="flex justify-between items-center pt-2 text-[var(--brand-text)]">
 <span className="font-semibold t-label">Total des Frais de Notaire & Taxes</span>
 <span className="tabular-nums font-semibold t-pod">
-{sim.totalClosingCostsDzd.toLocaleString()}
-{" DZD"}
+{formatMoney(sim.totalClosingCostsDzd, businessCurrency)}
 </span>
 </div>
 <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--card)] flex justify-between items-center mt-2">
@@ -134,8 +132,7 @@ Taux Moyen: ~
 <div className="t-cap text-[var(--atr-ink-2)]">Montant total à mobiliser par l'acquéreur</div>
 </div>
 <span className="tabular-nums font-semibold t-dialog text-[var(--ink)]">
-{sim.totalAcquisitionBudgetDzd.toLocaleString()}
-{" DZD"}
+{formatMoney(sim.totalAcquisitionBudgetDzd, businessCurrency)}
 </span>
 </div>
 </div>

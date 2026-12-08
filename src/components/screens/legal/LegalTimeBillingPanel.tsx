@@ -9,7 +9,7 @@ import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { t } from '../../../utils/i18n';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import type { SupportedLanguage as Language, LegalFeeInvoice, LegalMatter, LegalTimeEntry } from '../../../types';
 
 interface LegalTimeBillingPanelProps {
@@ -52,6 +52,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
   onGenerateFeeInvoice,
 }) => {
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const [matterId, setMatterId] = useState<string>(matters[0]?.id || '');
   const [activityType, setActivityType] = useState<LegalTimeEntry['activityType']>('redaction');
@@ -364,7 +365,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
               icon={<Receipt size={14} />}
               className="whitespace-nowrap shrink-0"
             >
-              {t('legal_depth_generate_invoice_btn', language)} ({formatMoney(previewTotalTtcDzd, language)})
+              {t('legal_depth_generate_invoice_btn', language)} ({formatMoney(previewTotalTtcDzd, businessCurrency)})
             </AtriumButton>
           </div>
         </div>
@@ -426,7 +427,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
                         {entry.durationMinutes} min
                       </td>
                       <td className="py-2 px-3 text-right font-mono tabular-nums font-medium text-stone-900 dark:text-stone-100">
-                        {formatMoney(amountDzd, language)}
+                        {formatMoney(amountDzd, businessCurrency)}
                       </td>
                       <td className="py-2 px-3 text-xs">
                         <span
@@ -486,13 +487,13 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
                     <span className="text-stone-700 dark:text-stone-300">{inv.clientName}</span>
                     <span aria-hidden="true">·</span>
                     <span className="text-stone-500 tabular-nums">
-                      HT {formatMoney(inv.feesHtDzd, language)} · TVA {inv.tvaRate}% ({formatMoney(inv.tvaDzd, language)})
-                      {inv.timbreDzd > 0 ? ` · Timbre ${formatMoney(inv.timbreDzd, language)}` : ''}
+                      HT {formatMoney(inv.feesHtDzd, businessCurrency)} · TVA {inv.tvaRate}% ({formatMoney(inv.tvaDzd, businessCurrency)})
+                      {inv.timbreDzd > 0 ? ` · Timbre ${formatMoney(inv.timbreDzd, businessCurrency)}` : ''}
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-semibold tabular-nums text-stone-900 dark:text-stone-100">
-                      {formatMoney(inv.totalTtcDzd, language)}
+                      {formatMoney(inv.totalTtcDzd, businessCurrency)}
                     </span>
                     <AtriumButton
                       variant="outline"
@@ -536,17 +537,17 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
                       heading: isAr ? 'تفصيل الخدمات' : 'Détail des Diligences',
                       rows: invoiceToPrint.lineItems.map((line) => ({
                         label: `${line.description} (${line.durationMinutes} min)`,
-                        value: formatMoney(line.amountHtDzd, language),
+                        value: formatMoney(line.amountHtDzd, businessCurrency),
                       })),
                     },
                     {
                       heading: isAr ? 'الخلاصة المالية' : 'Décompte Fiscal & Total TTC',
                       rows: [
-                        { label: 'Total Honoraires HT', value: formatMoney(invoiceToPrint.feesHtDzd, language) },
-                        { label: 'Débours / Frais avancés', value: formatMoney(invoiceToPrint.disbursementsDzd, language) },
-                        { label: `TVA (${invoiceToPrint.tvaRate}%)`, value: formatMoney(invoiceToPrint.tvaDzd, language) },
-                        { label: 'Droit de timbre (Art. 317)', value: formatMoney(invoiceToPrint.timbreDzd, language) },
-                        { label: 'NET À PAYER TTC', value: formatMoney(invoiceToPrint.totalTtcDzd, language) },
+                        { label: 'Total Honoraires HT', value: formatMoney(invoiceToPrint.feesHtDzd, businessCurrency) },
+                        { label: 'Débours / Frais avancés', value: formatMoney(invoiceToPrint.disbursementsDzd, businessCurrency) },
+                        { label: `TVA (${invoiceToPrint.tvaRate}%)`, value: formatMoney(invoiceToPrint.tvaDzd, businessCurrency) },
+                        { label: 'Droit de timbre (Art. 317)', value: formatMoney(invoiceToPrint.timbreDzd, businessCurrency) },
+                        { label: 'NET À PAYER TTC', value: formatMoney(invoiceToPrint.totalTtcDzd, businessCurrency) },
                       ],
                     },
                   ],

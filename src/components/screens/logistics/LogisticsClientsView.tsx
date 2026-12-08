@@ -1,6 +1,6 @@
 import React from 'react';
 import { Banknote, Package, Store, Truck } from 'lucide-react';
-import { showToast } from '../../../services/store';
+import { selectCurrentBusinessConfigFromState, showToast, useAtriumSelector } from '../../../services/store';
 import { useLogisticsData } from './logisticsData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
 import type { LogisticsShipment, MerchantRemittanceBatch } from '../../../types/index';
@@ -14,6 +14,8 @@ export const LogisticsClientsView: React.FC = () => {
   const { shipments, remittances } = useLogisticsData();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const businessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const defaultCodFeePercent = businessConfig?.categorySettings?.codRemittanceFeePercent ?? 1.5;
 
   const safeShipments: LogisticsShipment[] = Array.isArray(shipments) ? shipments : [];
   const safeRemittances: MerchantRemittanceBatch[] = Array.isArray(remittances) ? remittances : [];
@@ -43,7 +45,7 @@ export const LogisticsClientsView: React.FC = () => {
       primaryKpiLabel="Expéditeurs actifs"
       secondaryKpiLabel="Reversements COD en attente"
       darkKpiLabel="Total COD Retenu à Reverser"
-      balanceLabel="COD à reverser / En-cours (DZD)"
+      balanceLabel={`COD à reverser / En-cours (${businessCurrency})`}
       domainTabLabel="Colis & COD"
       extraFields={[
         {
@@ -61,12 +63,12 @@ export const LogisticsClientsView: React.FC = () => {
           key: 'cod_fee_percent',
           label: 'Commission COD (%)',
           type: 'number',
-          defaultValue: '1.5',
+          defaultValue: String(defaultCodFeePercent),
           visibleForRoles: ['Merchant', 'EnterpriseShipper'],
         },
         {
           key: 'return_fee_dzd',
-          label: 'Frais Retour (DZD)',
+          label: `Frais Retour (${businessCurrency})`,
           type: 'number',
           defaultValue: '200',
           visibleForRoles: ['Merchant', 'EnterpriseShipper'],
@@ -114,14 +116,14 @@ export const LogisticsClientsView: React.FC = () => {
               s.recipientName?.trim().toLowerCase() === nameLower)
         ).length;
         return {
-          metricSecondary: `${parcelCount} colis · Fee ${client.meta?.cod_fee_percent || 1.5}%`,
+          metricSecondary: `${parcelCount} colis · Fee ${client.meta?.cod_fee_percent ?? defaultCodFeePercent}%`,
         };
       }}
       renderOverviewExtras={(client) => (
         <InspectorSection index={1} title="Paramètres COD & Reversement">
           <InspectorCard>
-            <InspectorKeyValue label="Commission COD" value={`${client.meta?.cod_fee_percent ?? 1.5} %`} />
-            <InspectorKeyValue label="Frais Retour" value={`${client.meta?.return_fee_dzd ?? 200} DZD`} />
+            <InspectorKeyValue label="Commission COD" value={`${client.meta?.cod_fee_percent ?? defaultCodFeePercent} %`} />
+            <InspectorKeyValue label="Frais Retour" value={formatMoney(Number(client.meta?.return_fee_dzd ?? 200), businessCurrency)} />
             <InspectorKeyValue label="Compte CCP" value={String(client.meta?.ccp_account || '—')} copyText={String(client.meta?.ccp_account || '') || undefined} />
             <InspectorKeyValue label="RIB Reversement" value={String(client.meta?.settlement_rib || '—')} copyText={String(client.meta?.settlement_rib || '') || undefined} isLast />
           </InspectorCard>
@@ -177,7 +179,7 @@ export const LogisticsClientsView: React.FC = () => {
                       key={p.id}
                       title={`${p.trackingCode || p.id} · ${p.recipientName || ''}`}
                       subtitle={`${p.destinationWilaya || ''} · ${p.createdAt?.split('T')[0] || ''}`}
-                      metaRight={formatMoney(p.codAmountDzd || 0)}
+                      metaRight={formatMoney(p.codAmountDzd || 0, businessCurrency)}
                       badge={{
                         label: p.status,
                         tone: p.status === 'Delivered' ? 'ok' : p.status === 'Returned' ? 'danger' : 'warn',

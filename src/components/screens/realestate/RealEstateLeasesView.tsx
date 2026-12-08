@@ -19,8 +19,10 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { RealEstateLease, RentalQuittanceRecord } from '../../../types';
@@ -67,17 +69,20 @@ import {
 } from '../../ui/kinetic';
 
 export const RealEstateLeasesView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, branches, isSyncing, networkMode, businessConfig } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
   const { retryCloudSync, runReminderEngineScan } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const quittanceBillingDay = businessConfig.categorySettings?.quittanceBillingDay ?? 5;
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -359,7 +364,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
     setQuittanceForPartial(null);
     showToast(
       res.isPartial
-        ? isAr ? `تم تحصيل دفعة جزئية (المتبقي: ${formatMoney(res.remainingDueDzd, language)})` : `Encaissement partiel enregistré (reste dû: ${formatMoney(res.remainingDueDzd, language)})`
+        ? isAr ? `تم تحصيل دفعة جزئية (المتبقي: ${formatMoney(res.remainingDueDzd, businessCurrency)})` : `Encaissement partiel enregistré (reste dû: ${formatMoney(res.remainingDueDzd, businessCurrency)})`
         : isAr ? 'تم تسديد القسط بالكامل' : 'Échéance soldée intégralement',
       'success'
     );
@@ -526,14 +531,14 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         header: isAr ? 'الإيجار الشهري' : 'Loyer Mensuel',
         width: '1.6*',
         sortable: true,
-        renderCell: (l) => <div className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{formatMoney(l.monthlyRentDzd, language)}</div>,
+        renderCell: (l) => <div className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{formatMoney(l.monthlyRentDzd, businessCurrency)}</div>,
       },
       {
         key: 'securityDeposit',
         header: isAr ? 'الوديعة الضامنة' : 'Caution Déposée',
         width: '1.6*',
         sortable: true,
-        renderCell: (l) => <div className="tabular-nums t-cap text-[var(--atr-ink-2)]">{formatMoney(l.securityDepositDzd, language)}</div>,
+        renderCell: (l) => <div className="tabular-nums t-cap text-[var(--atr-ink-2)]">{formatMoney(l.securityDepositDzd, businessCurrency)}</div>,
       },
       {
         key: 'status',
@@ -553,7 +558,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         ),
       },
     ],
-    [pinnedIds, branchesById, currentBranch, language, isAr, isEn]
+    [pinnedIds, branchesById, currentBranch, language, businessCurrency, isAr, isEn]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -632,11 +637,11 @@ export const RealEstateLeasesView: React.FC<any> = () => {
           label: isAr ? 'الكتلة الإيجارية الشهرية' : 'Quittancement Mensuel',
           badgeCount: totalDeposits,
           badgePrefix: '',
-          badgeSuffix: ' DZD',
-          formatBadgeValue: (v) => formatMoney(v, language),
+          badgeSuffix: '',
+          formatBadgeValue: (v) => formatMoney(v, businessCurrency),
           valueCount: totalMonthlyRent,
           valuePrefix: '',
-          formatValue: (v) => formatMoney(v, language),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           caption: isAr ? `${leaseCounts.active} إيجار جاري` : `${leaseCounts.active} baux actifs · Cautions séquestrées`,
         }}
       />
@@ -711,10 +716,10 @@ export const RealEstateLeasesView: React.FC<any> = () => {
               isPinned: pinnedIds.has(l.id),
               statusLabel: isAct ? (isAr ? 'سارٍ' : 'Actif') : (isAr ? 'منتهي' : 'Clôturé'),
               statusVariant: isAct ? 'active' : 'neutral',
-              metricPrimary: formatMoney(l.monthlyRentDzd, language),
+              metricPrimary: formatMoney(l.monthlyRentDzd, businessCurrency),
               metricSecondary: `${l.startDate} → ${l.endDate}`,
               detailCol1: { heading: isAr ? 'المستأجر' : 'Locataire', primaryText: l.tenantName },
-              detailCol2: { heading: isAr ? 'الوديعة' : 'Caution', primaryText: formatMoney(l.securityDepositDzd, language) },
+              detailCol2: { heading: isAr ? 'الوديعة' : 'Caution', primaryText: formatMoney(l.securityDepositDzd, businessCurrency) },
               detailCol3: { heading: isAr ? 'الانتهاء' : 'Échéance', primaryText: l.endDate },
             };
           }}
@@ -813,7 +818,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         openerElement={drawerOpenerEl}
         language={language}
         title={activeLease?.propertyTitle || ''}
-        subtitle={activeLease ? `${activeLease.tenantName} · ${formatMoney(activeLease.monthlyRentDzd, language)}/mois` : ''}
+        subtitle={activeLease ? `${activeLease.tenantName} · ${formatMoney(activeLease.monthlyRentDzd, businessCurrency)}/mois` : ''}
         avatarText={activeLease?.tenantName?.slice(0, 2).toUpperCase() || 'BL'}
         avatarColor="var(--pri)"
         branchName={activeBranchInfo?.name}
@@ -885,6 +890,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                       <InspectorKeyValue label={isAr ? 'الهاتف' : 'Téléphone'} value={lease.tenantPhone} copyText={lease.tenantPhone} />
                       <InspectorKeyValue label={isAr ? 'بداية العقد' : "Date d'effet"} value={lease.startDate} />
                       <InspectorKeyValue label={isAr ? 'انتهاء العقد' : 'Échéance fin'} value={lease.endDate} />
+                      <InspectorKeyValue label={isAr ? 'يوم استدعاء الإيجار' : isEn ? 'Rent Billing Day' : 'Appel de loyer'} value={isAr ? `يوم ${quittanceBillingDay} من الشهر` : isEn ? `Day ${quittanceBillingDay} of month` : `Le ${quittanceBillingDay} du mois`} />
                       <InspectorKeyValue label={isAr ? 'الدورية' : 'Périodicité'} value={lease.paymentFrequency || lease.paymentCycle} tone="accent" mono={false} isLast />
                     </InspectorCard>
                   </InspectorSection>
@@ -902,17 +908,17 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                 <>
                   <InspectorSection index={1} title={isAr ? 'الإيجار الشهري' : 'Loyer Mensuel'}>
                     <InspectorBigStat
-                      value={formatMoney(lease.monthlyRentDzd, language)}
+                      value={formatMoney(lease.monthlyRentDzd, businessCurrency)}
                       tone="accent"
                       caption={`${lease.paymentFrequency || lease.paymentCycle} · ${lease.status === 'Active' ? 'Actif' : 'Clôturé'}`}
                     />
                   </InspectorSection>
                   <InspectorSection index={2} title={isAr ? 'الضمان والأتعاب' : 'Caution & Honoraires'}>
                     <InspectorCard>
-                      <InspectorKeyValue label={isAr ? 'الوديعة الضامنة' : 'Caution déposée'} value={formatMoney(lease.securityDepositDzd, language)} />
+                      <InspectorKeyValue label={isAr ? 'الوديعة الضامنة' : 'Caution déposée'} value={formatMoney(lease.securityDepositDzd, businessCurrency)} />
                       <InspectorKeyValue
                         label={isAr ? 'أتعاب الوكالة' : 'Honoraires agence'}
-                        value={formatMoney(lease.agencyCommissionDzd || 0, language)}
+                        value={formatMoney(lease.agencyCommissionDzd || 0, businessCurrency)}
                         tone="ok"
                         isLast
                       />
@@ -939,8 +945,8 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                           <div key={q.id} className="space-y-1">
                             <InspectorListItem
                               title={`${q.quittanceNumber} · Mois ${q.periodMonth}/${q.periodYear}`}
-                              subtitle={`${q.paymentDate} · Timbre ${formatMoney(q.timbreFiscalDzd, language)}${q.remainingDueDzd && q.remainingDueDzd > 0 ? ` · Reste ${formatMoney(q.remainingDueDzd, language)}` : ''}`}
-                              metaRight={formatMoney(q.totalCollectedDzd, language)}
+                              subtitle={`${q.paymentDate} · Timbre ${formatMoney(q.timbreFiscalDzd, businessCurrency)}${q.remainingDueDzd && q.remainingDueDzd > 0 ? ` · Reste ${formatMoney(q.remainingDueDzd, businessCurrency)}` : ''}`}
+                              metaRight={formatMoney(q.totalCollectedDzd, businessCurrency)}
                               badge={{
                                 label: q.paymentStatus === 'Partial' ? `Partiel · ${q.paymentMethod}` : q.paymentMethod,
                                 tone: q.paymentStatus === 'Partial' ? 'warn' : 'ok',
@@ -959,16 +965,16 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                                     id: q.id,
                                     title: isAr ? 'وصل إيجار موثق' : isEn ? 'Certified Rent Receipt' : 'Quittance de Loyer Certifiée',
                                     subtitle: `${q.quittanceNumber} · ${q.propertyTitle}`,
-                                    badgeText: formatMoney(q.totalCollectedDzd, language),
+                                    badgeText: formatMoney(q.totalCollectedDzd, businessCurrency),
                                     sections: [
                                       {
                                         rows: [
                                           { label: isAr ? 'المستأجر' : 'Locataire', value: q.tenantName },
                                           { label: isAr ? 'المالك' : 'Propriétaire', value: q.ownerName },
                                           { label: isAr ? 'الفترة' : 'Période', value: `${q.periodMonth}/${q.periodYear}` },
-                                          { label: isAr ? 'الإيجار + الأعباء' : 'Loyer + Charges', value: formatMoney(q.amountDueDzd ?? (q.rentAmountDzd + q.chargesDzd), language) },
-                                          { label: isAr ? 'الطابع الجبائي' : 'Timbre Fiscal', value: formatMoney(q.timbreFiscalDzd, language) },
-                                          { label: isAr ? 'الصافي المحصل' : 'Total Encaissé', value: formatMoney(q.totalCollectedDzd, language) },
+                                          { label: isAr ? 'الإيجار + الأعباء' : 'Loyer + Charges', value: formatMoney(q.amountDueDzd ?? (q.rentAmountDzd + q.chargesDzd), businessCurrency) },
+                                          { label: isAr ? 'الطابع الجبائي' : 'Timbre Fiscal', value: formatMoney(q.timbreFiscalDzd, businessCurrency) },
+                                          { label: isAr ? 'الصافي المحصل' : 'Total Encaissé', value: formatMoney(q.totalCollectedDzd, businessCurrency) },
                                         ],
                                       },
                                     ],
@@ -1066,7 +1072,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
           {leaseForIndexation && (
             <form onSubmit={handleApplyIndexation} className="space-y-3 t-cap">
               <p className="text-[var(--atr-ink-2)]">
-                {leaseForIndexation.propertyTitle} · {formatMoney(leaseForIndexation.monthlyRentDzd, language)}
+                {leaseForIndexation.propertyTitle} · {formatMoney(leaseForIndexation.monthlyRentDzd, businessCurrency)}
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <LabelInput
@@ -1123,7 +1129,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
           {quittanceForPartial && (
             <form onSubmit={handleSubmitPartialPay} className="space-y-3 t-cap">
               <p className="text-[var(--atr-ink-2)]">
-                {quittanceForPartial.quittanceNumber} · {isAr ? 'المتبقي:' : 'Reste dû:'} {formatMoney(quittanceForPartial.remainingDueDzd || 0, language)}
+                {quittanceForPartial.quittanceNumber} · {isAr ? 'المتبقي:' : 'Reste dû:'} {formatMoney(quittanceForPartial.remainingDueDzd || 0, businessCurrency)}
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <LabelInput

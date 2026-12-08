@@ -10,9 +10,11 @@ import {
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
 import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const AutoGarageClientsView: React.FC = () => {
   const language = useAtriumSelector((s) => s.language || 'fr');
+  const businessCurrency = useBusinessCurrency();
   const { vehicles, orders, fleets } = useGarageData();
   const locale: 'en' | 'fr' | 'ar' =
     language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
@@ -187,7 +189,7 @@ export const AutoGarageClientsView: React.FC = () => {
                       key={or.id}
                       title={`${or.orderNumber} · ${or.vehiclePlate}`}
                       subtitle={`${or.intakeDate} · ${or.technicianName}`}
-                      metaRight={formatMoney(or.finalCostDzd || or.estimatedCostDzd || 0)}
+                      metaRight={formatMoney(or.finalCostDzd || or.estimatedCostDzd || 0, businessCurrency)}
                       badge={{
                         label: or.status,
                         tone: or.status === 'Delivered' ? 'ok' : or.status === 'ReadyForPickup' ? 'accent' : 'warn',

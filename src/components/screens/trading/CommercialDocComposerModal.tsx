@@ -21,6 +21,7 @@ import {
   selectCurrentWarehousesFromState,
   selectCurrentProductsFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   selectCurrentTradingPriceListsFromState,
   selectCurrentStaffFromState,
@@ -52,6 +53,7 @@ import {
   useBusinessNumberingSeries,
   useTaxRegimeContext,
 } from '../../../hooks/useOrganizationGovernance';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 
@@ -68,7 +70,7 @@ interface CommercialDocComposerModalProps {
 
 export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProps> = ({ isOpen, onClose, initialType = "devis", editingDoc, prefillLinkedDoc, onSaved }) => {
 	const { t, isRtl, language } = useTranslation();
-	const { account, b2bClients, warehouses, products, allCommercialDocs, tradingPriceLists, staffList, currentBusiness, currentBranchId, currentBranch } = useAtriumSelector(
+	const { account, b2bClients, warehouses, products, allCommercialDocs, tradingPriceLists, staffList, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch } = useAtriumSelector(
 	  (s) => ({
 	    account: s.account,
 	    b2bClients: selectCurrentB2bClientsFromState(s),
@@ -78,6 +80,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	    tradingPriceLists: selectCurrentTradingPriceListsFromState(s),
 	    staffList: selectCurrentStaffFromState(s),
 	    currentBusiness: selectCurrentBusinessFromState(s),
+	    currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
 	    currentBranchId: s.currentBranchId,
 	    currentBranch: selectCurrentBranchFromState(s),
 	  }),
@@ -85,17 +88,21 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	);
 	const { createCommercialDoc, updateCommercialDoc, allocateDocumentNumber } = useAtriumActions();
 	const taxContext = useTaxRegimeContext();
+	const businessCurrency = useBusinessCurrency();
 	const { previewFor } = useBusinessNumberingSeries();
 	const defaultLineTva = taxContext.isZeroTva ? 0 : taxContext.defaultTvaRate;
+	const catSettings = currentBusinessConfig?.categorySettings;
+	const defaultNetDays = catSettings?.defaultNetDays ?? 30;
+	const defaultTermsLabel = defaultNetDays === 0 ? "Comptant" : `${defaultNetDays} jours`;
 	const isEdit = !!editingDoc;
 	const [docType, setDocType] = React.useState(editingDoc?.type || initialType);
 	const [clientId, setClientId] = React.useState(editingDoc?.clientId || prefillLinkedDoc?.clientId || b2bClients[0]?.id || "");
 	const [depotId, setDepotId] = React.useState(editingDoc?.depotId || prefillLinkedDoc?.depotId || warehouses[0]?.id || "depot_01");
 	const [date, setDate] = React.useState(editingDoc?.date || (/* @__PURE__ */ new Date()).toISOString().split("T")[0]);
-	const [validityDays, setValidityDays] = React.useState(editingDoc?.validityDays || 30);
+	const [validityDays, setValidityDays] = React.useState(editingDoc?.validityDays ?? defaultNetDays);
 	const [dueDate, setDueDate] = React.useState(editingDoc?.dueDate || "");
 	const [paymentMethod, setPaymentMethod] = React.useState(editingDoc?.paymentMethod || "Virement bancaire");
-	const [paymentTerms, setPaymentTerms] = React.useState(editingDoc?.paymentTerms || "30 jours");
+	const [paymentTerms, setPaymentTerms] = React.useState(editingDoc?.paymentTerms || defaultTermsLabel);
 	const [showAdvancedOptions, setShowAdvancedOptions] = React.useState((editingDoc?.generalDiscountPercent || 0) > 0 || (editingDoc?.guaranteeRetentionPercent || 0) > 0 || !!editingDoc?.notesTop || !!editingDoc?.notesBottom);
 	const [generalDiscountPercent, setGeneralDiscountPercent] = React.useState(editingDoc?.generalDiscountPercent || 0);
 	const [guaranteeRetentionPercent, setGuaranteeRetentionPercent] = React.useState(editingDoc?.guaranteeRetentionPercent || 0);
@@ -119,10 +126,10 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			quantity: 1,
 			unit: "u",
 			unitPriceHt: products[0]?.price?.amount || 1e3,
-			tvaPercent: 19,
+			tvaPercent: defaultLineTva,
 			discountPercent: 0,
 			totalHt: products[0]?.price?.amount || 1e3,
-			totalTtc: Math.round((products[0]?.price?.amount || 1e3) * 1.19)
+			totalTtc: Math.round((products[0]?.price?.amount || 1e3) * (1 + defaultLineTva / 100))
 		}];
 	});
 	const retainedEditingDoc = useRetainedModalValue(isOpen ? editingDoc ?? null : null);
@@ -133,10 +140,10 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 		setClientId(editingDoc?.clientId || prefillLinkedDoc?.clientId || b2bClients[0]?.id || "");
 		setDepotId(editingDoc?.depotId || prefillLinkedDoc?.depotId || warehouses[0]?.id || "depot_01");
 		setDate(editingDoc?.date || (new Date()).toISOString().split("T")[0]);
-		setValidityDays(editingDoc?.validityDays || 30);
+		setValidityDays(editingDoc?.validityDays ?? defaultNetDays);
 		setDueDate(editingDoc?.dueDate || "");
 		setPaymentMethod(editingDoc?.paymentMethod || prefillLinkedDoc?.paymentMethod || "Virement bancaire");
-		setPaymentTerms(editingDoc?.paymentTerms || prefillLinkedDoc?.paymentTerms || "30 jours");
+		setPaymentTerms(editingDoc?.paymentTerms || prefillLinkedDoc?.paymentTerms || defaultTermsLabel);
 		setShowAdvancedOptions((editingDoc?.generalDiscountPercent || 0) > 0 || (editingDoc?.guaranteeRetentionPercent || 0) > 0 || !!editingDoc?.notesTop || !!editingDoc?.notesBottom);
 		setGeneralDiscountPercent(editingDoc?.generalDiscountPercent || 0);
 		setGuaranteeRetentionPercent(editingDoc?.guaranteeRetentionPercent || 0);
@@ -168,7 +175,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 				totalTtc: Math.round((products[0]?.price?.amount || 1e3) * (1 + defaultLineTva / 100))
 			}]);
 		}
-	}, [isOpen, editingDoc, prefillLinkedDoc, initialType, defaultLineTva]);
+	}, [isOpen, editingDoc, prefillLinkedDoc, initialType, defaultLineTva, defaultNetDays, defaultTermsLabel]);
 	const selectedClient = React.useMemo(() => {
 		return b2bClients.find((c) => c.id === clientId) || b2bClients[0];
 	}, [b2bClients, clientId]);
@@ -411,6 +418,28 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			});
 			return;
 		}
+		const requireLegalIds = catSettings?.requireLegalIdsOnFacture ?? true;
+		if (docType === "facture" && targetStatus !== "Draft" && requireLegalIds) {
+			const hasClientLegalId = Boolean(selectedClient?.rc?.trim() || selectedClient?.nif?.trim());
+			const hasIssuerLegalId = Boolean(
+				currentBusinessConfig?.fiscalProfile?.rc?.trim() ||
+				currentBusinessConfig?.fiscalProfile?.nif?.trim()
+			);
+			if (!hasClientLegalId || !hasIssuerLegalId) {
+				showToast({
+					type: "error",
+					title: language === "ar" ? "معرفات قانونية ناقصة (المرسوم 05-468)" : "Mentions légales requises (Décret 05-468)",
+					message: !hasIssuerLegalId
+						? (language === "ar"
+							? "يرجى استكمال السجل التجاري (RC) أو التعريف الجبائي (NIF) للمؤسسة قبل إصدار الفاتورة."
+							: "Renseignez le RC ou le NIF de votre entreprise dans Paramètres avant d'émettre une facture.")
+						: (language === "ar"
+							? "يرجى إضافة السجل التجاري (RC) أو التعريف الجبائي (NIF) للزبون لإصدار الفاتورة."
+							: "Le client doit disposer d'un RC ou d'un NIF pour valider une facture B2B (Décret 05-468)."),
+				});
+				return;
+			}
+		}
 		const repMember = staffList.find((s) => s.id === repStaffId);
 		const allocatedDocNumber = isEdit
 			? generatedDocNumber
@@ -443,7 +472,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			guaranteeRetentionPercent,
 			guaranteeRetentionAmount: calculations.guaranteeRetentionAmount,
 			netToPay: calculations.netToPay,
-			currency: "DZD",
+			currency: currentBusinessConfig?.currency || businessCurrency || "DZD",
 			linkedDocId: docType === "avoir" ? (linkedDocId || void 0) : editingDoc?.linkedDocId,
 			linkedDocNumber: docType === "avoir" ? (selectedParentInvoice?.docNumber || void 0) : editingDoc?.linkedDocNumber,
 			repStaffId: repMember?.id || void 0,

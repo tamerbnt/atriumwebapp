@@ -11,7 +11,7 @@ import {
 import { shallowEqualObjects, useAtriumSelector, useAtriumActions, resolveActiveScopeOrFail, showToast } from '../../services/store';
 import { requireActorStaffId } from '../../lib/supabase/tenantContext';
 import { FiscalDateWarningBanner } from '../common/governance/FiscalDateWarningBanner';
-import { useBusinessNumberingSeries } from '../../hooks/useOrganizationGovernance';
+import { useBusinessNumberingSeries, useTaxRegimeContext } from '../../hooks/useOrganizationGovernance';
 import { Modal } from '../ui/Modal';
 import { AtriumButton } from '../ui/AtriumButton';
 import { LabelInput } from '../ui/LabelInput';
@@ -39,6 +39,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
     shallowEqualObjects
   );
   const businessCurrency = useBusinessCurrency();
+  const taxContext = useTaxRegimeContext();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { allocateDocumentNumber } = useAtriumActions();
@@ -84,8 +85,8 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
 
   // Tariff calculation
   const tariff = useMemo(() => {
-    return calculateNotaryDecret08243(actType, transactionValueDzd);
-  }, [actType, transactionValueDzd]);
+    return calculateNotaryDecret08243(actType, transactionValueDzd, taxContext.defaultTvaRate);
+  }, [actType, transactionValueDzd, taxContext.defaultTvaRate]);
 
   const repertoireNumber = previewFor('legal_deed', todayIso) || `2026/${String(nextIndex).padStart(5, '0')}`;
 
@@ -297,19 +298,19 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--card-gap,12px)]">
               <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
                 <span className="t-cap text-[var(--muted)]">{isAr ? 'أتعاب الموثق' : isEn ? 'Notary Fee' : 'Honoraires'}</span>
-                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(tariff.honorairesHtDzd, language)}</span>
+                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(tariff.honorairesHtDzd, businessCurrency)}</span>
               </div>
               <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
-                <span className="t-cap text-[var(--muted)]">{isAr ? 'الضريبة' : isEn ? 'VAT' : 'TVA'}</span>
-                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(tariff.tvaAmountDzd, language)}</span>
+                <span className="t-cap text-[var(--muted)]">{isAr ? `الضريبة (${taxContext.defaultTvaRate}%)` : isEn ? `VAT (${taxContext.defaultTvaRate}%)` : `TVA (${taxContext.defaultTvaRate}%)`}</span>
+                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(tariff.tvaAmountDzd, businessCurrency)}</span>
               </div>
               <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
                 <span className="t-cap text-[var(--muted)]">{isAr ? 'التسجيل' : isEn ? 'Registration' : 'Enregistrement'}</span>
-                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(tariff.droitsEnregistrementDzd, language)}</span>
+                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(tariff.droitsEnregistrementDzd, businessCurrency)}</span>
               </div>
               <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
                 <span className="t-cap text-[var(--muted)]">{isAr ? 'الشهر العقاري' : isEn ? 'Filing Fee' : 'Publicité'}</span>
-                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(tariff.droitsPubliciteDzd, language)}</span>
+                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(tariff.droitsPubliciteDzd, businessCurrency)}</span>
               </div>
             </div>
           </div>

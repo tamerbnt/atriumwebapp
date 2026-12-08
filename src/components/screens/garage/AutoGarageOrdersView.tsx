@@ -21,6 +21,7 @@ import {
 } from '../../../services/store';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData, RepairOrder } from './garageData';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
@@ -116,6 +117,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const isMechanicRole = activeGarageRole === 'mecanicien';
@@ -491,15 +493,15 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             ? order.partsUsed.map((p) =>
                 isMechanicRole
                   ? [p.sku, p.name, `x${p.quantity}`]
-                  : [p.sku, p.name, `x${p.quantity}`, formatMoney(p.totalPriceDzd, language)]
+                  : [p.sku, p.name, `x${p.quantity}`, formatMoney(p.totalPriceDzd, businessCurrency)]
               )
-            : [isMechanicRole ? ['—', 'Aucune pièce sortie', '0'] : ['—', 'Aucune pièce sortie', '0', '0 DA']],
+            : [isMechanicRole ? ['—', 'Aucune pièce sortie', '0'] : ['—', 'Aucune pièce sortie', '0', formatMoney(0, businessCurrency)]],
         signatureLeft: isAr ? 'توقيع التقني' : 'Visa Technicien',
         signatureRight: isAr ? 'موافقة الزبون' : 'Accord Client / Réception',
         footerNote: `${isAr ? 'امسح الرمز للتحقق:' : 'Scan QR suivi atelier :'} ${order.orderNumber}`,
       });
     },
-    [getRoToken, getRoVerifyUrl, getStatusLabel, isAr, isEn, isMechanicRole, language]
+    [businessCurrency, getRoToken, getRoVerifyUrl, getStatusLabel, isAr, isEn, isMechanicRole]
   );
 
   const handleExportCsv = useCallback(() => {
@@ -549,7 +551,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         statusLabel: getStatusLabel(o.status),
         statusVariant,
         metricPrimary: !isMechanicRole
-          ? formatMoney(o.finalCostDzd || o.estimatedCostDzd, language)
+          ? formatMoney(o.finalCostDzd || o.estimatedCostDzd, businessCurrency)
           : `${o.partsUsed.length} pcs`,
         metricSecondary: o.bayName || 'Cour',
         branchName: br.name,
@@ -562,7 +564,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         detailCol2: {
           heading: isAr ? 'الأشغال والقطع' : isEn ? 'Cost & Parts' : 'Devis & Pièces',
           primaryText: !isMechanicRole
-            ? formatMoney(o.finalCostDzd || o.estimatedCostDzd, language)
+            ? formatMoney(o.finalCostDzd || o.estimatedCostDzd, businessCurrency)
             : `${o.partsUsed.length} ${isAr ? 'قطع' : isEn ? 'parts' : 'pièces'}`,
           secondaryText: `${o.partsUsed.length} ${isAr ? 'قطعة مستخدمة' : isEn ? 'parts used' : 'pièces montées'}`,
         },
@@ -573,7 +575,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         },
       };
     },
-    [branchesById, currentBranch, language, isMechanicRole, getStatusLabel, isAr, isEn]
+    [branchesById, businessCurrency, currentBranch, language, isMechanicRole, getStatusLabel, isAr, isEn]
   );
 
   const getFanActions = useCallback(
@@ -702,14 +704,14 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
               sortable: true,
               renderCell: (o: RepairOrder) => (
                 <div className="text-right tabular-nums font-semibold t-small text-[var(--ink)]">
-                  {formatMoney(o.finalCostDzd || o.estimatedCostDzd, language)}
+                  {formatMoney(o.finalCostDzd || o.estimatedCostDzd, businessCurrency)}
                 </div>
               ),
             },
           ]
         : []),
     ],
-    [isAr, isEn, isMechanicRole, branchesById, currentBranch, language, renderStatusBadge]
+    [isAr, isEn, isMechanicRole, branchesById, businessCurrency, currentBranch, language, renderStatusBadge]
   );
 
   const hasAdvancedFilters = branchFilter !== 'All' || clientTypeFilter !== 'All';
@@ -1111,7 +1113,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                               <span className="truncate">{order.technicianName}</span>
                               {!isMechanicRole && (
                                 <span className="tabular-nums font-semibold text-[var(--atr-ink-2)] shrink-0">
-                                  {formatMoney(order.finalCostDzd || order.estimatedCostDzd, language)}
+                                  {formatMoney(order.finalCostDzd || order.estimatedCostDzd, businessCurrency)}
                                 </span>
                               )}
                             </div>
@@ -1362,7 +1364,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                           key={p.id}
                           title={p.name}
                           subtitle={`${p.sku} · x${p.quantity}`}
-                          metaRight={!isMechanicRole ? formatMoney(p.totalPriceDzd, language) : undefined}
+                          metaRight={!isMechanicRole ? formatMoney(p.totalPriceDzd, businessCurrency) : undefined}
                           isLast={i === order.partsUsed.length - 1}
                         />
                       ))}
@@ -1467,11 +1469,11 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
               {!isMechanicRole && (
                 <InspectorSection index={1}>
                   <InspectorBigStat
-                    value={formatMoney(order.finalCostDzd || order.estimatedCostDzd, language)}
+                    value={formatMoney(order.finalCostDzd || order.estimatedCostDzd, businessCurrency)}
                     tone="accent"
-                    caption={`MO: ${formatMoney(order.laborCostDzd ?? 0, language)} · Pièces: ${formatMoney(
+                    caption={`MO: ${formatMoney(order.laborCostDzd ?? 0, businessCurrency)} · Pièces: ${formatMoney(
                       order.partsCostDzd ?? 0,
-                      language
+                      businessCurrency
                     )}`}
                   />
                 </InspectorSection>

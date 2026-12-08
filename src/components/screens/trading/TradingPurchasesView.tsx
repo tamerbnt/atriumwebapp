@@ -13,10 +13,13 @@ import {
   selectCurrentWarehousesFromState,
   selectCurrentProductsFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   useAtriumActions,
   showToast,
 } from '../../../services/store';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { PurchaseDocument, CommercialDocument } from '../../../types';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -66,7 +69,7 @@ export const TradingPurchasesView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { account, purchaseDocs, b2bSuppliers, warehouses, products, currentBusiness, currentBranchId, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { account, purchaseDocs, b2bSuppliers, warehouses, products, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       account: s.account,
       purchaseDocs: selectCurrentPurchaseDocsFromState(s),
@@ -74,6 +77,7 @@ export const TradingPurchasesView: React.FC = () => {
       warehouses: selectCurrentWarehousesFromState(s),
       products: selectCurrentProductsFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranchId: s.currentBranchId,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
@@ -85,6 +89,11 @@ export const TradingPurchasesView: React.FC = () => {
     shallowEqualObjects
   );
   const { createPurchaseDoc, receivePurchaseDoc, retryCloudSync } = useAtriumActions();
+  const taxContext = useTaxRegimeContext();
+  const businessCurrency = useBusinessCurrency();
+  const defaultTva = taxContext.isZeroTva ? 0 : taxContext.defaultTvaRate;
+  const defaultNetDays = currentBusinessConfig?.categorySettings?.defaultNetDays ?? 30;
+  const defaultPaymentTermsLabel = defaultNetDays === 0 ? 'Comptant' : `${defaultNetDays} jours`;
 
   const [activeTab, setActiveTab] = useState<PurchaseTab>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -119,7 +128,7 @@ export const TradingPurchasesView: React.FC = () => {
       receivedQty: 0,
       unit: products[0]?.unit || 'pcs',
       unitCostHt: products[0]?.cost?.amount || 1000,
-      tvaPercent: 19,
+      tvaPercent: defaultTva,
       totalHt: (products[0]?.cost?.amount || 1000) * 10,
     },
   ]);
@@ -138,7 +147,7 @@ export const TradingPurchasesView: React.FC = () => {
       date: p.orderDate,
       dueDate: p.deliveryExpectedDate,
       paymentMethod: 'Virement bancaire',
-      paymentTerms: '30 jours',
+      paymentTerms: defaultPaymentTermsLabel,
       status: p.status === 'Received' ? 'Delivered' : 'Validated',
       items: p.items.map((it) => ({
         id: it.id,
@@ -169,7 +178,7 @@ export const TradingPurchasesView: React.FC = () => {
       tenantId: p.tenantId,
       facilityId: p.facilityId,
     }),
-    []
+    [defaultPaymentTermsLabel]
   );
 
   const metrics = useMemo(() => {
@@ -270,8 +279,12 @@ export const TradingPurchasesView: React.FC = () => {
     )
       .toString()
       .padStart(4, '0')}`;
-    const totalHt = poItems.reduce((sum, it) => sum + (it.totalHt || 0), 0);
-    const totalTva = totalHt * 0.19;
+    const normalizedPoItems = poItems.map((it) => ({
+      ...it,
+      tvaPercent: taxContext.isZeroTva ? 0 : (it.tvaPercent ?? defaultTva),
+    }));
+    const totalHt = normalizedPoItems.reduce((sum, it) => sum + (it.totalHt || 0), 0);
+    const totalTva = normalizedPoItems.reduce((sum, it) => sum + (it.totalHt || 0) * ((it.tvaPercent ?? defaultTva) / 100), 0);
     createPurchaseDoc({
       tenantId: activeAccountId,
       facilityId: activeBranchId,
@@ -284,11 +297,11 @@ export const TradingPurchasesView: React.FC = () => {
       orderDate: new Date().toISOString().split('T')[0],
       deliveryExpectedDate: deliveryExpectedDate || undefined,
       status: 'Ordered',
-      items: poItems,
+      items: normalizedPoItems,
       totalHt,
       totalTva,
       totalTtc: totalHt + totalTva,
-      currency: 'DZD',
+      currency: businessCurrency,
       notes: poNotes.trim() || undefined,
     });
     setIsPoModalOpen(false);
@@ -444,7 +457,7 @@ export const TradingPurchasesView: React.FC = () => {
         sortable: true,
         renderCell: (doc) => (
           <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(doc.totalTtc)}
+            {formatMoney(doc.totalTtc, businessCurrency)}
           </span>
         ),
       },
@@ -517,7 +530,7 @@ export const TradingPurchasesView: React.FC = () => {
         ),
       },
     ],
-    [t, isAr, isEn, branchesById, currentBranch, language, commercialDocFromPurchase, receivePurchaseDoc]
+    [t, isAr, isEn, branchesById, currentBranch, language, commercialDocFromPurchase, receivePurchaseDoc, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -591,7 +604,7 @@ export const TradingPurchasesView: React.FC = () => {
             primaryCard={{
               label: isAr ? 'طلبيات الشراء قيد التنفيذ' : "Commandes d'Achat (PO) Ouvertes",
               count: metrics.pendingPoTtc,
-              formatValue: (v) => formatMoney(v),
+              formatValue: (v) => formatMoney(v, businessCurrency),
               badgeText: `(${metrics.pendingPoCount} ${isAr ? 'جارية' : 'en cours'})`,
               tone: 'terracotta',
               title: isAr ? 'في انتظار الاستلام بالمستودع' : 'En attente de livraison quai fournisseur',
@@ -604,7 +617,7 @@ export const TradingPurchasesView: React.FC = () => {
             secondaryCard={{
               label: isAr ? 'الاستلامات الفعلية بالمستودع' : 'Bons de Réception à Quai (BR)',
               count: metrics.receivedBrTtc,
-              formatValue: (v) => formatMoney(v),
+              formatValue: (v) => formatMoney(v, businessCurrency),
               badgeText: `${metrics.receivedBrCount} ${isAr ? 'استلامات' : 'réceptions'}`,
               tone: 'emerald',
               title: isAr ? 'تمت إضافة المخزون' : 'Stock incrémenté dans les dépôts désignés',
@@ -618,7 +631,7 @@ export const TradingPurchasesView: React.FC = () => {
               label: isAr ? 'إجمالي تعهدات الشراء TTC' : 'Total Engagements Achats',
               valueCount: metrics.totalPurchasesTtc,
               valuePrefix: '',
-              formatValue: (v) => formatMoney(v),
+              formatValue: (v) => formatMoney(v, businessCurrency),
               badgeCount: Math.round(metrics.receivedRatio),
               badgePrefix: '',
               badgeSuffix: isAr ? '% مستلم' : '% Livré',
@@ -708,7 +721,7 @@ export const TradingPurchasesView: React.FC = () => {
               categoryLabel: doc.type.toUpperCase(),
               statusLabel: localizeStatus(doc.status, language),
               statusVariant: isReceived ? 'active' : 'warning',
-              metricPrimary: formatMoney(doc.totalTtc),
+              metricPrimary: formatMoney(doc.totalTtc, businessCurrency),
               metricSecondary: doc.depotName || 'Dépôt Central',
               branchName: branchInfo.name,
               isPinned: pinnedIds.has(doc.id),
@@ -817,8 +830,8 @@ export const TradingPurchasesView: React.FC = () => {
                       <InspectorListItem
                         key={it.id}
                         title={it.description}
-                        subtitle={`${it.orderedQty} ${it.unit} × ${formatMoney(it.unitCostHt)}`}
-                        metaRight={formatMoney(it.totalHt)}
+                        subtitle={`${it.orderedQty} ${it.unit} × ${formatMoney(it.unitCostHt, businessCurrency)}`}
+                        metaRight={formatMoney(it.totalHt, businessCurrency)}
                         isLast={idx === doc.items.length - 1}
                       />
                     ))}
@@ -880,15 +893,15 @@ export const TradingPurchasesView: React.FC = () => {
               />
               <InspectorSection index={0} title="Synthèse Achat">
                 <InspectorBigStat
-                  value={formatMoney(doc.totalTtc)}
+                  value={formatMoney(doc.totalTtc, businessCurrency)}
                   tone="accent"
                   caption={`Total TTC · ${doc.supplierName}`}
                 />
                 <InspectorCard>
                   <InspectorKeyValue label="Fournisseur" value={doc.supplierName} />
                   <InspectorKeyValue label="Dépôt cible" value={doc.depotName || 'Dépôt Central'} />
-                  <InspectorKeyValue label="Total HT" value={formatMoney(doc.totalHt)} mono />
-                  <InspectorKeyValue label="TVA" value={formatMoney(doc.totalTva)} mono isLast />
+                  <InspectorKeyValue label="Total HT" value={formatMoney(doc.totalHt, businessCurrency)} mono />
+                  <InspectorKeyValue label="TVA" value={formatMoney(doc.totalTva, businessCurrency)} mono isLast />
                 </InspectorCard>
               </InspectorSection>
             </div>
@@ -973,14 +986,14 @@ export const TradingPurchasesView: React.FC = () => {
                               receivedQty: 0,
                               unit: prod.unit || 'pcs',
                               unitCostHt: prod.cost?.amount || 1000,
-                              tvaPercent: 19,
+                              tvaPercent: defaultTva,
                               totalHt: (prod.cost?.amount || 1000) * (it.orderedQty || 10),
                             },
                           ]);
                         }}
                         options={products.map((p) => ({
                           value: p.id,
-                          label: `${p.name} (${formatMoney(p.cost?.amount || 1000)})`,
+                          label: `${p.name} (${formatMoney(p.cost?.amount || 1000, businessCurrency)})`,
                         }))}
                       />
                     </div>

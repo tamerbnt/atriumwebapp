@@ -36,6 +36,7 @@ import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import {
   computeOrderActualVsStandardCosting,
   buildLotTraceabilityGraph,
@@ -111,6 +112,8 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
   const { retryCloudSync } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const taxContext = useTaxRegimeContext();
+  const configuredTvaRate = taxContext.isZeroTva ? 0 : (currentBusinessConfig?.defaultTvaRate ?? 19);
   const scrapTolerancePercent = currentBusinessConfig?.categorySettings?.scrapTolerancePercent ?? 3;
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -506,14 +509,14 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               quantity: qty,
               unit: bom?.unit || 'Unité',
               unitPriceHt,
-              tvaPercent: 19,
+              tvaPercent: configuredTvaRate,
               discountPercent: 0,
             },
           ],
         },
       });
     },
-    [bomMap]
+    [bomMap, configuredTvaRate]
   );
 
   const handleProduceFinishedGoods = useCallback(

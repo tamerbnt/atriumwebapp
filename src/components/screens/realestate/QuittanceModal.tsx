@@ -29,6 +29,8 @@ import {
   useResolvedPrintTemplate,
   useTaxRegimeContext,
 } from '../../../hooks/useOrganizationGovernance';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { formatMoney } from '../../../utils/rules';
 import { useAtriumActions } from '../../../services/store';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
@@ -90,10 +92,13 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   const { allocateDocumentNumber } = useAtriumActions();
   const { previewFor } = useBusinessNumberingSeries();
   const taxContext = useTaxRegimeContext();
+  const businessCurrency = useBusinessCurrency();
   const resolvedTemplate = useResolvedPrintTemplate('re_quittance', 'receipt');
+  const quittanceBillingDay = businessConfig.categorySettings?.quittanceBillingDay ?? 5;
+  const billingDateIso = `${periodYear}-${String(periodMonth).padStart(2, '0')}-${String(quittanceBillingDay).padStart(2, '0')}`;
 
   const previewQuittanceCode =
-    previewFor('re_quittance', `${periodYear}-${String(periodMonth).padStart(2, '0')}-01`) ||
+    previewFor('re_quittance', billingDateIso) ||
     formatRealEstateSequentialCode(
       'QTC',
       existingQuittances.map((q) => q.quittanceNumber),
@@ -191,7 +196,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
 
     const quittanceNumber = allocateDocumentNumber(
       're_quittance',
-      `${periodYear}-${String(periodMonth).padStart(2, '0')}-01`,
+      billingDateIso,
       'QTC'
     )?.formattedNumber || formatRealEstateSequentialCode(
       'QTC',
@@ -251,12 +256,12 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   const buildQuittanceCardParams = () => ({
     title: `Quittance ${previewQuittanceCode}`,
     subtitle: currentBusiness?.name || 'ATRIUM IMMOBILIER',
-    badgeText: `${partialCalc.totalCollectedWithTimbreDzd.toLocaleString()} DZD`,
+    badgeText: formatMoney(partialCalc.totalCollectedWithTimbreDzd, businessCurrency),
     metaLines: [
       `Bien: ${activeLease?.propertyTitle || 'Appartement en Gestion'}`,
       `Locataire: ${activeLease?.tenantName || 'Locataire'} · Période: ${monthNames[Math.max(0, periodMonth - 1)] || periodMonth} ${periodYear}`,
-      `Mode: ${paymentMethod} · Timbre: ${partialCalc.timbreFiscalDzd.toLocaleString()} DZD`,
-      `Net Bailleur: ${netDisbursedToOwnerDzd.toLocaleString()} DZD`,
+      `Mode: ${paymentMethod} · Timbre: ${formatMoney(partialCalc.timbreFiscalDzd, businessCurrency)}`,
+      `Net Bailleur: ${formatMoney(netDisbursedToOwnerDzd, businessCurrency)}`,
     ],
     qrValue: quittanceVerifyUrl,
     barcodeValue: previewQuittanceCode,
@@ -282,7 +287,9 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
             </div>
             <div>
               <h2 className="t-dialog font-semibold">{isAr ? 'تحصيل وإصدار وصل الإيجار' : isEn ? 'Rent Collection & Receipt' : 'Encaissement & Quittance de Loyer'}</h2>
-              <p className="t-cap text-[var(--muted)] tabular-nums">{previewQuittanceCode}</p>
+              <p className="t-cap text-[var(--muted)] tabular-nums">
+                {previewQuittanceCode} · {isAr ? `الاستحقاق يوم ${quittanceBillingDay} من الشهر` : isEn ? `Rent due day ${quittanceBillingDay}` : `Appel de loyer le ${quittanceBillingDay} du mois`}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 print:hidden">
@@ -343,7 +350,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
             onChange={handleLeaseChange}
             options={activeLeases.map((l) => ({
               value: l.id,
-              label: `${l.propertyTitle} — Locataire: ${l.tenantName} (${l.monthlyRentDzd.toLocaleString()} DZD)`,
+              label: `${l.propertyTitle} — Locataire: ${l.tenantName} (${formatMoney(l.monthlyRentDzd, businessCurrency)})`,
             }))}
           />
 
@@ -421,34 +428,34 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
             <div className="space-y-2 t-cap">
               <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
                 <span>Loyer Principal + Charges (Appelé)</span>
-                <span className="tabular-nums font-semibold">{amountDueDzd.toLocaleString()} DZD</span>
+                <span className="tabular-nums font-semibold">{formatMoney(amountDueDzd, businessCurrency)}</span>
               </div>
 
               {partialCalc.isPartial && (
                 <div className="flex justify-between py-1 border-b border-[var(--atr-divider)] text-amber-700 dark:text-amber-300 font-semibold">
                   <span>Reste à payer (Paiement Partiel #1)</span>
-                  <span className="tabular-nums">{partialCalc.remainingDueDzd.toLocaleString()} DZD</span>
+                  <span className="tabular-nums">{formatMoney(partialCalc.remainingDueDzd, businessCurrency)}</span>
                 </div>
               )}
 
               <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
                 <span>Droit de Timbre Fiscal ({paymentMethod === 'Cash' ? 'sur portion espèces' : 'Exonéré'})</span>
                 <span className="tabular-nums font-semibold text-[var(--brand-text)]">
-                  {partialCalc.timbreFiscalDzd > 0 ? `+ ${partialCalc.timbreFiscalDzd.toLocaleString()} DZD` : '0 DZD (Exonéré)'}
+                  {partialCalc.timbreFiscalDzd > 0 ? `+ ${formatMoney(partialCalc.timbreFiscalDzd, businessCurrency)}` : `${formatMoney(0, businessCurrency)} (Exonéré)`}
                 </span>
               </div>
 
               <div className="flex justify-between py-2 t-label font-semibold text-[var(--ink)]">
                 <span>Total Net Encaissé du Locataire</span>
                 <span className="tabular-nums t-body text-[var(--brand-text)]">
-                  {partialCalc.totalCollectedWithTimbreDzd.toLocaleString()} DZD
+                  {formatMoney(partialCalc.totalCollectedWithTimbreDzd, businessCurrency)}
                 </span>
               </div>
             </div>
 
             <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--card)] t-cap text-[var(--atr-ink-2)] flex items-center justify-between flex-wrap gap-2">
-              <span>Commission Agence ({managementRate}% + TVA {configuredTvaRate}%): <strong className="text-[var(--ink)]">{(agencyCommissionFeeDzd + agencyCommissionTvaDzd).toLocaleString()} DZD</strong></span>
-              <span>Reversé au Propriétaire: <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">{netDisbursedToOwnerDzd.toLocaleString()} DZD</strong></span>
+              <span>Commission Agence ({managementRate}% + TVA {configuredTvaRate}%): <strong className="text-[var(--ink)]">{formatMoney(agencyCommissionFeeDzd + agencyCommissionTvaDzd, businessCurrency)}</strong></span>
+              <span>Reversé au Propriétaire: <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">{formatMoney(netDisbursedToOwnerDzd, businessCurrency)}</strong></span>
             </div>
 
             <div className="flex items-center justify-between gap-4 pt-2 border-t border-[var(--atr-divider)]">
@@ -509,7 +516,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
       language={language}
       title={`Quittance ${previewQuittanceCode} · ${activeLease?.tenantName || 'Locataire'}`}
       subtitle={`${activeLease?.propertyTitle || ''} · ${monthNames[Math.max(0, periodMonth - 1)] || periodMonth} ${periodYear}`}
-      shareText={`Atrium Immobilier — Quittance de Loyer ${previewQuittanceCode}\nBien: ${activeLease?.propertyTitle || ''}\nLocataire: ${activeLease?.tenantName || ''}\nMontant encaissé: ${partialCalc.totalCollectedWithTimbreDzd.toLocaleString()} DZD (${paymentMethod})`}
+      shareText={`Atrium Immobilier — Quittance de Loyer ${previewQuittanceCode}\nBien: ${activeLease?.propertyTitle || ''}\nLocataire: ${activeLease?.tenantName || ''}\nMontant encaissé: ${formatMoney(partialCalc.totalCollectedWithTimbreDzd, businessCurrency)} (${paymentMethod})`}
       verifyUrl={quittanceVerifyUrl}
       qrValue={quittanceVerifyUrl}
       pngBlobFactory={() => renderCardOrLabelPngBlob(buildQuittanceCardParams())}

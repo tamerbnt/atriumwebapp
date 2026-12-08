@@ -17,9 +17,11 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { MedicalConsultation } from '../../../types';
 import { useMedicalData } from './medicalData';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -76,10 +78,11 @@ const getQueueStatusClassName = (status: MedicalConsultation['status']): string 
 };
 
 export const MedicalQueueView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -87,6 +90,8 @@ export const MedicalQueueView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -501,17 +506,17 @@ export const MedicalQueueView: React.FC<any> = () => {
       },
       {
         key: 'consultationFeeDzd',
-        header: isAr ? 'الأتعاب DZD' : 'Honoraires',
+        header: isAr ? 'الأتعاب' : 'Honoraires',
         sortable: true,
         minWidth: '115px',
         renderCell: (c) => (
           <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(c.consultationFeeDzd, 'DZD')}
+            {formatMoney(c.consultationFeeDzd, businessCurrency)}
           </div>
         ),
       },
     ],
-    [pinnedIds, branchesById, currentBranch, language, isAr, isFr]
+    [pinnedIds, branchesById, currentBranch, language, isAr, isFr, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -766,7 +771,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                       : c.status === 'InConsultation'
                       ? 'info'
                       : 'active',
-                  metricPrimary: formatMoney(c.consultationFeeDzd, 'DZD'),
+                  metricPrimary: formatMoney(c.consultationFeeDzd, businessCurrency),
                   metricSecondary: `${c.ticketNumber || c.id} · ${c.consultationDate.split('T')[0]}`,
                   isPinned: pinnedIds.has(c.id),
                   detailCol1: { heading: isAr ? 'السبب' : 'Motif', primaryText: c.chiefComplaint },
@@ -912,7 +917,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                     </button>
                     <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between">
                       <span className="t-small tabular-nums font-semibold text-[var(--brand-text)]">
-                        {formatMoney(cons.consultationFeeDzd, 'DZD')}
+                        {formatMoney(cons.consultationFeeDzd, businessCurrency)}
                       </span>
                       <button
                         type="button"
@@ -1126,25 +1131,27 @@ export const MedicalQueueView: React.FC<any> = () => {
                 {tab === 'finance' && (
                   <>
                     <InspectorSection
-                      title="Honoraires & Convention CNAS"
+                      title={cnasEnabled ? "Honoraires & Convention CNAS" : "Honoraires"}
                       index={0}
                     >
                       <InspectorCard>
                         <InspectorKeyValue
-                          label="Honoraires conventionnés"
-                          value={formatMoney(cons.consultationFeeDzd, 'DZD')}
+                          label={cnasEnabled ? "Honoraires conventionnés" : "Honoraires consultation"}
+                          value={formatMoney(cons.consultationFeeDzd, businessCurrency)}
                           mono
                         />
                         <InspectorKeyValue
-                          label="Ticket modérateur patient"
-                          value={formatMoney(cons.copayAmountDzd ?? 0, 'DZD')}
+                          label={cnasEnabled ? "Ticket modérateur patient" : "Reste à charge patient"}
+                          value={formatMoney(cons.copayAmountDzd ?? 0, businessCurrency)}
                           mono
                         />
-                        <InspectorKeyValue
-                          label="Prise en charge CNAS/Chifa"
-                          value={formatMoney(cons.insuranceShareDzd ?? 0, 'DZD')}
-                          mono
-                        />
+                        {cnasEnabled && (
+                          <InspectorKeyValue
+                            label="Prise en charge CNAS/Chifa"
+                            value={formatMoney(cons.insuranceShareDzd ?? 0, businessCurrency)}
+                            mono
+                          />
+                        )}
                         <InspectorKeyValue
                           label="Statut encaissement"
                           value={cons.isPaid ? 'Réglé ✓' : 'En attente de paiement'}

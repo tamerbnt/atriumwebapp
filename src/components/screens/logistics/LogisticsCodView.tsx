@@ -17,8 +17,10 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { cloneSnapshot, pickLocalizedText, registerUndoEntry } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { LogisticsShipment } from '../../../types';
@@ -62,10 +64,12 @@ import {
 } from '../../ui/kinetic';
 
 export const LogisticsCodView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, currentBusinessConfig, currentUser, branches, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentUser: s.currentUser,
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -77,6 +81,14 @@ export const LogisticsCodView: React.FC<any> = () => {
   const isEn = language === 'en';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const codRemittanceFeePercent = currentBusinessConfig?.categorySettings?.codRemittanceFeePercent ?? 1.5;
+
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('logistics_delivery', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
+  );
+  const isCodDischargeEnabled = capabilities.isModuleEnabled('cod_discharge', true);
+  const isDriverPayrollEnabled = capabilities.isModuleEnabled('driver_payroll', true);
 
   const {
     shipments,
@@ -117,7 +129,9 @@ export const LogisticsCodView: React.FC<any> = () => {
   const [isSfp01ModalOpen, setIsSfp01ModalOpen] = useState(false);
   const [receiptShipment, setReceiptShipment] = useState<LogisticsShipment | null>(null);
   const [trackingShipment, setTrackingShipment] = useState<LogisticsShipment | null>(null);
-  const [activeTab, setActiveTab] = useState<string>('shipments');
+  const [activeTab, setActiveTab] = useState<string>(() =>
+    isCodDischargeEnabled ? 'shipments' : isDriverPayrollEnabled ? 'driver_payroll' : 'operations'
+  );
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = tabTransition.settledTab;
 
@@ -159,6 +173,17 @@ export const LogisticsCodView: React.FC<any> = () => {
   );
   const pendingCount = deliveredShipments.length - settledCount;
 
+  const computeMerchantCodNet = useCallback(
+    (s: LogisticsShipment) => {
+      const codFee = Math.round((s.codAmountDzd * Math.max(0, codRemittanceFeePercent)) / 100);
+      return {
+        codFee,
+        net: s.codAmountDzd - s.shippingFeeDzd - codFee,
+      };
+    },
+    [codRemittanceFeePercent]
+  );
+
   const totalCodCollected = useMemo(
     () => deliveredShipments.reduce((acc, s) => acc + s.codAmountDzd, 0),
     [deliveredShipments]
@@ -167,7 +192,11 @@ export const LogisticsCodView: React.FC<any> = () => {
     () => deliveredShipments.reduce((acc, s) => acc + s.shippingFeeDzd, 0),
     [deliveredShipments]
   );
-  const totalNetToMerchants = totalCodCollected - totalShippingFees;
+  const totalCodFeeDeductions = useMemo(
+    () => deliveredShipments.reduce((acc, s) => acc + computeMerchantCodNet(s).codFee, 0),
+    [deliveredShipments, computeMerchantCodNet]
+  );
+  const totalNetToMerchants = totalCodCollected - totalShippingFees - totalCodFeeDeductions;
 
   const activeShipment = useMemo(() => {
     if (!selectedShipment) return null;
@@ -261,13 +290,13 @@ export const LogisticsCodView: React.FC<any> = () => {
         return sortDir === 'asc' ? cmp : -cmp;
       }
       if (sortBy === 'net') {
-        const cmp = (a.codAmountDzd - a.shippingFeeDzd) - (b.codAmountDzd - b.shippingFeeDzd);
+        const cmp = computeMerchantCodNet(a).net - computeMerchantCodNet(b).net;
         return sortDir === 'asc' ? cmp : -cmp;
       }
       return 0;
     });
     return list;
-  }, [filteredShipments, pinnedIds, sortBy, sortDir, branchesById, currentBranch, language]);
+  }, [filteredShipments, pinnedIds, sortBy, sortDir, branchesById, currentBranch, language, computeMerchantCodNet]);
 
   const handleSettle = useCallback(
     (id: string, merchant: string, netAmount: number) => {
@@ -384,7 +413,7 @@ export const LogisticsCodView: React.FC<any> = () => {
   const getCodRowMeta = useCallback(
     (s: LogisticsShipment): KineticRowMeta => {
       const isSettled = settledIds.includes(s.id);
-      const net = s.codAmountDzd - s.shippingFeeDzd;
+      const { net } = computeMerchantCodNet(s);
       const b = resolveRecordBranch(s, branchesById, currentBranch, language);
       return {
         avatarText: (s.merchantName || 'CD').slice(0, 2).toUpperCase(),
@@ -414,12 +443,12 @@ export const LogisticsCodView: React.FC<any> = () => {
         },
       };
     },
-    [settledIds, pinnedIds, branchesById, currentBranch, language, businessCurrency, isAr, isEn]
+    [settledIds, pinnedIds, branchesById, currentBranch, language, businessCurrency, isAr, isEn, computeMerchantCodNet]
   );
 
   const getCodFanActions = useCallback(
     (s: LogisticsShipment): KineticRowFanAction[] => {
-      const net = s.codAmountDzd - s.shippingFeeDzd;
+      const { net } = computeMerchantCodNet(s);
       const isSettled = settledIds.includes(s.id);
       return [
         {
@@ -452,12 +481,12 @@ export const LogisticsCodView: React.FC<any> = () => {
         },
       ];
     },
-    [settledIds, pinnedIds, isAr, isReadOnlyAuditor, handleSelectShipment, handleSettle, handleTogglePin]
+    [settledIds, pinnedIds, isAr, isReadOnlyAuditor, handleSelectShipment, handleSettle, handleTogglePin, computeMerchantCodNet]
   );
 
   const getCodDetailActions = useCallback(
     (s: LogisticsShipment): KineticDetailAction[] => {
-      const net = s.codAmountDzd - s.shippingFeeDzd;
+      const { net } = computeMerchantCodNet(s);
       const isSettled = settledIds.includes(s.id);
       return [
         {
@@ -490,7 +519,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         },
       ];
     },
-    [settledIds, pinnedIds, isAr, isReadOnlyAuditor, handleSelectShipment, handleSettle, handleTogglePin]
+    [settledIds, pinnedIds, isAr, isReadOnlyAuditor, handleSelectShipment, handleSettle, handleTogglePin, computeMerchantCodNet]
   );
 
   const handleExportCsv = useCallback(() => {
@@ -499,14 +528,16 @@ export const LogisticsCodView: React.FC<any> = () => {
       'Marchand',
       'Destinataire',
       'Agence / Hub',
-      'Brut Encaissé (DZD)',
-      'Commission (DZD)',
-      'Net Marchand (DZD)',
+      `Brut Encaissé (${businessCurrency})`,
+      `Frais Livraison (${businessCurrency})`,
+      `Comm. COD ${codRemittanceFeePercent}% (${businessCurrency})`,
+      `Net Marchand (${businessCurrency})`,
       'Statut',
     ];
     const rows = sortedShipments.map((s) => {
       const b = resolveRecordBranch(s, branchesById, currentBranch, language);
       const isSettled = settledIds.includes(s.id);
+      const { codFee, net } = computeMerchantCodNet(s);
       return [
         s.trackingCode,
         s.merchantName || '',
@@ -514,7 +545,8 @@ export const LogisticsCodView: React.FC<any> = () => {
         b.name,
         s.codAmountDzd,
         s.shippingFeeDzd,
-        s.codAmountDzd - s.shippingFeeDzd,
+        codFee,
+        net,
         isSettled ? 'Viré' : 'À Régler',
       ];
     });
@@ -524,7 +556,7 @@ export const LogisticsCodView: React.FC<any> = () => {
       rows
     );
     showToast(isAr ? 'تم تصدير كشف تسوية COD' : 'Bordereau de reversement CSV exporté', 'info');
-  }, [sortedShipments, branchesById, currentBranch, language, settledIds, isAr]);
+  }, [sortedShipments, branchesById, currentBranch, language, settledIds, isAr, businessCurrency, codRemittanceFeePercent, computeMerchantCodNet]);
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
@@ -649,13 +681,16 @@ export const LogisticsCodView: React.FC<any> = () => {
       },
       {
         key: 'fee',
-        header: 'Commission',
-        width: '1.1*',
-        renderCell: (s) => (
-          <span className="tabular-nums t-cap text-[var(--muted)]">
-            -{formatMoney(s.shippingFeeDzd, businessCurrency)}
-          </span>
-        ),
+        header: `Port + COD ${codRemittanceFeePercent}%`,
+        width: '1.3*',
+        renderCell: (s) => {
+          const { codFee } = computeMerchantCodNet(s);
+          return (
+            <span className="tabular-nums t-cap text-[var(--muted)]">
+              -{formatMoney(s.shippingFeeDzd + codFee, businessCurrency)}
+            </span>
+          );
+        },
       },
       {
         key: 'net',
@@ -664,7 +699,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         sortable: true,
         renderCell: (s) => (
           <span className="tabular-nums font-semibold t-small text-emerald-600 dark:text-emerald-400">
-            {formatMoney(s.codAmountDzd - s.shippingFeeDzd, businessCurrency)}
+            {formatMoney(computeMerchantCodNet(s).net, businessCurrency)}
           </span>
         ),
       },
@@ -688,7 +723,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         },
       },
     ],
-    [settledIds, isAr, isEn, branchesById, currentBranch, language, businessCurrency]
+    [settledIds, isAr, isEn, branchesById, currentBranch, language, businessCurrency, codRemittanceFeePercent, computeMerchantCodNet]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -744,30 +779,38 @@ export const LogisticsCodView: React.FC<any> = () => {
         onTransitionSettle={tabTransition.notifySettled}
         aria-label={isAr ? 'أقسام التحصيل COD' : isEn ? 'COD Sections' : 'Sections COD'}
         options={[
-          {
-            value: 'shipments',
-            label: isAr ? 'تسويات' : isEn ? 'Parcels' : 'Colis',
-            tooltip: isAr ? 'تسويات الطرود المسلّمة' : 'Rapprochement Colis',
-            count: deliveredShipments.length,
-          },
-          {
-            value: 'discharges',
-            label: isAr ? 'تبرئة' : isEn ? 'Discharges' : 'Décharges',
-            tooltip: isAr ? 'تبرئة الذمة ومستندات السائقين' : 'Bons de Décharge',
-            count: discharges.length,
-          },
-          {
-            value: 'remittances',
-            label: isAr ? 'دفعات' : isEn ? 'Batches' : 'Lots',
-            tooltip: isAr ? 'دفعات حوالات CCP SFP 01' : 'Lots CCP SFP 01',
-            count: remittances.length,
-          },
-          {
-            value: 'driver_payroll',
-            label: isAr ? 'أجور' : isEn ? 'Payroll' : 'Paie',
-            tooltip: isAr ? 'أجور وعمولات السائقين' : 'Paie Livreurs',
-            count: driverPayrollSummaries.length,
-          },
+          ...(isCodDischargeEnabled
+            ? [
+                {
+                  value: 'shipments',
+                  label: isAr ? 'تسويات' : isEn ? 'Parcels' : 'Colis',
+                  tooltip: isAr ? 'تسويات الطرود المسلّمة' : 'Rapprochement Colis',
+                  count: deliveredShipments.length,
+                },
+                {
+                  value: 'discharges',
+                  label: isAr ? 'تبرئة' : isEn ? 'Discharges' : 'Décharges',
+                  tooltip: isAr ? 'تبرئة الذمة ومستندات السائقين' : 'Bons de Décharge',
+                  count: discharges.length,
+                },
+                {
+                  value: 'remittances',
+                  label: isAr ? 'دفعات' : isEn ? 'Batches' : 'Lots',
+                  tooltip: isAr ? 'دفعات حوالات CCP SFP 01' : 'Lots CCP SFP 01',
+                  count: remittances.length,
+                },
+              ]
+            : []),
+          ...(isDriverPayrollEnabled
+            ? [
+                {
+                  value: 'driver_payroll',
+                  label: isAr ? 'أجور' : isEn ? 'Payroll' : 'Paie',
+                  tooltip: isAr ? 'أجور وعمولات السائقين' : 'Paie Livreurs',
+                  count: driverPayrollSummaries.length,
+                },
+              ]
+            : []),
           {
             value: 'operations',
             label: isAr ? 'عمليات' : isEn ? 'Operations' : 'Opérations',
@@ -830,8 +873,8 @@ export const LogisticsCodView: React.FC<any> = () => {
             }}
             darkCard={{
               label: isAr ? 'صافي مستحقات المتاجر للتحويل' : isEn ? 'Net Merchant Payout' : 'Solde Net à Reverser',
-              badgeCount: totalShippingFees,
-              badgePrefix: 'Comm. ',
+              badgeCount: totalShippingFees + totalCodFeeDeductions,
+              badgePrefix: 'Frais+COD ',
               badgeSuffix: ` ${businessCurrency}`,
               formatBadgeValue: (v) => Math.round(v).toLocaleString(),
               valueCount: totalNetToMerchants,
@@ -930,7 +973,7 @@ export const LogisticsCodView: React.FC<any> = () => {
             getFanActions={getCodFanActions}
             getDetailActions={getCodDetailActions}
             customActions={(s) => {
-              const net = s.codAmountDzd - s.shippingFeeDzd;
+              const { net } = computeMerchantCodNet(s);
               const isSettled = settledIds.includes(s.id);
               return [
                 ...(!isSettled && !isReadOnlyAuditor
@@ -1539,7 +1582,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         onSelectItem={(item) => handleSelectShipment(item)}
         onClose={() => setSelectedShipment(null)}
         renderBody={(s, tab) => {
-          const net = s.codAmountDzd - s.shippingFeeDzd;
+          const { codFee, net } = computeMerchantCodNet(s);
           const isSettled = settledIds.includes(s.id);
           if (tab === 'recipient') {
             return (
@@ -1635,8 +1678,13 @@ export const LogisticsCodView: React.FC<any> = () => {
                     value={formatMoney(s.codAmountDzd, businessCurrency)}
                   />
                   <InspectorKeyValue
-                    label={isAr ? 'العمولة' : 'Commission Livraison'}
+                    label={isAr ? 'رسوم التوصيل' : 'Frais Livraison'}
                     value={`-${formatMoney(s.shippingFeeDzd, businessCurrency)}`}
+                    tone="accent"
+                  />
+                  <InspectorKeyValue
+                    label={isAr ? `عمولة التحصيل (${codRemittanceFeePercent}%)` : `Commission COD (${codRemittanceFeePercent}%)`}
+                    value={`-${formatMoney(codFee, businessCurrency)}`}
                     tone="accent"
                     isLast
                   />
@@ -1664,7 +1712,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         pages={
           receiptShipment
             ? (() => {
-                const net = receiptShipment.codAmountDzd - receiptShipment.shippingFeeDzd;
+                const { codFee, net } = computeMerchantCodNet(receiptShipment);
                 const isSettled = settledIds.includes(receiptShipment.id);
                 return [
                   {
@@ -1685,7 +1733,8 @@ export const LogisticsCodView: React.FC<any> = () => {
                         heading: isAr ? 'التسوية المالية' : 'Décompte Financier',
                         rows: [
                           { label: isAr ? 'المبلغ المحصل' : 'Brut Encaissé', value: formatMoney(receiptShipment.codAmountDzd, businessCurrency) },
-                          { label: isAr ? 'عمولة التوصيل' : 'Commission Livraison', value: `-${formatMoney(receiptShipment.shippingFeeDzd, businessCurrency)}` },
+                          { label: isAr ? 'رسوم التوصيل' : 'Frais Livraison', value: `-${formatMoney(receiptShipment.shippingFeeDzd, businessCurrency)}` },
+                          { label: isAr ? `عمولة COD (${codRemittanceFeePercent}%)` : `Commission COD (${codRemittanceFeePercent}%)`, value: `-${formatMoney(codFee, businessCurrency)}` },
                           { label: isAr ? 'صافي المستحقات' : 'Net Reversé Marchand', value: formatMoney(net, businessCurrency) },
                         ],
                       },

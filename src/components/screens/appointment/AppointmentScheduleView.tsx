@@ -1598,7 +1598,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                 </Button>
                 <Button
                   type="button"
-                  tone="danger"
+                  tone="accent"
                   size={40}
                   onClick={() => {
                     updateAppointmentStatus(pendingCancelApt.id, 'Cancelled');

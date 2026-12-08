@@ -20,9 +20,11 @@ import {
   useAtriumSelector,
   showToast,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   shallowEqualObjects,
   useAtriumActions,
 } from '../../../services/store';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { computeScrapYield } from '../../../utils/manufacturingRules';
 import {
   validateWorkstationStartPrerequisites,
@@ -105,6 +107,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
     networkMode,
     lastSyncedAt,
     isSyncTimeout,
+    currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
       branches: s.branches,
@@ -117,10 +120,13 @@ export const ManufacturingWorkstationView: React.FC = () => {
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
       isSyncTimeout: s.isSyncTimeout || false,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const scrapTolerancePercent = currentBusinessConfig?.categorySettings?.scrapTolerancePercent ?? 3;
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
   const {
@@ -242,9 +248,9 @@ export const ManufacturingWorkstationView: React.FC = () => {
       evaluateScrapToleranceAlert({
         goodQty: parseInt(goodQuantityInput, 10) || 0,
         scrapQty: parseInt(scrapQuantityInput, 10) || 0,
-        maxTolerancePercent: 10,
+        maxTolerancePercent: scrapTolerancePercent,
       }),
-    [goodQuantityInput, scrapQuantityInput]
+    [goodQuantityInput, scrapQuantityInput, scrapTolerancePercent]
   );
 
   useEffect(() => {
@@ -434,10 +440,10 @@ export const ManufacturingWorkstationView: React.FC = () => {
     if (finishScrapEval.requiresNcr && scrapQty > 0) {
       const reasonObj = SCRAP_REASON_CODES.find((c) => c.id === selectedScrapReason);
       const reasonText = isAr
-        ? reasonObj?.labelAr || 'تجاوز نسبة الخردة >10%'
+        ? reasonObj?.labelAr || `تجاوز نسبة الخردة >${scrapTolerancePercent}%`
         : isEn
-        ? reasonObj?.labelEn || 'Excess scrap >10% tolerance'
-        : reasonObj?.labelFr || 'Dépassement tolérance rebut >10%';
+        ? reasonObj?.labelEn || `Excess scrap >${scrapTolerancePercent}% tolerance`
+        : reasonObj?.labelFr || `Dépassement tolérance rebut >${scrapTolerancePercent}%`;
       recordScrapWithNcr({
         orderId: currentOrder.id,
         orderNumber: currentOrder.orderNumber,
@@ -445,7 +451,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
         productName: currentOrder.productName,
         inspectorName: activeOperator?.fullName || currentUser?.fullName || 'Opérateur Poste',
         scrappedQuantity: scrapQty,
-        reason: `${reasonText} (${finishScrapEval.scrapPercent}% > 10%)`,
+        reason: `${reasonText} (${finishScrapEval.scrapPercent}% > ${scrapTolerancePercent}%)`,
         notes: 'NCR automatique fin de cycle poste (Gate 1 CMUP en attente)',
       });
       triggerAndonAlert({
@@ -457,7 +463,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
         orderNumber: currentOrder.orderNumber,
         raisedByName: activeOperator?.fullName || 'Opérateur',
         raisedByStaffId: activeOperator?.id,
-        message: `Taux de rebut critique ${finishScrapEval.scrapPercent}% (>10%) sur ${currentOrder.orderNumber}. Fiche NCR ouverte.`,
+        message: `Taux de rebut critique ${finishScrapEval.scrapPercent}% (>${scrapTolerancePercent}%) sur ${currentOrder.orderNumber}. Fiche NCR ouverte.`,
       });
     }
 
@@ -465,7 +471,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
       pieceEntry
         ? isAr
           ? `تم تسجيل ${goodQty} قطعة وحساب منحة الإنتاج`
-          : `Cycle enregistré : +${goodQty} u · Prime pièce ${formatMoney(centimesToDzd(pieceEntry.grossAmountCentimes), language)}`
+          : `Cycle enregistré : +${goodQty} u · Prime pièce ${formatMoney(centimesToDzd(pieceEntry.grossAmountCentimes), businessCurrency)}`
         : isAr
         ? `تم تسجيل ${goodQty} قطعة`
         : `Cycle enregistré : +${goodQty} u (${scrapQty} rebuts)`,
@@ -1269,8 +1275,8 @@ export const ManufacturingWorkstationView: React.FC = () => {
                   <div>
                     <div className="font-semibold">
                       {isAr
-                        ? `تجاوز نسبة الهدر (${finishScrapEval.scrapPercent}% > 10%)`
-                        : `Taux de rebut critique (${finishScrapEval.scrapPercent}% > 10%)`}
+                        ? `تجاوز نسبة الهدر (${finishScrapEval.scrapPercent}% > ${scrapTolerancePercent}%)`
+                        : `Taux de rebut critique (${finishScrapEval.scrapPercent}% > ${scrapTolerancePercent}%)`}
                     </div>
                     <div className="t-small">
                       {isAr
@@ -1460,7 +1466,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     <InspectorKeyValue label={isAr ? 'الهدف' : isEn ? 'Target Qty' : 'Quantité Cible'} value={`${ord.targetQuantity} u`} mono />
                     <InspectorKeyValue label={isAr ? 'المنجز' : isEn ? 'Produced' : 'Conformes Produits'} value={`${ordProduced} u`} mono tone="ok" />
                     <InspectorKeyValue label={isAr ? 'الخردة' : isEn ? 'Scrap' : 'Rebuts Cumulés'} value={`${ordScrap} u`} mono tone={ordScrap > 0 ? 'warn' : 'ok'} />
-                    <InspectorKeyValue label={isAr ? 'التكلفة الإجمالية' : isEn ? 'Total Cost' : 'Coût Engagé'} value={formatMoney(ord.totalCostDzd, language)} mono isLast />
+                    <InspectorKeyValue label={isAr ? 'التكلفة الإجمالية' : isEn ? 'Total Cost' : 'Coût Engagé'} value={formatMoney(ord.totalCostDzd, businessCurrency)} mono isLast />
                   </InspectorCard>
                 </InspectorSection>
                 <InspectorSection index={1}>

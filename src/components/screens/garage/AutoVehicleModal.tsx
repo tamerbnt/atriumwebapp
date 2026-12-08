@@ -237,7 +237,10 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
       mileageKm: parsedMileage,
       lastServiceKm: vehicleToEdit?.lastServiceKm ?? parsedMileage,
       lastServiceDate: vehicleToEdit?.lastServiceDate || new Date().toISOString().split('T')[0],
-      nextServiceKm: vehicleToEdit?.nextServiceKm ?? parsedMileage + 10000,
+      nextServiceKm:
+        vehicleToEdit?.nextServiceKm ??
+        parsedMileage + (vehicleToEdit?.serviceIntervalKm ?? 10000),
+      serviceIntervalKm: vehicleToEdit?.serviceIntervalKm ?? 10000,
       dailyAvgKm: Number.isFinite(parsedDaily) && parsedDaily > 0 ? parsedDaily : 50,
       carteGriseNumber: carteGriseNumber.trim() || undefined,
       techControlExpiry: techControlExpiry.trim() || undefined,

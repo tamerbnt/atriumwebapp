@@ -10,6 +10,7 @@ import {
 import type { GarageTechCommission, StaffMember, StaffPayrollRunRecord } from '../../../types/index';
 import { centimesToDzd, dzdToCentimes, roundHalfAwayFromZero } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData } from './garageData';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { LabelInput } from '../../ui/LabelInput';
@@ -30,6 +31,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
 }) => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const businessCurrency = useBusinessCurrency();
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const { garageTechCommissions, account, currentBusinessId, currentBranchId } = useAtriumSelector(
@@ -218,7 +220,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
               {L('Pending Commissions', 'Commissions en Attente', 'عمولات معلقة')}
             </span>
             <span className="t-card font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-              {formatMoney(pendingTotalDzd, language)}
+              {formatMoney(pendingTotalDzd, businessCurrency)}
             </span>
             <span className="t-cap text-[var(--muted)] block mt-0.5 tabular-nums">
               {pendingCommissions.length} {L('entries', 'lignes', 'بنود')}
@@ -398,7 +400,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
             <div className="grid grid-cols-2 gap-3">
               <LabelInput
                 type="number"
-                label={L('Labor Base (DZD) *', 'Base MO (DA) *', 'أجرة اليد العاملة (دج) *')}
+                label={L(`Labor Base (${businessCurrency}) *`, `Base MO (${businessCurrency}) *`, `أجرة اليد العاملة (${businessCurrency}) *`)}
                 value={laborBaseDzd}
                 onChange={setLaborBaseDzd}
                 required

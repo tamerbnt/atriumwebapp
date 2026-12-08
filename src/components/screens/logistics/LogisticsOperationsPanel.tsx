@@ -33,8 +33,9 @@ import {
 } from '../../../utils/logisticsDepth';
 import { formatMoney } from '../../../utils/rules';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { showToast } from '../../../services/store';
+import { showToast, useAtriumSelector, selectCurrentBusinessConfigFromState } from '../../../services/store';
 import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 
 interface LogisticsOperationsPanelProps {
   language: string;
@@ -85,6 +86,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
   const isEn = language === 'en';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const businessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const taxContext = useTaxRegimeContext();
+  const codRemittanceFeePercent = businessConfig?.categorySettings?.codRemittanceFeePercent ?? 1.5;
   const [section, setSection] = useState<OpSection>('fleet');
 
   // Fleet Log state
@@ -157,8 +161,10 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
         merchantName: selectedMerchant || merchantNames[0] || '',
         shipments,
         periodLabel,
+        codRemittanceFeePercent,
+        tvaRatePercent: taxContext.defaultTvaRate,
       }),
-    [selectedMerchant, merchantNames, shipments, periodLabel]
+    [selectedMerchant, merchantNames, shipments, periodLabel, codRemittanceFeePercent, taxContext.defaultTvaRate]
   );
 
   const freightPreview = useMemo(
@@ -167,8 +173,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
         distanceKm: Number(frtDist) || 0,
         weightTons: Number(frtTons) || 0,
         ratePerKmDzd: Number(frtRate) || 0,
+        tvaRatePercent: taxContext.defaultTvaRate,
       }),
-    [frtDist, frtTons, frtRate]
+    [frtDist, frtTons, frtRate, taxContext.defaultTvaRate]
   );
 
   const movingPreview = useMemo(
@@ -204,8 +211,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
         freightDzd: 180000,
         insuranceDzd: 25000,
         customsDutyRatePercent: Number(custDuty) || 0,
+        tvaRatePercent: taxContext.defaultTvaRate,
       }),
-    [custFob, custDuty]
+    [custFob, custDuty, taxContext.defaultTvaRate]
   );
 
   const towingPreview = useMemo(
@@ -295,7 +303,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                 <input type="number" min="0" step="0.1" value={liters} onChange={(e) => setLiters(e.target.value)} className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               </label>
               <label className="block">
-                <span className="t-cap text-[var(--text-3)]">Montant (DZD)</span>
+                <span className="t-cap text-[var(--text-3)]">Montant ({businessCurrency})</span>
                 <input type="number" min="0" value={costDzd} onChange={(e) => setCostDzd(e.target.value)} className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               </label>
               <label className="block">
@@ -357,7 +365,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </div>
             <div className="p-3 rounded-[var(--rad-ctl)] bg-[var(--pod)] space-y-1.5 t-cap">
               <div className="flex justify-between"><span>COD Brut ({invoicePreview.deliveredCount} livrés)</span><span className="font-semibold tabular-nums">{formatMoney(invoicePreview.grossCodDzd, businessCurrency)}</span></div>
-              <div className="flex justify-between"><span>Frais Livraison + Retours HT + TVA 19%</span><span className="font-semibold tabular-nums text-red-600">-{formatMoney(invoicePreview.totalFeesTtcDzd, businessCurrency)}</span></div>
+              <div className="flex justify-between"><span>Frais Livraison + Retours + Comm. COD ({codRemittanceFeePercent}%) + TVA {taxContext.defaultTvaRate}%</span><span className="font-semibold tabular-nums text-red-600">-{formatMoney(invoicePreview.totalFeesTtcDzd, businessCurrency)}</span></div>
               <div className="flex justify-between font-semibold border-t border-[var(--atr-divider)] pt-1.5"><span>Net à Payer Marchand</span><span className="tabular-nums text-emerald-600">{formatMoney(invoicePreview.netMerchantPayableDzd, businessCurrency)}</span></div>
               <div className="pt-1 space-y-0.5 text-[11px] font-mono text-[var(--text-3)]">
                 {invoicePreview.scfLines.map((ln) => (
@@ -490,11 +498,11 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               <input type="text" placeholder="Wilaya arrivée" value={frtDest} onChange={(e) => setFrtDest(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="number" min="1" placeholder="Distance km" value={frtDist} onChange={(e) => setFrtDist(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="number" min="0.5" step="0.5" placeholder="Tonnage (T)" value={frtTons} onChange={(e) => setFrtTons(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
-              <input type="number" min="10" placeholder="Tarif/km DZD" value={frtRate} onChange={(e) => setFrtRate(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
+              <input type="number" min="10" placeholder={`Tarif/km ${businessCurrency}`} value={frtRate} onChange={(e) => setFrtRate(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="text" placeholder="Nature cargaison" value={frtCargo} onChange={(e) => setFrtCargo(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
             </div>
             <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">
-              <span>Total TTC (incl. gasoil 8% + TVA 19%)</span>
+              <span>Total TTC (incl. gasoil 8% + TVA {taxContext.defaultTvaRate}%)</span>
               <span className="font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(freightPreview.totalTtcDzd, businessCurrency)}</span>
             </div>
             {!isReadOnlyAuditor && (
@@ -679,7 +687,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               <input type="text" placeholder="N° BL / LTA" value={custBl} onChange={(e) => setCustBl(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="text" placeholder="Port / Aéroport" value={custPort} onChange={(e) => setCustPort(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="text" placeholder="Position Tarifaire HS" value={custHs} onChange={(e) => setCustHs(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
-              <input type="number" min="0" placeholder="Valeur FOB DZD" value={custFob} onChange={(e) => setCustFob(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
+              <input type="number" min="0" placeholder={`Valeur FOB ${businessCurrency}`} value={custFob} onChange={(e) => setCustFob(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="number" min="0" max="60" placeholder="Taux DD %" value={custDuty} onChange={(e) => setCustDuty(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
             </div>
             <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">

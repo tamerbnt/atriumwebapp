@@ -26,6 +26,7 @@ import {
   type InspectionChecklistItem,
 } from '../../../utils/garageDepth';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData, type RepairOrder } from './garageData';
 import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { LabelInput } from '../../ui/LabelInput';
@@ -47,6 +48,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
 }) => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const businessCurrency = useBusinessCurrency();
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const { staff, currentUser } = useAtriumSelector(
@@ -120,7 +122,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
       showToast({
         type: 'success',
         title: L('Timer Stopped', 'Chrono Arrêté', 'تم إيقاف العداد'),
-        message: `${res.completedLog.durationMinutes} min · Commission: ${formatMoney(res.commissionRecord.commissionAmountDzd, language)}`,
+        message: `${res.completedLog.durationMinutes} min · Commission: ${formatMoney(res.commissionRecord.commissionAmountDzd, businessCurrency)}`,
       });
     }
   };

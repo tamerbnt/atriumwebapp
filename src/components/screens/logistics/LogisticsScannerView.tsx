@@ -21,6 +21,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { LogisticsShipment } from '../../../types';
@@ -98,10 +99,11 @@ const playSound = (type: 'success' | 'error') => {
 };
 
 export const LogisticsScannerView: React.FC = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -111,6 +113,11 @@ export const LogisticsScannerView: React.FC = () => {
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const cleanTrackingPrefix =
+    (currentBusinessConfig?.categorySettings?.parcelTrackingPrefix || 'ATR-')
+      .trim()
+      .replace(/-+$/, '')
+      .toUpperCase() || 'ATR';
   const { shipments, bags, parcelEvents, updateShipmentStatus, sealBag, addParcelEvent } =
     useLogisticsData();
 
@@ -851,8 +858,8 @@ export const LogisticsScannerView: React.FC = () => {
                   onChange={(e) => setScannedCode(e.target.value)}
                   placeholder={
                     isAr
-                      ? 'امسح باركود الشحنة بواسطة قارئ الباركود (Ex: ATR-EXP-88912)...'
-                      : 'Scannez le code-barres AWB (Lecteur HID ou caméra, ex: ATR-EXP-88912)...'
+                      ? `امسح باركود الشحنة بواسطة قارئ الباركود (Ex: ${cleanTrackingPrefix}-EXP-88912)...`
+                      : `Scannez le code-barres AWB (Lecteur HID ou caméra, ex: ${cleanTrackingPrefix}-EXP-88912)...`
                   }
                   className="lbi-field w-full bg-transparent border-0 pl-12 pr-44 py-4 t-label tabular-nums font-semibold text-[var(--ink)] outline-hidden"
                 />

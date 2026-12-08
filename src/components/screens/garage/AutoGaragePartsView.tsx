@@ -37,6 +37,7 @@ import type {
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { useGarageData, SparePart } from './garageData';
 import { AutoGaragePurchasingPanel } from './AutoGaragePurchasingPanel';
@@ -129,6 +130,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
@@ -599,7 +601,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         categoryLabel: p.category,
         statusLabel: `${p.stockQuantity} u.`,
         statusVariant: isLow ? 'warning' : 'active',
-        metricPrimary: formatMoney(p.sellingPriceDzd, language),
+        metricPrimary: formatMoney(p.sellingPriceDzd, businessCurrency),
         metricSecondary: `Min: ${p.minThreshold}`,
         branchName: br.name,
         branchCode: br.code,
@@ -610,8 +612,8 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         },
         detailCol2: {
           heading: isAr ? 'الأسعار والهامش' : isEn ? 'Pricing' : 'Tarifs Achat / Vente',
-          primaryText: formatMoney(p.sellingPriceDzd, language),
-          secondaryText: `${isAr ? 'شراء' : isEn ? 'Buy' : 'Achat'}: ${formatMoney(p.buyingPriceDzd, language)}`,
+          primaryText: formatMoney(p.sellingPriceDzd, businessCurrency),
+          secondaryText: `${isAr ? 'شراء' : isEn ? 'Buy' : 'Achat'}: ${formatMoney(p.buyingPriceDzd, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'المخزون والفرع' : isEn ? 'Stock & Branch' : 'Stock & Succursale',
@@ -620,7 +622,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         },
       };
     },
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, businessCurrency, currentBranch, language, isAr, isEn]
   );
 
   const getFanActions = useCallback(
@@ -766,11 +768,11 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         renderCell: (p) => (
           <div>
             <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
-              {formatMoney(p.sellingPriceDzd, language)}
+              {formatMoney(p.sellingPriceDzd, businessCurrency)}
             </div>
             {perms.canManageCatalogue && (
               <div className="t-cap text-[var(--muted)]">
-                Achat: {formatMoney(p.buyingPriceDzd, language)}
+                Achat: {formatMoney(p.buyingPriceDzd, businessCurrency)}
               </div>
             )}
           </div>
@@ -1309,7 +1311,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(part.stockQuantity * part.sellingPriceDzd, language)}
+                    value={formatMoney(part.stockQuantity * part.sellingPriceDzd, businessCurrency)}
                     tone="accent"
                     caption={`Valeur totale en rayon (${part.stockQuantity} unités)`}
                   />
@@ -1317,13 +1319,13 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 <InspectorSection index={1} title={isAr ? 'الأسعار والهامش' : 'Tarification & Seuil'}>
                   <InspectorCard>
                     {perms.canManageCatalogue && (
-                      <InspectorKeyValue label="Prix Achat Fournisseur" value={formatMoney(part.buyingPriceDzd, language)} />
+                      <InspectorKeyValue label="Prix Achat Fournisseur" value={formatMoney(part.buyingPriceDzd, businessCurrency)} />
                     )}
-                    <InspectorKeyValue label="Prix Vente Client" value={formatMoney(part.sellingPriceDzd, language)} tone="ok" />
+                    <InspectorKeyValue label="Prix Vente Client" value={formatMoney(part.sellingPriceDzd, businessCurrency)} tone="ok" />
                     {perms.canManageCatalogue && (
                       <InspectorKeyValue
                         label="Marge Brute Unitaire"
-                        value={formatMoney(part.sellingPriceDzd - part.buyingPriceDzd, language)}
+                        value={formatMoney(part.sellingPriceDzd - part.buyingPriceDzd, businessCurrency)}
                         tone="accent"
                       />
                     )}
@@ -1576,7 +1578,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 field="partBuyingPrice"
-                label={isAr ? 'سعر الشراء (دج)' : 'Prix d’Achat (DZD)'}
+                label={isAr ? `سعر الشراء (${businessCurrency})` : `Prix d’Achat (${businessCurrency})`}
                 type="number"
                 placeholder="4000"
                 value={buyingPriceDzd}
@@ -1588,7 +1590,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               />
               <LabelInput
                 field="partSellingPrice"
-                label={isAr ? 'سعر البيع (دج)' : 'Prix de Vente (DZD)'}
+                label={isAr ? `سعر البيع (${businessCurrency})` : `Prix de Vente (${businessCurrency})`}
                 type="number"
                 placeholder="6500"
                 value={sellingPriceDzd}
@@ -1771,7 +1773,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               />
               <LabelInput
                 field="poUnitCost"
-                label={isAr ? 'سعر الشراء الفردي (دج)' : 'Prix Achat Unitaire (DZD)'}
+                label={isAr ? `سعر الشراء الفردي (${businessCurrency})` : `Prix Achat Unitaire (${businessCurrency})`}
                 type="number"
                 placeholder="4000"
                 value={poUnitCost}
@@ -1801,7 +1803,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 {isAr ? 'إجمالي قيمة الطلبية HT:' : 'Montant Total Commande HT:'}
               </span>
               <span className="tabular-nums font-semibold t-card text-[var(--ink)]">
-                {formatMoney((parseInt(poQuantity, 10) || 0) * (parseFloat(poUnitCost) || 0), language)}
+                {formatMoney((parseInt(poQuantity, 10) || 0) * (parseFloat(poUnitCost) || 0), businessCurrency)}
               </span>
             </div>
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
@@ -1936,7 +1938,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         subtitle={sharePart ? `${sharePart.category} · ${sharePart.locationBin}` : undefined}
         shareText={
           sharePart
-            ? `Pièce ${sharePart.name} (SKU: ${sharePart.sku}) — Prix: ${formatMoney(sharePart.sellingPriceDzd, language)} · Rayon: ${sharePart.locationBin}`
+            ? `Pièce ${sharePart.name} (SKU: ${sharePart.sku}) — Prix: ${formatMoney(sharePart.sellingPriceDzd, businessCurrency)} · Rayon: ${sharePart.locationBin}`
             : ''
         }
         verifyUrl={sharePart ? buildVerificationUrl(`ATRIUM:PART:${sharePart.sku}:${sharePart.id}`) : undefined}
@@ -1947,7 +1949,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             ? exportCompositeCardSvgMarkup({
                 title: sharePart.name,
                 subtitle: `${sharePart.sku} · ${sharePart.locationBin}`,
-                badgeText: formatMoney(sharePart.sellingPriceDzd, language),
+                badgeText: formatMoney(sharePart.sellingPriceDzd, businessCurrency),
                 qrValue: buildVerificationUrl(`ATRIUM:PART:${sharePart.sku}:${sharePart.id}`),
                 barcodeValue: sharePart.oemReference || sharePart.sku,
                 barcodeFormat: /^\d{13}$/.test(sharePart.oemReference || sharePart.sku) ? 'ean13' : 'code128',
@@ -1960,7 +1962,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 renderCardOrLabelPngBlob({
                   title: sharePart.name,
                   subtitle: `${sharePart.sku} · ${sharePart.locationBin}`,
-                  badgeText: formatMoney(sharePart.sellingPriceDzd, language),
+                  badgeText: formatMoney(sharePart.sellingPriceDzd, businessCurrency),
                   qrValue: buildVerificationUrl(`ATRIUM:PART:${sharePart.sku}:${sharePart.id}`),
                   barcodeValue: sharePart.oemReference || sharePart.sku,
                   barcodeFormat: /^\d{13}$/.test(sharePart.oemReference || sharePart.sku) ? 'ean13' : 'code128',

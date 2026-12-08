@@ -6,6 +6,7 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
 } from '../../../services/store';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
@@ -35,17 +36,20 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
   onSave,
   orderToEdit,
 }) => {
-  const { account, language, currentBusiness, currentBranch, currentUser } = useAtriumSelector(
+  const { account, language, currentBusiness, currentBusinessConfig, currentBranch, currentUser } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
     }),
     shallowEqualObjects
   );
   const isAr = language === 'ar';
+  const overheadPercent = currentBusinessConfig?.categorySettings?.overheadPercent ?? 12;
+  const batchCodePrefix = (currentBusinessConfig?.categorySettings?.batchCodePrefix || 'LOT-').replace(/-+$/, '') || 'LOT';
   const { allocateDocumentNumber } = useAtriumActions();
   const { materials } = useManufacturingData();
 
@@ -139,6 +143,8 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
       (bomBreakdown
         ? Math.round(bomBreakdown.totalLaborMachineCostDzd * batchFactor)
         : Math.round((selectedBom.standardLaborHours || 10) * 1200 * batchFactor));
+    const baseCostDzd = matCostDzd + laborCostDzd;
+    const overheadCostDzd = Math.round(baseCostDzd * (Math.max(0, overheadPercent) / 100));
     const parsedPieceRate = Math.max(0, parseFloat(unitPieceRateDzd) || 0);
 
     const refDateIso = dueDate || new Date().toISOString().slice(0, 10);
@@ -163,7 +169,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
       scrapQuantity: orderToEdit?.scrapQuantity || 0,
       batchLotNumber:
         orderToEdit?.batchLotNumber ||
-        allocateDocumentNumber('mfg_lot', refDateIso, 'LOT').formattedNumber,
+        allocateDocumentNumber('mfg_lot', refDateIso, batchCodePrefix).formattedNumber,
       startDate: orderToEdit?.startDate || new Date().toISOString(),
       dueDate: new Date(dueDate).toISOString(),
       targetDueDate: new Date(dueDate).toISOString(),
@@ -171,7 +177,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
       assignedStation: station,
       totalMaterialCostDzd: matCostDzd,
       totalLaborCostDzd: laborCostDzd,
-      totalCostDzd: orderToEdit?.totalCostDzd ?? matCostDzd + laborCostDzd,
+      totalCostDzd: orderToEdit?.totalCostDzd ?? (baseCostDzd + overheadCostDzd),
       unitPieceRateCentimes: parsedPieceRate > 0 ? dzdToCentimes(parsedPieceRate) : orderToEdit?.unitPieceRateCentimes,
       clientName: clientName.trim() || undefined,
       notes: notes.trim() || undefined,
