@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { setScreenAction } from '../../../services/store';
 import { AtriumButton } from '../../ui/AtriumButton';
 import type { HomeKioskConfig } from './homeTypes';
+import { useHomeAccess } from './HomeShell';
 
 export interface HomeKioskCardProps {
   config: HomeKioskConfig;
@@ -13,6 +14,12 @@ export const HomeKioskCard: React.FC<HomeKioskCardProps> = ({
   config,
   className = '',
 }) => {
+  const { canAccessScreen } = useHomeAccess();
+
+  if (!canAccessScreen(config.targetScreen)) {
+    return null;
+  }
+
   const handleLaunch = () => {
     if (config.onNavigate) {
       config.onNavigate();

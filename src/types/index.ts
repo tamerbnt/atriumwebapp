@@ -9350,7 +9350,6 @@ export type ActiveScreen =
   | 'realestate_mandates'
   // Phase 2 Section 6.10 Unified BI & Executive Multi-Branch Workspace
   | 'bi_reports'
-  | 'workspace'
   // Atrium Tasks & Team Work + Category-Native Business Websites
   | 'tasks'
   | 'website'

@@ -1,10 +1,11 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import { ArrowUpRight, CheckSquare, LayoutDashboard, Plus, ChevronDown, Compass } from 'lucide-react';
 import { Menu, MenuEntry } from '@/atrium/core';
 import {
   ActiveScreen,
   useDashboardShellState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   useAtriumSelector,
   shallowEqualObjects,
@@ -27,9 +28,18 @@ import {
 } from './homeLocalization';
 
 const HomeRoleContext = createContext<string>('owner');
+const HomeAccessContext = createContext<{
+  canAccessScreen: (screen: ActiveScreen) => boolean;
+}>({
+  canAccessScreen: () => true,
+});
 
 export function useHomeRole(): string {
   return useContext(HomeRoleContext);
+}
+
+export function useHomeAccess(): { canAccessScreen: (screen: ActiveScreen) => boolean } {
+  return useContext(HomeAccessContext);
 }
 
 /** Tokenized Pod surface for Hero Pulse column */
@@ -79,11 +89,13 @@ export const HomeShell: React.FC<HomeShellProps> = ({
   } = useDashboardShellState();
 
   const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
+  const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
   const {
     currentUser,
     accountId,
     rbacPermissions,
+    regionalBranchAssignments,
     activePmRole,
     activeGarageRole,
     activeRealEstateRole,
@@ -96,11 +108,16 @@ export const HomeShell: React.FC<HomeShellProps> = ({
     activeAppointmentRole,
     activePosRole,
     activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
   } = useAtriumSelector(
     (s) => ({
       currentUser: s.currentUser,
       accountId: s.account?.id || null,
       rbacPermissions: s.rbacPermissions,
+      regionalBranchAssignments: s.regionalBranchAssignments,
       activePmRole: s.activePmRole || 'direction',
       activeGarageRole: s.activeGarageRole || 'gerant',
       activeRealEstateRole: s.activeRealEstateRole || 'direction',
@@ -113,6 +130,10 @@ export const HomeShell: React.FC<HomeShellProps> = ({
       activeAppointmentRole: s.activeAppointmentRole || 'owner',
       activePosRole: s.activePosRole || 'owner',
       activeEducationRole: s.activeEducationRole || 'owner',
+      activeTradingRole: s.activeTradingRole || 'gerant',
+      activeMedicalRole: s.activeMedicalRole || 'medecin_chef',
+      activeRentalRole: s.activeRentalRole || 'owner',
+      activeFreelanceRole: s.activeFreelanceRole || 'owner',
     }),
     shallowEqualObjects
   );
@@ -122,27 +143,70 @@ export const HomeShell: React.FC<HomeShellProps> = ({
   const greeting = getTimeGreeting(language);
 
   const homeCategory = normalizeBusinessCategory(currentBusiness?.category);
-  const homePermState = {
-    currentUser,
-    businessId: currentBusiness?.id,
-    activePmRole,
-    activeGarageRole,
-    activeRealEstateRole,
-    activeManufacturingRole,
-    activeLegalRole,
-    activeLogisticsRole,
-    activeContractorRole,
-    activeAgriRole,
-    activeMembershipRole,
-    activeAppointmentRole,
-    activePosRole,
-    activeEducationRole,
-    rbacMatrix: (rbacPermissions || []).filter(
-      (r) => r.businessId === currentBusiness?.id && !r.deletedAt
-    ),
-  };
+  const homePermState = useMemo(
+    () => ({
+      currentUser,
+      accountId,
+      businessId: currentBusiness?.id,
+      branchId: currentBranch?.id,
+      activePmRole,
+      activeGarageRole,
+      activeRealEstateRole,
+      activeManufacturingRole,
+      activeLegalRole,
+      activeLogisticsRole,
+      activeContractorRole,
+      activeAgriRole,
+      activeMembershipRole,
+      activeAppointmentRole,
+      activePosRole,
+      activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
+      regionalBranchAssignments,
+      businessConfig: currentBusinessConfig,
+      rbacMatrix: (rbacPermissions || []).filter(
+        (r) => r.businessId === currentBusiness?.id && !r.deletedAt
+      ),
+    }),
+    [
+      currentUser,
+      accountId,
+      currentBusiness?.id,
+      currentBranch?.id,
+      activePmRole,
+      activeGarageRole,
+      activeRealEstateRole,
+      activeManufacturingRole,
+      activeLegalRole,
+      activeLogisticsRole,
+      activeContractorRole,
+      activeAgriRole,
+      activeMembershipRole,
+      activeAppointmentRole,
+      activePosRole,
+      activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
+      regionalBranchAssignments,
+      currentBusinessConfig,
+      rbacPermissions,
+    ]
+  );
+
+  const canAccessScreen = useCallback(
+    (screen: ActiveScreen) => canAccessRoute(homeCategory, homePermState, screen),
+    [homeCategory, homePermState]
+  );
+
+  const homeAccessValue = useMemo(() => ({ canAccessScreen }), [canAccessScreen]);
+
   const canQuickCreateTask =
-    isTasksModuleEnabled(accountId) && canAccessRoute(homeCategory, homePermState, 'tasks');
+    isTasksModuleEnabled(accountId) && canAccessScreen('tasks');
 
   const hallTitle =
     titleOverride || getCategoryHomeTitle(currentBusiness?.category, language);
@@ -164,7 +228,15 @@ export const HomeShell: React.FC<HomeShellProps> = ({
     roleLabel,
   ].filter(Boolean);
 
-  const baseMenuItems: MenuEntry[] = quickActions.map((action) => ({
+  const visibleQuickActions = useMemo(
+    () =>
+      quickActions.filter((action) =>
+        action.targetScreen ? canAccessScreen(action.targetScreen) : true
+      ),
+    [quickActions, canAccessScreen]
+  );
+
+  const baseMenuItems: MenuEntry[] = visibleQuickActions.map((action) => ({
     id: action.id,
     label: action.label,
     description: action.description,
@@ -197,22 +269,27 @@ export const HomeShell: React.FC<HomeShellProps> = ({
         ]
       : baseMenuItems;
 
+  const allowedDashboardTarget =
+    dashboardTarget && canAccessScreen(dashboardTarget) ? dashboardTarget : null;
+
   const handleOpenDashboard = () => {
+    if (!allowedDashboardTarget) return;
     if (onNavigateDashboard) {
       onNavigateDashboard();
-    } else if (dashboardTarget) {
-      setScreenAction(dashboardTarget);
+    } else {
+      setScreenAction(allowedDashboardTarget);
     }
   };
 
   return (
     <HomeRoleContext.Provider value={roleKey}>
-      <DashboardBentoFrame
-        theme={theme}
-        isRtl={isRtl}
-        isOffline={networkMode === 'offline'}
-        isTimedOut={false}
-        isSyncing={isSyncing}
+      <HomeAccessContext.Provider value={homeAccessValue}>
+        <DashboardBentoFrame
+          theme={theme}
+          isRtl={isRtl}
+          isOffline={networkMode === 'offline'}
+          isTimedOut={false}
+          isSyncing={isSyncing}
         lastSyncedAt={lastSyncedAt}
         onRetry={retryCloudSync}
         data-testid={testId}
@@ -288,7 +365,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
               />
             )}
 
-            {dashboardTarget && (
+            {allowedDashboardTarget && (
               <AtriumButton
                 variant="primary"
                 size="md"
@@ -316,7 +393,8 @@ export const HomeShell: React.FC<HomeShellProps> = ({
         <div className="flex flex-col gap-[var(--pod-gap,16px)] min-w-0">
           {children}
         </div>
-      </DashboardBentoFrame>
+        </DashboardBentoFrame>
+      </HomeAccessContext.Provider>
     </HomeRoleContext.Provider>
   );
 };
@@ -367,7 +445,18 @@ export const HomeCardsGrid: React.FC<HomeCardsGridProps> = ({
   children,
   className = '',
 }) => {
-  const validChildren = React.Children.toArray(children).filter(Boolean);
+  const { canAccessScreen } = useHomeAccess();
+  const validChildren = React.Children.toArray(children)
+    .filter(Boolean)
+    .filter((child) => {
+      if (React.isValidElement<{ config?: { targetScreen?: ActiveScreen }; targetScreen?: ActiveScreen }>(child)) {
+        const target = child.props?.config?.targetScreen || child.props?.targetScreen;
+        if (target && !canAccessScreen(target)) {
+          return false;
+        }
+      }
+      return true;
+    });
   const count = validChildren.length;
 
   const colsClass = count <= 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2';

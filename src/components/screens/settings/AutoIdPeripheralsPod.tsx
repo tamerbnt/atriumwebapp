@@ -56,7 +56,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
     shallowEqualObjects
   );
   const canonicalCat = normalizeBusinessCategory(currentBusiness?.category);
-  const effectiveRole = getEffectiveUserRole(currentUser?.role);
+  const effectiveRole = getEffectiveUserRole(canonicalCat, { currentUser });
   const capabilities = resolveCategoryCapabilities(canonicalCat, effectiveRole, currentBusinessConfig);
   const showUsbHid = capabilities.channels.usbHid;
   const showWebNfc = capabilities.channels.webNfc;

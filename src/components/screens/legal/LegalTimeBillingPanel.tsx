@@ -9,6 +9,7 @@ import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { t } from '../../../utils/i18n';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import type { SupportedLanguage as Language, LegalFeeInvoice, LegalMatter, LegalTimeEntry } from '../../../types';
 
 interface LegalTimeBillingPanelProps {
@@ -50,6 +51,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
   onDeleteTimeEntry,
   onGenerateFeeInvoice,
 }) => {
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const [matterId, setMatterId] = useState<string>(matters[0]?.id || '');
   const [activityType, setActivityType] = useState<LegalTimeEntry['activityType']>('redaction');
@@ -97,6 +99,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
 
   const handleLogTime = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!description.trim()) {
       showToast(t('legal_depth_time_desc_required', language), 'error');
       return;
@@ -144,6 +147,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
   };
 
   const handleConvertToInvoice = () => {
+    if (isReadOnlyAuditor) return;
     const firstSelected = timeEntries.find((e) => selectedIds.includes(e.id));
     const targetMatter = matters.find((m) => m.id === firstSelected?.matterId) || selectedMatter;
     const res = onGenerateFeeInvoice({
@@ -196,6 +200,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
       </div>
 
       {/* Quick Time Entry Form */}
+      {!isReadOnlyAuditor && (
       <form onSubmit={handleLogTime} className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
         <div className="md:col-span-2">
           <label className="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1">
@@ -292,6 +297,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
           <span>{t('legal_depth_billable_label', language)}</span>
         </label>
       </form>
+      )}
 
       {/* Time Entries & Invoice Conversion Bar */}
       <div className="space-y-3">
@@ -353,7 +359,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
             <AtriumButton
               variant="primary"
               size="sm"
-              disabled={selectedIds.length === 0}
+              disabled={isReadOnlyAuditor || selectedIds.length === 0}
               onClick={handleConvertToInvoice}
               icon={<Receipt size={14} />}
               className="whitespace-nowrap shrink-0"
@@ -440,7 +446,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
                         </span>
                       </td>
                       <td className="py-2 px-3 text-right">
-                        {!entry.isBilled && (
+                        {!entry.isBilled && !isReadOnlyAuditor && (
                           <button
                             type="button"
                             onClick={() => onDeleteTimeEntry(entry.id)}

@@ -28,6 +28,7 @@ import { emitGuideAction } from '../../../guide/guideStore';
 import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
 import { useLegalData } from './legalData';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { LegalTimeBillingPanel } from './LegalTimeBillingPanel';
 import { LegalTradeSpecialtyPanel } from './LegalTradeSpecialtyPanel';
 import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWorkspace';
@@ -129,6 +130,7 @@ export const LegalTrustView: React.FC<any> = () => {
   );
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const {
     matters,
@@ -908,12 +910,16 @@ export const LegalTrustView: React.FC<any> = () => {
           setCarpaTab('sequestre');
         },
       },
-      {
-        id: 'release',
-        label: isAr ? 'إفراج' : 'Débloquer',
-        icon: <Unlock className="w-[15px] h-[15px]" />,
-        onClick: () => handleReleaseTrustFunds(m),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'release',
+              label: isAr ? 'إفراج' : 'Débloquer',
+              icon: <Unlock className="w-[15px] h-[15px]" />,
+              onClick: () => handleReleaseTrustFunds(m),
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: pinnedIds.has(m.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
@@ -921,7 +927,7 @@ export const LegalTrustView: React.FC<any> = () => {
         onClick: () => handleTogglePin(m.id),
       },
     ],
-    [isAr, handleReleaseTrustFunds, pinnedIds, handleTogglePin]
+    [isAr, isReadOnlyAuditor, handleReleaseTrustFunds, pinnedIds, handleTogglePin]
   );
 
   const getCarpaDetailActions = useCallback(
@@ -935,12 +941,16 @@ export const LegalTrustView: React.FC<any> = () => {
           setCarpaTab('sequestre');
         },
       },
-      {
-        id: 'release',
-        label: isAr ? 'إفراج عن الوديعة' : 'Débloquer Séquestre',
-        icon: <Unlock className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
-        onClick: () => handleReleaseTrustFunds(m),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'release',
+              label: isAr ? 'إفراج عن الوديعة' : 'Débloquer Séquestre',
+              icon: <Unlock className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+              onClick: () => handleReleaseTrustFunds(m),
+            },
+          ]
+        : []),
       {
         id: 'statement',
         label: isAr ? 'كشف CARPA' : 'Relevé CARPA',
@@ -954,7 +964,7 @@ export const LegalTrustView: React.FC<any> = () => {
         onClick: () => handleTogglePin(m.id),
       },
     ],
-    [isAr, handleReleaseTrustFunds, pinnedIds, handleTogglePin]
+    [isAr, isReadOnlyAuditor, handleReleaseTrustFunds, pinnedIds, handleTogglePin]
   );
 
   const resetAllFilters = useCallback(() => {
@@ -1579,15 +1589,18 @@ export const LegalTrustView: React.FC<any> = () => {
                           onChange={setCadastralNumber}
                         />
                       </div>
+                      {!isReadOnlyAuditor && (
                       <InspectorWideButton
                         label={isAr ? 'تأكيد الإشهار العقاري' : 'Valider la Publicité'}
                         icon={<Building2 size={14} />}
                         onClick={handleVerifyCadastre}
                       />
+                      )}
                     </div>
                   )}
                 </InspectorSection>
 
+                {!isReadOnlyAuditor && (
                 <InspectorSection index={2} title={isAr ? 'الشرط الثاني: رمز الأمان PIN' : 'Verrou 2 : Code PIN Notaire'}>
                   <div
                     data-sq="card"
@@ -1628,6 +1641,7 @@ export const LegalTrustView: React.FC<any> = () => {
                     />
                   </div>
                 </InspectorSection>
+                )}
               </>
             );
           }}
@@ -1814,11 +1828,15 @@ export const LegalTrustView: React.FC<any> = () => {
         <ScreenHeaderBar
           icon={<Scale size={22} />}
           title={isAr ? 'المحاسبة' : isEn ? 'Ledger' : 'Comptabilité'}
-          primaryAction={{
-            label: isAr ? 'قيد محاسبي جديد' : 'Nouvelle Écriture SCF',
-            onClick: () => setIsSCFModalOpen(true),
-            dataAction: 'legal-fee',
-          }}
+          primaryAction={
+            isReadOnlyAuditor
+              ? undefined
+              : {
+                  label: isAr ? 'قيد محاسبي جديد' : 'Nouvelle Écriture SCF',
+                  onClick: () => setIsSCFModalOpen(true),
+                  dataAction: 'legal-fee',
+                }
+          }
         />
 
         {isPhase2_5Enabled() && (
@@ -1999,8 +2017,8 @@ export const LegalTrustView: React.FC<any> = () => {
             emptyDescription={
               isAr ? 'سجل قيداً جديداً أو عدّل المرشحات.' : 'Saisissez une écriture ou réinitialisez les filtres.'
             }
-            primaryActionLabel={isAr ? 'قيد جديد' : 'Nouvelle Écriture SCF'}
-            onAddFirstItem={() => setIsSCFModalOpen(true)}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'قيد جديد' : 'Nouvelle Écriture SCF'}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsSCFModalOpen(true)}
             hasActiveFilters={hasAnyFilters}
             onResetFilters={resetAllFilters}
           />
@@ -2387,19 +2405,25 @@ export const LegalTrustView: React.FC<any> = () => {
           icon={<CreditCard size={22} />}
           title={isAr ? 'الصندوق' : isEn ? 'Closing' : 'Caisse'}
           secondaryActions={
-            <AtriumButton
-              variant="outline"
-              onClick={() => setIsClosureModalOpen(true)}
-              icon={<ShieldCheck size={14} />}
-            >
-              {isAr ? 'محضر إغلاق الصندوق' : 'Arrêté de Caisse (PV)'}
-            </AtriumButton>
+            !isReadOnlyAuditor ? (
+              <AtriumButton
+                variant="outline"
+                onClick={() => setIsClosureModalOpen(true)}
+                icon={<ShieldCheck size={14} />}
+              >
+                {isAr ? 'محضر إغلاق الصندوق' : 'Arrêté de Caisse (PV)'}
+              </AtriumButton>
+            ) : undefined
           }
-          primaryAction={{
-            label: isAr ? 'قبض نقدي جديد' : 'Encaisser Espèces',
-            onClick: () => setIsNewReceiptModalOpen(true),
-            dataAction: 'legal-fee',
-          }}
+          primaryAction={
+            isReadOnlyAuditor
+              ? undefined
+              : {
+                  label: isAr ? 'قبض نقدي جديد' : 'Encaisser Espèces',
+                  onClick: () => setIsNewReceiptModalOpen(true),
+                  dataAction: 'legal-fee',
+                }
+          }
         />
 
         <ScreenKpiBanner
@@ -2523,8 +2547,8 @@ export const LegalTrustView: React.FC<any> = () => {
             emptyDescription={
               isAr ? 'قم بتسجيل قبض نقدي جديد.' : 'Enregistrez un nouvel encaissement.'
             }
-            primaryActionLabel={isAr ? 'قبض نقدي' : 'Encaisser Espèces'}
-            onAddFirstItem={() => setIsNewReceiptModalOpen(true)}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'قبض نقدي' : 'Encaisser Espèces'}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsNewReceiptModalOpen(true)}
             hasActiveFilters={hasAnyFilters}
             onResetFilters={resetAllFilters}
           />
@@ -3075,12 +3099,16 @@ export const LegalTrustView: React.FC<any> = () => {
               icon: <Eye size={14} />,
               onClick: () => setSelectedMatter(m),
             },
-            {
-              id: 'release',
-              label: isAr ? 'إفراج عن الوديعة' : 'Débloquer Séquestre',
-              icon: <Unlock size={14} />,
-              onClick: () => handleReleaseTrustFunds(m),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'release',
+                    label: isAr ? 'إفراج عن الوديعة' : 'Débloquer Séquestre',
+                    icon: <Unlock size={14} />,
+                    onClick: () => handleReleaseTrustFunds(m),
+                  },
+                ]
+              : []),
             {
               id: 'statement',
               label: isAr ? 'كشف CARPA' : 'Relevé CARPA',
@@ -3176,7 +3204,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   tone={(m.trustEscrowBalanceDzd || 0) > 0 ? 'accent' : 'ok'}
                   caption="Fonds Mandant Sous Séquestre CARPA (Inaliénable)"
                   action={
-                    (m.trustEscrowBalanceDzd || 0) > 0
+                    !isReadOnlyAuditor && (m.trustEscrowBalanceDzd || 0) > 0
                       ? {
                           label: isAr ? 'الإفراج عن الوديعة' : 'Débloquer Séquestre',
                           onClick: () => handleReleaseTrustFunds(m),
@@ -3189,14 +3217,18 @@ export const LegalTrustView: React.FC<any> = () => {
               <InspectorSection index={1}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'release',
-                      label: isAr ? 'إفراج' : 'Débloquer',
-                      icon: <Unlock size={16} />,
-                      primary: true,
-                      disabled: !m.trustEscrowBalanceDzd || m.trustEscrowBalanceDzd === 0,
-                      onClick: () => handleReleaseTrustFunds(m),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'release',
+                            label: isAr ? 'إفراج' : 'Débloquer',
+                            icon: <Unlock size={16} />,
+                            primary: true,
+                            disabled: !m.trustEscrowBalanceDzd || m.trustEscrowBalanceDzd === 0,
+                            onClick: () => handleReleaseTrustFunds(m),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'statement',
                       label: isAr ? 'كشف CARPA' : 'Relevé CARPA',

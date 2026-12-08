@@ -73,6 +73,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentStaffFromState,
   selectSelectedMemberFromState,
   selectTerminologyFromState,
@@ -110,7 +111,8 @@ import { TaskDropdown, resolveUserCurrentTasks } from './TaskDropdown';
 import { Menu, MenuTriggerProps } from '@/atrium/core';
 import { LiveButton, LiveIconButton } from '../ui/live';
 import { canAccessRoute } from '../../utils/routePermissions';
-import { normalizeBusinessCategory } from '../../utils/staffRules';
+import { getEffectiveUserRole, normalizeBusinessCategory } from '../../utils/staffRules';
+import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
 import {
   TopBarSearchDropdown,
   type TopBarSearchDropdownHandle,
@@ -263,6 +265,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     rbacPermissions,
     accountId,
     actingStaffSession,
+    businessConfig,
   } = useAtriumSelector(
     (s) => ({
       activeScreen: s.activeScreen,
@@ -297,6 +300,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       rbacPermissions: s.rbacPermissions,
       accountId: s.account?.id || null,
       actingStaffSession: s.actingStaffSession || null,
+      businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -324,7 +328,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
     activeRentalRole,
     activeFreelanceRole,
     rbacMatrix: topBarRbacMatrix,
+    businessConfig,
   };
+  const topBarEffectiveRole = getEffectiveUserRole(topBarCategory, topBarPermState);
+  const topBarCapabilities = resolveCategoryCapabilities(topBarCategory, topBarEffectiveRole, businessConfig);
   const canOpenSettings = canAccessRoute(topBarCategory, topBarPermState, 'settings');
   const canOpenPreferences = canAccessRoute(topBarCategory, topBarPermState, 'preferences');
 
@@ -1295,22 +1302,24 @@ const TopBarInner: React.FC<TopBarProps> = ({
         />
 
         {/* Universal Auto-ID Camera / NFC / RFID Scanner */}
-        <LiveIconButton
-          icon={<QrCode size={18} strokeWidth={1.5} />}
-          tone="ghost"
-          shape="squircle"
-          data-sq="bar-ctl"
-          onClick={() => setIsUniversalScannerOpen(true)}
-          className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
-          title={
-            language === 'ar'
-              ? 'الماسح الشامل (QR / باركود / NFC / RFID)'
-              : language === 'fr'
-              ? 'Scanner Universel (QR / Code-barres / NFC / RFID)'
-              : 'Universal Scanner (QR / Barcode / NFC / RFID)'
-          }
-          aria-label="Open universal Auto-ID scanner"
-        />
+        {topBarCapabilities.hasAnyCaptureChannel && (
+          <LiveIconButton
+            icon={<QrCode size={18} strokeWidth={1.5} />}
+            tone="ghost"
+            shape="squircle"
+            data-sq="bar-ctl"
+            onClick={() => setIsUniversalScannerOpen(true)}
+            className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
+            title={
+              language === 'ar'
+                ? 'الماسح الشامل (QR / باركود / NFC / RFID)'
+                : language === 'fr'
+                ? 'Scanner Universel (QR / Code-barres / NFC / RFID)'
+                : 'Universal Scanner (QR / Barcode / NFC / RFID)'
+            }
+            aria-label="Open universal Auto-ID scanner"
+          />
+        )}
 
         {/* Current User Tasks Menu & Quick Check/Uncheck Dropdown */}
         <div ref={taskMenuRef} className="relative">
@@ -1545,7 +1554,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       </div>
 
     </header>
-    {isUniversalScannerOpen && (
+    {isUniversalScannerOpen && topBarCapabilities.hasAnyCaptureChannel && (
       <UniversalCameraScannerModal
         isOpen={isUniversalScannerOpen}
         onClose={() => setIsUniversalScannerOpen(false)}

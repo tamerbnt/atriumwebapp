@@ -936,6 +936,7 @@ export interface ResolvedCategoryCapabilities {
   supportsStaffBadgeCard: boolean;
   allows80mmThermal: boolean;
   showsWilayaTariffs: boolean;
+  hasAnyCaptureChannel: boolean;
   isModuleEnabled: (moduleId: string, applyRoleOverrides?: boolean) => boolean;
   isScreenEnabledByModules: (screen: string) => boolean;
 }
@@ -1131,6 +1132,56 @@ export function resolveCategoryCapabilities(
     if (screen === 'website') return isModuleEnabled('website');
     if (screen === 'bi_reports') return isModuleEnabled('bi_reports');
     if (screen === 'history') return isModuleEnabled('history');
+
+    switch (cat) {
+      case 'membership_session':
+        if (screen === 'scheduler') {
+          return isModuleEnabled('coach_schedule') || isModuleEnabled('court_resource_booking');
+        }
+        if (screen === 'shop') return isModuleEnabled('pro_shop');
+        break;
+      case 'appointment_service':
+        if (screen === 'scheduler') return isModuleEnabled('stylist_calendar');
+        if (screen === 'shop') return isModuleEnabled('service_catalog');
+        break;
+      case 'project_milestone':
+        if (screen === 'pm_crea_production') {
+          return isModuleEnabled('posm_print') || isModuleEnabled('bat_proofing');
+        }
+        break;
+      case 'freelance_solo':
+        if (screen === 'registrations') return isModuleEnabled('client_proposals');
+        if (screen === 'analytics') return isModuleEnabled('time_tracker');
+        break;
+      case 'trading_commercial':
+        if (screen === 'trading_sales') return isModuleEnabled('commercial_docs');
+        if (screen === 'trading_purchases') {
+          return isModuleEnabled('stock') || isModuleEnabled('wms_inventory') || isModuleEnabled('commercial_docs');
+        }
+        break;
+      case 'medical_clinic':
+        if (screen === 'registrations') return isModuleEnabled('patient_records');
+        if (screen === 'scheduler') return isModuleEnabled('waiting_queue');
+        break;
+      case 'legal_accounting':
+        if (screen === 'scheduler') return isModuleEnabled('hearings_deadlines');
+        break;
+      case 'logistics_delivery':
+        if (screen === 'registrations') return isModuleEnabled('parcel_tracking');
+        if (screen === 'scheduler') return isModuleEnabled('driver_manifests');
+        if (screen === 'finance') {
+          return isModuleEnabled('cod_discharge') || isModuleEnabled('driver_payroll');
+        }
+        break;
+      case 'construction_contractor':
+        if (screen === 'shop') {
+          return isModuleEnabled('full_boq_tenders') || isModuleEnabled('material_requisitions');
+        }
+        break;
+      default:
+        break;
+    }
+
     return true;
   };
 
@@ -1138,6 +1189,10 @@ export function resolveCategoryCapabilities(
     cat === 'logistics_delivery' ||
     isModuleEnabled('wilaya_tariffs', false) ||
     isModuleEnabled('driver_rounds', false);
+
+  const hasAnyCaptureChannel = Boolean(
+    channels.cameraQr || channels.usbHid || channels.webNfc || channels.serialRfid
+  );
 
   return {
     category: cat,
@@ -1153,6 +1208,7 @@ export function resolveCategoryCapabilities(
     supportsStaffBadgeCard: channels.staffBadgeCr80,
     allows80mmThermal: channels.thermal80mm,
     showsWilayaTariffs,
+    hasAnyCaptureChannel,
     isModuleEnabled,
     isScreenEnabledByModules,
   };

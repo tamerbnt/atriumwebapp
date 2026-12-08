@@ -62,6 +62,7 @@ export interface HomeQuickAction {
   label: string;
   description?: string;
   icon?: React.ReactNode;
+  targetScreen?: ActiveScreen;
   onClick: () => void;
 }
 

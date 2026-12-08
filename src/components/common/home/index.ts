@@ -3,6 +3,7 @@ export {
   HomePodGrid,
   HomeCardsGrid,
   useHomeRole,
+  useHomeAccess,
   HOME_POD_PULSE_CLASS,
   HOME_POD_DIRECTORY_CLASS,
   HOME_POD_HISTORIQUE_CLASS,

@@ -11,6 +11,7 @@ import {
   wake,
 } from '../../ui/kinetic/kineticMotion';
 import { computeInitialsColor, extractInitials } from '../../ui/kinetic/KineticRow';
+import { useHomeAccess } from './HomeShell';
 import type { HomeDailyEvent, HomeHistoriqueTone } from './homeTypes';
 
 const STATUS_BADGE_CLASSES: Record<HomeHistoriqueTone, string> = {
@@ -126,7 +127,11 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
       };
     }, []);
 
+    const { canAccessScreen } = useHomeAccess();
+    const canNavigateTarget = event.targetScreen ? canAccessScreen(event.targetScreen) : true;
+
     const handleNavigate = () => {
+      if (!canNavigateTarget) return;
       if (event.onNavigate) {
         event.onNavigate();
         return;
@@ -151,7 +156,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
         ? 'var(--on-pri)'
         : '#FFFFFF';
     const fanActions = (event.actions || []).slice(0, 3);
-    const hasNavigation = Boolean(event.onNavigate || event.targetScreen);
+    const hasNavigation = canNavigateTarget && Boolean(event.onNavigate || event.targetScreen);
 
     return (
       <div

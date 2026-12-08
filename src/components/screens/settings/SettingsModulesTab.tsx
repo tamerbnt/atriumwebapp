@@ -58,7 +58,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
 
   const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
   const canonicalCategory = normalizeBusinessCategory(currentBusiness.category);
-  const businessSize = resolveBusinessSize(currentBusinessConfig.businessSize);
+  const businessSize = resolveBusinessSize(currentBusinessConfig, canonicalCategory);
 
   const catalog = useMemo(
     () => getConfigurableModulesForCategory(canonicalCategory),
@@ -444,7 +444,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
                   onChange={setSelectedRoleKey}
                   options={categoryRoles.map((r) => ({
                     value: r.key,
-                    label: `${isAr ? r.labelAr : isEn ? r.labelEn : r.labelFr} (${r.key})`,
+                    label: `${r.label[langKey]} (${r.key})`,
                   }))}
                 />
               </div>

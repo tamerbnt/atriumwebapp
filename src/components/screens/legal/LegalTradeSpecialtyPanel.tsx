@@ -25,6 +25,7 @@ import {
   summarizeMultiClientBooks,
 } from '../../../utils/legalDepth';
 import { t } from '../../../utils/i18n';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import type {
   CPCADeadline,
   EscrowAccount,
@@ -96,6 +97,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
   onDeleteHoliday,
   onRecalculateDeadlines,
 }) => {
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const defaultTab =
     activeLegalRole === 'expert_comptable'
       ? 'g50'
@@ -354,6 +356,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
       >
       {displayTab === 'g50' && (
         <div className="space-y-4">
+          {!isReadOnlyAuditor && (
           <form onSubmit={handleSaveG50} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
             <input
               type="text"
@@ -420,6 +423,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               />
             </div>
           </form>
+          )}
 
           {clientLedgers.length > 0 && (
             <div className="divide-y divide-stone-200 dark:divide-stone-800 border border-stone-200 dark:border-stone-800 rounded-lg">
@@ -441,6 +445,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                     </span>
                     <button
                       type="button"
+                      disabled={isReadOnlyAuditor}
                       onClick={() =>
                         onUpdateClientLedger({
                           ...book,
@@ -449,7 +454,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                           version: (book.version || 1) + 1,
                         })
                       }
-                      className={`px-2.5 py-1 rounded text-xs font-medium whitespace-nowrap shrink-0 ${
+                      className={`px-2.5 py-1 rounded text-xs font-medium whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${
                         book.liasseReady
                           ? 'bg-emerald-600 text-white'
                           : 'border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200'
@@ -467,6 +472,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
 
       {displayTab === 'bailiff' && (
         <div className="space-y-4">
+          {!isReadOnlyAuditor && (
           <form onSubmit={handleSaveBailiffAct} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
             <select
               value={bailiffKind}
@@ -533,6 +539,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               {t('legal_depth_log_bailiff_btn', language)}
             </AtriumButton>
           </form>
+          )}
 
           {bailiffActs.length > 0 && (
             <div className="divide-y divide-stone-200 dark:divide-stone-800 border border-stone-200 dark:border-stone-800 rounded-lg">
@@ -562,6 +569,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
 
       {displayTab === 'arbitration' && (
         <div className="space-y-4">
+          {!isReadOnlyAuditor && (
           <form onSubmit={handleSaveArbitration} className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
             <input
               type="text"
@@ -596,6 +604,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               {t('legal_depth_open_arb_btn', language)}
             </AtriumButton>
           </form>
+          )}
 
           {arbitrationTimelines.map((arb) => {
             const prog = evaluateArbitrationTimelineStatus(arb);
@@ -621,7 +630,9 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                     <button
                       key={ms.id}
                       type="button"
+                      disabled={isReadOnlyAuditor}
                       onClick={() => {
+                        if (isReadOnlyAuditor) return;
                         const nextMilestones = arb.milestones.map((x) =>
                           x.id === ms.id
                             ? {
@@ -692,6 +703,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                         {recon.statusLabel} ({formatMoney(recon.varianceCentimes / 100, language)})
                       </span>
                     </div>
+                    {!isReadOnlyAuditor && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div className="flex gap-1.5">
                         <input
@@ -734,6 +746,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                         </AtriumButton>
                       </div>
                     </div>
+                    )}
                   </div>
                 );
               })
@@ -747,6 +760,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                 <CalendarDays size={14} className="text-emerald-700 dark:text-emerald-400" />
                 {t('legal_depth_holiday_calendar_title', language)}
               </h4>
+              {!isReadOnlyAuditor && (
               <AtriumButton
                 size="sm"
                 variant="outline"
@@ -755,7 +769,9 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               >
                 {t('legal_depth_recalc_cpca_btn', language)}
               </AtriumButton>
+              )}
             </div>
+            {!isReadOnlyAuditor && (
             <form onSubmit={handleCreateHoliday} className="flex gap-2">
               <input
                 type="date"
@@ -774,6 +790,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                 {t('add', language)}
               </AtriumButton>
             </form>
+            )}
             <div className="max-h-52 overflow-y-auto divide-y divide-stone-100 dark:divide-stone-800 border border-stone-200 dark:border-stone-800 rounded-lg">
               {holidays.map((h) => (
                 <div key={h.id} className="flex items-center justify-between px-3 py-1.5 text-xs">
@@ -781,6 +798,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                     <span className="font-mono font-medium mr-2">{h.holidayDate}</span>
                     <span className="text-stone-700 dark:text-stone-200">{h.label}</span>
                   </div>
+                  {!isReadOnlyAuditor && (
                   <button
                     type="button"
                     onClick={() => onDeleteHoliday(h.id)}
@@ -788,6 +806,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                   >
                     {t('delete', language)}
                   </button>
+                  )}
                 </div>
               ))}
             </div>

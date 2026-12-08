@@ -72,6 +72,7 @@ import { formatMoney } from '../../../utils/rules';
 import { runUndoBatch, pickLocalizedText } from '../../../services/undoEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   ActiveFilterChip,
   InspectorBigStat,
@@ -379,6 +380,8 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       locale === 'ar' ? ar : locale === 'en' ? en : fr,
     [locale]
   );
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const tenantCurrency = currentBusiness?.currency || currentBusinessConfig?.currency || 'DZD';
   const capabilities = useMemo(
     () =>
       resolveCategoryCapabilities(
@@ -1079,7 +1082,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         statusLabel: `${rfmLabel} (${rfm?.score ?? 50})`,
         statusVariant,
         metricPrimary:
-          balDzd > 0 ? `${balDzd.toLocaleString('en-US')} DZD` : L('Settled', 'À jour', 'مسدد'),
+          balDzd > 0 ? `${balDzd.toLocaleString('en-US')} ${tenantCurrency}` : L('Settled', 'À jour', 'مسدد'),
         metricSecondary:
           client.barcodeValue || client.rfidUid || `PASS-${client.id.slice(0, 6).toUpperCase()}`,
         branchName: branch.name,
@@ -1145,21 +1148,25 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             },
           ]
         : []),
-      {
-        id: 'edit',
-        label: L(`Edit ${client.fullName}`, `Modifier ${client.fullName}`, `تعديل ${client.fullName}`),
-        icon: <Edit className="w-[15px] h-[15px]" />,
-        onClick: (e) => openEditModal(client, e.currentTarget),
-      },
-      {
-        id: 'del',
-        label: L(`Delete ${client.fullName}`, `Supprimer ${client.fullName}`, `حذف ${client.fullName}`),
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
-        isDanger: true,
-        onClick: () => void deleteClientRecord(client),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: L(`Edit ${client.fullName}`, `Modifier ${client.fullName}`, `تعديل ${client.fullName}`),
+              icon: <Edit className="w-[15px] h-[15px]" />,
+              onClick: (e: React.MouseEvent<HTMLElement>) => openEditModal(client, e.currentTarget),
+            },
+            {
+              id: 'del',
+              label: L(`Delete ${client.fullName}`, `Supprimer ${client.fullName}`, `حذف ${client.fullName}`),
+              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              isDanger: true,
+              onClick: () => void deleteClientRecord(client),
+            },
+          ]
+        : []),
     ],
-    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio]
+    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
@@ -1192,20 +1199,24 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           setInspectedClient(client);
         },
       },
-      {
-        id: 'edit',
-        label: L('Edit', 'Modifier', 'تعديل'),
-        icon: <Edit className="w-3.5 h-3.5" />,
-        onClick: () => openEditModal(client),
-      },
-      {
-        id: 'delete',
-        label: L('Delete', 'Supprimer', 'حذف'),
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
-        onClick: () => void deleteClientRecord(client),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: L('Edit', 'Modifier', 'تعديل'),
+              icon: <Edit className="w-3.5 h-3.5" />,
+              onClick: () => openEditModal(client),
+            },
+            {
+              id: 'delete',
+              label: L('Delete', 'Supprimer', 'حذف'),
+              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              onClick: () => void deleteClientRecord(client),
+            },
+          ]
+        : []),
     ],
-    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio]
+    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio, isReadOnlyAuditor]
   );
 
   const handleToggleSort = useCallback((colKey: string) => {
@@ -1402,7 +1413,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             skipped += 1;
             continue;
           }
-          const balStr = `${Math.round(centimesToDzd(client.balanceCentimes || 0)).toLocaleString('en-US')} DZD`;
+          const balStr = `${Math.round(centimesToDzd(client.balanceCentimes || 0)).toLocaleString('en-US')} ${tenantCurrency}`;
           const interpBody = campaignBody
             .replace(/\{\{\s*name\s*\}\}/gi, client.fullName)
             .replace(/\{\{\s*amount\s*\}\}/gi, balStr)
@@ -1515,18 +1526,22 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
 
   const bulkActions = useMemo<KineticBulkAction[]>(
     () => [
-      {
-        id: 'vip',
-        label: L('Mark VIP', 'Passer VIP', 'ترقية VIP'),
-        icon: <Sparkles className="w-4 h-4" />,
-        onClick: handleBulkVip,
-      },
-      {
-        id: 'campaign',
-        label: L('Campaign', 'Campagne CRM', 'حملة تواصل'),
-        icon: <Send className="w-4 h-4" />,
-        onClick: handleOpenBulkCampaign,
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'vip',
+              label: L('Mark VIP', 'Passer VIP', 'ترقية VIP'),
+              icon: <Sparkles className="w-4 h-4" />,
+              onClick: handleBulkVip,
+            },
+            {
+              id: 'campaign',
+              label: L('Campaign', 'Campagne CRM', 'حملة تواصل'),
+              icon: <Send className="w-4 h-4" />,
+              onClick: handleOpenBulkCampaign,
+            },
+          ]
+        : []),
       ...(capabilities.supportsClientCardStudio
         ? [
             {
@@ -1538,7 +1553,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           ]
         : []),
     ],
-    [L, handleBulkVip, handleOpenBulkCampaign, handleOpenBadgeSheet, capabilities.supportsClientCardStudio]
+    [L, handleBulkVip, handleOpenBulkCampaign, handleOpenBadgeSheet, capabilities.supportsClientCardStudio, isReadOnlyAuditor]
   );
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
@@ -1687,12 +1702,16 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         title={title}
         subtitle={subtitle}
         secondaryActions={headerSecondaryActions}
-        primaryAction={{
-          label: `${L('Add', 'Nouveau', 'إضافة')} ${singularLabel}`,
-          onClick: (originEl) => openCreateModal(originEl),
-          icon: <Plus size={16} strokeWidth={2.2} />,
-          dataAction: 'add-vertical-client',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: `${L('Add', 'Nouveau', 'إضافة')} ${singularLabel}`,
+                onClick: (originEl) => openCreateModal(originEl),
+                icon: <Plus size={16} strokeWidth={2.2} />,
+                dataAction: 'add-vertical-client',
+              }
+        }
       />
 
       <ScreenKpiBanner
@@ -1717,7 +1736,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           badgeCount: clients.length,
           badgeSuffix: ` ${pluralLabel.toLowerCase()}`,
           valueCount: totalBalanceDzd,
-          valueSuffix: ' DZD',
+          valueSuffix: ` ${tenantCurrency}`,
           caption: L('Synced to CRM 360° & Smart Pass ID', 'Synchronisé CRM 360° & Smart Pass', 'متزامن مع CRM 360° والبطاقة الذكية'),
         }}
       />
@@ -1930,20 +1949,32 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 setInspectedClient(found);
               }
             }}
-            onEdit={(id, el) => {
-              const found = clientsById.get(id);
-              if (found) openEditModal(found, el);
-            }}
-            onSecondaryAction={(id) => {
-              const found = clientsById.get(id);
-              if (found) setPassTarget(found);
-            }}
+            onEdit={
+              isReadOnlyAuditor
+                ? undefined
+                : (id, el) => {
+                    const found = clientsById.get(id);
+                    if (found) openEditModal(found, el);
+                  }
+            }
+            onSecondaryAction={
+              capabilities.supportsClientCardStudio
+                ? (id) => {
+                    const found = clientsById.get(id);
+                    if (found) setPassTarget(found);
+                  }
+                : undefined
+            }
             secondaryIcon={<QrCode className="w-[15px] h-[15px]" />}
             secondaryLabel={L('Smart Pass', 'Pass QR/NFC', 'البطاقة الذكية')}
-            onDelete={(id) => {
-              const found = clientsById.get(id);
-              if (found) void deleteClientRecord(found);
-            }}
+            onDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (id) => {
+                    const found = clientsById.get(id);
+                    if (found) void deleteClientRecord(found);
+                  }
+            }
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
           />
@@ -1968,7 +1999,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         language={language}
         actions={bulkActions}
         onExport={handleExportCsv}
-        onDelete={handleBulkDelete}
+        onDelete={isReadOnlyAuditor ? undefined : handleBulkDelete}
         onClear={() => setSelectedIds(new Set())}
       />
 
@@ -2009,7 +2040,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         }}
         onClose={() => setInspectedClient(null)}
         onSelectItem={(c) => setInspectedClient(c)}
-        onDelete={(c) => void deleteClientRecord(c)}
+        onDelete={isReadOnlyAuditor ? undefined : (c) => void deleteClientRecord(c)}
         renderBody={(client, tab) => {
           const rfm = rfmByClientId.get(client.id);
           const balDzd = Math.round(centimesToDzd(client.balanceCentimes || 0));
@@ -2021,19 +2052,27 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 <InspectorSection index={0} title={L('Quick actions', 'Actions rapides', 'إجراءات سريعة')}>
                   <InspectorQuickActions
                     actions={[
-                      {
-                        id: 'pass',
-                        label: L('Smart Pass', 'Pass QR/NFC', 'بطاقة QR/NFC'),
-                        icon: <QrCode className="w-[18px] h-[18px]" />,
-                        primary: true,
-                        onClick: () => setPassTarget(client),
-                      },
-                      {
-                        id: 'edit',
-                        label: L('Edit', 'Modifier', 'تعديل'),
-                        icon: <Edit className="w-[18px] h-[18px]" />,
-                        onClick: (e) => openEditModal(client, e.currentTarget),
-                      },
+                      ...(capabilities.supportsClientCardStudio
+                        ? [
+                            {
+                              id: 'pass',
+                              label: L('Smart Pass', 'Pass QR/NFC', 'بطاقة QR/NFC'),
+                              icon: <QrCode className="w-[18px] h-[18px]" />,
+                              primary: true,
+                              onClick: () => setPassTarget(client),
+                            },
+                          ]
+                        : []),
+                      ...(!isReadOnlyAuditor
+                        ? [
+                            {
+                              id: 'edit',
+                              label: L('Edit', 'Modifier', 'تعديل'),
+                              icon: <Edit className="w-[18px] h-[18px]" />,
+                              onClick: (e: React.MouseEvent<HTMLElement>) => openEditModal(client, e.currentTarget),
+                            },
+                          ]
+                        : []),
                       {
                         id: 'pin',
                         label: pinnedIds.has(client.id) ? L('Unpin', 'Détacher', 'إلغاء التثبيت') : L('Pin VIP', 'Épingler VIP', 'تثبيت VIP'),
@@ -2047,7 +2086,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                           });
                         },
                       },
-                      domainQuickAction
+                      !isReadOnlyAuditor && domainQuickAction
                         ? {
                             id: domainQuickAction.id,
                             label: domainQuickAction.label,
@@ -2087,7 +2126,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                     {showBalanceField && (
                       <InspectorKeyValue
                         label={balanceLabel || L('Current Balance', 'Solde en cours', 'الرصيد الحالي')}
-                        value={`${balDzd.toLocaleString('en-US')} DZD`}
+                        value={`${balDzd.toLocaleString('en-US')} ${tenantCurrency}`}
                         tone={balDzd > 0 ? 'accent' : 'ok'}
                         isLast={!limitDzd}
                       />
@@ -2095,7 +2134,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                     {limitDzd > 0 && (
                       <InspectorKeyValue
                         label={L('Credit Ceiling', 'Plafond crédit', 'سقف الائتمان')}
-                        value={`${limitDzd.toLocaleString('en-US')} DZD`}
+                        value={`${limitDzd.toLocaleString('en-US')} ${tenantCurrency}`}
                         isLast
                       />
                     )}
@@ -2158,14 +2197,18 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 <InspectorSection index={3} title={L('Staff Notes', 'Notes internes', 'ملاحظات الفريق')}>
                   <InspectorNotesField
                     value={client.notes || ''}
-                    onSave={(nextNotes) => {
-                      void upsertClientRecord({ ...client, notes: nextNotes });
-                      showToast({
-                        type: 'info',
-                        title: L('Notes saved', 'Notes enregistrées', 'تم حفظ الملاحظات'),
-                        message: client.fullName,
-                      });
-                    }}
+                    onSave={
+                      isReadOnlyAuditor
+                        ? undefined
+                        : (nextNotes) => {
+                            void upsertClientRecord({ ...client, notes: nextNotes });
+                            showToast({
+                              type: 'info',
+                              title: L('Notes saved', 'Notes enregistrées', 'تم حفظ الملاحظات'),
+                              message: client.fullName,
+                            });
+                          }
+                    }
                   />
                 </InspectorSection>
               </>
@@ -2181,10 +2224,10 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               <>
                 <InspectorSection index={0} title={balanceLabel || L('Financial Balance', 'Situation Financière', 'الوضعية المالية')}>
                   <InspectorBigStat
-                    value={balDzd > 0 ? `${balDzd.toLocaleString('en-US')} DZD` : L('Settled', 'Soldé', 'مسدد')}
+                    value={balDzd > 0 ? `${balDzd.toLocaleString('en-US')} ${tenantCurrency}` : L('Settled', 'Soldé', 'مسدد')}
                     tone={balDzd > 0 ? 'accent' : 'ok'}
                     action={
-                      balDzd > 0 && isPhase2_5Enabled()
+                      !isReadOnlyAuditor && balDzd > 0 && isPhase2_5Enabled()
                         ? {
                             label: L('Collect payment', 'Encaisser un règlement', 'تحصيل دفعة'),
                             onClick: () => setPaymentModalClient(client),
@@ -2198,7 +2241,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                   index={1}
                   title={L('Invoices & Documents', 'Factures & Pièces', 'الفواتير والمستندات')}
                   action={
-                    isPhase2_5Enabled() ? (
+                    !isReadOnlyAuditor && isPhase2_5Enabled() ? (
                       <Button
                         type="button"
                         tone="accent"
@@ -2222,7 +2265,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                             key={doc.id}
                             title={`${doc.docNumber || doc.draftNumber} · ${doc.docType.toUpperCase()}`}
                             subtitle={doc.docDate}
-                            metaRight={`${totalDzd.toLocaleString('en-US')} DZD`}
+                            metaRight={`${totalDzd.toLocaleString('en-US')} ${doc.currency || tenantCurrency}`}
                             badge={{
                               label: paid ? L('Paid', 'Payée', 'مدفوعة') : L('Due', 'À régler', 'مستحقة'),
                               tone: paid ? 'ok' : 'warn',
@@ -2236,9 +2279,10 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                   ) : (
                     <EmptyState
                       {...resolveCompactInvoicesEmptyState({
-                        onAction: isPhase2_5Enabled()
-                          ? () => setInvoiceComposerClient(client)
-                          : undefined,
+                        onAction:
+                          !isReadOnlyAuditor && isPhase2_5Enabled()
+                            ? () => setInvoiceComposerClient(client)
+                            : undefined,
                         locale,
                       })}
                     />

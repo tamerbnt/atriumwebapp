@@ -1266,6 +1266,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
         },
         {
+          id: 'scheduler',
+          icon: <Key size={19} />,
+          title: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
+          label: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
+        },
+        {
           id: 'registrations',
           icon: <FileCheck size={19} />,
           title: language === 'ar' ? 'الزيارات' : language === 'fr' ? 'Visites' : 'Visits',
@@ -1857,6 +1863,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'الرفوف' : language === 'fr' ? 'Rayons' : 'Shelving',
         },
         {
+          id: 'scheduler',
+          icon: <Truck size={19} />,
+          title: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
+          label: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
+        },
+        {
           id: 'dashboard',
           icon: <LayoutDashboard size={19} />,
           title: dashboardLabel,
@@ -2101,8 +2113,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
         {
           id: 'members',
           icon: <Receipt size={19} />,
-          title: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Petty Cash',
-          label: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Petty Cash',
+          title: language === 'ar' ? 'صندوق الورشة' : language === 'fr' ? 'Caisse Chantier' : 'Site Petty Cash',
+          label: language === 'ar' ? 'صندوق الورشة' : language === 'fr' ? 'Caisse Chantier' : 'Site Petty Cash',
         },
         {
           id: 'registrations',
@@ -2121,6 +2133,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
   } else if (category === 'agriculture_farming') {
     if (activeAgriRole === 'chef_culture') {
       items = [
+        {
+          id: 'dashboard',
+          icon: <LayoutDashboard size={19} />,
+          title: dashboardLabel,
+          label: dashboardLabel,
+        },
         {
           id: 'members',
           icon: <Sprout size={19} />,
@@ -2142,12 +2160,18 @@ const SidebarInner: React.FC<SidebarProps> = ({
         {
           id: 'shop',
           icon: <Scale size={19} />,
-          title: language === 'ar' ? 'العمال' : language === 'fr' ? 'Pointage' : 'Workers',
-          label: language === 'ar' ? 'العمال' : language === 'fr' ? 'Pointage' : 'Workers',
+          title: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
+          label: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
         },
       ];
     } else if (activeAgriRole === 'zootechnicien') {
       items = [
+        {
+          id: 'dashboard',
+          icon: <LayoutDashboard size={19} />,
+          title: dashboardLabel,
+          label: dashboardLabel,
+        },
         {
           id: 'registrations',
           icon: <Layers size={19} />,
@@ -2158,16 +2182,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
     } else if (activeAgriRole === 'magasinier') {
       items = [
         {
-          id: 'finance',
-          icon: <Wallet size={19} />,
-          title: language === 'ar' ? 'الميزان' : language === 'fr' ? 'Bascule' : 'Weighbridge',
-          label: language === 'ar' ? 'الميزان' : language === 'fr' ? 'Bascule' : 'Weighbridge',
-        },
-        {
           id: 'shop',
           icon: <Scale size={19} />,
-          title: language === 'ar' ? 'الحصاد' : language === 'fr' ? 'Récoltes' : 'Harvest',
-          label: language === 'ar' ? 'الحصاد' : language === 'fr' ? 'Récoltes' : 'Harvest',
+          title: language === 'ar' ? 'الحصاد والمخزون' : language === 'fr' ? 'Récoltes & Stocks' : 'Harvest & Stocks',
+          label: language === 'ar' ? 'الحصاد والمخزون' : language === 'fr' ? 'Récoltes & Stocks' : 'Harvest & Stocks',
         },
         {
           id: 'clients',
@@ -2250,8 +2268,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
         {
           id: 'shop',
           icon: <Scale size={19} />,
-          title: language === 'ar' ? 'العمال' : language === 'fr' ? 'Pointage' : 'Workers',
-          label: language === 'ar' ? 'العمال' : language === 'fr' ? 'Pointage' : 'Workers',
+          title: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
+          label: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
         },
         {
           id: 'registrations',
@@ -2327,6 +2345,16 @@ const SidebarInner: React.FC<SidebarProps> = ({
           title: t('nav_finance', language),
           label: t('nav_finance', language),
         },
+        ...(activeMembershipRole === 'hq_auditor'
+          ? [
+              {
+                id: 'analytics' as ActiveScreen,
+                icon: <Activity size={19} />,
+                title: language === 'ar' ? 'التحليلات' : language === 'fr' ? 'Analytique' : 'Analytics',
+                label: language === 'ar' ? 'التحليلات' : language === 'fr' ? 'Analytique' : 'Analytics',
+              },
+            ]
+          : []),
         {
           id: 'history',
           icon: <History size={19} />,
@@ -2373,6 +2401,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeFreelanceRole,
     rbacMatrix,
     regionalBranchAssignments,
+    businessConfig,
   };
 
   // Unified Staff / Workforce Screen Injection Across All Categories
@@ -2520,7 +2549,9 @@ const SidebarInner: React.FC<SidebarProps> = ({
     manufacturing_production: { fr: 'PRODUCTION', en: 'PRODUCTION', ar: 'الإنتاج' },
     legal_accounting: { fr: 'CABINET', en: 'PRACTICE', ar: 'المكتب' },
     logistics_delivery: { fr: 'LOGISTIQUE', en: 'LOGISTICS', ar: 'اللوجستيك' },
+    construction_contractor: { fr: 'CHANTIERS', en: 'PROJECTS', ar: 'المشاريع' },
     contractor_project: { fr: 'CHANTIERS', en: 'PROJECTS', ar: 'المشاريع' },
+    agriculture_farming: { fr: 'EXPLOITATION', en: 'FARM', ar: 'المزرعة' },
     agri_farm: { fr: 'EXPLOITATION', en: 'FARM', ar: 'المزرعة' },
     freelance_solo: { fr: 'ACTIVITÉ', en: 'STUDIO', ar: 'النشاط' },
     project_milestone: isNonPrintProjectTrade
@@ -2585,7 +2616,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
      activeContractorRole, activeAgriRole, activeMembershipRole,
      activeAppointmentRole, activePosRole, activeEducationRole,
      activeTradingRole, activeMedicalRole, activeRentalRole, activeFreelanceRole,
-     currentUser, language, terminology, t, isNonPrintProjectTrade]);
+     currentUser, language, terminology, t, isNonPrintProjectTrade, businessConfig]);
 
   // Preload screen chunks for the current category during browser idle time
   React.useEffect(() => {
@@ -2809,6 +2840,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
         activeRentalRole,
         activeFreelanceRole,
         rbacMatrix,
+        businessConfig,
       },
       'settings'
     );
@@ -2833,6 +2865,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeMedicalRole,
     activeRentalRole,
     activeFreelanceRole,
+    businessConfig,
   ]);
 
   const switcherLabel =

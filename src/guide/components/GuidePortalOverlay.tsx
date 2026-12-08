@@ -5,6 +5,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   setScreenAction,
   openSettingsTabAction,
   setSettingsTabAction,
@@ -109,6 +110,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       activeRentalRole: s.activeRentalRole || 'owner',
       activeFreelanceRole: s.activeFreelanceRole || 'owner',
       activeScreen: s.activeScreen,
+      businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -140,6 +142,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       rbacMatrix: (rbacPermissions || []).filter(
         (r) => r.businessId === currentBusiness?.id && !r.deletedAt
       ),
+      businessConfig,
     }),
     [
       currentUser,
@@ -162,6 +165,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       activeRentalRole,
       activeFreelanceRole,
       rbacPermissions,
+      businessConfig,
     ]
   );
 

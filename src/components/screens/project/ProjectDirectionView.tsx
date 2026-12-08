@@ -149,6 +149,7 @@ import { selectProjectDashboard } from '../../../utils/dashboardSelectors/coreVe
 import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboardHelpText';
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface ProjectDirectionViewProps {
   initialTab?:
@@ -257,6 +258,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     pmClients,
     staff,
     activePmSubScreen,
+    activePmRole,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -281,9 +283,14 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       pmClients: s.pmClients || [],
       staff: selectCurrentStaffFromState(s),
       activePmSubScreen: s.activePmSubScreen || 'dashboard',
+      activePmRole: s.activePmRole,
     }),
     shallowEqualObjects
   );
+
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const isCfoAuditor = activePmRole === 'cfo_auditor' || currentUser?.role === 'cfo_auditor';
+  const canApproveInDirection = !isReadOnlyAuditor || isCfoAuditor;
 
   const {
     upsertPmMilestone,
@@ -1073,22 +1080,26 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
   const getProjectFanActions = useCallback(
     (proj: PMProject): KineticRowFanAction<PMProject>[] => [
-      {
-        id: 'field',
-        label: isAr ? 'ميدان' : 'Terrain',
-        icon: <TrendingUp size={13} />,
-        onClick: () => {
-          batchUpdatePmProjectStatus([proj.id], 'field_active');
-        },
-      },
-      {
-        id: 'close',
-        label: isAr ? 'إغلاق' : 'Clôturer',
-        icon: <CheckCircle size={13} />,
-        onClick: () => {
-          batchUpdatePmProjectStatus([proj.id], 'closed');
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'field',
+              label: isAr ? 'ميدان' : 'Terrain',
+              icon: <TrendingUp size={13} />,
+              onClick: () => {
+                batchUpdatePmProjectStatus([proj.id], 'field_active');
+              },
+            },
+            {
+              id: 'close',
+              label: isAr ? 'إغلاق' : 'Clôturer',
+              icon: <CheckCircle size={13} />,
+              onClick: () => {
+                batchUpdatePmProjectStatus([proj.id], 'closed');
+              },
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: pinnedProjectIds.has(proj.id) ? (isAr ? 'إلغاء' : 'Détacher') : isAr ? 'تثبيت' : 'Épingler',
@@ -1096,29 +1107,32 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         onClick: () => handleTogglePinProject(proj),
       },
     ],
-    [isAr, pinnedProjectIds, handleTogglePinProject]
+    [isAr, isReadOnlyAuditor, pinnedProjectIds, handleTogglePinProject]
   );
 
   const getProjectDetailActions = useCallback(
-    (proj: PMProject): KineticDetailAction[] => [
-      {
-        id: 'field',
-        label: isAr ? 'تمرير للميدان' : 'Passer Terrain',
-        icon: <TrendingUp size={14} />,
-        onClick: () => {
-          batchUpdatePmProjectStatus([proj.id], 'field_active');
-        },
-      },
-      {
-        id: 'close',
-        label: isAr ? 'إغلاق المشروع' : 'Clôturer',
-        icon: <CheckCircle size={14} />,
-        onClick: () => {
-          batchUpdatePmProjectStatus([proj.id], 'closed');
-        },
-      },
-    ],
-    [isAr]
+    (proj: PMProject): KineticDetailAction[] =>
+      isReadOnlyAuditor
+        ? []
+        : [
+            {
+              id: 'field',
+              label: isAr ? 'تمرير للميدان' : 'Passer Terrain',
+              icon: <TrendingUp size={14} />,
+              onClick: () => {
+                batchUpdatePmProjectStatus([proj.id], 'field_active');
+              },
+            },
+            {
+              id: 'close',
+              label: isAr ? 'إغلاق المشروع' : 'Clôturer',
+              icon: <CheckCircle size={14} />,
+              onClick: () => {
+                batchUpdatePmProjectStatus([proj.id], 'closed');
+              },
+            },
+          ],
+    [isAr, isReadOnlyAuditor]
   );
 
   const handleCreateProject = (e: React.FormEvent) => {
@@ -1290,7 +1304,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             </AtriumButton>
           }
           primaryAction={
-            currentScreen !== 'new_project'
+            !isReadOnlyAuditor && currentScreen !== 'new_project'
               ? {
                   label: localizeText(language, 'Nouveau Projet', 'New Project', 'مشروع جديد'),
                   onClick: () => setActivePmSubScreen('new_project'),
@@ -1347,11 +1361,15 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             label: localizeText(language, 'Rapports & Marges', 'Reports & Margins', 'التقارير والهوامش'),
             icon: <Layers className="w-4 h-4" />,
           },
-          {
-            value: 'new_project',
-            label: localizeText(language, '+ Nouveau Projet', '+ New Project', '+ مشروع جديد'),
-            icon: <Plus className="w-4 h-4" />,
-          },
+          ...(!isReadOnlyAuditor
+            ? [
+                {
+                  value: 'new_project',
+                  label: localizeText(language, '+ Nouveau Projet', '+ New Project', '+ مشروع جديد'),
+                  icon: <Plus className="w-4 h-4" />,
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -1775,25 +1793,37 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               onTogglePin={handleTogglePinProject}
               onItemClick={handleSelectProject}
               onViewDetails={handleSelectProject}
-              onDelete={(p) => {
-                deletePmProject(p.id);
-                if (activeInspectedProject?.id === p.id) setInspectedProject(null);
-              }}
-              bulkSecondaryAction={{
-                label: localizeText(language, 'Clôturer sélection', 'Close selected', 'إغلاق المحدد'),
-                icon: <CheckCircle size={14} />,
-                onClick: (ids) => {
-                  batchUpdatePmProjectStatus(Array.from(ids), 'closed');
-                  setSelectedProjectIds(new Set<string>());
-                },
-              }}
-              onBulkDelete={(ids) => {
-                batchDeletePmProjects(Array.from(ids));
-                setSelectedProjectIds(new Set<string>());
-                if (activeInspectedProject && ids.has(activeInspectedProject.id)) {
-                  setInspectedProject(null);
-                }
-              }}
+              onDelete={
+                isReadOnlyAuditor
+                  ? undefined
+                  : (p) => {
+                      deletePmProject(p.id);
+                      if (activeInspectedProject?.id === p.id) setInspectedProject(null);
+                    }
+              }
+              bulkSecondaryAction={
+                isReadOnlyAuditor
+                  ? undefined
+                  : {
+                      label: localizeText(language, 'Clôturer sélection', 'Close selected', 'إغلاق المحدد'),
+                      icon: <CheckCircle size={14} />,
+                      onClick: (ids) => {
+                        batchUpdatePmProjectStatus(Array.from(ids), 'closed');
+                        setSelectedProjectIds(new Set<string>());
+                      },
+                    }
+              }
+              onBulkDelete={
+                isReadOnlyAuditor
+                  ? undefined
+                  : (ids) => {
+                      batchDeletePmProjects(Array.from(ids));
+                      setSelectedProjectIds(new Set<string>());
+                      if (activeInspectedProject && ids.has(activeInspectedProject.id)) {
+                        setInspectedProject(null);
+                      }
+                    }
+              }
               getRowMeta={getProjectRowMeta}
               getFanActions={getProjectFanActions}
               getDetailActions={getProjectDetailActions}
@@ -1809,8 +1839,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 'Adjust your filters or launch a new project brief',
                 'عدّل معايير البحث أو أنشئ مشروعاً جديداً'
               )}
-              primaryActionLabel={localizeText(language, 'Nouveau Projet', 'New Project', 'مشروع جديد')}
-              onAddFirstItem={() => setActivePmSubScreen('new_project')}
+              primaryActionLabel={isReadOnlyAuditor ? undefined : localizeText(language, 'Nouveau Projet', 'New Project', 'مشروع جديد')}
+              onAddFirstItem={isReadOnlyAuditor ? undefined : () => setActivePmSubScreen('new_project')}
               onResetFilters={resetProjectFilters}
               hasActiveFilters={projectSearch.length > 0 || activeFiltersCount > 0}
               renderCard={(proj) => {
@@ -1937,10 +1967,14 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             onTabChange={setInspectorTab}
             onSelectItem={(p) => handleSelectProject(p)}
             onClose={() => setInspectedProject(null)}
-            onDelete={(p) => {
-              deletePmProject(p.id);
-              setInspectedProject(null);
-            }}
+            onDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (p) => {
+                    deletePmProject(p.id);
+                    setInspectedProject(null);
+                  }
+            }
             holdToDelete
             renderBody={(proj, tab) => {
               const projMilestones = pmMilestones.filter((m) => m.projectId === proj.id);
@@ -2103,31 +2137,35 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions Direction'}>
                     <InspectorQuickActions
                       actions={[
-                        {
-                          id: 'prod',
-                          label: 'Production',
-                          icon: <Layers className="w-[18px] h-[18px]" />,
-                          onClick: () => {
-                            batchUpdatePmProjectStatus([proj.id], 'production');
-                          },
-                        },
-                        {
-                          id: 'field',
-                          label: 'Terrain Live',
-                          icon: <TrendingUp className="w-[18px] h-[18px]" />,
-                          primary: true,
-                          onClick: () => {
-                            batchUpdatePmProjectStatus([proj.id], 'field_active');
-                          },
-                        },
-                        {
-                          id: 'close',
-                          label: 'Clôturer',
-                          icon: <CheckCircle className="w-[18px] h-[18px]" />,
-                          onClick: () => {
-                            batchUpdatePmProjectStatus([proj.id], 'closed');
-                          },
-                        },
+                        ...(!isReadOnlyAuditor
+                          ? [
+                              {
+                                id: 'prod',
+                                label: 'Production',
+                                icon: <Layers className="w-[18px] h-[18px]" />,
+                                onClick: () => {
+                                  batchUpdatePmProjectStatus([proj.id], 'production');
+                                },
+                              },
+                              {
+                                id: 'field',
+                                label: 'Terrain Live',
+                                icon: <TrendingUp className="w-[18px] h-[18px]" />,
+                                primary: true,
+                                onClick: () => {
+                                  batchUpdatePmProjectStatus([proj.id], 'field_active');
+                                },
+                              },
+                              {
+                                id: 'close',
+                                label: 'Clôturer',
+                                icon: <CheckCircle className="w-[18px] h-[18px]" />,
+                                onClick: () => {
+                                  batchUpdatePmProjectStatus([proj.id], 'closed');
+                                },
+                              },
+                            ]
+                          : []),
                         {
                           id: 'pin',
                           label: pinnedProjectIds.has(proj.id) ? 'Détacher' : 'Épingler',
@@ -2163,28 +2201,32 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                     </InspectorCard>
                     <InspectorNotesField
                       value={projectNotesMap[proj.id] || ''}
-                      onSave={(next) => {
-                        const prevNote = projectNotesMap[proj.id] || '';
-                        setProjectNotesMap((prev) => ({ ...prev, [proj.id]: next }));
-                        registerUndoEntry({
-                          vertical: 'project_milestone',
-                          operationType: 'edit',
-                          summary: localizeText(
-                            language,
-                            `Directive : ${proj.title}`,
-                            `Directive: ${proj.title}`,
-                            `توجيه: ${proj.title}`
-                          ),
-                          entityLabel: proj.title,
-                          branchId: proj.facilityId || currentBranch?.id,
-                          undo: () => {
-                            setProjectNotesMap((prev) => ({ ...prev, [proj.id]: prevNote }));
-                          },
-                          redo: () => {
-                            setProjectNotesMap((prev) => ({ ...prev, [proj.id]: next }));
-                          },
-                        });
-                      }}
+                      onSave={
+                        isReadOnlyAuditor
+                          ? undefined
+                          : (next) => {
+                              const prevNote = projectNotesMap[proj.id] || '';
+                              setProjectNotesMap((prev) => ({ ...prev, [proj.id]: next }));
+                              registerUndoEntry({
+                                vertical: 'project_milestone',
+                                operationType: 'edit',
+                                summary: localizeText(
+                                  language,
+                                  `Directive : ${proj.title}`,
+                                  `Directive: ${proj.title}`,
+                                  `توجيه: ${proj.title}`
+                                ),
+                                entityLabel: proj.title,
+                                branchId: proj.facilityId || currentBranch?.id,
+                                undo: () => {
+                                  setProjectNotesMap((prev) => ({ ...prev, [proj.id]: prevNote }));
+                                },
+                                redo: () => {
+                                  setProjectNotesMap((prev) => ({ ...prev, [proj.id]: next }));
+                                },
+                              });
+                            }
+                      }
                       placeholder="Ajouter une directive exécutive..."
                     />
                   </InspectorSection>
@@ -2502,7 +2544,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between t-small font-semibold text-[var(--atr-ink-2)] px-1">
                 <span>Lots de Paie Terrain en Attente de Déblocage</span>
-                {pendingPayrollBatches.length > 0 && (
+                {canApproveInDirection && pendingPayrollBatches.length > 0 && (
                   <button
                     type="button"
                     onClick={() =>
@@ -2558,16 +2600,18 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                             {formatMoney(batch.totalAmountDzd, 'DZD')}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => approvePmPayrollBatch(batch.id)}
-                          data-sq="ctl"
-                          data-guide-action="pm-approve"
-                          className="px-4 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center gap-2 cursor-pointer"
-                        >
-                          <CheckCircle className="w-4 h-4" />
-                          {t('pm_dir_btn_validate_ccp')}
-                        </button>
+                        {canApproveInDirection && (
+                          <button
+                            type="button"
+                            onClick={() => approvePmPayrollBatch(batch.id)}
+                            data-sq="ctl"
+                            data-guide-action="pm-approve"
+                            className="px-4 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center gap-2 cursor-pointer"
+                          >
+                            <CheckCircle className="w-4 h-4" />
+                            {t('pm_dir_btn_validate_ccp')}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2580,7 +2624,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between t-small font-semibold text-[var(--atr-ink-2)] px-1">
                 <span>Achats & Notes de Frais Terrain Déclarés</span>
-                {pendingExpenses.length > 0 && (
+                {canApproveInDirection && pendingExpenses.length > 0 && (
                   <button
                     type="button"
                     onClick={() => batchApprovePmExpenses(pendingExpenses.map((e) => e.id))}
@@ -2655,34 +2699,38 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               {formatMoney(expense.amountDzd, 'DZD')}
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (compliance.missingReceiptFlagged) {
-                                setOverrideExpenseId(expense.id);
-                                setOverrideReason('');
-                              } else {
-                                approvePmExpense(expense.id);
-                              }
-                            }}
-                            data-sq="ctl"
-                            data-guide-action="pm-approve"
-                            className="px-4 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center gap-1 cursor-pointer"
-                          >
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            {compliance.missingReceiptFlagged
-                              ? t('pm_depth_override_approve_btn')
-                              : 'Valider'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setRejectionModalId(expense.id)}
-                            data-sq="ctl"
-                            data-sq-border="none"
-                            className="px-3 py-2 t-small font-semibold text-red-600 dark:text-red-400 bg-[var(--danger-bg)] hover:bg-[var(--danger-bdr)]/30 transition-colors cursor-pointer"
-                          >
-                            Refuser
-                          </button>
+                          {canApproveInDirection && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (compliance.missingReceiptFlagged) {
+                                    setOverrideExpenseId(expense.id);
+                                    setOverrideReason('');
+                                  } else {
+                                    approvePmExpense(expense.id);
+                                  }
+                                }}
+                                data-sq="ctl"
+                                data-guide-action="pm-approve"
+                                className="px-4 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center gap-1 cursor-pointer"
+                              >
+                                <CheckCircle className="w-3.5 h-3.5" />
+                                {compliance.missingReceiptFlagged
+                                  ? t('pm_depth_override_approve_btn')
+                                  : 'Valider'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRejectionModalId(expense.id)}
+                                data-sq="ctl"
+                                data-sq-border="none"
+                                className="px-3 py-2 t-small font-semibold text-red-600 dark:text-red-400 bg-[var(--danger-bg)] hover:bg-[var(--danger-bdr)]/30 transition-colors cursor-pointer"
+                              >
+                                Refuser
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

@@ -38,6 +38,7 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { ScfAccountingTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { ScfManualEntryModal } from './ScfManualEntryModal';
 import { EntityAttachmentsPod } from '../governance/EntityAttachmentsPod';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 const loadScfSecondaryTabs = () => import('./ScfSecondaryTabs');
 const ScfSecondaryTabs = React.lazy(() =>
@@ -100,6 +101,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
   );
 
   const { reverseJournalEntry, openSettingsTab } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const fiscalCalendar = businessConfig?.fiscalCalendar;
 
   const [activeTab, setActiveTab] = useState<ScfSubTab>('journal');
@@ -348,15 +350,17 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                   : isAr ? 'نشاطي فقط' : isEn ? 'Filter This Vertical' : 'Ce module uniquement'}
               </button>
             )}
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              icon={<Plus size={15} />}
-              onClick={() => setIsNewModalOpen(true)}
-              data-testid="scf-new-entry-btn"
-            >
-              {isAr ? 'قيد محاسبي جديد' : isEn ? 'New SCF Entry' : 'Nouvelle Écriture SCF'}
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<Plus size={15} />}
+                onClick={() => setIsNewModalOpen(true)}
+                data-testid="scf-new-entry-btn"
+              >
+                {isAr ? 'قيد محاسبي جديد' : isEn ? 'New SCF Entry' : 'Nouvelle Écriture SCF'}
+              </AtriumButton>
+            )}
           </div>
         </div>
 
@@ -529,7 +533,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                         <span className="t-small font-semibold text-[var(--ink)]">
                           {formatMoney(centimesToDzd(entry.totalDebitCentimes), language)}
                         </span>
-                        {entry.status === 'posted' && entry.sourceEventType !== 'reversal' && (
+                        {!isReadOnlyAuditor && entry.status === 'posted' && entry.sourceEventType !== 'reversal' && (
                           <AtriumButton
                             variant="outline"
                             size="xs"

@@ -6,9 +6,11 @@ import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWo
 import type { EscrowAccount, LegalClientEntity, LegalMatter, NotaryDeed, VerticalClientRecord } from '../../../types/index';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { centimesToDzd } from '../../../utils/money';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { formatMoney } from '../../../utils/rules';
 
 export const LegalClientsView: React.FC = () => {
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const { matters, notaryDeeds, escrowAccounts, entities } = useLegalData();
 
   const safeMatters: LegalMatter[] = Array.isArray(matters) ? matters : [];
@@ -59,24 +61,28 @@ export const LegalClientsView: React.FC = () => {
           ],
         },
       ]}
-      domainQuickAction={{
-        id: 'conflict_check',
-        label: 'Contrôle Conflit',
-        icon: <ShieldCheck className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
-        onTrigger: (client, upsertClient) => {
-          const cur = String(client.meta?.conflict_check_status || 'clear');
-          const next = cur === 'clear' ? 'flagged' : 'clear';
-          void upsertClient({
-            ...client,
-            meta: { ...client.meta, conflict_check_status: next },
-          });
-          showToast({
-            type: next === 'clear' ? 'success' : 'warning',
-            title: next === 'clear' ? "Aucun conflit d'intérêts" : 'Conflit signalé',
-            message: client.fullName,
-          });
-        },
-      }}
+      domainQuickAction={
+        isReadOnlyAuditor
+          ? undefined
+          : {
+              id: 'conflict_check',
+              label: 'Contrôle Conflit',
+              icon: <ShieldCheck className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+              onTrigger: (client, upsertClient) => {
+                const cur = String(client.meta?.conflict_check_status || 'clear');
+                const next = cur === 'clear' ? 'flagged' : 'clear';
+                void upsertClient({
+                  ...client,
+                  meta: { ...client.meta, conflict_check_status: next },
+                });
+                showToast({
+                  type: next === 'clear' ? 'success' : 'warning',
+                  title: next === 'clear' ? "Aucun conflit d'intérêts" : 'Conflit signalé',
+                  message: client.fullName,
+                });
+              },
+            }
+      }
       formatRowOverrides={(client) => {
         const nameLower = client.fullName.trim().toLowerCase();
         const linkedCount =

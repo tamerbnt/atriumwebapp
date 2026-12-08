@@ -38,6 +38,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
@@ -72,6 +73,7 @@ export const FreelanceFinanceView: React.FC = () => {
   const { t, language } = useTranslation();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const {
     freelanceInvoices,
@@ -462,18 +464,22 @@ export const FreelanceFinanceView: React.FC = () => {
           setInspectorTab('overview');
         },
       },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
-        isDanger: true,
-        onClick: () => {
-          deleteFreelanceExpense(exp.id);
-          if (selectedExpense?.id === exp.id) setSelectedExpense(null);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              isDanger: true,
+              onClick: () => {
+                deleteFreelanceExpense(exp.id);
+                if (selectedExpense?.id === exp.id) setSelectedExpense(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, isFr, deleteFreelanceExpense, selectedExpense]
+    [isAr, isFr, isReadOnlyAuditor, deleteFreelanceExpense, selectedExpense]
   );
 
   const getExpenseDetailActions = useCallback(
@@ -487,17 +493,21 @@ export const FreelanceFinanceView: React.FC = () => {
           setInspectorTab('overview');
         },
       },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
-        onClick: () => {
-          deleteFreelanceExpense(exp.id);
-          if (selectedExpense?.id === exp.id) setSelectedExpense(null);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              onClick: () => {
+                deleteFreelanceExpense(exp.id);
+                if (selectedExpense?.id === exp.id) setSelectedExpense(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, isFr, deleteFreelanceExpense, selectedExpense]
+    [isAr, isFr, isReadOnlyAuditor, deleteFreelanceExpense, selectedExpense]
   );
 
   const expenseColumns: ColumnDefinition<FreelanceExpense>[] = useMemo(
@@ -764,12 +774,16 @@ export const FreelanceFinanceView: React.FC = () => {
       <ScreenHeaderBar
         icon={<Wallet size={22} />}
         title={t('free_fin_title', language)}
-        primaryAction={{
-          label: t('free_fin_btn_add_expense', language),
-          onClick: () => setIsAddExpenseModalOpen(true),
-          icon: <Plus size={16} strokeWidth={2.2} />,
-          dataAction: 'add-freelance-expense',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: t('free_fin_btn_add_expense', language),
+                onClick: () => setIsAddExpenseModalOpen(true),
+                icon: <Plus size={16} strokeWidth={2.2} />,
+                dataAction: 'add-freelance-expense',
+              }
+        }
       />
 
       <ScreenKpiBanner
@@ -941,36 +955,38 @@ export const FreelanceFinanceView: React.FC = () => {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {aeSummary.isUnverified && (
+            {!isReadOnlyAuditor && (
+              <div className="flex items-center gap-2 flex-wrap">
+                {aeSummary.isUnverified && (
+                  <AtriumButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<BadgeCheck size={14} />}
+                    onClick={() => markFreelanceAeConfigVerified(aeSummary.activeConfig.id)}
+                  >
+                    {t('free_depth_ae_verify_btn', language)}
+                  </AtriumButton>
+                )}
                 <AtriumButton
                   type="button"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
-                  icon={<BadgeCheck size={14} />}
-                  onClick={() => markFreelanceAeConfigVerified(aeSummary.activeConfig.id)}
+                  icon={<SlidersHorizontal size={14} />}
+                  onClick={() => {
+                    setAeEffectiveFrom(aeSummary.activeConfig.effectiveFrom);
+                    setAeCeilingDzd(aeSummary.annualCeilingDzd);
+                    setAeContribPct(aeSummary.activeConfig.contributionRatePct);
+                    setAeTaxPct(aeSummary.activeConfig.taxRatePct);
+                    setAeSpecialty(aeSummary.activeConfig.tradeSpecialty || '');
+                    setAeVerifyOnSave(aeSummary.activeConfig.verificationStatus === 'verified');
+                    setIsAeModalOpen(true);
+                  }}
                 >
-                  {t('free_depth_ae_verify_btn', language)}
+                  {t('free_depth_ae_config_btn', language)}
                 </AtriumButton>
-              )}
-              <AtriumButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                icon={<SlidersHorizontal size={14} />}
-                onClick={() => {
-                  setAeEffectiveFrom(aeSummary.activeConfig.effectiveFrom);
-                  setAeCeilingDzd(aeSummary.annualCeilingDzd);
-                  setAeContribPct(aeSummary.activeConfig.contributionRatePct);
-                  setAeTaxPct(aeSummary.activeConfig.taxRatePct);
-                  setAeSpecialty(aeSummary.activeConfig.tradeSpecialty || '');
-                  setAeVerifyOnSave(aeSummary.activeConfig.verificationStatus === 'verified');
-                  setIsAeModalOpen(true);
-                }}
-              >
-                {t('free_depth_ae_config_btn', language)}
-              </AtriumButton>
-            </div>
+              </div>
+            )}
           </div>
 
           <div className="sq-elev-card">
@@ -1077,7 +1093,7 @@ export const FreelanceFinanceView: React.FC = () => {
           }}
         />
 
-        {selectedExpenseIds.size > 0 && (
+        {!isReadOnlyAuditor && selectedExpenseIds.size > 0 && (
           <div className="sq-elev-pop animate-in fade-in slide-in-from-bottom-2 duration-150">
             <div
               data-sq="card"
@@ -1163,10 +1179,14 @@ export const FreelanceFinanceView: React.FC = () => {
           getRowMeta={getExpenseRowMeta}
           getFanActions={getExpenseFanActions}
           getDetailActions={getExpenseDetailActions}
-          onDelete={(exp) => {
-            deleteFreelanceExpense(exp.id);
-            if (selectedExpense?.id === exp.id) setSelectedExpense(null);
-          }}
+          onDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (exp) => {
+                  deleteFreelanceExpense(exp.id);
+                  if (selectedExpense?.id === exp.id) setSelectedExpense(null);
+                }
+          }
           openItemId={activeExpense?.id ?? null}
           sortBy={expenseSortBy}
           sortDirection={expenseSortDir}
@@ -1176,8 +1196,8 @@ export const FreelanceFinanceView: React.FC = () => {
           }}
           emptyTitle={t('free_fin_empty_expenses', language)}
           emptyDescription={t('free_fin_empty_expenses_desc', language)}
-          primaryActionLabel={t('free_fin_btn_add_expense', language)}
-          onAddFirstItem={() => setIsAddExpenseModalOpen(true)}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : t('free_fin_btn_add_expense', language)}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsAddExpenseModalOpen(true)}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1245,10 +1265,14 @@ export const FreelanceFinanceView: React.FC = () => {
           setInspectorTab('overview');
         }}
         onClose={() => setSelectedExpense(null)}
-        onDelete={(exp) => {
-          deleteFreelanceExpense(exp.id);
-          setSelectedExpense(null);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (exp) => {
+                deleteFreelanceExpense(exp.id);
+                setSelectedExpense(null);
+              }
+        }
         holdToDelete={true}
         renderBody={(exp, tab) => {
           const eurEquiv =
@@ -1332,17 +1356,19 @@ export const FreelanceFinanceView: React.FC = () => {
                     ]}
                   />
                 </InspectorSection>
-                <InspectorSection index={1}>
-                  <InspectorWideButton
-                    label={t('common_delete', language)}
-                    icon={<Trash2 size={14} />}
-                    tone="neutral"
-                    onClick={() => {
-                      deleteFreelanceExpense(exp.id);
-                      setSelectedExpense(null);
-                    }}
-                  />
-                </InspectorSection>
+                {!isReadOnlyAuditor && (
+                  <InspectorSection index={1}>
+                    <InspectorWideButton
+                      label={t('common_delete', language)}
+                      icon={<Trash2 size={14} />}
+                      tone="neutral"
+                      onClick={() => {
+                        deleteFreelanceExpense(exp.id);
+                        setSelectedExpense(null);
+                      }}
+                    />
+                  </InspectorSection>
+                )}
               </>
             );
           }

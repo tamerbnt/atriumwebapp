@@ -226,6 +226,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
         ? l3(language, 'Répertoire des Actes', 'Deeds Registry', 'سجل العقود')
         : l3(language, 'Dossiers & Affaires', 'Active Matters', 'الملفات والقضايا'),
       icon: <Briefcase size={15} />,
+      targetScreen: 'members',
       onClick: () => setScreenAction('members'),
     },
     {
@@ -236,6 +237,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
         ? l3(language, 'Échéances Fiscales G50', 'Tax Calendar', 'المواعيد الجبائية')
         : l3(language, 'Rôle des Audiences', 'Court Hearings', 'جدول الجلسات'),
       icon: <Calendar size={15} />,
+      targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
     {
@@ -244,6 +246,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
         ? l3(language, 'Comptes Séquestre', 'Escrow Accounts', 'حسابات الودائع')
         : l3(language, 'Honoraires & Caisse', 'Trust & Cashier', 'الأتعاب والصندوق'),
       icon: <Scale size={15} />,
+      targetScreen: 'finance',
       onClick: () => setScreenAction('finance'),
     },
   ];
@@ -598,18 +601,21 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
       id: 'log-scanner',
       label: l3(language, 'Scanner Hub & Sacs', 'Hub Scanner', 'ماسح الفرز'),
       icon: <Boxes size={15} />,
+      targetScreen: 'registrations',
       onClick: () => setScreenAction('registrations'),
     },
     {
       id: 'log-manifests',
       label: l3(language, 'Tournées & Feuilles de Route', 'Driver Manifests', 'مسارات التوزيع'),
       icon: <Truck size={15} />,
+      targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
     {
       id: 'log-shipments',
       label: l3(language, 'Colis & Expéditions', 'All Parcels', 'الطرود والشحنات'),
       icon: <Package size={15} />,
+      targetScreen: 'members',
       onClick: () => setScreenAction('members'),
     },
   ];
@@ -871,18 +877,21 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
       id: 'btp-sites',
       label: l3(language, 'Marchés & Ordres de Service', 'Sites & Orders', 'المشاريع والأوامر'),
       icon: <HardHat size={15} />,
+      targetScreen: 'members',
       onClick: () => setScreenAction('members'),
     },
     {
       id: 'btp-boq',
       label: l3(language, 'Métrés & DQE', 'BOQ & Quantities', 'جدول الكميات'),
       icon: <ClipboardList size={15} />,
+      targetScreen: 'shop',
       onClick: () => setScreenAction('shop'),
     },
     {
       id: 'btp-logs',
       label: l3(language, 'Journal de Chantier & Béton', 'Daily Site Logs', 'اليومية والخرسانة'),
       icon: <CheckCircle2 size={15} />,
+      targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
   ];
@@ -1189,12 +1198,14 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
             id: 'agri-parcels',
             label: l3(language, 'Parcelles & Forage', 'Parcels & Land', 'القطع والسقي'),
             icon: <Sprout size={15} />,
+            targetScreen: 'members' as const,
             onClick: () => setScreenAction('members'),
           },
           {
             id: 'agri-cycles',
             label: l3(language, 'Cultures & Phytosanitaire', 'Crop Cycles', 'المواسم والمعالجة'),
             icon: <Calendar size={15} />,
+            targetScreen: 'scheduler' as const,
             onClick: () => setScreenAction('scheduler'),
           },
         ]
@@ -1205,6 +1216,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
             id: 'agri-livestock',
             label: l3(language, 'Cheptel & Traite ONIL', 'Livestock & Dairy', 'القطيع والحلب'),
             icon: <Layers size={15} />,
+            targetScreen: 'registrations' as const,
             onClick: () => setScreenAction('registrations'),
           },
         ]
@@ -1215,6 +1227,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
             id: 'agri-weighbridge',
             label: l3(language, 'Pont-Bascule & Gros', 'Weighbridge & Sales', 'الميزان والتسويق'),
             icon: <Wallet size={15} />,
+            targetScreen: 'finance' as const,
             onClick: () => setScreenAction('finance'),
           },
         ]

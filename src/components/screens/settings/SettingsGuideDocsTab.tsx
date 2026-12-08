@@ -14,6 +14,7 @@ import {
 import { Toggle } from '@/atrium/core';
 import {
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   shallowEqualObjects,
   useAtriumSelector,
 } from '../../../services/store';
@@ -185,6 +186,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
     activeMedicalRole,
     activeRentalRole,
     activeFreelanceRole,
+    businessConfig,
   } = useAtriumSelector(
     (s) => ({
       accountId: s.account?.id || null,
@@ -208,6 +210,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       activeMedicalRole: s.activeMedicalRole || 'medecin_chef',
       activeRentalRole: s.activeRentalRole || 'owner',
       activeFreelanceRole: s.activeFreelanceRole || 'owner',
+      businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -239,6 +242,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       rbacMatrix: (rbacPermissions || []).filter(
         (r) => r.businessId === currentBusiness?.id && !r.deletedAt
       ),
+      businessConfig,
     }),
     [
       currentUser,
@@ -261,6 +265,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       activeRentalRole,
       activeFreelanceRole,
       rbacPermissions,
+      businessConfig,
     ]
   );
 

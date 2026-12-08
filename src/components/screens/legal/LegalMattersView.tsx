@@ -22,6 +22,7 @@ import { formatMoney } from '../../../utils/rules';
 import { LegalMatter, NotaryDeed } from '../../../types';
 import { LegalCabinetRoleKey, filterMattersByRole, buildLegalPortalTokenAndUrl } from '../../../utils/legalDepth';
 import { useLegalData } from './legalData';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { LegalMatterModal } from './LegalMatterModal';
 import { NotaryDeedModal } from '../../modals/NotaryDeedModal';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
@@ -80,6 +81,7 @@ export const LegalMattersView: React.FC<any> = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const isNotary = activeLegalRole === 'notaire_titulaire';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const {
     entities,
@@ -633,27 +635,31 @@ export const LegalMattersView: React.FC<any> = () => {
           setActiveTab('fiche');
         },
       },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit className="w-[15px] h-[15px]" />,
-        onClick: () => {
-          setMatterToEdit(m);
-          setIsMatterModalOpen(true);
-        },
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
-        isDanger: true,
-        onClick: () => {
-          deleteMatter(m.id);
-          if (activeMatter?.id === m.id) setSelectedMatter(null);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : 'Modifier',
+              icon: <Edit className="w-[15px] h-[15px]" />,
+              onClick: () => {
+                setMatterToEdit(m);
+                setIsMatterModalOpen(true);
+              },
+            },
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : 'Supprimer',
+              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              isDanger: true,
+              onClick: () => {
+                deleteMatter(m.id);
+                if (activeMatter?.id === m.id) setSelectedMatter(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, deleteMatter, activeMatter]
+    [isAr, isReadOnlyAuditor, deleteMatter, activeMatter]
   );
 
   const getMatterDetailActions = useCallback(
@@ -668,15 +674,19 @@ export const LegalMattersView: React.FC<any> = () => {
           setActiveTab('fiche');
         },
       },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit className="w-3.5 h-3.5" />,
-        onClick: () => {
-          setMatterToEdit(m);
-          setIsMatterModalOpen(true);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : 'Modifier',
+              icon: <Edit className="w-3.5 h-3.5" />,
+              onClick: () => {
+                setMatterToEdit(m);
+                setIsMatterModalOpen(true);
+              },
+            },
+          ]
+        : []),
       {
         id: 'carpa',
         label: 'CARPA',
@@ -687,17 +697,21 @@ export const LegalMattersView: React.FC<any> = () => {
           setActiveTab('carpa');
         },
       },
-      {
-        id: 'delete',
-        label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
-        onClick: () => {
-          deleteMatter(m.id);
-          if (activeMatter?.id === m.id) setSelectedMatter(null);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'delete',
+              label: isAr ? 'حذف' : 'Supprimer',
+              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              onClick: () => {
+                deleteMatter(m.id);
+                if (activeMatter?.id === m.id) setSelectedMatter(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, deleteMatter, activeMatter]
+    [isAr, isReadOnlyAuditor, deleteMatter, activeMatter]
   );
 
   const handleExportCsv = useCallback(() => {
@@ -954,24 +968,28 @@ export const LegalMattersView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={isNotary ? <BookOpen size={22} /> : <Scale size={22} />}
         title={headerTitle}
-        primaryAction={{
-          label: isNotary
-            ? isAr
-              ? 'عقد رسمي في الفهرس'
-              : 'Nouvel Acte au Répertoire'
-            : isAr
-            ? 'فتح ملف قضية'
-            : 'Nouveau Dossier',
-          onClick: () => {
-            if (isNotary) {
-              setIsNotaryModalOpen(true);
-            } else {
-              setMatterToEdit(null);
-              setIsMatterModalOpen(true);
-            }
-          },
-          dataAction: 'legal-matter',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: isNotary
+                  ? isAr
+                    ? 'عقد رسمي في الفهرس'
+                    : 'Nouvel Acte au Répertoire'
+                  : isAr
+                  ? 'فتح ملف قضية'
+                  : 'Nouveau Dossier',
+                onClick: () => {
+                  if (isNotary) {
+                    setIsNotaryModalOpen(true);
+                  } else {
+                    setMatterToEdit(null);
+                    setIsMatterModalOpen(true);
+                  }
+                },
+                dataAction: 'legal-matter',
+              }
+        }
       />
 
       {isNotary ? (
@@ -1157,8 +1175,8 @@ export const LegalMattersView: React.FC<any> = () => {
                 ? 'أضف عقداً رسمياً جديداً أو أعد ضبط المرشحات.'
                 : 'Inscrivez un nouvel acte au répertoire ou réinitialisez les filtres.'
             }
-            primaryActionLabel={isAr ? 'عقد رسمي جديد' : 'Nouvel Acte'}
-            onAddFirstItem={() => setIsNotaryModalOpen(true)}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'عقد رسمي جديد' : 'Nouvel Acte'}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsNotaryModalOpen(true)}
             hasActiveFilters={hasAnyFilters}
             onResetFilters={resetAllFilters}
           />
@@ -1178,30 +1196,34 @@ export const LegalMattersView: React.FC<any> = () => {
             }}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
-            onBulkDelete={(ids) => {
-              const count = ids.size;
-              runUndoBatch(
-                {
-                  operationType: 'bulk',
-                  vertical: 'legal_accounting',
-                  affectedCount: count,
-                  summary: pickLocalizedText(language, {
-                    fr: `${count} dossiers supprimés`,
-                    en: `${count} legal matters deleted`,
-                    ar: `تم حذف ${count} ملفات قضايا`,
-                  }),
-                  toastTitle: pickLocalizedText(language, {
-                    fr: 'Dossiers & Actes',
-                    en: 'Matters & Deeds',
-                    ar: 'ملفات القضايا',
-                  }),
-                },
-                () => {
-                  ids.forEach((id) => deleteMatter(id));
-                }
-              );
-              setSelectedIds(new Set());
-            }}
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    const count = ids.size;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'legal_accounting',
+                        affectedCount: count,
+                        summary: pickLocalizedText(language, {
+                          fr: `${count} dossiers supprimés`,
+                          en: `${count} legal matters deleted`,
+                          ar: `تم حذف ${count} ملفات قضايا`,
+                        }),
+                        toastTitle: pickLocalizedText(language, {
+                          fr: 'Dossiers & Actes',
+                          en: 'Matters & Deeds',
+                          ar: 'ملفات القضايا',
+                        }),
+                      },
+                      () => {
+                        ids.forEach((id) => deleteMatter(id));
+                      }
+                    );
+                    setSelectedIds(new Set());
+                  }
+            }
             isPinned={(m) => pinnedIds.has(m.id)}
             onTogglePin={togglePin}
             openItemId={activeMatter?.id ?? null}
@@ -1220,25 +1242,37 @@ export const LegalMattersView: React.FC<any> = () => {
             getRowMeta={getMatterRowMeta}
             getFanActions={getMatterFanActions}
             getDetailActions={getMatterDetailActions}
-            onEdit={(m) => {
-              setMatterToEdit(m);
-              setIsMatterModalOpen(true);
-            }}
-            onDelete={(m) => {
-              deleteMatter(m.id);
-              if (activeMatter?.id === m.id) setSelectedMatter(null);
-            }}
+            onEdit={
+              isReadOnlyAuditor
+                ? undefined
+                : (m) => {
+                    setMatterToEdit(m);
+                    setIsMatterModalOpen(true);
+                  }
+            }
+            onDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (m) => {
+                    deleteMatter(m.id);
+                    if (activeMatter?.id === m.id) setSelectedMatter(null);
+                  }
+            }
             emptyTitle={isAr ? 'لا توجد قضايا مطابقة' : 'Aucun dossier juridique'}
             emptyDescription={
               isAr
                 ? 'افتح ملف قضية جديدة أو أعد ضبط معايير البحث.'
                 : 'Ouvrez un nouveau dossier ou modifiez les filtres.'
             }
-            primaryActionLabel={isAr ? 'فتح ملف قضية' : 'Nouveau Dossier'}
-            onAddFirstItem={() => {
-              setMatterToEdit(null);
-              setIsMatterModalOpen(true);
-            }}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'فتح ملف قضية' : 'Nouveau Dossier'}
+            onAddFirstItem={
+              isReadOnlyAuditor
+                ? undefined
+                : () => {
+                    setMatterToEdit(null);
+                    setIsMatterModalOpen(true);
+                  }
+            }
             hasActiveFilters={hasAnyFilters}
             onResetFilters={resetAllFilters}
           />
@@ -1447,10 +1481,14 @@ export const LegalMattersView: React.FC<any> = () => {
           onTabChange={setActiveTab}
           onSelectItem={(m) => setSelectedMatter(m)}
           onClose={() => setSelectedMatter(null)}
-          onDelete={(m) => {
-            deleteMatter(m.id);
-          }}
-          holdToDelete
+          onDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (m) => {
+                  deleteMatter(m.id);
+                }
+          }
+          holdToDelete={!isReadOnlyAuditor}
           renderBody={(m, tab) => {
             if (tab === 'parties') {
               return (
@@ -1518,16 +1556,20 @@ export const LegalMattersView: React.FC<any> = () => {
                 <InspectorSection index={0}>
                   <InspectorQuickActions
                     actions={[
-                      {
-                        id: 'edit',
-                        label: isAr ? 'تعديل' : 'Modifier',
-                        icon: <Edit size={16} />,
-                        primary: true,
-                        onClick: () => {
-                          setMatterToEdit(m);
-                          setIsMatterModalOpen(true);
-                        },
-                      },
+                      ...(!isReadOnlyAuditor
+                        ? [
+                            {
+                              id: 'edit',
+                              label: isAr ? 'تعديل' : 'Modifier',
+                              icon: <Edit size={16} />,
+                              primary: true,
+                              onClick: () => {
+                                setMatterToEdit(m);
+                                setIsMatterModalOpen(true);
+                              },
+                            },
+                          ]
+                        : []),
                       {
                         id: 'carpa',
                         label: 'CARPA',

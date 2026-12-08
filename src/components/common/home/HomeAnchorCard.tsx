@@ -4,6 +4,7 @@ import type { ActiveScreen } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { formatHomeHeroDate, l3 } from './homeLocalization';
 import type { HomeAnchorStat } from './homeTypes';
+import { useHomeAccess } from './HomeShell';
 
 export interface HomeAnchorCardProps {
   eyebrow?: string;
@@ -40,21 +41,24 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
   className = '',
 }) => {
   const { language } = useTranslation();
+  const { canAccessScreen } = useHomeAccess();
+
+  const canNavigateTarget = targetScreen ? canAccessScreen(targetScreen) : false;
+  const isInteractive = Boolean(onNavigate || canNavigateTarget);
 
   const handleClick = () => {
+    if (!isInteractive) return;
     if (onNavigate) {
       onNavigate();
       return;
     }
-    if (targetScreen) {
+    if (targetScreen && canNavigateTarget) {
       setScreenAction(targetScreen);
       if (targetPmSubScreen) {
         setActivePmSubScreenAction(targetPmSubScreen);
       }
     }
   };
-
-  const isInteractive = Boolean(targetScreen || onNavigate);
   const resolvedEyebrow = eyebrow || l3(language, "VUE D'ENSEMBLE", 'OVERVIEW', 'نظرة عامة');
   const resolvedDate = dateLabel || formatHomeHeroDate(language);
   const resolvedHeadline =

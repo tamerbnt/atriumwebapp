@@ -45,6 +45,7 @@ import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { useBusinessNumberingSeries, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import {
   FreelanceInvoice,
@@ -94,6 +95,7 @@ export const FreelanceInvoicesView: React.FC = () => {
   const { t, language } = useTranslation();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const {
     freelanceInvoices,
@@ -549,15 +551,19 @@ export const FreelanceInvoicesView: React.FC = () => {
         icon: <Printer className="w-[15px] h-[15px]" />,
         onClick: () => setPreviewInvoice(inv),
       },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
-        isDanger: true,
-        onClick: () => setInvoiceToDelete(inv),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              isDanger: true,
+              onClick: () => setInvoiceToDelete(inv),
+            },
+          ]
+        : []),
     ],
-    [isAr, isFr, language, t]
+    [isAr, isFr, language, t, isReadOnlyAuditor]
   );
 
   const getInvoiceDetailActions = useCallback(
@@ -571,19 +577,23 @@ export const FreelanceInvoicesView: React.FC = () => {
           setInspectorTab('summary');
         },
       },
-      {
-        id: 'edit',
-        label: t('free_depth_inv_edit_btn', language),
-        icon: <Edit2 className="w-3.5 h-3.5" />,
-        onClick: () => openEditModal(inv),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: t('free_depth_inv_edit_btn', language),
+              icon: <Edit2 className="w-3.5 h-3.5" />,
+              onClick: () => openEditModal(inv),
+            },
+          ]
+        : []),
       {
         id: 'print',
         label: t('free_inv_doc_print', language),
         icon: <Printer className="w-3.5 h-3.5" />,
         onClick: () => setPreviewInvoice(inv),
       },
-      ...(inv.status !== 'Paid'
+      ...(!isReadOnlyAuditor && inv.status !== 'Paid'
         ? [
             {
               id: 'record_payment',
@@ -599,7 +609,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             },
           ]
         : []),
-      ...(inv.isRecurring
+      ...(!isReadOnlyAuditor && inv.isRecurring
         ? [
             {
               id: 'gen_recurring',
@@ -609,7 +619,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             },
           ]
         : []),
-      ...(inv.status === 'Overdue' || inv.status === 'Sent'
+      ...(!isReadOnlyAuditor && (inv.status === 'Overdue' || inv.status === 'Sent')
         ? [
             {
               id: 'remind',
@@ -625,18 +635,23 @@ export const FreelanceInvoicesView: React.FC = () => {
         icon: <Share2 className="w-3.5 h-3.5" />,
         onClick: () => setInvoiceToShare(inv),
       },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
-        onClick: () => setInvoiceToDelete(inv),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              onClick: () => setInvoiceToDelete(inv),
+            },
+          ]
+        : []),
     ],
     [
       isAr,
       isFr,
       language,
       t,
+      isReadOnlyAuditor,
       updateInvoiceStatus,
       openEditModal,
       openPaymentModal,
@@ -1047,22 +1062,28 @@ export const FreelanceInvoicesView: React.FC = () => {
         icon={<FileText size={22} />}
         title={t('free_inv_title', language)}
         secondaryActions={
-          <AtriumButton
-            type="button"
-            variant="secondary"
-            size="md"
-            icon={<Clock size={15} />}
-            onClick={handleBillAllUnbilled}
-          >
-            {isAr ? 'فوترة الساعات المتبقية' : isFr ? 'Facturer Heures' : 'Bill Unbilled Hours'}
-          </AtriumButton>
+          isReadOnlyAuditor ? undefined : (
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="md"
+              icon={<Clock size={15} />}
+              onClick={handleBillAllUnbilled}
+            >
+              {isAr ? 'فوترة الساعات المتبقية' : isFr ? 'Facturer Heures' : 'Bill Unbilled Hours'}
+            </AtriumButton>
+          )
         }
-        primaryAction={{
-          label: t('free_inv_btn_new', language),
-          onClick: () => setIsCreateModalOpen(true),
-          icon: <Plus size={16} strokeWidth={2.2} />,
-          dataAction: 'add-freelance-invoice',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: t('free_inv_btn_new', language),
+                onClick: () => setIsCreateModalOpen(true),
+                icon: <Plus size={16} strokeWidth={2.2} />,
+                dataAction: 'add-freelance-invoice',
+              }
+        }
       />
 
       <ScreenKpiBanner
@@ -1147,7 +1168,7 @@ export const FreelanceInvoicesView: React.FC = () => {
           }}
         />
 
-        {selectedInvoiceIds.size > 0 && (
+        {!isReadOnlyAuditor && selectedInvoiceIds.size > 0 && (
           <div
             data-sq="card"
             data-sq-border="none"
@@ -1285,7 +1306,7 @@ export const FreelanceInvoicesView: React.FC = () => {
               return next;
             });
           }}
-          onDelete={(inv) => setInvoiceToDelete(inv)}
+          onDelete={isReadOnlyAuditor ? undefined : (inv) => setInvoiceToDelete(inv)}
           customActions={(inv) => [
             {
               id: 'print',
@@ -1300,8 +1321,8 @@ export const FreelanceInvoicesView: React.FC = () => {
           onSelectionChange={setSelectedInvoiceIds}
           emptyTitle={t('free_inv_empty_title', language)}
           emptyDescription={t('free_inv_empty_desc', language)}
-          primaryActionLabel={t('free_inv_btn_new', language)}
-          onAddFirstItem={() => setIsCreateModalOpen(true)}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : t('free_inv_btn_new', language)}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsCreateModalOpen(true)}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1383,7 +1404,7 @@ export const FreelanceInvoicesView: React.FC = () => {
           setInspectorTab('summary');
         }}
         onClose={() => setSelectedInvoice(null)}
-        onDelete={(inv) => setInvoiceToDelete(inv)}
+        onDelete={isReadOnlyAuditor ? undefined : (inv) => setInvoiceToDelete(inv)}
         holdToDelete={false}
         renderBody={(inv, tab) => {
           if (tab === 'items') {
@@ -1445,7 +1466,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                     />
                   </InspectorCard>
                 </InspectorSection>
-                {inv.status !== 'Paid' && (
+                {!isReadOnlyAuditor && inv.status !== 'Paid' && (
                   <InspectorSection index={1}>
                     <div className="space-y-2">
                       <InspectorWideButton
@@ -1478,19 +1499,23 @@ export const FreelanceInvoicesView: React.FC = () => {
                       primary: true,
                       onClick: () => setPreviewInvoice(inv),
                     },
-                    {
-                      id: 'edit',
-                      label: t('free_depth_inv_edit_btn', language),
-                      icon: <Edit2 size={16} />,
-                      onClick: () => openEditModal(inv),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'edit',
+                            label: t('free_depth_inv_edit_btn', language),
+                            icon: <Edit2 size={16} />,
+                            onClick: () => openEditModal(inv),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'share',
                       label: t('free_depth_inv_share_btn', language),
                       icon: <Share2 size={16} />,
                       onClick: () => setInvoiceToShare(inv),
                     },
-                    ...(inv.status !== 'Paid'
+                    ...(!isReadOnlyAuditor && inv.status !== 'Paid'
                       ? [
                           {
                             id: 'record_pay',
@@ -1506,7 +1531,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           },
                         ]
                       : []),
-                    ...(inv.status === 'Draft'
+                    ...(!isReadOnlyAuditor && inv.status === 'Draft'
                       ? [
                           {
                             id: 'sent',
@@ -1516,7 +1541,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           },
                         ]
                       : []),
-                    ...(inv.isRecurring
+                    ...(!isReadOnlyAuditor && inv.isRecurring
                       ? [
                           {
                             id: 'gen_rec',

@@ -263,6 +263,7 @@ export function buildPermissionStateFromAppState(state: AppState): RolePermissio
     rbacMatrix: (state.rbacPermissions || []).filter(
       (r) => !r.deletedAt && (!businessId || r.businessId === businessId)
     ),
+    businessConfig: businessId ? state.businessConfigs?.[businessId] : undefined,
   };
 }
 
@@ -319,6 +320,9 @@ function computeStamp(state: AppState, permState: RolePermissionState): CacheSta
     sliceSig(state.posOpticalPrescriptions),
     sliceSig(state.categoryFormules),
     sliceSig(permState.rbacMatrix),
+    JSON.stringify(permState.businessConfig?.enabledModules || []),
+    JSON.stringify(permState.businessConfig?.disabledModules || []),
+    JSON.stringify(permState.businessConfig?.categorySettings?.__roleModuleOverrides || {}),
   ].join('|');
 
   return {

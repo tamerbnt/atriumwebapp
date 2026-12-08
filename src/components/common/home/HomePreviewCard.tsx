@@ -14,6 +14,7 @@ import type {
   HomeRowStatusTone,
 } from './homeTypes';
 import { getHomeStrings } from './homeLocalization';
+import { useHomeAccess } from './HomeShell';
 
 const STATUS_DOT_COLOR: Record<HomeRowStatusTone, string> = {
   positive: 'bg-[var(--ok-fg)]',
@@ -85,7 +86,12 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
 }) => {
   const { language } = useTranslation();
   const strings = getHomeStrings(language);
+  const { canAccessScreen } = useHomeAccess();
   const styles = TONE_STYLES[resolveTone(config.id, config.tone)];
+
+  if (!canAccessScreen(config.targetScreen)) {
+    return null;
+  }
 
   const navigate = () => {
     if (config.onNavigate) {
@@ -276,7 +282,12 @@ export const HomeCompactStrip: React.FC<HomeCompactStripProps> = ({
 }) => {
   const { language } = useTranslation();
   const strings = getHomeStrings(language);
+  const { canAccessScreen } = useHomeAccess();
   const styles = TONE_STYLES[resolveTone(config.id, config.tone || 'lavender')];
+
+  if (!canAccessScreen(config.targetScreen)) {
+    return null;
+  }
 
   const navigate = () => {
     if (config.onNavigate) {

@@ -3,6 +3,7 @@ import {
   useAtriumSelector,
   useAtriumStoreLifecycle,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   setSystemDefaultLanguageAction,
   openOnboardingAction,
   closeOnboardingAction,
@@ -43,6 +44,7 @@ import {
   type RolePermissionState,
 } from './utils/routePermissions';
 import { getEffectiveUserRole, normalizeBusinessCategory } from './utils/staffRules';
+import { resolveCategoryCapabilities } from './utils/categoryCapabilities';
 import {
   createDefaultSecurityPolicy,
   evaluateSessionIdleTimeout,
@@ -358,6 +360,7 @@ export default function App() {
     regionalBranchAssignments,
     securityPolicyByBusiness,
     sessionLockState,
+    currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
       accountId: s.account?.id || null,
@@ -382,6 +385,7 @@ export default function App() {
       regionalBranchAssignments: s.regionalBranchAssignments || [],
       securityPolicyByBusiness: s.securityPolicyByBusiness,
       sessionLockState: s.sessionLockState,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -816,6 +820,7 @@ export default function App() {
       activeFreelanceRole,
       rbacMatrix: currentRbacMatrix,
       regionalBranchAssignments,
+      businessConfig: currentBusinessConfig,
     }),
     [
       currentUser,
@@ -840,6 +845,7 @@ export default function App() {
       activeFreelanceRole,
       currentRbacMatrix,
       regionalBranchAssignments,
+      currentBusinessConfig,
     ]
   );
 
@@ -851,6 +857,11 @@ export default function App() {
   const effectiveRole = useMemo(
     () => getEffectiveUserRole(canonicalCategory, permissionState),
     [canonicalCategory, permissionState]
+  );
+
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities(canonicalCategory, effectiveRole, currentBusinessConfig),
+    [canonicalCategory, effectiveRole, currentBusinessConfig]
   );
 
   const resolvedScreen = useMemo(
@@ -1024,7 +1035,7 @@ export default function App() {
   // Global 4-channel Auto-ID ScanBus + USB HID Keyboard-Wedge listener
   useEffect(() => {
     if (!isAuthenticated) return;
-    const detachHid = attachGlobalHidScanner();
+    const detachHid = capabilities.channels.usbHid ? attachGlobalHidScanner() : () => {};
     const verticalsWithSeparateClients = new Set([
       'pos_inventory',
       'auto_garage',
@@ -1230,7 +1241,7 @@ export default function App() {
       unsubBus();
       detachHid();
     };
-  }, [isAuthenticated, language]);
+  }, [isAuthenticated, language, capabilities.channels.usbHid]);
 
   const isFreelance = canonicalCategory === 'freelance_solo';
   const isProjectMilestone = canonicalCategory === 'project_milestone';
@@ -1250,9 +1261,14 @@ export default function App() {
     if (resolvedScreen === 'dashboard') {
       return (
         activeMembershipRole === 'staff' ||
+        activeMembershipRole === 'front_desk' ||
         activeAppointmentRole === 'staff' ||
+        activeAppointmentRole === 'stylist' ||
         activePosRole === 'staff' ||
+        activePosRole === 'waiter' ||
+        activePosRole === 'kitchen' ||
         activeEducationRole === 'staff' ||
+        activeEducationRole === 'instructor' ||
         activeGarageRole === 'mecanicien' ||
         activeGarageRole === 'magasinier' ||
         activeManufacturingRole === 'operateur' ||
@@ -1496,7 +1512,7 @@ export default function App() {
 
     const isEducation = canonicalCategory === 'education_cohort';
     if (isEducation) {
-      if (activeEducationRole === 'staff') {
+      if (activeEducationRole === 'staff' || activeEducationRole === 'instructor') {
         switch (resolvedScreen) {
           case 'dashboard':
           case 'analytics':
@@ -1642,7 +1658,7 @@ export default function App() {
     if (canonicalCategory === 'real_estate') {
       // Role-specific screen permission guards
       if (activeRealEstateRole === 'negociateur') {
-        if (resolvedScreen === 'scheduler' || resolvedScreen === 'finance') {
+        if (resolvedScreen === 'finance') {
           return renderRestrictedFallback();
         }
       } else if (activeRealEstateRole === 'gestionnaire_locatif') {
@@ -1962,6 +1978,8 @@ export default function App() {
       // Role-specific screen permission guards & specialized routing
       if (activeAgriRole === 'chef_culture') {
         switch (resolvedScreen) {
+          case 'dashboard':
+            return <AgricultureDashboardView />;
           case 'members':
             return <AgricultureParcelsView />;
           case 'clients':
@@ -1977,6 +1995,8 @@ export default function App() {
 
       if (activeAgriRole === 'zootechnicien') {
         switch (resolvedScreen) {
+          case 'dashboard':
+            return <AgricultureDashboardView />;
           case 'registrations':
             return <AgricultureLivestockView />;
           default:
@@ -1986,8 +2006,6 @@ export default function App() {
 
       if (activeAgriRole === 'magasinier') {
         switch (resolvedScreen) {
-          case 'finance':
-            return <AgricultureWholesaleView />;
           case 'shop':
             return <AgricultureHarvestView />;
           case 'clients':
@@ -2059,6 +2077,26 @@ export default function App() {
         }
       }
 
+      if (activeMembershipRole === 'front_desk') {
+        switch (resolvedScreen) {
+          case 'dashboard':
+            return <GymFrontDeskKiosk />;
+          case 'members':
+            return (
+              <MembershipMembersView
+                onAddMember={handleOpenAddMember}
+                onEditMember={handleOpenEditMember}
+              />
+            );
+          case 'scheduler':
+            return <MembershipSchedulerView />;
+          case 'shop':
+            return <MembershipShopView />;
+          default:
+            return renderRestrictedFallback();
+        }
+      }
+
       switch (resolvedScreen) {
         case 'dashboard':
           return (
@@ -2096,7 +2134,7 @@ export default function App() {
 
     const isAppointment = canonicalCategory === 'appointment_service';
     if (isAppointment) {
-      if (activeAppointmentRole === 'staff') {
+      if (activeAppointmentRole === 'staff' || activeAppointmentRole === 'stylist') {
         switch (resolvedScreen) {
           case 'dashboard':
             return <SalonQuickChairKiosk />;
@@ -2146,7 +2184,7 @@ export default function App() {
 
     const isPOS = canonicalCategory === 'pos_inventory';
     if (isPOS) {
-      if (activePosRole === 'staff') {
+      if (activePosRole === 'staff' || activePosRole === 'waiter' || activePosRole === 'kitchen') {
         switch (resolvedScreen) {
           case 'dashboard':
           case 'shop':

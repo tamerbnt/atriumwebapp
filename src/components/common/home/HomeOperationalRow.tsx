@@ -1,7 +1,9 @@
 import React from 'react';
+import type { ActiveScreen } from '../../../services/store';
 import { DashboardPod } from '../dashboard';
 import { useTranslation } from '../../../utils/useTranslation';
 import { getHomeStrings } from './homeLocalization';
+import { useHomeAccess } from './HomeShell';
 
 export interface HomeOperationalRowProps {
   title?: string;
@@ -48,8 +50,23 @@ export const HomeOperationalRow: React.FC<HomeOperationalRowProps> = ({
 }) => {
   const { language } = useTranslation();
   const strings = getHomeStrings(language);
-  const validChildren = React.Children.toArray(children).filter(Boolean);
+  const { canAccessScreen } = useHomeAccess();
+  const validChildren = React.Children.toArray(children)
+    .filter(Boolean)
+    .filter((child) => {
+      if (React.isValidElement<{ config?: { targetScreen?: ActiveScreen }; targetScreen?: ActiveScreen }>(child)) {
+        const target = child.props?.config?.targetScreen || child.props?.targetScreen;
+        if (target && !canAccessScreen(target)) {
+          return false;
+        }
+      }
+      return true;
+    });
   const total = validChildren.length;
+
+  if (total === 0) {
+    return null;
+  }
 
   return (
     <DashboardPod

@@ -30,6 +30,7 @@ import {
   validateOrShiftHearingDate,
 } from '../../../utils/legalDepth';
 import { useLegalData } from './legalData';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -104,6 +105,7 @@ export const LegalHearingsView: React.FC<any> = () => {
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const {
     entities,
@@ -493,34 +495,38 @@ export const LegalHearingsView: React.FC<any> = () => {
           setActiveInspectorTab('audience');
         },
       },
-      {
-        id: 'plead',
-        label: isAr ? 'تمت المرافعة' : 'Plaidée',
-        icon: <Gavel className="w-[15px] h-[15px]" />,
-        onClick: () => {
-          updateHearing({
-            ...h,
-            isCompleted: true,
-            status: 'Attended',
-            resultSummary: 'Plaidée sur le fond. En attente de délibéré.',
-          });
-        },
-      },
-      {
-        id: 'renvoi',
-        label: isAr ? 'تأجيل RPP' : 'Renvoi RPP',
-        icon: <Clock className="w-[15px] h-[15px]" />,
-        onClick: () => {
-          updateHearing({
-            ...h,
-            postponementCode: 'RPP',
-            status: 'Postponed',
-            resultSummary: 'Renvoi accordé pour production de pièces adverses',
-          });
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'plead',
+              label: isAr ? 'تمت المرافعة' : 'Plaidée',
+              icon: <Gavel className="w-[15px] h-[15px]" />,
+              onClick: () => {
+                updateHearing({
+                  ...h,
+                  isCompleted: true,
+                  status: 'Attended',
+                  resultSummary: 'Plaidée sur le fond. En attente de délibéré.',
+                });
+              },
+            },
+            {
+              id: 'renvoi',
+              label: isAr ? 'تأجيل RPP' : 'Renvoi RPP',
+              icon: <Clock className="w-[15px] h-[15px]" />,
+              onClick: () => {
+                updateHearing({
+                  ...h,
+                  postponementCode: 'RPP',
+                  status: 'Postponed',
+                  resultSummary: 'Renvoi accordé pour production de pièces adverses',
+                });
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, updateHearing]
+    [isAr, isReadOnlyAuditor, updateHearing]
   );
 
   const getDetailActions = useCallback(
@@ -534,46 +540,50 @@ export const LegalHearingsView: React.FC<any> = () => {
           setActiveInspectorTab('audience');
         },
       },
-      {
-        id: 'plead',
-        label: isAr ? 'تمت المرافعة' : 'Déclarer Plaidée',
-        icon: <Gavel className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
-        onClick: () => {
-          updateHearing({
-            ...h,
-            isCompleted: true,
-            status: 'Attended',
-            resultSummary: 'Plaidée sur le fond. En attente de délibéré.',
-          });
-        },
-      },
-      {
-        id: 'renvoi',
-        label: isAr ? 'تأجيل (RPP)' : 'Reporter (RPP)',
-        icon: <Clock className="w-3.5 h-3.5 text-amber-600" />,
-        onClick: () => {
-          updateHearing({
-            ...h,
-            postponementCode: 'RPP',
-            status: 'Postponed',
-            resultSummary: 'Renvoi accordé pour production de pièces adverses',
-          });
-        },
-      },
-      {
-        id: 'delibere',
-        label: isAr ? 'حجز للمداولة' : 'Mise en Délibéré',
-        icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-        onClick: () => {
-          updateHearing({
-            ...h,
-            postponementCode: 'DELIB',
-            resultSummary: 'Affaire mise en délibéré pour prononcé de jugement',
-          });
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'plead',
+              label: isAr ? 'تمت المرافعة' : 'Déclarer Plaidée',
+              icon: <Gavel className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+              onClick: () => {
+                updateHearing({
+                  ...h,
+                  isCompleted: true,
+                  status: 'Attended',
+                  resultSummary: 'Plaidée sur le fond. En attente de délibéré.',
+                });
+              },
+            },
+            {
+              id: 'renvoi',
+              label: isAr ? 'تأجيل (RPP)' : 'Reporter (RPP)',
+              icon: <Clock className="w-3.5 h-3.5 text-amber-600" />,
+              onClick: () => {
+                updateHearing({
+                  ...h,
+                  postponementCode: 'RPP',
+                  status: 'Postponed',
+                  resultSummary: 'Renvoi accordé pour production de pièces adverses',
+                });
+              },
+            },
+            {
+              id: 'delibere',
+              label: isAr ? 'حجز للمداولة' : 'Mise en Délibéré',
+              icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+              onClick: () => {
+                updateHearing({
+                  ...h,
+                  postponementCode: 'DELIB',
+                  resultSummary: 'Affaire mise en délibéré pour prononcé de jugement',
+                });
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, updateHearing]
+    [isAr, isReadOnlyAuditor, updateHearing]
   );
 
   const getCustomActions = useCallback(
@@ -584,46 +594,50 @@ export const LegalHearingsView: React.FC<any> = () => {
         icon: <FileText size={14} />,
         onClick: () => setSelectedHearing(h),
       },
-      {
-        id: 'renvoi',
-        label: isAr ? 'تأجيل الجلسة (RPP)' : 'Reporter (Renvoi)',
-        icon: <Clock size={14} />,
-        onClick: () => {
-          updateHearing({
-            ...h,
-            postponementCode: 'RPP',
-            status: 'Postponed',
-            resultSummary: 'Renvoi accordé pour production de pièces adverses',
-          });
-        },
-      },
-      {
-        id: 'plead',
-        label: isAr ? 'تمت المرافعة' : 'Déclarer Plaidée',
-        icon: <Gavel size={14} />,
-        onClick: () => {
-          updateHearing({
-            ...h,
-            isCompleted: true,
-            status: 'Attended',
-            resultSummary: 'Plaidée sur le fond. En attente de délibéré.',
-          });
-        },
-      },
-      {
-        id: 'delibere',
-        label: isAr ? 'حجز للمداولة' : 'Mise en Délibéré',
-        icon: <CheckCircle2 size={14} />,
-        onClick: () => {
-          updateHearing({
-            ...h,
-            postponementCode: 'DELIB',
-            resultSummary: 'Affaire mise en délibéré pour prononcé de jugement',
-          });
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'renvoi',
+              label: isAr ? 'تأجيل الجلسة (RPP)' : 'Reporter (Renvoi)',
+              icon: <Clock size={14} />,
+              onClick: () => {
+                updateHearing({
+                  ...h,
+                  postponementCode: 'RPP',
+                  status: 'Postponed',
+                  resultSummary: 'Renvoi accordé pour production de pièces adverses',
+                });
+              },
+            },
+            {
+              id: 'plead',
+              label: isAr ? 'تمت المرافعة' : 'Déclarer Plaidée',
+              icon: <Gavel size={14} />,
+              onClick: () => {
+                updateHearing({
+                  ...h,
+                  isCompleted: true,
+                  status: 'Attended',
+                  resultSummary: 'Plaidée sur le fond. En attente de délibéré.',
+                });
+              },
+            },
+            {
+              id: 'delibere',
+              label: isAr ? 'حجز للمداولة' : 'Mise en Délibéré',
+              icon: <CheckCircle2 size={14} />,
+              onClick: () => {
+                updateHearing({
+                  ...h,
+                  postponementCode: 'DELIB',
+                  resultSummary: 'Affaire mise en délibéré pour prononcé de jugement',
+                });
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, updateHearing]
+    [isAr, isReadOnlyAuditor, updateHearing]
   );
 
   const filterSections: KineticFilterSection[] = useMemo(
@@ -781,15 +795,17 @@ export const LegalHearingsView: React.FC<any> = () => {
         title={screenTitle}
         secondaryActions={
           <div className="flex items-center gap-2 flex-wrap">
-            <AtriumButton
-              variant="ghost"
-              size="sm"
-              onClick={handleBulkRecalcCpca}
-              className="whitespace-nowrap shrink-0"
-              icon={<RefreshCw size={14} />}
-            >
-              <span>{isAr ? 'تحديث الآجال' : 'Recalculer CPCA'}</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton
+                variant="ghost"
+                size="sm"
+                onClick={handleBulkRecalcCpca}
+                className="whitespace-nowrap shrink-0"
+                icon={<RefreshCw size={14} />}
+              >
+                <span>{isAr ? 'تحديث الآجال' : 'Recalculer CPCA'}</span>
+              </AtriumButton>
+            )}
             <AtriumButton
               variant="outline"
               onClick={() => setIsCpcaModalOpen(true)}
@@ -800,11 +816,15 @@ export const LegalHearingsView: React.FC<any> = () => {
             </AtriumButton>
           </div>
         }
-        primaryAction={{
-          label: isAr ? 'برمجة جلسة جديدة' : 'Nouvelle Audience',
-          onClick: () => setIsNewHearingModalOpen(true),
-          dataAction: 'legal-hearing',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: isAr ? 'برمجة جلسة جديدة' : 'Nouvelle Audience',
+                onClick: () => setIsNewHearingModalOpen(true),
+                dataAction: 'legal-hearing',
+              }
+        }
       />
 
       <BeadTabs
@@ -1067,30 +1087,34 @@ export const LegalHearingsView: React.FC<any> = () => {
             defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
-            onBulkDelete={(ids) => {
-              const count = ids.size;
-              runUndoBatch(
-                {
-                  operationType: 'bulk',
-                  vertical: 'legal_accounting',
-                  affectedCount: count,
-                  summary: pickLocalizedText(language, {
-                    fr: `${count} audiences retirées du rôle`,
-                    en: `${count} hearings deleted`,
-                    ar: `تم حذف ${count} جلسات`,
-                  }),
-                  toastTitle: pickLocalizedText(language, {
-                    fr: 'Rôle des Audiences',
-                    en: 'Hearings Docket',
-                    ar: 'جدول الجلسات',
-                  }),
-                },
-                () => {
-                  ids.forEach((id) => deleteHearing(id));
-                }
-              );
-              setSelectedIds(new Set());
-            }}
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    const count = ids.size;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'legal_accounting',
+                        affectedCount: count,
+                        summary: pickLocalizedText(language, {
+                          fr: `${count} audiences retirées du rôle`,
+                          en: `${count} hearings deleted`,
+                          ar: `تم حذف ${count} جلسات`,
+                        }),
+                        toastTitle: pickLocalizedText(language, {
+                          fr: 'Rôle des Audiences',
+                          en: 'Hearings Docket',
+                          ar: 'جدول الجلسات',
+                        }),
+                      },
+                      () => {
+                        ids.forEach((id) => deleteHearing(id));
+                      }
+                    );
+                    setSelectedIds(new Set());
+                  }
+            }
             isPinned={(h) => pinnedIds.has(h.id)}
             onTogglePin={togglePin}
             sortBy={sortBy}
@@ -1111,10 +1135,14 @@ export const LegalHearingsView: React.FC<any> = () => {
             getRowMeta={getRowMeta}
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
-            onDelete={(h) => {
-              deleteHearing(h.id);
-              if (activeHearing?.id === h.id) setSelectedHearing(null);
-            }}
+            onDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (h) => {
+                    deleteHearing(h.id);
+                    if (activeHearing?.id === h.id) setSelectedHearing(null);
+                  }
+            }
             customActions={getCustomActions}
             emptyTitle={isAr ? 'لا توجد جلسات' : 'Aucune audience enregistrée'}
             emptyDescription={
@@ -1122,8 +1150,8 @@ export const LegalHearingsView: React.FC<any> = () => {
                 ? 'قم ببرمجة جلسة جديدة أو تعديل البحث.'
                 : 'Inscrivez une audience ou réinitialisez les filtres.'
             }
-            primaryActionLabel={isAr ? 'برمجة جلسة جديدة' : 'Nouvelle Audience'}
-            onAddFirstItem={() => setIsNewHearingModalOpen(true)}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'برمجة جلسة جديدة' : 'Nouvelle Audience'}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsNewHearingModalOpen(true)}
             hasActiveFilters={hasAnyFilters}
             onResetFilters={resetAllFilters}
           />
@@ -1198,10 +1226,14 @@ export const LegalHearingsView: React.FC<any> = () => {
         onTabChange={setActiveInspectorTab}
         onSelectItem={(h) => setSelectedHearing(h)}
         onClose={() => setSelectedHearing(null)}
-        onDelete={(h) => {
-          deleteHearing(h.id);
-        }}
-        holdToDelete
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (h) => {
+                deleteHearing(h.id);
+              }
+        }
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(h, tab) => {
           const renvoiLabel =
             h.postponementCode === 'RPP'
@@ -1296,45 +1328,49 @@ export const LegalHearingsView: React.FC<any> = () => {
               <InspectorSection index={0}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'plead',
-                      label: isAr ? 'تمت المرافعة' : 'Plaidée',
-                      icon: <Check size={16} />,
-                      primary: true,
-                      onClick: () => {
-                        updateHearing({
-                          ...h,
-                          isCompleted: true,
-                          status: 'Attended',
-                          resultSummary: 'Audience plaidée. Cause entendue.',
-                        });
-                      },
-                    },
-                    {
-                      id: 'rpp',
-                      label: isAr ? 'تأجيل RPP' : 'Renvoi RPP',
-                      icon: <Clock size={16} />,
-                      onClick: () => {
-                        updateHearing({
-                          ...h,
-                          postponementCode: 'RPP',
-                          status: 'Postponed',
-                          resultSummary: 'Renvoi sollicité pour communication de nouvelles pièces',
-                        });
-                      },
-                    },
-                    {
-                      id: 'delib',
-                      label: isAr ? 'مداولة' : 'Délibéré',
-                      icon: <Gavel size={16} />,
-                      onClick: () => {
-                        updateHearing({
-                          ...h,
-                          postponementCode: 'DELIB',
-                          resultSummary: 'Affaire mise en délibéré pour prononcé de jugement',
-                        });
-                      },
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'plead',
+                            label: isAr ? 'تمت المرافعة' : 'Plaidée',
+                            icon: <Check size={16} />,
+                            primary: true,
+                            onClick: () => {
+                              updateHearing({
+                                ...h,
+                                isCompleted: true,
+                                status: 'Attended',
+                                resultSummary: 'Audience plaidée. Cause entendue.',
+                              });
+                            },
+                          },
+                          {
+                            id: 'rpp',
+                            label: isAr ? 'تأجيل RPP' : 'Renvoi RPP',
+                            icon: <Clock size={16} />,
+                            onClick: () => {
+                              updateHearing({
+                                ...h,
+                                postponementCode: 'RPP',
+                                status: 'Postponed',
+                                resultSummary: 'Renvoi sollicité pour communication de nouvelles pièces',
+                              });
+                            },
+                          },
+                          {
+                            id: 'delib',
+                            label: isAr ? 'مداولة' : 'Délibéré',
+                            icon: <Gavel size={16} />,
+                            onClick: () => {
+                              updateHearing({
+                                ...h,
+                                postponementCode: 'DELIB',
+                                resultSummary: 'Affaire mise en délibéré pour prononcé de jugement',
+                              });
+                            },
+                          },
+                        ]
+                      : []),
                     {
                       id: 'cpca',
                       label: isAr ? 'حاسبة CPCA' : 'Délai CPCA',

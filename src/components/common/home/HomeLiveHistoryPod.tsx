@@ -4,7 +4,7 @@ import { DashboardPod } from '../dashboard';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { HOME_POD_HISTORIQUE_CLASS } from './HomeShell';
+import { HOME_POD_HISTORIQUE_CLASS, useHomeAccess } from './HomeShell';
 import { HomeKineticEventRow } from './HomeKineticEventRow';
 import { getHomeStrings } from './homeLocalization';
 import type { HomeDailyEvent, HomeHistoriqueFilterOption } from './homeTypes';
@@ -28,18 +28,27 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
 }) => {
   const { language } = useTranslation();
   const strings = getHomeStrings(language);
+  const { canAccessScreen } = useHomeAccess();
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState<boolean>(false);
 
+  const accessibleEvents = useMemo(
+    () =>
+      events.filter((ev) =>
+        ev.targetScreen ? canAccessScreen(ev.targetScreen) : true
+      ),
+    [events, canAccessScreen]
+  );
+
   const filterChips = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const ev of events) {
+    for (const ev of accessibleEvents) {
       counts.set(ev.categoryKey, (counts.get(ev.categoryKey) || 0) + 1);
     }
     const base: Array<{ id: string; label: string; count: number }> = [
-      { id: 'all', label: strings.historiqueAllFilter, count: events.length },
+      { id: 'all', label: strings.historiqueAllFilter, count: accessibleEvents.length },
     ];
     for (const f of filters) {
       const c = counts.get(f.id) || 0;
@@ -48,11 +57,11 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
       }
     }
     return base;
-  }, [events, filters, strings.historiqueAllFilter, activeFilter]);
+  }, [accessibleEvents, filters, strings.historiqueAllFilter, activeFilter]);
 
   const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return events.filter((ev) => {
+    return accessibleEvents.filter((ev) => {
       if (activeFilter !== 'all' && ev.categoryKey !== activeFilter) {
         return false;
       }

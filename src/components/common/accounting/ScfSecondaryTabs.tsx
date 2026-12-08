@@ -39,6 +39,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { ScfPrintReportModal, type ScfPrintReportKind } from './ScfPrintReportModal';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export type ScfSecondarySubTab =
   | 'queue'
@@ -88,6 +89,7 @@ const ScfQueueTab: React.FC<{ canManagePeriods: boolean }> = ({ canManagePeriods
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const scfPostingFailures = useAtriumSelector(selectCurrentScfPostingFailuresFromState);
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const { retryScfPostingFailure, dismissScfPostingFailure, setAccountingPeriodStatus } =
     useAtriumActions();
 
@@ -154,7 +156,7 @@ const ScfQueueTab: React.FC<{ canManagePeriods: boolean }> = ({ canManagePeriods
                   </div>
                   <p className="t-cap text-[var(--atr-danger)]">{f.errorMessage}</p>
                 </div>
-                {f.status === 'pending' && (
+                {!isReadOnlyAuditor && f.status === 'pending' && (
                   <div className="flex flex-wrap items-center gap-2">
                     {f.errorCode === 'SCF_PERIOD_CLOSED' && canManagePeriods && (
                       <AtriumButton
@@ -207,6 +209,7 @@ const ScfPeriodsChartTab: React.FC<{
   const { language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const { setAccountingPeriodStatus, upsertScfAccount } = useAtriumActions();
   const tableHydrated = useDeferredTabHydration('periods_chart', true);
 
@@ -265,42 +268,44 @@ const ScfPeriodsChartTab: React.FC<{
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-          <LabelInput
-            type="month"
-            label={isAr ? 'الشهر' : isEn ? 'Month' : 'Période (YYYY-MM)'}
-            value={periodInput}
-            onChange={setPeriodInput}
-          />
-          <div className="sm:col-span-2">
+        {!isReadOnlyAuditor && (
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <LabelInput
-              label={isAr ? 'السبب / الملاحظة' : isEn ? 'Reason (Audit)' : 'Motif (Journal d’audit)'}
-              placeholder={isAr ? 'تبرير الغلق أو إعادة الفتح' : 'Ex: Clôture mensuelle DGI'}
-              value={periodReason}
-              onChange={setPeriodReason}
+              type="month"
+              label={isAr ? 'الشهر' : isEn ? 'Month' : 'Période (YYYY-MM)'}
+              value={periodInput}
+              onChange={setPeriodInput}
             />
+            <div className="sm:col-span-2">
+              <LabelInput
+                label={isAr ? 'السبب / الملاحظة' : isEn ? 'Reason (Audit)' : 'Motif (Journal d’audit)'}
+                placeholder={isAr ? 'تبرير الغلق أو إعادة الفتح' : 'Ex: Clôture mensuelle DGI'}
+                value={periodReason}
+                onChange={setPeriodReason}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<Lock size={13} />}
+                data-testid="scf-close-period-btn"
+                onClick={() => setAccountingPeriodStatus(periodInput, 'closed', periodReason)}
+              >
+                {isAr ? 'غلق' : isEn ? 'Close' : 'Clôturer'}
+              </AtriumButton>
+              <AtriumButton
+                variant="outline"
+                size="sm"
+                icon={<Unlock size={13} />}
+                data-testid="scf-reopen-period-btn"
+                onClick={() => setAccountingPeriodStatus(periodInput, 'open', periodReason)}
+              >
+                {isAr ? 'فتح' : isEn ? 'Reopen' : 'Réouvrir'}
+              </AtriumButton>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              icon={<Lock size={13} />}
-              data-testid="scf-close-period-btn"
-              onClick={() => setAccountingPeriodStatus(periodInput, 'closed', periodReason)}
-            >
-              {isAr ? 'غلق' : isEn ? 'Close' : 'Clôturer'}
-            </AtriumButton>
-            <AtriumButton
-              variant="outline"
-              size="sm"
-              icon={<Unlock size={13} />}
-              data-testid="scf-reopen-period-btn"
-              onClick={() => setAccountingPeriodStatus(periodInput, 'open', periodReason)}
-            >
-              {isAr ? 'فتح' : isEn ? 'Reopen' : 'Réouvrir'}
-            </AtriumButton>
-          </div>
-        </div>
+        )}
 
         {mergedPeriods.length > 0 && (
           <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-xl overflow-hidden">
@@ -319,19 +324,21 @@ const ScfPeriodsChartTab: React.FC<{
                   </span>
                   {p.reopenReason && <span className="text-[var(--muted)]">· {p.reopenReason}</span>}
                 </div>
-                <AtriumButton
-                  variant="ghost"
-                  size="xs"
-                  onClick={() =>
-                    setAccountingPeriodStatus(
-                      p.periodKey,
-                      p.status === 'closed' ? 'open' : 'closed',
-                      periodReason
-                    )
-                  }
-                >
-                  {p.status === 'closed' ? 'Réouvrir' : 'Clôturer'}
-                </AtriumButton>
+                {!isReadOnlyAuditor && (
+                  <AtriumButton
+                    variant="ghost"
+                    size="xs"
+                    onClick={() =>
+                      setAccountingPeriodStatus(
+                        p.periodKey,
+                        p.status === 'closed' ? 'open' : 'closed',
+                        periodReason
+                      )
+                    }
+                  >
+                    {p.status === 'closed' ? 'Réouvrir' : 'Clôturer'}
+                  </AtriumButton>
+                )}
               </div>
             ))}
           </div>
@@ -343,54 +350,56 @@ const ScfPeriodsChartTab: React.FC<{
           {isAr ? 'دليل الحسابات (SCF Classes 1–7)' : isEn ? 'Chart of Accounts (SCF Classes 1–7)' : 'Plan Comptable SCF (Classes 1 à 7)'}
         </h3>
 
-        <form onSubmit={handleCreateCustomAccount} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-          <div className="sm:col-span-2">
-            <LabelInput
-              label="Code"
-              placeholder="411100"
-              value={newAcctCode}
-              onChange={setNewAcctCode}
-            />
-          </div>
-          <div className="sm:col-span-5">
-            <LabelInput
-              label="Intitulé"
-              placeholder="Clients sous-traitants"
-              value={newAcctLabelFr}
-              onChange={setNewAcctLabelFr}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <LabelSelect
-              label="Classe"
-              value={newAcctClass}
-              onChange={setNewAcctClass}
-              options={[
-                { value: '1', label: '1 · Capitaux' },
-                { value: '2', label: '2 · Immo' },
-                { value: '3', label: '3 · Stocks' },
-                { value: '4', label: '4 · Tiers' },
-                { value: '5', label: '5 · Trésorerie' },
-                { value: '6', label: '6 · Charges' },
-                { value: '7', label: '7 · Produits' },
-              ]}
-            />
-          </div>
-          <div className="sm:col-span-3 flex items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 t-cap text-[var(--muted)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={newAcctReconcilable}
-                onChange={(e) => setNewAcctReconcilable(e.target.checked)}
-                className="accent-[var(--pri)]"
+        {!isReadOnlyAuditor && (
+          <form onSubmit={handleCreateCustomAccount} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+            <div className="sm:col-span-2">
+              <LabelInput
+                label="Code"
+                placeholder="411100"
+                value={newAcctCode}
+                onChange={setNewAcctCode}
               />
-              <span>Rapproch.</span>
-            </label>
-            <AtriumButton type="submit" variant="outline" size="sm" icon={<Plus size={13} />}>
-              Ajouter
-            </AtriumButton>
-          </div>
-        </form>
+            </div>
+            <div className="sm:col-span-5">
+              <LabelInput
+                label="Intitulé"
+                placeholder="Clients sous-traitants"
+                value={newAcctLabelFr}
+                onChange={setNewAcctLabelFr}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <LabelSelect
+                label="Classe"
+                value={newAcctClass}
+                onChange={setNewAcctClass}
+                options={[
+                  { value: '1', label: '1 · Capitaux' },
+                  { value: '2', label: '2 · Immo' },
+                  { value: '3', label: '3 · Stocks' },
+                  { value: '4', label: '4 · Tiers' },
+                  { value: '5', label: '5 · Trésorerie' },
+                  { value: '6', label: '6 · Charges' },
+                  { value: '7', label: '7 · Produits' },
+                ]}
+              />
+            </div>
+            <div className="sm:col-span-3 flex items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 t-cap text-[var(--muted)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newAcctReconcilable}
+                  onChange={(e) => setNewAcctReconcilable(e.target.checked)}
+                  className="accent-[var(--pri)]"
+                />
+                <span>Rapproch.</span>
+              </label>
+              <AtriumButton type="submit" variant="outline" size="sm" icon={<Plus size={13} />}>
+                Ajouter
+              </AtriumButton>
+            </div>
+          </form>
+        )}
 
         {tableHydrated && (
           <div className="overflow-x-auto border border-[var(--line)] rounded-xl max-h-80 overflow-y-auto">
@@ -438,6 +447,7 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
   const { language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const { toggleReconcileJournalLine } = useAtriumActions();
   const tableHydrated = useDeferredTabHydration(subTab, subTab === 'trial_balance' || subTab === 'general_ledger');
 
@@ -825,17 +835,19 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
                     <input
                       type="checkbox"
                       checked={row.reconciled}
+                      disabled={isReadOnlyAuditor}
                       aria-label={`Reconcile ${row.entryNumber}`}
-                      onChange={(ev) =>
+                      onChange={(ev) => {
+                        if (isReadOnlyAuditor) return;
                         toggleReconcileJournalLine(
                           row.entryId,
                           row.lineId,
                           ev.target.checked,
                           reconStatementRef,
                           reconStatementDate
-                        )
-                      }
-                      className="w-4 h-4 accent-[var(--pri)] cursor-pointer"
+                        );
+                      }}
+                      className={`w-4 h-4 accent-[var(--pri)] ${isReadOnlyAuditor ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 t-small">

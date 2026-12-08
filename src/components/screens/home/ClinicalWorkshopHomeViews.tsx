@@ -187,18 +187,21 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
       id: 'med-queue',
       label: l3(language, 'Salle d’Attente & Triage', 'Waiting Queue', 'قاعة الانتظار'),
       icon: <Clock size={15} />,
+      targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
     {
       id: 'med-agenda',
       label: l3(language, 'Agenda Médecins', 'Clinic Agenda', 'مواعيد الأطباء'),
       icon: <Calendar size={15} />,
+      targetScreen: 'agenda',
       onClick: () => setScreenAction('agenda'),
     },
     {
       id: 'med-rx',
       label: l3(language, 'Ordonnance & Labo', 'Prescriptions & Lab', 'الوصفات والتحاليل'),
       icon: <Stethoscope size={15} />,
+      targetScreen: 'shop',
       onClick: () => setScreenAction('shop'),
     },
   ];
@@ -445,6 +448,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
       id: 'gar-orders',
       label: l3(language, 'Ordres de Réparation (OR)', 'Repair Orders', 'أوامر التصليح'),
       icon: <Wrench size={15} />,
+      targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
     ...(!isParts
@@ -453,6 +457,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
             id: 'gar-vehicles',
             label: l3(language, 'Parc Véhicules & Flottes', 'Vehicles & Fleets', 'المركبات والأساطيل'),
             icon: <Car size={15} />,
+            targetScreen: 'members' as const,
             onClick: () => setScreenAction('members'),
           },
         ]
@@ -461,6 +466,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
       id: 'gar-parts',
       label: l3(language, 'Magasin Pièces Détachées', 'Spare Parts Depot', 'مخزن قطع الغيار'),
       icon: <Boxes size={15} />,
+      targetScreen: 'shop',
       onClick: () => setScreenAction('shop'),
     },
   ];
@@ -786,6 +792,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
             id: 're-mandates',
             label: l3(language, 'Mandats Décret 09-18', 'Mandates Registry', 'الوكالات العقارية'),
             icon: <FileText size={15} />,
+            targetScreen: 'realestate_mandates' as const,
             onClick: () => setScreenAction('realestate_mandates'),
           },
         ]
@@ -796,6 +803,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
             id: 're-properties',
             label: l3(language, 'Portefeuille Biens & Titres', 'Properties Portfolio', 'محفظة العقارات'),
             icon: <Building2 size={15} />,
+            targetScreen: 'members' as const,
             onClick: () => setScreenAction('members'),
           },
         ]
@@ -806,6 +814,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
             id: 're-leases',
             label: l3(language, 'Contrats & Baux', 'Leases & Renewals', 'عقود الكراء'),
             icon: <Key size={15} />,
+            targetScreen: 'scheduler' as const,
             onClick: () => setScreenAction('scheduler'),
           },
         ]
@@ -1131,12 +1140,14 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
             id: 'mfg-station',
             label: l3(language, 'Poste Machine Tactile', 'Open Machine Station', 'محطة الآلة'),
             icon: <Factory size={15} />,
+            targetScreen: 'dashboard',
             onClick: () => setScreenAction('dashboard'),
           },
           {
             id: 'mfg-tasks',
             label: l3(language, 'Mes Ordres OF', 'Assigned Orders', 'أوامر التصنيع'),
             icon: <Layers size={15} />,
+            targetScreen: 'scheduler',
             onClick: () => setScreenAction('scheduler'),
           },
         ]}
@@ -1266,6 +1277,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
             id: 'mfg-of',
             label: l3(language, 'Ordres de Fabrication (OF)', 'Production Orders', 'أوامر التصنيع'),
             icon: <Factory size={15} />,
+            targetScreen: 'scheduler' as const,
             onClick: () => setScreenAction('scheduler'),
           },
         ]
@@ -1276,6 +1288,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
             id: 'mfg-materials',
             label: l3(language, 'Matières Premières & BSM', 'Raw Materials', 'المواد الأولية'),
             icon: <Boxes size={15} />,
+            targetScreen: 'members' as const,
             onClick: () => setScreenAction('members'),
           },
         ]
@@ -1286,6 +1299,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
             id: 'mfg-qc',
             label: l3(language, 'Contrôle Qualité & Lots', 'Quality Control', 'مراقبة الجودة'),
             icon: <ShieldCheck size={15} />,
+            targetScreen: 'finance' as const,
             onClick: () => setScreenAction('finance'),
           },
         ]

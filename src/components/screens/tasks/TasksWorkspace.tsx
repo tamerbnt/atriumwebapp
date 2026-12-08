@@ -63,6 +63,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import {
   addNotification,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   selectCurrentStaffFromState,
   setScreenAction,
@@ -137,6 +138,7 @@ export const TasksWorkspace: React.FC = () => {
     activeMedicalRole,
     activeRentalRole,
     activeFreelanceRole,
+    businessConfig,
   } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -165,6 +167,7 @@ export const TasksWorkspace: React.FC = () => {
       activeMedicalRole: s.activeMedicalRole,
       activeRentalRole: s.activeRentalRole,
       activeFreelanceRole: s.activeFreelanceRole,
+      businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -201,6 +204,7 @@ export const TasksWorkspace: React.FC = () => {
       rbacMatrix: rbacPermissions.filter(
         (r) => r.businessId === currentBusiness.id && !r.deletedAt
       ),
+      businessConfig,
     }),
     [
       currentUser,
@@ -222,6 +226,7 @@ export const TasksWorkspace: React.FC = () => {
       activeRentalRole,
       activeFreelanceRole,
       rbacPermissions,
+      businessConfig,
     ]
   );
 

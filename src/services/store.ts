@@ -5,6 +5,15 @@ import {
   runAppearanceTransition,
   type AppearanceTransitionOptions,
 } from '../utils/themeTransition';
+import { assertCanMutate } from '../utils/routePermissions';
+import {
+  buildPermissionStateFromAppState,
+  CFO_EXECUTIVE_APPROVAL_ACTION_KEYS,
+  getAuditorBlockedMessage,
+  isBlockedResultShape,
+  LAW_18_07_ACTION_KEYS,
+  STORE_PASSTHROUGH_ACTION_KEYS,
+} from '../utils/auditorGuard';
 import {
   Account,
   AccountSubscription,
@@ -1890,8 +1899,8 @@ let globalState: AppState = backfillTraceability((() => {
           activeScreen:
             (parsed.activeScreen as string) === 'sound_demo'
               ? 'home'
-              : (parsed.activeScreen as string) === 'bi_reports'
-              ? 'workspace'
+              : (parsed.activeScreen as string) === 'workspace'
+              ? 'bi_reports'
               : parsed.activeScreen,
           storageVersion: ATRIUM_STORAGE_VERSION,
           palette: effectivePalette,
@@ -40694,7 +40703,7 @@ function createAtriumActions() {
     };
   };
 
-  return {
+  const rawActions = {
     setScreen,
     setTheme,
     setThemeMode,
@@ -41242,6 +41251,59 @@ function createAtriumActions() {
     ensureCategoryHydrated: ensureCategoryHydratedAction,
     showToast,
   };
+
+  type RawActions = typeof rawActions;
+  const guardedActions: Record<string, unknown> = {};
+  for (const [actionKey, fn] of Object.entries(rawActions)) {
+    if (typeof fn !== 'function' || STORE_PASSTHROUGH_ACTION_KEYS.has(actionKey)) {
+      guardedActions[actionKey] = fn;
+      continue;
+    }
+
+    guardedActions[actionKey] = (...args: unknown[]) => {
+      const biz = selectCurrentBusinessFromState(globalState);
+      const permState = buildPermissionStateFromAppState(globalState);
+      const isLaw1807Op = LAW_18_07_ACTION_KEYS.has(actionKey);
+      const isCfoApprovalOp = CFO_EXECUTIVE_APPROVAL_ACTION_KEYS.has(actionKey);
+      const effectiveScreen = isLaw1807Op
+        ? 'security_law_18_07'
+        : isCfoApprovalOp
+        ? globalState.activeScreen
+        : globalState.activeScreen === 'pm_dir_approvals'
+        ? 'pm_dir_dashboard'
+        : globalState.activeScreen;
+
+      const verdict = assertCanMutate(biz?.category || 'membership_session', permState, {
+        screen: effectiveScreen,
+        operation: actionKey,
+        allowCfoExecutiveApproval: isCfoApprovalOp,
+      });
+
+      if (!verdict.allowed) {
+        const msg = getAuditorBlockedMessage(globalState.language);
+        showToast({
+          type: 'error',
+          title: msg.title,
+          message: msg.message,
+          category: biz?.category,
+        });
+        if (isBlockedResultShape(actionKey)) {
+          return {
+            ok: false,
+            success: false,
+            allowed: false,
+            blockedByReferences: false,
+            code: 'READ_ONLY_AUDITOR_LOCK',
+          };
+        }
+        return undefined;
+      }
+
+      return (fn as (...a: unknown[]) => unknown)(...args);
+    };
+  }
+
+  return guardedActions as RawActions;
 }
 
 export function getGlobalState(): AppState {

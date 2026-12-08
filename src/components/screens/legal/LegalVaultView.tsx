@@ -28,6 +28,7 @@ import { localizeStatus } from '../../../utils/rules';
 import { computeSha256Hex } from '../../../utils/legalDepth';
 import { legalService } from '../../../lib/supabase';
 import { useLegalData } from './legalData';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { LegalTemplatesAndSignModal } from './LegalTemplatesAndSignModal';
@@ -200,7 +201,9 @@ export const LegalVaultView: React.FC<any> = () => {
     return 'avocat';
   }, [activeLegalRole]);
 
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isFilingOnly = targetScope === 'secretaire';
+  const isMutationLocked = isFilingOnly || isReadOnlyAuditor;
 
   const roleScopedItems = useMemo(() => {
     if (isFilingOnly) {
@@ -632,7 +635,7 @@ export const LegalVaultView: React.FC<any> = () => {
           },
         },
       ];
-      if (!isFilingOnly) {
+      if (!isMutationLocked) {
         actions.push(
           {
             id: 'edit',
@@ -651,7 +654,7 @@ export const LegalVaultView: React.FC<any> = () => {
       }
       return actions;
     },
-    [isAr, isFilingOnly, openEditModal, handleDelete]
+    [isAr, isMutationLocked, openEditModal, handleDelete]
   );
 
   const getDetailActions = useCallback(
@@ -673,7 +676,7 @@ export const LegalVaultView: React.FC<any> = () => {
           onClick: () => handleCertifyHash(item),
         },
       ];
-      if (!isFilingOnly) {
+      if (!isMutationLocked) {
         actions.push(
           {
             id: 'edit',
@@ -691,7 +694,7 @@ export const LegalVaultView: React.FC<any> = () => {
       }
       return actions;
     },
-    [isAr, isFilingOnly, handleCertifyHash, openEditModal, handleDelete]
+    [isAr, isMutationLocked, handleCertifyHash, openEditModal, handleDelete]
   );
 
   const handleExportBordereau = () => {
@@ -1012,7 +1015,7 @@ export const LegalVaultView: React.FC<any> = () => {
             >
               {isAr ? 'مسح وثيقة' : isEn ? 'Scan Exhibit' : 'Scanner Pièce'}
             </AtriumButton>
-            {!isFilingOnly && (
+            {!isMutationLocked && (
               <AtriumButton
                 variant="outline"
                 size="sm"
@@ -1034,18 +1037,22 @@ export const LegalVaultView: React.FC<any> = () => {
             </AtriumButton>
           </div>
         }
-        primaryAction={{
-          label:
-            targetScope === 'notaire'
-              ? isAr
-                ? 'إيداع أصل العقد'
-                : 'Déposer une Minute'
-              : isAr
-              ? 'إيداع وثيقة بالخزينة'
-              : 'Déposer une Pièce',
-          onClick: openCreateModal,
-          dataAction: 'legal-doc',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label:
+                  targetScope === 'notaire'
+                    ? isAr
+                      ? 'إيداع أصل العقد'
+                      : 'Déposer une Minute'
+                    : isAr
+                    ? 'إيداع وثيقة بالخزينة'
+                    : 'Déposer une Pièce',
+                onClick: openCreateModal,
+                dataAction: 'legal-doc',
+              }
+        }
       />
 
       {isFilingOnly && (
@@ -1172,7 +1179,7 @@ export const LegalVaultView: React.FC<any> = () => {
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
           onBulkDelete={
-            isFilingOnly
+            isMutationLocked
               ? undefined
               : (ids) => {
                   const prevItems = cloneSnapshot(vaultItems);
@@ -1220,8 +1227,8 @@ export const LegalVaultView: React.FC<any> = () => {
           getRowMeta={getRowMeta}
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
-          onEdit={isFilingOnly ? undefined : openEditModal}
-          onDelete={isFilingOnly ? undefined : handleDelete}
+          onEdit={isMutationLocked ? undefined : openEditModal}
+          onDelete={isMutationLocked ? undefined : handleDelete}
           customActions={(item) => [
             {
               id: 'certify',
@@ -1236,8 +1243,8 @@ export const LegalVaultView: React.FC<any> = () => {
               ? 'قم بإيداع وثيقة رسمية أو أعد ضبط المرشحات.'
               : 'Déposez une pièce ou modifiez les filtres actifs.'
           }
-          primaryActionLabel={isAr ? 'إيداع وثيقة' : 'Déposer une Pièce'}
-          onAddFirstItem={openCreateModal}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'إيداع وثيقة' : 'Déposer une Pièce'}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : openCreateModal}
           hasActiveFilters={hasAnyFilters}
           onResetFilters={resetAllFilters}
         />
@@ -1289,8 +1296,8 @@ export const LegalVaultView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(item) => setSelectedItem(item)}
         onClose={() => setSelectedItem(null)}
-        onDelete={isFilingOnly ? undefined : handleDelete}
-        holdToDelete={!isFilingOnly}
+        onDelete={isMutationLocked ? undefined : handleDelete}
+        holdToDelete={!isMutationLocked}
         renderBody={(item, tab) => {
           if (tab === 'sceau') {
             return (
@@ -1468,7 +1475,7 @@ export const LegalVaultView: React.FC<any> = () => {
                       primary: true,
                       onClick: () => handleCertifyHash(item),
                     },
-                    ...(!isFilingOnly
+                    ...(!isMutationLocked
                       ? [
                           {
                             id: 'edit',

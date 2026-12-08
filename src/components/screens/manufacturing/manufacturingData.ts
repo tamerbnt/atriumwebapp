@@ -29,9 +29,11 @@ import { dzdToCentimes, roundHalfAwayFromZero } from '../../../utils/money';
 import {
   useAtriumSelector,
   getAtriumActions,
+  getGlobalState,
   addNotification,
   showToast,
 } from '../../../services/store';
+import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
 import { emitGuideAction } from '../../../guide/guideStore';
 import {
   cloneSnapshot,
@@ -2564,42 +2566,51 @@ export const useManufacturingData = () => {
   const scopedSessionLogs = useMemo(() => sessionLogs.filter(belongsToActiveBranch), [sessionLogs, belongsToActiveBranch]);
   const scopedCuttingPlans = useMemo(() => cuttingPlans.filter(belongsToActiveBranch), [cuttingPlans, belongsToActiveBranch]);
 
-  return {
-    boms: scopedBoms,
-    orders: scopedOrders,
-    materials: scopedMaterials,
-    vouchers: scopedVouchers,
-    qcRecords: scopedQcRecords,
-    ncrRecords: scopedNcrRecords,
-    alerts: scopedAlerts,
-    finishedGoods: scopedFinishedGoods,
-    machines: scopedMachines,
-    maintenanceLogs: scopedMaintenanceLogs,
-    sessionLogs: scopedSessionLogs,
-    cuttingPlans: scopedCuttingPlans,
-    addOrder,
-    updateOrder,
-    deleteOrder,
-    updateOrderStatus,
-    addBom,
-    updateBom,
-    forkBom,
-    deleteBom,
-    addMaterial,
-    updateMaterial,
-    addVoucher,
-    addQcRecord,
-    updateQcRecord,
-    recordScrapWithNcr,
-    logWorkstationSession,
-    triggerAndonAlert,
-    resolveAndonAlert,
-    produceFinishedGoodsFromOrder,
-    releaseFinishedGoodsLot,
-    upsertMachine,
-    scheduleMaintenanceTicket,
-    completeMaintenanceTicket,
-    saveCuttingPlan,
-    resetManufacturingDemoData,
-  };
+  return guardCategoryHookApi({
+    category: 'manufacturing_production',
+    getPermissionState: () => buildPermissionStateFromAppState(getGlobalState()),
+    onBlocked: () => {
+      const st = getGlobalState();
+      const msg = getAuditorBlockedMessage(st.language);
+      showToast({ type: 'error', title: msg.title, message: msg.message, category: 'manufacturing_production' });
+    },
+    api: {
+      boms: scopedBoms,
+      orders: scopedOrders,
+      materials: scopedMaterials,
+      vouchers: scopedVouchers,
+      qcRecords: scopedQcRecords,
+      ncrRecords: scopedNcrRecords,
+      alerts: scopedAlerts,
+      finishedGoods: scopedFinishedGoods,
+      machines: scopedMachines,
+      maintenanceLogs: scopedMaintenanceLogs,
+      sessionLogs: scopedSessionLogs,
+      cuttingPlans: scopedCuttingPlans,
+      addOrder,
+      updateOrder,
+      deleteOrder,
+      updateOrderStatus,
+      addBom,
+      updateBom,
+      forkBom,
+      deleteBom,
+      addMaterial,
+      updateMaterial,
+      addVoucher,
+      addQcRecord,
+      updateQcRecord,
+      recordScrapWithNcr,
+      logWorkstationSession,
+      triggerAndonAlert,
+      resolveAndonAlert,
+      produceFinishedGoodsFromOrder,
+      releaseFinishedGoodsLot,
+      upsertMachine,
+      scheduleMaintenanceTicket,
+      completeMaintenanceTicket,
+      saveCuttingPlan,
+      resetManufacturingDemoData,
+    },
+  });
 };

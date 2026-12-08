@@ -1,4 +1,9 @@
-import { BusinessCategory, RbacPermissionRule, RegionalBranchAssignment } from '../types/index';
+import {
+  BusinessCategory,
+  BusinessCategoryConfig,
+  RbacPermissionRule,
+  RegionalBranchAssignment,
+} from '../types/index';
 import {
   canAccessStaffScreen,
   getEffectiveUserRole,
@@ -7,6 +12,7 @@ import {
 } from './staffRules';
 import { getRoleDefinition, getAllRolesForCategory, isKnownBusinessCategory } from './roleCatalog';
 import { can as rbacCan, mapScreenToRbacResource, normalizeRbacRole } from './rbacEngine';
+import { resolveCategoryCapabilities } from './categoryCapabilities';
 import { auditService } from '../lib/supabase/services/auditService';
 import { isPhase2_5Enabled } from '../config/featureFlags';
 
@@ -37,6 +43,7 @@ export interface RolePermissionState {
   activeFreelanceRole?: string;
   rbacMatrix?: RbacPermissionRule[];
   regionalBranchAssignments?: RegionalBranchAssignment[];
+  businessConfig?: Partial<BusinessCategoryConfig> | null;
 }
 
 export interface EffectivePermissionContext {
@@ -216,6 +223,22 @@ export function canAccessRoute(
 
   if (targetScreen === 'preferences') {
     return Boolean(state.currentUser || ctx.rawRole || ctx.normalizedRole !== 'staff');
+  }
+
+  if (
+    state.businessConfig &&
+    targetScreen !== 'settings' &&
+    targetScreen !== 'preferences' &&
+    targetScreen !== 'chart_catalog'
+  ) {
+    const capabilities = resolveCategoryCapabilities(
+      ctx.category,
+      ctx.effectiveRole,
+      state.businessConfig
+    );
+    if (!capabilities.isScreenEnabledByModules(targetScreen)) {
+      return false;
+    }
   }
 
   // Known non-existent vertical screens remain blocked even for owners (e.g. appointment_service has no 'analytics')

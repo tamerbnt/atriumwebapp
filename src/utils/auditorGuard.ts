@@ -1,0 +1,271 @@
+import type { AppState, BusinessCategory, BusinessCategoryConfig } from '../types/index';
+import { assertCanMutate, type RolePermissionState } from './routePermissions';
+import { normalizeBusinessCategory } from './staffRules';
+
+export function buildPermissionStateFromAppState(
+  state: Pick<
+    AppState,
+    | 'currentUser'
+    | 'account'
+    | 'currentBusinessId'
+    | 'currentBranchId'
+    | 'activePmRole'
+    | 'activeGarageRole'
+    | 'activeRealEstateRole'
+    | 'activeManufacturingRole'
+    | 'activeLegalRole'
+    | 'activeLogisticsRole'
+    | 'activeContractorRole'
+    | 'activeAgriRole'
+    | 'activeMembershipRole'
+    | 'activeAppointmentRole'
+    | 'activePosRole'
+    | 'activeEducationRole'
+    | 'activeTradingRole'
+    | 'activeMedicalRole'
+    | 'activeRentalRole'
+    | 'activeFreelanceRole'
+    | 'rbacPermissions'
+    | 'regionalBranchAssignments'
+    | 'businessConfigs'
+  >
+): RolePermissionState {
+  const businessId = state.currentBusinessId || '';
+  const rbacMatrix = (state.rbacPermissions || []).filter(
+    (r) => r.businessId === businessId && !r.deletedAt
+  );
+  const businessConfig = (
+    businessId ? state.businessConfigs?.[businessId] : undefined
+  ) as Partial<BusinessCategoryConfig> | undefined;
+
+  return {
+    currentUser: state.currentUser,
+    accountId: state.account?.id,
+    businessId,
+    branchId: state.currentBranchId,
+    activePmRole: state.activePmRole,
+    activeGarageRole: state.activeGarageRole,
+    activeRealEstateRole: state.activeRealEstateRole,
+    activeManufacturingRole: state.activeManufacturingRole,
+    activeLegalRole: state.activeLegalRole,
+    activeLogisticsRole: state.activeLogisticsRole,
+    activeContractorRole: state.activeContractorRole,
+    activeAgriRole: state.activeAgriRole,
+    activeMembershipRole: state.activeMembershipRole,
+    activeAppointmentRole: state.activeAppointmentRole,
+    activePosRole: state.activePosRole,
+    activeEducationRole: state.activeEducationRole,
+    activeTradingRole: state.activeTradingRole,
+    activeMedicalRole: state.activeMedicalRole,
+    activeRentalRole: state.activeRentalRole,
+    activeFreelanceRole: state.activeFreelanceRole,
+    rbacMatrix,
+    regionalBranchAssignments: state.regionalBranchAssignments,
+    businessConfig,
+  };
+}
+
+export function getAuditorBlockedMessage(language: string | undefined): {
+  title: string;
+  message: string;
+} {
+  if (language === 'ar') {
+    return {
+      title: 'حساب تدقيق للقراءة فقط',
+      message: 'لا يسمح وضع المدقق بإجراء تعديلات أو عمليات حفظ.',
+    };
+  }
+  if (language === 'fr') {
+    return {
+      title: 'Mode auditeur · Lecture seule',
+      message: 'Les modifications et écritures sont verrouillées pour ce rôle de contrôle.',
+    };
+  }
+  return {
+    title: 'Read-Only Auditor Mode',
+    message: 'Operational mutations are locked for this audit/controller role.',
+  };
+}
+
+export const STORE_PASSTHROUGH_ACTION_KEYS = new Set<string>([
+  'setScreen',
+  'setTheme',
+  'setThemeMode',
+  'syncSystemTheme',
+  'setPalette',
+  'setDensity',
+  'setMotionTier',
+  'clearPersonalMotionOverride',
+  'cycleMotionTier',
+  'setSoundMuted',
+  'setSoundVolume',
+  'setLanguage',
+  'setSystemDefaultLanguage',
+  'switchFacility',
+  'switchBusiness',
+  'switchBranch',
+  'selectMember',
+  'closeDetail',
+  'openShopForMember',
+  'clearPendingShopMember',
+  'getRewardsPolicyForContext',
+  'buildPublicCardRewardSnapshot',
+  'canAccessStaffScreen',
+  'canViewSensitivePayroll',
+  'canPerformRbacAction',
+  'resolveSubRolesForUser',
+  'login',
+  'loginWithPin',
+  'switchStaffUser',
+  'logout',
+  'openOnboarding',
+  'closeOnboarding',
+  'openFastSwitch',
+  'closeFastSwitch',
+  'openDesktopUpgradeModal',
+  'closeDesktopUpgradeModal',
+  'toggleTopBarCollapsed',
+  'toggleTopBarAutoHide',
+  'setTopBarAutoHide',
+  'setTopBarCollapsed',
+  'toggleFocusMode',
+  'setFocusMode',
+  'toggleListPodExpanded',
+  'setListPodExpanded',
+  'requestFacilitySwitch',
+  'confirmFacilitySwitch',
+  'cancelFacilitySwitch',
+  'openSettingsTab',
+  'setSettingsTab',
+  'setSettingsBusinessSubTab',
+  'clearSettingsFocusSection',
+  'showToast',
+  'openQuickTaskModal',
+  'closeQuickTaskModal',
+  'openTenantLifecycleModal',
+  'closeTenantLifecycleModal',
+  'setActiveContractorRole',
+  'setActiveAgriRole',
+  'setActiveFreelanceRole',
+  'setActiveTradingRole',
+  'setActiveMedicalRole',
+  'setActiveRentalRole',
+  'setActiveMembershipRole',
+  'setActiveAppointmentRole',
+  'setActivePosRole',
+  'setActivePosSubRole',
+  'setActiveEducationRole',
+  'setActivePmRole',
+  'setActiveGarageRole',
+  'setActiveRealEstateRole',
+  'setActiveManufacturingRole',
+  'setActiveLegalRole',
+  'setActiveLogisticsRole',
+  'setActivePmSubScreen',
+  'setNetworkMode',
+  'retryCloudSync',
+  'syncWithSupabase',
+  'ensureCategoryHydrated',
+  'syncGroupBEntities',
+  'recordSensitiveDataRead',
+  'lockActiveSession',
+  'touchSessionActivity',
+  'unlockActiveSessionWithPinAnd2fa',
+  'setActingStaffSession',
+  'clearActingStaffSession',
+  'extendActingStaffActivity',
+  'exportDatabase',
+  'validateBackupSnapshot',
+  'generateBiReportSnapshot',
+  'dismissSetupBanner',
+  'restoreSetupBanner',
+  'setWorkspacePinnedMode',
+  'inspectTenantDeletionImpact',
+]);
+
+export const CFO_EXECUTIVE_APPROVAL_ACTION_KEYS = new Set<string>([
+  'approvePmExpense',
+  'rejectPmExpense',
+  'approvePmPayrollBatch',
+  'batchApprovePmExpenses',
+  'batchRejectPmExpenses',
+  'batchApprovePmPayrollBatches',
+  'updatePmProjectStatus',
+  'batchUpdatePmProjectStatus',
+  'decidePlatformApprovalRequest',
+]);
+
+export const LAW_18_07_ACTION_KEYS = new Set<string>([
+  'captureDataConsent',
+  'withdrawDataConsent',
+  'createDataSubjectRequest',
+  'processDataSubjectRequestAction',
+]);
+
+const RESULT_OBJECT_BLOCKED_KEYS = new Set<string>([
+  'deleteCategoryFormule',
+  'archiveOrDeleteBusiness',
+  'archiveOrDeleteBranch',
+  'executeGuardedEscrowRelease',
+  'saveVacationStay',
+  'addPointage',
+  'updatePointage',
+  'addWeighbridgeTicket',
+  'updateWeighbridgeTicket',
+  'addTreatmentLog',
+  'consumeStockItem',
+  'restockStockItem',
+  'logIrrigationSchedule',
+  'addMilkingRecord',
+  'addHarvestTicket',
+  'updateHarvestTicket',
+]);
+
+export function guardCategoryHookApi<T extends Record<string, unknown>>(params: {
+  category: BusinessCategory | string;
+  getPermissionState: () => RolePermissionState;
+  api: T;
+  readOnlyKeys?: ReadonlySet<string>;
+  onBlocked?: (actionName: string) => void;
+}): T {
+  const { category, getPermissionState, api, readOnlyKeys, onBlocked } = params;
+  const canonical = normalizeBusinessCategory(category);
+  const guarded: Record<string, unknown> = {};
+
+  for (const [key, val] of Object.entries(api)) {
+    if (
+      typeof val !== 'function' ||
+      key.startsWith('get') ||
+      readOnlyKeys?.has(key)
+    ) {
+      guarded[key] = val;
+      continue;
+    }
+
+    guarded[key] = (...args: unknown[]) => {
+      const check = assertCanMutate(canonical, getPermissionState(), {
+        operation: key,
+      });
+      if (!check.allowed) {
+        onBlocked?.(key);
+        if (RESULT_OBJECT_BLOCKED_KEYS.has(key)) {
+          return {
+            ok: false,
+            success: false,
+            allowed: false,
+            code: 'READ_ONLY_AUDITOR_LOCK',
+            blocked: true,
+          };
+        }
+        return undefined;
+      }
+      return (val as (...a: unknown[]) => unknown)(...args);
+    };
+  }
+
+  return guarded as T;
+}
+
+export function isBlockedResultShape(key: string): boolean {
+  return RESULT_OBJECT_BLOCKED_KEYS.has(key);
+}

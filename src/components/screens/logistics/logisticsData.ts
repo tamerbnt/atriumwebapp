@@ -20,7 +20,8 @@ import {
 } from '../../../types';
 import { computeAlgerianFiscalStamp, calculateCcpKey } from '../../../utils/logisticsRules';
 import { validateRemittanceCcpBatch, buildMerchantFeeInvoiceSummary } from '../../../utils/logisticsDepth';
-import { atriumActions, useAtriumSelector } from '../../../services/store';
+import { atriumActions, getGlobalState, useAtriumSelector } from '../../../services/store';
+import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import type { Dispatch, SetStateAction } from 'react';
@@ -1919,50 +1920,59 @@ export const useLogisticsData = () => {
   const scopedCustomsDossiers = useMemo(() => customsDossiers.filter(belongsToActiveBranch), [customsDossiers, belongsToActiveBranch]);
   const scopedTowingDispatches = useMemo(() => towingDispatches.filter(belongsToActiveBranch), [towingDispatches, belongsToActiveBranch]);
 
-  return {
-    shipments: scopedShipments,
-    bags: scopedBags,
-    manifests: scopedManifests,
-    discharges: scopedDischarges,
-    remittances: scopedRemittances,
-    settledIds,
-    parcelEvents: scopedParcelEvents,
-    pods: scopedPods,
-    driverPayouts: scopedDriverPayouts,
-    vehicleLogs: scopedVehicleLogs,
-    merchantFeeInvoices: scopedMerchantFeeInvoices,
-    carrierIntegrations: scopedCarrierIntegrations,
-    freightWaybills: scopedFreightWaybills,
-    movingQuotes: scopedMovingQuotes,
-    coldChainLogs: scopedColdChainLogs,
-    customsDossiers: scopedCustomsDossiers,
-    towingDispatches: scopedTowingDispatches,
-    addShipment,
-    updateShipment,
-    deleteShipment,
-    updateShipmentStatus,
-    addBag,
-    sealBag,
-    addManifest,
-    updateManifest,
-    deleteManifest,
-    addDischarge,
-    addRemittance,
-    executeRemittance,
-    toggleSettledId,
-    setSettledIds,
-    addParcelEvent,
-    addDeliveryPod,
-    addDriverPayout,
-    addVehicleLog,
-    issueMerchantFeeInvoice,
-    addCarrierIntegration,
-    toggleCarrierIntegration,
-    addFreightWaybill,
-    addMovingQuote,
-    addColdChainLog,
-    addCustomsDossier,
-    addTowingDispatch,
-    resetLogisticsDemoData,
-  };
+  return guardCategoryHookApi({
+    category: 'logistics_delivery',
+    getPermissionState: () => buildPermissionStateFromAppState(getGlobalState()),
+    onBlocked: () => {
+      const st = getGlobalState();
+      const msg = getAuditorBlockedMessage(st.language);
+      atriumActions.showToast({ type: 'error', title: msg.title, message: msg.message, category: 'logistics_delivery' });
+    },
+    api: {
+      shipments: scopedShipments,
+      bags: scopedBags,
+      manifests: scopedManifests,
+      discharges: scopedDischarges,
+      remittances: scopedRemittances,
+      settledIds,
+      parcelEvents: scopedParcelEvents,
+      pods: scopedPods,
+      driverPayouts: scopedDriverPayouts,
+      vehicleLogs: scopedVehicleLogs,
+      merchantFeeInvoices: scopedMerchantFeeInvoices,
+      carrierIntegrations: scopedCarrierIntegrations,
+      freightWaybills: scopedFreightWaybills,
+      movingQuotes: scopedMovingQuotes,
+      coldChainLogs: scopedColdChainLogs,
+      customsDossiers: scopedCustomsDossiers,
+      towingDispatches: scopedTowingDispatches,
+      addShipment,
+      updateShipment,
+      deleteShipment,
+      updateShipmentStatus,
+      addBag,
+      sealBag,
+      addManifest,
+      updateManifest,
+      deleteManifest,
+      addDischarge,
+      addRemittance,
+      executeRemittance,
+      toggleSettledId,
+      setSettledIds,
+      addParcelEvent,
+      addDeliveryPod,
+      addDriverPayout,
+      addVehicleLog,
+      issueMerchantFeeInvoice,
+      addCarrierIntegration,
+      toggleCarrierIntegration,
+      addFreightWaybill,
+      addMovingQuote,
+      addColdChainLog,
+      addCustomsDossier,
+      addTowingDispatch,
+      resetLogisticsDemoData,
+    },
+  });
 };
