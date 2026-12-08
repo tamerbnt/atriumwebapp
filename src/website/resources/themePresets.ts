@@ -224,6 +224,8 @@ export function getContrastRatio(hexA: string, hexB: string): number {
   return (bright + 0.05) / (dark + 0.05);
 }
 
+export const PDF_DARK_ANCHOR_BG = '#0A0807';
+
 /**
  * Ensures text ink on any accent or background meets WCAG AA (>= 4.5:1).
  */
@@ -236,24 +238,28 @@ export function ensureAccessibleInk(backgroundHex: string): string {
 }
 
 /**
- * Ensures accent color on a given surface meets >= 3:1 large-text/graphic contrast,
- * blending smoothly toward ink or cream if contrast is below AA-large threshold.
+ * Ensures accent color on a given surface meets >= 4.5:1 WCAG AA text/accent contrast,
+ * blending smoothly toward ink or cream if contrast is below 4.5:1.
  */
 export function ensureAccessibleAccent(accentHex: string, surfaceHex: string): string {
   const cleanAccent = /^#[0-9a-f]{6}$/i.test(accentHex) ? accentHex : '#E8643F';
-  if (getContrastRatio(cleanAccent, surfaceHex) >= 3.1) {
+  const passesBoth = (hex: string) =>
+    getContrastRatio(hex, surfaceHex) >= 4.5 &&
+    getContrastRatio(hex, ensureAccessibleInk(hex)) >= 4.5;
+
+  if (passesBoth(cleanAccent)) {
     return cleanAccent;
   }
   const [ar, ag, ab] = parseHexRgb(cleanAccent);
   const surfaceLum = relativeLuminance(surfaceHex);
   const target: [number, number, number] = surfaceLum > 0.5 ? [20, 17, 15] : [251, 248, 245];
-  for (let step = 1; step <= 10; step++) {
-    const t = step / 10;
+  for (let step = 1; step <= 32; step++) {
+    const t = step / 32;
     const r = Math.round(ar + (target[0] - ar) * t);
     const g = Math.round(ag + (target[1] - ag) * t);
     const b = Math.round(ab + (target[2] - ab) * t);
     const hex = `#${[r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
-    if (getContrastRatio(hex, surfaceHex) >= 4.5) {
+    if (passesBoth(hex)) {
       return hex;
     }
   }
@@ -293,7 +299,7 @@ export function resolveModuleSurface(
   const mode: SiteModuleBackgroundStyle = moduleBg || 'inherit';
 
   if (mode === 'surface_dark') {
-    const bg = '#0E0B0A';
+    const bg = PDF_DARK_ANCHOR_BG;
     const accent = ensureAccessibleAccent(rawAccent, bg);
     return {
       bg,
@@ -314,7 +320,7 @@ export function resolveModuleSurface(
       bg,
       cardBg: '#FBF8F5',
       fg: '#14110F',
-      muted: '#5A534C',
+      muted: '#524B45',
       line: '#E4DCD5',
       accent,
       accentFg: ensureAccessibleInk(accent),

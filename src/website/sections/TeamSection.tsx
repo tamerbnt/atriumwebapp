@@ -76,9 +76,10 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ ctx, module }) => {
                   />
                 ) : (
                   <div
-                    className="w-16 h-16 rounded-full flex items-center justify-center font-bold text-xl text-white"
+                    className="w-16 h-16 rounded-full flex items-center justify-center font-bold text-xl"
                     style={{
                       backgroundColor: ctx.accentHex,
+                      color: 'var(--a-fg, #FFFFFF)',
                       fontFamily: "'Barlow Condensed', sans-serif",
                     }}
                   >
@@ -86,20 +87,11 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ ctx, module }) => {
                   </div>
                 )}
                 <div>
-                  <h3
-                    className="text-xl font-bold uppercase tracking-wide"
-                    style={{
-                      fontFamily: ctx.isRtl
-                        ? "'Cairo', sans-serif"
-                        : "'Barlow Condensed', sans-serif",
-                    }}
-                  >
-                    {member.name}
-                  </h3>
+                  <h3 className="atr-card-title">{member.name}</h3>
                   {role && (
                     <p
-                      className="text-sm"
-                      style={{ color: 'var(--mod-muted, #5A534C)' }}
+                      className="text-sm mt-1"
+                      style={{ color: 'var(--mod-muted, #524B45)' }}
                     >
                       {role}
                     </p>

@@ -23,9 +23,11 @@ export { FooterSection } from './FooterSection';
 export {
   extractLocationsFromSite,
   extractTeamFromSite,
+  getPrimaryFormTargetId,
   hasCollectionSectionContent,
   pickLocalized,
   pickModuleHeader,
+  type OpenFormModalOptions,
   type SiteRenderContext,
   type SiteSubmissionPayload,
 } from './types';

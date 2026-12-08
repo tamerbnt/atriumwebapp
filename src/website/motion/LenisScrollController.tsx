@@ -28,8 +28,8 @@ interface LenisScrollControllerProps {
 
 /**
  * Attaches a dynamically imported Lenis smooth-scroll instance configured to match lerp (0.1),
- * compacting the header past 40px, updating #pbar scaleX, and driving 25% hero parallax.
- * Lazy-loading `lenis` inside useEffect keeps initial storefront JS <= 150 KB and keeps SSR synchronous.
+ * compacting the header past 40px, updating #pbar scaleX, #lp SVG draw stroke-dashoffset,
+ * and driving exact 0.25x hero parallax.
  */
 export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
   scrollContainerRef,
@@ -47,6 +47,23 @@ export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
     const wrapper = scrollContainerRef?.current ?? undefined;
     const content = scrollContentRef?.current ?? undefined;
 
+    const getLinePath = () => {
+      const root = content || wrapper || document;
+      return root.querySelector('#lp') as SVGPathElement | null;
+    };
+
+    const initLinePath = () => {
+      const lp = getLinePath();
+      if (!lp || typeof lp.getTotalLength !== 'function') return;
+      const L = lp.getTotalLength();
+      if (L > 0) {
+        lp.style.strokeDasharray = String(L);
+        lp.style.strokeDashoffset = reducedMotion ? '0' : String(L);
+      }
+    };
+
+    initLinePath();
+
     const applyVisualScroll = (y: number, maxScroll: number) => {
       const progress = maxScroll > 0 ? Math.max(0, Math.min(1, y / maxScroll)) : 0;
       const isCompactHeader = y > MOTION_BEHAVIOR.headerCompactScrollPx;
@@ -58,10 +75,21 @@ export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
         headerRef.current.classList.toggle('cp', isCompactHeader);
       }
       if (parallaxTargetRef?.current && !reducedMotion) {
-        const pxY = Math.min(28, Math.max(0, Math.round(y * MOTION_BEHAVIOR.parallaxFactor * 10) / 10));
-        parallaxTargetRef.current.style.transform = `translate3d(0, ${pxY}px, 0)`;
+        const pxY = Math.max(0, y * MOTION_BEHAVIOR.parallaxFactor);
+        parallaxTargetRef.current.style.transform = `translateY(${pxY.toFixed(1)}px)`;
       } else if (parallaxTargetRef?.current && reducedMotion) {
         parallaxTargetRef.current.style.transform = 'none';
+      }
+
+      const lp = getLinePath();
+      if (lp && typeof lp.getTotalLength === 'function') {
+        const L = lp.getTotalLength();
+        if (L > 0) {
+          lp.style.strokeDasharray = String(L);
+          lp.style.strokeDashoffset = reducedMotion
+            ? '0'
+            : String(L * (1 - Math.min(1, progress * MOTION_BEHAVIOR.svgDrawMultiplier)));
+        }
       }
 
       onScrollState?.({ scrollY: y, progress, isCompactHeader });

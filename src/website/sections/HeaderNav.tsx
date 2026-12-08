@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import type { SiteModuleConfig, WebsiteLanguage } from '../../types';
 import { NavBlobBar } from '../motion/NavBlobBar';
-import { MagneticButton } from '../motion/MagneticButton';
 import { getWebsiteStrings } from '../resources/i18n';
+import { ensureAccessibleAccent, ensureAccessibleInk, PDF_DARK_ANCHOR_BG } from '../resources/themePresets';
 import type { SiteRenderContext } from './types';
-import { pickLocalized } from './types';
+import { getPrimaryFormTargetId, pickLocalized } from './types';
 
 interface HeaderNavProps {
   ctx: SiteRenderContext;
@@ -29,6 +29,9 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   const isCompactPreview =
     ctx.previewDevice === 'mobile' || ctx.previewDevice === 'tablet';
   const isMobilePreview = ctx.previewDevice === 'mobile';
+
+  const darkAccent = ensureAccessibleAccent(ctx.accentHex, PDF_DARK_ANCHOR_BG);
+  const darkAccentFg = ensureAccessibleInk(darkAccent);
 
   const availableLangs: WebsiteLanguage[] =
     ctx.site.settings.languages && ctx.site.settings.languages.length > 0
@@ -54,13 +57,29 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       en: ctx.site.draftContent.ctaLabelEn,
     }) || s.bookNow;
 
-  const targetActionId =
-    ctx.modules.find((m) => m.kind === 'form')?.id ||
-    ctx.modules.find((m) => m.kind === 'listings' || m.kind === 'plans')?.id ||
-    'final_cta';
+  const hasInlineForm = Boolean(getPrimaryFormTargetId(ctx.modules));
+  const handleHeaderCta = () => {
+    setMobileMenuOpen(false);
+    if (hasInlineForm) {
+      ctx.onScrollToSection(`#${getPrimaryFormTargetId(ctx.modules)}`);
+    } else {
+      ctx.onTriggerConversion({ modalTitle: ctaText });
+    }
+  };
 
   return (
-    <header ref={headerRef} className="sh2" id="header" data-section-kind="header">
+    <header
+      ref={headerRef}
+      className="sh2"
+      id="header"
+      data-section-kind="header"
+      style={{
+        ['--a' as string]: darkAccent,
+        ['--a-fg' as string]: darkAccentFg,
+        ['--a-dark' as string]: darkAccent,
+        ['--a-dark-fg' as string]: darkAccentFg,
+      }}
+    >
       <div className="mx-auto w-full max-w-[1440px] flex items-center justify-between gap-2 min-w-0">
         <a
           href="#hero"
@@ -69,29 +88,31 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             setMobileMenuOpen(false);
             ctx.onScrollToSection('#hero');
           }}
-          className="flex items-center gap-2.5 min-w-0 no-underline text-inherit"
+          className="flex items-center gap-2.5 min-w-0 no-underline text-white"
         >
           {ctx.site.draftContent.logoUrl ? (
             <img
               src={ctx.site.draftContent.logoUrl}
               alt={ctx.businessName}
               className="w-8 h-8 rounded-lg object-cover shrink-0 border"
-              style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
+              style={{ borderColor: 'rgba(255,255,255,0.18)' }}
             />
           ) : (
             <span
-              className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm shrink-0"
+              className="w-7 h-7 rounded-[7px] grid grid-cols-2 gap-[3px] p-[5px] shrink-0"
               style={{
-                backgroundColor: ctx.accentHex,
-                color: 'var(--a-fg, #FFFFFF)',
-                fontFamily: "'Barlow Condensed', sans-serif",
+                backgroundColor: darkAccent,
               }}
+              aria-hidden="true"
             >
-              {ctx.businessName.slice(0, 2).toUpperCase()}
+              <span className="rounded-[1.5px]" style={{ backgroundColor: darkAccentFg }} />
+              <span className="rounded-[1.5px]" style={{ backgroundColor: darkAccentFg }} />
+              <span className="rounded-[1.5px]" style={{ backgroundColor: darkAccentFg }} />
+              <span className="rounded-[1.5px] opacity-65" style={{ backgroundColor: darkAccentFg }} />
             </span>
           )}
           <span
-            className="font-bold text-base tracking-wide truncate"
+            className="font-bold text-lg tracking-wide truncate text-white"
             style={{
               fontFamily: ctx.isRtl
                 ? "'Cairo', sans-serif"
@@ -113,7 +134,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           <div
             className="inline-flex items-center rounded-lg border p-0.5 text-[11px] font-semibold"
-            style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
+            style={{ borderColor: 'rgba(255,255,255,0.22)' }}
           >
             {availableLangs.map((langCode) => (
               <button
@@ -123,8 +144,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 className="px-2 py-1 rounded-md transition-colors"
                 style={
                   ctx.lang === langCode
-                    ? { backgroundColor: ctx.accentHex, color: 'var(--a-fg, #FFFFFF)' }
-                    : { opacity: 0.72 }
+                    ? { backgroundColor: darkAccent, color: darkAccentFg }
+                    : { color: '#FFFFFF', opacity: 0.85 }
                 }
               >
                 {langCode.toUpperCase()}
@@ -137,8 +158,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               type="button"
               onClick={ctx.onOpenCart}
               aria-label={s.cartTitle}
-              className="relative w-9 h-9 rounded-full border flex items-center justify-center hover:border-[var(--a)]"
-              style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
+              className="relative w-9 h-9 rounded-full border flex items-center justify-center text-white hover:border-[var(--a)]"
+              style={{ borderColor: 'rgba(255,255,255,0.25)' }}
             >
               <ShoppingBag size={16} />
               {cartCount > 0 && (
@@ -146,8 +167,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                   key={badgeBumpTick}
                   className="bump absolute -top-1 -end-1 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold flex items-center justify-center"
                   style={{
-                    backgroundColor: ctx.accentHex,
-                    color: 'var(--a-fg, #FFFFFF)',
+                    backgroundColor: darkAccent,
+                    color: darkAccentFg,
                   }}
                 >
                   {cartCount}
@@ -157,13 +178,13 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           )}
 
           {!isMobilePreview && (
-            <MagneticButton
-              size="sm"
-              onClick={() => ctx.onScrollToSection(`#${targetActionId}`)}
-              className="atr-hdr-cta-desk"
+            <button
+              type="button"
+              onClick={handleHeaderCta}
+              className="btn b1 sm inv atr-hdr-cta-desk"
             >
               {ctaText}
-            </MagneticButton>
+            </button>
           )}
 
           {navItems.length > 0 && (
@@ -172,10 +193,10 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               aria-label={s.nav}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className={`w-9 h-9 rounded-lg border items-center justify-center hover:border-[var(--a)] ${
+              className={`w-9 h-9 rounded-lg border items-center justify-center text-white hover:border-[var(--a)] ${
                 isCompactPreview ? 'inline-flex' : 'atr-mob-menu-btn'
               }`}
-              style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
+              style={{ borderColor: 'rgba(255,255,255,0.25)' }}
             >
               {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
@@ -186,12 +207,12 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       {mobileMenuOpen && (
         <nav
           aria-label={s.nav}
-          className={`absolute top-full inset-x-0 z-50 border-b border-[var(--site-line,#E4DCD5)] shadow-lg px-4 py-3 flex flex-col gap-1.5 ${
+          className={`absolute top-full inset-x-0 z-50 border-b border-white/15 shadow-lg px-4 py-3 flex flex-col gap-1.5 ${
             isCompactPreview ? 'flex' : 'atr-hdr-mob-drawer'
           }`}
           style={{
-            background: 'var(--site-bg, #FBF8F5)',
-            color: 'var(--site-fg, #14110F)',
+            background: '#0A0807',
+            color: '#FFFFFF',
           }}
         >
           {navItems.map((item) => {
@@ -207,8 +228,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 className="w-full text-start px-3 py-2 rounded-lg text-sm font-semibold transition-colors"
                 style={
                   active
-                    ? { backgroundColor: ctx.accentHex, color: 'var(--a-fg, #FFFFFF)' }
-                    : undefined
+                    ? { backgroundColor: darkAccent, color: darkAccentFg }
+                    : { color: '#FFFFFF' }
                 }
               >
                 {item.label}
@@ -217,11 +238,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           })}
           <button
             type="button"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              ctx.onScrollToSection(`#${targetActionId}`);
-            }}
-            className="btn b1 sm w-full mt-1"
+            onClick={handleHeaderCta}
+            className="btn b1 sm inv w-full mt-1"
           >
             {ctaText}
           </button>
@@ -232,3 +250,4 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
     </header>
   );
 };
+

@@ -143,45 +143,29 @@ export const FeatureCardsSection: React.FC<FeatureCardsSectionProps> = ({
                 <article
                   className="k4 h-full flex flex-col justify-between gap-4 text-start cursor-pointer"
                   onClick={() => {
-                    const target =
-                      ctx.modules.find((m) => m.kind === 'listings' || m.kind === 'form')
-                        ?.id || 'final_cta';
-                    ctx.onSelectForForm({ notes: card.title });
-                    ctx.onScrollToSection(`#${target}`);
+                    const listingsId = ctx.modules.find((m) => m.kind === 'listings')?.id;
+                    if (listingsId) {
+                      ctx.onSelectForForm({ notes: card.title });
+                      ctx.onScrollToSection(`#${listingsId}`);
+                    } else {
+                      ctx.onTriggerConversion({
+                        itemTitle: card.title,
+                        notes: card.title,
+                        modalTitle: card.title,
+                      });
+                    }
                   }}
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div
-                        className="art w-12 h-12 rounded-[10px] overflow-hidden bg-[#0E0B0A] shrink-0"
-                        dangerouslySetInnerHTML={{ __html: cardSvg }}
-                      />
-                      {card.tag && (
-                        <span
-                          className="px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide"
-                          style={{
-                            backgroundColor: `${ctx.accentHex}1F`,
-                            color: ctx.accentHex,
-                          }}
-                        >
-                          {card.tag}
-                        </span>
-                      )}
-                    </div>
-                    <h3
-                      className="text-xl font-bold uppercase tracking-wide"
-                      style={{
-                        fontFamily: ctx.isRtl
-                          ? "'Cairo', sans-serif"
-                          : "'Barlow Condensed', sans-serif",
-                      }}
-                    >
-                      {card.title}
-                    </h3>
+                    <div
+                      className="art w-12 h-12 rounded-[10px] overflow-hidden bg-[#0E0B0A] shrink-0"
+                      dangerouslySetInnerHTML={{ __html: cardSvg }}
+                    />
+                    <h3 className="atr-card-title">{card.title}</h3>
                     {card.desc && (
                       <p
                         className="text-sm leading-relaxed"
-                        style={{ color: 'var(--mod-muted, #5A534C)' }}
+                        style={{ color: 'var(--mod-muted, #524B45)' }}
                       >
                         {card.desc}
                       </p>

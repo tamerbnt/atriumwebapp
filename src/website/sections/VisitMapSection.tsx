@@ -186,7 +186,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
   return (
     <SectionShell ctx={ctx} module={module}>
       <div className="atr-cq-visit">
-        <div className="k4 flex flex-col gap-4 text-start">
+        <div className="flex flex-col gap-5 text-start py-1">
           {availablePinKinds.length > 1 && (
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -321,28 +321,36 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
             </Suspense>
           ) : (
             <div
-              className="w-full rounded-[14px] border p-5 flex flex-col justify-between gap-4"
+              className="w-full rounded-[14px] border p-6 flex flex-col justify-between gap-4 relative overflow-hidden"
               style={{
                 height: '360px',
-                borderColor: 'var(--mod-line, #E4DCD5)',
-                background: 'var(--mod-card-bg, #FFFFFF)',
+                borderColor: 'rgba(255,255,255,0.12)',
+                background: '#0E0B0A',
+                color: '#FFFFFF',
               }}
             >
-              <div className="space-y-2 text-start">
-                <div
-                  className="flex items-center gap-2 text-sm font-semibold"
-                  style={{ color: ctx.accentHex }}
-                >
-                  <MapPin size={16} />
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 320 220"
+                className="pointer-events-none absolute inset-0 w-full h-full opacity-40"
+              >
+                <circle cx="160" cy="110" r="34" fill="none" stroke="rgba(255,255,255,0.28)" strokeDasharray="4 4" />
+                <circle cx="160" cy="110" r="68" fill="none" stroke="rgba(255,255,255,0.18)" strokeDasharray="4 4" />
+                <circle cx="160" cy="110" r="102" fill="none" stroke="rgba(255,255,255,0.1)" />
+                <circle cx="160" cy="110" r="8" fill={ctx.accentHex} />
+              </svg>
+              <div className="space-y-2 text-start relative z-10">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
+                  <MapPin size={15} />
                   <span>{activePin?.label || s.addressLabel}</span>
                 </div>
-                <p className="text-sm leading-relaxed">{addressText}</p>
+                <p className="text-sm leading-relaxed text-white">{addressText}</p>
               </div>
               <a
                 href={directionsHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn b1 sm inline-flex items-center gap-2 self-start no-underline"
+                className="btn b1 inv sm inline-flex items-center gap-2 self-start no-underline relative z-10"
               >
                 <Navigation size={14} />
                 <span>{s.directionsCta}</span>

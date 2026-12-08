@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { SiteModuleConfig } from '../../types';
 import { ALGERIAN_WILAYAS } from '../../utils/algerianWilayas';
 import { getNeutralPrivacyNotice } from '../../utils/categoryContextRegistry';
 import { FloatingField } from '../motion/FloatingField';
 import { LoadingMorphButton } from '../motion/LoadingMorphButton';
-import { SwapContainer } from '../motion/SwapContainer';
+import type { SummaryRecapRow } from '../motion/ModalDialog';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
+import { MOTION_DURATIONS_MS } from '../resources/motionTokens';
 import { SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
 import { pickLocalized } from './types';
@@ -13,7 +14,10 @@ import { pickLocalized } from './types';
 interface FormSectionProps {
   ctx: SiteRenderContext;
   module: SiteModuleConfig;
-  onSubmissionSuccess: (referenceCode?: string) => void;
+  onSubmissionSuccess: (
+    referenceCode?: string,
+    summaryRows?: SummaryRecapRow[]
+  ) => void;
 }
 
 export const FormSection: React.FC<FormSectionProps> = ({
@@ -37,28 +41,26 @@ export const FormSection: React.FC<FormSectionProps> = ({
   const [preferredDate, setPreferredDate] = useState('');
   const [preferredTime, setPreferredTime] = useState('');
   const [notes, setNotes] = useState('');
-  const [voucherCode, setVoucherCode] = useState('');
-  const [voucherResult, setVoucherResult] = useState<{
-    checked: boolean;
-    valid: boolean;
-    label?: string;
-  } | null>(null);
-  const [bookingStep, setBookingStep] = useState<1 | 2 | 3>(1);
+
+  // Category-tailored single-screen fields (4–6 fields per PDF)
+  const [plateNumber, setPlateNumber] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [budgetEstimate, setBudgetEstimate] = useState('');
+  const [timeline, setTimeline] = useState('');
+  const [quantityText, setQuantityText] = useState('');
+  const [propertyAddress, setPropertyAddress] = useState('');
+  const [propertyType, setPropertyType] = useState('');
+  const [propertyArea, setPropertyArea] = useState('');
+  const [blueprintRef, setBlueprintRef] = useState('');
+
   const [shakeField, setShakeField] = useState<'name' | 'phone' | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
   const [formError, setFormError] = useState('');
+
+  // Property search bar state (`variant === 'property_search'`)
   const [propQuery, setPropQuery] = useState('');
   const [propCategory, setPropCategory] = useState('ALL');
-  const [propSort, setPropSort] = useState<'featured' | 'price_asc' | 'price_desc'>('featured');
-
-  const isBookingVariant =
-    module.variant === 'booking' ||
-    module.variant === 'booking_steps' ||
-    module.variant === 'booking_medical' ||
-    module.variant === 'booking_garage' ||
-    ctx.category === 'appointment_service' ||
-    ctx.category === 'medical_clinic' ||
-    ctx.category === 'auto_garage';
+  const [propMaxBudget, setPropMaxBudget] = useState('');
 
   useEffect(() => {
     const pre = ctx.preselectedFormState;
@@ -66,16 +68,54 @@ export const FormSection: React.FC<FormSectionProps> = ({
     if (pre.staffName) setSelectedStaff(pre.staffName);
     if (pre.dateFrom) setPreferredDate(pre.dateFrom);
     if (pre.notes) setNotes(pre.notes);
-    if (isBookingVariant && pre.targetStep) {
-      setBookingStep(pre.targetStep);
+  }, [ctx.preselectedFormState]);
+
+  const serviceOptions = useMemo(() => {
+    const catalogOpts = ctx.catalogItems
+      .filter((i) => i.isVisible)
+      .map((i) => ({
+        value: i.id,
+        label: ctx.lang === 'ar' ? i.titleAr || i.titleFr : i.titleFr,
+      }));
+    const customPlans = Array.isArray(ctx.customSections.plans)
+      ? (ctx.customSections.plans as Array<{ id?: string; title: string }>)
+      : [];
+    const planOpts = customPlans
+      .map((p) => ({
+        value: p.id || p.title,
+        label: p.title,
+      }))
+      .filter((o) => !catalogOpts.some((c) => c.value === o.value));
+    const allOpts = [...catalogOpts, ...planOpts];
+    if (
+      ctx.preselectedFormState.itemId &&
+      ctx.preselectedFormState.itemTitle &&
+      !allOpts.some((o) => o.value === ctx.preselectedFormState.itemId)
+    ) {
+      allOpts.unshift({
+        value: ctx.preselectedFormState.itemId,
+        label: ctx.preselectedFormState.itemTitle,
+      });
     }
-  }, [ctx.preselectedFormState, isBookingVariant]);
+    return allOpts;
+  }, [
+    ctx.catalogItems,
+    ctx.customSections.plans,
+    ctx.lang,
+    ctx.preselectedFormState.itemId,
+    ctx.preselectedFormState.itemTitle,
+  ]);
+
+  const staffOptions = useMemo(() => {
+    if (ctx.teamMembers.length === 0) return [];
+    return [
+      { value: s.anyStaff, label: s.anyStaff },
+      ...ctx.teamMembers.map((m) => ({ value: m.name, label: m.name })),
+    ];
+  }, [ctx.teamMembers, s.anyStaff]);
 
   const isOrderVariant =
     ctx.blueprint.supportsCartDrawer || ctx.category === 'agriculture_farming';
-
-  const isRegulatedLight =
-    ctx.category === 'medical_clinic' || ctx.category === 'legal_accounting';
 
   const activeBranch =
     ctx.locations.find((l) => l.id === selectedBranchId) || ctx.locations[0];
@@ -89,211 +129,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
   );
   const defaultCurrency = ctx.catalogItems[0]?.currency || 'DZD';
 
-  const handleCheckVoucher = async () => {
-    if (!voucherCode.trim() || !ctx.onVerifyVoucher) return;
-    const res = await ctx.onVerifyVoucher(voucherCode.trim());
-    setVoucherResult({ checked: true, valid: res.valid, label: res.discountLabel });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError('');
-
-    if (isBookingVariant && bookingStep < 3) {
-      setBookingStep((bookingStep + 1) as 2 | 3);
-      return;
-    }
-
-    if (!customerName.trim()) {
-      setShakeField('name');
-      setFormError(s.requiredFieldsError);
-      window.setTimeout(() => setShakeField(null), 380);
-      return;
-    }
-    if (!customerPhone.trim()) {
-      setShakeField('phone');
-      setFormError(s.requiredFieldsError);
-      window.setTimeout(() => setShakeField(null), 380);
-      return;
-    }
-
-    const pickedItem = ctx.catalogItems.find((i) => i.id === selectedItemId);
-
-    setStatus('loading');
-    try {
-      const res = await ctx.onSubmitForm({
-        kind: module.variant || ctx.category,
-        customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
-        customerEmail: customerEmail.trim() || undefined,
-        wilayaCode: isOrderVariant ? Number(wilayaCode) || undefined : undefined,
-        commune: commune.trim() || undefined,
-        notes: isRegulatedLight ? undefined : notes.trim() || undefined,
-        preferredDate: preferredDate || undefined,
-        preferredTime: preferredTime || undefined,
-        preferredStaffName: selectedStaff || undefined,
-        selectedCatalogItemId: pickedItem?.id || undefined,
-        selectedCatalogTitle: pickedItem
-          ? ctx.lang === 'ar'
-            ? pickedItem.titleAr || pickedItem.titleFr
-            : pickedItem.titleFr
-          : ctx.preselectedFormState.itemTitle || undefined,
-        voucherCode: voucherCode.trim() || undefined,
-        items: ctx.cart.length > 0 ? ctx.cart : undefined,
-        extra: activeBranch
-          ? {
-              branchId: activeBranch.id,
-              branchName:
-                activeBranch.name || activeBranch.labelFr || activeBranch.address || '',
-            }
-          : undefined,
-      });
-
-      if (res.ok) {
-        setStatus('done');
-        onSubmissionSuccess(res.referenceCode);
-        setNotes('');
-        if (isBookingVariant) setBookingStep(1);
-        window.setTimeout(() => setStatus('idle'), 1200);
-      } else {
-        setStatus('idle');
-        setFormError(res.errorMessage || s.requiredFieldsError);
-      }
-    } catch {
-      setStatus('idle');
-      setFormError(s.requiredFieldsError);
-    }
-  };
-
-  const branchSelector =
-    ctx.locations.length > 1 ? (
-      <FloatingField
-        label={s.branchLabel}
-        name="branchId"
-        value={selectedBranchId}
-        onChange={setSelectedBranchId}
-        options={ctx.locations.map((loc) => ({
-          value: loc.id,
-          label:
-            loc.name ||
-            loc.labelFr ||
-            loc.formattedAddress ||
-            loc.address ||
-            s.branchLabel,
-        }))}
-      />
-    ) : null;
-
-  const renderContactFields = () => (
-    <>
-      <div className="atr-cq-g2" style={{ gap: '16px' }}>
-        <FloatingField
-          label={s.fullNameLabel}
-          name="name"
-          value={customerName}
-          onChange={setCustomerName}
-          shaking={shakeField === 'name'}
-          invalid={shakeField === 'name'}
-          required
-          autoComplete="name"
-        />
-        <FloatingField
-          label={s.phoneInputLabel}
-          name="phone"
-          type="tel"
-          value={customerPhone}
-          onChange={setCustomerPhone}
-          shaking={shakeField === 'phone'}
-          invalid={shakeField === 'phone'}
-          required
-          autoComplete="tel"
-        />
-      </div>
-
-      <div className="atr-cq-g2" style={{ gap: '16px' }}>
-        <FloatingField
-          label={s.emailInputLabel}
-          name="email"
-          type="email"
-          value={customerEmail}
-          onChange={setCustomerEmail}
-          autoComplete="email"
-        />
-
-        {isOrderVariant ? (
-          <FloatingField
-            label={s.wilayaLabel}
-            value={wilayaCode}
-            onChange={setWilayaCode}
-            options={ALGERIAN_WILAYAS.map((w) => ({
-              value: String(w.code),
-              label: `${String(w.code).padStart(2, '0')} — ${
-                ctx.lang === 'ar' ? w.nameAr : w.nameFr
-              }`,
-            }))}
-          />
-        ) : (
-          <FloatingField
-            label={s.communeLabel}
-            value={commune}
-            onChange={setCommune}
-          />
-        )}
-      </div>
-
-      {!isBookingVariant && branchSelector}
-
-      {isOrderVariant && (
-        <div className="atr-cq-g2" style={{ gap: '16px', alignItems: 'end' }}>
-          <FloatingField
-            label={s.communeLabel}
-            value={commune}
-            onChange={setCommune}
-          />
-          {ctx.onVerifyVoucher && (
-            <div className="flex items-stretch gap-2">
-              <div className="flex-1">
-                <FloatingField
-                  label={s.voucherCodeLabel}
-                  value={voucherCode}
-                  onChange={setVoucherCode}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={handleCheckVoucher}
-                className="btn sm gh h-[50px]"
-              >
-                {s.verifyVoucher}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {voucherResult?.checked && (
-        <p
-          className={`text-xs font-semibold ${
-            voucherResult.valid ? 'text-emerald-600' : 'text-[#C23B3B]'
-          }`}
-        >
-          {voucherResult.valid
-            ? `${s.voucherValid} ${voucherResult.label || ''}`
-            : s.voucherInvalid}
-        </p>
-      )}
-
-      {!isRegulatedLight && (
-        <FloatingField
-          label={s.notesLabel}
-          value={notes}
-          onChange={setNotes}
-          multiline
-        />
-      )}
-    </>
-  );
-
+  // Real-estate Property Search bar variant (redirects cleanly to #listings)
   if (module.variant === 'property_search') {
     const propBadges = Array.from(
       new Set(
@@ -313,7 +149,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
             ctx.onApplyListingsFilter?.({
               query: propQuery,
               category: propCategory,
-              sort: propSort,
+              sort: 'featured',
             });
             const listingsId =
               ctx.modules.find((m) => m.kind === 'listings')?.id || 'listings';
@@ -322,13 +158,13 @@ export const FormSection: React.FC<FormSectionProps> = ({
           className="k4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end text-start"
         >
           <FloatingField
-            label={s.searchPlaceholder}
+            label={s.propertyCityLabel}
             name="propSearchQuery"
             type="search"
             value={propQuery}
             onChange={setPropQuery}
           />
-          {propBadges.length > 1 && (
+          {propBadges.length > 1 ? (
             <FloatingField
               label={s.categoryLabel}
               name="propSearchCategory"
@@ -339,249 +175,713 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 ...propBadges.map((b) => ({ value: b, label: b })),
               ]}
             />
+          ) : (
+            <FloatingField
+              label={s.propertyTypeLabel}
+              name="propSearchType"
+              value={propCategory}
+              onChange={setPropCategory}
+            />
           )}
           <FloatingField
-            label={s.sortFeatured}
-            name="propSearchSort"
-            value={propSort}
-            onChange={(val) =>
-              setPropSort(
-                val === 'price_asc' || val === 'price_desc' ? val : 'featured'
-              )
-            }
-            options={[
-              { value: 'featured', label: s.sortFeatured },
-              { value: 'price_asc', label: s.sortPriceAsc },
-              { value: 'price_desc', label: s.sortPriceDesc },
-            ]}
+            label={s.maxBudgetLabel}
+            name="propSearchBudget"
+            value={propMaxBudget}
+            onChange={setPropMaxBudget}
           />
           <button type="submit" className="btn b1 h-[50px]">
-            {s.searchPlaceholder.replace(/\.+$/, '') || s.choose}
+            {s.searchPropertiesCta}
           </button>
         </form>
       </SectionShell>
     );
   }
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (status !== 'idle') return;
+    setFormError('');
+
+    if (customerName.trim().length < 2) {
+      setShakeField('name');
+      setFormError(s.requiredFieldsError);
+      window.setTimeout(() => setShakeField(null), MOTION_DURATIONS_MS.shake);
+      return;
+    }
+    if (customerPhone.trim().length < 6) {
+      setShakeField('phone');
+      setFormError(s.requiredFieldsError);
+      window.setTimeout(() => setShakeField(null), MOTION_DURATIONS_MS.shake);
+      return;
+    }
+
+    const pickedItem = ctx.catalogItems.find((i) => i.id === selectedItemId);
+    const pickedTitle = pickedItem
+      ? ctx.lang === 'ar'
+        ? pickedItem.titleAr || pickedItem.titleFr
+        : pickedItem.titleFr
+      : selectedItemId || ctx.preselectedFormState.itemTitle || undefined;
+
+    const extra: Record<string, string> = {};
+    if (activeBranch) {
+      extra.branchId = activeBranch.id;
+      extra.branchName =
+        activeBranch.name || activeBranch.labelFr || activeBranch.address || '';
+    }
+    if (plateNumber.trim()) extra.plateNumber = plateNumber.trim();
+    if (companyName.trim()) extra.company = companyName.trim();
+    if (budgetEstimate.trim()) extra.budgetEstimate = budgetEstimate.trim();
+    if (timeline.trim()) extra.timeline = timeline.trim();
+    if (quantityText.trim()) extra.quantity = quantityText.trim();
+    if (propertyAddress.trim()) extra.propertyAddress = propertyAddress.trim();
+    if (propertyType.trim()) extra.propertyType = propertyType.trim();
+    if (propertyArea.trim()) extra.propertyArea = propertyArea.trim();
+    if (blueprintRef.trim()) extra.blueprintRef = blueprintRef.trim();
+
+    setStatus('loading');
+    const startedAt = Date.now();
+    try {
+      const res = await ctx.onSubmitForm({
+        kind: module.variant || ctx.category,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        customerEmail: customerEmail.trim() || undefined,
+        wilayaCode: isOrderVariant ? Number(wilayaCode) || undefined : undefined,
+        commune: commune.trim() || undefined,
+        notes: notes.trim() || undefined,
+        preferredDate: preferredDate || undefined,
+        preferredTime: preferredTime || undefined,
+        preferredStaffName: selectedStaff || undefined,
+        selectedCatalogItemId: pickedItem?.id || undefined,
+        selectedCatalogTitle: pickedTitle,
+        items: ctx.cart.length > 0 ? ctx.cart : undefined,
+        extra: Object.keys(extra).length > 0 ? extra : undefined,
+      });
+
+      const elapsed = Date.now() - startedAt;
+      const waitMore = Math.max(0, MOTION_DURATIONS_MS.loadingSpin - elapsed);
+      if (waitMore > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, waitMore));
+      }
+
+      if (res.ok) {
+        setStatus('done');
+        const rows: SummaryRecapRow[] = res.summaryRows ? [...res.summaryRows] : [];
+        if (rows.length === 0) {
+          if (pickedTitle) rows.push({ label: s.selectService, value: pickedTitle });
+          if (selectedStaff) rows.push({ label: s.stepStaff, value: selectedStaff });
+          if (preferredDate) {
+            rows.push({
+              label: s.stepDate,
+              value: preferredTime ? `${preferredDate} · ${preferredTime}` : preferredDate,
+            });
+          }
+          if (plateNumber.trim()) rows.push({ label: s.plateNumberLabel, value: plateNumber.trim() });
+          if (companyName.trim()) rows.push({ label: s.companyLabel, value: companyName.trim() });
+          if (propertyAddress.trim()) rows.push({ label: s.propertyAddressLabel, value: propertyAddress.trim() });
+          rows.push({ label: s.fullNameLabel, value: customerName.trim() });
+          rows.push({ label: s.phoneInputLabel, value: customerPhone.trim() });
+          if (res.referenceCode) rows.push({ label: s.submissionReference, value: res.referenceCode });
+        }
+
+        window.setTimeout(() => {
+          onSubmissionSuccess(res.referenceCode, rows);
+          setStatus('idle');
+          setNotes('');
+        }, MOTION_DURATIONS_MS.loadingResetDelay);
+      } else {
+        setStatus('idle');
+        setFormError(res.errorMessage || s.requiredFieldsError);
+      }
+    } catch {
+      setStatus('idle');
+      setFormError(s.requiredFieldsError);
+    }
+  };
+
+  const renderCategoryFields = () => {
+    switch (ctx.category) {
+      case 'appointment_service':
+      case 'medical_clinic':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              {serviceOptions.length > 0 ? (
+                <FloatingField
+                  label={s.selectService}
+                  name="service"
+                  value={selectedItemId}
+                  onChange={setSelectedItemId}
+                  options={serviceOptions}
+                />
+              ) : (
+                <FloatingField
+                  label={s.selectService}
+                  name="serviceText"
+                  value={notes}
+                  onChange={setNotes}
+                />
+              )}
+              {staffOptions.length > 0 ? (
+                <FloatingField
+                  label={s.stepStaff}
+                  name="staff"
+                  value={selectedStaff}
+                  onChange={setSelectedStaff}
+                  options={staffOptions}
+                />
+              ) : (
+                ctx.locations.length > 1 && (
+                  <FloatingField
+                    label={s.branchLabel}
+                    name="branchId"
+                    value={selectedBranchId}
+                    onChange={setSelectedBranchId}
+                    options={ctx.locations.map((loc) => ({
+                      value: loc.id,
+                      label: loc.name || loc.labelFr || loc.address || s.branchLabel,
+                    }))}
+                  />
+                )
+              )}
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.stepDate}
+                name="preferredDate"
+                type="date"
+                value={preferredDate}
+                onChange={setPreferredDate}
+              />
+              <FloatingField
+                label={s.stepTime}
+                name="preferredTime"
+                type="time"
+                value={preferredTime}
+                onChange={setPreferredTime}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullNameLabel}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phoneInputLabel}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+          </>
+        );
+
+      case 'auto_garage':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.plateNumberLabel}
+                name="plate"
+                value={plateNumber}
+                onChange={setPlateNumber}
+              />
+              <FloatingField
+                label={s.selectService}
+                name="service"
+                value={selectedItemId}
+                onChange={setSelectedItemId}
+                options={serviceOptions.length > 0 ? serviceOptions : undefined}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.stepDate}
+                name="preferredDate"
+                type="date"
+                value={preferredDate}
+                onChange={setPreferredDate}
+              />
+              <FloatingField
+                label={s.fullName}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.phone}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+              <FloatingField
+                label={s.notesLabel}
+                name="notes"
+                value={notes}
+                onChange={setNotes}
+              />
+            </div>
+          </>
+        );
+
+      case 'project_milestone':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.projectTypeLabel}
+                name="projectType"
+                value={selectedItemId}
+                onChange={setSelectedItemId}
+                options={serviceOptions.length > 0 ? serviceOptions : undefined}
+              />
+              <FloatingField
+                label={s.budgetEstimateLabel}
+                name="budget"
+                value={budgetEstimate}
+                onChange={setBudgetEstimate}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullName}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phone}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+            <FloatingField
+              label={s.emailInputLabel}
+              name="email"
+              type="email"
+              value={customerEmail}
+              onChange={setCustomerEmail}
+              autoComplete="email"
+            />
+            <FloatingField
+              label={s.notes}
+              name="notes"
+              value={notes}
+              onChange={setNotes}
+              multiline
+            />
+          </>
+        );
+
+      case 'freelance_solo':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.selectService}
+                name="service"
+                value={selectedItemId}
+                onChange={setSelectedItemId}
+                options={serviceOptions.length > 0 ? serviceOptions : undefined}
+              />
+              <FloatingField
+                label={s.desiredTimelineLabel}
+                name="timeline"
+                value={timeline}
+                onChange={setTimeline}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullName}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phone}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+            <FloatingField
+              label={s.email}
+              name="email"
+              type="email"
+              value={customerEmail}
+              onChange={setCustomerEmail}
+              autoComplete="email"
+            />
+            <FloatingField
+              label={s.notes}
+              name="notes"
+              value={notes}
+              onChange={setNotes}
+              multiline
+            />
+          </>
+        );
+
+      case 'trading_commercial':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.companyLabel}
+                name="company"
+                value={companyName}
+                onChange={setCompanyName}
+              />
+              <FloatingField
+                label={s.desiredProductsLabel}
+                name="products"
+                value={selectedItemId}
+                onChange={setSelectedItemId}
+                options={serviceOptions.length > 0 ? serviceOptions : undefined}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.estimatedQtyLabel}
+                name="quantity"
+                value={quantityText}
+                onChange={setQuantityText}
+              />
+              <FloatingField
+                label={s.wilayaLabel}
+                name="wilaya"
+                value={wilayaCode}
+                onChange={setWilayaCode}
+                options={ALGERIAN_WILAYAS.map((w) => ({
+                  value: String(w.code),
+                  label: `${String(w.code).padStart(2, '0')} — ${
+                    ctx.lang === 'ar' ? w.nameAr : w.nameFr
+                  }`,
+                }))}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullName}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phone}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+          </>
+        );
+
+      case 'legal_accounting':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.legalDomainLabel}
+                name="domain"
+                value={selectedItemId}
+                onChange={setSelectedItemId}
+                options={serviceOptions.length > 0 ? serviceOptions : undefined}
+              />
+              <FloatingField
+                label={s.email}
+                name="email"
+                type="email"
+                value={customerEmail}
+                onChange={setCustomerEmail}
+                autoComplete="email"
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullName}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phone}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+            <FloatingField
+              label={s.situationLabel}
+              name="situation"
+              value={notes}
+              onChange={setNotes}
+              multiline
+            />
+          </>
+        );
+
+      case 'real_estate':
+        return (
+          <>
+            <FloatingField
+              label={s.propertyAddressLabel}
+              name="propertyAddress"
+              value={propertyAddress}
+              onChange={setPropertyAddress}
+            />
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.propertyTypeLabel}
+                name="propertyType"
+                value={propertyType}
+                onChange={setPropertyType}
+              />
+              <FloatingField
+                label={s.propertyAreaLabel}
+                name="propertyArea"
+                value={propertyArea}
+                onChange={setPropertyArea}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullName}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phone}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+          </>
+        );
+
+      case 'manufacturing_production':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.companyLabel}
+                name="company"
+                value={companyName}
+                onChange={setCompanyName}
+              />
+              <FloatingField
+                label={s.blueprintRefLabel}
+                name="blueprintRef"
+                value={blueprintRef}
+                onChange={setBlueprintRef}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.estimatedQtyLabel}
+                name="quantity"
+                value={quantityText}
+                onChange={setQuantityText}
+              />
+              <FloatingField
+                label={s.desiredTimelineLabel}
+                name="timeline"
+                value={timeline}
+                onChange={setTimeline}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullName}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phone}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+          </>
+        );
+
+      case 'construction_contractor':
+      default:
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.workTypeLabel}
+                name="workType"
+                value={selectedItemId}
+                onChange={setSelectedItemId}
+                options={serviceOptions.length > 0 ? serviceOptions : undefined}
+              />
+              <FloatingField
+                label={s.siteAddressLabel}
+                name="siteAddress"
+                value={propertyAddress}
+                onChange={setPropertyAddress}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullName}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phone}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+            <FloatingField
+              label={s.email}
+              name="email"
+              type="email"
+              value={customerEmail}
+              onChange={setCustomerEmail}
+              autoComplete="email"
+            />
+            <FloatingField
+              label={s.notes}
+              name="notes"
+              value={notes}
+              onChange={setNotes}
+              multiline
+            />
+          </>
+        );
+    }
+  };
+
+  const ctaLabel =
+    status === 'loading'
+      ? s.sending
+      : status === 'done'
+        ? s.sentDone
+        : pickLocalized(ctx.lang, {
+            fr: module.ctaLabelFr,
+            ar: module.ctaLabelAr,
+            en: module.ctaLabelEn,
+          }) || s.send;
+
   return (
     <SectionShell ctx={ctx} module={module}>
       <div className="atr-cq-form">
         <form
           onSubmit={handleSubmit}
-          data-booking-step={isBookingVariant ? String(bookingStep) : undefined}
           className="k4 space-y-5 text-start"
           noValidate
         >
-          {isBookingVariant ? (
-            <>
-              <div
-                className="flex flex-wrap items-center gap-2 pb-3 border-b border-[var(--mod-line,#E4DCD5)]"
-                role="tablist"
-                aria-label={s.bookingStepLabel}
-              >
-                {(
-                  [
-                    { step: 1 as const, label: `1 · ${s.stepService}` },
-                    { step: 2 as const, label: `2 · ${s.stepDate}` },
-                    { step: 3 as const, label: `3 · ${s.contact}` },
-                  ]
-                ).map((item) => {
-                  const active = bookingStep === item.step;
-                  return (
-                    <button
-                      key={item.step}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setBookingStep(item.step)}
-                      className="px-3.5 py-1.5 rounded-[10px] text-xs font-bold uppercase tracking-wide border transition-colors"
-                      style={{
-                        borderColor: active
-                          ? ctx.accentHex
-                          : 'var(--mod-line, #E4DCD5)',
-                        backgroundColor: active ? ctx.accentHex : 'transparent',
-                        color: active
-                          ? 'var(--a-fg, #FFFFFF)'
-                          : 'var(--mod-fg, #14110F)',
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+          {renderCategoryFields()}
 
-              <SwapContainer swapKey={`booking-step-${bookingStep}`}>
-                {bookingStep === 1 && (() => {
-                  const catalogOpts = ctx.catalogItems
-                    .filter((i) => i.isVisible)
-                    .map((i) => ({
-                      value: i.id,
-                      label:
-                        ctx.lang === 'ar'
-                          ? i.titleAr || i.titleFr
-                          : i.titleFr,
-                    }));
-                  const customPlans = Array.isArray(ctx.customSections.plans)
-                    ? (ctx.customSections.plans as Array<{ id?: string; title: string }>)
-                    : [];
-                  const planOpts = customPlans
-                    .map((p) => ({
-                      value: p.id || p.title,
-                      label: p.title,
-                    }))
-                    .filter((o) => !catalogOpts.some((c) => c.value === o.value));
-                  const allServiceOpts = [...catalogOpts, ...planOpts];
-                  if (
-                    ctx.preselectedFormState.itemId &&
-                    ctx.preselectedFormState.itemTitle &&
-                    !allServiceOpts.some((o) => o.value === ctx.preselectedFormState.itemId)
-                  ) {
-                    allServiceOpts.unshift({
-                      value: ctx.preselectedFormState.itemId,
-                      label: ctx.preselectedFormState.itemTitle,
-                    });
-                  }
-                  return (
-                    <div className="space-y-4">
-                      <div className="atr-cq-g2" style={{ gap: '16px' }}>
-                        {allServiceOpts.length > 0 && (
-                          <FloatingField
-                            label={s.selectService}
-                            value={selectedItemId}
-                            onChange={setSelectedItemId}
-                            options={allServiceOpts}
-                          />
-                        )}
-                        {branchSelector}
-                      </div>
-                      {allServiceOpts.length === 0 && !branchSelector && (
-                        <FloatingField
-                          label={s.notesLabel}
-                          value={notes}
-                          onChange={setNotes}
-                        />
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {bookingStep === 2 && (
-                  <div className="space-y-4">
-                    {ctx.teamMembers.length > 0 && (
-                      <FloatingField
-                        label={s.stepStaff}
-                        value={selectedStaff}
-                        onChange={setSelectedStaff}
-                        options={[
-                          { value: s.anyStaff, label: s.anyStaff },
-                          ...ctx.teamMembers.map((m) => ({
-                            value: m.name,
-                            label: m.name,
-                          })),
-                        ]}
-                      />
-                    )}
-                    <div className="atr-cq-g2" style={{ gap: '16px' }}>
-                      <FloatingField
-                        label={s.stepDate}
-                        type="date"
-                        value={preferredDate}
-                        onChange={setPreferredDate}
-                      />
-                      <FloatingField
-                        label={s.stepTime}
-                        type="time"
-                        value={preferredTime}
-                        onChange={setPreferredTime}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {bookingStep === 3 && (
-                  <div className="space-y-4">{renderContactFields()}</div>
-                )}
-              </SwapContainer>
-
-              {formError && (
-                <p className="text-xs font-semibold text-[#C23B3B]">{formError}</p>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-                <p className="text-xs opacity-70 max-w-md leading-relaxed">
-                  {getNeutralPrivacyNotice(ctx.lang)}
-                </p>
-                <div className="flex items-center gap-2">
-                  {bookingStep > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setBookingStep((bookingStep - 1) as 1 | 2)
-                      }
-                      className="btn b1 sm gh"
-                    >
-                      {s.previous}
-                    </button>
-                  )}
-                  {bookingStep < 3 ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setBookingStep((bookingStep + 1) as 2 | 3)
-                      }
-                      className="btn b1"
-                    >
-                      {s.next}
-                    </button>
-                  ) : (
-                    <LoadingMorphButton
-                      status={status}
-                      label={
-                        status === 'loading'
-                          ? s.sending
-                          : status === 'done'
-                            ? s.sentDone
-                            : pickLocalized(ctx.lang, {
-                                fr: module.ctaLabelFr,
-                                ar: module.ctaLabelAr,
-                                en: module.ctaLabelEn,
-                              }) || s.send
-                      }
-                    />
-                  )}
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              {renderContactFields()}
-
-              {formError && (
-                <p className="text-xs font-semibold text-[#C23B3B]">{formError}</p>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-                <p className="text-xs opacity-70 max-w-md leading-relaxed">
-                  {getNeutralPrivacyNotice(ctx.lang)}
-                </p>
-                <LoadingMorphButton
-                  status={status}
-                  label={
-                    status === 'loading'
-                      ? s.sending
-                      : status === 'done'
-                        ? s.sentDone
-                        : pickLocalized(ctx.lang, {
-                            fr: module.ctaLabelFr,
-                            ar: module.ctaLabelAr,
-                            en: module.ctaLabelEn,
-                          }) || s.send
-                  }
-                />
-              </div>
-            </>
+          {formError && (
+            <div className="er text-xs font-semibold text-[#C23B3B]" role="alert">
+              {formError}
+            </div>
           )}
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+            <p className="text-xs max-w-md leading-relaxed" style={{ color: 'var(--mod-muted, #524B45)' }}>
+              {getNeutralPrivacyNotice(ctx.lang)}
+            </p>
+            <LoadingMorphButton status={status} label={ctaLabel} />
+          </div>
         </form>
 
         <aside className="k4 space-y-4 text-start">
@@ -592,16 +892,16 @@ export const FormSection: React.FC<FormSectionProps> = ({
             {isOrderVariant ? s.cartTitle : s.contact}
           </div>
 
-          {isOrderVariant && (
+          {isOrderVariant ? (
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="opacity-75">{s.subtotal}</span>
+                <span style={{ color: 'var(--mod-muted, #524B45)' }}>{s.subtotal}</span>
                 <span className="font-semibold tabular-nums">
                   {formatMoney(cartSubtotal, defaultCurrency, ctx.lang)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="opacity-75">{s.deliveryFee}</span>
+                <span style={{ color: 'var(--mod-muted, #524B45)' }}>{s.deliveryFee}</span>
                 <span className="font-semibold tabular-nums">
                   {deliveryFeeDisplay > 0
                     ? formatMoney(deliveryFeeDisplay, defaultCurrency, ctx.lang)
@@ -618,12 +918,12 @@ export const FormSection: React.FC<FormSectionProps> = ({
                   )}
                 </span>
               </div>
-              <p className="text-xs opacity-70 pt-1">{s.codNote}</p>
+              <p className="text-xs pt-1" style={{ color: 'var(--mod-muted, #524B45)' }}>
+                {s.codNote}
+              </p>
             </div>
-          )}
-
-          {!isOrderVariant && (
-            <div className="space-y-2 text-sm opacity-85">
+          ) : (
+            <div className="space-y-2 text-sm">
               {ctx.preselectedFormState.itemTitle && (
                 <div className="p-2.5 rounded-lg bg-[var(--mod-line,#E4DCD5)]/25 border border-[var(--mod-line,#E4DCD5)] font-semibold">
                   {ctx.preselectedFormState.itemTitle}

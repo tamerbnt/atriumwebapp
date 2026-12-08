@@ -7,9 +7,14 @@ import {
 } from '../illustrations/generator';
 import { MagneticButton } from '../motion/MagneticButton';
 import { RevealItem } from '../motion/RevealObserver';
-import { PDF_EXACT_SURFACE_TOKENS, resolveModuleSurface } from '../resources/themePresets';
+import {
+  ensureAccessibleAccent,
+  ensureAccessibleInk,
+  PDF_DARK_ANCHOR_BG,
+  PDF_EXACT_SURFACE_TOKENS,
+} from '../resources/themePresets';
 import type { SiteRenderContext } from './types';
-import { pickLocalized } from './types';
+import { getPrimaryFormTargetId, pickLocalized } from './types';
 
 interface HeroSectionProps {
   ctx: SiteRenderContext;
@@ -22,11 +27,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   module,
   parallaxRef,
 }) => {
-  const surface = resolveModuleSurface(
-    ctx.globalBackground,
-    module.backgroundStyle,
-    ctx.accentHex
-  );
+  const heroBg = PDF_DARK_ANCHOR_BG;
+  const heroFg = '#FFFFFF';
+  const heroMuted = '#CFC4B9';
+  const heroAccent = ensureAccessibleAccent(ctx.accentHex, heroBg);
+  const heroAccentFg = ensureAccessibleInk(heroAccent);
 
   const eyebrow = pickLocalized(ctx.lang, {
     fr: module.eyebrowFr || ctx.blueprint.heroEyebrowFr,
@@ -71,14 +76,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         ? ctx.blueprint.trustBadgesEn
         : ctx.blueprint.trustBadgesFr;
 
-  const targetFormId =
-    ctx.modules.find((m) => m.kind === 'form')?.id ||
-    ctx.modules.find((m) => m.kind === 'listings' || m.kind === 'plans')?.id ||
-    'final_cta';
+  const primaryFormId = getPrimaryFormTargetId(ctx.modules);
 
   const secondaryTargetId =
-    ctx.modules.find((m) => m.kind === 'plans' || m.kind === 'listings' || m.kind === 'schedule')?.id ||
-    targetFormId;
+    ctx.modules.find(
+      (m) =>
+        m.kind === 'plans' ||
+        m.kind === 'listings' ||
+        m.kind === 'schedule' ||
+        m.kind === 'availability_calendar'
+    )?.id ||
+    primaryFormId ||
+    'footer';
 
   const visualMode = ctx.site.draftContent.heroVisualMode || 'generated_svg';
   const photoUrl = ctx.site.draftContent.coverUrl;
@@ -86,7 +95,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   const generatedSvg = generateCategoryHeroSvg({
     category: ctx.category,
-    accentHex: surface.accent,
+    accentHex: heroAccent,
     motif: ctx.site.draftContent.heroIllustrationConfig?.motif,
     seed: ctx.site.draftContent.heroIllustrationConfig?.seed,
     hueShift: ctx.site.draftContent.heroIllustrationConfig?.hueShift,
@@ -111,10 +120,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       data-section-kind="hero"
       className="w-full overflow-hidden"
       style={{
-        background: surface.backgroundCss || surface.bg,
-        color: surface.fg,
-        ['--a' as string]: surface.accent,
-        ['--a-fg' as string]: surface.accentFg,
+        background: heroBg,
+        color: heroFg,
+        ['--a' as string]: heroAccent,
+        ['--a-fg' as string]: heroAccentFg,
+        ['--mod-fg' as string]: heroFg,
+        ['--mod-muted' as string]: heroMuted,
       }}
     >
       <div className="atr-hero-pad">
@@ -124,13 +135,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </RevealItem>
 
           <RevealItem staggerIndex={1} className="w-full">
-            <h1 className="atr-hero-title">{title}</h1>
+            <h1 className="atr-hero-title text-white">{title}</h1>
           </RevealItem>
 
           <RevealItem staggerIndex={2} className="w-full">
             <p
               className="max-w-xl text-[16px] leading-relaxed"
-              style={{ color: surface.muted }}
+              style={{ color: heroMuted }}
             >
               {subtitle}
             </p>
@@ -139,7 +150,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <RevealItem staggerIndex={3} className="w-full">
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <MagneticButton
-                onClick={() => ctx.onScrollToSection(`#${targetFormId}`)}
+                className="inv"
+                onClick={() => ctx.onTriggerConversion({ modalTitle: primaryCta })}
               >
                 {primaryCta}
               </MagneticButton>
@@ -149,18 +161,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn b1 gh no-underline inline-flex items-center gap-2"
+                  className="btn b1 gh-dark no-underline inline-flex items-center gap-2"
                 >
                   <MessageCircle size={16} />
                   <span>WhatsApp</span>
                 </a>
               ) : (
-                <MagneticButton
-                  variant="ghost"
+                <button
+                  type="button"
+                  className="btn b1 gh-dark"
                   onClick={() => ctx.onScrollToSection(`#${secondaryTargetId}`)}
                 >
                   {secondaryLabel}
-                </MagneticButton>
+                </button>
               )}
             </div>
           </RevealItem>
@@ -168,13 +181,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <RevealItem staggerIndex={4} className="w-full">
             <ul
               className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 text-[13px] font-medium"
-              style={{ color: surface.muted }}
+              style={{ color: heroMuted }}
             >
               {trustBadges.map((badge, i) => (
                 <li key={i} className="inline-flex items-center gap-2">
                   <span
-                    className="w-2 h-2 rounded-full inline-block"
-                    style={{ backgroundColor: surface.accent }}
+                    className="w-[6px] h-[6px] rounded-[1.5px] inline-block shrink-0"
+                    style={{ backgroundColor: heroAccent }}
                   />
                   <span>{badge}</span>
                 </li>

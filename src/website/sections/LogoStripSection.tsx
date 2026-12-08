@@ -1,6 +1,6 @@
 import React from 'react';
 import type { SiteModuleConfig } from '../../types';
-import { MarqueeStrip } from '../motion/MarqueeStrip';
+import { RevealItem } from '../motion/RevealObserver';
 import { getWebsiteStrings } from '../resources/i18n';
 import { renderEmptyNotice, SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
@@ -42,7 +42,13 @@ export const LogoStripSection: React.FC<LogoStripSectionProps> = ({
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <MarqueeStrip items={items} />
+      <div className="atr-logos-grid">
+        {items.slice(0, 10).map((label, idx) => (
+          <RevealItem key={`${label}-${idx}`} staggerIndex={idx}>
+            <div className="atr-logo-tile">{label}</div>
+          </RevealItem>
+        ))}
+      </div>
     </SectionShell>
   );
 };

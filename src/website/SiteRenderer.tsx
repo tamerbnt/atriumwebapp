@@ -9,11 +9,17 @@ import type {
   WebsiteLanguage,
 } from '../types';
 import { getCategoryBlueprint, resolveOrderedModules } from './resources/categoryBlueprints';
-import { SITE_MOTION_CSS } from './resources/motionTokens';
-import { ensureAccessibleAccent, GLOBAL_BACKGROUND_PRESETS } from './resources/themePresets';
+import { MOTION_DURATIONS_MS, SITE_MOTION_CSS } from './resources/motionTokens';
+import {
+  ensureAccessibleAccent,
+  ensureAccessibleInk,
+  GLOBAL_BACKGROUND_PRESETS,
+  PDF_DARK_ANCHOR_BG,
+} from './resources/themePresets';
 import { getWebsiteStrings } from './resources/i18n';
 import {
   CartDrawer,
+  FormModal,
   type ItemDetailPayload,
   ItemDetailModal,
   type LenisScrollState,
@@ -24,6 +30,7 @@ import {
   MotionReducedProvider,
   type SiteCartItem,
   type SiteToastItem,
+  type SummaryRecapRow,
   ToastBanner,
 } from './motion';
 import { getReferenceSymbolSheet } from './illustrations/generator';
@@ -38,6 +45,7 @@ import {
   FooterSection,
   FormSection,
   GallerySection,
+  getPrimaryFormTargetId,
   HeaderNav,
   HeroSection,
   ListingsSection,
@@ -68,7 +76,12 @@ export interface SiteRendererProps {
   forcedReducedMotion?: boolean;
   onSubmitForm?: (
     payload: SiteSubmissionPayload
-  ) => Promise<{ ok: boolean; referenceCode?: string; errorMessage?: string }>;
+  ) => Promise<{
+    ok: boolean;
+    referenceCode?: string;
+    errorMessage?: string;
+    summaryRows?: SummaryRecapRow[];
+  }>;
   onVerifyVoucher?: (code: string) => Promise<{ valid: boolean; discountLabel?: string }>;
   onTrackParcel?: (trackingCode: string) => Promise<{
     found: boolean;
@@ -133,10 +146,11 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
       GLOBAL_BACKGROUND_PRESETS[globalBackground] ||
       GLOBAL_BACKGROUND_PRESETS.warm_paper;
 
-    const accentHex = ensureAccessibleAccent(
-      site.draftContent.accentHex || blueprint.accentHex,
-      globalPreset.surfaceBg
-    );
+    const rawAccent = site.draftContent.accentHex || blueprint.accentHex;
+    const accentHex = ensureAccessibleAccent(rawAccent, globalPreset.surfaceBg);
+    const accentFg = ensureAccessibleInk(accentHex);
+    const accentDark = ensureAccessibleAccent(rawAccent, PDF_DARK_ANCHOR_BG);
+    const accentDarkFg = ensureAccessibleInk(accentDark);
 
     const orderedModules = useMemo(
       () =>
@@ -200,18 +214,47 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
     const [modalState, setModalState] = useState<{
       open: boolean;
       refCode?: string;
+      title?: string;
+      body?: string;
+      summaryRows?: SummaryRecapRow[];
+    }>({ open: false });
+
+    const [formModalState, setFormModalState] = useState<{
+      open: boolean;
+      options: import('./sections').OpenFormModalOptions;
+    }>({ open: false, options: {} });
+
+    const [cancelModalState, setCancelModalState] = useState<{
+      open: boolean;
+      label?: string;
     }>({ open: false });
 
     const [toasts, setToasts] = useState<SiteToastItem[]>([]);
 
-    const pushToast = useCallback((message: string) => {
-      const id = `tst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, message }]);
+    const dismissToast = useCallback((id: string) => {
+      setToasts((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, exiting: true } : t))
+      );
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, MOTION_DURATIONS_MS.toastExit);
     }, []);
 
-    const dismissToast = useCallback((id: string) => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, []);
+    const pushToast = useCallback(
+      (message: string, undoOpts?: { undoLabel: string; onUndo: () => void }) => {
+        const id = `tst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        setToasts((prev) => [
+          ...prev.slice(-3),
+          {
+            id,
+            message,
+            undoLabel: undoOpts?.undoLabel,
+            onUndo: undoOpts?.onUndo,
+          },
+        ]);
+      },
+      []
+    );
 
     const handleScrollState = useCallback(
       (state: LenisScrollState) => {
@@ -278,6 +321,100 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
       [onSubmitForm]
     );
 
+    const primaryFormId = useMemo(
+      () => getPrimaryFormTargetId(orderedModules),
+      [orderedModules]
+    );
+
+    const openFormModal = useCallback(
+      (opts: import('./sections').OpenFormModalOptions = {}) => {
+        setFormModalState({
+          open: true,
+          options: {
+            showDates:
+              opts.showDates ??
+              (category === 'rental_booking' || Boolean(opts.dateFrom)),
+            showCompany:
+              opts.showCompany ??
+              (category === 'trading_commercial' ||
+                category === 'manufacturing_production' ||
+                category === 'logistics_delivery'),
+            showFulfillment:
+              opts.showFulfillment ??
+              (Boolean(opts.includeCart) ||
+                category === 'pos_inventory' ||
+                category === 'agriculture_farming'),
+            ...opts,
+          },
+        });
+      },
+      [category]
+    );
+
+    const triggerConversion = useCallback(
+      (patch?: {
+        itemId?: string;
+        itemTitle?: string;
+        staffName?: string;
+        dateFrom?: string;
+        dateTo?: string;
+        notes?: string;
+        includeCart?: boolean;
+        modalTitle?: string;
+        modalSubtitle?: string;
+        showDates?: boolean;
+        showFulfillment?: boolean;
+        showCompany?: boolean;
+      }) => {
+        if (patch) {
+          setPreselectedFormState((prev) => ({
+            ...prev,
+            ...patch,
+            seq: (prev.seq || 0) + 1,
+          }));
+        }
+        if (primaryFormId && !patch?.includeCart) {
+          scrollToSection(`#${primaryFormId}`);
+          return;
+        }
+        openFormModal({
+          title:
+            patch?.modalTitle ||
+            (category === 'education_cohort'
+              ? s.modalCohortTitle
+              : category === 'rental_booking'
+                ? s.modalRentalTitle
+                : category === 'logistics_delivery'
+                  ? s.modalQuoteTitle
+                  : patch?.includeCart
+                    ? s.modalCheckoutTitle
+                    : s.modalConfirmTitle),
+          subtitle: patch?.modalSubtitle,
+          itemId: patch?.itemId,
+          itemTitle: patch?.itemTitle,
+          staffName: patch?.staffName,
+          dateFrom: patch?.dateFrom,
+          dateTo: patch?.dateTo,
+          notes: patch?.notes,
+          includeCart: patch?.includeCart,
+          showDates: patch?.showDates,
+          showFulfillment: patch?.showFulfillment,
+          showCompany: patch?.showCompany,
+        });
+      },
+      [
+        primaryFormId,
+        scrollToSection,
+        openFormModal,
+        category,
+        s.modalCohortTitle,
+        s.modalRentalTitle,
+        s.modalQuoteTitle,
+        s.modalCheckoutTitle,
+        s.modalConfirmTitle,
+      ]
+    );
+
     const ctx: SiteRenderContext = useMemo(
       () => ({
         site,
@@ -299,6 +436,10 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         onOpenCart: () => setCartOpen(true),
         onChangeLang: handleChangeLang,
         onScrollToSection: scrollToSection,
+        onTriggerConversion: triggerConversion,
+        onOpenFormModal: openFormModal,
+        onRequestCancelModal: (label) =>
+          setCancelModalState({ open: true, label }),
         onSelectForForm: (patch) =>
           setPreselectedFormState((prev) => ({
             ...prev,
@@ -318,7 +459,7 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
           setDetailItem(item);
           setDetailOpen(true);
         },
-        onNotifyToast: pushToast,
+        onNotifyToast: (msg) => pushToast(msg),
         customSections,
         listingsFilter,
         onApplyListingsFilter: (patch) =>
@@ -348,6 +489,8 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         handleAddToCart,
         handleChangeLang,
         scrollToSection,
+        triggerConversion,
+        openFormModal,
         preselectedFormState,
         handleSubmitWrapper,
         onVerifyVoucher,
@@ -441,8 +584,14 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
               key={mod.id}
               ctx={ctx}
               module={mod}
-              onSubmissionSuccess={(refCode) =>
-                setModalState({ open: true, refCode })
+              onSubmissionSuccess={(refCode, summaryRows) =>
+                setModalState({
+                  open: true,
+                  refCode,
+                  summaryRows,
+                  title: s.submissionSuccessTitle,
+                  body: s.submissionSuccessBody,
+                })
               }
             />
           );
@@ -499,9 +648,11 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
           }
           onCheckout={() => {
             setCartOpen(false);
-            const formId =
-              orderedModules.find((m) => m.kind === 'form')?.id || 'final_cta';
-            scrollToSection(`#${formId}`);
+            triggerConversion({
+              includeCart: true,
+              showFulfillment: true,
+              modalTitle: s.modalCheckoutTitle,
+            });
           }}
         />
 
@@ -522,24 +673,70 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
           onClose={() => setDetailOpen(false)}
           onAddCatalogQty={handleAddToCartQty}
           onSelectAndScroll={(patch) => {
-            setPreselectedFormState((prev) => ({
-              ...prev,
-              ...patch,
-              seq: (prev.seq || 0) + 1,
-            }));
-            const formId =
-              orderedModules.find((m) => m.kind === 'form')?.id || 'final_cta';
-            scrollToSection(`#${formId}`);
+            triggerConversion(patch);
+          }}
+        />
+
+        <FormModal
+          open={formModalState.open}
+          options={formModalState.options}
+          lang={lang}
+          currency={currency}
+          cart={cart}
+          onClose={() => setFormModalState({ open: false, options: {} })}
+          onSubmitForm={handleSubmitWrapper}
+          onSubmitted={({ referenceCode, summaryRows }) => {
+            const wasCartCheckout = Boolean(formModalState.options.includeCart);
+            setFormModalState({ open: false, options: {} });
+            if (wasCartCheckout) {
+              setCart([]);
+            }
+            setModalState({
+              open: true,
+              refCode: referenceCode,
+              summaryRows,
+              title: s.submissionSuccessTitle,
+              body: s.submissionSuccessBody,
+            });
           }}
         />
 
         <ModalDialog
           open={modalState.open}
+          mode="confirm"
           onClose={() => setModalState({ open: false })}
-          title={s.submissionSuccessTitle}
-          body={s.submissionSuccessBody}
+          title={modalState.title || s.submissionSuccessTitle}
+          body={modalState.body || s.submissionSuccessBody}
+          businessName={businessName}
           referenceCode={modalState.refCode}
+          summaryRows={modalState.summaryRows}
           lang={lang}
+          onRequestCancel={() => {
+            const prevModal = { ...modalState };
+            setModalState({ open: false });
+            setCancelModalState({
+              open: true,
+              label: prevModal.refCode || businessName,
+            });
+          }}
+        />
+
+        <ModalDialog
+          open={cancelModalState.open}
+          mode="cancel"
+          onClose={() => setCancelModalState({ open: false })}
+          title={s.cancelModalTitle}
+          body={s.cancelModalBody}
+          businessName={businessName}
+          lang={lang}
+          onConfirmCancel={() => {
+            pushToast(s.cancelToastRemoved, {
+              undoLabel: s.undo,
+              onUndo: () => {
+                pushToast(s.cancelToastRestored);
+              },
+            });
+          }}
         />
 
         <ToastBanner toasts={toasts} onDismiss={dismissToast} />
@@ -548,6 +745,9 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
 
     const rootCssVars = {
       '--a': accentHex,
+      '--a-fg': accentFg,
+      '--a-dark': accentDark,
+      '--a-dark-fg': accentDarkFg,
       '--site-bg': globalPreset.surfaceBg,
       '--site-alt': globalPreset.surfaceAlt,
       '--site-card': globalPreset.cardBg,

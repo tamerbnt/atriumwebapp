@@ -1,8 +1,11 @@
 import React from 'react';
 import { MessageCircle } from 'lucide-react';
 import type { SiteModuleConfig } from '../../types';
-import { MagneticButton } from '../motion/MagneticButton';
-import { ensureAccessibleInk } from '../resources/themePresets';
+import {
+  ensureAccessibleAccent,
+  ensureAccessibleInk,
+  PDF_DARK_ANCHOR_BG,
+} from '../resources/themePresets';
 import type { SiteRenderContext } from './types';
 import { pickModuleHeader } from './types';
 
@@ -16,13 +19,11 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({
   module,
 }) => {
   const hdr = pickModuleHeader(module, ctx.lang);
-  const bg = '#0E0B0A';
-  const fg = '#FBF8F5';
-  const accentFg = ensureAccessibleInk(ctx.accentHex);
-  const targetId =
-    ctx.modules.find((m) => m.kind === 'form')?.id ||
-    ctx.modules.find((m) => m.kind === 'listings' || m.kind === 'plans')?.id ||
-    'contact';
+  const bg = PDF_DARK_ANCHOR_BG;
+  const fg = '#FFFFFF';
+  const darkAccent = ensureAccessibleAccent(ctx.accentHex, bg);
+  const darkAccentFg = ensureAccessibleInk(darkAccent);
+  const ctaText = hdr.ctaLabel || ctx.site.draftContent.ctaLabelFr;
 
   const whatsapp = (ctx.site.settings.whatsapp || '').replace(/[^0-9]/g, '');
 
@@ -34,12 +35,12 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({
       style={{
         backgroundColor: bg,
         color: fg,
-        ['--a' as string]: ctx.accentHex,
-        ['--a-fg' as string]: accentFg,
+        ['--a' as string]: darkAccent,
+        ['--a-fg' as string]: darkAccentFg,
       }}
     >
       <div className="atr-fcta-pad">
-        <div className="space-y-2 max-w-2xl text-start">
+        <div className="space-y-2.5 max-w-2xl text-center">
           {hdr.eyebrow && <span className="atr-cap">{hdr.eyebrow}</span>}
           <h2 className="atr-sec-title" style={{ color: fg }}>
             {hdr.heading || ctx.businessName}
@@ -49,23 +50,20 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <MagneticButton
-            onClick={() => ctx.onScrollToSection(`#${targetId}`)}
+        <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
+          <button
+            type="button"
+            className="btn b1 inv"
+            onClick={() => ctx.onTriggerConversion({ modalTitle: ctaText })}
           >
-            {hdr.ctaLabel || ctx.site.draftContent.ctaLabelFr}
-          </MagneticButton>
+            {ctaText}
+          </button>
           {whatsapp && ctx.site.draftContent.allowWhatsappDirect && (
             <a
               href={`https://wa.me/${whatsapp}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn b1 sm no-underline inline-flex items-center gap-2"
-              style={{
-                backgroundColor: 'transparent',
-                color: '#FBF8F5',
-                border: '1.5px solid rgba(251,248,245,0.45)',
-              }}
+              className="btn b1 sm gh-dark no-underline inline-flex items-center gap-2"
             >
               <MessageCircle size={15} />
               <span>WhatsApp</span>
@@ -76,3 +74,4 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({
     </section>
   );
 };
+

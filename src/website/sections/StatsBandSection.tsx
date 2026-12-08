@@ -1,7 +1,7 @@
 import React from 'react';
 import type { SiteModuleConfig } from '../../types';
 import { CountUpStat } from '../motion/RevealObserver';
-import { ensureAccessibleAccent } from '../resources/themePresets';
+import { ensureAccessibleAccent, PDF_DARK_ANCHOR_BG } from '../resources/themePresets';
 import { getWebsiteStrings } from '../resources/i18n';
 import { renderEmptyNotice, SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
@@ -47,22 +47,36 @@ export const StatsBandSection: React.FC<StatsBandSectionProps> = ({
     );
   }
 
-  const statAccent = ensureAccessibleAccent(ctx.accentHex, '#0A0807');
+  const statAccent = ensureAccessibleAccent(ctx.accentHex, PDF_DARK_ANCHOR_BG);
 
   return (
     <SectionShell ctx={ctx} module={module} hideHeader>
       <div
-        className="sts2 atr-cq-g4"
-        style={{ ['--a' as string]: statAccent, gap: '28px' }}
+        className="sts2 space-y-6"
+        style={{ ['--a' as string]: statAccent }}
       >
-        {raw.slice(0, 4).map((stat, idx) => (
-          <CountUpStat
-            key={`${stat.label}-${idx}`}
-            target={stat.num}
-            suffix={stat.suffix}
-            label={stat.label}
+        <div className="atr-cq-g4" style={{ gap: '28px' }}>
+          {raw.slice(0, 4).map((stat, idx) => (
+            <CountUpStat
+              key={`${stat.label}-${idx}`}
+              target={stat.num}
+              suffix={stat.suffix}
+              label={stat.label}
+            />
+          ))}
+        </div>
+
+        <svg
+          className="ld2"
+          viewBox="0 0 1200 44"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            id="lp"
+            d="M 8 22 C 210 6, 390 38, 600 22 C 810 6, 990 38, 1192 22"
           />
-        ))}
+        </svg>
       </div>
     </SectionShell>
   );

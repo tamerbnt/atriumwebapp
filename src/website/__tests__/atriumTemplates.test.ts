@@ -251,11 +251,11 @@ describe('Atrium 16-category template & motion system', () => {
       expect(ssrHtml).toContain(fixture.heroSubtitleFr);
       expect(ssrHtml).toContain(`"@type":"${bp.schemaOrgType}"`);
 
-      // Prominent "by Atrium" logo footer in both Studio and SSR
-      expect(studioHtml).toContain('data-by-atrium-signature="true"');
-      expect(ssrHtml).toContain('data-by-atrium-signature="true"');
-      expect(studioHtml).toContain('viewBox="0 0 2098.5 847"');
-      expect(ssrHtml).toContain('viewBox="0 0 2098.5 847"');
+      // Compact dark #0A0807 footer in both Studio and SSR
+      expect(studioHtml).toContain('atr-footer');
+      expect(ssrHtml).toContain('atr-footer');
+      expect(studioHtml).not.toContain('data-by-atrium-signature="true"');
+      expect(ssrHtml).not.toContain('data-by-atrium-signature="true"');
 
       // Visit map links on visit-enabled templates
       if (bp.hasVisitMapByDefault) {
@@ -391,7 +391,7 @@ describe('Atrium 16-category template & motion system', () => {
     }
   });
 
-  it('verifies all 8 global backgrounds (+ wireframe_qa), hero focal-point scrim, volume rules (0/1/9-24/100+), max 4 plans toggle, and multi-step booking', () => {
+  it('verifies all 8 global backgrounds (+ wireframe_qa), hero focal-point scrim, volume rules, max 4 flat plans, and single-screen booking forms', () => {
     expect(Object.keys(GLOBAL_BACKGROUND_PRESETS)).toHaveLength(9);
 
     const { business, site } = buildSiteRecordFromFixture('appointment_service');
@@ -455,7 +455,7 @@ describe('Atrium 16-category template & motion system', () => {
     expect(studioCustom).toContain('data-bg-treatment="radial_glow"');
     expect(ssrCustom).toContain('data-bg-treatment="radial_glow"');
 
-    // Max 4 plans cap & billing toggle (membership_session blueprint includes plans module)
+    // Max 4 flat plans cap (no billing toggle pill or star glyph)
     const { business: memBiz, site: memSite } = buildSiteRecordFromFixture('membership_session');
     const plansTestSite = {
       ...memSite,
@@ -482,14 +482,16 @@ describe('Atrium 16-category template & motion system', () => {
       })
     );
     const ssrPlans = renderPublishedPublicSiteHtml({ site: plansTestSite, lang: 'fr' });
-    expect(studioPlans).toContain('data-plan-billing-toggle="true"');
-    expect(ssrPlans).toContain('data-plan-billing-toggle="true"');
+    expect(studioPlans).not.toContain('data-plan-billing-toggle="true"');
+    expect(ssrPlans).not.toContain('data-plan-billing-toggle="true"');
+    expect(studioPlans).toContain('atr-sched-table');
+    expect(ssrPlans).toContain('atr-sched-table');
     expect(studioPlans).not.toContain('Overflow Should Be Capped');
     expect(ssrPlans).not.toContain('Overflow Should Be Capped');
 
-    // Multi-step booking + multi-branch switcher
-    expect(studioCustom).toContain('data-booking-step="1"');
-    expect(ssrCustom).toContain('data-booking-step="1"');
+    // Single-screen booking form + multi-branch switcher (no multi-step wizard)
+    expect(studioCustom).not.toContain('data-booking-step="1"');
+    expect(ssrCustom).not.toContain('data-booking-step="1"');
     expect(studioCustom).toContain('Bab Ezzouar Branch');
     expect(ssrCustom).toContain('atr-form-branch');
 
@@ -566,7 +568,7 @@ describe('Atrium 16-category template & motion system', () => {
     expect(ssrHuge).toContain('data-virtualized-window="true"');
   });
 
-  it('uses container queries, clamped parallax, SSR detail modals, and non-pill interactive tabs', () => {
+  it('uses container queries, unclamped 0.25x parallax, SSR #m-form/#m-ok/#m-del modals, dark structural anchors, and conversion across all 16 categories', () => {
     const { business, site } = buildSiteRecordFromFixture('membership_session');
     const studioHtml = renderToStaticMarkup(
       React.createElement(SiteRenderer, {
@@ -582,14 +584,24 @@ describe('Atrium 16-category template & motion system', () => {
     expect(studioHtml).toContain('atr-pad');
     expect(studioHtml).toContain('atr-cq-g3');
 
-    // SSR responsive tablet rules, clamped parallax, and detail modal triggers
+    // SSR responsive tablet rules, unclamped 0.25x parallax, detail & interaction-library modals
     expect(ssrHtml).toContain('@media(min-width:640px)');
-    expect(ssrHtml).toContain('Math.min(28, Math.max(0, y * 0.25))');
+    expect(ssrHtml).toContain('Math.max(0, y * 0.25)');
     expect(ssrHtml).toContain('id="itemDetailModalOverlay"');
     expect(ssrHtml).toContain('id="itemDetailModal"');
+    expect(ssrHtml).toContain('id="m-form"');
+    expect(ssrHtml).toContain('id="m-ok"');
+    expect(ssrHtml).toContain('id="m-del"');
+    expect(ssrHtml).toContain('id="lb"');
+    expect(ssrHtml).toContain('id="t-ok"');
+    expect(ssrHtml).toContain('class="sm"');
     expect(ssrHtml).toContain('data-detail-trigger="true"');
     expect(ssrHtml).toContain('data-detail-stop="true"');
-    expect(ssrHtml).toContain('data-plan-billing-toggle="true" role="tablist" style="display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:10px');
+
+    // Real estate primary CTA opens #m-form instead of scrolling to property_search filter bar
+    const { site: reSite } = buildSiteRecordFromFixture('real_estate');
+    const reSsr = renderPublishedPublicSiteHtml({ site: reSite, lang: 'fr' });
+    expect(reSsr).toContain('data-open-form-modal="true"');
   });
 
   it('retains user-added sections, renders 3-letter weekday hours, isolates published team/locations, and clips gallery tiles', () => {

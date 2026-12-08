@@ -953,13 +953,13 @@ test('Websites across all 16 verticals: live price/stock sync, Accept-only stock
   assert.ok(htmlWithSocialsFr.includes('id="siteToast"'));
   assert.ok(htmlWithSocialsFr.includes('https://tiktok.com/@casbah.coffee'));
   assert.ok(htmlWithSocialsFr.includes('https://instagram.com/casbah_dz'));
-  assert.ok(htmlWithSocialsFr.includes('Conçu avec Atrium'));
+  assert.ok(htmlWithSocialsFr.includes('PROPULSÉ PAR ATRIUM'));
 
   const htmlWithSocialsAr = renderPublishedPublicSiteHtml({
     site: publishedWithSocials,
     lang: 'ar',
     originUrl: 'https://sites.atrium.dz',
   });
-  assert.ok(htmlWithSocialsAr.includes('صُمم عبر Atrium'));
+  assert.ok(htmlWithSocialsAr.includes('بدعم من ATRIUM'));
 });
 });

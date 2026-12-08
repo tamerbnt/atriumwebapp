@@ -191,23 +191,35 @@ export const LocationGoogleMap: React.FC<LocationGoogleMapProps> = ({
 
     return (
       <div
-        className="w-full rounded-[14px] border p-5 flex flex-col justify-between gap-4"
+        className="w-full rounded-[14px] border p-6 flex flex-col justify-between gap-4 relative overflow-hidden"
         style={{
           height: `${heightPx}px`,
-          borderColor: 'var(--mod-line, #E4DCD5)',
-          background: 'var(--mod-card-bg, #FFFFFF)',
+          borderColor: 'rgba(255, 255, 255, 0.12)',
+          background: '#0E0B0A',
+          color: '#FFFFFF',
         }}
       >
-        <div className="space-y-2 text-start">
-          <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: accentHex }}>
-            <MapPin size={16} />
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 320 220"
+          className="pointer-events-none absolute inset-0 w-full h-full opacity-45"
+        >
+          <circle cx="160" cy="110" r="34" fill="none" stroke="rgba(255,255,255,0.28)" strokeDasharray="4 4" />
+          <circle cx="160" cy="110" r="68" fill="none" stroke="rgba(255,255,255,0.18)" strokeDasharray="4 4" />
+          <circle cx="160" cy="110" r="102" fill="none" stroke="rgba(255,255,255,0.1)" />
+          <circle cx="160" cy="110" r="8" fill={accentHex} />
+        </svg>
+
+        <div className="space-y-2 text-start relative z-10">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
+            <MapPin size={15} />
             <span>{displayTitle}</span>
           </div>
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--mod-fg, #14110F)' }}>
+          <p className="text-sm leading-relaxed text-white">
             {displayAddr}
           </p>
           {typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng) && (
-            <p className="text-xs font-mono opacity-75 tabular-nums">
+            <p className="text-xs font-mono text-white/75 tabular-nums">
               {lat.toFixed(5)}, {lng.toFixed(5)}
             </p>
           )}
@@ -217,7 +229,7 @@ export const LocationGoogleMap: React.FC<LocationGoogleMapProps> = ({
           href={directionsHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="btn b1 sm inline-flex items-center gap-2 self-start no-underline"
+          className="btn b1 inv sm inline-flex items-center gap-2 self-start no-underline relative z-10"
         >
           <Navigation size={14} />
           <span>{s.directionsCta}</span>

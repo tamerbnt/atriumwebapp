@@ -13,6 +13,7 @@ import {
   escapeHtml,
   getCategoryWebsiteTemplate,
 } from '../utils/categoryContextRegistry';
+import { ensureAccessibleAccent, ensureAccessibleInk } from '../website/resources/themePresets';
 import { renderModularPublicSiteHtml } from './publicSiteSsrRenderer';
 
 const publicSiteStore = new Map<string, BusinessSiteRecord>(); // keyed by siteId
@@ -989,6 +990,9 @@ export function renderPublicTrackPageHtml(params: {
     : 'Référence introuvable.';
   const backLabel = isAr ? 'العودة إلى الموقع' : isEn ? 'Back to website' : 'Retour au site';
 
+  const trackAccent = ensureAccessibleAccent(site.draftContent.accentHex || '#E8643F', '#FFFFFF');
+  const trackAccentFg = ensureAccessibleInk(trackAccent);
+
   return `<!doctype html>
 <html lang="${escapeHtml(lang)}" dir="${isAr ? 'rtl' : 'ltr'}">
 <head>
@@ -1000,7 +1004,7 @@ export function renderPublicTrackPageHtml(params: {
     body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:#FBF8F5;color:#14110F;padding:24px}
     .card{max-width:520px;margin:40px auto;background:#fff;border:1px solid #E4DCD5;border-radius:14px;padding:24px}
     input{width:100%;padding:10px 12px;border:1px solid #E4DCD5;border-radius:10px;margin:10px 0;min-height:44px;box-sizing:border-box}
-    button{background:${escapeHtml(site.draftContent.accentHex)};color:#fff;border:none;padding:10px 20px;border-radius:999px;cursor:pointer;font-weight:600;min-height:42px}
+    button{background:${escapeHtml(trackAccent)};color:${escapeHtml(trackAccentFg)};border:none;padding:10px 20px;border-radius:999px;cursor:pointer;font-weight:600;min-height:42px}
     .track-foot{margin-top:20px;padding-top:14px;border-top:1px solid #E4DCD5;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:.82rem}
   </style>
 </head>

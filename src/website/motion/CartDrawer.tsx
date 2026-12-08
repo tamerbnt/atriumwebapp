@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
-import { X, Plus, Minus, ShoppingBag, Trash2 } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Plus, Minus, ShoppingBag, Trash2 } from 'lucide-react';
 import type { WebsiteLanguage } from '../../types';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
+import { useDialogFocusTrap } from './useDialogFocusTrap';
 
 export interface SiteCartItem {
   id: string;
@@ -35,17 +36,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onCheckout,
 }) => {
   const s = getWebsiteStrings(lang);
+  const panelRef = useRef<HTMLElement | null>(null);
+  useDialogFocusTrap(open, panelRef, onClose);
+
   const subtotal = items.reduce((acc, item) => acc + item.unitPrice * item.qty, 0);
   const total = subtotal + deliveryFee;
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
 
   return (
     <div
@@ -53,11 +48,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       role="dialog"
       aria-modal="true"
       aria-hidden={!open}
+      aria-label={s.cartTitle}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <aside className={`md2 dr ${open ? 'open' : ''}`} style={{ padding: '24px' }}>
+      <aside
+        id="dr"
+        ref={panelRef}
+        className={`md2 dr relative ${open ? 'open' : ''}`}
+        style={{ padding: '24px' }}
+      >
         <div
           className="flex items-center justify-between w-full pb-3 border-b"
           style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
@@ -69,17 +70,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           <button
             type="button"
             aria-label={s.close}
-            className="w-8 h-8 rounded-[8px] border flex items-center justify-center transition-colors hover:border-[var(--a)]"
-            style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
+            className="xb"
+            style={{ position: 'static' }}
             onClick={onClose}
           >
-            <X size={18} />
+            <svg viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M2 2l10 10M12 2L2 12" />
+            </svg>
           </button>
         </div>
 
         <div className="flex-1 w-full overflow-y-auto space-y-3 py-2 text-start">
           {items.length === 0 ? (
-            <p className="text-sm opacity-70 py-8 text-center">{s.cartEmpty}</p>
+            <p className="text-sm py-8 text-center">{s.cartEmpty}</p>
           ) : (
             items.map((item) => (
               <div
@@ -94,7 +97,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="font-semibold text-sm truncate">
                     {item.name}
                   </div>
-                  <div className="text-xs opacity-75">
+                  <div className="text-xs opacity-80">
                     {formatMoney(item.unitPrice, currency, lang)}
                   </div>
                 </div>
@@ -145,14 +148,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             className="w-full pt-3 border-t space-y-2 text-sm"
             style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
           >
-            <div className="flex justify-between opacity-75">
+            <div className="flex justify-between opacity-80">
               <span>{s.subtotal}</span>
               <span className="tabular-nums font-medium">
                 {formatMoney(subtotal, currency, lang)}
               </span>
             </div>
             {deliveryFee > 0 && (
-              <div className="flex justify-between opacity-75">
+              <div className="flex justify-between opacity-80">
                 <span>{s.deliveryFee}</span>
                 <span className="tabular-nums font-medium">
                   {formatMoney(deliveryFee, currency, lang)}

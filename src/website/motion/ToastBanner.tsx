@@ -15,16 +15,18 @@ interface ToastBannerProps {
 }
 
 /**
- * `.tsts` + `.ts` toast stack matching exact 3200ms auto-dismiss and bottom progress bar.
+ * `.tsts` + `.ts` toast stack matching exact 3200ms auto-dismiss + .out slide-out + bottom progress bar.
  */
 export const ToastBanner: React.FC<ToastBannerProps> = ({ toasts, onDismiss }) => {
   useEffect(() => {
     if (toasts.length === 0) return;
-    const timers = toasts.map((toast) =>
-      window.setTimeout(() => {
-        onDismiss(toast.id);
-      }, MOTION_DURATIONS_MS.toastDuration)
-    );
+    const timers = toasts
+      .filter((t) => !t.exiting)
+      .map((toast) =>
+        window.setTimeout(() => {
+          onDismiss(toast.id);
+        }, MOTION_DURATIONS_MS.toastDuration)
+      );
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
     };
@@ -33,7 +35,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({ toasts, onDismiss }) =
   if (toasts.length === 0) return null;
 
   return (
-    <div className="tsts" role="status" aria-live="polite">
+    <div id="tsts" className="tsts" role="status" aria-live="polite">
       {toasts.map((toast) => (
         <div key={toast.id} className={`ts ${toast.exiting ? 'out' : ''}`}>
           <span>{toast.message}</span>

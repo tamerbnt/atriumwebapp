@@ -46,35 +46,30 @@ export const MilestonesSection: React.FC<MilestonesSectionProps> = ({
     );
   }
 
+  const colsAttr = raw.length <= 4 ? '4' : '5';
+
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="relative space-y-4">
-        {raw.map((item, idx) => (
+      <div className="atr-timeline-track" data-cols={colsAttr}>
+        {raw.slice(0, 5).map((item, idx) => (
           <RevealItem key={`${item.code}-${idx}`} staggerIndex={idx}>
-            <div className="k4 atr-cq-row text-start" style={{ gap: '16px' }}>
+            <div className="relative z-10 flex flex-col gap-3 text-start">
               <div
-                className="w-14 h-10 rounded-lg flex items-center justify-center font-bold text-sm tracking-widest shrink-0 text-white"
+                className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm tracking-wider tabular-nums border-2"
                 style={{
                   backgroundColor: ctx.accentHex,
+                  color: 'var(--a-fg, #FFFFFF)',
+                  borderColor: 'var(--mod-bg, var(--site-bg, #FBF8F5))',
                   fontFamily: "'Barlow Condensed', sans-serif",
                 }}
               >
-                {item.code}
+                {item.code || String(idx + 1).padStart(2, '0')}
               </div>
-              <div className="space-y-1 flex-1">
-                <h3
-                  className="text-xl font-bold uppercase tracking-wide"
-                  style={{
-                    fontFamily: ctx.isRtl
-                      ? "'Cairo', sans-serif"
-                      : "'Barlow Condensed', sans-serif",
-                  }}
-                >
-                  {item.title}
-                </h3>
+              <div className="space-y-1">
+                <h3 className="atr-card-title">{item.title}</h3>
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: 'var(--mod-muted, #5A534C)' }}
+                  style={{ color: 'var(--mod-muted, #524B45)' }}
                 >
                   {item.desc}
                 </p>

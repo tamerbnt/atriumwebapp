@@ -1,95 +1,197 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { getWebsiteStrings } from '../resources/i18n';
 import type { WebsiteLanguage } from '../../types';
+import { useDialogFocusTrap } from './useDialogFocusTrap';
+
+export interface SummaryRecapRow {
+  label: string;
+  value: string;
+}
 
 interface ModalDialogProps {
   open: boolean;
+  mode?: 'confirm' | 'cancel';
   onClose: () => void;
   title: string;
   body: string;
+  businessName?: string;
   referenceCode?: string;
+  summaryRows?: SummaryRecapRow[];
   lang: WebsiteLanguage;
   onUndo?: () => void;
+  onRequestCancel?: () => void;
+  onConfirmCancel?: () => void;
+}
+
+function buildIcsCalendarContent(
+  businessName: string,
+  title: string,
+  summaryRows: SummaryRecapRow[],
+  referenceCode?: string
+): string {
+  const now = new Date();
+  const start = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  start.setHours(10, 0, 0, 0);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+
+  const fmt = (d: Date) =>
+    d
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}Z$/, 'Z');
+
+  const desc = summaryRows.map((r) => `${r.label}: ${r.value}`).join('\\n');
+  const uid = `${referenceCode || Date.now()}@atrium.site`;
+
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Atrium//Storefront//FR',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${fmt(now)}`,
+    `DTSTART:${fmt(start)}`,
+    `DTEND:${fmt(end)}`,
+    `SUMMARY:${businessName} — ${title}`,
+    `DESCRIPTION:${desc}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
 }
 
 /**
- * Confirmation / alert modal matching `.ov` + `.md2` (480ms pop from translateY(18px) scale(.95))
- * and animated `.okc` checkmark SVG stroke-dashoffset draw.
+ * Dual confirmation (#m-ok) & destructive cancel (#m-del) modal matching the Interaction Library.
  */
 export const ModalDialog: React.FC<ModalDialogProps> = ({
   open,
+  mode = 'confirm',
   onClose,
   title,
   body,
+  businessName = 'Atrium',
   referenceCode,
+  summaryRows = [],
   lang,
   onUndo,
+  onRequestCancel,
+  onConfirmCancel,
 }) => {
   const s = getWebsiteStrings(lang);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocusTrap(open, panelRef, onClose);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const isCancel = mode === 'cancel';
+
+  const handleDownloadIcs = () => {
+    const ics = buildIcsCalendarContent(businessName, title, summaryRows, referenceCode);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(referenceCode || 'atrium-rdv').toLowerCase()}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const rows: SummaryRecapRow[] = [...summaryRows];
+  if (referenceCode && !rows.some((r) => r.value === referenceCode)) {
+    rows.push({ label: s.submissionReference, value: referenceCode });
+  }
 
   return (
     <div
+      id={isCancel ? 'm-del' : 'm-ok'}
       className={`ov ${open ? 'open' : ''}`}
-      role="dialog"
+      role={isCancel ? 'alertdialog' : 'dialog'}
       aria-modal="true"
       aria-hidden={!open}
+      aria-labelledby={isCancel ? 'm-del-title' : 't-ok'}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`md2 ${open ? 'open' : ''}`}>
-        <svg className="okc" viewBox="0 0 84 84" aria-hidden="true">
-          <circle cx="42" cy="42" r="34" />
-          <path d="M26 43l11 11 22-24" />
-        </svg>
-        <h3
-          style={{
-            fontFamily:
-              lang === 'ar'
-                ? "'Cairo', sans-serif"
-                : "'Barlow Condensed', sans-serif",
-            fontWeight: 700,
-            fontSize: '30px',
-            lineHeight: 1.05,
-            textTransform: lang === 'ar' ? 'none' : 'uppercase',
-          }}
+      <div ref={panelRef} className={`md2 relative ${open ? 'open' : ''}`}>
+        <button
+          type="button"
+          className="xb"
+          aria-label={s.close}
+          onClick={onClose}
         >
-          {title}
+          <svg viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M2 2l10 10M12 2L2 12" />
+          </svg>
+        </button>
+
+        {!isCancel && (
+          <svg className="okc" viewBox="0 0 84 84" aria-hidden="true">
+            <circle cx="42" cy="42" r="34" />
+            <path d="M26 43l11 11 22-24" />
+          </svg>
+        )}
+
+        <h3 id={isCancel ? 'm-del-title' : 't-ok'}>
+          {isCancel ? title || s.cancelModalTitle : title}
         </h3>
-        <p style={{ fontSize: '14.5px', opacity: 0.78, lineHeight: 1.5 }}>{body}</p>
-        {referenceCode && (
-          <div
-            style={{
-              padding: '8px 14px',
-              borderRadius: '8px',
-              background: 'var(--site-alt, #F1ECE6)',
-              border: '1px solid var(--site-line, #E4DCD5)',
-              fontFamily: 'monospace',
-              fontSize: '13px',
-              fontWeight: 600,
-            }}
-          >
-            {s.submissionReference}: {referenceCode}
+        <p>{isCancel ? body || s.cancelModalBody : body}</p>
+
+        {!isCancel && rows.length > 0 && (
+          <div className="sm">
+            {rows.map((row, idx) => (
+              <React.Fragment key={`${row.label}-${idx}`}>
+                <span>{row.label}</span>
+                <b>{row.value}</b>
+              </React.Fragment>
+            ))}
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
-          {onUndo && (
-            <button type="button" className="btn b1 gh sm" onClick={onUndo}>
-              {s.undo}
-            </button>
+
+        <div className="bt2">
+          {isCancel ? (
+            <>
+              <button type="button" className="btn b1 gh sm" onClick={onClose}>
+                {s.cancelModalKeep}
+              </button>
+              <button
+                type="button"
+                className="btn b1 dg sm"
+                onClick={() => {
+                  onConfirmCancel?.();
+                  onClose();
+                }}
+              >
+                {s.cancelModalConfirm}
+              </button>
+            </>
+          ) : (
+            <>
+              {onUndo && (
+                <button type="button" className="btn b1 gh sm" onClick={onUndo}>
+                  {s.undo}
+                </button>
+              )}
+              {onRequestCancel && (
+                <button
+                  type="button"
+                  className="btn b1 gh sm"
+                  onClick={onRequestCancel}
+                >
+                  {s.cancelModalConfirm}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn b1 gh sm"
+                onClick={handleDownloadIcs}
+              >
+                {s.addToCalendarLabel}
+              </button>
+              <button type="button" className="btn b1 sm" onClick={onClose}>
+                {s.doneLabel}
+              </button>
+            </>
           )}
-          <button type="button" className="btn b1 sm" onClick={onClose}>
-            {s.close}
-          </button>
         </div>
       </div>
     </div>

@@ -20,7 +20,7 @@ export const LoadingMorphButton: React.FC<LoadingMorphButtonProps> = ({
     <button
       type={rest.type || 'submit'}
       disabled={disabled || status === 'loading'}
-      className={`btn b1 mag ldb ${statusCls} ${className}`.trim()}
+      className={`btn b1 ldb ${statusCls} ${className}`.trim()}
       {...rest}
     >
       <span className="t">{label}</span>

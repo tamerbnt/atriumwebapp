@@ -55,7 +55,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ ctx, module }) => {
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="space-y-4 max-w-4xl">
+      <div className="space-y-4">
         {raw.length > 6 && (
           <input
             type="search"
@@ -65,15 +65,16 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ ctx, module }) => {
             className="w-full max-w-md h-10 px-3.5 rounded-[10px] border border-[var(--mod-line,#E4DCD5)] bg-[var(--mod-card-bg,#fff)] text-sm"
           />
         )}
-        <div>
+        <div className="atr-cq-g2" style={{ gap: '16px' }}>
           {filtered.map((item, idx) => (
-            <AccordionRow
-              key={`${item.q}-${idx}`}
-              question={item.q}
-              answer={item.a}
-              expanded={openIdx === idx}
-              onToggle={() => setOpenIdx(openIdx === idx ? null : idx)}
-            />
+            <div key={`${item.q}-${idx}`} className="k4 py-1 px-4">
+              <AccordionRow
+                question={item.q}
+                answer={item.a}
+                expanded={openIdx === idx}
+                onToggle={() => setOpenIdx(openIdx === idx ? null : idx)}
+              />
+            </div>
           ))}
         </div>
       </div>

@@ -79,7 +79,7 @@ export const PriceListSection: React.FC<PriceListSectionProps> = ({
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="divide-y divide-[var(--mod-line,#E4DCD5)] border-y border-[var(--mod-line,#E4DCD5)]">
+      <div className="atr-cq-g2" style={{ gap: '16px' }}>
         {rows.map((row, idx) => {
           const baseNum = row.priceNumber || 0;
           const tier1 = hidePrices
@@ -116,39 +116,36 @@ export const PriceListSection: React.FC<PriceListSectionProps> = ({
                     svgHtml: generateCardMotifSvg(idx % 6, ctx.accentHex),
                   });
                 }}
-                className="w-full py-4 px-2 atr-cq-row justify-between text-start hover:bg-[var(--mod-line,#E4DCD5)]/20 transition-colors cursor-pointer"
+                className="k4 w-full h-full flex items-center justify-between gap-4 text-start cursor-pointer"
               >
-                <div className="min-w-0">
-                  <div
-                    className="text-lg font-bold uppercase tracking-wide"
-                    style={{
-                      fontFamily: ctx.isRtl
-                        ? "'Cairo', sans-serif"
-                        : "'Barlow Condensed', sans-serif",
-                    }}
-                  >
-                    {row.title}
-                  </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="atr-card-title">{row.title}</h3>
                   {row.meta && (
                     <div
-                      className="text-xs mt-0.5"
-                      style={{ color: 'var(--mod-muted, #5A534C)' }}
+                      className="text-xs mt-1 leading-relaxed"
+                      style={{ color: 'var(--mod-muted, #524B45)' }}
                     >
                       {row.meta}
                     </div>
                   )}
+                  {isVolumeB2B && (
+                    <div className="flex flex-wrap items-center gap-3 mt-2 text-xs font-semibold tabular-nums">
+                      <span>1–9: {tier1}</span>
+                      <span style={{ color: ctx.accentHex }}>10–49: {tier2}</span>
+                      <span style={{ color: ctx.accentHex }}>50+: {tier3}</span>
+                    </div>
+                  )}
                 </div>
 
-                {isVolumeB2B ? (
-                  <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-semibold tabular-nums shrink-0">
-                    <span>1–9: {tier1}</span>
-                    <span style={{ color: ctx.accentHex }}>10–49: {tier2}</span>
-                    <span style={{ color: ctx.accentHex }}>50+: {tier3}</span>
-                  </div>
-                ) : (
+                {!isVolumeB2B && (
                   <div
-                    className="text-lg font-bold tabular-nums shrink-0"
-                    style={{ color: ctx.accentHex }}
+                    className="text-xl font-bold tabular-nums shrink-0"
+                    style={{
+                      fontFamily: ctx.isRtl
+                        ? "'Cairo', sans-serif"
+                        : "'Barlow Condensed', sans-serif",
+                      color: ctx.accentHex,
+                    }}
                   >
                     {tier1}
                   </div>

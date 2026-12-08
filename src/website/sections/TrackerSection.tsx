@@ -3,6 +3,7 @@ import { PackageCheck, Truck } from 'lucide-react';
 import type { SiteModuleConfig } from '../../types';
 import { FloatingField } from '../motion/FloatingField';
 import { LoadingMorphButton } from '../motion/LoadingMorphButton';
+import { MOTION_DURATIONS_MS } from '../resources/motionTokens';
 import { getWebsiteStrings } from '../resources/i18n';
 import { SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
@@ -34,31 +35,33 @@ export const TrackerSection: React.FC<TrackerSectionProps> = ({
     const cleaned = trackingCode.trim();
     if (!cleaned) {
       setShaking(true);
-      window.setTimeout(() => setShaking(false), 380);
+      window.setTimeout(() => setShaking(false), MOTION_DURATIONS_MS.shake);
       return;
     }
 
     setStatus('loading');
+    const startedAt = Date.now();
     try {
-      if (ctx.onTrackParcel) {
-        const res = await ctx.onTrackParcel(cleaned);
-        setResult({
-          searched: true,
-          found: res.found,
-          stageIndex: res.stageIndex ?? 0,
-          statusLabel: res.statusLabel,
-          destination: res.destination,
-          updatedAt: res.updatedAt,
-        });
-      } else {
-        setResult({
-          searched: true,
-          found: false,
-          stageIndex: 0,
-        });
+      const res = ctx.onTrackParcel
+        ? await ctx.onTrackParcel(cleaned)
+        : { found: false, stageIndex: 0 };
+
+      const elapsed = Date.now() - startedAt;
+      const waitMore = Math.max(0, MOTION_DURATIONS_MS.loadingSpin - elapsed);
+      if (waitMore > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, waitMore));
       }
+
+      setResult({
+        searched: true,
+        found: res.found,
+        stageIndex: res.stageIndex ?? 0,
+        statusLabel: res.statusLabel,
+        destination: res.destination,
+        updatedAt: res.updatedAt,
+      });
       setStatus('done');
-      window.setTimeout(() => setStatus('idle'), 900);
+      window.setTimeout(() => setStatus('idle'), MOTION_DURATIONS_MS.loadingResetDelay);
     } catch {
       setStatus('idle');
       setResult({ searched: true, found: false, stageIndex: 0 });
@@ -85,25 +88,38 @@ export const TrackerSection: React.FC<TrackerSectionProps> = ({
           <LoadingMorphButton status={status} label={s.trackButton} />
         </form>
 
-        <div className="atr-cq-g4" style={{ gap: '12px' }}>
+        <div className="atr-timeline-track" data-cols="4">
           {s.trackStatuses.map((stepLabel, idx) => {
             const active = Boolean(result?.found && idx <= result.stageIndex);
             return (
               <div
                 key={stepLabel}
-                className="p-3.5 rounded-[10px] border flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider transition-colors"
-                style={{
-                  borderColor: active ? ctx.accentHex : 'var(--mod-line, #E4DCD5)',
-                  backgroundColor: active ? `${ctx.accentHex}15` : 'transparent',
-                  color: active ? ctx.accentHex : 'var(--mod-muted, #5A534C)',
-                }}
+                className="relative z-10 flex flex-col gap-2 text-start"
               >
-                {idx === s.trackStatuses.length - 1 ? (
-                  <PackageCheck size={16} />
-                ) : (
-                  <Truck size={16} />
-                )}
-                <span>{stepLabel}</span>
+                <div
+                  className="w-10 h-10 rounded-full flex items-center justify-center border-2 transition-colors"
+                  style={{
+                    borderColor: active ? ctx.accentHex : 'var(--mod-line, #E4DCD5)',
+                    backgroundColor: active
+                      ? ctx.accentHex
+                      : 'var(--mod-card-bg, #FFFFFF)',
+                    color: active ? 'var(--a-fg, #FFFFFF)' : 'var(--mod-muted, #524B45)',
+                  }}
+                >
+                  {idx === s.trackStatuses.length - 1 ? (
+                    <PackageCheck size={16} />
+                  ) : (
+                    <Truck size={16} />
+                  )}
+                </div>
+                <span
+                  className="text-xs font-bold uppercase tracking-wider"
+                  style={{
+                    color: active ? 'var(--mod-fg, #14110F)' : 'var(--mod-muted, #524B45)',
+                  }}
+                >
+                  {stepLabel}
+                </span>
               </div>
             );
           })}
@@ -121,7 +137,7 @@ export const TrackerSection: React.FC<TrackerSectionProps> = ({
               </strong>
             </span>
             {result.destination && <span>{result.destination}</span>}
-            {result.updatedAt && <span className="opacity-70">{result.updatedAt}</span>}
+            {result.updatedAt && <span className="opacity-75">{result.updatedAt}</span>}
           </div>
         )}
       </div>

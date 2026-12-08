@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import type { SiteCatalogItem, SiteModuleConfig } from '../../types';
 import { generateCardMotifSvg } from '../illustrations/generator';
-import { MagneticButton } from '../motion/MagneticButton';
 import { RevealItem } from '../motion/RevealObserver';
 import { SwapContainer } from '../motion/SwapContainer';
 import { TabUnderlineBar } from '../motion/TabUnderlineBar';
@@ -252,9 +251,11 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
       ctx.onAddToCart(item);
       return;
     }
-    ctx.onSelectForForm({ itemId: item.id, itemTitle: title });
-    const formId = ctx.modules.find((m) => m.kind === 'form')?.id || 'final_cta';
-    ctx.onScrollToSection(`#${formId}`);
+    ctx.onTriggerConversion({
+      itemId: item.id,
+      itemTitle: title,
+      modalTitle: title,
+    });
   };
 
   const renderSingleItemSplit = (item: SiteCatalogItem) => {
@@ -311,8 +312,11 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
             )}
             {badge && (
               <span
-                className="absolute top-3 start-3 px-2.5 py-1 rounded-[6px] text-[11px] font-bold uppercase tracking-wide text-white"
-                style={{ backgroundColor: ctx.accentHex }}
+                className="absolute top-3 start-3 px-2.5 py-1 rounded-[6px] text-[11px] font-bold uppercase tracking-wide"
+                style={{
+                  backgroundColor: 'rgba(14, 11, 10, 0.78)',
+                  color: '#FFFFFF',
+                }}
               >
                 {badge}
               </span>
@@ -321,20 +325,11 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
 
           <div className="flex flex-col justify-between gap-5">
             <div className="space-y-2.5">
-              <h3
-                className="text-2xl font-bold uppercase tracking-wide"
-                style={{
-                  fontFamily: ctx.isRtl
-                    ? "'Cairo', sans-serif"
-                    : "'Barlow Condensed', sans-serif",
-                }}
-              >
-                {title}
-              </h3>
+              <h3 className="atr-card-title">{title}</h3>
               {desc && (
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: 'var(--mod-muted, #5A534C)' }}
+                  style={{ color: 'var(--mod-muted, #524B45)' }}
                 >
                   {desc}
                 </p>
@@ -348,9 +343,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
               >
                 {priceLabel}
               </span>
-              <MagneticButton
-                size="sm"
-                variant={canAddCart && !item.priceOnRequest ? 'accent' : 'ghost'}
+              <button
+                type="button"
+                className={`btn b1 sm ${canAddCart && !item.priceOnRequest ? '' : 'gh'}`}
                 disabled={!item.available}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -365,7 +360,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 ) : (
                   <span>{s.choose}</span>
                 )}
-              </MagneticButton>
+              </button>
             </div>
           </div>
         </article>
@@ -467,7 +462,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   ? 'grid grid-cols-1 max-w-xl gap-5'
                   : displayedItems.length === 2 || isRestaurantVariant
                     ? 'atr-cq-g2'
-                    : 'atr-cq-g3'
+                    : displayedItems.length === 3
+                      ? 'atr-cq-g3'
+                      : 'atr-cq-g4'
               }
             >
               {displayedItems.map((item, idx) => {
@@ -538,8 +535,11 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                           )}
                           {badge && (
                             <span
-                              className="absolute top-2.5 start-2.5 px-2.5 py-1 rounded-[6px] text-[11px] font-bold uppercase tracking-wide text-white"
-                              style={{ backgroundColor: ctx.accentHex }}
+                              className="absolute top-2.5 start-2.5 px-2.5 py-1 rounded-[6px] text-[11px] font-bold uppercase tracking-wide"
+                              style={{
+                                backgroundColor: 'rgba(14, 11, 10, 0.78)',
+                                color: '#FFFFFF',
+                              }}
                             >
                               {badge}
                             </span>
@@ -547,20 +547,11 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                         </div>
 
                         <div className="space-y-1">
-                          <h3
-                            className="text-xl font-bold uppercase tracking-wide"
-                            style={{
-                              fontFamily: ctx.isRtl
-                                ? "'Cairo', sans-serif"
-                                : "'Barlow Condensed', sans-serif",
-                            }}
-                          >
-                            {title}
-                          </h3>
+                          <h3 className="atr-card-title">{title}</h3>
                           {desc && (
                             <p
                               className="text-sm line-clamp-2 leading-relaxed"
-                              style={{ color: 'var(--mod-muted, #5A534C)' }}
+                              style={{ color: 'var(--mod-muted, #524B45)' }}
                             >
                               {desc}
                             </p>
@@ -575,9 +566,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                         >
                           {priceLabel}
                         </span>
-                        <MagneticButton
-                          size="sm"
-                          variant={canAddCart && !item.priceOnRequest ? 'accent' : 'ghost'}
+                        <button
+                          type="button"
+                          className={`btn b1 sm ${canAddCart && !item.priceOnRequest ? '' : 'gh'}`}
                           disabled={!item.available}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -592,7 +583,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                           ) : (
                             <span>{s.choose}</span>
                           )}
-                        </MagneticButton>
+                        </button>
                       </div>
                     </article>
                   </RevealItem>
@@ -604,13 +595,13 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
 
         {isMediumCatalog && filteredItems.length > visibleLimit && (
           <div className="flex justify-center pt-2">
-            <MagneticButton
-              variant="ghost"
-              size="sm"
+            <button
+              type="button"
+              className="btn b1 sm gh"
               onClick={() => setVisibleLimit((prev) => prev + MEDIUM_STEP)}
             >
               {s.showMore} (+{Math.min(MEDIUM_STEP, filteredItems.length - visibleLimit)})
-            </MagneticButton>
+            </button>
           </div>
         )}
 

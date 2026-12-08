@@ -36,6 +36,28 @@ export interface SiteSubmissionPayload {
   extra?: Record<string, string>;
 }
 
+export interface OpenFormModalOptions {
+  title?: string;
+  subtitle?: string;
+  submitLabel?: string;
+  itemId?: string;
+  itemTitle?: string;
+  staffName?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  notes?: string;
+  includeCart?: boolean;
+  showDates?: boolean;
+  showFulfillment?: boolean;
+  showCompany?: boolean;
+}
+
+export function getPrimaryFormTargetId(modules: SiteModuleConfig[]): string | null {
+  return (
+    modules.find((m) => m.kind === 'form' && m.variant !== 'property_search')?.id || null
+  );
+}
+
 export interface SiteRenderContext {
   site: BusinessSiteRecord;
   businessName: string;
@@ -56,6 +78,22 @@ export interface SiteRenderContext {
   onOpenCart: () => void;
   onChangeLang: (lang: WebsiteLanguage) => void;
   onScrollToSection: (sectionId: string) => void;
+  onTriggerConversion: (patch?: {
+    itemId?: string;
+    itemTitle?: string;
+    staffName?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    notes?: string;
+    includeCart?: boolean;
+    modalTitle?: string;
+    modalSubtitle?: string;
+    showDates?: boolean;
+    showFulfillment?: boolean;
+    showCompany?: boolean;
+  }) => void;
+  onOpenFormModal: (opts?: OpenFormModalOptions) => void;
+  onRequestCancelModal: (label?: string) => void;
   onSelectForForm: (patch: {
     itemId?: string;
     itemTitle?: string;
@@ -79,6 +117,7 @@ export interface SiteRenderContext {
     ok: boolean;
     referenceCode?: string;
     errorMessage?: string;
+    summaryRows?: Array<{ label: string; value: string }>;
   }>;
   onVerifyVoucher?: (code: string) => Promise<{ valid: boolean; discountLabel?: string }>;
   onTrackParcel?: (trackingCode: string) => Promise<{

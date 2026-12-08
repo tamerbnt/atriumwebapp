@@ -27,19 +27,10 @@ import {
   ensureAccessibleAccent,
   ensureAccessibleInk,
   GLOBAL_BACKGROUND_PRESETS,
-  PDF_EXACT_SURFACE_TOKENS,
+  PDF_DARK_ANCHOR_BG,
   resolveModuleSurface,
 } from '../website/resources/themePresets';
-import { hasCollectionSectionContent } from '../website/sections/types';
-
-const ATRIUM_LOGO_MARK_PATHS = `<g fill="currentColor"><rect x="0" y="0" width="199.9" height="199.9" rx="29.4" /><rect x="647.1" y="0" width="199.9" height="199.9" rx="29.4" /><rect x="0" y="647.1" width="199.9" height="199.9" rx="29.4" /><rect x="647.1" y="647.1" width="199.9" height="199.9" rx="29.4" /></g><rect x="238.4" y="238.4" width="370.1" height="370.1" rx="8.7" fill="none" stroke="currentColor" stroke-width="77" />`;
-
-const ATRIUM_LOGO_WORD_PATHS = `<g fill="currentColor"><path d="M1035.6 847.0V308.0H1061.6V847.0H1125.6V77.0C1125.6 35.0 1090.6 0.0 1048.6 0.0C1006.6 0.0 971.6 35.0 971.6 77.0V847.0ZM1035.6 90.0C1035.6 83.0 1041.6 77.0 1048.6 77.0C1055.6 77.0 1061.6 83.0 1061.6 90.0V231.0H1035.6Z" /><path d="M1155.2 77.0H1200.2V847.0H1264.2V77.0H1309.2V0.0H1155.2Z" /><path d="M1338.8 847.0H1402.8V308.0H1415.8C1422.8 308.0 1428.8 314.0 1428.8 321.0V847.0H1492.8V307.0C1492.8 286.0 1475.8 269.0 1454.8 269.0C1475.8 269.0 1492.8 252.0 1492.8 232.0V77.0C1492.8 35.0 1457.8 0.0 1415.8 0.0H1338.8ZM1402.8 78.0H1415.8C1422.8 78.0 1428.8 83.0 1428.8 90.0V219.0C1428.8 226.0 1422.8 231.0 1415.8 231.0H1402.8Z" /><path d="M1617.4 0.0H1540.4V847.0H1617.4Z" /><path d="M1664.9 770.0C1664.9 813.0 1698.9 847.0 1741.9 847.0C1783.9 847.0 1818.9 813.0 1818.9 770.0V0.0H1754.9V757.0C1754.9 764.0 1748.9 770.0 1741.9 770.0C1734.9 770.0 1728.9 764.0 1728.9 757.0V0.0H1664.9Z" /><path d="M1930.5 847.0V77.0H1956.5V847.0H2009.5V77.0H2021.5C2028.5 77.0 2034.5 83.0 2034.5 90.0V847.0H2098.5V77.0C2098.5 35.0 2064.5 0.0 2021.5 0.0H1866.5V847.0Z" /></g>`;
-
-function renderAtriumLogoSvg(height: number, title = 'by Atrium', cls = ''): string {
-  const width = ((height * 2098.5) / 847).toFixed(2);
-  return `<svg role="img" aria-label="${escapeHtml(title)}" viewBox="0 0 2098.5 847" width="${width}" height="${height}" class="${escapeHtml(cls)}" style="display:block;max-width:100%;height:auto">${ATRIUM_LOGO_MARK_PATHS}${ATRIUM_LOGO_WORD_PATHS}</svg>`;
-}
+import { getPrimaryFormTargetId, hasCollectionSectionContent } from '../website/sections/types';
 
 function pickLoc(
   lang: WebsiteLanguage,
@@ -174,7 +165,7 @@ const SELF_HOSTED_FONTS_CSS = `
 @font-face {
   font-family: 'Inter';
   font-style: normal;
-  font-weight: 400 600;
+  font-weight: 400 700;
   font-display: swap;
   src: url('/fonts/Inter-latin.woff2') format('woff2');
 }
@@ -194,8 +185,15 @@ const SELF_HOSTED_FONTS_CSS = `
 }
 @font-face {
   font-family: 'Barlow Condensed';
+  src: url('/fonts/cards/barlow-condensed-600-normal-0.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
   src: url('/fonts/BarlowCondensed-Bold.woff2') format('woff2');
-  font-weight: 600 700;
+  font-weight: 700;
   font-style: normal;
   font-display: swap;
 }`;
@@ -203,43 +201,45 @@ const SELF_HOSTED_FONTS_CSS = `
 const SSR_LAYOUT_CSS = `
 html,body{margin:0;padding:0;min-height:100%}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.atr-cnt{max-width:1440px;margin:0 auto;padding:56px clamp(20px,4.5vw,64px);width:100%}
-.atr-cnt.compact{padding:36px clamp(20px,4.5vw,64px)}
+.atr-cnt{max-width:1440px;margin:0 auto;padding:56px clamp(20px,4.44vw,64px);width:100%}
+.atr-cnt.compact{padding:36px clamp(20px,4.44vw,64px)}
 .atr-sec{width:100%;border-top:1px solid var(--mod-line,#E4DCD5);background:var(--mod-bg);color:var(--mod-fg);transition:background-color .24s,color .24s}
-.atr-hdr-row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;max-width:1440px;margin:0 auto}
-.atr-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;min-width:0}
-.atr-brand-mark{width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex-shrink:0;overflow:hidden;border:1px solid rgba(128,120,112,.2)}
-.atr-brand-name{font-weight:700;font-size:18px;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.atr-langs{display:inline-flex;align-items:center;border-radius:8px;border:1px solid rgba(128,120,112,.25);padding:2px;gap:2px}
-.atr-lang-btn{padding:4px 8px;border-radius:6px;font-size:12px;font-weight:600;text-decoration:none;color:inherit}
-.atr-lang-btn.act{background:var(--a);color:var(--a-fg,#fff)}
-.atr-cart-btn{position:relative;width:40px;height:40px;border-radius:10px;border:1px solid rgba(128,120,112,.3);display:inline-flex;align-items:center;justify-content:center;color:inherit}
-.atr-cart-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--a);color:var(--a-fg,#fff);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
-.atr-mob-menu-btn{display:none;width:38px;height:38px;border-radius:10px;border:1px solid rgba(128,120,112,.3);align-items:center;justify-content:center;color:inherit;flex-shrink:0}
-.atr-mob-drawer{position:absolute;top:100%;inset-inline:0;z-index:45;background:var(--site-header-bg,rgba(251,248,245,0.98));backdrop-filter:blur(10px);border-bottom:1px solid var(--site-line,#E4DCD5);padding:14px 20px 18px;display:none;flex-direction:column;gap:8px;box-shadow:0 18px 40px -18px rgba(0,0,0,.28)}
+.atr-hdr-row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;max-width:1440px;margin:0 auto}
+.atr-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#FFFFFF;min-width:0}
+.atr-brand-mark{width:28px;height:28px;border-radius:7px;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:5px;flex-shrink:0;overflow:hidden}
+.atr-brand-mark-img{width:32px;height:32px;border-radius:8px;overflow:hidden;flex-shrink:0;border:1px solid rgba(255,255,255,.18)}
+.atr-brand-name{font-weight:700;font-size:18px;letter-spacing:.03em;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atr-langs{display:inline-flex;align-items:center;border-radius:8px;border:1px solid rgba(255,255,255,.22);padding:2px;gap:2px}
+.atr-lang-btn{padding:4px 8px;border-radius:6px;font-size:11px;font-weight:600;text-decoration:none;color:rgba(255,255,255,.86)}
+.atr-lang-btn.act{background:var(--a-dark,var(--a));color:var(--a-dark-fg,var(--a-fg,#fff))}
+.atr-cart-btn{position:relative;width:36px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.25);display:inline-flex;align-items:center;justify-content:center;color:#FFFFFF}
+.atr-cart-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--a-dark,var(--a));color:var(--a-dark-fg,var(--a-fg,#fff));font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.atr-mob-menu-btn{display:none;width:36px;height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.25);align-items:center;justify-content:center;color:#FFFFFF;flex-shrink:0}
+.atr-mob-drawer{position:absolute;top:100%;inset-inline:0;z-index:45;background:#0A0807;color:#FFFFFF;border-bottom:1px solid rgba(255,255,255,.15);padding:14px 20px 18px;display:none;flex-direction:column;gap:8px;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
 .atr-mob-drawer.open{display:flex}
-.atr-mob-drawer-link{width:100%;padding:10px 12px;border-radius:8px;font:600 14px/1.3 'Inter',sans-serif;text-align:start;color:var(--site-fg,#14110F);border-bottom:1px solid rgba(128,120,112,.12)}
+.atr-mob-drawer-link{width:100%;padding:10px 12px;border-radius:8px;font:600 14px/1.3 'Inter',sans-serif;text-align:start;color:#FFFFFF;border-bottom:1px solid rgba(255,255,255,.12)}
 @media(max-width:1023px){#atr-nav-bar,.atr-hdr-cta-desk{display:none !important}.atr-mob-menu-btn{display:inline-flex}}
 #hero{overflow:hidden}
-.atr-hero-grid{max-width:1440px;margin:0 auto;padding:44px clamp(20px,4.5vw,64px);min-height:580px;display:grid;grid-template-columns:1fr;gap:40px;align-items:center}
-@media(min-width:1024px){.atr-hero-grid{grid-template-columns:1fr 1fr}}
-.atr-hero-copy{display:flex;flex-direction:column;align-items:flex-start;gap:20px;text-align:start}
-.atr-hero-sub{max-width:560px;font-size:16px;line-height:1.65;color:var(--mod-muted,#5A534C)}
+.atr-hero-grid{max-width:1440px;margin:0 auto;padding:44px clamp(20px,4.44vw,64px);min-height:580px;display:grid;grid-template-columns:1fr;gap:40px;align-items:center}
+@media(min-width:1024px){.atr-hero-grid{grid-template-columns:1fr 1fr}h1.atr-hero-title{font-size:68px;line-height:.95}h2.atr-sec-title{font-size:42px}}
+@media(min-width:640px) and (max-width:1023px){h1.atr-hero-title{font-size:52px;line-height:.98}h2.atr-sec-title{font-size:36px}}
+.atr-hero-copy{display:flex;flex-direction:column;align-items:flex-start;gap:20px;text-align:start;min-width:0}
+.atr-hero-sub{max-width:560px;font-size:16px;line-height:1.65;color:#CFC4B9}
 .atr-hero-ctas{display:flex;flex-wrap:wrap;gap:12px;padding-top:4px}
-.atr-trust-list{display:flex;flex-wrap:wrap;gap:10px 24px;padding-top:10px;font-size:13px;font-weight:500;color:var(--mod-muted,#5A534C)}
+.atr-trust-list{display:flex;flex-wrap:wrap;gap:10px 24px;padding-top:10px;font-size:13px;font-weight:500;color:#CFC4B9}
 .atr-trust-list li{display:inline-flex;align-items:center;gap:8px}
-.atr-trust-dot{width:8px;height:8px;border-radius:999px;background:var(--a);display:inline-block}
+.atr-trust-dot{width:6px;height:6px;border-radius:1.5px;background:var(--a);display:inline-block;flex-shrink:0}
 .atr-hero-stage{position:relative;width:100%;max-width:560px;aspect-ratio:560/440;border-radius:14px;background:#0E0B0A;overflow:hidden;box-shadow:0 24px 60px -22px rgba(0,0,0,.45);justify-self:center}
 @media(min-width:1024px){.atr-hero-stage{justify-self:end}}
 .atr-hero-stage svg,.atr-hero-stage img{width:100%;height:100%;display:block;object-fit:cover}
 .atr-split1{display:grid;grid-template-columns:1fr;gap:24px;align-items:center}
 @media(min-width:768px){.atr-split1{grid-template-columns:5fr 7fr}}
 .atr-sec-head{margin-bottom:32px;display:flex;flex-direction:column;gap:8px;text-align:start}
-.atr-sec-sub{max-width:640px;font-size:15px;line-height:1.6;color:var(--mod-muted,#5A534C)}
+.atr-sec-sub{max-width:640px;font-size:15px;line-height:1.6;color:var(--mod-muted,#524B45)}
 .atr-g2,.atr-g3,.atr-g4{display:grid;grid-template-columns:1fr;gap:20px}
 @media(min-width:640px){.atr-g2,.atr-g3,.atr-g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1024px){.atr-g3{grid-template-columns:repeat(3,minmax(0,1fr))}.atr-g4{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.atr-form-grid{display:grid;grid-template-columns:1fr;gap:28px;align-items:start}
+.atr-form-grid{display:grid;grid-template-columns:1fr;gap:32px;align-items:start}
 @media(min-width:1024px){.atr-form-grid{grid-template-columns:8fr 4fr}}
 .atr-visit-grid{display:grid;grid-template-columns:1fr;gap:24px;align-items:start}
 @media(min-width:1024px){.atr-visit-grid{grid-template-columns:5fr 7fr}}
@@ -250,21 +250,14 @@ html,body{margin:0;padding:0;min-height:100%}
 @media(min-width:640px){.atr-gal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.atr-gal-lead{grid-column:span 2;height:280px}.atr-gal-cell,.atr-gal-tri{grid-column:span 1;height:200px}}
 @media(min-width:1024px){.atr-gal-grid{grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:190px}.atr-gal-lead{grid-column:span 6;grid-row:span 2;height:100%;min-height:396px}.atr-gal-cell{grid-column:span 3;height:100%;min-height:190px}.atr-gal-tri{grid-column:span 4;height:220px}}
 .atr-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
-.atr-price-list{border-block:1px solid var(--mod-line,#E4DCD5)}
-.atr-price-row{width:100%;padding:16px 10px;border-bottom:1px solid var(--mod-line,#E4DCD5);display:flex;flex-direction:column;gap:8px;justify-content:space-between;text-align:start;cursor:pointer;transition:background-color .16s}
-.atr-price-row:hover{background:color-mix(in srgb,var(--mod-line,#E4DCD5) 22%,transparent)}
-.atr-price-row:last-child{border-bottom:0}
-@media(min-width:640px){.atr-price-row{flex-direction:row;align-items:center}}
-.atr-fcta-wrap{max-width:1440px;margin:0 auto;padding:64px clamp(20px,4.5vw,64px);display:flex;flex-direction:column;gap:24px;align-items:flex-start;justify-content:space-between}
-@media(min-width:1024px){.atr-fcta-wrap{flex-direction:row;align-items:center}}
-.atr-footer{width:100%;background:#14110F;color:#FBF8F5;border-top:1px solid #2E2723}
-.atr-footer-grid{display:grid;grid-template-columns:1fr;gap:36px;padding-bottom:36px;border-bottom:1px solid #2E2723}
-@media(min-width:768px){.atr-footer-grid{grid-template-columns:5fr 3fr 4fr}}
-.atr-by-band{padding:28px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #2E2723}
-.atr-by-desk{display:none}
-.atr-by-mob{display:block}
-@media(min-width:640px){.atr-by-desk{display:block}.atr-by-mob{display:none}}
-.atr-empty{border:1px dashed var(--mod-line,#E4DCD5);border-radius:12px;padding:28px 20px;text-align:center;font-size:14px;opacity:.75}
+.atr-cal-filters{display:grid;grid-template-columns:1fr;gap:12px;align-items:end}
+@media(min-width:640px){.atr-cal-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1024px){.atr-cal-filters{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.atr-fcta-wrap{max-width:1440px;margin:0 auto;padding:64px clamp(20px,4.44vw,64px);display:flex;flex-direction:column;gap:20px;align-items:center;justify-content:center;text-align:center}
+.atr-footer{width:100%;background:#0A0807;color:#FFFFFF;border-top:1px solid rgba(255,255,255,.1)}
+.atr-footer-grid{display:grid;grid-template-columns:1fr;gap:32px;padding-bottom:32px;border-bottom:1px solid rgba(255,255,255,.1)}
+@media(min-width:1024px){.atr-footer-grid{grid-template-columns:4fr 2fr 3fr 3fr;gap:36px}}
+.atr-empty{border:1px dashed var(--mod-line,#E4DCD5);border-radius:12px;padding:28px 20px;text-align:center;font-size:14px;color:var(--mod-muted,#524B45)}
 .atr-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .atr-search{width:100%;max-width:280px;height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff);color:var(--mod-fg,#14110F);font:400 14px 'Inter',sans-serif}
 .atr-dtl-wrap{display:flex;flex-direction:column;max-height:85vh;overflow:hidden;width:100%}
@@ -290,13 +283,15 @@ export function renderModularPublicSiteHtml(params: {
   const category = site.context;
   const blueprint = getCategoryBlueprint(category);
 
-  const published = site.versions.find((v) => v.id === site.publishedVersionId)?.snapshot;
+  const published = Array.isArray(site.versions)
+    ? site.versions.find((v) => v.id === site.publishedVersionId)?.snapshot
+    : undefined;
   const content = published?.content || site.draftContent;
   const settings = published?.settings || site.settings;
   const bizName =
     published?.businessName ||
     site.businessName ||
-    content.heroTitleFr.split('—')[0]?.trim() ||
+    (content.heroTitleFr || '').split('—')[0]?.trim() ||
     site.slug;
 
   const globalBackground: SiteBackgroundTreatment =
@@ -304,11 +299,11 @@ export function renderModularPublicSiteHtml(params: {
   const globalPreset =
     GLOBAL_BACKGROUND_PRESETS[globalBackground] ||
     GLOBAL_BACKGROUND_PRESETS.warm_paper;
-  const accentHex = ensureAccessibleAccent(
-    content.accentHex || blueprint.accentHex,
-    globalPreset.surfaceBg
-  );
+  const rawAccent = content.accentHex || blueprint.accentHex;
+  const accentHex = ensureAccessibleAccent(rawAccent, globalPreset.surfaceBg);
   const accentFg = ensureAccessibleInk(accentHex);
+  const accentDark = ensureAccessibleAccent(rawAccent, PDF_DARK_ANCHOR_BG);
+  const accentDarkFg = ensureAccessibleInk(accentDark);
 
   const effectiveSite: BusinessSiteRecord = {
     ...site,
@@ -375,10 +370,11 @@ export function renderModularPublicSiteHtml(params: {
     ? "'Cairo', sans-serif"
     : "'Barlow Condensed', sans-serif";
 
-  const targetFormId =
-    orderedModules.find((m) => m.kind === 'form')?.id ||
-    orderedModules.find((m) => m.kind === 'listings' || m.kind === 'plans')?.id ||
-    'final_cta';
+  const primaryFormId = getPrimaryFormTargetId(orderedModules);
+  const conversionAttrs = (extra = '') =>
+    primaryFormId
+      ? `data-scroll-target="#${escapeHtml(primaryFormId)}"${extra ? ' ' + extra : ''}`
+      : `data-open-form-modal="true"${extra ? ' ' + extra : ''}`;
 
   const defaultCurrency = visibleCatalog[0]?.currency || 'DZD';
   const defaultWilayaCode = String(settings.wilayaCode || 16);
@@ -409,7 +405,7 @@ export function renderModularPublicSiteHtml(params: {
     });
     const isCompact = mod.density === 'compact';
 
-    const styleAttr = `background:${escapeHtml(surface.backgroundCss || surface.bg)};--mod-bg:${escapeHtml(surface.bg)};--mod-card-bg:${escapeHtml(surface.cardBg)};--mod-fg:${escapeHtml(surface.fg)};--mod-muted:${escapeHtml(surface.muted)};--mod-line:${escapeHtml(surface.line)};--a:${escapeHtml(surface.accent)};--a-fg:${escapeHtml(surface.accentFg)}`;
+    const styleAttr = `background:${escapeHtml(surface.backgroundCss || surface.bg)};--mod-bg:${escapeHtml(surface.bg)};--mod-card-bg:${escapeHtml(surface.cardBg)};--mod-fg:${escapeHtml(surface.fg)};--mod-muted:${escapeHtml(surface.muted)};--mod-line:${escapeHtml(surface.line)};--a:${escapeHtml(surface.accent)};--a-fg:${escapeHtml(surface.accentFg)};--a-dark:${escapeHtml(accentDark)};--a-dark-fg:${escapeHtml(accentDarkFg)}`;
 
     return `<section id="${escapeHtml(mod.id)}" data-section-kind="${escapeHtml(mod.kind)}" data-density="${escapeHtml(mod.density || 'comfortable')}" data-bg-style="${escapeHtml(mod.backgroundStyle || 'inherit')}" class="atr-sec" style="${styleAttr}">
       <div class="atr-cnt${isCompact ? ' compact' : ''}">
@@ -449,8 +445,8 @@ export function renderModularPublicSiteHtml(params: {
             en: content.ctaLabelEn,
           }) || s.bookNow;
         const brandMark = content.logoUrl
-          ? `<span class="atr-brand-mark"><img src="${escapeHtml(sanitizePublicHref(content.logoUrl))}" alt="${escapeHtml(bizName)}" style="width:100%;height:100%;object-fit:cover" referrerpolicy="no-referrer" /></span>`
-          : `<span class="atr-brand-mark" style="background:${escapeHtml(accentHex)};font-family:'Barlow Condensed',sans-serif">${escapeHtml(bizName.slice(0, 2).toUpperCase())}</span>`;
+          ? `<span class="atr-brand-mark-img"><img src="${escapeHtml(sanitizePublicHref(content.logoUrl))}" alt="${escapeHtml(bizName)}" style="width:100%;height:100%;object-fit:cover;display:block" referrerpolicy="no-referrer" /></span>`
+          : `<span class="atr-brand-mark" style="background:${escapeHtml(accentDark)}" aria-hidden="true"><span style="border-radius:1.5px;background:${escapeHtml(accentDarkFg)}"></span><span style="border-radius:1.5px;background:${escapeHtml(accentDarkFg)}"></span><span style="border-radius:1.5px;background:${escapeHtml(accentDarkFg)}"></span><span style="border-radius:1.5px;opacity:.65;background:${escapeHtml(accentDarkFg)}"></span></span>`;
 
         const langSwitchers = availableLangs
           .map(
@@ -472,7 +468,7 @@ export function renderModularPublicSiteHtml(params: {
           })
           .join('');
 
-        return `<header class="sh2" id="header" data-section-kind="header">
+        return `<header class="sh2" id="header" data-section-kind="header" style="--a:${escapeHtml(accentDark)};--a-fg:${escapeHtml(accentDarkFg)};--a-dark:${escapeHtml(accentDark)};--a-dark-fg:${escapeHtml(accentDarkFg)}">
           <div class="atr-hdr-row">
             <a href="#hero" data-scroll-target="#hero" class="atr-brand">
               ${brandMark}
@@ -487,12 +483,12 @@ export function renderModularPublicSiteHtml(params: {
               ${
                 blueprint.supportsCartDrawer
                   ? `<button type="button" id="atr-open-cart" class="atr-cart-btn" aria-label="${escapeHtml(s.cartTitle)}">
-                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                       <span id="atr-cart-count" class="atr-cart-badge" hidden>0</span>
                     </button>`
                   : ''
               }
-              <button type="button" class="btn b1 sm mag atr-hdr-cta-desk" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(ctaText)}</button>
+              <button type="button" class="btn b1 sm inv atr-hdr-cta-desk" ${conversionAttrs(`data-modal-title="${escapeHtml(ctaText)}"`)}>${escapeHtml(ctaText)}</button>
               <button type="button" id="atr-mob-menu-btn" class="atr-mob-menu-btn" aria-expanded="false" aria-controls="atr-mob-drawer" aria-label="${escapeHtml(s.nav)}">
                 <svg id="atr-mob-icon-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
                 <svg id="atr-mob-icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="display:none"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -501,14 +497,19 @@ export function renderModularPublicSiteHtml(params: {
           </div>
           <div id="atr-mob-drawer" class="atr-mob-drawer" aria-label="${escapeHtml(s.nav)}" hidden>
             ${mobileNavLinks}
-            <button type="button" class="btn b1 sm" style="width:100%;margin-top:6px" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(ctaText)}</button>
+            <button type="button" class="btn b1 sm inv" style="width:100%;margin-top:6px" ${conversionAttrs(`data-modal-title="${escapeHtml(ctaText)}"`)}>${escapeHtml(ctaText)}</button>
           </div>
           <div id="pbar" class="atr-pbar" aria-hidden="true"></div>
         </header>`;
       }
 
       case 'hero': {
-        const surface = resolveModuleSurface(globalBackground, mod.backgroundStyle, accentHex);
+        const heroBg = PDF_DARK_ANCHOR_BG;
+        const heroFg = '#FFFFFF';
+        const heroMuted = '#CFC4B9';
+        const heroAccent = accentDark;
+        const heroAccentFg = accentDarkFg;
+
         const eyebrow = pickLoc(lang, {
           fr: mod.eyebrowFr || blueprint.heroEyebrowFr,
           ar: mod.eyebrowAr || blueprint.heroEyebrowAr,
@@ -542,8 +543,15 @@ export function renderModularPublicSiteHtml(params: {
               : blueprint.trustBadgesFr;
 
         const secondaryTargetId =
-          orderedModules.find((m) => m.kind === 'plans' || m.kind === 'listings' || m.kind === 'schedule')?.id ||
-          targetFormId;
+          orderedModules.find(
+            (m) =>
+              m.kind === 'plans' ||
+              m.kind === 'listings' ||
+              m.kind === 'schedule' ||
+              m.kind === 'availability_calendar'
+          )?.id ||
+          primaryFormId ||
+          'footer';
 
         const visualMode = content.heroVisualMode || 'generated_svg';
         const customSvgRaw = content.heroIllustrationConfig?.customSvgMarkup;
@@ -560,7 +568,7 @@ export function renderModularPublicSiteHtml(params: {
         } else {
           heroMediaHtml = generateCategoryHeroSvg({
             category,
-            accentHex: surface.accent,
+            accentHex: heroAccent,
             motif: content.heroIllustrationConfig?.motif,
             seed: content.heroIllustrationConfig?.seed,
             hueShift: content.heroIllustrationConfig?.hueShift,
@@ -571,18 +579,18 @@ export function renderModularPublicSiteHtml(params: {
         const whatsappUrl =
           content.allowWhatsappDirect && whatsappNum ? `https://wa.me/${whatsappNum}` : '';
 
-        return `<section id="hero" data-section-kind="hero" style="width:100%;background:${escapeHtml(surface.backgroundCss || surface.bg)};color:${escapeHtml(surface.fg)};--a:${escapeHtml(surface.accent)};--a-fg:${escapeHtml(surface.accentFg)};--mod-muted:${escapeHtml(surface.muted)}">
+        return `<section id="hero" data-section-kind="hero" style="width:100%;background:${heroBg};color:${heroFg};--a:${escapeHtml(heroAccent)};--a-fg:${escapeHtml(heroAccentFg)};--mod-fg:${heroFg};--mod-muted:${heroMuted}">
           <div class="atr-hero-grid">
             <div class="atr-hero-copy">
               <span class="atr-cap rv">${escapeHtml(eyebrow)}</span>
-              <h1 class="atr-hero-title rv" data-stagger="1">${escapeHtml(title)}</h1>
+              <h1 class="atr-hero-title rv" data-stagger="1" style="color:#FFFFFF">${escapeHtml(title)}</h1>
               <p class="atr-hero-sub rv" data-stagger="2">${escapeHtml(subtitle)}</p>
               <div class="atr-hero-ctas rv" data-stagger="3">
-                <button type="button" class="btn b1 mag" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(primaryCta)}</button>
+                <button type="button" class="btn b1 inv mag" ${conversionAttrs(`data-modal-title="${escapeHtml(primaryCta)}"`)}>${escapeHtml(primaryCta)}</button>
                 ${
                   whatsappUrl
-                    ? `<a href="${escapeHtml(whatsappUrl)}" target="_blank" rel="noopener noreferrer" class="btn b1 gh" style="text-decoration:none">WhatsApp</a>`
-                    : `<button type="button" class="btn b1 gh mag" data-scroll-target="#${escapeHtml(secondaryTargetId)}">${escapeHtml(secondaryLabel)}</button>`
+                    ? `<a href="${escapeHtml(whatsappUrl)}" target="_blank" rel="noopener noreferrer" class="btn b1 gh-dark" style="text-decoration:none">WhatsApp</a>`
+                    : `<button type="button" class="btn b1 gh-dark" data-scroll-target="#${escapeHtml(secondaryTargetId)}">${escapeHtml(secondaryLabel)}</button>`
                 }
               </div>
               <ul class="atr-trust-list rv" data-stagger="4">
@@ -618,7 +626,6 @@ export function renderModularPublicSiteHtml(params: {
                 id: i.id,
                 title: lang === 'ar' ? i.titleAr || i.titleFr : i.titleFr,
                 desc: (lang === 'ar' ? i.descAr || i.descFr : i.descFr) || '',
-                tag: lang === 'ar' ? i.badgeAr || i.badgeFr : i.badgeFr,
               }));
 
         if (items.length === 0) {
@@ -627,23 +634,19 @@ export function renderModularPublicSiteHtml(params: {
 
         const gridCls =
           items.length === 2 ? 'atr-g2' : items.length === 3 ? 'atr-g3' : 'atr-g4';
-        const selectTarget =
-          orderedModules.find((m) => m.kind === 'listings' || m.kind === 'form')?.id || 'final_cta';
+        const listingsId = orderedModules.find((m) => m.kind === 'listings')?.id;
+        const clickAttrs = (title: string) =>
+          listingsId
+            ? `data-select-notes="${escapeHtml(title)}" data-scroll-target="#${escapeHtml(listingsId)}"`
+            : conversionAttrs(`data-select-title="${escapeHtml(title)}" data-select-notes="${escapeHtml(title)}" data-modal-title="${escapeHtml(title)}"`);
 
         const cardsHtml = items
           .map((card, idx) => {
             const svg = generateCardMotifSvg(idx % 6, accentHex);
-            return `<article class="k4 rv" data-stagger="${idx % 6}" data-select-notes="${escapeHtml(card.title)}" data-scroll-target="#${escapeHtml(selectTarget)}" style="cursor:pointer;display:flex;flex-direction:column;gap:12px">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                <div class="art" style="width:48px;height:48px;border-radius:10px;overflow:hidden;background:#0E0B0A;flex-shrink:0">${svg}</div>
-                ${
-                  card.tag
-                    ? `<span class="atr-badge" style="background:${escapeHtml(accentHex)}20;color:${escapeHtml(accentHex)}">${escapeHtml(card.tag)}</span>`
-                    : ''
-                }
-              </div>
-              <h3 style="font:700 20px/1.15 ${headingFont};text-transform:uppercase">${escapeHtml(card.title)}</h3>
-              ${card.desc ? `<p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#5A534C)">${escapeHtml(card.desc)}</p>` : ''}
+            return `<article class="k4 rv" data-stagger="${idx % 6}" ${clickAttrs(card.title)} style="cursor:pointer;display:flex;flex-direction:column;gap:12px">
+              <div class="art" style="width:48px;height:48px;border-radius:10px;overflow:hidden;background:#0E0B0A;flex-shrink:0">${svg}</div>
+              <h3 class="atr-card-title">${escapeHtml(card.title)}</h3>
+              ${card.desc ? `<p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#524B45)">${escapeHtml(card.desc)}</p>` : ''}
             </article>`;
           })
           .join('');
@@ -707,65 +710,55 @@ export function renderModularPublicSiteHtml(params: {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
 
-        const hasPrices = content.showPrices && plans.some((p) => p.price > 0);
-        const toggleBar = hasPrices
-          ? `<div style="margin-bottom:20px"><div data-plan-billing-toggle="true" role="tablist" style="display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff)">
-              <button type="button" role="tab" data-plan-billing="monthly" aria-selected="true" style="padding:6px 14px;border-radius:7px;font-size:12px;font-weight:700;text-transform:uppercase;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">${escapeHtml(s.monthlyLabel)}</button>
-              <button type="button" role="tab" data-plan-billing="yearly" aria-selected="false" style="padding:6px 14px;border-radius:7px;font-size:12px;font-weight:700;text-transform:uppercase;background:transparent;color:var(--mod-fg,#14110F)">${escapeHtml(s.yearlyLabel)} <span style="font-size:10px;opacity:.85">${escapeHtml(s.yearlySaveLabel)}</span></button>
-            </div></div>`
-          : '';
-
         const gridCls = plans.length === 2 ? 'atr-g2' : plans.length === 4 ? 'atr-g4' : 'atr-g3';
         const cardsHtml = plans
           .map((plan, idx) => {
             const isFeat = Boolean(plan.highlighted ?? idx === 1);
             const cur = plan.currency || defaultCurrency;
-            const monthlyStr =
+            const priceStr =
               !content.showPrices || plan.price <= 0
                 ? ''
                 : formatMoney(plan.price, cur, lang);
-            const yearlyNum = plan.yearlyPrice ?? Math.round(plan.price * 0.8);
-            const yearlyStr =
-              !content.showPrices || yearlyNum <= 0
-                ? ''
-                : formatMoney(yearlyNum, cur, lang);
             const detailJson = escapeHtml(
               JSON.stringify({
                 kind: 'plan',
                 id: plan.id || plan.title,
                 title: plan.title,
-                priceMonthly: monthlyStr || null,
-                priceYearly: yearlyStr || null,
+                priceLabel: priceStr || null,
                 perks: plan.perks || [],
                 featured: isFeat,
                 motifIdx: (idx + 2) % 6,
               })
             );
-            return `<article class="k4 rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:20px;border-color:${isFeat ? escapeHtml(accentHex) : 'var(--mod-line,#E4DCD5)'};border-width:${isFeat ? '2px' : '1.5px'}">
-              <div style="display:flex;flex-direction:column;gap:12px">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                  <h3 style="font:700 24px/1.1 ${headingFont};text-transform:uppercase">${escapeHtml(plan.title)}</h3>
-                  ${isFeat ? `<span class="atr-badge" style="background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">★</span>` : ''}
-                </div>
+            const cardBg = isFeat ? PDF_DARK_ANCHOR_BG : 'var(--mod-card-bg,#FFFFFF)';
+            const cardFg = isFeat ? '#FFFFFF' : 'var(--mod-fg,#14110F)';
+            const cardBorder = isFeat ? PDF_DARK_ANCHOR_BG : 'var(--mod-line,#E4DCD5)';
+            const cardPriceColor = isFeat ? accentDark : accentHex;
+            const cardLineColor = isFeat ? 'rgba(255,255,255,0.14)' : 'var(--mod-line,#E4DCD5)';
+            const perkInk = isFeat ? 'rgba(255,255,255,0.86)' : 'var(--mod-muted,#524B45)';
+
+            return `<article class="k4 rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:20px;background:${cardBg};color:${cardFg};border-color:${cardBorder};border-width:1.5px">
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <h3 style="font:700 24px/1.1 ${headingFont};text-transform:uppercase;color:${cardFg}">${escapeHtml(plan.title)}</h3>
                 ${
-                  monthlyStr
-                    ? `<div data-plan-price="true" data-price-monthly="${escapeHtml(monthlyStr)}" data-price-yearly="${escapeHtml(yearlyStr)}" style="font:700 36px/1 ${headingFont};color:${escapeHtml(accentHex)};font-variant-numeric:tabular-nums">${escapeHtml(monthlyStr)}</div>`
+                  priceStr
+                    ? `<div style="font:700 36px/1 ${headingFont};color:${escapeHtml(cardPriceColor)};font-variant-numeric:tabular-nums">${escapeHtml(priceStr)}</div>`
                     : ''
                 }
                 ${
                   plan.perks && plan.perks.length > 0
-                    ? `<ul style="display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--mod-line,#E4DCD5);font-size:14px;color:var(--mod-muted,#5A534C)">${plan.perks
-                        .map((pk) => `<li>✓ ${escapeHtml(pk)}</li>`)
+                    ? `<ul style="display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid ${cardLineColor};font-size:14px;color:${perkInk}">${plan.perks
+                        .map((pk) => `<li style="display:flex;align-items:flex-start;gap:8px"><span style="color:${escapeHtml(cardPriceColor)};font-weight:700" aria-hidden="true">✓</span><span>${escapeHtml(pk)}</span></li>`)
                         .join('')}</ul>`
                     : ''
                 }
               </div>
-              <button type="button" class="btn b1 mag${isFeat ? '' : ' gh'}" style="width:100%" data-detail-stop="true" data-select-id="${escapeHtml(plan.id || plan.title)}" data-select-title="${escapeHtml(plan.title)}" data-select-step="1" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(s.choose)}</button>
+              <button type="button" class="btn b1 ${isFeat ? 'inv' : 'gh'}" style="width:100%" data-detail-stop="true" ${conversionAttrs(`data-select-id="${escapeHtml(plan.id || plan.title)}" data-select-title="${escapeHtml(plan.title)}" data-modal-title="${escapeHtml(plan.title)}"`)}>${escapeHtml(s.choose)}</button>
             </article>`;
           })
           .join('');
 
-        return sectionWrapper(mod, `${toggleBar}<div class="${gridCls}">${cardsHtml}</div>`);
+        return sectionWrapper(mod, `<div class="${gridCls}">${cardsHtml}</div>`);
       }
 
       case 'schedule': {
@@ -775,42 +768,91 @@ export function renderModularPublicSiteHtml(params: {
         if (rawSlots.length === 0) {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
-        const days = Array.from(new Set(rawSlots.map((slot) => slot.day)));
-        const tabsHtml = `<div style="overflow-x:auto;padding-bottom:4px"><div class="k10" data-tab-group="schedule">
-          <button type="button" data-tab-val="ALL" aria-selected="true">${escapeHtml(s.filterAll)} (${rawSlots.length})</button>
-          ${days
-            .map(
-              (d) =>
-                `<button type="button" data-tab-val="${escapeHtml(d)}" aria-selected="false">${escapeHtml(d)}</button>`
-            )
-            .join('')}
-          <i class="atr-tab-line" aria-hidden="true"></i>
-        </div></div>`;
+        const canonicalDays = ['SAM', 'DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN'];
+        const normalizeDay = (d: string): string => {
+          const up = d.trim().toUpperCase();
+          if (up.startsWith('LUN') || up.startsWith('MON')) return 'LUN';
+          if (up.startsWith('MAR') || up.startsWith('TUE')) return 'MAR';
+          if (up.startsWith('MER') || up.startsWith('WED')) return 'MER';
+          if (up.startsWith('JEU') || up.startsWith('THU')) return 'JEU';
+          if (up.startsWith('VEN') || up.startsWith('FRI')) return 'VEN';
+          if (up.startsWith('SAM') || up.startsWith('SAT')) return 'SAM';
+          if (up.startsWith('DIM') || up.startsWith('SUN')) return 'DIM';
+          return up;
+        };
+        const presentDays = new Set<string>();
+        const presentTimes = new Set<string>();
+        const cellMap = new Map<string, ScheduleSlotEntry[]>();
+        for (const sl of rawSlots) {
+          const dk = normalizeDay(sl.day);
+          const tk = sl.time.trim();
+          presentDays.add(dk);
+          presentTimes.add(tk);
+          const arr = cellMap.get(`${tk}__${dk}`) || [];
+          arr.push(sl);
+          cellMap.set(`${tk}__${dk}`, arr);
+        }
+        const dayColumns = canonicalDays.filter((d) => presentDays.has(d));
+        for (const ex of presentDays) {
+          if (!dayColumns.includes(ex)) dayColumns.push(ex);
+        }
+        if (rawSlots.length >= 4) {
+          for (const d of canonicalDays) {
+            if (dayColumns.length >= 6) break;
+            if (!dayColumns.includes(d)) dayColumns.push(d);
+          }
+        }
+        dayColumns.sort((a, b) => {
+          const ia = canonicalDays.indexOf(a);
+          const ib = canonicalDays.indexOf(b);
+          return (ia >= 0 ? ia : 99) - (ib >= 0 ? ib : 99);
+        });
+        const cols = dayColumns;
+        const times = Array.from(presentTimes).sort((a, b) => a.localeCompare(b));
 
-        const slotsHtml = rawSlots
-          .map((slot, idx) => {
-            const detailJson = escapeHtml(
-              JSON.stringify({
-                kind: 'slot',
-                day: slot.day,
-                time: slot.time,
-                activity: slot.activity,
-                coach: slot.coach || '',
-                motifIdx: (idx + 1) % 6,
+        const headCols = cols.map((d) => `<th scope="col">${escapeHtml(d)}</th>`).join('');
+        const bodyRows = times
+          .map((tm, rIdx) => {
+            const tds = cols
+              .map((day) => {
+                const matches = cellMap.get(`${tm}__${day}`) || [];
+                if (matches.length === 0) {
+                  return `<td><span style="font-size:12px;opacity:.45">—</span></td>`;
+                }
+                const btns = matches
+                  .map((slot, sIdx) => {
+                    const detailJson = escapeHtml(
+                      JSON.stringify({
+                        kind: 'slot',
+                        day: slot.day,
+                        time: slot.time,
+                        activity: slot.activity,
+                        coach: slot.coach || '',
+                        motifIdx: (rIdx + sIdx) % 6,
+                      })
+                    );
+                    return `<button type="button" data-detail-trigger="true" data-detail-payload="${detailJson}" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--mod-line,#E4DCD5);background:var(--site-alt,#F4EDE5);text-align:start;cursor:pointer">
+                      <div style="font-size:12px;font-weight:700;line-height:1.25;color:var(--mod-fg,#14110F)">${escapeHtml(slot.activity)}</div>
+                      ${slot.coach ? `<div style="font-size:11px;color:var(--mod-muted,#524B45);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(slot.coach)}</div>` : ''}
+                    </button>`;
+                  })
+                  .join('');
+                return `<td><div style="display:flex;flex-direction:column;gap:6px">${btns}</div></td>`;
               })
-            );
-            return `<button type="button" class="k4 rv" data-stagger="${idx % 6}" data-schedule-day="${escapeHtml(slot.day)}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="display:flex;flex-direction:column;gap:8px;text-align:start;cursor:pointer">
-              <div style="display:flex;justify-content:space-between;width:100%;font-size:12px;font-weight:700">
-                <span style="color:${escapeHtml(accentHex)}">${escapeHtml(slot.day)}</span>
-                <span style="font-variant-numeric:tabular-nums;opacity:.75">${escapeHtml(slot.time)}</span>
-              </div>
-              <div style="font:700 18px/1.2 ${headingFont}">${escapeHtml(slot.activity)}</div>
-              ${slot.coach ? `<div style="font-size:12px;color:var(--mod-muted,#5A534C)">${escapeHtml(slot.coach)}</div>` : ''}
-            </button>`;
+              .join('');
+            return `<tr><td style="font-family:monospace;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-align:start;white-space:nowrap">${escapeHtml(tm)}</td>${tds}</tr>`;
           })
           .join('');
 
-        return sectionWrapper(mod, `${tabsHtml}<div class="atr-g4" id="atr-schedule-grid" style="margin-top:20px">${slotsHtml}</div>`);
+        return sectionWrapper(
+          mod,
+          `<div class="atr-sched-wrap">
+            <table class="atr-sched-table" aria-label="${escapeHtml(s.stepDate)}">
+              <thead><tr><th scope="col" style="text-align:start">${escapeHtml(s.stepTime)}</th>${headCols}</tr></thead>
+              <tbody>${bodyRows}</tbody>
+            </table>
+          </div>`
+        );
       }
 
       case 'price_list': {
@@ -864,21 +906,26 @@ export function renderModularPublicSiteHtml(params: {
                 motifIdx: idx % 6,
               })
             );
-            return `<button type="button" class="atr-price-row rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}">
-              <div>
-                <div style="font:700 18px/1.2 ${headingFont};text-transform:uppercase">${escapeHtml(row.title)}</div>
-                ${row.meta ? `<div style="font-size:12.5px;color:var(--mod-muted,#5A534C);margin-top:2px">${escapeHtml(row.meta)}</div>` : ''}
+            return `<button type="button" class="k4 rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:start;cursor:pointer">
+              <div style="min-width:0;flex:1">
+                <h3 class="atr-card-title">${escapeHtml(row.title)}</h3>
+                ${row.meta ? `<div style="font-size:12.5px;color:var(--mod-muted,#524B45);margin-top:4px;line-height:1.5">${escapeHtml(row.meta)}</div>` : ''}
+                ${
+                  isVolumeB2B
+                    ? `<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums"><span>1–9: ${escapeHtml(t1)}</span><span style="color:${escapeHtml(accentHex)}">10–49: ${escapeHtml(t2)}</span><span style="color:${escapeHtml(accentHex)}">50+: ${escapeHtml(t3)}</span></div>`
+                    : ''
+                }
               </div>
               ${
-                isVolumeB2B
-                  ? `<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums"><span>1–9: ${escapeHtml(t1)}</span><span style="color:${escapeHtml(accentHex)}">10–49: ${escapeHtml(t2)}</span><span style="color:${escapeHtml(accentHex)}">50+: ${escapeHtml(t3)}</span></div>`
-                  : `<div style="font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)}">${escapeHtml(t1)}</div>`
+                !isVolumeB2B
+                  ? `<div style="font:700 20px/1 ${headingFont};font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)};flex-shrink:0">${escapeHtml(t1)}</div>`
+                  : ''
               }
             </button>`;
           })
           .join('');
 
-        return sectionWrapper(mod, `<div class="atr-price-list">${rowsHtml}</div>`);
+        return sectionWrapper(mod, `<div class="atr-g2" style="gap:16px">${rowsHtml}</div>`);
       }
 
       case 'listings': {
@@ -972,21 +1019,21 @@ export function renderModularPublicSiteHtml(params: {
                   ${mediaHtml}
                   ${
                     badge
-                      ? `<span class="atr-badge" style="position:absolute;top:12px;inset-inline-start:12px;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">${escapeHtml(badge)}</span>`
+                      ? `<span class="atr-badge" style="position:absolute;top:12px;inset-inline-start:12px;background:rgba(14,11,10,0.78);color:#FFFFFF">${escapeHtml(badge)}</span>`
                       : ''
                   }
                 </div>
                 <div style="display:flex;flex-direction:column;justify-content:space-between;gap:18px">
                   <div>
-                    <h3 style="font:700 28px/1.1 ${headingFont};text-transform:uppercase">${escapeHtml(title)}</h3>
-                    ${desc ? `<p style="font-size:15px;line-height:1.6;color:var(--mod-muted,#5A534C);margin-top:8px">${escapeHtml(desc)}</p>` : ''}
+                    <h3 class="atr-card-title">${escapeHtml(title)}</h3>
+                    ${desc ? `<p style="font-size:15px;line-height:1.6;color:var(--mod-muted,#524B45);margin-top:8px">${escapeHtml(desc)}</p>` : ''}
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid var(--mod-line,#E4DCD5)">
                     <span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)}">${escapeHtml(priceLabel)}</span>
                     ${
                       canAddCart && !item.priceOnRequest && item.available
                         ? `<button type="button" class="btn b1 sm" data-detail-stop="true" data-add-cart-id="${escapeHtml(item.id)}" data-add-cart-name="${escapeHtml(title)}" data-add-cart-price="${unitPriceNum}">+ ${escapeHtml(s.addToCart)}</button>`
-                        : `<button type="button" class="btn b1 sm gh" data-detail-stop="true" ${item.available ? '' : 'disabled'} data-select-id="${escapeHtml(item.id)}" data-select-title="${escapeHtml(title)}" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(s.choose)}</button>`
+                        : `<button type="button" class="btn b1 sm gh" data-detail-stop="true" ${item.available ? '' : 'disabled'} ${conversionAttrs(`data-select-id="${escapeHtml(item.id)}" data-select-title="${escapeHtml(title)}" data-modal-title="${escapeHtml(title)}"`)}>${escapeHtml(s.choose)}</button>`
                     }
                   </div>
                 </div>
@@ -1032,7 +1079,9 @@ export function renderModularPublicSiteHtml(params: {
             ? 'atr-g2'
             : category === 'pos_inventory' && site.tradeVariant === 'restaurant_menu'
               ? 'atr-g2'
-              : 'atr-g3';
+              : total >= 4
+                ? 'atr-g4'
+                : 'atr-g3';
 
         const cardsHtml = visibleCatalog
           .map((item, idx) => {
@@ -1077,13 +1126,13 @@ export function renderModularPublicSiteHtml(params: {
                   ${mediaHtml}
                   ${
                     badge
-                      ? `<span class="atr-badge" style="position:absolute;top:10px;inset-inline-start:10px;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">${escapeHtml(badge)}</span>`
+                      ? `<span class="atr-badge" style="position:absolute;top:10px;inset-inline-start:10px;background:rgba(14,11,10,0.78);color:#FFFFFF">${escapeHtml(badge)}</span>`
                       : ''
                   }
                 </div>
                 <div>
-                  <h3 style="font:700 20px/1.15 ${headingFont};text-transform:uppercase">${escapeHtml(title)}</h3>
-                  ${desc ? `<p style="font-size:13.5px;line-height:1.5;color:var(--mod-muted,#5A534C);margin-top:4px">${escapeHtml(desc)}</p>` : ''}
+                  <h3 class="atr-card-title">${escapeHtml(title)}</h3>
+                  ${desc ? `<p style="font-size:13.5px;line-height:1.5;color:var(--mod-muted,#524B45);margin-top:4px">${escapeHtml(desc)}</p>` : ''}
                 </div>
               </div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--mod-line,#E4DCD5)">
@@ -1091,7 +1140,7 @@ export function renderModularPublicSiteHtml(params: {
                 ${
                   canAddCart && !item.priceOnRequest && item.available
                     ? `<button type="button" class="btn b1 sm" data-detail-stop="true" data-add-cart-id="${escapeHtml(item.id)}" data-add-cart-name="${escapeHtml(title)}" data-add-cart-price="${unitPriceNum}">+ ${escapeHtml(s.addToCart)}</button>`
-                    : `<button type="button" class="btn b1 sm gh" data-detail-stop="true" ${item.available ? '' : 'disabled'} data-select-id="${escapeHtml(item.id)}" data-select-title="${escapeHtml(title)}" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(s.choose)}</button>`
+                    : `<button type="button" class="btn b1 sm gh" data-detail-stop="true" ${item.available ? '' : 'disabled'} ${conversionAttrs(`data-select-id="${escapeHtml(item.id)}" data-select-title="${escapeHtml(title)}" data-modal-title="${escapeHtml(title)}"`)}>${escapeHtml(s.choose)}</button>`
                 }
               </div>
             </article>`;
@@ -1118,15 +1167,16 @@ export function renderModularPublicSiteHtml(params: {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
         const html = steps
+          .slice(0, 4)
           .map(
-            (st, idx) => `<article class="k4 rv" data-stagger="${idx % 6}" style="display:flex;flex-direction:column;gap:12px">
-              <div style="width:40px;height:40px;border-radius:999px;background:${escapeHtml(accentHex)};color:#fff;display:flex;align-items:center;justify-content:center;font:700 16px 'Barlow Condensed',sans-serif">${escapeHtml(st.code || String(idx + 1).padStart(2, '0'))}</div>
-              <h3 style="font:700 20px/1.15 ${headingFont};text-transform:uppercase">${escapeHtml(st.title)}</h3>
-              <p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#5A534C)">${escapeHtml(st.desc)}</p>
+            (st, idx) => `<article class="rv" data-stagger="${idx % 6}" style="display:flex;flex-direction:column;gap:10px;text-align:start">
+              <div style="font:700 32px/1 ${headingFont};font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)}">${escapeHtml(st.code || String(idx + 1).padStart(2, '0'))}</div>
+              <h3 class="atr-card-title">${escapeHtml(st.title)}</h3>
+              <p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#524B45)">${escapeHtml(st.desc)}</p>
             </article>`
           )
           .join('');
-        return sectionWrapper(mod, `<div class="atr-g4">${html}</div>`);
+        return sectionWrapper(mod, `<div class="atr-g4" style="gap:28px">${html}</div>`);
       }
 
       case 'milestones': {
@@ -1136,18 +1186,20 @@ export function renderModularPublicSiteHtml(params: {
         if (items.length === 0) {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
+        const colsAttr = items.length <= 4 ? '4' : '5';
         const html = items
+          .slice(0, 5)
           .map(
-            (m, idx) => `<div class="k4 rv" data-stagger="${idx % 6}" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">
-              <div style="min-width:56px;height:40px;padding:0 10px;border-radius:8px;background:${escapeHtml(accentHex)};color:#fff;display:flex;align-items:center;justify-content:center;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.08em">${escapeHtml(m.code || String(idx + 1).padStart(2, '0'))}</div>
-              <div style="flex:1;min-width:220px">
-                <h3 style="font:700 20px/1.15 ${headingFont};text-transform:uppercase">${escapeHtml(m.title)}</h3>
-                <p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#5A534C);margin-top:4px">${escapeHtml(m.desc)}</p>
+            (m, idx) => `<div class="rv" data-stagger="${idx % 6}" style="position:relative;z-index:10;display:flex;flex-direction:column;gap:12px;text-align:start">
+              <div style="width:40px;height:40px;border-radius:999px;background:${escapeHtml(accentHex)};color:var(--a-fg,#FFFFFF);border:2px solid var(--mod-bg,var(--site-bg,#FBF8F5));display:flex;align-items:center;justify-content:center;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.06em;font-variant-numeric:tabular-nums">${escapeHtml(m.code || String(idx + 1).padStart(2, '0'))}</div>
+              <div>
+                <h3 class="atr-card-title">${escapeHtml(m.title)}</h3>
+                <p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#524B45);margin-top:4px">${escapeHtml(m.desc)}</p>
               </div>
             </div>`
           )
           .join('');
-        return sectionWrapper(mod, `<div style="display:flex;flex-direction:column;gap:14px">${html}</div>`);
+        return sectionWrapper(mod, `<div class="atr-timeline-track" data-cols="${colsAttr}">${html}</div>`);
       }
 
       case 'stats': {
@@ -1155,7 +1207,7 @@ export function renderModularPublicSiteHtml(params: {
         if (stats.length === 0) {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`, { hideHeader: true });
         }
-        const statAccent = ensureAccessibleAccent(accentHex, '#0A0807');
+        const statAccent = ensureAccessibleAccent(accentHex, PDF_DARK_ANCHOR_BG);
         const html = stats
           .slice(0, 4)
           .map(
@@ -1165,9 +1217,16 @@ export function renderModularPublicSiteHtml(params: {
             </div>`
           )
           .join('');
-        return sectionWrapper(mod, `<div class="sts2 atr-g4" style="--a:${escapeHtml(statAccent)}">${html}</div>`, {
-          hideHeader: true,
-        });
+        return sectionWrapper(
+          mod,
+          `<div class="sts2" style="--a:${escapeHtml(statAccent)};display:flex;flex-direction:column;gap:24px">
+            <div class="atr-g4" style="gap:28px">${html}</div>
+            <svg class="ld2" viewBox="0 0 1200 44" preserveAspectRatio="none" aria-hidden="true">
+              <path id="lp" d="M 8 22 C 210 6, 390 38, 600 22 C 810 6, 990 38, 1192 22" />
+            </svg>
+          </div>`,
+          { hideHeader: true }
+        );
       }
 
       case 'testimonials': {
@@ -1177,25 +1236,16 @@ export function renderModularPublicSiteHtml(params: {
         if (items.length === 0) {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
-        const stars = Array.from({ length: 5 })
-          .map(
-            () =>
-              `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
-          )
-          .join('');
         const html = items
           .slice(0, 6)
           .map(
-            (item, idx) => `<blockquote class="k4 rv" data-stagger="${idx % 6}" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:14px">
-              <div>
-                <div style="display:flex;gap:2px;color:${PDF_EXACT_SURFACE_TOKENS.ratingGold};margin-bottom:10px" aria-label="5 stars">${stars}</div>
-                <p style="font-size:15px;line-height:1.6;font-weight:500">${escapeHtml(item.quote)}</p>
-              </div>
-              <footer style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding-top:10px;border-top:1px solid var(--mod-line,#E4DCD5);color:${escapeHtml(accentHex)}">${escapeHtml(item.author)}</footer>
+            (item, idx) => `<blockquote class="rv" data-stagger="${idx % 6}" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:16px;text-align:start">
+              <p style="font-size:15.5px;line-height:1.6;font-weight:400">“${escapeHtml(item.quote)}”</p>
+              <footer style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:${escapeHtml(accentHex)}">— ${escapeHtml(item.author)}</footer>
             </blockquote>`
           )
           .join('');
-        return sectionWrapper(mod, `<div class="atr-g3">${html}</div>`);
+        return sectionWrapper(mod, `<div class="atr-g3" style="gap:28px">${html}</div>`);
       }
 
       case 'team': {
@@ -1235,8 +1285,8 @@ export function renderModularPublicSiteHtml(params: {
                   : `<div style="width:64px;height:64px;border-radius:999px;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)};display:flex;align-items:center;justify-content:center;font:700 20px 'Barlow Condensed',sans-serif">${escapeHtml(initials)}</div>`
               }
               <div>
-                <h3 style="font:700 20px/1.15 ${headingFont};text-transform:uppercase">${escapeHtml(member.name)}</h3>
-                ${role ? `<p style="font-size:14px;color:var(--mod-muted,#5A534C);margin-top:2px">${escapeHtml(role)}</p>` : ''}
+                <h3 class="atr-card-title">${escapeHtml(member.name)}</h3>
+                ${role ? `<p style="font-size:14px;color:var(--mod-muted,#524B45);margin-top:2px">${escapeHtml(role)}</p>` : ''}
               </div>
             </article>`;
           })
@@ -1262,7 +1312,7 @@ export function renderModularPublicSiteHtml(params: {
             `<form id="atr-prop-search-form" class="k4" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
               <label class="fl">
                 <input type="search" id="atr-prop-search-q" placeholder=" " />
-                <span class="atr-fl-label">${escapeHtml(s.searchPlaceholder)}</span>
+                <span class="atr-fl-label">${escapeHtml(s.propertyCityLabel)}</span>
               </label>
               ${
                 propBadges.length > 1
@@ -1273,7 +1323,10 @@ export function renderModularPublicSiteHtml(params: {
                       </select>
                       <span class="atr-fl-label">${escapeHtml(s.categoryLabel)}</span>
                     </label>`
-                  : ''
+                  : `<label class="fl">
+                      <input type="text" id="atr-prop-search-cat-text" placeholder=" " />
+                      <span class="atr-fl-label">${escapeHtml(s.propertyTypeLabel)}</span>
+                    </label>`
               }
               <label class="fl">
                 <select id="atr-prop-search-sort" data-filled="true">
@@ -1281,25 +1334,15 @@ export function renderModularPublicSiteHtml(params: {
                   <option value="price_asc">${escapeHtml(s.sortPriceAsc)}</option>
                   <option value="price_desc">${escapeHtml(s.sortPriceDesc)}</option>
                 </select>
-                <span class="atr-fl-label">${escapeHtml(s.sortFeatured)}</span>
+                <span class="atr-fl-label">${escapeHtml(s.maxBudgetLabel)}</span>
               </label>
-              <button type="submit" class="btn b1" style="height:50px">${escapeHtml(s.searchPlaceholder.replace(/\.+$/, '') || s.choose)}</button>
+              <button type="submit" class="btn b1" style="height:50px">${escapeHtml(s.searchPropertiesCta)}</button>
             </form>`
           );
         }
 
-        const isBookingVariant =
-          mod.variant === 'booking' ||
-          mod.variant === 'booking_steps' ||
-          mod.variant === 'booking_medical' ||
-          mod.variant === 'booking_garage' ||
-          category === 'appointment_service' ||
-          category === 'medical_clinic' ||
-          category === 'auto_garage';
         const isOrderVariant =
           blueprint.supportsCartDrawer || category === 'agriculture_farming';
-        const isRegulatedLight =
-          category === 'medical_clinic' || category === 'legal_accounting';
 
         const wilayaOptions = ALGERIAN_WILAYAS.map(
           (w) =>
@@ -1345,46 +1388,49 @@ export function renderModularPublicSiteHtml(params: {
               </label>`
             : '';
 
-        const bookingStepHeader = isBookingVariant
-          ? `<div style="display:flex;flex-wrap:wrap;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--mod-line,#E4DCD5)" role="tablist" aria-label="${escapeHtml(s.bookingStepLabel)}">
-              <button type="button" role="tab" data-step-btn="1" aria-selected="true" style="padding:6px 12px;border-radius:10px;font-size:12px;font-weight:700;text-transform:uppercase;border:1px solid ${escapeHtml(accentHex)};background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">1 · ${escapeHtml(s.stepService)}</button>
-              <button type="button" role="tab" data-step-btn="2" aria-selected="false" style="padding:6px 12px;border-radius:10px;font-size:12px;font-weight:700;text-transform:uppercase;border:1px solid var(--mod-line,#E4DCD5);background:transparent;color:var(--mod-fg,#14110F)">2 · ${escapeHtml(s.stepDate)}</button>
-              <button type="button" role="tab" data-step-btn="3" aria-selected="false" style="padding:6px 12px;border-radius:10px;font-size:12px;font-weight:700;text-transform:uppercase;border:1px solid var(--mod-line,#E4DCD5);background:transparent;color:var(--mod-fg,#14110F)">3 · ${escapeHtml(s.contact)}</button>
-            </div>`
-          : '';
+        const serviceSelectField = (labelText: string) =>
+          serviceChoiceMap.size > 0
+            ? `<label class="fl">
+                <select name="selectedCatalogItemId" id="atr-form-item" data-filled="true">
+                  <option value="">${escapeHtml(labelText)}</option>
+                  ${serviceOptions}
+                </select>
+                <span class="atr-fl-label">${escapeHtml(labelText)}</span>
+              </label>`
+            : `<label class="fl">
+                <input type="text" name="selectedCatalogTitle" id="atr-form-item-text" placeholder=" " />
+                <span class="atr-fl-label">${escapeHtml(labelText)}</span>
+              </label>`;
 
-        const step1Html = isBookingVariant
-          ? `<div data-step-panel="1" style="display:flex;flex-direction:column;gap:14px">
-              <div class="atr-g2">
+        const nameAndPhoneRow = `<div class="atr-g2">
+                <label class="fl">
+                  <input type="text" name="customerName" id="atr-form-name" placeholder=" " required autocomplete="name" />
+                  <span class="atr-fl-label">${escapeHtml(s.fullNameLabel)} *</span>
+                </label>
+                <label class="fl">
+                  <input type="tel" name="customerPhone" id="atr-form-phone" placeholder=" " required autocomplete="tel" />
+                  <span class="atr-fl-label">${escapeHtml(s.phoneInputLabel)} *</span>
+                </label>
+              </div>`;
+
+        let singleScreenFieldsHtml = '';
+        switch (category) {
+          case 'appointment_service':
+          case 'medical_clinic':
+            singleScreenFieldsHtml = `<div class="atr-g2">
+                ${serviceSelectField(s.selectService)}
                 ${
-                  serviceChoiceMap.size > 0
+                  teamMembers.length > 0
                     ? `<label class="fl">
-                        <select name="selectedCatalogItemId" id="atr-form-item" data-filled="true">
-                          <option value="">${escapeHtml(s.selectService)}</option>
-                          ${serviceOptions}
+                        <select name="preferredStaffName" id="atr-form-staff" data-filled="true">
+                          <option value="">${escapeHtml(s.anyStaff)}</option>
+                          ${staffOptions}
                         </select>
-                        <span class="atr-fl-label">${escapeHtml(s.selectService)}</span>
+                        <span class="atr-fl-label">${escapeHtml(s.stepStaff)}</span>
                       </label>`
-                    : ''
+                    : branchSelectHtml
                 }
-                ${branchSelectHtml}
               </div>
-            </div>`
-          : '';
-
-        const step2Html = isBookingVariant
-          ? `<div data-step-panel="2" hidden style="display:none;flex-direction:column;gap:14px">
-              ${
-                teamMembers.length > 0
-                  ? `<label class="fl">
-                      <select name="preferredStaffName" id="atr-form-staff" data-filled="true">
-                        <option value="">${escapeHtml(s.anyStaff)}</option>
-                        ${staffOptions}
-                      </select>
-                      <span class="atr-fl-label">${escapeHtml(s.stepStaff)}</span>
-                    </label>`
-                  : ''
-              }
               <div class="atr-g2">
                 <label class="fl">
                   <input type="date" name="preferredDate" id="atr-form-date" placeholder=" " />
@@ -1395,37 +1441,177 @@ export function renderModularPublicSiteHtml(params: {
                   <span class="atr-fl-label">${escapeHtml(s.stepTime)}</span>
                 </label>
               </div>
-            </div>`
-          : '';
+              ${nameAndPhoneRow}`;
+            break;
 
-        const contactFieldsHtml = `<div class="atr-g2">
+          case 'auto_garage':
+            singleScreenFieldsHtml = `<div class="atr-g2">
+                <label class="fl">
+                  <input type="text" name="plateNumber" id="atr-form-plate" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.plateNumberLabel)}</span>
+                </label>
+                ${serviceSelectField(s.selectService)}
+              </div>
+              <div class="atr-g2">
+                <label class="fl">
+                  <input type="date" name="preferredDate" id="atr-form-date" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.stepDate)}</span>
+                </label>
                 <label class="fl">
                   <input type="text" name="customerName" id="atr-form-name" placeholder=" " required autocomplete="name" />
                   <span class="atr-fl-label">${escapeHtml(s.fullNameLabel)} *</span>
                 </label>
+              </div>
+              <div class="atr-g2">
                 <label class="fl">
                   <input type="tel" name="customerPhone" id="atr-form-phone" placeholder=" " required autocomplete="tel" />
                   <span class="atr-fl-label">${escapeHtml(s.phoneInputLabel)} *</span>
                 </label>
+                <label class="fl">
+                  <input type="text" name="notes" id="atr-form-notes" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.notesLabel)}</span>
+                </label>
+              </div>`;
+            break;
+
+          case 'project_milestone':
+            singleScreenFieldsHtml = `<div class="atr-g2">
+                ${serviceSelectField(s.projectTypeLabel)}
+                <label class="fl">
+                  <input type="text" name="budgetEstimate" id="atr-form-budget" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.budgetEstimateLabel)}</span>
+                </label>
+              </div>
+              ${nameAndPhoneRow}
+              <label class="fl">
+                <input type="email" name="customerEmail" id="atr-form-email" placeholder=" " autocomplete="email" />
+                <span class="atr-fl-label">${escapeHtml(s.emailInputLabel)}</span>
+              </label>
+              <label class="fl">
+                <textarea name="notes" id="atr-form-notes" placeholder=" "></textarea>
+                <span class="atr-fl-label">${escapeHtml(s.notesLabel)}</span>
+              </label>`;
+            break;
+
+          case 'freelance_solo':
+            singleScreenFieldsHtml = `<div class="atr-g2">
+                ${serviceSelectField(s.selectService)}
+                <label class="fl">
+                  <input type="text" name="timeline" id="atr-form-timeline" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.desiredTimelineLabel)}</span>
+                </label>
+              </div>
+              ${nameAndPhoneRow}
+              <label class="fl">
+                <input type="email" name="customerEmail" id="atr-form-email" placeholder=" " autocomplete="email" />
+                <span class="atr-fl-label">${escapeHtml(s.emailInputLabel)}</span>
+              </label>
+              <label class="fl">
+                <textarea name="notes" id="atr-form-notes" placeholder=" "></textarea>
+                <span class="atr-fl-label">${escapeHtml(s.notesLabel)}</span>
+              </label>`;
+            break;
+
+          case 'trading_commercial':
+            singleScreenFieldsHtml = `<div class="atr-g2">
+                <label class="fl">
+                  <input type="text" name="company" id="atr-form-company" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.companyLabel)}</span>
+                </label>
+                ${serviceSelectField(s.desiredProductsLabel)}
               </div>
               <div class="atr-g2">
+                <label class="fl">
+                  <input type="text" name="quantity" id="atr-form-qty" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.estimatedQtyLabel)}</span>
+                </label>
+                <label class="fl">
+                  <select name="wilayaCode" id="atr-form-wilaya" data-filled="true">${wilayaOptions}</select>
+                  <span class="atr-fl-label">${escapeHtml(s.wilayaLabel)}</span>
+                </label>
+              </div>
+              ${nameAndPhoneRow}`;
+            break;
+
+          case 'legal_accounting':
+            singleScreenFieldsHtml = `<div class="atr-g2">
+                ${serviceSelectField(s.legalDomainLabel)}
                 <label class="fl">
                   <input type="email" name="customerEmail" id="atr-form-email" placeholder=" " autocomplete="email" />
                   <span class="atr-fl-label">${escapeHtml(s.emailInputLabel)}</span>
                 </label>
+              </div>
+              ${nameAndPhoneRow}
+              <label class="fl">
+                <textarea name="notes" id="atr-form-notes" placeholder=" "></textarea>
+                <span class="atr-fl-label">${escapeHtml(s.situationLabel)}</span>
+              </label>`;
+            break;
+
+          case 'real_estate':
+            singleScreenFieldsHtml = `<label class="fl">
+                <input type="text" name="propertyAddress" id="atr-form-prop-addr" placeholder=" " />
+                <span class="atr-fl-label">${escapeHtml(s.propertyAddressLabel)}</span>
+              </label>
+              <div class="atr-g2">
+                <label class="fl">
+                  <input type="text" name="propertyType" id="atr-form-prop-type" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.propertyTypeLabel)}</span>
+                </label>
+                <label class="fl">
+                  <input type="text" name="propertyArea" id="atr-form-prop-area" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.propertyAreaLabel)}</span>
+                </label>
+              </div>
+              ${nameAndPhoneRow}`;
+            break;
+
+          case 'manufacturing_production':
+            singleScreenFieldsHtml = `<div class="atr-g2">
+                <label class="fl">
+                  <input type="text" name="company" id="atr-form-company" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.companyLabel)}</span>
+                </label>
+                <label class="fl">
+                  <input type="text" name="blueprintRef" id="atr-form-blueprint" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.blueprintRefLabel)}</span>
+                </label>
+              </div>
+              <div class="atr-g2">
+                <label class="fl">
+                  <input type="text" name="quantity" id="atr-form-qty" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.estimatedQtyLabel)}</span>
+                </label>
+                <label class="fl">
+                  <input type="text" name="timeline" id="atr-form-timeline" placeholder=" " />
+                  <span class="atr-fl-label">${escapeHtml(s.desiredTimelineLabel)}</span>
+                </label>
+              </div>
+              ${nameAndPhoneRow}`;
+            break;
+
+          case 'construction_contractor':
+          default:
+            singleScreenFieldsHtml = `<div class="atr-g2">
+                ${serviceSelectField(category === 'construction_contractor' ? s.workTypeLabel : s.selectService)}
                 ${
-                  isOrderVariant
+                  category === 'construction_contractor'
                     ? `<label class="fl">
-                        <select name="wilayaCode" id="atr-form-wilaya" data-filled="true">${wilayaOptions}</select>
-                        <span class="atr-fl-label">${escapeHtml(s.wilayaLabel)}</span>
+                        <input type="text" name="propertyAddress" id="atr-form-prop-addr" placeholder=" " />
+                        <span class="atr-fl-label">${escapeHtml(s.siteAddressLabel)}</span>
                       </label>`
-                    : `<label class="fl">
-                        <input type="text" name="commune" id="atr-form-commune" placeholder=" " />
-                        <span class="atr-fl-label">${escapeHtml(s.communeLabel)}</span>
-                      </label>`
+                    : isOrderVariant
+                      ? `<label class="fl">
+                          <select name="wilayaCode" id="atr-form-wilaya" data-filled="true">${wilayaOptions}</select>
+                          <span class="atr-fl-label">${escapeHtml(s.wilayaLabel)}</span>
+                        </label>`
+                      : `<label class="fl">
+                          <input type="text" name="commune" id="atr-form-commune" placeholder=" " />
+                          <span class="atr-fl-label">${escapeHtml(s.communeLabel)}</span>
+                        </label>`
                 }
               </div>
-              ${!isBookingVariant ? branchSelectHtml : ''}
+              ${nameAndPhoneRow}
               ${
                 isOrderVariant
                   ? `<div class="atr-g2">
@@ -1442,46 +1628,32 @@ export function renderModularPublicSiteHtml(params: {
                       </div>
                     </div>
                     <p id="atr-voucher-msg" style="font-size:12px;font-weight:600;margin:0" hidden></p>`
-                  : ''
-              }
-              ${
-                !isRegulatedLight
-                  ? `<label class="fl">
-                      <textarea name="notes" id="atr-form-notes" placeholder=" "></textarea>
-                      <span class="atr-fl-label">${escapeHtml(s.notesLabel)}</span>
+                  : `<label class="fl">
+                      <input type="email" name="customerEmail" id="atr-form-email" placeholder=" " autocomplete="email" />
+                      <span class="atr-fl-label">${escapeHtml(s.emailInputLabel)}</span>
                     </label>`
-                  : ''
-              }`;
+              }
+              <label class="fl">
+                <textarea name="notes" id="atr-form-notes" placeholder=" "></textarea>
+                <span class="atr-fl-label">${escapeHtml(s.notesLabel)}</span>
+              </label>`;
+            break;
+        }
 
         return sectionWrapper(
           mod,
           `<div class="atr-form-grid">
-            <form id="atr-public-form" class="k4" data-order-variant="${isOrderVariant ? '1' : '0'}" ${isBookingVariant ? 'data-booking-step="1"' : ''} style="display:flex;flex-direction:column;gap:18px" novalidate>
-              <input type="text" name="website_hp" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" />
-              ${bookingStepHeader}
-              ${step1Html}
-              ${step2Html}
-              ${
-                isBookingVariant
-                  ? `<div data-step-panel="3" hidden style="display:none;flex-direction:column;gap:16px">${contactFieldsHtml}</div>`
-                  : contactFieldsHtml
-              }
-              <p id="atr-form-error" style="font-size:12.5px;font-weight:600;color:#C23B3B" hidden></p>
+            <form id="atr-public-form" class="k4" data-order-variant="${isOrderVariant ? '1' : '0'}" style="display:flex;flex-direction:column;gap:18px" novalidate>
+              <input type="text" name="website_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:fixed;top:-200px;width:1px;height:1px;opacity:0;pointer-events:none" />
+              ${singleScreenFieldsHtml}
+              <p id="atr-form-error" class="er" hidden></p>
               <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px">
-                <p style="font-size:12px;opacity:.75;max-width:420px;line-height:1.5">${escapeHtml(getNeutralPrivacyNotice(lang))}</p>
-                <div style="display:flex;align-items:center;gap:8px">
-                  ${
-                    isBookingVariant
-                      ? `<button type="button" id="atr-step-prev" class="btn b1 sm gh" hidden>${escapeHtml(s.previous)}</button>
-                         <button type="button" id="atr-step-next" class="btn b1">${escapeHtml(s.next)}</button>`
-                      : ''
-                  }
-                  <button type="submit" id="atr-form-submit" class="btn b1 ldb" ${isBookingVariant ? 'hidden style="display:none"' : ''}>
-                    <span class="spn" aria-hidden="true"></span>
-                    <svg class="cks" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>
-                    <span class="t">${escapeHtml(pickLoc(lang, { fr: mod.ctaLabelFr, ar: mod.ctaLabelAr, en: mod.ctaLabelEn }) || s.send)}</span>
-                  </button>
-                </div>
+                <p style="font-size:12px;color:var(--mod-muted,#524B45);max-width:420px;line-height:1.5">${escapeHtml(getNeutralPrivacyNotice(lang))}</p>
+                <button type="submit" id="atr-form-submit" class="btn b1 ldb">
+                  <span class="spn" aria-hidden="true"></span>
+                  <svg class="cks" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>
+                  <span class="t">${escapeHtml(pickLoc(lang, { fr: mod.ctaLabelFr, ar: mod.ctaLabelAr, en: mod.ctaLabelEn }) || s.send)}</span>
+                </button>
               </div>
             </form>
             <aside class="k4" style="display:flex;flex-direction:column;gap:14px">
@@ -1490,12 +1662,12 @@ export function renderModularPublicSiteHtml(params: {
               ${
                 isOrderVariant
                   ? `<div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
-                      <div style="display:flex;justify-content:space-between"><span style="opacity:.75">${escapeHtml(s.subtotal)}</span><strong id="atr-summary-sub">0</strong></div>
-                      <div style="display:flex;justify-content:space-between"><span style="opacity:.75">${escapeHtml(s.deliveryFee)}</span><strong id="atr-summary-del">${defaultDeliveryFeeDisplay > 0 ? escapeHtml(formatMoney(defaultDeliveryFeeDisplay, defaultCurrency, lang)) : escapeHtml(s.freeDelivery)}</strong></div>
+                      <div style="display:flex;justify-content:space-between"><span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.subtotal)}</span><strong id="atr-summary-sub">0</strong></div>
+                      <div style="display:flex;justify-content:space-between"><span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.deliveryFee)}</span><strong id="atr-summary-del">${defaultDeliveryFeeDisplay > 0 ? escapeHtml(formatMoney(defaultDeliveryFeeDisplay, defaultCurrency, lang)) : escapeHtml(s.freeDelivery)}</strong></div>
                       <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid var(--mod-line,#E4DCD5);font-size:16px"><strong>${escapeHtml(s.total)}</strong><strong id="atr-summary-tot" style="color:${escapeHtml(accentHex)}">0</strong></div>
-                      <p style="font-size:12px;opacity:.7">${escapeHtml(s.codNote)}</p>
+                      <p style="font-size:12px;color:var(--mod-muted,#524B45)">${escapeHtml(s.codNote)}</p>
                     </div>`
-                  : `<div style="display:flex;flex-direction:column;gap:8px;font-size:14px;opacity:.88">
+                  : `<div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
                       ${settings.phone ? `<div>${escapeHtml(settings.phone)}</div>` : ''}
                       ${settings.email ? `<div>${escapeHtml(settings.email)}</div>` : ''}
                       ${locations[0]?.address ? `<div>${escapeHtml(locations[0].address)}</div>` : ''}
@@ -1509,20 +1681,27 @@ export function renderModularPublicSiteHtml(params: {
       case 'tracker': {
         const stagesHtml = s.trackStatuses
           .map(
-            (st, idx) => `<div data-track-stage="${idx}" style="padding:14px;border-radius:10px;border:1.5px solid var(--mod-line,#E4DCD5);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mod-muted,#5A534C)">${escapeHtml(st)}</div>`
+            (st, idx) => `<div data-track-stage="${idx}" style="position:relative;z-index:10;display:flex;flex-direction:column;gap:8px;text-align:start">
+              <div data-track-dot style="width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;border:2px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#FFFFFF);color:var(--mod-muted,#524B45);font:700 13px 'Barlow Condensed',sans-serif">${idx + 1}</div>
+              <span data-track-lbl style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mod-muted,#524B45)">${escapeHtml(st)}</span>
+            </div>`
           )
           .join('');
         return sectionWrapper(
           mod,
-          `<div class="k4" style="display:flex;flex-direction:column;gap:20px">
+          `<div class="k4" style="display:flex;flex-direction:column;gap:24px">
             <form id="atr-tracker-form" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
               <label class="fl" style="flex:1;min-width:220px">
                 <input type="text" id="atr-tracker-input" placeholder=" " required />
                 <span class="atr-fl-label">${escapeHtml(s.trackingInputLabel)}</span>
               </label>
-              <button type="submit" class="btn b1 ldb"><span class="spn" aria-hidden="true"></span><span class="t">${escapeHtml(s.trackButton)}</span></button>
+              <button type="submit" id="atr-tracker-submit" class="btn b1 ldb">
+                <span class="spn" aria-hidden="true"></span>
+                <svg class="cks" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>
+                <span class="t">${escapeHtml(s.trackButton)}</span>
+              </button>
             </form>
-            <div class="atr-g4" id="atr-tracker-stages">${stagesHtml}</div>
+            <div class="atr-timeline-track" data-cols="4" id="atr-tracker-stages">${stagesHtml}</div>
             <div id="atr-tracker-output" style="font-size:14px" hidden></div>
           </div>`
         );
@@ -1535,20 +1714,22 @@ export function renderModularPublicSiteHtml(params: {
         }
         const rowsHtml = faqs
           .map(
-            (item, idx) => `<div class="k11">
-              <button type="button" aria-expanded="${idx === 0 ? 'true' : 'false'}" data-faq-toggle>
-                <span>${escapeHtml(item.q)}</span>
-                <em aria-hidden="true">+</em>
-              </button>
-              <div class="acb"><div><p>${escapeHtml(item.a)}</p></div></div>
+            (item, idx) => `<div class="k4" style="padding:4px 16px">
+              <div class="k11">
+                <button type="button" aria-expanded="${idx === 0 ? 'true' : 'false'}" data-faq-toggle>
+                  <span>${escapeHtml(item.q)}</span>
+                  <em aria-hidden="true">+</em>
+                </button>
+                <div class="acb"><div><p>${escapeHtml(item.a)}</p></div></div>
+              </div>
             </div>`
           )
           .join('');
         return sectionWrapper(
           mod,
-          `<div style="max-width:860px;display:flex;flex-direction:column;gap:16px">
+          `<div style="display:flex;flex-direction:column;gap:16px">
             ${faqs.length > 6 ? `<input type="search" id="atr-faq-search" class="atr-search" placeholder="${escapeHtml(s.searchPlaceholder)}" />` : ''}
-            <div id="atr-faq-list">${rowsHtml}</div>
+            <div id="atr-faq-list" class="atr-g2" style="gap:16px">${rowsHtml}</div>
           </div>`
         );
       }
@@ -1657,24 +1838,25 @@ export function renderModularPublicSiteHtml(params: {
             : '';
 
         const mapPanelHtml = mapsEmbedKey
-          ? `<iframe id="atr-visit-iframe" data-embed-key="${escapeHtml(mapsEmbedKey)}" title="${escapeHtml(activeLoc?.name || bizName)}" width="100%" height="380" style="border:1px solid var(--mod-line,#E4DCD5);border-radius:14px;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(mapsEmbedKey)}&q=${encodeURIComponent(coordQuery)}"></iframe>`
-          : `<div class="k4" style="height:360px;display:flex;flex-direction:column;justify-content:space-between;gap:16px">
-              <div>
-                <div style="font-size:14px;font-weight:700;color:${escapeHtml(accentHex)}">${escapeHtml(activeLoc?.name || s.addressLabel)}</div>
-                <p style="font-size:14px;line-height:1.6;margin-top:8px">${escapeHtml(activeLoc?.formattedAddress || activeLoc?.address || s.mapFallbackNote)}</p>
-                ${
-                  activeLoc && Number.isFinite(activeLoc.lat) && Number.isFinite(activeLoc.lng)
-                    ? `<p style="font-size:12px;font-family:monospace;opacity:.75;margin-top:6px">${activeLoc.lat.toFixed(5)}, ${activeLoc.lng.toFixed(5)}</p>`
-                    : ''
-                }
+          ? `<iframe id="atr-visit-iframe" data-embed-key="${escapeHtml(mapsEmbedKey)}" title="${escapeHtml(activeLoc?.name || bizName)}" width="100%" height="360" style="border:1px solid var(--mod-line,#E4DCD5);border-radius:14px;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(mapsEmbedKey)}&q=${encodeURIComponent(coordQuery)}"></iframe>`
+          : `<div style="height:360px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:#0E0B0A;color:#FFFFFF;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;position:relative;overflow:hidden">
+              <svg aria-hidden="true" viewBox="0 0 320 220" style="pointer-events:none;position:absolute;inset:0;width:100%;height:100%;opacity:.4">
+                <circle cx="160" cy="110" r="34" fill="none" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 4" />
+                <circle cx="160" cy="110" r="68" fill="none" stroke="rgba(255,255,255,0.18)" stroke-dasharray="4 4" />
+                <circle cx="160" cy="110" r="102" fill="none" stroke="rgba(255,255,255,0.1)" />
+                <circle cx="160" cy="110" r="8" fill="${escapeHtml(accentDark)}" />
+              </svg>
+              <div style="position:relative;z-index:10;text-align:start">
+                <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.8)">${escapeHtml(activeLoc?.name || s.addressLabel)}</div>
+                <p style="font-size:14px;line-height:1.6;margin-top:8px;color:#FFFFFF">${escapeHtml(activeLoc?.formattedAddress || activeLoc?.address || s.mapFallbackNote)}</p>
               </div>
-              <a href="${escapeHtml(dirHref)}" target="_blank" rel="noopener noreferrer" class="btn b1 sm" style="align-self:flex-start;text-decoration:none">${escapeHtml(s.directionsCta)}</a>
+              <a href="${escapeHtml(dirHref)}" target="_blank" rel="noopener noreferrer" class="btn b1 inv sm" style="position:relative;z-index:10;align-self:flex-start;text-decoration:none">${escapeHtml(s.directionsCta)}</a>
             </div>`;
 
         return sectionWrapper(
           mod,
           `<div class="atr-visit-grid">
-            <div class="k4" style="display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;flex-direction:column;gap:18px;padding:4px 0;text-align:start">
               ${pinSwitchersHtml}
               ${
                 activeLoc
@@ -1691,7 +1873,7 @@ export function renderModularPublicSiteHtml(params: {
               ${
                 hoursRows.length > 0
                   ? `<div style="padding-top:12px;border-top:1px solid var(--mod-line,#E4DCD5)">
-                      <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.75;margin-bottom:8px">${escapeHtml(s.hoursTitle)}</div>
+                      <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--mod-muted,#524B45);margin-bottom:8px">${escapeHtml(s.hoursTitle)}</div>
                       <dl style="font-size:14px">${hoursRows
                         .map(
                           (r) =>
@@ -1715,10 +1897,11 @@ export function renderModularPublicSiteHtml(params: {
         if (items.length === 0) {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
-        const doubled = [...items, ...items]
-          .map((lbl) => `<span>${escapeHtml(lbl)}</span>`)
+        const tilesHtml = items
+          .slice(0, 10)
+          .map((lbl) => `<div class="atr-logo-tile">${escapeHtml(lbl)}</div>`)
           .join('');
-        return sectionWrapper(mod, `<div class="mqw"><div class="mq">${doubled}</div></div>`);
+        return sectionWrapper(mod, `<div class="atr-logos-grid">${tilesHtml}</div>`);
       }
 
       case 'availability_calendar': {
@@ -1727,17 +1910,43 @@ export function renderModularPublicSiteHtml(params: {
         );
         const now = new Date();
         const yearMonth = now.toISOString().slice(0, 7);
+        const calCatOpts = visibleCatalog
+          .map((i) => {
+            const lbl = lang === 'ar' ? i.titleAr || i.titleFr : i.titleFr;
+            return `<option value="${escapeHtml(lbl)}">${escapeHtml(lbl)}</option>`;
+          })
+          .join('');
         const daysHtml = Array.from({ length: 28 }, (_, i) => {
           const dayNum = i + 1;
           const isAvail = !blocked.has(dayNum);
           const iso = `${yearMonth}-${String(dayNum).padStart(2, '0')}`;
-          return `<button type="button" data-cal-day="${iso}" ${isAvail ? '' : 'disabled'} style="height:40px;border-radius:8px;font-size:12px;font-weight:700;border:1.5px solid ${isAvail ? '#8FCB6B' : 'var(--mod-line,#E4DCD5)'};background:${isAvail ? '#8FCB6B24' : 'transparent'};color:${isAvail ? 'var(--mod-fg,#14110F)' : '#9C9187'};opacity:${isAvail ? '1' : '.45'}">${dayNum}</button>`;
+          return isAvail
+            ? `<button type="button" data-cal-day="${iso}" style="height:44px;border-radius:8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;border:1.5px solid var(--mod-line,#D6CCC2);background:#FFFFFF;color:#14110F;cursor:pointer">${dayNum}</button>`
+            : `<button type="button" data-cal-day="${iso}" disabled class="atr-cal-hatch" style="height:44px;border-radius:8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums">${dayNum}</button>`;
         }).join('');
         return sectionWrapper(
           mod,
-          `<div class="k4" style="display:flex;flex-direction:column;gap:16px">
+          `<div class="k4" style="display:flex;flex-direction:column;gap:18px;text-align:start">
+            <div class="atr-cal-filters">
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
+                <span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.fromDate)}</span>
+                <input type="date" id="atr-cal-from" value="${escapeHtml(yearMonth)}-06" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Inter',sans-serif" />
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
+                <span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.toDate)}</span>
+                <input type="date" id="atr-cal-to" value="${escapeHtml(yearMonth)}-09" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Inter',sans-serif" />
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
+                <span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.categoryLabel)}</span>
+                <select id="atr-cal-cat" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Inter',sans-serif">
+                  <option value="">${escapeHtml(s.filterAll)}</option>
+                  ${calCatOpts}
+                </select>
+              </label>
+              <button type="button" id="atr-cal-verify" class="btn b1 sm" style="height:40px;width:100%">${escapeHtml(s.verifyAvailabilityBtn)}</button>
+            </div>
             <div class="atr-cal-grid">${daysHtml}</div>
-            <p style="font-size:12px;opacity:.75">${escapeHtml(s.availableDaysNote)}</p>
+            <p style="font-size:12px;color:var(--mod-muted,#524B45)">${escapeHtml(s.availableDaysNote)}</p>
           </div>`
         );
       }
@@ -1751,18 +1960,18 @@ export function renderModularPublicSiteHtml(params: {
           content.ctaLabelFr;
         const whatsappNum = (settings.whatsapp || '').replace(/[^0-9]/g, '');
 
-        return `<section id="${escapeHtml(mod.id)}" data-section-kind="final_cta" style="width:100%;background:#0E0B0A;color:#FBF8F5;--a:${escapeHtml(accentHex)};--a-fg:${escapeHtml(accentFg)}">
+        return `<section id="${escapeHtml(mod.id)}" data-section-kind="final_cta" style="width:100%;background:${PDF_DARK_ANCHOR_BG};color:#FFFFFF;--a:${escapeHtml(accentDark)};--a-fg:${escapeHtml(accentDarkFg)}">
           <div class="atr-fcta-wrap">
-            <div style="display:flex;flex-direction:column;gap:8px;max-width:680px;text-align:start">
+            <div style="display:flex;flex-direction:column;gap:10px;max-width:680px;text-align:center">
               ${eyebrow ? `<span class="atr-cap">${escapeHtml(eyebrow)}</span>` : ''}
-              <h2 class="atr-sec-title" style="color:#FBF8F5">${escapeHtml(heading)}</h2>
+              <h2 class="atr-sec-title" style="color:#FFFFFF">${escapeHtml(heading)}</h2>
               ${subtitle ? `<p style="font-size:14.5px;color:#CFC4B9;line-height:1.6">${escapeHtml(subtitle)}</p>` : ''}
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:12px">
-              <button type="button" class="btn b1 mag" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(cta)}</button>
+            <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px">
+              <button type="button" class="btn b1 inv" ${conversionAttrs(`data-modal-title="${escapeHtml(cta)}"`)}>${escapeHtml(cta)}</button>
               ${
                 whatsappNum && content.allowWhatsappDirect
-                  ? `<a href="https://wa.me/${escapeHtml(whatsappNum)}" target="_blank" rel="noopener noreferrer" class="btn b1 sm" style="background:transparent;color:#FBF8F5;border:1.5px solid rgba(251,248,245,.45);text-decoration:none">WhatsApp</a>`
+                  ? `<a href="https://wa.me/${escapeHtml(whatsappNum)}" target="_blank" rel="noopener noreferrer" class="btn b1 sm gh-dark" style="text-decoration:none">WhatsApp</a>`
                   : ''
               }
             </div>
@@ -1777,20 +1986,20 @@ export function renderModularPublicSiteHtml(params: {
           en: content.aboutEn || content.aboutFr,
         });
         const addressText = pickLoc(lang, { fr: settings.addressFr, ar: settings.addressAr });
-        const showByAtrium = content.showByAtriumBadge !== false;
         const year = new Date().getFullYear();
 
-        return `<footer id="footer" data-section-kind="footer" class="atr-footer">
-          <div class="atr-cnt" style="padding-bottom:36px">
+        return `<footer id="footer" data-section-kind="footer" class="atr-footer" style="--a:${escapeHtml(accentDark)};--a-fg:${escapeHtml(accentDarkFg)}">
+          <div class="atr-cnt" style="padding-top:48px;padding-bottom:36px">
             <div class="atr-footer-grid">
-              <div style="display:flex;flex-direction:column;gap:12px">
-                <div style="font:700 24px/1.1 ${headingFont};letter-spacing:.03em">${escapeHtml(bizName)}</div>
-                ${aboutText ? `<p style="font-size:14px;color:#CFC4B9;line-height:1.6;max-width:420px">${escapeHtml(aboutText)}</p>` : ''}
+              <div style="display:flex;flex-direction:column;gap:12px;text-align:start">
+                <div style="font:700 24px/1.1 ${headingFont};letter-spacing:.03em;color:#FFFFFF">${escapeHtml(bizName)}</div>
+                ${aboutText ? `<p style="font-size:14px;color:#CFC4B9;line-height:1.6;max-width:360px">${escapeHtml(aboutText)}</p>` : ''}
               </div>
-              <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;flex-direction:column;gap:10px;text-align:start">
                 <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#CFC4B9">${escapeHtml(s.nav)}</div>
                 <ul style="display:flex;flex-direction:column;gap:6px;font-size:14px">
                   ${navAnchors
+                    .slice(0, 5)
                     .map((m) => {
                       const lbl =
                         pickLoc(lang, {
@@ -1798,42 +2007,39 @@ export function renderModularPublicSiteHtml(params: {
                           ar: m.eyebrowAr || m.headingAr,
                           en: m.eyebrowEn || m.headingEn,
                         }) || m.id;
-                      return `<li><a href="#${escapeHtml(m.id)}" data-scroll-target="#${escapeHtml(m.id)}" class="lk2" style="color:rgba(251,248,245,.86)">${escapeHtml(lbl)}</a></li>`;
+                      return `<li><a href="#${escapeHtml(m.id)}" data-scroll-target="#${escapeHtml(m.id)}" class="lk2" style="color:rgba(255,255,255,.9)">${escapeHtml(lbl)}</a></li>`;
                     })
                     .join('')}
                 </ul>
               </div>
-              <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;flex-direction:column;gap:10px;text-align:start">
                 <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#CFC4B9">${escapeHtml(s.contact)}</div>
                 <div style="display:flex;flex-direction:column;gap:6px;font-size:14px;color:#CFC4B9">
-                  ${settings.phone ? `<div>${escapeHtml(s.phoneLabel)}: <a href="tel:${escapeHtml(settings.phone)}" style="color:#FBF8F5">${escapeHtml(settings.phone)}</a></div>` : ''}
-                  ${settings.email ? `<div>${escapeHtml(s.emailLabel)}: <a href="mailto:${escapeHtml(settings.email)}" style="color:#FBF8F5">${escapeHtml(settings.email)}</a></div>` : ''}
-                  ${addressText ? `<div>${escapeHtml(s.addressLabel)}: <span style="color:#FBF8F5">${escapeHtml(addressText)}</span></div>` : ''}
+                  ${settings.phone ? `<div>${escapeHtml(s.phoneLabel)}: <a href="tel:${escapeHtml(settings.phone)}" style="color:#FFFFFF;text-decoration:underline">${escapeHtml(settings.phone)}</a></div>` : ''}
+                  ${settings.email ? `<div>${escapeHtml(s.emailLabel)}: <a href="mailto:${escapeHtml(settings.email)}" style="color:#FFFFFF;text-decoration:underline">${escapeHtml(settings.email)}</a></div>` : ''}
+                  ${addressText ? `<div>${escapeHtml(s.addressLabel)}: <span style="color:#FFFFFF">${escapeHtml(addressText)}</span></div>` : ''}
                 </div>
-                ${
-                  configuredSocials.length > 0
-                    ? `<div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:6px">${configuredSocials
-                        .map(
-                          (soc) =>
-                            `<a href="${escapeHtml(soc.url)}" target="_blank" rel="noopener noreferrer" style="padding:4px 12px;border-radius:8px;font-size:12px;border:1px solid rgba(255,255,255,.22);color:#FBF8F5;text-decoration:none">${escapeHtml(soc.label)}</a>`
-                        )
-                        .join('')}</div>`
-                    : ''
-                }
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px;text-align:start">
+                <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#CFC4B9">${escapeHtml(s.hoursTitle)}</div>
+                <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;color:#CFC4B9">
+                  ${locations[0]?.address ? `<div style="color:#FFFFFF">${escapeHtml(locations[0].address)}</div>` : ''}
+                  ${
+                    configuredSocials.length > 0
+                      ? `<div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:4px">${configuredSocials
+                          .map(
+                            (soc) =>
+                              `<a href="${escapeHtml(soc.url)}" target="_blank" rel="noopener noreferrer" style="padding:4px 10px;border-radius:8px;font-size:12px;border:1px solid rgba(255,255,255,.25);color:#FFFFFF;text-decoration:none">${escapeHtml(soc.label)}</a>`
+                          )
+                          .join('')}</div>`
+                      : ''
+                  }
+                </div>
               </div>
             </div>
-            ${
-              showByAtrium
-                ? `<div data-by-atrium-signature="true" class="atr-by-band">
-                    <span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.22em;color:#CFC4B9">by</span>
-                    <div class="atr-by-desk" style="color:${escapeHtml(accentHex || '#E8643F')}">${renderAtriumLogoSvg(64, 'by Atrium')}</div>
-                    <div class="atr-by-mob" style="color:${escapeHtml(accentHex || '#E8643F')}">${renderAtriumLogoSvg(48, 'by Atrium')}</div>
-                  </div>`
-                : ''
-            }
-            <div style="padding-top:20px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:12px;color:#9C9187">
+            <div style="padding-top:20px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:12px;color:#CFC4B9">
               <span>© ${year} ${escapeHtml(bizName)} — ${escapeHtml(s.allRightsReserved)}</span>
-              <span>${lang === 'ar' ? 'صُمم عبر Atrium' : lang === 'en' ? 'Powered by Atrium' : 'Conçu avec Atrium'}</span>
+              <span>${escapeHtml(s.poweredByAtrium)} ATRIUM</span>
             </div>
           </div>
         </footer>`;
@@ -1854,25 +2060,97 @@ export function renderModularPublicSiteHtml(params: {
     var root = document.getElementById('atrium-site-root');
     if (!root) return;
     var slug = ${JSON.stringify(site.slug)};
+    var primaryFormId = ${JSON.stringify(primaryFormId || '')};
+    var bizNameStr = ${JSON.stringify(bizName)};
+    var defaultCurrencyStr = ${JSON.stringify(defaultCurrency)};
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var header = document.getElementById('header');
     var pbar = document.getElementById('pbar');
     var px = document.getElementById('px');
 
-    var setBookingStepFn = null;
-    /* Wheel lerp curve matching Reference (lerp = 0.1, stop < 0.4px) */
+    /* Accessible Focus Trap & Focus Restoration */
+    var lastFocusedStack = [];
+    function getFocusable(container){
+      if (!container) return [];
+      var list = container.querySelectorAll('a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])');
+      return Array.prototype.filter.call(list, function(el){
+        var cs = window.getComputedStyle(el);
+        return cs.display !== 'none' && cs.visibility !== 'hidden' && el.offsetParent !== null;
+      });
+    }
+    var activeTraps = [];
+    function activateFocusTrap(panelEl, onClose){
+      if (!panelEl) return;
+      var prev = document.activeElement;
+      if (prev && prev.focus) lastFocusedStack.push({ panel: panelEl, el: prev });
+      activeTraps = activeTraps.filter(function(t){ return t.panel !== panelEl; });
+      activeTraps.push({ panel: panelEl, onClose: onClose });
+      requestAnimationFrame(function(){
+        var focusables = getFocusable(panelEl);
+        if (focusables.length) focusables[0].focus();
+      });
+    }
+    function deactivateFocusTrap(panelEl){
+      activeTraps = activeTraps.filter(function(t){ return t.panel !== panelEl; });
+      for (var i = lastFocusedStack.length - 1; i >= 0; i--) {
+        if (lastFocusedStack[i].panel === panelEl) {
+          var prevEl = lastFocusedStack[i].el;
+          lastFocusedStack.splice(i, 1);
+          if (prevEl && prevEl.focus && document.contains(prevEl)) prevEl.focus();
+          break;
+        }
+      }
+    }
+    document.addEventListener('keydown', function(ev){
+      if (!activeTraps.length) return;
+      var top = activeTraps[activeTraps.length - 1];
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        top.onClose();
+        return;
+      }
+      if (ev.key === 'Tab') {
+        var f = getFocusable(top.panel);
+        if (!f.length) return;
+        var first = f[0], last = f[f.length - 1];
+        if (ev.shiftKey && document.activeElement === first) {
+          ev.preventDefault(); last.focus();
+        } else if (!ev.shiftKey && document.activeElement === last) {
+          ev.preventDefault(); first.focus();
+        }
+      }
+    });
+
+    /* Stats SVG stroke-dashoffset curve #lp */
+    var lpPath = document.getElementById('lp');
+    var lpLen = 0;
+    if (lpPath && typeof lpPath.getTotalLength === 'function') {
+      lpLen = lpPath.getTotalLength() || 0;
+      if (lpLen > 0) {
+        lpPath.style.strokeDasharray = String(lpLen);
+        lpPath.style.strokeDashoffset = reduced ? '0' : String(lpLen);
+      }
+    }
+
+    /* Wheel lerp curve matching Interaction Library (lerp = 0.1, stop < 0.4px, 0.25x parallax) */
     var targetY = window.scrollY || 0;
     var currentY = targetY;
     var ticking = false;
     function applyScrollEffects(y){
-      var maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      if (pbar) pbar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, y / maxScroll)) + ')';
+      var docH = document.documentElement.scrollHeight;
+      var maxScroll = Math.max(1, docH - window.innerHeight);
+      var progress = Math.min(1, Math.max(0, y / maxScroll));
+      if (pbar) pbar.style.transform = 'scaleX(' + progress + ')';
       if (header) {
         if (y > 40) header.classList.add('cp'); else header.classList.remove('cp');
       }
       if (px && !reduced) {
-        var pOffset = Math.min(28, Math.max(0, y * 0.25));
+        var pOffset = Math.max(0, y * 0.25);
         px.style.transform = 'translate3d(0,' + pOffset.toFixed(2) + 'px,0)';
+      }
+      if (lpPath && lpLen > 0 && !reduced) {
+        var lpProg = Math.min(1, progress * 1.5);
+        lpPath.style.strokeDashoffset = String(lpLen * (1 - lpProg));
       }
     }
     window.addEventListener('scroll', function(){
@@ -1946,74 +2224,7 @@ export function renderModularPublicSiteHtml(params: {
       });
     }
 
-    /* Generic scroll-to triggers */
-    document.querySelectorAll('[data-scroll-target]').forEach(function(el){
-      el.addEventListener('click', function(ev){
-        var sel = el.getAttribute('data-scroll-target');
-        if (!sel) return;
-        if (el.tagName === 'A') ev.preventDefault();
-        setMobMenuOpen(false);
-        var itemTitle = el.getAttribute('data-select-title');
-        var itemId = el.getAttribute('data-select-id');
-        var staff = el.getAttribute('data-select-staff');
-        var notes = el.getAttribute('data-select-notes');
-        var explicitStep = Number(el.getAttribute('data-select-step') || 0);
-        var banner = document.getElementById('atr-preselect-banner');
-        if ((itemTitle || staff) && banner) { banner.textContent = itemTitle || staff || ''; banner.hidden = false; }
-        var itemSel = document.getElementById('atr-form-item');
-        var selVal = itemId || itemTitle;
-        if (selVal && itemSel) {
-          var hasOpt = Array.prototype.some.call(itemSel.options, function(o){ return o.value === selVal; });
-          if (!hasOpt) {
-            var newOpt = document.createElement('option');
-            newOpt.value = selVal;
-            newOpt.textContent = itemTitle || selVal;
-            itemSel.appendChild(newOpt);
-          }
-          itemSel.value = selVal;
-        }
-        var staffSel = document.getElementById('atr-form-staff');
-        if (staff && staffSel) staffSel.value = staff;
-        var notesEl = document.getElementById('atr-form-notes');
-        if (notes && notesEl) notesEl.value = notes;
-        if (setBookingStepFn) {
-          if (staff) setBookingStepFn(2);
-          else if (explicitStep === 1 || explicitStep === 2 || explicitStep === 3) setBookingStepFn(explicitStep);
-        }
-        var target = document.querySelector(sel);
-        if (target) target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
-      });
-    });
-
-    /* Availability calendar day selection -> Form preferredDate + Step 2 */
-    var calButtons = Array.prototype.slice.call(document.querySelectorAll('[data-cal-day]'));
-    calButtons.forEach(function(btn){
-      if (btn.disabled) return;
-      btn.addEventListener('click', function(){
-        var iso = btn.getAttribute('data-cal-day') || '';
-        if (!iso) return;
-        calButtons.forEach(function(other){
-          if (other.disabled) return;
-          other.removeAttribute('data-cal-selected');
-          other.style.borderColor = '#8FCB6B';
-          other.style.background = '#8FCB6B24';
-          other.style.color = 'var(--mod-fg,#14110F)';
-        });
-        btn.setAttribute('data-cal-selected', 'true');
-        btn.style.borderColor = 'var(--a)';
-        btn.style.background = 'var(--a)';
-        btn.style.color = 'var(--a-fg,#FFFFFF)';
-        var dateIn = document.getElementById('atr-form-date');
-        if (dateIn) dateIn.value = iso;
-        var banner = document.getElementById('atr-preselect-banner');
-        if (banner) { banner.textContent = iso; banner.hidden = false; }
-        if (setBookingStepFn) setBookingStepFn(2);
-        var f = document.getElementById(${JSON.stringify(targetFormId)});
-        if (f) f.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
-      });
-    });
-
-    /* Reveal observer (above-the-fold immediate check + low threshold for tall mobile sections + stagger) */
+    /* Reveal observer (threshold 0.2 + tall-element viewport fallback + 60ms stagger) */
     var reveals = Array.prototype.slice.call(document.querySelectorAll('.rv'));
     function checkRevealEl(el){
       if (!el || el.classList.contains('in')) return true;
@@ -2022,7 +2233,7 @@ export function renderModularPublicSiteHtml(params: {
       var rect = el.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return false;
       var vh = window.innerHeight || document.documentElement.clientHeight || 720;
-      if (rect.top < vh - 12 && rect.bottom > 0) {
+      if (rect.top < vh * 0.92 && rect.bottom > 0) {
         var idx = Number(el.getAttribute('data-stagger') || 0);
         el.style.transitionDelay = Math.min(idx, 5) * 60 + 'ms';
         el.classList.add('in');
@@ -2043,7 +2254,7 @@ export function renderModularPublicSiteHtml(params: {
             io.unobserve(entry.target);
           }
         });
-      }, { threshold: 0.05 });
+      }, { threshold: 0.2 });
       reveals.forEach(function(el){
         if (!checkRevealEl(el)) io.observe(el);
       });
@@ -2082,8 +2293,8 @@ export function renderModularPublicSiteHtml(params: {
       countEls.forEach(animateCount);
     }
 
-    /* Schedule & Listings tabs + filtering + data volume controls */
-    document.querySelectorAll('.k10[data-tab-group]').forEach(function(bar){
+    /* Listings filter bar tabs */
+    document.querySelectorAll('.k10[data-tab-group="listings"]').forEach(function(bar){
       var btns = bar.querySelectorAll('button');
       positionIndicator(bar, btns[0], 'i.atr-tab-line');
       btns.forEach(function(btn){
@@ -2091,38 +2302,9 @@ export function renderModularPublicSiteHtml(params: {
           btns.forEach(function(b){ b.setAttribute('aria-selected','false'); });
           btn.setAttribute('aria-selected','true');
           positionIndicator(bar, btn, 'i.atr-tab-line');
-          var grp = bar.getAttribute('data-tab-group');
-          if (grp === 'schedule') {
-            var day = btn.getAttribute('data-tab-val');
-            document.querySelectorAll('[data-schedule-day]').forEach(function(slot){
-              slot.style.display = (day === 'ALL' || slot.getAttribute('data-schedule-day') === day) ? 'flex' : 'none';
-            });
-            scanReveals();
-          } else if (grp === 'listings') {
-            activeListCat = btn.getAttribute('data-cat-filter') || 'ALL';
-            currentPage = 1;
-            refreshListings();
-          }
-        });
-      });
-    });
-
-    /* Plans Monthly / Yearly toggle */
-    document.querySelectorAll('[data-plan-billing-toggle="true"]').forEach(function(bar){
-      var btns = bar.querySelectorAll('button[data-plan-billing]');
-      btns.forEach(function(btn){
-        btn.addEventListener('click', function(){
-          var cycle = btn.getAttribute('data-plan-billing') || 'monthly';
-          btns.forEach(function(b){
-            var act = b === btn;
-            b.setAttribute('aria-selected', act ? 'true' : 'false');
-            b.style.background = act ? 'var(--a)' : 'transparent';
-            b.style.color = act ? 'var(--a-fg,#FFFFFF)' : 'var(--mod-fg,#14110F)';
-          });
-          document.querySelectorAll('[data-plan-price="true"]').forEach(function(pEl){
-            var nxt = pEl.getAttribute(cycle === 'yearly' ? 'data-price-yearly' : 'data-price-monthly');
-            if (nxt) pEl.textContent = nxt;
-          });
+          activeListCat = btn.getAttribute('data-cat-filter') || 'ALL';
+          currentPage = 1;
+          refreshListings();
         });
       });
     });
@@ -2257,20 +2439,32 @@ export function renderModularPublicSiteHtml(params: {
       });
     });
 
-    /* Toast & Cart Drawer */
+    /* Toast (with optional #F2B632 Undo action button) & Cart Drawer */
     var toastsWrap = document.getElementById('siteToast');
-    function showToast(msg){
+    function showToast(msg, onUndoFn){
       if (!toastsWrap || !msg) return;
       var el = document.createElement('div');
       el.className = 'ts';
       var span = document.createElement('span');
       span.textContent = msg;
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = '×';
-      btn.onclick = function(){ el.classList.add('out'); setTimeout(function(){ el.remove(); }, 260); };
       el.appendChild(span);
-      el.appendChild(btn);
+      if (onUndoFn) {
+        var uBtn = document.createElement('button');
+        uBtn.type = 'button';
+        uBtn.textContent = ${JSON.stringify(s.undo)};
+        uBtn.onclick = function(){
+          onUndoFn();
+          el.classList.add('out');
+          setTimeout(function(){ el.remove(); }, 260);
+        };
+        el.appendChild(uBtn);
+      }
+      var xBtn = document.createElement('button');
+      xBtn.type = 'button';
+      xBtn.style.color = '#FFFFFF';
+      xBtn.textContent = '×';
+      xBtn.onclick = function(){ el.classList.add('out'); setTimeout(function(){ el.remove(); }, 260); };
+      el.appendChild(xBtn);
       toastsWrap.appendChild(el);
       setTimeout(function(){
         el.classList.add('out');
@@ -2317,7 +2511,7 @@ export function renderModularPublicSiteHtml(params: {
           nameDiv.textContent = item.name;
           var priceDiv = document.createElement('div');
           priceDiv.style.cssText = 'font-size:12px;opacity:.75;font-variant-numeric:tabular-nums';
-          priceDiv.textContent = String(item.unitPrice * item.qty) + ' ' + ${JSON.stringify(defaultCurrency)};
+          priceDiv.textContent = String(item.unitPrice * item.qty) + ' ' + defaultCurrencyStr;
           leftCol.appendChild(nameDiv);
           leftCol.appendChild(priceDiv);
           var ctrlWrap = document.createElement('div');
@@ -2379,20 +2573,19 @@ export function renderModularPublicSiteHtml(params: {
         cartOverlay.classList.toggle('open', open);
         cartOverlay.setAttribute('aria-hidden', open ? 'false' : 'true');
       }
-      if (cartDrawer) cartDrawer.classList.toggle('open', open);
+      if (cartDrawer) {
+        cartDrawer.classList.toggle('open', open);
+        if (open) activateFocusTrap(cartDrawer, function(){ setCartOpen(false); });
+        else deactivateFocusTrap(cartDrawer);
+      }
     }
     if (openCartBtn) openCartBtn.addEventListener('click', function(){ setCartOpen(true); });
     if (closeCartBtn) closeCartBtn.addEventListener('click', function(){ setCartOpen(false); });
     if (cartOverlay) cartOverlay.addEventListener('click', function(ev){ if (ev.target === cartOverlay) setCartOpen(false); });
-    if (checkoutCartBtn) checkoutCartBtn.addEventListener('click', function(){
-      setCartOpen(false);
-      var f = document.getElementById(${JSON.stringify(targetFormId)});
-      if (f) f.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
-    });
 
-    /* Gallery Lightbox */
+    /* Gallery Lightbox (#lb) */
     var galleryFigs = Array.prototype.slice.call(document.querySelectorAll('figure[data-lightbox-idx]'));
-    var lbOv = document.getElementById('atr-lb-ov');
+    var lbOv = document.getElementById('lb');
     var lbDlg = document.getElementById('atr-lb-dialog');
     var lbStage = document.getElementById('atr-lb-stage');
     var lbCap = document.getElementById('atr-lb-cap');
@@ -2401,6 +2594,11 @@ export function renderModularPublicSiteHtml(params: {
     var lbPrev = document.getElementById('atr-lb-prev');
     var lbNext = document.getElementById('atr-lb-next');
     var lbIdx = -1;
+    function closeLightbox(){
+      lbIdx = -1;
+      if (lbOv) { lbOv.classList.remove('open'); lbOv.setAttribute('aria-hidden', 'true'); }
+      if (lbDlg) { lbDlg.classList.remove('open'); deactivateFocusTrap(lbDlg); }
+    }
     function renderLightboxAt(idx){
       if (!galleryFigs.length || !lbOv || !lbDlg || !lbStage) return;
       lbIdx = ((idx % galleryFigs.length) + galleryFigs.length) % galleryFigs.length;
@@ -2430,11 +2628,7 @@ export function renderModularPublicSiteHtml(params: {
       lbOv.classList.add('open');
       lbOv.setAttribute('aria-hidden', 'false');
       lbDlg.classList.add('open');
-    }
-    function closeLightbox(){
-      lbIdx = -1;
-      if (lbOv) { lbOv.classList.remove('open'); lbOv.setAttribute('aria-hidden', 'true'); }
-      if (lbDlg) lbDlg.classList.remove('open');
+      activateFocusTrap(lbDlg, closeLightbox);
     }
     galleryFigs.forEach(function(fig, idx){
       fig.addEventListener('click', function(){ renderLightboxAt(idx); });
@@ -2443,6 +2637,10 @@ export function renderModularPublicSiteHtml(params: {
     if (lbPrev) lbPrev.addEventListener('click', function(){ renderLightboxAt(lbIdx - 1); });
     if (lbNext) lbNext.addEventListener('click', function(){ renderLightboxAt(lbIdx + 1); });
     if (lbOv) lbOv.addEventListener('click', function(ev){ if (ev.target === lbOv) closeLightbox(); });
+    document.addEventListener('keydown', function(ev){
+      if (lbIdx >= 0 && ev.key === 'ArrowLeft') renderLightboxAt(lbIdx - 1);
+      else if (lbIdx >= 0 && ev.key === 'ArrowRight') renderLightboxAt(lbIdx + 1);
+    });
 
     /* Interactive Item / Plan / Slot / Price Row / Team Detail Modal (#itemDetailModal) */
     var dtlOv = document.getElementById('itemDetailModalOverlay');
@@ -2453,12 +2651,43 @@ export function renderModularPublicSiteHtml(params: {
     var dtlClose = document.getElementById('atr-dtl-close');
     function closeItemDetailModal(){
       if (dtlOv) { dtlOv.classList.remove('open'); dtlOv.setAttribute('aria-hidden', 'true'); }
-      if (dtlDlg) dtlDlg.classList.remove('open');
+      if (dtlDlg) { dtlDlg.classList.remove('open'); deactivateFocusTrap(dtlDlg); }
     }
+    /* Magnetic button strictly on Hero primary CTA (.mag) */
+    if (!reduced && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
+      document.querySelectorAll('.mag').forEach(function(btn){
+        btn.addEventListener('mousemove', function(e){
+          var r = btn.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          var x = (e.clientX - r.left - r.width / 2) * 0.25;
+          var y = (e.clientY - r.top - r.height / 2) * 0.35;
+          btn.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
+        });
+        btn.addEventListener('mouseleave', function(){
+          btn.style.transform = '';
+        });
+      });
+    }
+
+    /* FAQ live filter */
+    var faqSearchIn = document.getElementById('atr-faq-search');
+    if (faqSearchIn) {
+      faqSearchIn.addEventListener('input', function(){
+        var q = (faqSearchIn.value || '').trim().toLowerCase();
+        var list = document.getElementById('atr-faq-list');
+        if (!list) return;
+        Array.prototype.forEach.call(list.children, function(card){
+          var txt = (card.textContent || '').toLowerCase();
+          card.style.display = (!q || txt.indexOf(q) >= 0) ? '' : 'none';
+        });
+      });
+    }
+
     function applyFormSelectionAndScroll(opts){
+      opts = opts || {};
       var banner = document.getElementById('atr-preselect-banner');
-      if ((opts.itemTitle || opts.staffName) && banner) {
-        banner.textContent = opts.itemTitle || opts.staffName || '';
+      if ((opts.itemTitle || opts.staffName || opts.dateFrom) && banner) {
+        banner.textContent = opts.itemTitle || opts.staffName || (opts.dateFrom ? (opts.dateFrom + (opts.dateTo ? ' → ' + opts.dateTo : '')) : '');
         banner.hidden = false;
       }
       var itemSel = document.getElementById('atr-form-item');
@@ -2475,14 +2704,131 @@ export function renderModularPublicSiteHtml(params: {
       }
       var staffSel = document.getElementById('atr-form-staff');
       if (opts.staffName && staffSel) staffSel.value = opts.staffName;
+      var dateEl = document.getElementById('atr-form-date');
+      if (opts.dateFrom && dateEl) dateEl.value = opts.dateFrom;
       var notesEl = document.getElementById('atr-form-notes');
       if (opts.notes && notesEl) notesEl.value = opts.notes;
-      if (setBookingStepFn && (opts.targetStep === 1 || opts.targetStep === 2 || opts.targetStep === 3)) {
-        setBookingStepFn(opts.targetStep);
+      if (primaryFormId) {
+        var target = document.getElementById(primaryFormId);
+        if (target) target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
       }
-      var target = document.getElementById(${JSON.stringify(targetFormId)});
-      if (target) target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
     }
+
+    var siteCategory = ${JSON.stringify(category)};
+    function triggerConversion(opts){
+      opts = opts || {};
+      if (primaryFormId && !opts.includeCart) {
+        applyFormSelectionAndScroll(opts);
+        return;
+      }
+      var defTitle = opts.modalTitle || (
+        siteCategory === 'education_cohort' ? ${JSON.stringify(s.modalCohortTitle)} :
+        siteCategory === 'rental_booking' ? ${JSON.stringify(s.modalRentalTitle)} :
+        siteCategory === 'logistics_delivery' ? ${JSON.stringify(s.modalQuoteTitle)} :
+        opts.includeCart ? ${JSON.stringify(s.modalCheckoutTitle)} :
+        ${JSON.stringify(s.modalConfirmTitle)}
+      );
+      openFormModal({
+        title: defTitle,
+        subtitle: opts.modalSubtitle || '',
+        itemId: opts.itemId || '',
+        itemTitle: opts.itemTitle || '',
+        staffName: opts.staffName || '',
+        dateFrom: opts.dateFrom || '',
+        dateTo: opts.dateTo || '',
+        notes: opts.notes || '',
+        includeCart: !!opts.includeCart,
+        showDates: opts.showDates !== undefined ? !!opts.showDates : (siteCategory === 'rental_booking' || !!opts.dateFrom),
+        showCompany: opts.showCompany !== undefined ? !!opts.showCompany : (siteCategory === 'trading_commercial' || siteCategory === 'manufacturing_production' || siteCategory === 'logistics_delivery'),
+        showFulfillment: opts.showFulfillment !== undefined ? !!opts.showFulfillment : (!!opts.includeCart || siteCategory === 'pos_inventory' || siteCategory === 'agriculture_farming'),
+        submitLabel: opts.submitLabel || ''
+      });
+    }
+
+    document.querySelectorAll('[data-scroll-target]').forEach(function(el){
+      el.addEventListener('click', function(ev){
+        var sel = el.getAttribute('data-scroll-target') || '';
+        if (!sel) return;
+        if (el.tagName === 'A') ev.preventDefault();
+        var itemId = el.getAttribute('data-item-id') || '';
+        var itemTitle = el.getAttribute('data-item-title') || '';
+        var staffName = el.getAttribute('data-staff-name') || '';
+        if (itemId || itemTitle || staffName) {
+          applyFormSelectionAndScroll({ itemId: itemId, itemTitle: itemTitle, staffName: staffName });
+        } else {
+          var node = document.querySelector(sel);
+          if (node) node.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-open-form-modal="true"]').forEach(function(el){
+      el.addEventListener('click', function(ev){
+        if (el.tagName === 'A') ev.preventDefault();
+        triggerConversion({
+          modalTitle: el.getAttribute('data-modal-title') || '',
+          itemId: el.getAttribute('data-item-id') || '',
+          itemTitle: el.getAttribute('data-item-title') || '',
+          staffName: el.getAttribute('data-staff-name') || ''
+        });
+      });
+    });
+
+    /* Availability Calendar triggers */
+    var calFromIn = document.getElementById('atr-cal-from');
+    var calToIn = document.getElementById('atr-cal-to');
+    var calCatIn = document.getElementById('atr-cal-cat');
+    var calVerifyBtn = document.getElementById('atr-cal-verify');
+    if (calVerifyBtn) {
+      calVerifyBtn.addEventListener('click', function(){
+        var df = calFromIn ? calFromIn.value : '';
+        var dt = calToIn ? calToIn.value : '';
+        var catVal = calCatIn && calCatIn.value ? calCatIn.value : (calCatIn && calCatIn.options[1] ? calCatIn.options[1].value : '');
+        triggerConversion({
+          itemTitle: catVal || undefined,
+          dateFrom: df || undefined,
+          dateTo: dt || undefined,
+          showDates: true,
+          modalTitle: ${JSON.stringify(s.modalRentalTitle)}
+        });
+      });
+    }
+    document.querySelectorAll('[data-cal-day]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        if (btn.disabled) return;
+        var iso = btn.getAttribute('data-cal-day') || '';
+        if (calFromIn && iso) calFromIn.value = iso;
+        document.querySelectorAll('[data-cal-day]:not([disabled])').forEach(function(b){
+          b.style.background = '#FFFFFF';
+          b.style.color = '#14110F';
+          b.style.borderColor = 'var(--mod-line,#D6CCC2)';
+        });
+        btn.style.background = 'var(--a)';
+        btn.style.color = 'var(--a-fg,#FFFFFF)';
+        btn.style.borderColor = 'var(--a)';
+        var dt = calToIn ? calToIn.value : '';
+        var catVal = calCatIn && calCatIn.value ? calCatIn.value : (calCatIn && calCatIn.options[1] ? calCatIn.options[1].value : '');
+        triggerConversion({
+          itemTitle: catVal || undefined,
+          dateFrom: iso || undefined,
+          dateTo: dt || undefined,
+          showDates: true,
+          modalTitle: ${JSON.stringify(s.modalRentalTitle)}
+        });
+      });
+    });
+
+    if (checkoutCartBtn) {
+      checkoutCartBtn.addEventListener('click', function(){
+        setCartOpen(false);
+        triggerConversion({
+          includeCart: true,
+          showFulfillment: true,
+          modalTitle: ${JSON.stringify(s.modalCheckoutTitle)}
+        });
+      });
+    }
+
     function openItemDetailModal(triggerEl){
       if (!dtlOv || !dtlDlg || !dtlVis || !dtlBody || !dtlFoot) return;
       var raw = triggerEl.getAttribute('data-detail-payload');
@@ -2560,7 +2906,7 @@ export function renderModularPublicSiteHtml(params: {
         if (payload.badge) {
           var bdg = document.createElement('span');
           bdg.className = 'atr-badge';
-          bdg.style.cssText = 'position:absolute;bottom:12px;inset-inline-start:16px;background:var(--a);color:var(--a-fg,#fff)';
+          bdg.style.cssText = 'position:absolute;bottom:12px;inset-inline-start:16px;background:rgba(14,11,10,.78);color:#FFFFFF';
           bdg.textContent = payload.badge;
           dtlVis.appendChild(bdg);
         }
@@ -2595,14 +2941,7 @@ export function renderModularPublicSiteHtml(params: {
           h3.textContent = payload.title || '';
           headRow.appendChild(h3);
 
-          var activePlanPrice = payload.priceLabel || '';
-          var activeCycleLabel = '';
-          if (payload.kind === 'plan') {
-            var yearlyBtn = document.querySelector('[data-plan-billing-toggle="true"] [data-plan-billing="yearly"]');
-            var isYearly = yearlyBtn && yearlyBtn.getAttribute('aria-selected') === 'true';
-            activePlanPrice = (isYearly ? payload.priceYearly : payload.priceMonthly) || '';
-            activeCycleLabel = isYearly ? ${JSON.stringify(s.yearlyLabel)} : ${JSON.stringify(s.monthlyLabel)};
-          }
+          var activePlanPrice = payload.priceLabel || payload.priceMonthly || '';
           if (activePlanPrice) {
             var pEl = document.createElement('div');
             pEl.style.cssText = 'font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--a);flex-shrink:0';
@@ -2655,7 +2994,6 @@ export function renderModularPublicSiteHtml(params: {
             });
             dtlBody.appendChild(tGrid);
           }
-          payload._activeCycleLabel = activeCycleLabel;
         }
       }
 
@@ -2683,7 +3021,7 @@ export function renderModularPublicSiteHtml(params: {
         qSum.style.cssText = 'font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;opacity:.82';
         function syncModalQty(){
           qVal.textContent = String(dtlQty);
-          qSum.textContent = String((Number(payload.unitPriceNum) || 0) * dtlQty) + ' ' + (payload.currency || ${JSON.stringify(defaultCurrency)});
+          qSum.textContent = String((Number(payload.unitPriceNum) || 0) * dtlQty) + ' ' + (payload.currency || defaultCurrencyStr);
         }
         qMinus.onclick = function(){ dtlQty = Math.max(1, dtlQty - 1); syncModalQty(); };
         qPlus.onclick = function(){ dtlQty = Math.min(99, dtlQty + 1); syncModalQty(); };
@@ -2721,18 +3059,14 @@ export function renderModularPublicSiteHtml(params: {
         }
         closeItemDetailModal();
         if (payload.kind === 'team') {
-          applyFormSelectionAndScroll({ staffName: payload.name, targetStep: 2 });
+          triggerConversion({ staffName: payload.name });
         } else if (payload.kind === 'slot') {
-          applyFormSelectionAndScroll({
+          triggerConversion({
             notes: (payload.day || '') + ' · ' + (payload.time || '') + ' — ' + (payload.activity || ''),
-            staffName: payload.coach || undefined,
-            targetStep: 2
+            staffName: payload.coach || undefined
           });
-        } else if (payload.kind === 'plan') {
-          var cyc = payload._activeCycleLabel ? ' (' + payload._activeCycleLabel + ')' : '';
-          applyFormSelectionAndScroll({ itemId: payload.id, itemTitle: (payload.title || '') + cyc, targetStep: 1 });
         } else {
-          applyFormSelectionAndScroll({ itemId: payload.id, itemTitle: payload.title, targetStep: 1 });
+          triggerConversion({ itemId: payload.id, itemTitle: payload.title });
         }
       };
       actBtns.appendChild(cancelBtn);
@@ -2742,6 +3076,7 @@ export function renderModularPublicSiteHtml(params: {
       dtlOv.classList.add('open');
       dtlOv.setAttribute('aria-hidden', 'false');
       dtlDlg.classList.add('open');
+      activateFocusTrap(dtlDlg, closeItemDetailModal);
     }
     document.querySelectorAll('[data-detail-trigger="true"]').forEach(function(el){
       el.addEventListener('click', function(ev){
@@ -2752,31 +3087,304 @@ export function renderModularPublicSiteHtml(params: {
     if (dtlClose) dtlClose.addEventListener('click', closeItemDetailModal);
     if (dtlOv) dtlOv.addEventListener('click', function(ev){ if (ev.target === dtlOv) closeItemDetailModal(); });
 
-    /* Confirmation modal & Public Form submit (+ 3-step booking flow) */
-    var confOv = document.getElementById('atr-confirm-ov');
-    var confMd = document.getElementById('atr-confirm-md');
-    var confRef = document.getElementById('atr-confirm-ref');
-    var confClose = document.getElementById('atr-confirm-close');
-    function closeConfirmModal(){
-      if (confOv) confOv.classList.remove('open');
-      if (confMd) confMd.classList.remove('open');
-    }
-    if (confClose) confClose.addEventListener('click', closeConfirmModal);
-    if (confOv) confOv.addEventListener('click', function(ev){ if (ev.target === confOv) closeConfirmModal(); });
+    /* #m-form, #m-ok (.sm + .ics) and #m-del (cancel alertdialog) */
+    var mFormOv = document.getElementById('m-form');
+    var mFormDlg = document.getElementById('m-form-panel');
+    var mFormTitle = document.getElementById('m-form-title');
+    var mFormSub = document.getElementById('m-form-sub');
+    var mFormEl = document.getElementById('m-form-el');
+    var mFormClose = document.getElementById('m-form-close');
+    var mFormLater = document.getElementById('m-form-later');
+    var mFormSubmit = document.getElementById('m-form-submit');
+    var mFormErr = document.getElementById('m-form-error');
+    var mFormCompanyWrap = document.getElementById('m-form-company-wrap');
+    var mFormDatesWrap = document.getElementById('m-form-dates-wrap');
+    var mFormFulfillmentWrap = document.getElementById('m-form-fulfillment-wrap');
+    var mFormOpts = {};
 
-    document.addEventListener('keydown', function(ev){
-      if (ev.key === 'Escape') {
-        setMobMenuOpen(false);
-        setCartOpen(false);
-        closeLightbox();
-        closeItemDetailModal();
-        closeConfirmModal();
-      } else if (lbIdx >= 0 && ev.key === 'ArrowLeft') {
-        renderLightboxAt(lbIdx - 1);
-      } else if (lbIdx >= 0 && ev.key === 'ArrowRight') {
-        renderLightboxAt(lbIdx + 1);
+    var mOkOv = document.getElementById('m-ok');
+    var mOkDlg = document.getElementById('m-ok-panel');
+    var mOkTitle = document.getElementById('t-ok');
+    var mOkBody = document.getElementById('m-ok-body');
+    var mOkSm = document.getElementById('m-ok-sm');
+    var mOkDone = document.getElementById('m-ok-done');
+    var mOkClose = document.getElementById('m-ok-close');
+    var mOkIcs = document.getElementById('m-ok-ics');
+    var mOkCancel = document.getElementById('m-ok-cancel');
+    var lastConfirmPayload = null;
+
+    var mDelOv = document.getElementById('m-del');
+    var mDelDlg = document.getElementById('m-del-panel');
+    var mDelClose = document.getElementById('m-del-close');
+    var mDelKeep = document.getElementById('m-del-keep');
+    var mDelConfirm = document.getElementById('m-del-confirm');
+
+    function closeFormModal(){
+      if (mFormOv) { mFormOv.classList.remove('open'); mFormOv.setAttribute('aria-hidden', 'true'); }
+      if (mFormDlg) { mFormDlg.classList.remove('open'); deactivateFocusTrap(mFormDlg); }
+    }
+    function closeConfirmModal(){
+      if (mOkOv) { mOkOv.classList.remove('open'); mOkOv.setAttribute('aria-hidden', 'true'); }
+      if (mOkDlg) { mOkDlg.classList.remove('open'); deactivateFocusTrap(mOkDlg); }
+    }
+    function closeCancelModal(){
+      if (mDelOv) { mDelOv.classList.remove('open'); mDelOv.setAttribute('aria-hidden', 'true'); }
+      if (mDelDlg) { mDelDlg.classList.remove('open'); deactivateFocusTrap(mDelDlg); }
+    }
+
+    function openConfirmModal(opts){
+      opts = opts || {};
+      lastConfirmPayload = opts;
+      if (mOkTitle) mOkTitle.textContent = opts.title || ${JSON.stringify(s.submissionSuccessTitle)};
+      if (mOkBody) mOkBody.textContent = opts.body || ${JSON.stringify(s.submissionSuccessBody)};
+      if (mOkSm) {
+        mOkSm.innerHTML = '';
+        var rows = Array.isArray(opts.summaryRows) ? opts.summaryRows.slice() : [];
+        if (opts.referenceCode && !rows.some(function(r){ return r.value === opts.referenceCode; })) {
+          rows.push({ label: ${JSON.stringify(s.submissionReference)}, value: opts.referenceCode });
+        }
+        mOkSm.style.display = rows.length ? 'grid' : 'none';
+        rows.forEach(function(r){
+          var sp = document.createElement('span');
+          sp.textContent = r.label;
+          var bd = document.createElement('b');
+          bd.textContent = r.value;
+          mOkSm.appendChild(sp);
+          mOkSm.appendChild(bd);
+        });
       }
+      if (mOkOv && mOkDlg) {
+        mOkOv.classList.add('open');
+        mOkOv.setAttribute('aria-hidden', 'false');
+        mOkDlg.classList.add('open');
+        activateFocusTrap(mOkDlg, closeConfirmModal);
+      }
+    }
+
+    function openCancelModal(){
+      if (!mDelOv || !mDelDlg) return;
+      closeConfirmModal();
+      mDelOv.classList.add('open');
+      mDelOv.setAttribute('aria-hidden', 'false');
+      mDelDlg.classList.add('open');
+      activateFocusTrap(mDelDlg, closeCancelModal);
+    }
+
+    function openFormModal(opts){
+      opts = opts || {};
+      mFormOpts = opts;
+      if (!mFormOv || !mFormDlg) return;
+      if (mFormTitle) mFormTitle.textContent = opts.title || ${JSON.stringify(s.modalConfirmTitle)};
+      var cartLbl = (opts.includeCart && cart.length)
+        ? cart.map(function(c){ return c.name + ' ×' + c.qty; }).join(', ') + ' (' + cart.reduce(function(a,c){ return a + c.unitPrice * c.qty; }, 0) + ' ' + defaultCurrencyStr + ')'
+        : '';
+      mFormOpts._cartSummaryLabel = cartLbl;
+      var subTxt = opts.subtitle || cartLbl || (opts.staffName ? ((opts.itemTitle || '') + ' · ' + opts.staffName).trim() : (opts.itemTitle || ''));
+      if (mFormSub) {
+        mFormSub.textContent = subTxt;
+        mFormSub.style.display = subTxt ? '' : 'none';
+      }
+      if (mFormCompanyWrap) mFormCompanyWrap.style.display = opts.showCompany ? '' : 'none';
+      if (mFormDatesWrap) mFormDatesWrap.style.display = opts.showDates ? 'grid' : 'none';
+      if (mFormFulfillmentWrap) mFormFulfillmentWrap.style.display = opts.showFulfillment ? '' : 'none';
+      var dfEl = document.getElementById('m-form-date-from');
+      var dtEl = document.getElementById('m-form-date-to');
+      var ntEl = document.getElementById('m-form-notes');
+      if (dfEl) dfEl.value = opts.dateFrom || '';
+      if (dtEl) dtEl.value = opts.dateTo || '';
+      if (ntEl) ntEl.value = opts.notes || '';
+      if (mFormErr) { mFormErr.hidden = true; mFormErr.textContent = ''; }
+      if (mFormSubmit) {
+        mFormSubmit.classList.remove('is-l', 'is-d');
+        var tSpan = mFormSubmit.querySelector('.t');
+        if (tSpan) tSpan.textContent = opts.submitLabel || ${JSON.stringify(s.modalConfirmSubmit)};
+      }
+      mFormOv.classList.add('open');
+      mFormOv.setAttribute('aria-hidden', 'false');
+      mFormDlg.classList.add('open');
+      activateFocusTrap(mFormDlg, closeFormModal);
+    }
+
+    if (mFormClose) mFormClose.addEventListener('click', closeFormModal);
+    if (mFormLater) mFormLater.addEventListener('click', closeFormModal);
+    if (mFormOv) mFormOv.addEventListener('click', function(ev){ if (ev.target === mFormOv) closeFormModal(); });
+    if (mOkDone) mOkDone.addEventListener('click', closeConfirmModal);
+    if (mOkClose) mOkClose.addEventListener('click', closeConfirmModal);
+    if (mOkOv) mOkOv.addEventListener('click', function(ev){ if (ev.target === mOkOv) closeConfirmModal(); });
+    if (mOkCancel) mOkCancel.addEventListener('click', openCancelModal);
+    if (mDelClose) mDelClose.addEventListener('click', closeCancelModal);
+    if (mDelKeep) mDelKeep.addEventListener('click', function(){
+      closeCancelModal();
+      showToast(${JSON.stringify(s.cancelToastRestored)});
     });
+    if (mDelConfirm) mDelConfirm.addEventListener('click', function(){
+      var restorePayload = lastConfirmPayload;
+      closeCancelModal();
+      showToast(${JSON.stringify(s.cancelToastRemoved)}, function(){
+        if (restorePayload) openConfirmModal(restorePayload);
+        showToast(${JSON.stringify(s.cancelToastRestored)});
+      });
+    });
+    if (mDelOv) mDelOv.addEventListener('click', function(ev){ if (ev.target === mDelOv) closeCancelModal(); });
+
+    if (mOkIcs) {
+      mOkIcs.addEventListener('click', function(){
+        if (!lastConfirmPayload) return;
+        var now = new Date();
+        var start = new Date(now.getTime() + 86400000);
+        start.setHours(10, 0, 0, 0);
+        var end = new Date(start.getTime() + 3600000);
+        function fmtIcs(d){ return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z'); }
+        var desc = (lastConfirmPayload.summaryRows || []).map(function(r){ return r.label + ': ' + r.value; }).join('\\n');
+        var refC = lastConfirmPayload.referenceCode || String(Date.now());
+        var ics = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Atrium//Storefront//FR',
+          'BEGIN:VEVENT',
+          'UID:' + refC + '@atrium.site',
+          'DTSTAMP:' + fmtIcs(now),
+          'DTSTART:' + fmtIcs(start),
+          'DTEND:' + fmtIcs(end),
+          'SUMMARY:' + bizNameStr + ' — ' + (lastConfirmPayload.title || ''),
+          'DESCRIPTION:' + desc,
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ].join('\r\n');
+        var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = refC.toLowerCase() + '.ics';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+      });
+    }
+
+    function shakeInvalidField(inputEl, errEl, msg){
+      if (inputEl) {
+        inputEl.setAttribute('aria-invalid', 'true');
+        inputEl.classList.add('shake');
+        setTimeout(function(){ inputEl.classList.remove('shake'); }, 360);
+        if (inputEl.focus) inputEl.focus();
+      }
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.hidden = false;
+      }
+    }
+
+    if (mFormEl) {
+      mFormEl.addEventListener('submit', function(ev){
+        ev.preventDefault();
+        if (mFormSubmit && (mFormSubmit.classList.contains('is-l') || mFormSubmit.classList.contains('is-d'))) return;
+        var nEl = document.getElementById('m-form-name');
+        var pEl = document.getElementById('m-form-phone');
+        var eEl = document.getElementById('m-form-email');
+        var cEl = document.getElementById('m-form-company');
+        var dfEl = document.getElementById('m-form-date-from');
+        var dtEl = document.getElementById('m-form-date-to');
+        var flEl = document.getElementById('m-form-fulfillment');
+        var ntEl = document.getElementById('m-form-notes');
+        var cleanName = nEl ? nEl.value.trim() : '';
+        var cleanPhone = pEl ? pEl.value.trim() : '';
+        if (nEl) nEl.removeAttribute('aria-invalid');
+        if (pEl) pEl.removeAttribute('aria-invalid');
+        if (cleanName.length < 2) {
+          shakeInvalidField(nEl, mFormErr, ${JSON.stringify(s.fullNameLabel + ' — ' + s.requiredFieldsError)});
+          return;
+        }
+        if (cleanPhone.length < 6) {
+          shakeInvalidField(pEl, mFormErr, ${JSON.stringify(s.phoneInputLabel + ' — ' + s.requiredFieldsError)});
+          return;
+        }
+        if (mFormErr) mFormErr.hidden = true;
+        if (mFormSubmit) mFormSubmit.classList.add('is-l');
+        var startedAt = Date.now();
+        var extraObj = {};
+        if (cEl && cEl.value.trim()) extraObj.company = cEl.value.trim();
+        if (dfEl && dfEl.value) extraObj.dateFrom = dfEl.value;
+        if (dtEl && dtEl.value) extraObj.dateTo = dtEl.value;
+        if (mFormOpts.showFulfillment && flEl) extraObj.fulfillment = flEl.value;
+        var itemsPayload = (mFormOpts.includeCart && cart.length)
+          ? cart.map(function(c){ return { catalogItemId: c.id, quantity: c.qty }; })
+          : [];
+        fetch('/api/public/sites/' + encodeURIComponent(slug) + '/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName: cleanName,
+            customerPhone: cleanPhone,
+            customerEmail: (eEl && eEl.value.trim()) ? eEl.value.trim() : undefined,
+            preferredDate: (dfEl && dfEl.value) ? dfEl.value : undefined,
+            preferredStaffName: mFormOpts.staffName || undefined,
+            selectedCatalogItemId: mFormOpts.itemId || undefined,
+            selectedCatalogTitle: mFormOpts.itemTitle || mFormOpts._cartSummaryLabel || undefined,
+            notes: ntEl ? ntEl.value.trim() : '',
+            extra: Object.keys(extraObj).length ? extraObj : undefined,
+            honeypot: '',
+            consentGiven: true,
+            items: itemsPayload,
+            idempotencyKey: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())
+          })
+        }).then(function(r){ return r.json(); }).then(function(data){
+          var wait = Math.max(0, 1200 - (Date.now() - startedAt));
+          setTimeout(function(){
+            if (mFormSubmit) mFormSubmit.classList.remove('is-l');
+            if (data && data.ok) {
+              if (mFormSubmit) mFormSubmit.classList.add('is-d');
+              var refCode = (data.submission && data.submission.referenceCode) ? data.submission.referenceCode : '';
+              var sRows = [];
+              if (mFormOpts.itemTitle) sRows.push({ label: ${JSON.stringify(s.selectService)}, value: mFormOpts.itemTitle });
+              if (mFormOpts._cartSummaryLabel) sRows.push({ label: ${JSON.stringify(s.cartTitle)}, value: mFormOpts._cartSummaryLabel });
+              if (mFormOpts.staffName) sRows.push({ label: ${JSON.stringify(s.stepStaff)}, value: mFormOpts.staffName });
+              if (dfEl && dfEl.value && dtEl && dtEl.value) {
+                sRows.push({ label: ${JSON.stringify(s.fromDate + ' → ' + s.toDate)}, value: dfEl.value + ' → ' + dtEl.value });
+              } else if (dfEl && dfEl.value) {
+                sRows.push({ label: ${JSON.stringify(s.stepDate)}, value: dfEl.value });
+              }
+              if (mFormOpts.showFulfillment && flEl) {
+                sRows.push({
+                  label: ${JSON.stringify(s.fulfillmentLabel)},
+                  value: flEl.value === 'pickup' ? ${JSON.stringify(s.pickupOption)} : ${JSON.stringify(s.deliveryOption)}
+                });
+              }
+              sRows.push({ label: ${JSON.stringify(s.fullNameLabel)}, value: cleanName });
+              sRows.push({ label: ${JSON.stringify(s.phoneInputLabel)}, value: cleanPhone });
+              setTimeout(function(){
+                if (mFormSubmit) mFormSubmit.classList.remove('is-d');
+                if (mFormOpts.includeCart) {
+                  cart = [];
+                  syncCartUi();
+                }
+                mFormEl.reset();
+                closeFormModal();
+                openConfirmModal({
+                  referenceCode: refCode,
+                  summaryRows: sRows,
+                  title: ${JSON.stringify(s.submissionSuccessTitle)},
+                  body: ${JSON.stringify(s.submissionSuccessBody)}
+                });
+              }, 1400);
+            } else if (mFormErr) {
+              mFormErr.textContent = (data && data.error) ? data.error : ${JSON.stringify(s.requiredFieldsError)};
+              mFormErr.hidden = false;
+            }
+          }, wait);
+        }).catch(function(err){
+          var wait = Math.max(0, 1200 - (Date.now() - startedAt));
+          setTimeout(function(){
+            if (mFormSubmit) mFormSubmit.classList.remove('is-l');
+            if (mFormErr) {
+              mFormErr.textContent = (err && err.message) ? err.message : 'Network error';
+              mFormErr.hidden = false;
+            }
+          }, wait);
+        });
+      });
+    }
 
     /* Voucher verification */
     var voucherBtn = document.getElementById('atr-voucher-btn');
@@ -2812,128 +3420,187 @@ export function renderModularPublicSiteHtml(params: {
       });
     }
 
+    /* Single-screen Public Form Submit */
     var form = document.getElementById('atr-public-form');
     if (form) {
-      var stepCur = form.hasAttribute('data-booking-step') ? 1 : 0;
-      var stepPrev = document.getElementById('atr-step-prev');
-      var stepNext = document.getElementById('atr-step-next');
-      var submitBtnEl = document.getElementById('atr-form-submit');
-      function setBookingStep(n){
-        if (!stepCur) return;
-        stepCur = Math.max(1, Math.min(3, n));
-        form.setAttribute('data-booking-step', String(stepCur));
-        form.querySelectorAll('[data-step-btn]').forEach(function(b){
-          var act = Number(b.getAttribute('data-step-btn')) === stepCur;
-          b.setAttribute('aria-selected', act ? 'true' : 'false');
-          b.style.background = act ? 'var(--a)' : 'transparent';
-          b.style.color = act ? 'var(--a-fg,#FFFFFF)' : 'var(--mod-fg,#14110F)';
-          b.style.borderColor = act ? 'var(--a)' : 'var(--mod-line,#E4DCD5)';
-        });
-        form.querySelectorAll('[data-step-panel]').forEach(function(p){
-          var show = Number(p.getAttribute('data-step-panel')) === stepCur;
-          p.hidden = !show;
-          p.style.display = show ? 'flex' : 'none';
-        });
-        if (stepPrev) stepPrev.hidden = stepCur <= 1;
-        if (stepNext) stepNext.hidden = stepCur >= 3;
-        if (submitBtnEl) { submitBtnEl.hidden = stepCur < 3; submitBtnEl.style.display = stepCur < 3 ? 'none' : ''; }
-      }
-      setBookingStepFn = setBookingStep;
-      if (stepCur) {
-        form.querySelectorAll('[data-step-btn]').forEach(function(b){
-          b.addEventListener('click', function(){ setBookingStep(Number(b.getAttribute('data-step-btn') || 1)); });
-        });
-        if (stepPrev) stepPrev.addEventListener('click', function(){ setBookingStep(stepCur - 1); });
-        if (stepNext) stepNext.addEventListener('click', function(){ setBookingStep(stepCur + 1); });
-        setBookingStep(1);
-      }
-
       form.addEventListener('submit', function(ev){
         ev.preventDefault();
-        if (stepCur && stepCur < 3) { setBookingStep(stepCur + 1); return; }
         var nameIn = document.getElementById('atr-form-name');
         var phoneIn = document.getElementById('atr-form-phone');
         var errBox = document.getElementById('atr-form-error');
         var submitBtn = document.getElementById('atr-form-submit');
         if (!nameIn || !phoneIn) return;
-        if (!nameIn.value.trim()) {
-          nameIn.classList.add('shake');
-          setTimeout(function(){ nameIn.classList.remove('shake'); }, 380);
+        if (submitBtn && (submitBtn.classList.contains('is-l') || submitBtn.classList.contains('is-d'))) return;
+        nameIn.removeAttribute('aria-invalid');
+        phoneIn.removeAttribute('aria-invalid');
+        var cleanName = nameIn.value.trim();
+        var cleanPhone = phoneIn.value.trim();
+        if (cleanName.length < 2) {
+          shakeInvalidField(nameIn, errBox, ${JSON.stringify(s.fullNameLabel + ' — ' + s.requiredFieldsError)});
           return;
         }
-        if (!phoneIn.value.trim()) {
-          phoneIn.classList.add('shake');
-          setTimeout(function(){ phoneIn.classList.remove('shake'); }, 380);
+        if (cleanPhone.length < 6) {
+          shakeInvalidField(phoneIn, errBox, ${JSON.stringify(s.phoneInputLabel + ' — ' + s.requiredFieldsError)});
           return;
         }
+        if (errBox) errBox.hidden = true;
         if (submitBtn) submitBtn.classList.add('is-l');
+        var startedAt = Date.now();
         var fd = new FormData(form);
         var branchSel = document.getElementById('atr-form-branch');
         var branchName = branchSel && branchSel.selectedOptions && branchSel.selectedOptions[0] ? branchSel.selectedOptions[0].text : undefined;
+        var itemSelEl = document.getElementById('atr-form-item');
+        var selectedItemTitle = itemSelEl && itemSelEl.selectedOptions && itemSelEl.selectedOptions[0] && itemSelEl.value
+          ? itemSelEl.selectedOptions[0].text
+          : '';
+        var wilayaSel = document.getElementById('atr-form-wilaya');
+        var wilayaLabelVal = wilayaSel && wilayaSel.selectedOptions && wilayaSel.selectedOptions[0] && wilayaSel.value
+          ? wilayaSel.selectedOptions[0].text
+          : '';
+        var extraObj = {};
+        if (fd.get('branchId')) { extraObj.branchId = String(fd.get('branchId')); extraObj.branchName = branchName || ''; }
+        ['plateNumber', 'company', 'budgetEstimate', 'timeline', 'quantity', 'propertyAddress', 'propertyType', 'propertyArea', 'blueprintRef'].forEach(function(k){
+          var v = fd.get(k);
+          if (v && String(v).trim()) extraObj[k] = String(v).trim();
+        });
         var itemsPayload = cart.map(function(c){ return { catalogItemId: c.id, quantity: c.qty }; });
         fetch('/api/public/sites/' + encodeURIComponent(slug) + '/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            customerName: fd.get('customerName'),
-            customerPhone: fd.get('customerPhone'),
+            customerName: cleanName,
+            customerPhone: cleanPhone,
             customerEmail: fd.get('customerEmail') || undefined,
             wilayaCode: fd.get('wilayaCode') ? Number(fd.get('wilayaCode')) : undefined,
             commune: fd.get('commune') || undefined,
             preferredDate: fd.get('preferredDate') || undefined,
             preferredTime: fd.get('preferredTime') || undefined,
             preferredStaffName: fd.get('preferredStaffName') || undefined,
+            selectedCatalogItemId: fd.get('selectedCatalogItemId') || undefined,
+            selectedCatalogTitle: selectedItemTitle || undefined,
             notes: fd.get('notes') || '',
             voucherCode: fd.get('voucherCode') || undefined,
-            extra: fd.get('branchId') ? { branchId: String(fd.get('branchId')), branchName: branchName || '' } : undefined,
+            extra: Object.keys(extraObj).length ? extraObj : undefined,
             honeypot: fd.get('website_hp') || '',
             consentGiven: true,
             items: itemsPayload,
             idempotencyKey: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())
           })
         }).then(function(r){ return r.json(); }).then(function(data){
-          if (submitBtn) submitBtn.classList.remove('is-l');
-          if (data && data.ok) {
-            if (submitBtn) submitBtn.classList.add('is-d');
-            if (confRef) confRef.textContent = (data.submission && data.submission.referenceCode) ? data.submission.referenceCode : '';
-            if (confOv) confOv.classList.add('open');
-            if (confMd) confMd.classList.add('open');
-            form.reset();
-            cart = [];
-            syncCartUi();
-            showToast(${JSON.stringify(afterSubmitMsg || s.submissionSuccessTitle)});
-            setTimeout(function(){ if (submitBtn) submitBtn.classList.remove('is-d'); }, 1400);
-          } else if (errBox) {
-            errBox.textContent = (data && data.error) ? data.error : ${JSON.stringify(s.requiredFieldsError)};
-            errBox.hidden = false;
-          }
+          var wait = Math.max(0, 1200 - (Date.now() - startedAt));
+          setTimeout(function(){
+            if (submitBtn) submitBtn.classList.remove('is-l');
+            if (data && data.ok) {
+              if (submitBtn) submitBtn.classList.add('is-d');
+              var refCode = (data.submission && data.submission.referenceCode) ? data.submission.referenceCode : '';
+              var rows = [];
+              if (selectedItemTitle) rows.push({ label: ${JSON.stringify(s.selectService)}, value: selectedItemTitle });
+              if (fd.get('preferredStaffName')) rows.push({ label: ${JSON.stringify(s.stepStaff)}, value: String(fd.get('preferredStaffName')) });
+              if (branchName && fd.get('branchId')) rows.push({ label: ${JSON.stringify(s.branchLabel)}, value: branchName });
+              if (fd.get('preferredDate')) rows.push({ label: ${JSON.stringify(s.stepDate)}, value: String(fd.get('preferredDate')) + (fd.get('preferredTime') ? ' · ' + String(fd.get('preferredTime')) : '') });
+              if (extraObj.plateNumber) rows.push({ label: ${JSON.stringify(s.plateNumberLabel)}, value: extraObj.plateNumber });
+              if (extraObj.company) rows.push({ label: ${JSON.stringify(s.companyLabel)}, value: extraObj.company });
+              if (extraObj.propertyAddress) rows.push({ label: ${JSON.stringify(s.propertyAddressLabel)}, value: extraObj.propertyAddress });
+              if (extraObj.propertyType) rows.push({ label: ${JSON.stringify(s.propertyTypeLabel)}, value: extraObj.propertyType });
+              if (extraObj.propertyArea) rows.push({ label: ${JSON.stringify(s.propertyAreaLabel)}, value: extraObj.propertyArea });
+              if (extraObj.blueprintRef) rows.push({ label: ${JSON.stringify(s.blueprintRefLabel)}, value: extraObj.blueprintRef });
+              if (extraObj.quantity) rows.push({ label: ${JSON.stringify(s.estimatedQtyLabel)}, value: extraObj.quantity });
+              if (extraObj.budgetEstimate) rows.push({ label: ${JSON.stringify(s.budgetEstimateLabel)}, value: extraObj.budgetEstimate });
+              if (extraObj.timeline) rows.push({ label: ${JSON.stringify(s.desiredTimelineLabel)}, value: extraObj.timeline });
+              if (wilayaLabelVal) rows.push({ label: ${JSON.stringify(s.wilayaLabel)}, value: wilayaLabelVal });
+              if (fd.get('commune')) rows.push({ label: ${JSON.stringify(s.communeLabel)}, value: String(fd.get('commune')) });
+              rows.push({ label: ${JSON.stringify(s.fullNameLabel)}, value: cleanName });
+              rows.push({ label: ${JSON.stringify(s.phoneInputLabel)}, value: cleanPhone });
+              setTimeout(function(){
+                if (submitBtn) submitBtn.classList.remove('is-d');
+                form.reset();
+                cart = [];
+                syncCartUi();
+                openConfirmModal({
+                  referenceCode: refCode,
+                  summaryRows: rows,
+                  title: ${JSON.stringify(s.submissionSuccessTitle)},
+                  body: ${JSON.stringify(s.submissionSuccessBody)}
+                });
+                showToast(${JSON.stringify(afterSubmitMsg || s.submissionSuccessTitle)});
+              }, 1400);
+            } else if (errBox) {
+              errBox.textContent = (data && data.error) ? data.error : ${JSON.stringify(s.requiredFieldsError)};
+              errBox.hidden = false;
+            }
+          }, wait);
         }).catch(function(err){
-          if (submitBtn) submitBtn.classList.remove('is-l');
-          if (errBox) {
-            errBox.textContent = (err && err.message) ? err.message : 'Network error';
-            errBox.hidden = false;
-          }
+          var wait = Math.max(0, 1200 - (Date.now() - startedAt));
+          setTimeout(function(){
+            if (submitBtn) submitBtn.classList.remove('is-l');
+            if (errBox) {
+              errBox.textContent = (err && err.message) ? err.message : 'Network error';
+              errBox.hidden = false;
+            }
+          }, wait);
         });
       });
     }
 
-    /* Parcel Tracker */
+    /* Parcel Tracker with connected 4-stage timeline */
     var trackerForm = document.getElementById('atr-tracker-form');
     if (trackerForm) {
+      var trackSubmitBtn = document.getElementById('atr-tracker-submit');
+      function updateTrackerTimeline(activeIdx){
+        document.querySelectorAll('#atr-tracker-stages [data-track-stage]').forEach(function(st){
+          var idx = Number(st.getAttribute('data-track-stage') || 0);
+          var reached = activeIdx >= 0 && idx <= activeIdx;
+          var dot = st.querySelector('[data-track-dot]');
+          var lbl = st.querySelector('[data-track-lbl]');
+          if (dot) {
+            dot.style.background = reached ? 'var(--a)' : 'var(--mod-card-bg,#FFFFFF)';
+            dot.style.borderColor = reached ? 'var(--a)' : 'var(--mod-line,#E4DCD5)';
+            dot.style.color = reached ? 'var(--a-fg,#FFFFFF)' : 'var(--mod-muted,#524B45)';
+          }
+          if (lbl) {
+            lbl.style.color = reached ? 'var(--mod-fg,#14110F)' : 'var(--mod-muted,#524B45)';
+          }
+        });
+      }
       trackerForm.addEventListener('submit', function(ev){
         ev.preventDefault();
         var inp = document.getElementById('atr-tracker-input');
         var out = document.getElementById('atr-tracker-output');
         if (!inp || !inp.value.trim()) return;
+        if (trackSubmitBtn) trackSubmitBtn.classList.add('is-l');
+        var startedAt = Date.now();
         fetch('/api/public/sites/' + encodeURIComponent(slug) + '/track?ref=' + encodeURIComponent(inp.value.trim()))
           .then(function(r){ return r.json(); })
           .then(function(d){
-            if (!out) return;
-            out.hidden = false;
-            out.textContent = (d && d.found) ? (d.referenceCode + ' · ' + d.status + (d.wilayaName ? ' · ' + d.wilayaName : '')) : ${JSON.stringify(s.trackNotFound)};
+            var wait = Math.max(0, 1200 - (Date.now() - startedAt));
+            setTimeout(function(){
+              if (trackSubmitBtn) {
+                trackSubmitBtn.classList.remove('is-l');
+                trackSubmitBtn.classList.add('is-d');
+                setTimeout(function(){ trackSubmitBtn.classList.remove('is-d'); }, 1400);
+              }
+              if (d && d.found) {
+                var stKey = String(d.status || '').toLowerCase();
+                var stIdx = stKey.indexOf('deliver') >= 0 || stKey.indexOf('completed') >= 0 ? 3
+                  : (stKey.indexOf('transit') >= 0 || stKey.indexOf('confirmed') >= 0 ? 2 : 1);
+                updateTrackerTimeline(stIdx);
+                if (out) {
+                  out.hidden = false;
+                  out.textContent = d.referenceCode + ' · ' + d.status + (d.wilayaName ? ' · ' + d.wilayaName : '');
+                }
+              } else {
+                updateTrackerTimeline(-1);
+                if (out) { out.hidden = false; out.textContent = ${JSON.stringify(s.trackNotFound)}; }
+              }
+            }, wait);
           })
           .catch(function(err){
-            if (out) { out.hidden = false; out.textContent = String(err && err.message ? err.message : 'Error'); }
+            var wait = Math.max(0, 1200 - (Date.now() - startedAt));
+            setTimeout(function(){
+              if (trackSubmitBtn) trackSubmitBtn.classList.remove('is-l');
+              updateTrackerTimeline(-1);
+              if (out) { out.hidden = false; out.textContent = String(err && err.message ? err.message : 'Error'); }
+            }, wait);
           });
       });
     }
@@ -2966,15 +3633,15 @@ export function renderModularPublicSiteHtml(params: {
   <style>${SELF_HOSTED_FONTS_CSS}\n${SITE_MOTION_CSS}\n${SSR_LAYOUT_CSS}</style>
 </head>
 <body>
-  <div id="atrium-site-root" data-atrium-site="true" data-category="${escapeHtml(category)}" data-bg-treatment="${escapeHtml(globalBackground)}" dir="${dir}" style="background:${escapeHtml(globalPreset.backgroundCss || globalPreset.surfaceBg)};--a:${escapeHtml(accentHex)};--a-fg:${escapeHtml(accentFg)};--site-bg:${escapeHtml(globalPreset.surfaceBg)};--site-alt:${escapeHtml(globalPreset.surfaceAlt)};--site-card:${escapeHtml(globalPreset.cardBg)};--site-fg:${escapeHtml(globalPreset.inkPrimary)};--site-line:${escapeHtml(globalPreset.lineColor)};--site-header-bg:${escapeHtml(globalPreset.headerBg)}">
+  <div id="atrium-site-root" data-atrium-site="true" data-category="${escapeHtml(category)}" data-bg-treatment="${escapeHtml(globalBackground)}" dir="${dir}" style="background:${escapeHtml(globalPreset.backgroundCss || globalPreset.surfaceBg)};--a:${escapeHtml(accentHex)};--a-fg:${escapeHtml(accentFg)};--a-dark:${escapeHtml(accentDark)};--a-dark-fg:${escapeHtml(accentDarkFg)};--site-bg:${escapeHtml(globalPreset.surfaceBg)};--site-alt:${escapeHtml(globalPreset.surfaceAlt)};--site-card:${escapeHtml(globalPreset.cardBg)};--site-fg:${escapeHtml(globalPreset.inkPrimary)};--site-line:${escapeHtml(globalPreset.lineColor)};--site-header-bg:${escapeHtml(globalPreset.headerBg)}">
     <div class="sr-only" aria-hidden="true">${getReferenceSymbolSheet()}</div>
     ${visibleCatalog.length < 4 ? '<input type="search" id="siteSearchInput" class="sr-only" aria-hidden="true" tabindex="-1" />' : ''}
     ${modulesHtml}
     <div id="atr-cart-overlay" class="ov" aria-hidden="true">
-      <div id="atr-cart-drawer" class="md2 dr" role="dialog" aria-label="${escapeHtml(s.cartTitle)}">
+      <div id="atr-cart-drawer" class="md2 dr" role="dialog" aria-modal="true" aria-label="${escapeHtml(s.cartTitle)}">
         <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--site-line,#E4DCD5)">
           <strong style="font:700 20px ${headingFont}">${escapeHtml(s.cartTitle)}</strong>
-          <button type="button" id="atr-close-cart" class="btn sm gh" style="border-radius:8px">${escapeHtml(s.close)}</button>
+          <button type="button" id="atr-close-cart" class="xb" aria-label="${escapeHtml(s.close)}" style="position:static;flex-shrink:0"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
         </div>
         <div id="atr-cart-items" style="flex:1;overflow-y:auto"></div>
         <div style="display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--site-line,#E4DCD5)">
@@ -2984,21 +3651,21 @@ export function renderModularPublicSiteHtml(params: {
         </div>
       </div>
     </div>
-    <div id="atr-lb-ov" class="ov" aria-hidden="true">
-      <div id="atr-lb-dialog" class="md2 lbx" role="dialog" aria-modal="true" aria-label="${escapeHtml(s.close)}">
-        <button type="button" id="atr-lb-close" aria-label="${escapeHtml(s.close)}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:10;width:36px;height:36px;border-radius:10px;background:rgba(14,11,10,.8);border:1px solid rgba(255,255,255,.25);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:20px;line-height:1">×</button>
-        <button type="button" id="atr-lb-prev" aria-label="${escapeHtml(s.previous)}" style="position:absolute;top:50%;inset-inline-start:12px;transform:translateY(-50%);z-index:10;width:38px;height:38px;border-radius:10px;background:rgba(14,11,10,.8);border:1px solid rgba(255,255,255,.25);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1">${isRtl ? '›' : '‹'}</button>
-        <button type="button" id="atr-lb-next" aria-label="${escapeHtml(s.next)}" style="position:absolute;top:50%;inset-inline-end:12px;transform:translateY(-50%);z-index:10;width:38px;height:38px;border-radius:10px;background:rgba(14,11,10,.8);border:1px solid rgba(255,255,255,.25);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1">${isRtl ? '‹' : '›'}</button>
+    <div id="lb" class="ov" role="dialog" aria-modal="true" aria-hidden="true" aria-label="${escapeHtml(s.close)}">
+      <div id="atr-lb-dialog" class="md2 lbx">
+        <button type="button" id="atr-lb-close" class="xb" aria-label="${escapeHtml(s.close)}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+        <button type="button" id="atr-lb-prev" class="ib pv" aria-label="${escapeHtml(s.previous)}" style="inset-inline-start:16px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="${isRtl ? '9 18 15 12 9 6' : '15 18 9 12 15 6'}"/></svg></button>
+        <button type="button" id="atr-lb-next" class="ib nx" aria-label="${escapeHtml(s.next)}" style="inset-inline-end:16px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="${isRtl ? '15 18 9 12 15 6' : '9 18 15 12 9 6'}"/></svg></button>
         <div id="atr-lb-stage" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#0E0B0A"></div>
-        <div id="atr-lb-bar" style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(to top,rgba(10,8,7,.88),transparent);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13.5px">
+        <div id="atr-lb-bar" style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(to top,rgba(10,8,7,.9),transparent);color:#FFFFFF;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13.5px">
           <span id="atr-lb-cap" style="font-weight:500"></span>
-          <span id="atr-lb-count" style="font-size:11.5px;opacity:.75;font-variant-numeric:tabular-nums"></span>
+          <span id="atr-lb-count" style="font-size:11.5px;opacity:.85;font-variant-numeric:tabular-nums"></span>
         </div>
       </div>
     </div>
     <div id="itemDetailModalOverlay" class="ov" role="dialog" aria-modal="true" aria-hidden="true">
-      <div id="itemDetailModal" class="md2 dtl relative">
-        <button type="button" id="atr-dtl-close" aria-label="${escapeHtml(s.close)}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:20;width:36px;height:36px;border-radius:10px;background:rgba(14,11,10,.8);border:1px solid rgba(255,255,255,.25);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:20px;line-height:1">×</button>
+      <div id="itemDetailModal" class="md2 dtl" style="position:relative">
+        <button type="button" id="atr-dtl-close" class="xb" aria-label="${escapeHtml(s.close)}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
         <div class="atr-dtl-wrap">
           <div id="atr-dtl-vis" class="atr-dtl-vis"></div>
           <div id="atr-dtl-body" class="atr-dtl-body"></div>
@@ -3006,13 +3673,92 @@ export function renderModularPublicSiteHtml(params: {
         </div>
       </div>
     </div>
-    <div id="atr-confirm-ov" class="ov">
-      <div id="atr-confirm-md" class="md2" role="dialog" aria-modal="true" aria-label="${escapeHtml(s.submissionSuccessTitle)}">
-        <svg class="okc" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" /><path d="M25 41 L36 52 L56 30" /></svg>
-        <h3 style="font:700 28px ${headingFont};margin:0">${escapeHtml(s.submissionSuccessTitle)}</h3>
-        <p style="font-size:14px;opacity:.78;margin:0">${escapeHtml(s.submissionSuccessBody)}</p>
-        <div id="atr-confirm-ref" style="font-family:monospace;font-weight:700;color:${escapeHtml(accentHex)}"></div>
-        <button type="button" id="atr-confirm-close" class="btn b1 sm">${escapeHtml(s.close)}</button>
+    <div id="m-form" class="ov" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="m-form-title">
+      <div id="m-form-panel" class="md2" style="position:relative;text-align:start;align-items:stretch;width:min(520px,100%);max-height:min(90vh,720px);overflow-y:auto">
+        <button type="button" id="m-form-close" class="xb" aria-label="${escapeHtml(s.close)}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+        <div style="text-align:center;padding:0 16px">
+          <h3 id="m-form-title">${escapeHtml(s.modalConfirmTitle)}</h3>
+          <p id="m-form-sub" style="margin-top:6px;display:none"></p>
+        </div>
+        <form id="m-form-el" style="display:flex;flex-direction:column;gap:14px;width:100%" novalidate>
+          <label class="fl">
+            <input type="text" id="m-form-name" name="modal_name" placeholder=" " required autocomplete="name" />
+            <span class="atr-fl-label">${escapeHtml(s.fullNameLabel)} *</span>
+          </label>
+          <div class="atr-g2" style="gap:12px">
+            <label class="fl">
+              <input type="tel" id="m-form-phone" name="modal_phone" placeholder=" " required autocomplete="tel" />
+              <span class="atr-fl-label">${escapeHtml(s.phoneInputLabel)} *</span>
+            </label>
+            <label class="fl">
+              <input type="email" id="m-form-email" name="modal_email" placeholder=" " autocomplete="email" />
+              <span class="atr-fl-label">${escapeHtml(s.emailInputLabel)}</span>
+            </label>
+          </div>
+          <div id="m-form-company-wrap" style="display:none">
+            <label class="fl">
+              <input type="text" id="m-form-company" name="modal_company" placeholder=" " />
+              <span class="atr-fl-label">${escapeHtml(s.companyLabel)}</span>
+            </label>
+          </div>
+          <div id="m-form-dates-wrap" class="atr-g2" style="gap:12px;display:none">
+            <label class="fl">
+              <input type="date" id="m-form-date-from" name="modal_date_from" placeholder=" " />
+              <span class="atr-fl-label">${escapeHtml(s.fromDate)}</span>
+            </label>
+            <label class="fl">
+              <input type="date" id="m-form-date-to" name="modal_date_to" placeholder=" " />
+              <span class="atr-fl-label">${escapeHtml(s.toDate)}</span>
+            </label>
+          </div>
+          <div id="m-form-fulfillment-wrap" style="display:none">
+            <label class="fl">
+              <select id="m-form-fulfillment" name="modal_fulfillment" data-filled="true">
+                <option value="delivery">${escapeHtml(s.deliveryOption)}</option>
+                <option value="pickup">${escapeHtml(s.pickupOption)}</option>
+              </select>
+              <span class="atr-fl-label">${escapeHtml(s.fulfillmentLabel)}</span>
+            </label>
+          </div>
+          <label class="fl">
+            <textarea id="m-form-notes" name="modal_notes" placeholder=" "></textarea>
+            <span class="atr-fl-label">${escapeHtml(s.notesLabel)}</span>
+          </label>
+          <p id="m-form-error" class="er" style="text-align:center" role="alert" hidden></p>
+          <div class="bt2">
+            <button type="button" id="m-form-later" class="btn b1 gh sm">${escapeHtml(s.modalLater)}</button>
+            <button type="submit" id="m-form-submit" class="btn b1 ldb sm">
+              <span class="spn" aria-hidden="true"></span>
+              <svg class="cks" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>
+              <span class="t">${escapeHtml(s.modalConfirmSubmit)}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div id="m-ok" class="ov" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="t-ok">
+      <div id="m-ok-panel" class="md2" style="position:relative">
+        <button type="button" id="m-ok-close" class="xb" aria-label="${escapeHtml(s.close)}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+        <svg class="okc" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" /><path d="M26 43l11 11 22-24" /></svg>
+        <h3 id="t-ok">${escapeHtml(s.submissionSuccessTitle)}</h3>
+        <p id="m-ok-body">${escapeHtml(s.submissionSuccessBody)}</p>
+        <div id="m-ok-sm" class="sm"></div>
+        <div class="bt2">
+          <button type="button" id="m-ok-cancel" class="btn b1 gh sm">${escapeHtml(s.cancelModalConfirm)}</button>
+          <button type="button" id="m-ok-ics" class="btn b1 gh sm">${escapeHtml(s.addToCalendarLabel)}</button>
+          <button type="button" id="m-ok-done" class="btn b1 sm">${escapeHtml(s.doneLabel)}</button>
+        </div>
+      </div>
+    </div>
+    <div id="m-del" class="ov" role="alertdialog" aria-modal="true" aria-hidden="true" aria-labelledby="m-del-title">
+      <div id="m-del-panel" class="md2" style="position:relative">
+        <button type="button" id="m-del-close" class="xb" aria-label="${escapeHtml(s.close)}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+        <h3 id="m-del-title">${escapeHtml(s.cancelModalTitle)}</h3>
+        <p>${escapeHtml(s.cancelModalBody)}</p>
+        <div class="bt2">
+          <button type="button" id="m-del-keep" class="btn b1 gh sm">${escapeHtml(s.cancelModalKeep)}</button>
+          <button type="button" id="m-del-confirm" class="btn b1 dg sm">${escapeHtml(s.cancelModalConfirm)}</button>
+        </div>
       </div>
     </div>
     <div id="siteToast" class="tsts" aria-live="polite"></div>

@@ -159,6 +159,46 @@ export interface WebsiteUiStrings {
   fillSectionSample: string;
   fillEmptySections: string;
   hiddenSectionsNotice: string;
+
+  // Modals (#m-form, #m-ok, #m-del) & category single-screen form fields
+  modalConfirmTitle: string;
+  modalLater: string;
+  modalConfirmSubmit: string;
+  modalCheckoutTitle: string;
+  modalRentalTitle: string;
+  modalCohortTitle: string;
+  modalQuoteTitle: string;
+  cancelModalTitle: string;
+  cancelModalBody: string;
+  cancelModalKeep: string;
+  cancelModalConfirm: string;
+  cancelToastRemoved: string;
+  cancelToastRestored: string;
+  doneLabel: string;
+  addToCalendarLabel: string;
+  plateNumberLabel: string;
+  projectTypeLabel: string;
+  budgetEstimateLabel: string;
+  desiredTimelineLabel: string;
+  companyLabel: string;
+  desiredProductsLabel: string;
+  estimatedQtyLabel: string;
+  legalDomainLabel: string;
+  situationLabel: string;
+  propertyAddressLabel: string;
+  propertyTypeLabel: string;
+  propertyAreaLabel: string;
+  propertyCityLabel: string;
+  maxBudgetLabel: string;
+  roomsLabel: string;
+  blueprintRefLabel: string;
+  workTypeLabel: string;
+  siteAddressLabel: string;
+  searchPropertiesCta: string;
+  verifyAvailabilityBtn: string;
+  fulfillmentLabel: string;
+  pickupOption: string;
+  deliveryOption: string;
 }
 
 const FR_STRINGS: WebsiteUiStrings = {
@@ -309,6 +349,45 @@ const FR_STRINGS: WebsiteUiStrings = {
   fillSectionSample: 'Pré-remplir avec des exemples',
   fillEmptySections: 'Pré-remplir les sections vides',
   hiddenSectionsNotice: 'sections vides masquées sur le site public',
+
+  modalConfirmTitle: 'Réserver un créneau',
+  modalLater: 'Plus tard',
+  modalConfirmSubmit: 'Confirmer',
+  modalCheckoutTitle: 'Finaliser la commande',
+  modalRentalTitle: 'Réserver ce matériel',
+  modalCohortTitle: 'Rejoindre une promotion',
+  modalQuoteTitle: 'Demander un devis',
+  cancelModalTitle: 'Annuler la demande ?',
+  cancelModalBody: 'Le créneau ou la sélection sera libéré. Vous pourrez réserver à nouveau.',
+  cancelModalKeep: 'Garder',
+  cancelModalConfirm: 'Annuler le rendez-vous',
+  cancelToastRemoved: 'Rendez-vous annulé',
+  cancelToastRestored: 'Rendez-vous conservé',
+  doneLabel: 'Terminé',
+  addToCalendarLabel: 'Ajouter au calendrier',
+  plateNumberLabel: 'Immatriculation',
+  projectTypeLabel: 'Type de projet',
+  budgetEstimateLabel: 'Budget estimé',
+  desiredTimelineLabel: 'Délai souhaité',
+  companyLabel: 'Entreprise',
+  desiredProductsLabel: 'Produits souhaités',
+  estimatedQtyLabel: 'Quantités estimées',
+  legalDomainLabel: 'Domaine',
+  situationLabel: 'Votre situation',
+  propertyAddressLabel: 'Adresse du bien',
+  propertyTypeLabel: 'Type de bien',
+  propertyAreaLabel: 'Surface (m²)',
+  propertyCityLabel: 'Quartier ou ville',
+  maxBudgetLabel: 'Budget max',
+  roomsLabel: 'Pièces',
+  blueprintRefLabel: 'Référence ou plan',
+  workTypeLabel: 'Type de travaux',
+  siteAddressLabel: 'Adresse du chantier',
+  searchPropertiesCta: 'Rechercher les biens',
+  verifyAvailabilityBtn: 'Vérifier',
+  fulfillmentLabel: 'Mode de retrait',
+  pickupOption: 'Retrait sur place',
+  deliveryOption: 'Livraison',
 };
 
 const EN_STRINGS: WebsiteUiStrings = {
@@ -459,6 +538,45 @@ const EN_STRINGS: WebsiteUiStrings = {
   fillSectionSample: 'Pre-fill with samples',
   fillEmptySections: 'Pre-fill empty sections',
   hiddenSectionsNotice: 'empty sections hidden on live site',
+
+  modalConfirmTitle: 'Book a slot',
+  modalLater: 'Later',
+  modalConfirmSubmit: 'Confirm',
+  modalCheckoutTitle: 'Complete your order',
+  modalRentalTitle: 'Book this item',
+  modalCohortTitle: 'Join a cohort',
+  modalQuoteTitle: 'Request a quote',
+  cancelModalTitle: 'Cancel booking?',
+  cancelModalBody: 'Your slot will be released for another customer. You can book again anytime.',
+  cancelModalKeep: 'Keep it',
+  cancelModalConfirm: 'Cancel booking',
+  cancelToastRemoved: 'Booking cancelled',
+  cancelToastRestored: 'Booking kept',
+  doneLabel: 'Done',
+  addToCalendarLabel: 'Add to calendar',
+  plateNumberLabel: 'Plate number',
+  projectTypeLabel: 'Project type',
+  budgetEstimateLabel: 'Estimated budget',
+  desiredTimelineLabel: 'Desired timeline',
+  companyLabel: 'Company',
+  desiredProductsLabel: 'Desired products',
+  estimatedQtyLabel: 'Estimated quantities',
+  legalDomainLabel: 'Practice area',
+  situationLabel: 'Your situation',
+  propertyAddressLabel: 'Property address',
+  propertyTypeLabel: 'Property type',
+  propertyAreaLabel: 'Area (m²)',
+  propertyCityLabel: 'District or city',
+  maxBudgetLabel: 'Max budget',
+  roomsLabel: 'Rooms',
+  blueprintRefLabel: 'Reference or blueprint',
+  workTypeLabel: 'Type of work',
+  siteAddressLabel: 'Site address',
+  searchPropertiesCta: 'Search properties',
+  verifyAvailabilityBtn: 'Check',
+  fulfillmentLabel: 'Fulfillment',
+  pickupOption: 'Pickup in store',
+  deliveryOption: 'Delivery',
 };
 
 const AR_STRINGS: WebsiteUiStrings = {
@@ -609,6 +727,45 @@ const AR_STRINGS: WebsiteUiStrings = {
   fillSectionSample: 'ملء بأمثلة جاهزة',
   fillEmptySections: 'ملء الأقسام الفارغة',
   hiddenSectionsNotice: 'أقسام فارغة مخفية في الموقع العام',
+
+  modalConfirmTitle: 'حجز موعد',
+  modalLater: 'لاحقاً',
+  modalConfirmSubmit: 'تأكيد',
+  modalCheckoutTitle: 'إتمام الطلب',
+  modalRentalTitle: 'حجز هذا العنصر',
+  modalCohortTitle: 'التسجيل في الدورة',
+  modalQuoteTitle: 'طلب عرض سعر',
+  cancelModalTitle: 'إلغاء الحجز؟',
+  cancelModalBody: 'سيتم تحرير الموعد لعميل آخر، ويمكنك الحجز مجدداً في أي وقت.',
+  cancelModalKeep: 'الإبقاء على الموعد',
+  cancelModalConfirm: 'تأكيد الإلغاء',
+  cancelToastRemoved: 'تم إلغاء الحجز',
+  cancelToastRestored: 'تم الاحتفاظ بالحجز',
+  doneLabel: 'تم',
+  addToCalendarLabel: 'إضافة إلى التقويم',
+  plateNumberLabel: 'رقم التسجيل',
+  projectTypeLabel: 'نوع المشروع',
+  budgetEstimateLabel: 'الميزانية التقديرية',
+  desiredTimelineLabel: 'المدة المطلوبة',
+  companyLabel: 'الشركة',
+  desiredProductsLabel: 'المنتجات المطلوبة',
+  estimatedQtyLabel: 'الكميات التقديرية',
+  legalDomainLabel: 'المجال',
+  situationLabel: 'وضعيتكم',
+  propertyAddressLabel: 'عنوان العقار',
+  propertyTypeLabel: 'نوع العقار',
+  propertyAreaLabel: 'المساحة (م²)',
+  propertyCityLabel: 'الحي أو المدينة',
+  maxBudgetLabel: 'الميزانية القصوى',
+  roomsLabel: 'عدد الغرف',
+  blueprintRefLabel: 'المرجع أو المخطط',
+  workTypeLabel: 'نوع الأشغال',
+  siteAddressLabel: 'عنوان الورشة',
+  searchPropertiesCta: 'البحث عن العقارات',
+  verifyAvailabilityBtn: 'تحقق',
+  fulfillmentLabel: 'طريقة الاستلام',
+  pickupOption: 'استلام من المحل',
+  deliveryOption: 'توصيل',
 };
 
 export const WEBSITE_I18N: Record<WebsiteLanguage, WebsiteUiStrings> = {

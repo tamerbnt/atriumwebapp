@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Clock, Minus, Plus, ShoppingBag, UserCheck, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Clock, Minus, Plus, ShoppingBag, UserCheck } from 'lucide-react';
 import type { SiteCatalogItem, WebsiteLanguage } from '../../types';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
+import { ensureAccessibleInk } from '../resources/themePresets';
+import { useDialogFocusTrap } from './useDialogFocusTrap';
 
 export type ItemDetailPayload =
   | {
@@ -81,19 +83,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   const s = getWebsiteStrings(lang);
   const isRtl = lang === 'ar';
   const [qty, setQty] = useState(1);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocusTrap(open, panelRef, onClose);
+
+  const accentFg = ensureAccessibleInk(accentHex);
 
   useEffect(() => {
     setQty(1);
   }, [item]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
 
   const headingFont = isRtl ? "'Cairo', sans-serif" : "'Barlow Condensed', sans-serif";
 
@@ -119,14 +116,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               />
             ) : (
               <div
-                className="w-20 h-20 rounded-full flex items-center justify-center font-bold text-2xl text-white shrink-0"
-                style={{ backgroundColor: accentHex, fontFamily: headingFont }}
+                className="w-20 h-20 rounded-full flex items-center justify-center font-bold text-2xl shrink-0"
+                style={{ backgroundColor: accentHex, color: accentFg, fontFamily: headingFont }}
               >
                 {item.initials}
               </div>
             )}
             <div className="min-w-0">
-              <div className="text-xs font-bold uppercase tracking-wider opacity-70">
+              <div className="text-xs font-bold uppercase tracking-wider opacity-75">
                 {s.stepStaff}
               </div>
               <h3
@@ -135,7 +132,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               >
                 {item.name}
               </h3>
-              {item.role && <p className="text-sm opacity-75 mt-1">{item.role}</p>}
+              {item.role && <p className="text-sm opacity-80 mt-1">{item.role}</p>}
             </div>
           </div>
         );
@@ -168,8 +165,8 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           />
           {item.kind === 'listing' && item.badge && (
             <span
-              className="absolute bottom-3 start-4 px-2.5 py-1 rounded-[6px] text-[11px] font-bold uppercase tracking-wider text-white"
-              style={{ backgroundColor: accentHex }}
+              className="absolute bottom-3 start-4 px-2.5 py-1 rounded-[6px] text-[11px] font-bold uppercase tracking-wider"
+              style={{ backgroundColor: 'rgba(14, 11, 10, 0.85)', color: '#FFFFFF' }}
             >
               {item.badge}
             </span>
@@ -214,6 +211,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
       if (item.kind === 'slot') {
         onSelectAndScroll({
+          itemTitle: item.activity,
           notes: `${item.day} · ${item.time} — ${item.activity}`,
           staffName: item.coach || undefined,
           targetStep: 2,
@@ -258,7 +256,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   {item.priceLabel}
                 </span>
               </div>
-              <div className="text-xs font-semibold opacity-75">
+              <div className="text-xs font-semibold opacity-80">
                 {item.available ? s.availableNow : s.unavailableNow}
                 {item.catalogItem.stockQty != null && item.catalogItem.stockQty > 0 && item.available
                   ? ` · ${item.catalogItem.stockQty}`
@@ -290,7 +288,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                       {item.priceLabel}
                     </span>
                     {item.billingCycleLabel && (
-                      <div className="text-xs opacity-70">{item.billingCycleLabel}</div>
+                      <div className="text-xs opacity-75">{item.billingCycleLabel}</div>
                     )}
                   </div>
                 )}
@@ -335,7 +333,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   className="pt-3 border-t space-y-2"
                   style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
                 >
-                  <div className="text-xs font-bold uppercase tracking-wider opacity-70">
+                  <div className="text-xs font-bold uppercase tracking-wider opacity-75">
                     {s.volumeTiersTitle}
                   </div>
                   <div className="grid grid-cols-3 gap-2">
@@ -348,7 +346,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                           backgroundColor: 'var(--site-alt, #F4EDE5)',
                         }}
                       >
-                        <div className="text-xs font-bold opacity-75">{tier.label}</div>
+                        <div className="text-xs font-bold opacity-80">{tier.label}</div>
                         <div
                           className="text-sm font-bold tabular-nums mt-1"
                           style={{ color: accentHex }}
@@ -367,7 +365,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             <>
               <div className="flex items-center justify-between gap-3 text-xs font-bold uppercase tracking-wider">
                 <span style={{ color: accentHex }}>{item.day}</span>
-                <span className="inline-flex items-center gap-1.5 font-mono opacity-80">
+                <span className="inline-flex items-center gap-1.5 font-mono opacity-85">
                   <Clock size={13} />
                   {item.time}
                 </span>
@@ -379,7 +377,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 {item.activity}
               </h3>
               {item.coach && (
-                <p className="text-sm opacity-80">
+                <p className="text-sm opacity-85">
                   {s.stepStaff}: <strong>{item.coach}</strong>
                 </p>
               )}
@@ -387,7 +385,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           )}
 
           {item.kind === 'team' && (
-            <p className="text-sm opacity-80 leading-relaxed">{s.bookWithSpecialist}</p>
+            <p className="text-sm opacity-85 leading-relaxed">{s.bookWithSpecialist}</p>
           )}
         </div>
 
@@ -400,7 +398,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
         >
           {showQtyStepper ? (
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold opacity-75">{s.quantityLabel}</span>
+              <span className="text-xs font-semibold opacity-80">{s.quantityLabel}</span>
               <div
                 className="inline-flex items-center rounded-[10px] border overflow-hidden"
                 style={{
@@ -426,7 +424,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   <Plus size={14} />
                 </button>
               </div>
-              <span className="text-xs font-bold tabular-nums opacity-80">
+              <span className="text-xs font-bold tabular-nums opacity-85">
                 {formatMoney(
                   Math.round((item.catalogItem.priceCentimes / 100) * qty),
                   item.catalogItem.currency || 'DZD',
@@ -481,15 +479,18 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     >
       <div
         id="itemDetailModal"
+        ref={panelRef}
         className={`md2 dtl relative ${open ? 'open' : ''}`}
       >
         <button
           type="button"
           aria-label={s.close}
           onClick={onClose}
-          className="absolute top-3 end-3 z-20 w-9 h-9 rounded-[10px] bg-[#0E0B0A]/80 border border-white/25 text-white flex items-center justify-center hover:bg-[#0E0B0A]"
+          className="xb"
         >
-          <X size={18} />
+          <svg viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M2 2l10 10M12 2L2 12" />
+          </svg>
         </button>
         {renderBody()}
       </div>

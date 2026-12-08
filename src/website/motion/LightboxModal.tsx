@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WebsiteLanguage } from '../../types';
 import { getWebsiteStrings } from '../resources/i18n';
+import { useDialogFocusTrap } from './useDialogFocusTrap';
 
 export interface LightboxItem {
   id: string;
@@ -29,11 +30,12 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
 }) => {
   const s = getWebsiteStrings(lang);
   const current = items[activeIndex];
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocusTrap(open, panelRef, onClose);
 
   useEffect(() => {
     if (!open || items.length === 0) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight') {
         onNavigate((activeIndex + 1) % items.length);
       }
@@ -43,26 +45,30 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, activeIndex, items.length, onClose, onNavigate]);
+  }, [open, activeIndex, items.length, onNavigate]);
 
   return (
     <div
+      id="lb"
       className={`ov ${open ? 'open' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-hidden={!open}
+      aria-label={current?.caption || s.close}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`md2 lbx ${open ? 'open' : ''}`}>
+      <div ref={panelRef} className={`md2 lbx ${open ? 'open' : ''}`}>
         <button
           type="button"
+          className="xb"
           aria-label={s.close}
           onClick={onClose}
-          className="absolute top-3 end-3 z-10 w-9 h-9 rounded-[10px] bg-[#0E0B0A]/80 border border-white/25 text-white flex items-center justify-center hover:bg-[#0E0B0A]"
         >
-          <X size={18} />
+          <svg viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M2 2l10 10M12 2L2 12" />
+          </svg>
         </button>
 
         {items.length > 1 && (
@@ -71,7 +77,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               type="button"
               aria-label={s.previous}
               onClick={() => onNavigate((activeIndex - 1 + items.length) % items.length)}
-              className="absolute start-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-[10px] bg-[#0E0B0A]/80 border border-white/25 text-white flex items-center justify-center hover:bg-[#0E0B0A]"
+              className="ib pv start-4"
             >
               {lang === 'ar' ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
             </button>
@@ -79,7 +85,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               type="button"
               aria-label={s.next}
               onClick={() => onNavigate((activeIndex + 1) % items.length)}
-              className="absolute end-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-[10px] bg-[#0E0B0A]/80 border border-white/25 text-white flex items-center justify-center hover:bg-[#0E0B0A]"
+              className="ib nx end-4"
             >
               {lang === 'ar' ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
             </button>
@@ -102,9 +108,9 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                 />
               ) : null}
             </div>
-            <div className="w-full px-5 py-3 bg-black/75 text-white text-sm flex items-center justify-between">
+            <div className="w-full px-5 py-3 bg-[#0A0807]/90 text-white text-sm flex items-center justify-between">
               <span>{current.caption}</span>
-              <span className="text-xs opacity-70 tabular-nums">
+              <span className="text-xs opacity-85 tabular-nums">
                 {activeIndex + 1} / {items.length}
               </span>
             </div>

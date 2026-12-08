@@ -45,32 +45,25 @@ export const StepsSection: React.FC<StepsSectionProps> = ({ ctx, module }) => {
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="relative atr-cq-steps">
+      <div className="atr-cq-steps" style={{ gap: '28px' }}>
         {rawSteps.map((step, idx) => (
           <RevealItem key={`${step.code}-${idx}`} staggerIndex={idx}>
-            <article className="k4 h-full flex flex-col gap-3 text-start relative">
+            <article className="h-full flex flex-col gap-2.5 text-start">
               <div
-                className="w-10 h-10 rounded-[10px] flex items-center justify-center font-bold text-base tabular-nums text-white shrink-0"
+                className="text-4xl font-bold tabular-nums leading-none"
                 style={{
-                  backgroundColor: ctx.accentHex,
-                  fontFamily: "'Barlow Condensed', sans-serif",
-                }}
-              >
-                {step.code || String(idx + 1).padStart(2, '0')}
-              </div>
-              <h3
-                className="text-xl font-bold uppercase tracking-wide"
-                style={{
+                  color: ctx.accentHex,
                   fontFamily: ctx.isRtl
                     ? "'Cairo', sans-serif"
                     : "'Barlow Condensed', sans-serif",
                 }}
               >
-                {step.title}
-              </h3>
+                {step.code || String(idx + 1).padStart(2, '0')}
+              </div>
+              <h3 className="atr-card-title">{step.title}</h3>
               <p
                 className="text-sm leading-relaxed"
-                style={{ color: 'var(--mod-muted, #5A534C)' }}
+                style={{ color: 'var(--mod-muted, #524B45)' }}
               >
                 {step.desc}
               </p>
