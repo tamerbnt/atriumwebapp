@@ -78,6 +78,7 @@ export interface EmptyNoticeEditorOptions {
   category?: BusinessCategory;
   accentHex?: string;
   onAddFirst?: () => void;
+  onFillSample?: () => void;
 }
 
 export function renderEmptyNotice(
@@ -104,15 +105,31 @@ export function renderEmptyNotice(
           dangerouslySetInnerHTML={{ __html: previewSvg }}
         />
       )}
-      <p className="opacity-80 max-w-md">{message}</p>
-      {editorOpts?.onAddFirst && (
-        <button
-          type="button"
-          onClick={editorOpts.onAddFirst}
-          className="btn b1 sm"
-        >
-          {s.addFirstItem}
-        </button>
+      <p className="opacity-85 max-w-md font-medium">{message}</p>
+      {editorOpts && (
+        <p className="text-xs opacity-65 max-w-md">{s.emptySectionHint}</p>
+      )}
+      {(editorOpts?.onFillSample || editorOpts?.onAddFirst) && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          {editorOpts.onFillSample && (
+            <button
+              type="button"
+              onClick={editorOpts.onFillSample}
+              className="btn b1 sm"
+            >
+              {s.fillSectionSample}
+            </button>
+          )}
+          {editorOpts.onAddFirst && (
+            <button
+              type="button"
+              onClick={editorOpts.onAddFirst}
+              className={editorOpts.onFillSample ? 'btn gh sm' : 'btn b1 sm'}
+            >
+              {s.addFirstItem}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

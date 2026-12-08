@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -9,29 +9,41 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Button, Segmented } from '@/atrium/core';
+import { Button, Segmented, Toggle } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import type { BusinessCategory, WebsiteLanguage } from '../../../types';
 import { getWebsiteStrings } from '../../../website/resources/i18n';
+
+export type CrudTab =
+  | 'plans'
+  | 'featureCards'
+  | 'steps'
+  | 'stats'
+  | 'priceRows'
+  | 'scheduleSlots'
+  | 'milestones'
+  | 'testimonials'
+  | 'faqs'
+  | 'logoStrip'
+  | 'galleryLabels'
+  | 'blockedDays'
+  | 'hours'
+  | 'mapPins';
 
 interface CustomSectionsCrudPanelProps {
   customSections: Record<string, unknown>;
   category: BusinessCategory;
   lang: WebsiteLanguage;
   onUpdateCustomSections: (next: Record<string, unknown>) => void;
+  hours?: Record<string, { open: string; close: string; closed?: boolean }>;
+  onUpdateHours?: (next: Record<string, { open: string; close: string; closed?: boolean }>) => void;
+  activeTabOverride?: {
+    tab: CrudTab;
+    featureTargetKey?: 'featureCards' | 'featureCardsSecondary';
+    seq: number;
+  } | null;
 }
-
-type CrudTab =
-  | 'plans'
-  | 'scheduleSlots'
-  | 'featureCards'
-  | 'milestones'
-  | 'testimonials'
-  | 'faqs'
-  | 'logoStrip'
-  | 'blockedDays'
-  | 'mapPins';
 
 interface PlanEntry {
   id?: string;
@@ -73,6 +85,26 @@ interface FaqEntry {
   a: string;
 }
 
+interface StepEntry {
+  code?: string;
+  title: string;
+  desc: string;
+}
+
+interface StatEntry {
+  num: number;
+  suffix?: string;
+  label: string;
+}
+
+interface PriceRowEntry {
+  id?: string;
+  title: string;
+  meta?: string;
+  priceNumber?: number;
+  currency?: string;
+}
+
 interface MapPinEntry {
   id: string;
   label: string;
@@ -82,6 +114,22 @@ interface MapPinEntry {
   lng: number;
   pinKind: 'branch' | 'property' | 'neighborhood' | 'hub' | 'relay' | 'emergency';
 }
+
+const HOURS_DAY_SPECS: Array<{
+  primaryKey: string;
+  altKey: string;
+  fr: string;
+  ar: string;
+  en: string;
+}> = [
+  { primaryKey: 'sat', altKey: 'saturday', fr: 'Samedi', ar: 'السبت', en: 'Saturday' },
+  { primaryKey: 'sun', altKey: 'sunday', fr: 'Dimanche', ar: 'الأحد', en: 'Sunday' },
+  { primaryKey: 'mon', altKey: 'monday', fr: 'Lundi', ar: 'الإثنين', en: 'Monday' },
+  { primaryKey: 'tue', altKey: 'tuesday', fr: 'Mardi', ar: 'الثلاثاء', en: 'Tuesday' },
+  { primaryKey: 'wed', altKey: 'wednesday', fr: 'Mercredi', ar: 'الأربعاء', en: 'Wednesday' },
+  { primaryKey: 'thu', altKey: 'thursday', fr: 'Jeudi', ar: 'الخميس', en: 'Thursday' },
+  { primaryKey: 'fri', altKey: 'friday', fr: 'Vendredi', ar: 'الجمعة', en: 'Friday' },
+];
 
 function reorderList<T>(arr: T[], idx: number, delta: -1 | 1): T[] {
   const target = idx + delta;
@@ -97,12 +145,23 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
   category,
   lang,
   onUpdateCustomSections,
+  hours,
+  onUpdateHours,
+  activeTabOverride,
 }) => {
   const s = getWebsiteStrings(lang);
   const [activeTab, setActiveTab] = useState<CrudTab>('plans');
   const [featureTargetKey, setFeatureTargetKey] = useState<
     'featureCards' | 'featureCardsSecondary'
   >('featureCards');
+
+  useEffect(() => {
+    if (!activeTabOverride) return;
+    setActiveTab(activeTabOverride.tab);
+    if (activeTabOverride.featureTargetKey) {
+      setFeatureTargetKey(activeTabOverride.featureTargetKey);
+    }
+  }, [activeTabOverride]);
 
   // Local creation inputs
   const [newPlanTitle, setNewPlanTitle] = useState('');
@@ -113,6 +172,18 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
   const [newCardTitle, setNewCardTitle] = useState('');
   const [newCardDesc, setNewCardDesc] = useState('');
   const [newCardTag, setNewCardTag] = useState('');
+
+  const [newStepCode, setNewStepCode] = useState('01');
+  const [newStepTitle, setNewStepTitle] = useState('');
+  const [newStepDesc, setNewStepDesc] = useState('');
+
+  const [newStatNum, setNewStatNum] = useState('100');
+  const [newStatSuffix, setNewStatSuffix] = useState('+');
+  const [newStatLabel, setNewStatLabel] = useState('');
+
+  const [newPriceTitle, setNewPriceTitle] = useState('');
+  const [newPriceMeta, setNewPriceMeta] = useState('');
+  const [newPriceAmount, setNewPriceAmount] = useState('2500');
 
   const [newSlotDay, setNewSlotDay] = useState('LUN');
   const [newSlotTime, setNewSlotTime] = useState('09:00');
@@ -130,6 +201,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
   const [newFaqA, setNewFaqA] = useState('');
 
   const [newLogoName, setNewLogoName] = useState('');
+  const [newGalleryLabel, setNewGalleryLabel] = useState('');
 
   const [newPinLabel, setNewPinLabel] = useState('');
   const [newPinAddr, setNewPinAddr] = useState('');
@@ -158,6 +230,15 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
   const featureCards = (Array.isArray(customSections[featureTargetKey])
     ? customSections[featureTargetKey]
     : []) as FeatureCardEntry[];
+  const steps = (Array.isArray(customSections.steps)
+    ? customSections.steps
+    : []) as StepEntry[];
+  const stats = (Array.isArray(customSections.stats)
+    ? customSections.stats
+    : []) as StatEntry[];
+  const priceRows = (Array.isArray(customSections.priceRows)
+    ? customSections.priceRows
+    : []) as PriceRowEntry[];
   const scheduleSlots = (Array.isArray(customSections.scheduleSlots)
     ? customSections.scheduleSlots
     : []) as ScheduleSlotEntry[];
@@ -173,6 +254,9 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
   const logoStrip = (Array.isArray(customSections.logoStrip)
     ? customSections.logoStrip
     : []) as string[];
+  const galleryLabels = (Array.isArray(customSections.galleryLabels)
+    ? customSections.galleryLabels
+    : []) as string[];
   const blockedDays = new Set<number>(
     Array.isArray(customSections.blockedDays)
       ? (customSections.blockedDays as number[])
@@ -183,14 +267,19 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
     : []) as MapPinEntry[];
 
   const tabOptions: Array<{ id: CrudTab; label: string }> = [
-    { id: 'plans', label: lang === 'ar' ? 'الخطط (4 كحد أقصى)' : lang === 'en' ? 'Plans (max 4)' : 'Formules (max 4)' },
+    { id: 'plans', label: lang === 'ar' ? 'الخطط (4)' : lang === 'en' ? 'Plans (4)' : 'Formules (4)' },
     { id: 'featureCards', label: lang === 'ar' ? 'البطاقات والمناطق' : lang === 'en' ? 'Feature Cards' : 'Cartes & Zones' },
+    { id: 'priceRows', label: lang === 'ar' ? 'جدول الأسعار' : lang === 'en' ? 'Rate Card' : 'Grille Tarifs' },
+    { id: 'steps', label: lang === 'ar' ? 'الخطوات' : lang === 'en' ? 'Steps' : 'Étapes' },
+    { id: 'stats', label: lang === 'ar' ? 'الأرقام' : lang === 'en' ? 'Stats' : 'Chiffres' },
     { id: 'scheduleSlots', label: lang === 'ar' ? 'الجدول' : lang === 'en' ? 'Schedule' : 'Planning' },
     { id: 'milestones', label: lang === 'ar' ? 'المراحل' : lang === 'en' ? 'Milestones' : 'Jalons' },
     { id: 'testimonials', label: lang === 'ar' ? 'الشهادات' : lang === 'en' ? 'Testimonials' : 'Témoignages' },
     { id: 'faqs', label: 'FAQ' },
     { id: 'logoStrip', label: lang === 'ar' ? 'الشركاء' : lang === 'en' ? 'Partners' : 'Partenaires' },
+    { id: 'galleryLabels', label: lang === 'ar' ? 'بطاقات المعرض' : lang === 'en' ? 'Gallery Cards' : 'Galerie Texte' },
     { id: 'blockedDays', label: lang === 'ar' ? 'التوفر' : lang === 'en' ? 'Calendar' : 'Calendrier' },
+    { id: 'hours', label: lang === 'ar' ? 'أوقات العمل' : lang === 'en' ? 'Hours' : 'Horaires' },
     { id: 'mapPins', label: lang === 'ar' ? 'نقاط الخريطة' : lang === 'en' ? 'Map Pins' : 'Points Carte' },
   ];
 
@@ -903,6 +992,466 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Steps CRUD */}
+      {activeTab === 'steps' && (
+        <div className="space-y-2 text-xs">
+          {steps.map((st, idx) => (
+            <div
+              key={`${st.title}-${idx}`}
+              className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
+            >
+              <span className="truncate font-medium">
+                [{st.code || String(idx + 1).padStart(2, '0')}] {st.title} — {st.desc}
+              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  shape="squircle"
+                  iconOnly
+                  disabled={idx === 0}
+                  aria-label={s.studioMoveUp}
+                  onClick={() => patchKey('steps', reorderList(steps, idx, -1))}
+                >
+                  <ArrowUp size={12} />
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  shape="squircle"
+                  iconOnly
+                  disabled={idx >= steps.length - 1}
+                  aria-label={s.studioMoveDown}
+                  onClick={() => patchKey('steps', reorderList(steps, idx, 1))}
+                >
+                  <ArrowDown size={12} />
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  shape="squircle"
+                  iconOnly
+                  aria-label={s.studioRemoveAvatar}
+                  onClick={() =>
+                    patchKey(
+                      'steps',
+                      steps.filter((_, i) => i !== idx)
+                    )
+                  }
+                  className="text-rose-600 dark:text-rose-400"
+                >
+                  <Trash2 size={12} />
+                </Button>
+              </div>
+            </div>
+          ))}
+          <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <LabelInput
+                label="Code (01)"
+                value={newStepCode}
+                onChange={setNewStepCode}
+                height={36}
+              />
+              <LabelInput
+                label="Step title"
+                value={newStepTitle}
+                onChange={setNewStepTitle}
+                height={36}
+              />
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex-1 min-w-[160px]">
+                <LabelInput
+                  label="Description"
+                  value={newStepDesc}
+                  onChange={setNewStepDesc}
+                  height={36}
+                />
+              </div>
+              <Button
+                type="button"
+                tone="accent"
+                size="sm"
+                leading={<Plus size={12} />}
+                onClick={() => {
+                  if (!newStepTitle.trim()) return;
+                  patchKey('steps', [
+                    ...steps,
+                    {
+                      code:
+                        newStepCode.trim() ||
+                        String(steps.length + 1).padStart(2, '0'),
+                      title: newStepTitle.trim(),
+                      desc: newStepDesc.trim(),
+                    },
+                  ]);
+                  setNewStepCode(String(steps.length + 2).padStart(2, '0'));
+                  setNewStepTitle('');
+                  setNewStepDesc('');
+                }}
+              >
+                Add
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Stats Band CRUD (max 4) */}
+      {activeTab === 'stats' && (
+        <div className="space-y-2 text-xs">
+          {stats.map((st, idx) => (
+            <div
+              key={`${st.label}-${idx}`}
+              className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
+            >
+              <span className="truncate font-semibold tabular-nums">
+                {st.num}
+                {st.suffix || ''} — {st.label}
+              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  shape="squircle"
+                  iconOnly
+                  disabled={idx === 0}
+                  aria-label={s.studioMoveUp}
+                  onClick={() => patchKey('stats', reorderList(stats, idx, -1))}
+                >
+                  <ArrowUp size={12} />
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  shape="squircle"
+                  iconOnly
+                  disabled={idx >= stats.length - 1}
+                  aria-label={s.studioMoveDown}
+                  onClick={() => patchKey('stats', reorderList(stats, idx, 1))}
+                >
+                  <ArrowDown size={12} />
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  shape="squircle"
+                  iconOnly
+                  aria-label={s.studioRemoveAvatar}
+                  onClick={() =>
+                    patchKey(
+                      'stats',
+                      stats.filter((_, i) => i !== idx)
+                    )
+                  }
+                  className="text-rose-600 dark:text-rose-400"
+                >
+                  <Trash2 size={12} />
+                </Button>
+              </div>
+            </div>
+          ))}
+          {stats.length < 4 && (
+            <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] flex flex-wrap items-end gap-2">
+              <div className="w-24">
+                <LabelInput
+                  label="Number"
+                  type="number"
+                  value={newStatNum}
+                  onChange={setNewStatNum}
+                  height={36}
+                />
+              </div>
+              <div className="w-20">
+                <LabelInput
+                  label="Suffix (+, %)"
+                  value={newStatSuffix}
+                  onChange={setNewStatSuffix}
+                  height={36}
+                />
+              </div>
+              <div className="flex-1 min-w-[140px]">
+                <LabelInput
+                  label="Metric label"
+                  value={newStatLabel}
+                  onChange={setNewStatLabel}
+                  height={36}
+                />
+              </div>
+              <Button
+                type="button"
+                tone="accent"
+                size="sm"
+                leading={<Plus size={12} />}
+                onClick={() => {
+                  const num = Number(newStatNum);
+                  if (!newStatLabel.trim() || !Number.isFinite(num)) return;
+                  patchKey(
+                    'stats',
+                    [
+                      ...stats,
+                      {
+                        num,
+                        suffix: newStatSuffix.trim() || undefined,
+                        label: newStatLabel.trim(),
+                      },
+                    ].slice(0, 4)
+                  );
+                  setNewStatLabel('');
+                }}
+              >
+                Add
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Price List / Rate Card CRUD */}
+      {activeTab === 'priceRows' && (
+        <div className="space-y-2 text-xs">
+          {priceRows.map((row, idx) => (
+            <div
+              key={row.id || `${row.title}-${idx}`}
+              className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
+            >
+              <div className="min-w-0">
+                <div className="font-semibold truncate">{row.title}</div>
+                <div className="text-[11px] text-[var(--muted)] tabular-nums truncate">
+                  {row.priceNumber || 0} {row.currency || 'DZD'}
+                  {row.meta ? ` · ${row.meta}` : ''}
+                </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  shape="squircle"
+                  iconOnly
+                  disabled={idx === 0}
+                  aria-label={s.studioMoveUp}
+                  onClick={() =>
+                    patchKey('priceRows', reorderList(priceRows, idx, -1))
+                  }
+                >
+                  <ArrowUp size={12} />
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  shape="squircle"
+                  iconOnly
+                  disabled={idx >= priceRows.length - 1}
+                  aria-label={s.studioMoveDown}
+                  onClick={() =>
+                    patchKey('priceRows', reorderList(priceRows, idx, 1))
+                  }
+                >
+                  <ArrowDown size={12} />
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  shape="squircle"
+                  iconOnly
+                  aria-label={s.studioRemoveAvatar}
+                  onClick={() =>
+                    patchKey(
+                      'priceRows',
+                      priceRows.filter((_, i) => i !== idx)
+                    )
+                  }
+                  className="text-rose-600 dark:text-rose-400"
+                >
+                  <Trash2 size={12} />
+                </Button>
+              </div>
+            </div>
+          ))}
+          <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <LabelInput
+                label="Item / Service name"
+                value={newPriceTitle}
+                onChange={setNewPriceTitle}
+                height={36}
+              />
+              <LabelInput
+                label="Price (DZD)"
+                type="number"
+                value={newPriceAmount}
+                onChange={setNewPriceAmount}
+                height={36}
+              />
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex-1 min-w-[160px]">
+                <LabelInput
+                  label="Subtitle / Details (optional)"
+                  value={newPriceMeta}
+                  onChange={setNewPriceMeta}
+                  height={36}
+                />
+              </div>
+              <Button
+                type="button"
+                tone="accent"
+                size="sm"
+                leading={<Plus size={12} />}
+                onClick={() => {
+                  if (!newPriceTitle.trim()) return;
+                  patchKey('priceRows', [
+                    ...priceRows,
+                    {
+                      id: `pr-${Date.now()}`,
+                      title: newPriceTitle.trim(),
+                      meta: newPriceMeta.trim() || undefined,
+                      priceNumber: Math.max(0, Number(newPriceAmount) || 0),
+                      currency: 'DZD',
+                    },
+                  ]);
+                  setNewPriceTitle('');
+                  setNewPriceMeta('');
+                }}
+              >
+                Add
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Gallery Text Captions CRUD */}
+      {activeTab === 'galleryLabels' && (
+        <div className="space-y-2 text-xs">
+          <div className="flex flex-wrap gap-1.5">
+            {galleryLabels.map((lbl, idx) => (
+              <span
+                key={`${lbl}-${idx}`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] font-medium"
+              >
+                <span>{lbl}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    patchKey(
+                      'galleryLabels',
+                      galleryLabels.filter((_, i) => i !== idx)
+                    )
+                  }
+                  aria-label={s.studioRemoveAvatar}
+                  className="text-rose-600 dark:text-rose-400 hover:opacity-80"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex-1 min-w-[180px]">
+              <LabelInput
+                label="Gallery card caption (for motif tiles)"
+                value={newGalleryLabel}
+                onChange={setNewGalleryLabel}
+                height={36}
+              />
+            </div>
+            <Button
+              type="button"
+              tone="accent"
+              size="sm"
+              leading={<Plus size={12} />}
+              onClick={() => {
+                if (!newGalleryLabel.trim()) return;
+                patchKey('galleryLabels', [...galleryLabels, newGalleryLabel.trim()]);
+                setNewGalleryLabel('');
+              }}
+            >
+              Add
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Opening Hours Weekly Editor */}
+      {activeTab === 'hours' && (
+        <div className="space-y-2 text-xs">
+          {HOURS_DAY_SPECS.map((spec) => {
+            const currentHours = hours || {};
+            const activeKey = currentHours[spec.primaryKey]
+              ? spec.primaryKey
+              : currentHours[spec.altKey]
+                ? spec.altKey
+                : spec.primaryKey;
+            const slot = currentHours[activeKey] || {
+              open: '09:00',
+              close: '18:00',
+              closed: false,
+            };
+            const updateDay = (patch: Partial<{ open: string; close: string; closed?: boolean }>) => {
+              if (!onUpdateHours) return;
+              onUpdateHours({
+                ...currentHours,
+                [activeKey]: {
+                  open: slot.open || '09:00',
+                  close: slot.close || '18:00',
+                  closed: slot.closed,
+                  ...patch,
+                },
+              });
+            };
+            const dayLabel = lang === 'ar' ? spec.ar : lang === 'en' ? spec.en : spec.fr;
+            return (
+              <div
+                key={spec.primaryKey}
+                className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
+              >
+                <div className="flex items-center gap-2 min-w-[110px]">
+                  <Toggle
+                    size="sm"
+                    checked={!slot.closed}
+                    onCheckedChange={(openNow) => updateDay({ closed: !openNow })}
+                    aria-label={dayLabel}
+                  />
+                  <span className="font-semibold">{dayLabel}</span>
+                </div>
+                {slot.closed ? (
+                  <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    {s.closedDay}
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="time"
+                      value={slot.open || '09:00'}
+                      onChange={(e) => updateDay({ open: e.target.value })}
+                      className="h-8 px-2 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--card)] text-[var(--ink)] text-xs tabular-nums"
+                    />
+                    <span className="opacity-60">–</span>
+                    <input
+                      type="time"
+                      value={slot.close || '18:00'}
+                      onChange={(e) => updateDay({ close: e.target.value })}
+                      className="h-8 px-2 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--card)] text-[var(--ink)] text-xs tabular-nums"
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 

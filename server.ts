@@ -1182,7 +1182,7 @@ async function createApp() {
     }
     const origin =
       process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, must-revalidate');
     res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' data: https:; frame-src 'self' https://www.google.com https://maps.google.com; frame-ancestors 'none';");
     res.type('html').send(renderPublishedPublicSiteHtml({ site, lang, originUrl: origin }));
   });

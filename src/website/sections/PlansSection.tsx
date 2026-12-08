@@ -77,7 +77,10 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
           s.emptySection,
           ctx.isEditorPreview
             ? {
-                onAddFirst: ctx.onJumpToCatalog,
+                onAddFirst: () => ctx.onJumpToCatalog?.(module.kind, module.id),
+                onFillSample: ctx.onFillSectionSample
+                  ? () => ctx.onFillSectionSample?.(module.kind, module.id)
+                  : undefined,
                 category: ctx.category,
                 accentHex: ctx.accentHex,
               }

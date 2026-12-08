@@ -155,6 +155,10 @@ export interface WebsiteUiStrings {
   studioSubTabModules: string;
   studioSubTabContent: string;
   studioContactLinksTitle: string;
+  emptySectionHint: string;
+  fillSectionSample: string;
+  fillEmptySections: string;
+  hiddenSectionsNotice: string;
 }
 
 const FR_STRINGS: WebsiteUiStrings = {
@@ -301,6 +305,10 @@ const FR_STRINGS: WebsiteUiStrings = {
   studioSubTabModules: 'Sections & Nav',
   studioSubTabContent: 'Lieux, Équipe & Contenu',
   studioContactLinksTitle: 'Coordonnées & réseaux sociaux',
+  emptySectionHint: 'Cette section vide est masquée sur le site public tant qu’elle ne contient aucun élément.',
+  fillSectionSample: 'Pré-remplir avec des exemples',
+  fillEmptySections: 'Pré-remplir les sections vides',
+  hiddenSectionsNotice: 'sections vides masquées sur le site public',
 };
 
 const EN_STRINGS: WebsiteUiStrings = {
@@ -447,6 +455,10 @@ const EN_STRINGS: WebsiteUiStrings = {
   studioSubTabModules: 'Sections & Nav',
   studioSubTabContent: 'Locations & Content',
   studioContactLinksTitle: 'Contact & social links',
+  emptySectionHint: 'Empty sections remain hidden on your live public site until items are added.',
+  fillSectionSample: 'Pre-fill with samples',
+  fillEmptySections: 'Pre-fill empty sections',
+  hiddenSectionsNotice: 'empty sections hidden on live site',
 };
 
 const AR_STRINGS: WebsiteUiStrings = {
@@ -593,6 +605,10 @@ const AR_STRINGS: WebsiteUiStrings = {
   studioSubTabModules: 'الأقسام والتنقل',
   studioSubTabContent: 'الفروع والمحتوى',
   studioContactLinksTitle: 'بيانات الاتصال والشبكات',
+  emptySectionHint: 'تبقى الأقسام الفارغة مخفية في الموقع العام حتى إضافة عناصر أو أمثلة.',
+  fillSectionSample: 'ملء بأمثلة جاهزة',
+  fillEmptySections: 'ملء الأقسام الفارغة',
+  hiddenSectionsNotice: 'أقسام فارغة مخفية في الموقع العام',
 };
 
 export const WEBSITE_I18N: Record<WebsiteLanguage, WebsiteUiStrings> = {

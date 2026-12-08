@@ -244,10 +244,11 @@ html,body{margin:0;padding:0;min-height:100%}
 .atr-visit-grid{display:grid;grid-template-columns:1fr;gap:24px;align-items:start}
 @media(min-width:1024px){.atr-visit-grid{grid-template-columns:5fr 7fr}}
 .atr-gal-grid{display:grid;grid-template-columns:1fr;gap:16px}
-.atr-gal-lead{min-height:280px}
-.atr-gal-cell{min-height:170px}
-@media(min-width:640px){.atr-gal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.atr-gal-lead{grid-column:span 2}.atr-gal-cell,.atr-gal-tri{grid-column:span 1}}
-@media(min-width:1024px){.atr-gal-grid{grid-template-columns:repeat(12,minmax(0,1fr))}.atr-gal-lead{grid-column:span 6;grid-row:span 2}.atr-gal-cell{grid-column:span 3}.atr-gal-tri{grid-column:span 4}}
+.atr-gal-lead,.atr-gal-cell,.atr-gal-tri{position:relative;overflow:hidden;border-radius:12px}
+.atr-gal-lead{height:240px}
+.atr-gal-cell,.atr-gal-tri{height:190px}
+@media(min-width:640px){.atr-gal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.atr-gal-lead{grid-column:span 2;height:280px}.atr-gal-cell,.atr-gal-tri{grid-column:span 1;height:200px}}
+@media(min-width:1024px){.atr-gal-grid{grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:190px}.atr-gal-lead{grid-column:span 6;grid-row:span 2;height:100%;min-height:396px}.atr-gal-cell{grid-column:span 3;height:100%;min-height:190px}.atr-gal-tri{grid-column:span 4;height:220px}}
 .atr-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .atr-price-list{border-block:1px solid var(--mod-line,#E4DCD5)}
 .atr-price-row{width:100%;padding:16px 10px;border-bottom:1px solid var(--mod-line,#E4DCD5);display:flex;flex-direction:column;gap:8px;justify-content:space-between;text-align:start;cursor:pointer;transition:background-color .16s}
@@ -294,6 +295,7 @@ export function renderModularPublicSiteHtml(params: {
   const settings = published?.settings || site.settings;
   const bizName =
     published?.businessName ||
+    site.businessName ||
     content.heroTitleFr.split('—')[0]?.trim() ||
     site.slug;
 
@@ -311,6 +313,7 @@ export function renderModularPublicSiteHtml(params: {
   const effectiveSite: BusinessSiteRecord = {
     ...site,
     draftContent: content,
+    settings,
   };
 
   const orderedModules = resolveOrderedModules(category, content.modules, {
@@ -335,8 +338,8 @@ export function renderModularPublicSiteHtml(params: {
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
   const customSections = (content.customSectionsData || {}) as Record<string, unknown>;
-  const locations = extractSsrLocations(site);
-  const teamMembers = extractSsrTeam(site);
+  const locations = extractSsrLocations(effectiveSite);
+  const teamMembers = extractSsrTeam(effectiveSite);
   const configuredSocials = extractConfiguredSocialLinks(settings.socialLinks);
   const availableLangs: WebsiteLanguage[] =
     settings.languages && settings.languages.length > 0
@@ -1580,10 +1583,10 @@ export function renderModularPublicSiteHtml(params: {
                   ? 'atr-gal-cell'
                   : 'atr-gal-tri';
             return `<div class="${cls}">
-              <figure class="k5 rv" data-stagger="${idx % 6}" data-lightbox-idx="${idx}" data-caption="${escapeHtml(e.caption)}" data-photo="${escapeHtml(e.imageUrl)}" data-motif="${idx % 6}" style="width:100%;height:100%;cursor:pointer">
+              <figure class="k5 rv" data-stagger="${idx % 6}" data-lightbox-idx="${idx}" data-caption="${escapeHtml(e.caption)}" data-photo="${escapeHtml(e.imageUrl)}" data-motif="${idx % 6}" style="width:100%;height:100%;cursor:pointer;overflow:hidden;border-radius:12px;position:relative">
                 ${
                   e.imageUrl
-                    ? `<img src="${escapeHtml(e.imageUrl)}" alt="${escapeHtml(e.caption)}" style="width:100%;height:100%;object-fit:cover" referrerpolicy="no-referrer" />`
+                    ? `<img src="${escapeHtml(e.imageUrl)}" alt="${escapeHtml(e.caption)}" style="width:100%;height:100%;object-fit:cover;display:block" referrerpolicy="no-referrer" />`
                     : `<div class="art" style="width:100%;height:100%">${e.svg}</div>`
                 }
                 <figcaption>${escapeHtml(e.caption)}</figcaption>
@@ -1599,19 +1602,35 @@ export function renderModularPublicSiteHtml(params: {
         const customHours = Array.isArray(customSections.hoursLines)
           ? (customSections.hoursLines as Array<{ day: string; value: string }>)
           : [];
-        const weekOrder = ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+        const daySpecs: Array<{
+          keys: string[];
+          fr: string;
+          ar: string;
+          en: string;
+        }> = [
+          { keys: ['saturday', 'sat'], fr: 'SAM', ar: 'السبت', en: 'SAT' },
+          { keys: ['sunday', 'sun'], fr: 'DIM', ar: 'الأحد', en: 'SUN' },
+          { keys: ['monday', 'mon'], fr: 'LUN', ar: 'الإثنين', en: 'MON' },
+          { keys: ['tuesday', 'tue'], fr: 'MAR', ar: 'الثلاثاء', en: 'TUE' },
+          { keys: ['wednesday', 'wed'], fr: 'MER', ar: 'الأربعاء', en: 'WED' },
+          { keys: ['thursday', 'thu'], fr: 'JEU', ar: 'الخميس', en: 'THU' },
+          { keys: ['friday', 'fri'], fr: 'VEN', ar: 'الجمعة', en: 'FRI' },
+        ];
         const hoursRows =
           customHours.length > 0
             ? customHours
-            : weekOrder
-                .filter((d) => settings.hours?.[d])
-                .map((d) => {
-                  const sl = settings.hours[d];
+            : daySpecs
+                .map((spec) => {
+                  const sl = spec.keys
+                    .map((k) => settings.hours?.[k])
+                    .find(Boolean);
+                  if (!sl) return null;
                   return {
-                    day: d.slice(0, 3).toUpperCase(),
+                    day: lang === 'ar' ? spec.ar : lang === 'en' ? spec.en : spec.fr,
                     value: sl.closed ? s.closedDay : `${sl.open}–${sl.close}`,
                   };
-                });
+                })
+                .filter((row): row is { day: string; value: string } => Boolean(row));
 
         const dirHref = buildDirectionsHref(activeLoc);
         const mapsEmbedKey = (

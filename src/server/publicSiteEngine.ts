@@ -90,6 +90,106 @@ async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<vo
         { onConflict: 'site_id' }
       );
     }
+
+    if (Array.isArray(site.versions) && site.versions.length > 0) {
+      const versionRows = site.versions
+        .filter((v) => typeof v.versionNumber === 'number' && v.versionNumber >= 1)
+        .map((v) => ({
+          id: UUID_RE.test(v.id) ? v.id : crypto.randomUUID(),
+          account_id: site.accountId,
+          business_id: site.businessId,
+          site_id: site.id,
+          version_number: v.versionNumber,
+          snapshot: v.snapshot || {},
+          published_by_staff_id:
+            v.publishedByStaffId && UUID_RE.test(v.publishedByStaffId)
+              ? v.publishedByStaffId
+              : null,
+          published_at: v.publishedAt || site.publishedAt || new Date().toISOString(),
+        }));
+      if (versionRows.length > 0) {
+        await admin
+          .from('site_versions')
+          .upsert(versionRows, { onConflict: 'site_id,version_number' });
+      }
+    }
+
+    if (Array.isArray(site.catalogItems) && site.catalogItems.length > 0) {
+      const catalogRows = site.catalogItems
+        .filter((c) => Boolean(c.sourceTable) && Boolean(c.sourceId))
+        .map((c) => ({
+          account_id: site.accountId,
+          business_id: site.businessId,
+          site_id: site.id,
+          source_table: String(c.sourceTable),
+          source_id: String(c.sourceId),
+          item_kind: c.itemKind || 'product',
+          title_fr: c.titleFr || '',
+          title_ar: c.titleAr || '',
+          desc_fr: c.descFr || null,
+          desc_ar: c.descAr || null,
+          price_centimes: Math.max(0, Math.round(Number(c.priceCentimes || 0))),
+          price_on_request: Boolean(c.priceOnRequest),
+          currency: c.currency || 'DZD',
+          stock_qty: c.stockQty ?? null,
+          available: Boolean(c.available),
+          is_visible: Boolean(c.isVisible),
+          photo_url: c.photoUrl || null,
+          badge_fr: c.badgeFr || null,
+          badge_ar: c.badgeAr || null,
+          sort_order: Number(c.sortOrder || 0),
+          updated_at: c.updatedAt || new Date().toISOString(),
+          deleted_at: null,
+        }));
+      if (catalogRows.length > 0) {
+        await admin
+          .from('site_catalog_items')
+          .upsert(catalogRows, { onConflict: 'site_id,source_table,source_id' });
+      }
+    }
+
+    const showcaseItems = Array.isArray(site.showcaseItems) ? site.showcaseItems : [];
+    const persistedShowcaseIds: string[] = [];
+    if (showcaseItems.length > 0) {
+      const showcaseRows = showcaseItems.map((sh) => {
+        const sid = UUID_RE.test(sh.id) ? sh.id : crypto.randomUUID();
+        persistedShowcaseIds.push(sid);
+        return {
+          id: sid,
+          account_id: site.accountId,
+          business_id: site.businessId,
+          site_id: site.id,
+          title_fr: sh.titleFr || '',
+          title_ar: sh.titleAr || '',
+          desc_fr: sh.descFr || null,
+          desc_ar: sh.descAr || null,
+          price_centimes: sh.priceCentimes ?? null,
+          photo_url: sh.photoUrl || '',
+          tag: sh.tag || null,
+          is_visible: Boolean(sh.isVisible),
+          sort_order: Number(sh.sortOrder || 0),
+          created_at: sh.createdAt || new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          deleted_at: null,
+        };
+      });
+      await admin.from('site_showcase').upsert(showcaseRows, { onConflict: 'id' });
+    }
+    const { data: existingShowcase } = await admin
+      .from('site_showcase')
+      .select('id')
+      .eq('site_id', site.id)
+      .is('deleted_at', null);
+    const keepSet = new Set(persistedShowcaseIds);
+    const toDeleteIds = (existingShowcase || [])
+      .map((row) => String(row.id))
+      .filter((id) => !keepSet.has(id));
+    if (toDeleteIds.length > 0) {
+      await admin
+        .from('site_showcase')
+        .update({ deleted_at: new Date().toISOString() })
+        .in('id', toDeleteIds);
+    }
   } catch (err) {
     console.warn('[publicSiteEngine] supabase site upsert failed:', err);
   }
@@ -155,9 +255,19 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
       .limit(1000);
     if (!Array.isArray(siteRows) || siteRows.length === 0) return 0;
 
-    const [{ data: settingsRows }, { data: catalogRows }, { data: subRows }] = await Promise.all([
+    const [
+      { data: settingsRows },
+      { data: catalogRows },
+      { data: showcaseRows },
+      { data: versionRows },
+      { data: bizRows },
+      { data: subRows },
+    ] = await Promise.all([
       admin.from('site_settings').select('*').is('deleted_at', null),
-      admin.from('site_catalog_items').select('*').is('deleted_at', null),
+      admin.from('site_catalog_items').select('*').is('deleted_at', null).order('sort_order', { ascending: true }),
+      admin.from('site_showcase').select('*').is('deleted_at', null).order('sort_order', { ascending: true }),
+      admin.from('site_versions').select('*').order('version_number', { ascending: false }).limit(2000),
+      admin.from('businesses').select('id, name, display_name').limit(1000),
       admin.from('site_submissions').select('*').is('deleted_at', null).order('created_at', { ascending: false }).limit(2000),
     ]);
 
@@ -172,15 +282,53 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
       arr.push(c as Record<string, unknown>);
       catalogBySite.set(sid, arr);
     }
+    const showcaseBySite = new Map<string, Array<Record<string, unknown>>>();
+    for (const sh of showcaseRows || []) {
+      const sid = String(sh.site_id);
+      const arr = showcaseBySite.get(sid) || [];
+      arr.push(sh as Record<string, unknown>);
+      showcaseBySite.set(sid, arr);
+    }
+    const versionsBySite = new Map<string, Array<Record<string, unknown>>>();
+    for (const v of versionRows || []) {
+      const sid = String(v.site_id);
+      const arr = versionsBySite.get(sid) || [];
+      arr.push(v as Record<string, unknown>);
+      versionsBySite.set(sid, arr);
+    }
+    const bizNameById = new Map<string, string>();
+    for (const b of bizRows || []) {
+      const bid = String(b.id);
+      const bname = String(b.display_name || b.name || '').trim();
+      if (bname) bizNameById.set(bid, bname);
+    }
 
     for (const r of siteRows) {
       const siteId = String(r.id);
       const st = settingsBySite.get(siteId);
       const msg = (st?.after_submit_message as { fr?: string; ar?: string } | undefined) || {};
+      const hydratedVersions: BusinessSiteRecord['versions'] = (
+        versionsBySite.get(siteId) || []
+      ).map((v) => ({
+        id: String(v.id),
+        siteId,
+        versionNumber: Number(v.version_number || 1),
+        snapshot: (v.snapshot || {}) as BusinessSiteRecord['versions'][number]['snapshot'],
+        publishedByStaffId: (v.published_by_staff_id as string | null) || null,
+        publishedAt: String(v.published_at || r.published_at || new Date().toISOString()),
+      }));
+      const publishedVerId = (r.published_version_id as string | null) || undefined;
+      const matchedPublished =
+        hydratedVersions.find((v) => v.id === publishedVerId) || hydratedVersions[0];
+
       const record: BusinessSiteRecord = {
         id: siteId,
         accountId: String(r.account_id),
         businessId: String(r.business_id),
+        businessName:
+          bizNameById.get(String(r.business_id)) ||
+          matchedPublished?.snapshot?.businessName ||
+          undefined,
         branchId: r.branch_id ? String(r.branch_id) : undefined,
         context: r.context as BusinessSiteRecord['context'],
         slug: String(r.slug),
@@ -191,7 +339,8 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
         templateKey: String(r.template_key || 'modern'),
         tradeVariant: (r.trade_variant as string | null) || undefined,
         defaultLang: (r.default_lang || 'fr') as BusinessSiteRecord['defaultLang'],
-        publishedVersionId: (r.published_version_id as string | null) || undefined,
+        publishedVersionId: publishedVerId || matchedPublished?.id,
+        publishedVersionNumber: matchedPublished?.versionNumber,
         draftContent: (r.draft_content || {}) as BusinessSiteRecord['draftContent'],
         draftUpdatedAt: String(r.draft_updated_at || r.updated_at),
         publishedAt: (r.published_at as string | null) || undefined,
@@ -219,8 +368,22 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
           sortOrder: Number(c.sort_order || 0),
           updatedAt: String(c.updated_at || new Date().toISOString()),
         })),
-        showcaseItems: [],
-        versions: [],
+        showcaseItems: (showcaseBySite.get(siteId) || []).map((sh) => ({
+          id: String(sh.id),
+          siteId,
+          businessId: String(sh.business_id),
+          titleFr: String(sh.title_fr || ''),
+          titleAr: String(sh.title_ar || ''),
+          descFr: (sh.desc_fr as string | null) || undefined,
+          descAr: (sh.desc_ar as string | null) || undefined,
+          priceCentimes: sh.price_centimes != null ? Number(sh.price_centimes) : null,
+          photoUrl: String(sh.photo_url || ''),
+          tag: (sh.tag as string | null) || undefined,
+          isVisible: Boolean(sh.is_visible),
+          sortOrder: Number(sh.sort_order || 0),
+          createdAt: String(sh.created_at || new Date().toISOString()),
+        })),
+        versions: hydratedVersions,
         settings: {
           siteId,
           businessId: String(r.business_id),

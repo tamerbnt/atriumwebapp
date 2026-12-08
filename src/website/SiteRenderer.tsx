@@ -5,6 +5,7 @@ import type {
   SiteBackgroundTreatment,
   SiteCatalogItem,
   SiteModuleConfig,
+  SiteSectionKind,
   WebsiteLanguage,
 } from '../types';
 import { getCategoryBlueprint, resolveOrderedModules } from './resources/categoryBlueprints';
@@ -79,7 +80,8 @@ export interface SiteRendererProps {
   isEditorPreview?: boolean;
   previewDevice?: 'desktop' | 'tablet' | 'mobile';
   overlayContainerRef?: React.RefObject<HTMLElement | null>;
-  onJumpToCatalog?: () => void;
+  onJumpToCatalog?: (sectionKind?: SiteSectionKind, moduleId?: string) => void;
+  onFillSectionSample?: (sectionKind: SiteSectionKind, moduleId: string) => void;
 }
 
 const DEFAULT_PREFORM_STATE = {};
@@ -100,6 +102,7 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
     previewDevice,
     overlayContainerRef,
     onJumpToCatalog,
+    onFillSectionSample,
   }) => {
     const category = site.context;
     const blueprint = getCategoryBlueprint(category);
@@ -327,6 +330,7 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         isEditorPreview,
         previewDevice,
         onJumpToCatalog,
+        onFillSectionSample,
       }),
       [
         site,
@@ -354,6 +358,7 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         isEditorPreview,
         previewDevice,
         onJumpToCatalog,
+        onFillSectionSample,
       ]
     );
 

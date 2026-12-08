@@ -213,7 +213,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           s.emptySection,
           ctx.isEditorPreview
             ? {
-                onAddFirst: ctx.onJumpToCatalog,
+                onAddFirst: () => ctx.onJumpToCatalog?.(module.kind, module.id),
                 category: ctx.category,
                 accentHex: ctx.accentHex,
               }
@@ -442,7 +442,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
               s.emptySection,
               ctx.isEditorPreview
                 ? {
-                    onAddFirst: ctx.onJumpToCatalog,
+                    onAddFirst: () => ctx.onJumpToCatalog?.(module.kind, module.id),
                     category: ctx.category,
                     accentHex: ctx.accentHex,
                   }

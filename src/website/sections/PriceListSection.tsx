@@ -56,7 +56,14 @@ export const PriceListSection: React.FC<PriceListSectionProps> = ({
           ctx.lang,
           s.emptySection,
           ctx.isEditorPreview
-            ? { category: ctx.category, accentHex: ctx.accentHex, onAddFirst: ctx.onJumpToCatalog }
+            ? {
+                category: ctx.category,
+                accentHex: ctx.accentHex,
+                onAddFirst: () => ctx.onJumpToCatalog?.(module.kind, module.id),
+                onFillSample: ctx.onFillSectionSample
+                  ? () => ctx.onFillSectionSample?.(module.kind, module.id)
+                  : undefined,
+              }
             : undefined
         )}
       </SectionShell>

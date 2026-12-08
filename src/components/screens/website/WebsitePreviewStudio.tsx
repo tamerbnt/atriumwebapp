@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ExternalLink,
   Eye,
@@ -9,6 +10,7 @@ import {
   Palette,
   PanelRightOpen,
   Smartphone,
+  Sparkles,
   Tablet,
 } from 'lucide-react';
 import { Button, Segmented } from '@/atrium/core';
@@ -18,10 +20,12 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { WebsiteStudioTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { getCategoryWebsiteTemplate } from '../../../utils/categoryContextRegistry';
 import { getWebsiteStrings } from '../../../website/resources/i18n';
+import { countEmptyFillableSections } from '../../../website/resources/starterContent';
 import type {
   BusinessSiteRecord,
   SiteBackgroundTreatment,
   SiteCatalogItem,
+  SiteSectionKind,
   WebsiteLanguage,
 } from '../../../types/index';
 import { SiteRenderer } from '../../../website/SiteRenderer';
@@ -37,7 +41,9 @@ export interface WebsitePreviewStudioProps {
     item: SiteCatalogItem,
     openerEl?: HTMLElement | null
   ) => void;
-  onJumpToCatalog?: () => void;
+  onJumpToCatalog?: (sectionKind?: SiteSectionKind, moduleId?: string) => void;
+  onFillSectionSample?: (sectionKind: SiteSectionKind, moduleId: string) => void;
+  onFillAllEmptySections?: () => void;
 }
 
 export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.memo(
@@ -49,6 +55,8 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
     language,
     onInspectPreviewDrawer,
     onJumpToCatalog,
+    onFillSectionSample,
+    onFillAllEmptySections,
   }) => {
     const uiLang: WebsiteLanguage =
       language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
@@ -71,7 +79,10 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
     const [qaMode, setQaMode] = useState<'theme' | 'wireframe'>('theme');
     const [isExpanded, setIsExpanded] = useState(false);
     const scrollViewportRef = useRef<HTMLDivElement | null>(null);
+    const scaledContentRef = useRef<HTMLDivElement | null>(null);
     const overlayContainerRef = useRef<HTMLDivElement | null>(null);
+    const [viewportWidth, setViewportWidth] = useState<number>(0);
+    const [scaledContentHeight, setScaledContentHeight] = useState<number>(0);
 
     useEffect(() => {
       if (!isExpanded) return;
@@ -81,6 +92,38 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
     }, [isExpanded]);
+
+    useEffect(() => {
+      if (deviceTransition.isSwitching || previewLangTransition.isSwitching) {
+        return;
+      }
+      const vp = scrollViewportRef.current;
+      const sc = scaledContentRef.current;
+      if (!vp || typeof ResizeObserver === 'undefined') return;
+      const updateSizes = () => {
+        setViewportWidth(vp.clientWidth || 0);
+        if (sc) {
+          setScaledContentHeight(sc.scrollHeight || sc.offsetHeight || 0);
+        }
+      };
+      updateSizes();
+      const ro = new ResizeObserver(updateSizes);
+      ro.observe(vp);
+      if (sc) ro.observe(sc);
+      return () => ro.disconnect();
+    }, [
+      device,
+      isExpanded,
+      previewLang,
+      site,
+      deviceTransition.isSwitching,
+      previewLangTransition.isSwitching,
+    ]);
+
+    const emptyFillableCount = useMemo(
+      () => countEmptyFillableSections(site),
+      [site]
+    );
 
     const tpl = useMemo(
       () => getCategoryWebsiteTemplate(site.context, site.tradeVariant),
@@ -96,6 +139,11 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
         : device === 'tablet'
           ? 'max-w-[768px]'
           : 'max-w-full';
+
+    const logicalWidth =
+      device === 'desktop' ? 1280 : device === 'tablet' ? 768 : 390;
+    const needsScale = viewportWidth > 0 && viewportWidth < logicalWidth;
+    const scale = needsScale ? Math.max(0.25, viewportWidth / logicalWidth) : 1;
 
     const previewFrame = (
       <div
@@ -157,7 +205,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
           </div>
         </div>
 
-        {/* Embedded Contained Scroll Viewport with Lenis + Preview Overlay Portal */}
+        {/* Embedded Contained Scroll Viewport with Scaled True-Width Storefront + Overlay Portal */}
         <div
           className={`relative w-full ${
             isExpanded ? 'flex-1 min-h-0' : 'h-[720px]'
@@ -167,80 +215,112 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
             ref={scrollViewportRef}
             className="w-full h-full overflow-y-auto overflow-x-hidden relative"
           >
-            <SiteRenderer
-              site={site}
-              businessName={businessName}
-              lang={previewLang}
-              onLangChange={setPreviewLang}
-              scrollContainerRef={scrollViewportRef}
-              overlayContainerRef={overlayContainerRef}
-              previewDevice={device}
-              forcedBackground={forcedBg}
-              isEditorPreview={true}
-              onJumpToCatalog={onJumpToCatalog}
-              onVerifyVoucher={async (code) => {
-                try {
-                  const res = await fetch(
-                    `/api/public/sites/${encodeURIComponent(site.slug)}/validate-voucher`,
-                    {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ code }),
+            <div
+              dir="ltr"
+              style={
+                needsScale
+                  ? {
+                      width: `${Math.round(logicalWidth * scale)}px`,
+                      height:
+                        scaledContentHeight > 0
+                          ? `${Math.ceil(scaledContentHeight * scale)}px`
+                          : 'auto',
+                      marginInline: 'auto',
+                      position: 'relative',
+                      overflow: 'hidden',
                     }
-                  );
-                  const data = (await res.json()) as {
-                    ok?: boolean;
-                    rewardKind?: string;
-                    rewardValue?: number;
-                    discountCentimes?: number;
-                  };
-                  if (!res.ok || !data?.ok) return { valid: false };
-                  const discountLabel =
-                    data.rewardKind === 'percent' && data.rewardValue
-                      ? `(-${data.rewardValue}%)`
-                      : data.discountCentimes
-                        ? `(-${Math.round(data.discountCentimes / 100)} DZD)`
-                        : '';
-                  return { valid: true, discountLabel };
-                } catch {
-                  return { valid: false };
+                  : { width: '100%' }
+              }
+            >
+              <div
+                ref={scaledContentRef}
+                style={
+                  needsScale
+                    ? {
+                        width: `${logicalWidth}px`,
+                        transform: `scale(${scale})`,
+                        transformOrigin: 'top left',
+                      }
+                    : { width: '100%' }
                 }
-              }}
-              onTrackParcel={async (trackingCode) => {
-                try {
-                  const res = await fetch(
-                    `/api/public/sites/${encodeURIComponent(site.slug)}/track?ref=${encodeURIComponent(trackingCode)}`
-                  );
-                  const data = (await res.json()) as {
-                    found?: boolean;
-                    status?: string;
-                    wilayaName?: string;
-                    updatedAt?: string;
-                  };
-                  if (!res.ok || !data?.found) return { found: false };
-                  const st = (data.status || '').toLowerCase();
-                  const stageIndex =
-                    st.includes('deliver') || st.includes('livr')
-                      ? 3
-                      : st.includes('transit') ||
-                          st.includes('dispatch') ||
-                          st.includes('route')
-                        ? 2
-                        : st.includes('confirm') || st.includes('pack')
-                          ? 1
-                          : 0;
-                  return {
-                    found: true,
-                    stageIndex,
-                    statusLabel: data.status,
-                    destination: data.wilayaName,
-                    updatedAt: data.updatedAt,
-                  };
-                } catch {
-                  return { found: false };
-                }
-              }}
-            />
+              >
+                <SiteRenderer
+                  site={site}
+                  businessName={businessName}
+                  lang={previewLang}
+                  onLangChange={setPreviewLang}
+                  scrollContainerRef={scrollViewportRef}
+                  overlayContainerRef={overlayContainerRef}
+                  previewDevice={device}
+                  forcedBackground={forcedBg}
+                  isEditorPreview={true}
+                  onJumpToCatalog={onJumpToCatalog}
+                  onFillSectionSample={onFillSectionSample}
+                  onVerifyVoucher={async (code) => {
+                    try {
+                      const res = await fetch(
+                        `/api/public/sites/${encodeURIComponent(site.slug)}/validate-voucher`,
+                        {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ code }),
+                        }
+                      );
+                      const data = (await res.json()) as {
+                        ok?: boolean;
+                        rewardKind?: string;
+                        rewardValue?: number;
+                        discountCentimes?: number;
+                      };
+                      if (!res.ok || !data?.ok) return { valid: false };
+                      const discountLabel =
+                        data.rewardKind === 'percent' && data.rewardValue
+                          ? `(-${data.rewardValue}%)`
+                          : data.discountCentimes
+                            ? `(-${Math.round(data.discountCentimes / 100)} DZD)`
+                            : '';
+                      return { valid: true, discountLabel };
+                    } catch {
+                      return { valid: false };
+                    }
+                  }}
+                  onTrackParcel={async (trackingCode) => {
+                    try {
+                      const res = await fetch(
+                        `/api/public/sites/${encodeURIComponent(site.slug)}/track?ref=${encodeURIComponent(trackingCode)}`
+                      );
+                      const data = (await res.json()) as {
+                        found?: boolean;
+                        status?: string;
+                        wilayaName?: string;
+                        updatedAt?: string;
+                      };
+                      if (!res.ok || !data?.found) return { found: false };
+                      const st = (data.status || '').toLowerCase();
+                      const stageIndex =
+                        st.includes('deliver') || st.includes('livr')
+                          ? 3
+                          : st.includes('transit') ||
+                              st.includes('dispatch') ||
+                              st.includes('route')
+                            ? 2
+                            : st.includes('confirm') || st.includes('pack')
+                              ? 1
+                              : 0;
+                      return {
+                        found: true,
+                        stageIndex,
+                        statusLabel: data.status,
+                        destination: data.wilayaName,
+                        updatedAt: data.updatedAt,
+                      };
+                    } catch {
+                      return { found: false };
+                    }
+                  }}
+                />
+              </div>
+            </div>
           </div>
           <div
             ref={overlayContainerRef}
@@ -389,6 +469,30 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
             </div>
           </div>
 
+          {emptyFillableCount > 0 && onFillAllEmptySections && (
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              className="px-3.5 py-2.5 bg-[var(--card)] border border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2.5"
+            >
+              <div className="flex items-center gap-2 text-xs text-[var(--ink)] min-w-0">
+                <Sparkles size={14} className="shrink-0 text-[var(--brand-text)]" />
+                <span className="font-medium">
+                  {emptyFillableCount} {s.hiddenSectionsNotice}
+                </span>
+              </div>
+              <Button
+                type="button"
+                tone="accent"
+                size="sm"
+                leading={<Sparkles size={13} />}
+                onClick={onFillAllEmptySections}
+              >
+                {s.fillEmptySections}
+              </Button>
+            </div>
+          )}
+
           {!isExpanded && (
             <TabTransitionPanel
               isSwitching={
@@ -405,82 +509,85 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
           )}
         </ScreenPod>
 
-        {isExpanded && (
-          <div
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs p-3 sm:p-5 flex flex-col items-center justify-center"
-            role="dialog"
-            aria-modal="true"
-            aria-label={s.studioExpandPreview}
-            onClick={(ev) => {
-              if (ev.target === ev.currentTarget) setIsExpanded(false);
-            }}
-          >
-            <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 max-w-[1440px]">
-              <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)] shadow-lg">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Segmented
-                    aria-label={L(
-                      'Preview Device',
-                      'Format d’aperçu',
-                      'حجم المعاينة'
-                    )}
+        {isExpanded &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-xs p-3 sm:p-5 flex flex-col items-center justify-center"
+              role="dialog"
+              aria-modal="true"
+              aria-label={s.studioExpandPreview}
+              onClick={(ev) => {
+                if (ev.target === ev.currentTarget) setIsExpanded(false);
+              }}
+            >
+              <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 max-w-[1440px]">
+                <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)] shadow-lg">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Segmented
+                      aria-label={L(
+                        'Preview Device',
+                        'Format d’aperçu',
+                        'حجم المعاينة'
+                      )}
+                      size="sm"
+                      value={device}
+                      onValueChange={(v) =>
+                        setDevice(v as 'desktop' | 'tablet' | 'mobile')
+                      }
+                      options={[
+                        {
+                          value: 'desktop',
+                          icon: <Monitor size={14} />,
+                          label: L('Desktop', 'Bureau', 'حاسوب'),
+                        },
+                        {
+                          value: 'tablet',
+                          icon: <Tablet size={14} />,
+                          label: L('Tablet', 'Tablette', 'لوحي'),
+                        },
+                        {
+                          value: 'mobile',
+                          icon: <Smartphone size={14} />,
+                          label: L('Mobile', 'Mobile', 'هاتف'),
+                        },
+                      ]}
+                    />
+                    <Segmented
+                      aria-label={L(
+                        'Preview Language',
+                        'Langue aperçu',
+                        'لغة المعاينة'
+                      )}
+                      size="sm"
+                      value={previewLang}
+                      onValueChange={(v) =>
+                        setPreviewLang(v as WebsiteLanguage)
+                      }
+                      options={[
+                        { value: 'fr', label: 'FR' },
+                        { value: 'ar', label: 'AR' },
+                        { value: 'en', label: 'EN' },
+                      ]}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    tone="accent"
                     size="sm"
-                    value={device}
-                    onValueChange={(v) =>
-                      setDevice(v as 'desktop' | 'tablet' | 'mobile')
-                    }
-                    options={[
-                      {
-                        value: 'desktop',
-                        icon: <Monitor size={14} />,
-                        label: L('Desktop', 'Bureau', 'حاسوب'),
-                      },
-                      {
-                        value: 'tablet',
-                        icon: <Tablet size={14} />,
-                        label: L('Tablet', 'Tablette', 'لوحي'),
-                      },
-                      {
-                        value: 'mobile',
-                        icon: <Smartphone size={14} />,
-                        label: L('Mobile', 'Mobile', 'هاتف'),
-                      },
-                    ]}
-                  />
-                  <Segmented
-                    aria-label={L(
-                      'Preview Language',
-                      'Langue aperçu',
-                      'لغة المعاينة'
-                    )}
-                    size="sm"
-                    value={previewLang}
-                    onValueChange={(v) =>
-                      setPreviewLang(v as WebsiteLanguage)
-                    }
-                    options={[
-                      { value: 'fr', label: 'FR' },
-                      { value: 'ar', label: 'AR' },
-                      { value: 'en', label: 'EN' },
-                    ]}
-                  />
+                    leading={<Minimize2 size={14} />}
+                    onClick={() => setIsExpanded(false)}
+                  >
+                    {s.studioCollapsePreview}
+                  </Button>
                 </div>
-                <Button
-                  type="button"
-                  tone="accent"
-                  size="sm"
-                  leading={<Minimize2 size={14} />}
-                  onClick={() => setIsExpanded(false)}
-                >
-                  {s.studioCollapsePreview}
-                </Button>
+                <div className="w-full flex-1 min-h-0 flex justify-center">
+                  {previewFrame}
+                </div>
               </div>
-              <div className="w-full flex-1 min-h-0 flex justify-center">
-                {previewFrame}
-              </div>
-            </div>
-          </div>
-        )}
+            </div>,
+            document.body
+          )}
       </>
     );
   }

@@ -125,28 +125,36 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
     ? (ctx.customSections.hoursLines as Array<{ day: string; value: string }>)
     : [];
 
-  const weekOrder = [
-    'saturday',
-    'sunday',
-    'monday',
-    'tuesday',
-    'wednesday',
-    'thursday',
-    'friday',
+  const daySpecs: Array<{
+    keys: string[];
+    fr: string;
+    ar: string;
+    en: string;
+  }> = [
+    { keys: ['saturday', 'sat'], fr: 'SAM', ar: 'السبت', en: 'SAT' },
+    { keys: ['sunday', 'sun'], fr: 'DIM', ar: 'الأحد', en: 'SUN' },
+    { keys: ['monday', 'mon'], fr: 'LUN', ar: 'الإثنين', en: 'MON' },
+    { keys: ['tuesday', 'tue'], fr: 'MAR', ar: 'الثلاثاء', en: 'TUE' },
+    { keys: ['wednesday', 'wed'], fr: 'MER', ar: 'الأربعاء', en: 'WED' },
+    { keys: ['thursday', 'thu'], fr: 'JEU', ar: 'الخميس', en: 'THU' },
+    { keys: ['friday', 'fri'], fr: 'VEN', ar: 'الجمعة', en: 'FRI' },
   ];
 
   const hoursRows =
     customHours.length > 0
       ? customHours
-      : weekOrder
-          .filter((d) => ctx.site.settings.hours?.[d])
-          .map((d) => {
-            const sl = ctx.site.settings.hours[d];
+      : daySpecs
+          .map((spec) => {
+            const slot = spec.keys
+              .map((k) => ctx.site.settings.hours?.[k])
+              .find(Boolean);
+            if (!slot) return null;
             return {
-              day: d.slice(0, 3).toUpperCase(),
-              value: sl.closed ? s.closedDay : `${sl.open}–${sl.close}`,
+              day: ctx.lang === 'ar' ? spec.ar : ctx.lang === 'en' ? spec.en : spec.fr,
+              value: slot.closed ? s.closedDay : `${slot.open}–${slot.close}`,
             };
-          });
+          })
+          .filter((row): row is { day: string; value: string } => Boolean(row));
 
   const directionsHref = buildGoogleMapsDirectionsUrl(activePin || activeLoc);
   const phone = activeLoc?.phone || ctx.site.settings.phone;

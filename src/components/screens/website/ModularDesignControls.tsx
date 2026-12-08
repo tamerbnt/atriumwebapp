@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -31,11 +31,14 @@ import type {
   SiteModuleBackgroundStyle,
   SiteModuleConfig,
   SiteModuleDensity,
+  SiteSectionKind,
   SiteTeamMemberRecord,
   StaffMember,
   WebsiteLanguage,
 } from '../../../types';
 import {
+  ADDABLE_SECTION_CATALOG,
+  createDefaultModuleForKind,
   getCategoryBlueprint,
   resolveOrderedModules,
 } from '../../../website/resources/categoryBlueprints';
@@ -53,8 +56,9 @@ import { storageService } from '../../../lib/supabase/services/storageService';
 import {
   extractLocationsFromSite,
   extractTeamFromSite,
+  hasCollectionSectionContent,
 } from '../../../website/sections/types';
-import { CustomSectionsCrudPanel } from './CustomSectionsCrudPanel';
+import { CustomSectionsCrudPanel, type CrudTab } from './CustomSectionsCrudPanel';
 
 export interface ModularDesignControlsProps {
   site: BusinessSiteRecord;
@@ -65,6 +69,12 @@ export interface ModularDesignControlsProps {
   language: string;
   erpStaff: StaffMember[];
   sectionMode?: 'all' | 'theme' | 'modules' | 'content';
+  contentJumpTarget?: {
+    sectionKind: SiteSectionKind;
+    moduleId?: string;
+    seq: number;
+  } | null;
+  onOpenContentForSection?: (sectionKind: SiteSectionKind, moduleId?: string) => void;
   onPatchDraft: (patch: {
     draftContent?: Partial<BusinessSiteRecord['draftContent']>;
     settings?: Partial<BusinessSiteRecord['settings']>;
@@ -101,6 +111,8 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
   language,
   erpStaff,
   sectionMode = 'all',
+  contentJumpTarget,
+  onOpenContentForSection,
   onPatchDraft,
   onNotifyToast,
 }) => {
@@ -118,11 +130,65 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
     defaultExpandedId: 'locations',
     allowMultiple: true,
   });
+  const { expand: expandContentAccordion } = contentExpandGroup;
 
   const [svgError, setSvgError] = useState<string>('');
   const [newTeamName, setNewTeamName] = useState('');
   const [newTeamRole, setNewTeamRole] = useState('');
   const heroPhotoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const crudTabOverride = useMemo<{
+    tab: CrudTab;
+    featureTargetKey?: 'featureCards' | 'featureCardsSecondary';
+    seq: number;
+  } | null>(() => {
+    if (!contentJumpTarget) return null;
+    const { sectionKind, moduleId, seq } = contentJumpTarget;
+    switch (sectionKind) {
+      case 'plans':
+        return { tab: 'plans', seq };
+      case 'feature_cards':
+        return {
+          tab: 'featureCards',
+          featureTargetKey:
+            moduleId === 'feature_cards_2' ? 'featureCardsSecondary' : 'featureCards',
+          seq,
+        };
+      case 'steps':
+        return { tab: 'steps', seq };
+      case 'stats':
+        return { tab: 'stats', seq };
+      case 'price_list':
+        return { tab: 'priceRows', seq };
+      case 'schedule':
+        return { tab: 'scheduleSlots', seq };
+      case 'milestones':
+        return { tab: 'milestones', seq };
+      case 'testimonials':
+        return { tab: 'testimonials', seq };
+      case 'faq':
+        return { tab: 'faqs', seq };
+      case 'logo_strip':
+        return { tab: 'logoStrip', seq };
+      case 'availability_calendar':
+        return { tab: 'blockedDays', seq };
+      case 'visit':
+        return { tab: 'hours', seq };
+      case 'gallery':
+        return { tab: 'galleryLabels', seq };
+      default:
+        return null;
+    }
+  }, [contentJumpTarget]);
+
+  useEffect(() => {
+    if (!contentJumpTarget) return;
+    if (contentJumpTarget.sectionKind === 'team') {
+      expandContentAccordion('team');
+    } else if (contentJumpTarget.sectionKind === 'visit') {
+      expandContentAccordion('locations');
+    }
+  }, [contentJumpTarget, expandContentAccordion]);
 
   const orderedModules = useMemo(
     () =>
@@ -137,6 +203,16 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
       site.draftContent.showShowcaseSection,
     ]
   );
+
+  const blueprintModuleIds = useMemo(
+    () => new Set(blueprint.defaultModules.map((m) => m.id)),
+    [blueprint]
+  );
+
+  const addableSectionChoices = useMemo(() => {
+    const activeKinds = new Set(orderedModules.map((m) => m.kind));
+    return ADDABLE_SECTION_CATALOG.filter((entry) => !activeKinds.has(entry.kind));
+  }, [orderedModules]);
 
   const currentBgId: SiteBackgroundTreatment =
     site.draftContent.backgroundTreatment || blueprint.defaultBackground;
@@ -160,6 +236,22 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
     const next = orderedModules.map((m) =>
       m.id === id && !m.locked ? { ...m, enabled: !m.enabled } : m
     );
+    updateModules(next);
+  };
+
+  const addSectionByKind = (kind: SiteSectionKind) => {
+    const newMod = createDefaultModuleForKind(kind, orderedModules);
+    const header = orderedModules.find((m) => m.id === 'header')!;
+    const hero = orderedModules.find((m) => m.id === 'hero')!;
+    const middle = orderedModules.filter((m) => !m.locked);
+    const finalCta = orderedModules.find((m) => m.id === 'final_cta')!;
+    const footer = orderedModules.find((m) => m.id === 'footer')!;
+    updateModules([header, hero, ...middle, newMod, finalCta, footer]);
+  };
+
+  const removeCustomModule = (id: string) => {
+    if (blueprintModuleIds.has(id)) return;
+    const next = orderedModules.filter((m) => m.id !== id);
     updateModules(next);
   };
 
@@ -820,10 +912,25 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                           ({s.studioContrastAdjusted})
                         </span>
                       )}
+                      {mod.enabled && !hasCollectionSectionContent(mod, site) && (
+                        <span className="text-amber-600 dark:text-amber-300 font-semibold">
+                          · {uiLang === 'ar' ? 'فارغ' : uiLang === 'en' ? 'Empty' : 'Vide'}
+                        </span>
+                      )}
                     </span>
                   }
                   inlineControl={
                     <div className="flex items-center gap-1.5">
+                      {!mod.locked && !hasCollectionSectionContent(mod, site) && onOpenContentForSection && (
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size="sm"
+                          onClick={() => onOpenContentForSection(mod.kind, mod.id)}
+                        >
+                          {uiLang === 'ar' ? 'تعبئة' : uiLang === 'en' ? 'Fill' : 'Remplir'}
+                        </Button>
+                      )}
                       {!mod.locked && (
                         <>
                           <Button
@@ -854,6 +961,20 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                             <ArrowDown size={12} />
                           </Button>
                         </>
+                      )}
+                      {!mod.locked && !blueprintModuleIds.has(mod.id) && (
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size="sm"
+                          shape="squircle"
+                          iconOnly
+                          aria-label={s.studioRemoveAvatar}
+                          onClick={() => removeCustomModule(mod.id)}
+                          className="text-rose-600 dark:text-rose-400"
+                        >
+                          <Trash2 size={12} />
+                        </Button>
                       )}
                       {mod.locked ? (
                         <Lock
@@ -941,6 +1062,40 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
               );
             })}
           </div>
+
+          {addableSectionChoices.length > 0 && (
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-2">
+              <div className="t-cap font-semibold text-[var(--muted)]">
+                {uiLang === 'ar'
+                  ? 'إضافة أقسام أخرى إلى موقعك'
+                  : uiLang === 'en'
+                    ? 'Add another section to your website'
+                    : 'Ajouter une section supplémentaire'}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {addableSectionChoices.map((choice) => {
+                  const lbl =
+                    uiLang === 'ar'
+                      ? choice.headingAr
+                      : uiLang === 'en'
+                        ? choice.headingEn
+                        : choice.headingFr;
+                  return (
+                    <Button
+                      key={choice.kind}
+                      type="button"
+                      tone="soft"
+                      size="sm"
+                      leading={<Plus size={12} />}
+                      onClick={() => addSectionByKind(choice.kind)}
+                    >
+                      {lbl}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1170,6 +1325,15 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
             }
             category={category}
             lang={uiLang}
+            hours={site.settings.hours}
+            activeTabOverride={crudTabOverride}
+            onUpdateHours={(nextHours) =>
+              onPatchDraft({
+                settings: {
+                  hours: nextHours,
+                },
+              })
+            }
             onUpdateCustomSections={(nextCustom) =>
               onPatchDraft({
                 draftContent: {

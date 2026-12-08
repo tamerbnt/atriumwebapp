@@ -45,6 +45,10 @@ import {
   useSettingsExpandGroup,
 } from '../settings/SettingsAccordionRow';
 import { getWebsiteStrings } from '../../../website/resources/i18n';
+import {
+  populateAllEmptyCustomSections,
+  populateSectionStarterData,
+} from '../../../website/resources/starterContent';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
   ActiveFilterChip,
@@ -100,6 +104,7 @@ import {
 } from '../../../services/store';
 import { websiteService } from '../../../lib/supabase/services/websiteService';
 import { storageService } from '../../../lib/supabase/services/storageService';
+import { supabase } from '../../../lib/supabase/client';
 import { processImageForSiteUpload } from '../../../utils/imageProcessor';
 import {
   getCategoryWebsiteTemplate,
@@ -146,6 +151,7 @@ import type {
   BusinessCategory,
   BusinessSiteRecord,
   SiteCatalogItem,
+  SiteSectionKind,
   SiteSubmissionRecord,
   WebsiteLanguage,
   WebsiteSubmissionStatus,
@@ -369,11 +375,33 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
   // Design tab organization
   const [designSubTab, setDesignSubTab] = useState<'brand' | 'theme' | 'modules' | 'content'>('brand');
+  const [contentJumpTarget, setContentJumpTarget] = useState<{
+    sectionKind: SiteSectionKind;
+    moduleId?: string;
+    seq: number;
+  } | null>(null);
   const [copyLang, setCopyLang] = useState<WebsiteLanguage>('fr');
   const brandAccordion = useSettingsExpandGroup({ allowMultiple: true });
   const wsStrings = useMemo(
     () => getWebsiteStrings(isAr ? 'ar' : language === 'en' ? 'en' : 'fr'),
     [isAr, language]
+  );
+
+  const handleJumpToSectionEditor = useCallback(
+    (sectionKind?: SiteSectionKind, moduleId?: string) => {
+      if (!sectionKind || sectionKind === 'listings' || sectionKind === 'gallery') {
+        setActiveTab('catalog');
+        return;
+      }
+      setActiveTab('design');
+      setDesignSubTab('content');
+      setContentJumpTarget((prev) => ({
+        sectionKind,
+        moduleId,
+        seq: (prev?.seq || 0) + 1,
+      }));
+    },
+    []
   );
 
   // Refs & Two-phase stage mount
@@ -404,6 +432,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       products,
       plans,
       services,
+      staff: staffList,
       rentableUnits: rentableUnits.map((u) => ({
         id: u.id,
         businessId: u.businessId || currentBusiness.id,
@@ -419,7 +448,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         isActive: true,
       })),
     }),
-    [products, plans, services, rentableUnits, eduCourses, currentBusiness.id]
+    [products, plans, services, staffList, rentableUnits, eduCourses, currentBusiness.id]
   );
 
   const loadWorkspace = useCallback(async () => {
@@ -445,13 +474,28 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
   useEffect(() => {
     if (!site || !currentBusiness?.id || typeof fetch === 'undefined') return;
-    fetch(`/api/sites/${encodeURIComponent(site.id)}/vouchers/sync`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ businessId: currentBusiness.id, vouchers: rewardVouchers }),
-    }).catch(() => {
-      // Offline/local preview tolerance
-    });
+    let cancelled = false;
+    (async () => {
+      try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        const sessionRes = await supabase?.auth.getSession();
+        const token = sessionRes?.data?.session?.access_token;
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+        if (cancelled) return;
+        await fetch(`/api/sites/${encodeURIComponent(site.id)}/vouchers/sync`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ businessId: currentBusiness.id, vouchers: rewardVouchers }),
+        });
+      } catch {
+        // Offline/local preview tolerance
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [site, currentBusiness?.id, rewardVouchers]);
 
   const publicSiteUrl = useMemo(() => {
@@ -486,6 +530,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         title: L('Website Published', 'Site publié en ligne', 'تم نشر الموقع بنجاح'),
         message: `/s/${published.slug} · v${published.publishedVersionNumber || 1}`,
       });
+      void websiteService.syncSiteToServerNow(published).then((syncRes) => {
+        if (!syncRes.ok) {
+          showToast({
+            type: 'warning',
+            title: L('Public Server Sync Warning', 'Synchronisation serveur incomplète', 'تعذر تحديث الخادم العام'),
+            message: syncRes.error || L('Saved locally; verify connection or session.', 'Enregistré localement ; vérifiez votre session.', 'تم الحفظ محلياً؛ تحقق من الاتصال.'),
+          });
+        }
+      });
     }
   }, [site, currentBusiness.displayName, currentBusiness.name, currentUser.id, L]);
 
@@ -501,6 +554,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             ? L('Website Online', 'Site activé', 'الموقع مفعل الآن')
             : L('Website Temporarily Disabled (503/noindex)', 'Site mis en pause (503/noindex)', 'تم إيقاف الموقع مؤقتاً'),
         message: `/s/${toggled.slug}`,
+      });
+      void websiteService.syncSiteToServerNow(toggled).then((syncRes) => {
+        if (!syncRes.ok) {
+          showToast({
+            type: 'warning',
+            title: L('Public Server Sync Warning', 'Synchronisation serveur incomplète', 'تعذر تحديث الخادم العام'),
+            message: syncRes.error || L('Saved locally; verify connection or session.', 'Enregistré localement ; vérifiez votre session.', 'تم الحفظ محلياً؛ تحقق من الاتصال.'),
+          });
+        }
       });
     }
   }, [site, L]);
@@ -529,6 +591,48 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     },
     [site]
   );
+
+  const handleFillSectionSample = useCallback(
+    (sectionKind: SiteSectionKind, moduleId: string) => {
+      if (!site) return;
+      const targetLang: WebsiteLanguage = isAr ? 'ar' : language === 'en' ? 'en' : 'fr';
+      const { draftContent, filledCount } = populateSectionStarterData(
+        site,
+        sectionKind,
+        moduleId,
+        targetLang
+      );
+      if (filledCount === 0) return;
+      handleDraftPatch({ draftContent });
+      showToast({
+        type: 'success',
+        title: L('Section Pre-filled', 'Section pré-remplie', 'تم ملء القسم'),
+        message: L(
+          `${filledCount} starter items added. Publish to update live site.`,
+          `${filledCount} éléments ajoutés. Publiez pour mettre à jour le site en ligne.`,
+          `تمت إضافة ${filledCount} عناصر. انشر التحديث لتفعيله.`
+        ),
+      });
+    },
+    [site, isAr, language, handleDraftPatch, L]
+  );
+
+  const handleFillAllEmptySections = useCallback(() => {
+    if (!site) return;
+    const targetLang: WebsiteLanguage = isAr ? 'ar' : language === 'en' ? 'en' : 'fr';
+    const { draftContent, filledSections } = populateAllEmptyCustomSections(site, targetLang);
+    if (filledSections.length === 0) return;
+    handleDraftPatch({ draftContent });
+    showToast({
+      type: 'success',
+      title: L('Empty Sections Populated', 'Sections vides complétées', 'تم ملء الأقسام الفارغة'),
+      message: L(
+        `${filledSections.length} sections populated. Publish to sync with your live site.`,
+        `${filledSections.length} sections complétées. Publiez pour synchroniser le site public.`,
+        `تم ملء ${filledSections.length} أقسام. انشر للمزامنة مع الموقع العام.`
+      ),
+    });
+  }, [site, isAr, language, handleDraftPatch, L]);
 
   const handleDownloadQrPng = useCallback(async () => {
     if (!site || !publicSiteUrl) return;
@@ -1834,6 +1938,26 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         </div>
       )}
 
+      {!isScopedInboxOnly && site.status === 'draft' && (
+        <div
+          data-sq="card"
+          data-sq-border="solid"
+          className="p-3.5 bg-amber-50 dark:bg-amber-950/30 [--sq-stroke:rgba(217,119,6,0.35)] text-amber-900 dark:text-amber-200 t-small flex flex-wrap items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle size={16} className="shrink-0" />
+            {L(
+              'Your website is currently a draft. Publish it once to make /s/' + site.slug + ' live for visitors.',
+              'Votre site est encore en brouillon. Publiez-le une fois pour activer /s/' + site.slug + ' en ligne.',
+              'موقعك لا يزال مسودة. انشره لتفعيل الرابط العام /s/' + site.slug + '.'
+            )}
+          </span>
+          <Button type="button" tone="accent" size="sm" leading={<Rocket size={14} />} onClick={handlePublish}>
+            {L('Publish First Version', 'Publier le site', 'نشر الموقع الآن')}
+          </Button>
+        </div>
+      )}
+
       {!isScopedInboxOnly && hasUnpublishedChanges && site.status === 'published' && (
         <div
           data-sq="card"
@@ -1957,7 +2081,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 drawerOpenerRef.current = el || null;
                 setInspectedCatalogId(item.id);
               }}
-              onJumpToCatalog={() => setActiveTab('catalog')}
+              onJumpToCatalog={handleJumpToSectionEditor}
+              onFillSectionSample={handleFillSectionSample}
+              onFillAllEmptySections={handleFillAllEmptySections}
             />
           </div>
 
@@ -2423,6 +2549,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   language={language}
                   erpStaff={staffList}
                   sectionMode={designSubTab}
+                  contentJumpTarget={contentJumpTarget}
+                  onOpenContentForSection={handleJumpToSectionEditor}
                   onPatchDraft={handleDraftPatch}
                   onNotifyToast={(opts) =>
                     showToast({
@@ -2450,7 +2578,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               drawerOpenerRef.current = el || null;
               setInspectedCatalogId(item.id);
             }}
-            onJumpToCatalog={() => setActiveTab('catalog')}
+            onJumpToCatalog={handleJumpToSectionEditor}
+            onFillSectionSample={handleFillSectionSample}
+            onFillAllEmptySections={handleFillAllEmptySections}
           />
         </div>
       )}

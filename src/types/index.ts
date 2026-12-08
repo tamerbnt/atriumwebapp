@@ -9313,6 +9313,7 @@ export interface BusinessSiteRecord {
   id: string;
   accountId: string;
   businessId: string;
+  businessName?: string;
   branchId?: string | null;
   context: BusinessCategory;
   slug: string;

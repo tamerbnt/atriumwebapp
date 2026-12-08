@@ -1,9 +1,16 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BusinessCategory, SiteCatalogItem } from '../../types';
 import { validateFileForBucket } from '../../lib/supabase/services/storageService';
+import { websiteService } from '../../lib/supabase/services/websiteService';
+import {
+  countEmptyFillableSections,
+  populateAllEmptyCustomSections,
+} from '../resources/starterContent';
 import {
   createPublicSiteSubmission,
   listSubmissionsForSite,
@@ -22,12 +29,17 @@ import {
   sanitizeSvgMarkup,
   utf8ByteLength,
 } from '../illustrations/generator';
-import { CATEGORY_BLUEPRINTS, resolveOrderedModules } from '../resources/categoryBlueprints';
+import {
+  CATEGORY_BLUEPRINTS,
+  createDefaultModuleForKind,
+  resolveOrderedModules,
+} from '../resources/categoryBlueprints';
 import { CATEGORY_TEST_FIXTURES, buildSiteRecordFromFixture } from '../resources/fixtures';
 import {
   MOTION_BEHAVIOR,
   MOTION_DURATIONS_MS,
   MOTION_EASINGS,
+  SITE_MOTION_CSS,
   evalEaseOutQuart,
   simulateWheelLerpCurve,
 } from '../resources/motionTokens';
@@ -579,5 +591,263 @@ describe('Atrium 16-category template & motion system', () => {
     expect(ssrHtml).toContain('data-detail-stop="true"');
     expect(ssrHtml).toContain('data-plan-billing-toggle="true" role="tablist" style="display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:10px');
   });
+
+  it('retains user-added sections, renders 3-letter weekday hours, isolates published team/locations, and clips gallery tiles', () => {
+    const { business, site } = buildSiteRecordFromFixture('pos_inventory');
+
+    // 1. Non-blueprint middle sections added via createDefaultModuleForKind are retained
+    const baseModules = resolveOrderedModules('pos_inventory', site.draftContent.modules);
+    const addedSteps = createDefaultModuleForKind('steps', baseModules);
+    const addedStats = createDefaultModuleForKind('stats', [...baseModules, addedSteps]);
+    const addedPriceList = createDefaultModuleForKind('price_list', [
+      ...baseModules,
+      addedSteps,
+      addedStats,
+    ]);
+    const resolvedWithCustom = resolveOrderedModules('pos_inventory', [
+      ...baseModules,
+      addedSteps,
+      addedStats,
+      addedPriceList,
+    ]);
+    expect(resolvedWithCustom.some((m) => m.kind === 'steps')).toBe(true);
+    expect(resolvedWithCustom.some((m) => m.kind === 'stats')).toBe(true);
+    expect(resolvedWithCustom.some((m) => m.kind === 'price_list')).toBe(true);
+
+    // 2. 3-letter opening hours keys (sat..fri) render in both Studio React & SSR
+    const shortHoursSite = {
+      ...site,
+      settings: {
+        ...site.settings,
+        hours: {
+          sat: { open: '09:00', close: '17:00' },
+          sun: { open: '09:00', close: '18:00' },
+          fri: { open: '09:00', close: '18:00', closed: true },
+        },
+      },
+      draftContent: {
+        ...site.draftContent,
+        modules: resolvedWithCustom,
+        customSectionsData: {
+          ...(site.draftContent.customSectionsData || {}),
+          hoursLines: undefined,
+        },
+      },
+    };
+    const studioHtml = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: shortHoursSite,
+        businessName: business.name,
+        lang: 'fr',
+      })
+    );
+    const ssrHoursHtml = renderPublishedPublicSiteHtml({ site: shortHoursSite, lang: 'fr' });
+    expect(studioHtml).toContain('09:00–17:00');
+    expect(ssrHoursHtml).toContain('09:00–17:00');
+    expect(ssrHoursHtml).toContain('SAM');
+
+    // 3. Published snapshot isolates team & locations from un-published draft edits
+    const publishedVerId = crypto.randomUUID();
+    const publishedTeamMod = createDefaultModuleForKind('team', baseModules);
+    const publishedSnapshotSite = {
+      ...site,
+      status: 'published' as const,
+      publishedVersionId: publishedVerId,
+      versions: [
+        {
+          id: publishedVerId,
+          siteId: site.id,
+          versionNumber: 1,
+          publishedAt: '2026-12-08T10:00:00.000Z',
+          snapshot: {
+            businessName: business.name,
+            category: site.context,
+            templateKey: site.templateKey,
+            defaultLang: 'fr' as const,
+            content: {
+              ...site.draftContent,
+              modules: [...baseModules, publishedTeamMod],
+              locations: [
+                {
+                  id: 'pub-loc-1',
+                  name: 'Published HQ',
+                  address: '10 Rue Didouche Mourad',
+                  lat: 36.76,
+                  lng: 3.05,
+                },
+              ],
+              teamMembers: [
+                {
+                  id: 'pub-team-1',
+                  name: 'Dr. Published',
+                  roleFr: 'Fondatrice',
+                  isVisible: true,
+                },
+              ],
+            },
+            settings: site.settings,
+          },
+        },
+      ],
+      draftContent: {
+        ...site.draftContent,
+        locations: [
+          {
+            id: 'draft-loc-1',
+            name: 'Unpublished Draft Branch',
+            address: '99 Draft Street',
+            lat: 36.7,
+            lng: 3.0,
+          },
+        ],
+        teamMembers: [
+          {
+            id: 'draft-team-1',
+            name: 'Draft Unreleased Person',
+            roleFr: 'Stagiaire',
+            isVisible: true,
+          },
+        ],
+      },
+    };
+    const ssrPublishedOnlyHtml = renderPublishedPublicSiteHtml({
+      site: publishedSnapshotSite,
+      lang: 'fr',
+    });
+    expect(ssrPublishedOnlyHtml).toContain('Published HQ');
+    expect(ssrPublishedOnlyHtml).toContain('Dr. Published');
+    expect(ssrPublishedOnlyHtml).not.toContain('Unpublished Draft Branch');
+    expect(ssrPublishedOnlyHtml).not.toContain('Draft Unreleased Person');
+
+    // 4. Gallery overflow clipping and grid-auto-rows in Studio & SSR CSS
+    expect(SITE_MOTION_CSS).toContain('grid-auto-rows: 190px');
+    expect(SITE_MOTION_CSS).toContain('overflow: hidden');
+    expect(ssrHoursHtml).toContain('grid-auto-rows:190px');
+    expect(ssrHoursHtml).toContain('overflow:hidden');
+  });
+
+  it('prevents .in CSS reveal collisions, deep-clones published snapshots, syncs ERP staff, and fills empty sections consistently', () => {
+    // Ensure localStorage exists in Node Vitest runtime for websiteService cache assertions
+    const store = new Map<string, string>();
+    const prevStorage = (globalThis as Record<string, unknown>).localStorage;
+    if (!prevStorage) {
+      (globalThis as Record<string, unknown>).localStorage = {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, String(v));
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+        clear: () => {
+          store.clear();
+        },
+      };
+    }
+    try {
+    // 1. CSS isolation: no bare unlayered `.in {` or `[dir="rtl"] .in {` in src/index.css
+    const cssPath = path.resolve(process.cwd(), 'src/index.css');
+    const cssSource = fs.readFileSync(cssPath, 'utf8');
+    expect(cssSource).not.toMatch(/(^|\n)\s*\.in\s*\{/);
+    expect(cssSource).not.toMatch(/(^|\n)\s*\[dir="rtl"\]\s+\.in\s*\{/);
+    expect(cssSource).toContain('.rows .row > .in {');
+    expect(SITE_MOTION_CSS).toContain('[data-atrium-site="true"] .rv.in {');
+    expect(SITE_MOTION_CSS).toContain('position: static;');
+
+    // 2. ERP staff -> teamMembers sync & deep-clone snapshot isolation in websiteService
+    const biz = {
+      id: `biz-${crypto.randomUUID()}`,
+      accountId: 'acc-test',
+      name: 'Atrium Club QA',
+      displayName: 'Atrium Club QA',
+      category: 'membership_session' as BusinessCategory,
+      phone: '+213555000111',
+      address: 'Alger Centre',
+      currency: 'DZD',
+      createdAt: '2026-12-08T10:00:00.000Z',
+    };
+    const staffMember = {
+      id: 'st-coach-1',
+      businessId: biz.id,
+      tenantId: 'acc-test',
+      facilityId: biz.id,
+      fullName: 'Coach Yacine',
+      email: 'yacine@club.dz',
+      phoneNumber: '+213555000112',
+      role: 'coach' as never,
+      roleRank: 2,
+      hireDate: '2026-01-01',
+      salary: 50000,
+      paymentDay: 1,
+      allowedModules: [],
+      technicalSpecialty: 'HIIT & Force',
+      isActive: true,
+    };
+
+    const initialized = websiteService.initializeOrLoadSiteFromBusiness({
+      business: biz as never,
+      source: {
+        products: [],
+        plans: [],
+        services: [],
+        staff: [staffMember],
+      },
+    });
+    expect(initialized.draftContent.teamMembers?.some((m) => m.name === 'Coach Yacine')).toBe(true);
+    expect(countEmptyFillableSections(initialized)).toBeGreaterThan(0);
+
+    // Populate remaining empty sections & verify Studio + SSR parity after Publish
+    const filled = populateAllEmptyCustomSections(initialized, 'fr');
+    expect(filled.filledSections).toContain('schedule');
+    expect(filled.filledSections).toContain('plans');
+    expect(filled.filledSections).toContain('testimonials');
+    expect(filled.filledSections).toContain('faq');
+
+    const withDraft = websiteService.saveDraftAutosave(initialized.id, {
+      draftContent: filled.draftContent,
+    });
+    expect(withDraft).not.toBeNull();
+    const published = websiteService.publishSiteVersion({
+      siteId: initialized.id,
+      businessName: biz.name,
+      staffId: 'st-coach-1',
+    });
+    expect(published).not.toBeNull();
+    expect(published?.versions[0]?.snapshot.content.customSectionsData).toBeTruthy();
+
+    // Mutate draft after publish and confirm published snapshot stays isolated
+    const afterDraftMutation = websiteService.saveDraftAutosave(initialized.id, {
+      draftContent: {
+        customSectionsData: {
+          ...((published?.draftContent.customSectionsData || {}) as Record<string, unknown>),
+          scheduleSlots: [{ day: 'VEN', time: '21:00', activity: 'Draft Only Night Session' }],
+        },
+      },
+    });
+    expect(afterDraftMutation?.versions[0]?.snapshot.content.customSectionsData).not.toEqual(
+      afterDraftMutation?.draftContent.customSectionsData
+    );
+
+    const ssrPublished = renderPublishedPublicSiteHtml({ site: published!, lang: 'fr' });
+    const studioPublished = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: published!,
+        businessName: biz.name,
+        lang: 'fr',
+        isEditorPreview: true,
+      })
+    );
+    expect(ssrPublished).toContain('Coach Yacine');
+    expect(ssrPublished).toContain('Cross-Training HIIT');
+    expect(ssrPublished).toContain('Essentiel');
+    expect(studioPublished).toContain('Cross-Training HIIT');
+    expect(studioPublished).not.toContain('data-empty-section="true"');
+    } finally {
+      if (!prevStorage) {
+        delete (globalThis as Record<string, unknown>).localStorage;
+      }
+    }
+  });
 });
+
 

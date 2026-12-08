@@ -5,6 +5,7 @@ import type {
   SiteCatalogItem,
   SiteLocationRecord,
   SiteModuleConfig,
+  SiteSectionKind,
   SiteShowcaseItem,
   SiteTeamMemberRecord,
   WebsiteLanguage,
@@ -104,7 +105,8 @@ export interface SiteRenderContext {
   }) => void;
   isEditorPreview?: boolean;
   previewDevice?: 'desktop' | 'tablet' | 'mobile';
-  onJumpToCatalog?: () => void;
+  onJumpToCatalog?: (sectionKind?: SiteSectionKind, moduleId?: string) => void;
+  onFillSectionSample?: (sectionKind: SiteSectionKind, moduleId: string) => void;
 }
 
 export function pickLocalized(

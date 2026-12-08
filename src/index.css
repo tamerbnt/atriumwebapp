@@ -172,7 +172,7 @@ html[data-atr-motion='off']::view-transition-new(*) {
   --sq-stroke: var(--sq-css-ctl-hover, rgba(255, 255, 255, 0.21));
 }
 
-.in {
+.rows .row > .in {
   position: absolute;
   top: 0;
   left: 0;
@@ -208,7 +208,7 @@ html[data-atr-motion='off']::view-transition-new(*) {
 .rows[data-v="g"] .c-dt { grid-area: dt; }
 .rows[data-v="g"] .c-sd { grid-area: sd; text-align: right; justify-self: end; align-self: end; }
 
-[dir="rtl"] .in {
+[dir="rtl"] .rows .row > .in {
   left: auto;
   right: 0;
   padding: 0 var(--row-inset, 12px) 0 176px;

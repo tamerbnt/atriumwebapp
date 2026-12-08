@@ -1550,6 +1550,220 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
   },
 };
 
+export const ADDABLE_SECTION_CATALOG: Array<{
+  kind: SiteSectionKind;
+  defaultId: string;
+  eyebrowFr: string;
+  eyebrowAr: string;
+  eyebrowEn: string;
+  headingFr: string;
+  headingAr: string;
+  headingEn: string;
+  variant?: string;
+}> = [
+  {
+    kind: 'listings',
+    defaultId: 'listings',
+    eyebrowFr: 'CATALOGUE',
+    eyebrowAr: 'الكتالوج',
+    eyebrowEn: 'CATALOG',
+    headingFr: 'NOS ARTICLES & OFFRES',
+    headingAr: 'المنتجات والعروض',
+    headingEn: 'OUR CATALOG & OFFERS',
+    variant: 'retail_grid',
+  },
+  {
+    kind: 'plans',
+    defaultId: 'plans',
+    eyebrowFr: 'FORMULES',
+    eyebrowAr: 'الباقات',
+    eyebrowEn: 'PLANS',
+    headingFr: 'CHOISISSEZ VOTRE FORMULE',
+    headingAr: 'اختر باقتك المناسبة',
+    headingEn: 'CHOOSE YOUR PLAN',
+  },
+  {
+    kind: 'price_list',
+    defaultId: 'price_list',
+    eyebrowFr: 'GRILLE TARIFAIRE',
+    eyebrowAr: 'جدول الأسعار',
+    eyebrowEn: 'RATE CARD',
+    headingFr: 'TARIFS & PRESTATIONS',
+    headingAr: 'الأسعار والخدمات',
+    headingEn: 'RATES & SERVICES',
+  },
+  {
+    kind: 'feature_cards',
+    defaultId: 'feature_cards',
+    eyebrowFr: 'POINTS FORTS',
+    eyebrowAr: 'المزايا',
+    eyebrowEn: 'HIGHLIGHTS',
+    headingFr: 'POURQUOI NOUS CHOISIR',
+    headingAr: 'لماذا تختارنا',
+    headingEn: 'WHY CHOOSE US',
+  },
+  {
+    kind: 'gallery',
+    defaultId: 'gallery',
+    eyebrowFr: 'GALERIE',
+    eyebrowAr: 'المعرض',
+    eyebrowEn: 'GALLERY',
+    headingFr: 'EN IMAGES',
+    headingAr: 'صور ومشاريع',
+    headingEn: 'GALLERY & SHOWCASE',
+  },
+  {
+    kind: 'steps',
+    defaultId: 'steps',
+    eyebrowFr: 'MÉTHODE',
+    eyebrowAr: 'الخطوات',
+    eyebrowEn: 'PROCESS',
+    headingFr: 'COMMENT ÇA MARCHE',
+    headingAr: 'كيف نعمل',
+    headingEn: 'HOW IT WORKS',
+  },
+  {
+    kind: 'stats',
+    defaultId: 'stats',
+    eyebrowFr: 'CHIFFRES',
+    eyebrowAr: 'الأرقام',
+    eyebrowEn: 'NUMBERS',
+    headingFr: 'NOS CHIFFRES CLÉS',
+    headingAr: 'أرقامنا الرئيسية',
+    headingEn: 'BY THE NUMBERS',
+  },
+  {
+    kind: 'schedule',
+    defaultId: 'schedule',
+    eyebrowFr: 'PLANNING',
+    eyebrowAr: 'الجدول',
+    eyebrowEn: 'SCHEDULE',
+    headingFr: 'CRÉNEAUX & SÉANCES',
+    headingAr: 'جدول المواعيد والحصص',
+    headingEn: 'WEEKLY SCHEDULE',
+  },
+  {
+    kind: 'availability_calendar',
+    defaultId: 'availability_calendar',
+    eyebrowFr: 'DISPONIBILITÉS',
+    eyebrowAr: 'التوفر',
+    eyebrowEn: 'AVAILABILITY',
+    headingFr: 'CALENDRIER DE RÉSERVATION',
+    headingAr: 'تقويم التوفر والحجز',
+    headingEn: 'AVAILABILITY CALENDAR',
+  },
+  {
+    kind: 'team',
+    defaultId: 'team',
+    eyebrowFr: 'ÉQUIPE',
+    eyebrowAr: 'الفريق',
+    eyebrowEn: 'TEAM',
+    headingFr: 'NOTRE ÉQUIPE',
+    headingAr: 'فريق العمل',
+    headingEn: 'MEET THE TEAM',
+  },
+  {
+    kind: 'testimonials',
+    defaultId: 'testimonials',
+    eyebrowFr: 'AVIS CLIENTS',
+    eyebrowAr: 'آراء العملاء',
+    eyebrowEn: 'REVIEWS',
+    headingFr: 'ILS NOUS FONT CONFIANCE',
+    headingAr: 'شهادات عملائنا',
+    headingEn: 'CLIENT TESTIMONIALS',
+  },
+  {
+    kind: 'milestones',
+    defaultId: 'milestones',
+    eyebrowFr: 'PARCOURS',
+    eyebrowAr: 'المسار',
+    eyebrowEn: 'MILESTONES',
+    headingFr: 'ÉTAPES & LIVRABLES',
+    headingAr: 'المراحل والإنجازات',
+    headingEn: 'MILESTONES & PHASES',
+  },
+  {
+    kind: 'faq',
+    defaultId: 'faq',
+    eyebrowFr: 'QUESTIONS',
+    eyebrowAr: 'الأسئلة الشائعة',
+    eyebrowEn: 'FAQ',
+    headingFr: 'QUESTIONS FRÉQUENTES',
+    headingAr: 'الأسئلة المتكررة',
+    headingEn: 'FREQUENTLY ASKED QUESTIONS',
+  },
+  {
+    kind: 'logo_strip',
+    defaultId: 'logo_strip',
+    eyebrowFr: 'PARTENAIRES',
+    eyebrowAr: 'الشركاء',
+    eyebrowEn: 'PARTNERS',
+    headingFr: 'MARQUES & PARTENAIRES',
+    headingAr: 'العلامات والشركاء',
+    headingEn: 'BRANDS & PARTNERS',
+  },
+  {
+    kind: 'tracker',
+    defaultId: 'tracker',
+    eyebrowFr: 'SUIVI EN DIRECT',
+    eyebrowAr: 'التتبع المباشر',
+    eyebrowEn: 'LIVE TRACKING',
+    headingFr: 'SUIVRE VOTRE DOSSIER',
+    headingAr: 'تتبع حالة طلبك',
+    headingEn: 'TRACK YOUR REQUEST',
+  },
+  {
+    kind: 'form',
+    defaultId: 'form',
+    eyebrowFr: 'CONTACT & COMMANDE',
+    eyebrowAr: 'الطلب والتواصل',
+    eyebrowEn: 'ORDER & BOOKING',
+    headingFr: 'ENVOYER UNE DEMANDE',
+    headingAr: 'أرسل طلبك الآن',
+    headingEn: 'SUBMIT A REQUEST',
+  },
+  {
+    kind: 'visit',
+    defaultId: 'visit',
+    eyebrowFr: 'NOUS TROUVER',
+    eyebrowAr: 'موقعنا',
+    eyebrowEn: 'VISIT US',
+    headingFr: 'HORAIRES & LOCALISATION',
+    headingAr: 'أوقات العمل والموقع',
+    headingEn: 'HOURS & LOCATION',
+  },
+];
+
+const ADDABLE_BY_KIND = new Map(ADDABLE_SECTION_CATALOG.map((item) => [item.kind, item]));
+
+export function createDefaultModuleForKind(
+  kind: SiteSectionKind,
+  existingModules: SiteModuleConfig[],
+  options?: { id?: string; variant?: string }
+): SiteModuleConfig {
+  const catalogDef = ADDABLE_BY_KIND.get(kind);
+  const existingSameKind = existingModules.filter((m) => m.kind === kind).length;
+  const fallbackId =
+    options?.id ||
+    (existingSameKind === 0
+      ? catalogDef?.defaultId || kind
+      : `${kind}_${existingSameKind + 1}`);
+  const isSecondaryCards = kind === 'feature_cards' && existingSameKind > 0;
+  return mod(fallbackId, kind, existingModules.length, {
+    enabled: true,
+    locked: false,
+    variant:
+      options?.variant ||
+      (isSecondaryCards ? 'secondary' : catalogDef?.variant),
+    eyebrowFr: catalogDef?.eyebrowFr,
+    eyebrowAr: catalogDef?.eyebrowAr,
+    eyebrowEn: catalogDef?.eyebrowEn,
+    headingFr: catalogDef?.headingFr,
+    headingAr: catalogDef?.headingAr,
+    headingEn: catalogDef?.headingEn,
+  });
+}
+
 export function getCategoryBlueprint(category: BusinessCategory): CategoryBlueprint {
   return CATEGORY_BLUEPRINTS[category] || CATEGORY_BLUEPRINTS.pos_inventory;
 }
@@ -1557,7 +1771,8 @@ export function getCategoryBlueprint(category: BusinessCategory): CategoryBluepr
 /**
  * Merges saved user modular preferences cleanly onto a category blueprint,
  * guaranteeing locked structural anchors (header/hero/final_cta/footer) stay valid,
- * order stays contiguous, and any missing blueprint modules are appended cleanly.
+ * order stays contiguous, preserving user-added section kinds outside the blueprint,
+ * and appending any missing blueprint modules cleanly.
  */
 export function resolveOrderedModules(
   category: BusinessCategory,
@@ -1585,15 +1800,37 @@ export function resolveOrderedModules(
 
   const sortedSaved = [...savedModules].sort((a, b) => a.order - b.order);
   for (const item of sortedSaved) {
+    if (seen.has(item.id)) continue;
     const def = baseById.get(item.id);
-    if (!def) continue;
-    seen.add(def.id);
-    merged.push({
-      ...def,
-      ...item,
-      locked: def.locked,
-      enabled: def.locked ? true : item.enabled,
-    });
+    if (def) {
+      seen.add(def.id);
+      merged.push({
+        ...def,
+        ...item,
+        locked: def.locked,
+        enabled: def.locked ? true : item.enabled,
+      });
+      continue;
+    }
+
+    const customDef = ADDABLE_BY_KIND.get(item.kind);
+    if (customDef) {
+      seen.add(item.id);
+      merged.push({
+        ...mod(item.id, item.kind, item.order, {
+          variant: customDef.variant,
+          eyebrowFr: customDef.eyebrowFr,
+          eyebrowAr: customDef.eyebrowAr,
+          eyebrowEn: customDef.eyebrowEn,
+          headingFr: customDef.headingFr,
+          headingAr: customDef.headingAr,
+          headingEn: customDef.headingEn,
+        }),
+        ...item,
+        locked: false,
+        enabled: item.enabled,
+      });
+    }
   }
 
   for (const def of blueprint.defaultModules) {

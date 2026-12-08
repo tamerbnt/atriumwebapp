@@ -40,6 +40,8 @@ export const RevealItem: React.FC<RevealItemProps> = ({
     let observer: IntersectionObserver | null = null;
     let ro: ResizeObserver | null = null;
     let rafId = 0;
+    let t1 = 0;
+    let t2 = 0;
 
     const getRootBounds = () => {
       const rootEl = scrollContainerRef?.current ?? null;
@@ -59,6 +61,14 @@ export const RevealItem: React.FC<RevealItemProps> = ({
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
+      }
+      if (t1) {
+        window.clearTimeout(t1);
+        t1 = 0;
+      }
+      if (t2) {
+        window.clearTimeout(t2);
+        t2 = 0;
       }
       observer?.disconnect();
       observer = null;
@@ -121,6 +131,8 @@ export const RevealItem: React.FC<RevealItemProps> = ({
     rafId = window.requestAnimationFrame(() => {
       checkVisible();
     });
+    t1 = window.setTimeout(onCheck, 180);
+    t2 = window.setTimeout(onCheck, 450);
 
     return cleanup;
   }, [reducedMotion, scrollContainerRef]);
@@ -174,6 +186,7 @@ export const CountUpStat: React.FC<CountUpStatProps> = ({
 
     let rafId = 0;
     let checkRafId = 0;
+    let t1 = 0;
     let observer: IntersectionObserver | null = null;
 
     const startCount = () => {
@@ -227,11 +240,13 @@ export const CountUpStat: React.FC<CountUpStatProps> = ({
     window.addEventListener('scroll', checkVisible, { passive: true, capture: true });
     window.addEventListener('resize', checkVisible, { passive: true });
     checkRafId = window.requestAnimationFrame(checkVisible);
+    t1 = window.setTimeout(checkVisible, 220);
 
     return () => {
       observer?.disconnect();
       window.removeEventListener('scroll', checkVisible, true);
       window.removeEventListener('resize', checkVisible);
+      if (t1) window.clearTimeout(t1);
       if (checkRafId) window.cancelAnimationFrame(checkRafId);
       if (rafId) window.cancelAnimationFrame(rafId);
     };

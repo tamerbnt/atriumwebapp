@@ -118,16 +118,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       }}
     >
       <div className="atr-hero-pad">
-        <div className="flex flex-col items-start gap-5 text-start">
-          <RevealItem staggerIndex={0}>
+        <div className="flex flex-col items-start gap-5 text-start min-w-0">
+          <RevealItem staggerIndex={0} className="w-full">
             <span className="atr-cap">{eyebrow}</span>
           </RevealItem>
 
-          <RevealItem staggerIndex={1}>
+          <RevealItem staggerIndex={1} className="w-full">
             <h1 className="atr-hero-title">{title}</h1>
           </RevealItem>
 
-          <RevealItem staggerIndex={2}>
+          <RevealItem staggerIndex={2} className="w-full">
             <p
               className="max-w-xl text-[16px] leading-relaxed"
               style={{ color: surface.muted }}
@@ -136,7 +136,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </p>
           </RevealItem>
 
-          <RevealItem staggerIndex={3}>
+          <RevealItem staggerIndex={3} className="w-full">
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <MagneticButton
                 onClick={() => ctx.onScrollToSection(`#${targetFormId}`)}
@@ -165,7 +165,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </div>
           </RevealItem>
 
-          <RevealItem staggerIndex={4}>
+          <RevealItem staggerIndex={4} className="w-full">
             <ul
               className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 text-[13px] font-medium"
               style={{ color: surface.muted }}

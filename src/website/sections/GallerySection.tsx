@@ -54,7 +54,14 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
           ctx.lang,
           s.emptySection,
           ctx.isEditorPreview
-            ? { category: ctx.category, accentHex: ctx.accentHex, onAddFirst: ctx.onJumpToCatalog }
+            ? {
+                category: ctx.category,
+                accentHex: ctx.accentHex,
+                onAddFirst: () => ctx.onJumpToCatalog?.(module.kind, module.id),
+                onFillSample: ctx.onFillSectionSample
+                  ? () => ctx.onFillSectionSample?.(module.kind, module.id)
+                  : undefined,
+              }
             : undefined
         )}
       </SectionShell>
@@ -69,17 +76,17 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
           return (
             <div
               key={entry.id}
-              className={
+              className={`overflow-hidden rounded-[12px] ${
                 isLead
                   ? 'atr-cq-gal-lead'
                   : galleryEntries.length >= 5
                     ? 'atr-cq-gal-cell'
                     : 'atr-cq-gal-tri'
-              }
+              }`}
             >
-              <RevealItem staggerIndex={idx} className="h-full">
+              <RevealItem staggerIndex={idx} className="h-full w-full">
                 <figure
-                  className="k5 w-full h-full cursor-pointer"
+                  className="k5 relative w-full h-full overflow-hidden rounded-[12px] cursor-pointer"
                   onClick={() => ctx.onOpenLightbox(galleryEntries, idx)}
                 >
                   {entry.imageUrl ? (

@@ -11,6 +11,7 @@ import {
 import { dzdToCentimes } from '../../../utils/money';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { storageService } from './storageService';
+import { isUuid, supabase } from '../client';
 import type {
   Appointment,
   Branch,
@@ -28,7 +29,9 @@ import type {
   SiteSettingsRecord,
   SiteShowcaseItem,
   SiteSubmissionRecord,
+  SiteTeamMemberRecord,
   SiteVersionSnapshot,
+  StaffMember,
   TaskLinkType,
   WebsiteSubmissionStatus,
 } from '../../../types/index';
@@ -37,8 +40,74 @@ export interface LiveErpSourceBundle {
   products: Product[];
   plans: MembershipPlan[];
   services: ServiceItem[];
+  staff?: StaffMember[];
   rentableUnits?: Array<{ id: string; businessId: string; name: string; dailyRateDzd?: number; isActive?: boolean }>;
   eduCourses?: Array<{ id: string; businessId: string; title: string; feeDzd?: number; tuitionDzd?: number; isActive?: boolean }>;
+}
+
+function deepClone<T>(value: T): T {
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value);
+    } catch {
+      // fallback to JSON clone
+    }
+  }
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function syncTeamFromErpStaff(
+  existingTeam: SiteTeamMemberRecord[] | undefined,
+  staffList: StaffMember[] | undefined,
+  businessId: string
+): { teamMembers: SiteTeamMemberRecord[]; changed: boolean } {
+  const existing = Array.isArray(existingTeam) ? existingTeam : [];
+  const activeStaff = (staffList || []).filter(
+    (st) => st.isActive !== false && (!st.businessId || st.businessId === businessId)
+  );
+  if (activeStaff.length === 0) {
+    return { teamMembers: existing, changed: false };
+  }
+
+  const byStaffId = new Map<string, SiteTeamMemberRecord>();
+  const customOnly: SiteTeamMemberRecord[] = [];
+  for (const member of existing) {
+    if (member.staffId) {
+      byStaffId.set(member.staffId, member);
+    } else if (!String(member.id || '').startsWith('starter-team-')) {
+      customOnly.push(member);
+    }
+  }
+
+  const syncedStaff: SiteTeamMemberRecord[] = activeStaff.map((st) => {
+    const prev = byStaffId.get(st.id);
+    const defaultRole = st.medicalSpecialty || st.technicalSpecialty || st.role || 'Équipe';
+    if (prev) {
+      return {
+        ...prev,
+        staffId: st.id,
+        name: st.fullName || prev.name,
+        roleFr: prev.roleFr || defaultRole,
+        roleAr: prev.roleAr || defaultRole,
+        roleEn: prev.roleEn || defaultRole,
+        avatarUrl: prev.avatarUrl || st.avatarUrl,
+      };
+    }
+    return {
+      id: `staff-${st.id}`,
+      staffId: st.id,
+      name: st.fullName,
+      roleFr: defaultRole,
+      roleAr: defaultRole,
+      roleEn: defaultRole,
+      avatarUrl: st.avatarUrl,
+      isVisible: true,
+    };
+  });
+
+  const merged = [...syncedStaff, ...customOnly];
+  const changed = JSON.stringify(merged) !== JSON.stringify(existing);
+  return { teamMembers: merged, changed };
 }
 
 function readSites(): BusinessSiteRecord[] {
@@ -79,11 +148,33 @@ function writeSubmissions(items: SiteSubmissionRecord[]): void {
   }
 }
 
-function makeId(prefix: string): string {
+function makeUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}_${crypto.randomUUID()}`;
+    return crypto.randomUUID();
   }
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function makeId(prefix: string): string {
+  return `${prefix}_${makeUuid()}`;
+}
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  try {
+    const sessionRes = await supabase?.auth.getSession();
+    const token = sessionRes?.data?.session?.access_token;
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // ignore auth lookup error in offline/test mode
+  }
+  return headers;
 }
 
 function defaultHours(): SiteSettingsRecord['hours'] {
@@ -419,20 +510,41 @@ export function buildCatalogFromErp(params: {
   return items;
 }
 
-async function syncSiteSnapshotToServer(site: BusinessSiteRecord): Promise<void> {
-  if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+export interface SiteServerSyncResult {
+  ok: boolean;
+  status?: number;
+  error?: string;
+}
+
+async function syncSiteSnapshotToServer(site: BusinessSiteRecord): Promise<SiteServerSyncResult> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+    return { ok: true };
+  }
   try {
-    await fetch('/api/sites/sync-public', {
+    const headers = await getAuthHeaders();
+    const resp = await fetch('/api/sites/sync-public', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ site }),
     });
+    if (!resp.ok) {
+      console.warn('[websiteService] /api/sites/sync-public returned', resp.status);
+      return { ok: false, status: resp.status, error: `HTTP ${resp.status}` };
+    }
+    return { ok: true, status: resp.status };
   } catch (err) {
     console.warn('[websiteService] /api/sites/sync-public skipped:', err);
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error',
+    };
   }
 }
 
 export const websiteService = {
+  syncSiteToServerNow(site: BusinessSiteRecord): Promise<SiteServerSyncResult> {
+    return syncSiteSnapshotToServer(site);
+  },
   getSiteForBusiness(businessId: string): BusinessSiteRecord | null {
     return readSites().find((s) => s.businessId === businessId) || null;
   },
@@ -445,21 +557,46 @@ export const websiteService = {
   }): BusinessSiteRecord {
     const existing = websiteService.getSiteForBusiness(params.business.id);
     const cat = normalizeBusinessCategory(params.business.category) as BusinessCategory;
+    const resolvedBizName = params.business.displayName || params.business.name;
     if (existing) {
+      const migratedId = !isUuid(existing.id) && isUuid(params.business.id) ? makeUuid() : existing.id;
       const updatedCatalog = buildCatalogFromErp({
-        siteId: existing.id,
+        siteId: migratedId,
         businessId: params.business.id,
         category: cat,
         existingCatalog: existing.catalogItems,
         source: params.source,
         priceOnRequestAll: existing.tradeVariant === 'price_on_request',
       });
+      const syncedTeam = syncTeamFromErpStaff(
+        existing.draftContent.teamMembers,
+        params.source.staff,
+        params.business.id
+      );
       const updatedSite: BusinessSiteRecord = {
         ...existing,
+        id: migratedId,
+        businessName: resolvedBizName,
+        settings: {
+          ...existing.settings,
+          siteId: migratedId,
+        },
+        showcaseItems: existing.showcaseItems.map((sh) => ({
+          ...sh,
+          id: isUuid(sh.id) ? sh.id : makeUuid(),
+          siteId: migratedId,
+        })),
+        versions: existing.versions.map((v) => ({
+          ...v,
+          id: isUuid(v.id) ? v.id : makeUuid(),
+          siteId: migratedId,
+        })),
         draftContent: {
           ...existing.draftContent,
           logoUrl: existing.draftContent.logoUrl || params.business.logoUrl,
+          teamMembers: syncedTeam.teamMembers,
         },
+        draftUpdatedAt: syncedTeam.changed ? new Date().toISOString() : existing.draftUpdatedAt,
         catalogItems: updatedCatalog,
       };
       const all = readSites().map((s) => (s.id === existing.id ? updatedSite : s));
@@ -469,15 +606,26 @@ export const websiteService = {
     }
 
     const template = getCategoryWebsiteTemplate(cat);
-    const siteId = `site_${params.business.id}`;
-    const slug = slugifyBusinessName(params.business.displayName || params.business.name);
+    const siteId = makeUuid();
+    const slug = slugifyBusinessName(resolvedBizName);
     const nowIso = new Date().toISOString();
     const wilayaCode = Number(params.config?.fiscalProfile?.wilayaCode || 16);
+    const baseDraft = buildDefaultDraftContent({
+      businessName: params.business.displayName || params.business.name,
+      category: cat,
+      logoUrl: params.business.logoUrl,
+      tradeVariant: template.defaultVariant,
+    });
+    const initialTeam = syncTeamFromErpStaff([], params.source.staff, params.business.id);
+    if (initialTeam.teamMembers.length > 0) {
+      baseDraft.teamMembers = initialTeam.teamMembers;
+    }
 
     const site: BusinessSiteRecord = {
       id: siteId,
       accountId: params.business.accountId,
       businessId: params.business.id,
+      businessName: resolvedBizName,
       branchId: params.branch?.id || null,
       context: cat,
       slug,
@@ -486,12 +634,7 @@ export const websiteService = {
       templateKey: template.templateKey,
       tradeVariant: template.defaultVariant,
       defaultLang: 'fr',
-      draftContent: buildDefaultDraftContent({
-        businessName: params.business.displayName || params.business.name,
-        category: cat,
-        logoUrl: params.business.logoUrl,
-        tradeVariant: template.defaultVariant,
-      }),
+      draftContent: baseDraft,
       draftUpdatedAt: nowIso,
       settings: {
         siteId,
@@ -565,10 +708,20 @@ export const websiteService = {
       source,
       priceOnRequestAll: site.tradeVariant === 'price_on_request',
     });
+    const syncedTeam = syncTeamFromErpStaff(
+      site.draftContent.teamMembers,
+      source.staff,
+      site.businessId
+    );
+    const nowIso = new Date().toISOString();
     const updated: BusinessSiteRecord = {
       ...site,
+      draftContent: syncedTeam.changed
+        ? { ...site.draftContent, teamMembers: syncedTeam.teamMembers }
+        : site.draftContent,
+      draftUpdatedAt: syncedTeam.changed ? nowIso : site.draftUpdatedAt,
       catalogItems: updatedCatalog,
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowIso,
     };
     sites[idx] = updated;
     writeSites(sites);
@@ -648,7 +801,7 @@ export const websiteService = {
     const nowIso = new Date().toISOString();
     const nextVersionNum = (current.publishedVersionNumber || 0) + 1;
     const versionRecord: SiteVersionSnapshot = {
-      id: makeId('sver'),
+      id: makeUuid(),
       siteId: current.id,
       versionNumber: nextVersionNum,
       snapshot: {
@@ -657,8 +810,8 @@ export const websiteService = {
         templateKey: current.templateKey,
         tradeVariant: current.tradeVariant || undefined,
         defaultLang: current.defaultLang,
-        content: { ...current.draftContent },
-        settings: { ...current.settings },
+        content: deepClone(current.draftContent),
+        settings: deepClone(current.settings),
       },
       publishedByStaffId: params.staffId || null,
       publishedAt: nowIso,
@@ -693,8 +846,8 @@ export const websiteService = {
       ...current,
       publishedVersionId: target.id,
       publishedVersionNumber: target.versionNumber,
-      draftContent: { ...target.snapshot.content },
-      settings: { ...target.snapshot.settings },
+      draftContent: deepClone(target.snapshot.content),
+      settings: deepClone(target.snapshot.settings),
       draftUpdatedAt: nowIso,
       updatedAt: nowIso,
     };
@@ -753,7 +906,7 @@ export const websiteService = {
     const current = sites[idx];
     const item: SiteShowcaseItem = {
       ...input,
-      id: makeId('show'),
+      id: makeUuid(),
       siteId,
       sortOrder: current.showcaseItems.length + 1,
       createdAt: new Date().toISOString(),
@@ -798,8 +951,14 @@ export const websiteService = {
     const cached = readSubmissions().filter((s) => s.siteId === siteId);
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return cached;
     try {
-      const resp = await fetch(`/api/sites/${encodeURIComponent(siteId)}/submissions`);
-      if (!resp.ok) return cached;
+      const headers = await getAuthHeaders();
+      const resp = await fetch(`/api/sites/${encodeURIComponent(siteId)}/submissions`, {
+        headers,
+      });
+      if (!resp.ok) {
+        console.warn('[websiteService] submissions fetch returned', resp.status);
+        return cached;
+      }
       const data = (await resp.json()) as {
         ok?: boolean;
         submissions?: SiteSubmissionRecord[];
@@ -871,13 +1030,14 @@ export const websiteService = {
 
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       try {
-        await fetch(
+        const headers = await getAuthHeaders();
+        const resp = await fetch(
           `/api/sites/${encodeURIComponent(params.siteId)}/submissions/${encodeURIComponent(
             params.submissionId
           )}`,
           {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify({
               status: updated.status,
               stockDeductedAt: updated.stockDeductedAt,
@@ -886,6 +1046,9 @@ export const websiteService = {
             }),
           }
         );
+        if (!resp.ok) {
+          console.warn('[websiteService] submission status patch returned', resp.status);
+        }
       } catch (err) {
         console.warn('[websiteService] submission status patch skipped:', err);
       }

@@ -107,7 +107,16 @@ export const FeatureCardsSection: React.FC<FeatureCardsSectionProps> = ({
         {renderEmptyNotice(
           ctx.lang,
           s.emptySection,
-          ctx.isEditorPreview ? { onAddFirst: ctx.onJumpToCatalog, category: ctx.category, accentHex: ctx.accentHex } : undefined
+          ctx.isEditorPreview
+            ? {
+                onAddFirst: () => ctx.onJumpToCatalog?.(module.kind, module.id),
+                onFillSample: ctx.onFillSectionSample
+                  ? () => ctx.onFillSectionSample?.(module.kind, module.id)
+                  : undefined,
+                category: ctx.category,
+                accentHex: ctx.accentHex,
+              }
+            : undefined
         )}
       </SectionShell>
     );
