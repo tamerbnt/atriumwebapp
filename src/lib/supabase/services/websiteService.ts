@@ -10,6 +10,7 @@ import {
 } from '../../../utils/categoryContextRegistry';
 import { dzdToCentimes } from '../../../utils/money';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
+import { storageService } from './storageService';
 import type {
   Appointment,
   Branch,
@@ -776,6 +777,7 @@ export const websiteService = {
     const idx = sites.findIndex((s) => s.id === siteId);
     if (idx < 0) return null;
     const current = sites[idx];
+    const targetItem = current.showcaseItems.find((i) => i.id === showcaseId);
     const updated: BusinessSiteRecord = {
       ...current,
       showcaseItems: current.showcaseItems.filter((i) => i.id !== showcaseId),
@@ -784,6 +786,14 @@ export const websiteService = {
     sites[idx] = updated;
     writeSites(sites);
     void syncSiteSnapshotToServer(updated);
+
+    if (targetItem?.photoUrl && targetItem.photoUrl.includes('/site-assets/')) {
+      const idxMarker = targetItem.photoUrl.indexOf('/site-assets/');
+      const pathPart = targetItem.photoUrl.slice(idxMarker + '/site-assets/'.length).split('?')[0];
+      if (pathPart) {
+        void storageService.deleteScopedFiles('site-assets', [decodeURIComponent(pathPart)]);
+      }
+    }
     return updated;
   },
 

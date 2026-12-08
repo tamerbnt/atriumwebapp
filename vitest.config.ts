@@ -15,6 +15,7 @@ export default defineConfig({
     globals: true,
     include: [
       'src/atrium/**/*.test.{ts,tsx}',
+      'src/website/__tests__/*.test.{ts,tsx}',
       'src/lib/supabase/__tests__/*.test.ts',
       'src/lib/cards/__tests__/*.test.{ts,tsx}',
       'src/utils/__tests__/*.test.{ts,tsx}',

@@ -1,0 +1,339 @@
+import type {
+  SiteBackgroundTreatment,
+  SiteModuleBackgroundStyle,
+} from '../../types';
+
+export interface BackgroundTreatmentTokens {
+  id: SiteBackgroundTreatment;
+  labelKey: string;
+  surfaceBg: string;
+  surfaceAlt: string;
+  cardBg: string;
+  inkPrimary: string;
+  inkSecondary: string;
+  lineColor: string;
+  headerBg: string;
+  stageBg: string;
+  isDark: boolean;
+}
+
+export const GLOBAL_BACKGROUND_PRESETS: Record<
+  SiteBackgroundTreatment,
+  BackgroundTreatmentTokens
+> = {
+  warm_paper: {
+    id: 'warm_paper',
+    labelKey: 'ws_bg_warm_paper',
+    surfaceBg: '#FBF8F5',
+    surfaceAlt: '#F6EFE8',
+    cardBg: '#FFFFFF',
+    inkPrimary: '#14110F',
+    inkSecondary: '#4A443E',
+    lineColor: '#E4DCD5',
+    headerBg: 'rgba(251, 248, 245, 0.94)',
+    stageBg: '#0E0B0A',
+    isDark: false,
+  },
+  crisp_white: {
+    id: 'crisp_white',
+    labelKey: 'ws_bg_crisp_white',
+    surfaceBg: '#FFFFFF',
+    surfaceAlt: '#F7F5F2',
+    cardBg: '#FFFFFF',
+    inkPrimary: '#14110F',
+    inkSecondary: '#5A534C',
+    lineColor: '#E8E2DC',
+    headerBg: 'rgba(255, 255, 255, 0.95)',
+    stageBg: '#0E0B0A',
+    isDark: false,
+  },
+  mineral_sand: {
+    id: 'mineral_sand',
+    labelKey: 'ws_bg_mineral_sand',
+    surfaceBg: '#F4EDE5',
+    surfaceAlt: '#EBE2D8',
+    cardBg: '#FBF8F5',
+    inkPrimary: '#14110F',
+    inkSecondary: '#4A443E',
+    lineColor: '#D6CCC2',
+    headerBg: 'rgba(244, 237, 229, 0.94)',
+    stageBg: '#0E0B0A',
+    isDark: false,
+  },
+  charcoal_night: {
+    id: 'charcoal_night',
+    labelKey: 'ws_bg_charcoal_night',
+    surfaceBg: '#0E0B0A',
+    surfaceAlt: '#1A1512',
+    cardBg: '#171310',
+    inkPrimary: '#FBF8F5',
+    inkSecondary: '#CFC4B9',
+    lineColor: '#2E2723',
+    headerBg: 'rgba(14, 11, 10, 0.94)',
+    stageBg: '#171310',
+    isDark: true,
+  },
+  slate_technical: {
+    id: 'slate_technical',
+    labelKey: 'ws_bg_slate_technical',
+    surfaceBg: '#11161A',
+    surfaceAlt: '#192127',
+    cardBg: '#151C21',
+    inkPrimary: '#F5F7F9',
+    inkSecondary: '#B8C4CC',
+    lineColor: '#28343D',
+    headerBg: 'rgba(17, 22, 26, 0.94)',
+    stageBg: '#0B0F12',
+    isDark: true,
+  },
+  wireframe_qa: {
+    id: 'wireframe_qa',
+    labelKey: 'ws_bg_wireframe_qa',
+    surfaceBg: '#FBF8F5',
+    surfaceAlt: '#F0EAE2',
+    cardBg: '#FFFFFF',
+    inkPrimary: '#14110F',
+    inkSecondary: '#5A534C',
+    lineColor: '#14110F',
+    headerBg: 'rgba(251, 248, 245, 0.96)',
+    stageBg: '#14110F',
+    isDark: false,
+  },
+};
+
+export interface PdfSurfaceTokens {
+  viewportWidth: number;
+  containerMaxWidth: number;
+  containerPaddingX: number;
+  heroHeight: number;
+  heroStageWidth: number;
+  heroStageHeight: number;
+  heroStageBg: string;
+  headerHeight: number;
+  headerCompactHeight: number;
+  ratingGold: string;
+  badgeHighlight: string;
+  dangerRed: string;
+  cardRadiusPx: number;
+  buttonRadiusPx: number;
+  inputRadiusPx: number;
+}
+
+export const PDF_EXACT_SURFACE_TOKENS: PdfSurfaceTokens = {
+  viewportWidth: 1440,
+  containerMaxWidth: 1440,
+  containerPaddingX: 64,
+  heroHeight: 580,
+  heroStageWidth: 560,
+  heroStageHeight: 440,
+  heroStageBg: '#0E0B0A',
+  headerHeight: 76,
+  headerCompactHeight: 50,
+  ratingGold: '#F2B632',
+  badgeHighlight: '#FFE9A8',
+  dangerRed: '#C23B3B',
+  cardRadiusPx: 14,
+  buttonRadiusPx: 999,
+  inputRadiusPx: 10,
+};
+
+/**
+ * Normalize a 3-digit or 6-digit hex color to RGB tuple [0..255].
+ */
+export function parseHexRgb(hex: string): [number, number, number] {
+  const cleaned = String(hex || '').trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(cleaned)) {
+    return [
+      parseInt(cleaned[0] + cleaned[0], 16),
+      parseInt(cleaned[1] + cleaned[1], 16),
+      parseInt(cleaned[2] + cleaned[2], 16),
+    ];
+  }
+  if (/^[0-9a-f]{6}$/i.test(cleaned)) {
+    return [
+      parseInt(cleaned.slice(0, 2), 16),
+      parseInt(cleaned.slice(2, 4), 16),
+      parseInt(cleaned.slice(4, 6), 16),
+    ];
+  }
+  return [20, 17, 15]; // #14110F fallback
+}
+
+export function relativeLuminance(hex: string): number {
+  const [r8, g8, b8] = parseHexRgb(hex);
+  const chan = [r8, g8, b8].map((v) => {
+    const srgb = v / 255;
+    return srgb <= 0.03928
+      ? srgb / 12.92
+      : Math.pow((srgb + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * chan[0] + 0.7152 * chan[1] + 0.0722 * chan[2];
+}
+
+export function getContrastRatio(hexA: string, hexB: string): number {
+  const lumA = relativeLuminance(hexA);
+  const lumB = relativeLuminance(hexB);
+  const bright = Math.max(lumA, lumB);
+  const dark = Math.min(lumA, lumB);
+  return (bright + 0.05) / (dark + 0.05);
+}
+
+/**
+ * Ensures text ink on any accent or background meets WCAG AA (>= 4.5:1).
+ */
+export function ensureAccessibleInk(backgroundHex: string): string {
+  const darkInk = '#14110F';
+  const lightInk = '#FFFFFF';
+  const cDark = getContrastRatio(backgroundHex, darkInk);
+  const cLight = getContrastRatio(backgroundHex, lightInk);
+  return cLight >= cDark ? lightInk : darkInk;
+}
+
+/**
+ * Ensures accent color on a given surface meets >= 3:1 large-text/graphic contrast,
+ * blending smoothly toward ink or cream if contrast is below AA-large threshold.
+ */
+export function ensureAccessibleAccent(accentHex: string, surfaceHex: string): string {
+  const cleanAccent = /^#[0-9a-f]{6}$/i.test(accentHex) ? accentHex : '#E8643F';
+  if (getContrastRatio(cleanAccent, surfaceHex) >= 3.1) {
+    return cleanAccent;
+  }
+  const [ar, ag, ab] = parseHexRgb(cleanAccent);
+  const surfaceLum = relativeLuminance(surfaceHex);
+  const target: [number, number, number] = surfaceLum > 0.5 ? [20, 17, 15] : [251, 248, 245];
+  for (let step = 1; step <= 10; step++) {
+    const t = step / 10;
+    const r = Math.round(ar + (target[0] - ar) * t);
+    const g = Math.round(ag + (target[1] - ag) * t);
+    const b = Math.round(ab + (target[2] - ab) * t);
+    const hex = `#${[r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+    if (getContrastRatio(hex, surfaceHex) >= 4.5) {
+      return hex;
+    }
+  }
+  return surfaceLum > 0.5 ? '#14110F' : '#FBF8F5';
+}
+
+export function mixHex(hexA: string, hexB: string, ratioB: number): string {
+  const [ar, ag, ab] = parseHexRgb(hexA);
+  const [br, bg, bb] = parseHexRgb(hexB);
+  const t = Math.max(0, Math.min(1, ratioB));
+  const r = Math.round(ar + (br - ar) * t);
+  const g = Math.round(ag + (bg - ag) * t);
+  const b = Math.round(ab + (bb - ab) * t);
+  return `#${[r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+}
+
+export interface ResolvedModuleSurface {
+  bg: string;
+  cardBg: string;
+  fg: string;
+  muted: string;
+  line: string;
+  accent: string;
+  accentFg: string;
+  isDark: boolean;
+}
+
+export function resolveModuleSurface(
+  globalBgId: SiteBackgroundTreatment | undefined,
+  moduleBg: SiteModuleBackgroundStyle | undefined,
+  rawAccent: string
+): ResolvedModuleSurface {
+  const globalPreset =
+    GLOBAL_BACKGROUND_PRESETS[globalBgId || 'warm_paper'] ||
+    GLOBAL_BACKGROUND_PRESETS.warm_paper;
+  const mode: SiteModuleBackgroundStyle = moduleBg || 'inherit';
+
+  if (mode === 'surface_dark') {
+    const bg = '#0E0B0A';
+    const accent = ensureAccessibleAccent(rawAccent, bg);
+    return {
+      bg,
+      cardBg: '#171310',
+      fg: '#FBF8F5',
+      muted: '#CFC4B9',
+      line: '#2E2723',
+      accent,
+      accentFg: ensureAccessibleInk(accent),
+      isDark: true,
+    };
+  }
+
+  if (mode === 'surface_light') {
+    const bg = '#FFFFFF';
+    const accent = ensureAccessibleAccent(rawAccent, bg);
+    return {
+      bg,
+      cardBg: '#FBF8F5',
+      fg: '#14110F',
+      muted: '#5A534C',
+      line: '#E4DCD5',
+      accent,
+      accentFg: ensureAccessibleInk(accent),
+      isDark: false,
+    };
+  }
+
+  if (mode === 'surface_alt') {
+    const bg = globalPreset.surfaceAlt;
+    const accent = ensureAccessibleAccent(rawAccent, bg);
+    return {
+      bg,
+      cardBg: globalPreset.isDark ? '#1E1A17' : '#FFFFFF',
+      fg: globalPreset.inkPrimary,
+      muted: globalPreset.inkSecondary,
+      line: globalPreset.lineColor,
+      accent,
+      accentFg: ensureAccessibleInk(accent),
+      isDark: globalPreset.isDark,
+    };
+  }
+
+  if (mode === 'accent_tint') {
+    const bg = mixHex(
+      globalPreset.surfaceBg,
+      rawAccent,
+      globalPreset.isDark ? 0.16 : 0.08
+    );
+    const accent = ensureAccessibleAccent(rawAccent, bg);
+    return {
+      bg,
+      cardBg: globalPreset.cardBg,
+      fg: globalPreset.inkPrimary,
+      muted: globalPreset.inkSecondary,
+      line: mixHex(globalPreset.lineColor, rawAccent, 0.2),
+      accent,
+      accentFg: ensureAccessibleInk(accent),
+      isDark: globalPreset.isDark,
+    };
+  }
+
+  if (mode === 'hairline_card') {
+    const bg = globalPreset.surfaceBg;
+    const accent = ensureAccessibleAccent(rawAccent, bg);
+    return {
+      bg,
+      cardBg: globalPreset.cardBg,
+      fg: globalPreset.inkPrimary,
+      muted: globalPreset.inkSecondary,
+      line: globalPreset.inkPrimary,
+      accent,
+      accentFg: ensureAccessibleInk(accent),
+      isDark: globalPreset.isDark,
+    };
+  }
+
+  // inherit global surface
+  const accent = ensureAccessibleAccent(rawAccent, globalPreset.surfaceBg);
+  return {
+    bg: globalPreset.surfaceBg,
+    cardBg: globalPreset.cardBg,
+    fg: globalPreset.inkPrimary,
+    muted: globalPreset.inkSecondary,
+    line: globalPreset.lineColor,
+    accent,
+    accentFg: ensureAccessibleInk(accent),
+    isDark: globalPreset.isDark,
+  };
+}

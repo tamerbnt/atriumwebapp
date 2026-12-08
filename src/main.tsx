@@ -19,6 +19,26 @@ initHorizontalEdgeNav();
 initSquircleEngine();
 ensureModalTriggerTracking();
 
+// Case A Google Maps Quota & Billing Defense
+if (typeof window !== 'undefined') {
+  (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
+    window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+  };
+  const originalConsoleError = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    const joined = args.map((a) => String(a ?? '')).join(' ');
+    if (
+      joined.includes('OverQuotaMapError') ||
+      joined.includes('QuotaExceeded') ||
+      joined.includes('BillingNotEnabledMapError') ||
+      joined.includes('ApiNotActivatedMapError')
+    ) {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    }
+    originalConsoleError(...args);
+  };
+}
+
 async function bootstrap() {
   await loadLocale(getResolvedInitialLanguage());
   createRoot(document.getElementById('root')!).render(

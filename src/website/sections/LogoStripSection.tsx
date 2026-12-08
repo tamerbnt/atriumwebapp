@@ -1,0 +1,35 @@
+import React from 'react';
+import type { SiteModuleConfig } from '../../types';
+import { MarqueeStrip } from '../motion/MarqueeStrip';
+import { getWebsiteStrings } from '../resources/i18n';
+import { renderEmptyNotice, SectionShell } from './SectionShell';
+import type { SiteRenderContext } from './types';
+
+interface LogoStripSectionProps {
+  ctx: SiteRenderContext;
+  module: SiteModuleConfig;
+}
+
+export const LogoStripSection: React.FC<LogoStripSectionProps> = ({
+  ctx,
+  module,
+}) => {
+  const s = getWebsiteStrings(ctx.lang);
+  const items = Array.isArray(ctx.customSections.logoStrip)
+    ? (ctx.customSections.logoStrip as string[])
+    : [];
+
+  if (items.length === 0) {
+    return (
+      <SectionShell ctx={ctx} module={module}>
+        {renderEmptyNotice(ctx.lang, s.emptySection)}
+      </SectionShell>
+    );
+  }
+
+  return (
+    <SectionShell ctx={ctx} module={module}>
+      <MarqueeStrip items={items} />
+    </SectionShell>
+  );
+};

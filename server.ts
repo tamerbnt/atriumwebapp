@@ -985,6 +985,41 @@ async function createApp() {
     res.json({ ok: true, submission: updated });
   });
 
+  app.delete('/api/sites/:siteId/assets', requireValidUserIfConfigured, async (req, res) => {
+    const siteId = String(req.params.siteId || '').trim();
+    const body = (req.body || {}) as { storagePaths?: unknown };
+    const rawPaths = Array.isArray(body.storagePaths) ? body.storagePaths : [];
+    const safePaths = rawPaths
+      .filter((p): p is string => typeof p === 'string')
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0 && !p.includes('..') && !p.startsWith('/') && !p.startsWith('data:'))
+      .slice(0, 20);
+
+    if (!siteId || safePaths.length === 0) {
+      res.json({ ok: true, deleted: 0 });
+      return;
+    }
+
+    const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!url || !key || !url.startsWith('http')) {
+      res.json({ ok: true, deleted: 0, mode: 'local' });
+      return;
+    }
+
+    try {
+      const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error } = await admin.storage.from('site-assets').remove(safePaths);
+      if (error) {
+        res.status(400).json({ ok: false, error: error.message });
+        return;
+      }
+      res.json({ ok: true, deleted: safePaths.length });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Asset delete error' });
+    }
+  });
+
   app.post('/api/public/sites/:slug/beacon', express.text({ type: '*/*' }), (req, res) => {
     const slug = String(req.params.slug || '');
     let parsed: Record<string, unknown> = {};
@@ -1089,17 +1124,25 @@ async function createApp() {
   app.get('/s/:slug/track', (req, res) => {
     const slug = String(req.params.slug || '');
     const site = resolveSiteBySlugOrHost(slug, req.get('host'));
+    const qLang = req.query.lang;
+    const lang: 'fr' | 'ar' | 'en' =
+      qLang === 'ar'
+        ? 'ar'
+        : qLang === 'en'
+          ? 'en'
+          : qLang === 'fr'
+            ? 'fr'
+            : site?.defaultLang || 'fr';
     if (!site || site.status === 'disabled' || site.status === 'suspended') {
       const { statusCode, html } = renderDisabledOrSuspendedSiteHtml({
         site,
-        lang: req.query.lang === 'ar' ? 'ar' : 'fr',
+        lang,
       });
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       res.status(site ? statusCode : 404).type('html').send(html);
       return;
     }
-    const lang = req.query.lang === 'ar' ? 'ar' : site.defaultLang === 'ar' ? 'ar' : 'fr';
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     res.type('html').send(
@@ -1114,7 +1157,15 @@ async function createApp() {
   app.get('/s/:slug', (req, res) => {
     const slug = String(req.params.slug || '');
     const site = resolveSiteBySlugOrHost(slug, req.get('host'));
-    const lang = req.query.lang === 'ar' ? 'ar' : site?.defaultLang === 'ar' ? 'ar' : 'fr';
+    const qLang = req.query.lang;
+    const lang: 'fr' | 'ar' | 'en' =
+      qLang === 'ar'
+        ? 'ar'
+        : qLang === 'en'
+          ? 'en'
+          : qLang === 'fr'
+            ? 'fr'
+            : site?.defaultLang || 'fr';
     if (!site) {
       const { html } = renderDisabledOrSuspendedSiteHtml({ site: null, lang });
       res.setHeader('Cache-Control', 'private, no-store');
@@ -1132,7 +1183,7 @@ async function createApp() {
     const origin =
       process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
-    res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' data: https:; frame-ancestors 'none';");
+    res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' data: https:; frame-src 'self' https://www.google.com https://maps.google.com; frame-ancestors 'none';");
     res.type('html').send(renderPublishedPublicSiteHtml({ site, lang, originUrl: origin }));
   });
 

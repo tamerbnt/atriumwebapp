@@ -1,0 +1,56 @@
+import React from 'react';
+import type { SiteModuleConfig } from '../../types';
+import { CountUpStat } from '../motion/RevealObserver';
+import { ensureAccessibleAccent } from '../resources/themePresets';
+import { getWebsiteStrings } from '../resources/i18n';
+import { renderEmptyNotice, SectionShell } from './SectionShell';
+import type { SiteRenderContext } from './types';
+
+interface StatEntry {
+  num: number;
+  suffix?: string;
+  label: string;
+}
+
+interface StatsBandSectionProps {
+  ctx: SiteRenderContext;
+  module: SiteModuleConfig;
+}
+
+export const StatsBandSection: React.FC<StatsBandSectionProps> = ({
+  ctx,
+  module,
+}) => {
+  const s = getWebsiteStrings(ctx.lang);
+  const raw = Array.isArray(ctx.customSections.stats)
+    ? (ctx.customSections.stats as StatEntry[])
+    : [];
+
+  if (raw.length === 0) {
+    return (
+      <SectionShell ctx={ctx} module={module} hideHeader>
+        {renderEmptyNotice(ctx.lang, s.emptySection)}
+      </SectionShell>
+    );
+  }
+
+  const statAccent = ensureAccessibleAccent(ctx.accentHex, '#0A0807');
+
+  return (
+    <SectionShell ctx={ctx} module={module} hideHeader>
+      <div
+        className="sts2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8"
+        style={{ ['--a' as string]: statAccent }}
+      >
+        {raw.slice(0, 4).map((stat, idx) => (
+          <CountUpStat
+            key={`${stat.label}-${idx}`}
+            target={stat.num}
+            suffix={stat.suffix}
+            label={stat.label}
+          />
+        ))}
+      </div>
+    </SectionShell>
+  );
+};

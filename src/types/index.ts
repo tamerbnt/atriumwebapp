@@ -9057,15 +9057,118 @@ export type WebsiteSubmissionKind =
 
 export type PosTradeVariant = 'retail_shop' | 'restaurant_menu';
 
+export type SiteSectionKind =
+  | 'header'
+  | 'hero'
+  | 'schedule'
+  | 'plans'
+  | 'team'
+  | 'stats'
+  | 'testimonials'
+  | 'faq'
+  | 'price_list'
+  | 'form'
+  | 'gallery'
+  | 'visit'
+  | 'feature_cards'
+  | 'listings'
+  | 'steps'
+  | 'milestones'
+  | 'logo_strip'
+  | 'availability_calendar'
+  | 'tracker'
+  | 'final_cta'
+  | 'footer';
+
+export type SiteBackgroundTreatment =
+  | 'warm_paper'
+  | 'crisp_white'
+  | 'mineral_sand'
+  | 'charcoal_night'
+  | 'slate_technical'
+  | 'wireframe_qa';
+
+export type SiteModuleBackgroundStyle =
+  | 'inherit'
+  | 'surface_light'
+  | 'surface_alt'
+  | 'surface_dark'
+  | 'accent_tint'
+  | 'hairline_card';
+
+export type SiteModuleDensity = 'compact' | 'comfortable';
+
+export interface SiteModuleConfig {
+  id: string;
+  kind: SiteSectionKind;
+  enabled: boolean;
+  locked?: boolean;
+  order: number;
+  variant?: string;
+  density?: SiteModuleDensity;
+  backgroundStyle?: SiteModuleBackgroundStyle;
+  eyebrowFr?: string;
+  eyebrowAr?: string;
+  eyebrowEn?: string;
+  headingFr?: string;
+  headingAr?: string;
+  headingEn?: string;
+  subtitleFr?: string;
+  subtitleAr?: string;
+  subtitleEn?: string;
+  ctaLabelFr?: string;
+  ctaLabelAr?: string;
+  ctaLabelEn?: string;
+}
+
+export interface SiteHeroIllustrationConfig {
+  motif: 'm0' | 'm1' | 'm2' | 'm3' | 'm4' | 'm5';
+  seed: number;
+  hueShift: number;
+  customSvgMarkup?: string;
+}
+
+export interface SiteLocationRecord {
+  id: string;
+  branchId?: string;
+  labelFr: string;
+  labelAr?: string;
+  labelEn?: string;
+  addressFr: string;
+  addressAr?: string;
+  commune?: string;
+  wilayaCode?: number;
+  lat: number;
+  lng: number;
+  placeId?: string;
+  phone?: string;
+  isPrimary?: boolean;
+}
+
+export interface SiteTeamMemberRecord {
+  id: string;
+  staffId?: string;
+  name: string;
+  roleFr: string;
+  roleAr?: string;
+  roleEn?: string;
+  avatarUrl?: string;
+  isVisible?: boolean;
+}
+
 export interface SiteDraftContent {
   heroTitleFr: string;
   heroTitleAr: string;
+  heroTitleEn?: string;
   heroSubtitleFr: string;
   heroSubtitleAr: string;
+  heroSubtitleEn?: string;
   aboutFr: string;
   aboutAr: string;
+  aboutEn?: string;
   ctaLabelFr: string;
   ctaLabelAr: string;
+  ctaLabelEn?: string;
   accentHex: string;
   logoUrl?: string;
   coverUrl?: string;
@@ -9074,7 +9177,18 @@ export interface SiteDraftContent {
   allowWhatsappDirect: boolean;
   showHoursSection: boolean;
   showShowcaseSection: boolean;
-  practitionerList?: Array<{ name: string; specialtyFr: string; specialtyAr: string }>;
+  practitionerList?: Array<{ name: string; specialtyFr: string; specialtyAr: string; avatarUrl?: string; staffId?: string }>;
+  // Modular Template & Visual Customization (persisted in draft_content JSONB)
+  backgroundTreatment?: SiteBackgroundTreatment;
+  heroVisualMode?: 'generated_svg' | 'custom_photo' | 'custom_svg';
+  heroIllustrationConfig?: SiteHeroIllustrationConfig;
+  heroPhotoPath?: string;
+  logoPath?: string;
+  modules?: SiteModuleConfig[];
+  locations?: SiteLocationRecord[];
+  teamMembers?: SiteTeamMemberRecord[];
+  showByAtriumBadge?: boolean;
+  customSectionsData?: Record<string, unknown>;
 }
 
 export interface SiteCatalogItem {

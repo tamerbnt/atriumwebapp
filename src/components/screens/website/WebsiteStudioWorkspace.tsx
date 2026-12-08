@@ -86,6 +86,7 @@ import {
   selectCurrentRewardVouchersFromState,
   selectCurrentRewardsPolicyFromState,
   selectCurrentServicesFromState,
+  selectCurrentStaffFromState,
   clearWebsiteNavigationHintAction,
   shallowEqualObjects,
   showToast,
@@ -111,6 +112,9 @@ const loadWebsiteProjectTalentSignupPanel = () => import('./WebsiteProjectTalent
 
 const WebsitePreviewStudio = React.lazy(() =>
   loadWebsitePreviewStudio().then((m) => ({ default: m.WebsitePreviewStudio }))
+);
+const ModularDesignControls = React.lazy(() =>
+  import('./ModularDesignControls').then((m) => ({ default: m.ModularDesignControls }))
 );
 import {
   CatalogItemSlideOverInspector,
@@ -179,6 +183,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     products,
     plans,
     services,
+    staffList,
     rentableUnits,
     eduCourses,
     leads,
@@ -205,6 +210,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       products: selectCurrentProductsFromState(s),
       plans: selectCurrentPlansFromState(s),
       services: selectCurrentServicesFromState(s),
+      staffList: selectCurrentStaffFromState(s),
       rentableUnits: selectCurrentRentableUnitsFromState(s),
       eduCourses: selectCurrentEduCoursesFromState(s),
       leads: selectCurrentLeadsFromState(s),
@@ -553,6 +559,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       });
       return;
     }
+    const oldLogoPath = site.draftContent.logoPath;
     const uploaded = await storageService.uploadScopedFile({
       bucket: 'site-assets',
       file: processed.result.file,
@@ -562,7 +569,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       prefix: 'logo',
     });
     const finalUrl = uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
-    handleDraftPatch({ draftContent: { logoUrl: finalUrl } });
+    handleDraftPatch({
+      draftContent: {
+        logoUrl: finalUrl,
+        logoPath: uploaded.storagePath,
+      },
+    });
+    if (oldLogoPath && oldLogoPath !== uploaded.storagePath) {
+      void storageService.deleteScopedFiles('site-assets', [oldLogoPath]);
+    }
     updateBusinessIdentity({ logoUrl: finalUrl });
     showToast({
       type: 'success',
@@ -2298,6 +2313,20 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 ))}
               </div>
             </div>
+
+            <React.Suspense fallback={<WebsiteStudioTabSkeleton tab="design" />}>
+              <ModularDesignControls
+                site={site}
+                businessName={currentBusiness.displayName || currentBusiness.name}
+                accountId={currentBusiness.accountId}
+                branchId={mainBranch?.id}
+                category={category}
+                language={language}
+                erpStaff={staffList}
+                onPatchDraft={handleDraftPatch}
+                onNotifyToast={showToast}
+              />
+            </React.Suspense>
           </ScreenPod>
 
           <WebsitePreviewStudio

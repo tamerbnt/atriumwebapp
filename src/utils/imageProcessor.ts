@@ -46,7 +46,13 @@ function readAsDataUrl(blob: Blob): Promise<string> {
 
 export async function processImageForSiteUpload(
   file: File,
-  options?: { maxWidth?: number; maxHeight?: number; quality?: number }
+  options?: {
+    maxWidth?: number;
+    maxHeight?: number;
+    minWidth?: number;
+    minHeight?: number;
+    quality?: number;
+  }
 ): Promise<{ ok: true; result: ProcessedUploadImage } | { ok: false; error: string }> {
   const maxWidth = options?.maxWidth ?? 1600;
   const maxHeight = options?.maxHeight ?? 1600;
@@ -93,6 +99,18 @@ export async function processImageForSiteUpload(
 
     const srcW = img.naturalWidth || img.width || maxWidth;
     const srcH = img.naturalHeight || img.height || maxHeight;
+    if (options?.minWidth && srcW < options.minWidth) {
+      return {
+        ok: false,
+        error: `Image width (${srcW}px) is below minimum required (${options.minWidth}px).`,
+      };
+    }
+    if (options?.minHeight && srcH < options.minHeight) {
+      return {
+        ok: false,
+        error: `Image height (${srcH}px) is below minimum required (${options.minHeight}px).`,
+      };
+    }
     const scale = Math.min(1, maxWidth / srcW, maxHeight / srcH);
     const outW = Math.max(1, Math.round(srcW * scale));
     const outH = Math.max(1, Math.round(srcH * scale));

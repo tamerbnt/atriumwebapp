@@ -401,6 +401,14 @@ export default function App() {
   const loginWithPin = loginWithPinAction;
 
   const { t } = useTranslation();
+  const [isGmpQuotaExceeded, setIsGmpQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuota = () => setIsGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
+  }, []);
+
   const guideSnap = useGuideSnapshot();
   const guideWantsMobileDrawer = useMemo(() => {
     if (guideSnap.mode !== 'tour') return false;
@@ -2645,6 +2653,28 @@ export default function App() {
 
       {/* Kinetic Category-Dedicated ToastStack */}
       <ToastStack />
+
+      {isGmpQuotaExceeded && (
+        <div
+          role="status"
+          className="fixed top-2 left-1/2 -translate-x-1/2 z-[120] max-w-xl w-[calc(100%-24px)] px-4 py-2.5 rounded-xl bg-amber-100 border border-amber-400 text-amber-950 shadow-lg flex items-center justify-between gap-3 text-xs font-medium"
+        >
+          <span>
+            {language === 'ar'
+              ? 'تم بلوغ حد استخدام خرائط جوجل أو مفتاح الخدمة غير مفعل. يتم عرض العناوين وروابط الاتجاهات كبديل.'
+              : language === 'en'
+                ? 'Google Maps quota limit reached or key billing unavailable. Displaying address cards and Directions links.'
+                : 'Quota Google Maps atteint ou clé non activée. Affichage des fiches d’adresse et liens Itinéraire.'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsGmpQuotaExceeded(false)}
+            className="px-2 py-1 rounded bg-amber-200 hover:bg-amber-300 text-amber-950 font-semibold shrink-0"
+          >
+            {language === 'ar' ? 'إغلاق' : language === 'en' ? 'Dismiss' : 'Fermer'}
+          </button>
+        </div>
+      )}
     </AppleOverscrollProvider>
   );
 }

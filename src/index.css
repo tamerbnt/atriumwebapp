@@ -463,6 +463,20 @@ html[data-atr-motion='off']::view-transition-new(*) {
 }
 @font-face {
   font-family: 'Barlow Condensed';
+  src: url('/fonts/BarlowCondensed-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('/fonts/BarlowCondensed-Bold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
   src: url('/fonts/BarlowCondensed-Bold.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;

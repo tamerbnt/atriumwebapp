@@ -5,17 +5,15 @@ import type {
   RewardVoucher,
   SiteSubmissionLineItem,
   SiteSubmissionRecord,
+  WebsiteLanguage,
   WebsiteSubmissionStatus,
 } from '../types/index';
-import { ALGERIAN_WILAYAS, getWilayaByCode } from '../utils/algerianWilayas';
+import { getWilayaByCode } from '../utils/algerianWilayas';
 import {
   escapeHtml,
-  extractConfiguredSocialLinks,
   getCategoryWebsiteTemplate,
-  getNeutralPrivacyNotice,
-  sanitizePublicHref,
-  type SocialPlatformKey,
 } from '../utils/categoryContextRegistry';
+import { renderModularPublicSiteHtml } from './publicSiteSsrRenderer';
 
 const publicSiteStore = new Map<string, BusinessSiteRecord>(); // keyed by siteId
 const slugToSiteId = new Map<string, string>();
@@ -739,28 +737,37 @@ export function lookupCustomerTrackingStatus(
 
 export function renderDisabledOrSuspendedSiteHtml(params: {
   site: BusinessSiteRecord | null;
-  lang: 'fr' | 'ar';
+  lang: WebsiteLanguage;
 }): { statusCode: number; html: string } {
   const isAr = params.lang === 'ar';
+  const isEn = params.lang === 'en';
   const dir = isAr ? 'rtl' : 'ltr';
   const isSuspended = params.site?.status === 'suspended';
   const title = isSuspended
     ? isAr
       ? 'الموقع موقوف مؤقتاً'
-      : 'Site suspendu temporairement'
+      : isEn
+        ? 'Site temporarily suspended'
+        : 'Site suspendu temporairement'
     : isAr
-    ? 'الصفحة غير متاحة مؤقتاً'
-    : 'Site temporairement indisponible';
+      ? 'الصفحة غير متاحة مؤقتاً'
+      : isEn
+        ? 'Site temporarily unavailable'
+        : 'Site temporairement indisponible';
   const body = isSuspended
     ? isAr
       ? 'تم تعليق هذا الموقع من قبل الإدارة.'
-      : 'Ce site public a été suspendu par la plateforme.'
+      : isEn
+        ? 'This public site has been suspended by the platform.'
+        : 'Ce site public a été suspendu par la plateforme.'
     : isAr
-    ? 'أغلق صاحب المنشأة هذه الصفحة مؤقتاً. لا يتم قبول أي طلبات حالياً.'
-    : 'Cet établissement a mis sa page hors ligne temporairement. Aucune commande ou demande n’est acceptée pour le moment.';
+      ? 'أغلق صاحب المنشأة هذه الصفحة مؤقتاً. لا يتم قبول أي طلبات حالياً.'
+      : isEn
+        ? 'This business has temporarily taken its public page offline. No requests are accepted at the moment.'
+        : 'Cet établissement a mis sa page hors ligne temporairement. Aucune commande ou demande n’est acceptée pour le moment.';
 
   const html = `<!doctype html>
-<html lang="${isAr ? 'ar' : 'fr'}" dir="${dir}">
+<html lang="${escapeHtml(params.lang)}" dir="${dir}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -783,1039 +790,64 @@ export function renderDisabledOrSuspendedSiteHtml(params: {
   return { statusCode: 503, html };
 }
 
-function renderSocialGlyphSvg(platform: SocialPlatformKey): string {
-  switch (platform) {
-    case 'instagram':
-      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>';
-    case 'tiktok':
-      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3z"/></svg>';
-    case 'facebook':
-      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>';
-    case 'youtube':
-      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.58 7.19a2.75 2.75 0 0 0-1.94-1.94C17.92 4.8 12 4.8 12 4.8s-5.92 0-7.64.45A2.75 2.75 0 0 0 2.42 7.19 28.6 28.6 0 0 0 2 12a28.6 28.6 0 0 0 .42 4.81 2.75 2.75 0 0 0 1.94 1.94c1.72.45 7.64.45 7.64.45s5.92 0 7.64-.45a2.75 2.75 0 0 0 1.94-1.94A28.6 28.6 0 0 0 22 12a28.6 28.6 0 0 0-.42-4.81zM10 15.1V8.9l5.4 3.1L10 15.1z"/></svg>';
-    case 'x':
-      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
-    case 'linkedin':
-      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.94 5a2 2 0 1 1-4-.002 2 2 0 0 1 4 .002zM7 8.48H3V21h4V8.48zm6.32 0H9.34V21h3.94v-6.57c0-3.66 4.77-4 4.77 0V21H22v-7.93c0-6.17-7.06-5.94-8.72-2.91l.04-1.68z"/></svg>';
-    default:
-      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
-  }
-}
-
 export function renderPublishedPublicSiteHtml(params: {
   site: BusinessSiteRecord;
-  lang: 'fr' | 'ar';
+  lang: WebsiteLanguage;
   originUrl?: string;
 }): string {
-  const { site, lang, originUrl = '' } = params;
-  const isAr = lang === 'ar';
-  const dir = isAr ? 'rtl' : 'ltr';
-  const published = site.versions.find((v) => v.id === site.publishedVersionId)?.snapshot;
-  const content = published?.content || site.draftContent;
-  const settings = published?.settings || site.settings;
-  const bizName = published?.businessName || content.heroTitleFr.split('—')[0]?.trim() || site.slug;
-  const tpl = getCategoryWebsiteTemplate(site.context, site.tradeVariant);
-
-  const heroTitle = isAr ? content.heroTitleAr : content.heroTitleFr;
-  const heroSubtitle = isAr ? content.heroSubtitleAr : content.heroSubtitleFr;
-  const aboutText = isAr ? content.aboutAr : content.aboutFr;
-  const ctaLabel = isAr ? content.ctaLabelAr : content.ctaLabelFr;
-  const address = isAr ? settings.addressAr || settings.addressFr || '' : settings.addressFr || '';
-  const canonicalUrl = `${(originUrl || '').replace(/\/$/, '')}/s/${encodeURIComponent(site.slug)}`;
-  const liveUpdatedAt =
-    site.catalogItems.reduce(
-      (latest, item) => (item.updatedAt > latest ? item.updatedAt : latest),
-      site.draftUpdatedAt
-    ) || new Date().toISOString();
-
-  const visibleCatalog = site.catalogItems.filter((c) => c.isVisible).sort((a, b) => a.sortOrder - b.sortOrder);
-  const visibleShowcase = site.showcaseItems.filter((s) => s.isVisible).sort((a, b) => a.sortOrder - b.sortOrder);
-  const configuredSocials = extractConfiguredSocialLinks(settings.socialLinks);
-
-  const categoryTags = Array.from(
-    new Set(
-      visibleCatalog
-        .map((c) => (isAr ? c.descAr || c.descFr : c.descFr) || '')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    )
-  ).slice(0, 6);
-
-  const surfacePalette =
-    tpl.surfaceTone === 'crisp_white'
-      ? { bg: '#FAFAFA', surface: '#FFFFFF', soft: '#F4F4F5', ink: '#18181B', muted: '#52525B', line: '#E4E4E7' }
-      : tpl.surfaceTone === 'slate_technical'
-      ? { bg: '#F3F5F8', surface: '#FFFFFF', soft: '#EBF0F5', ink: '#0F172A', muted: '#475569', line: '#CBD5E1' }
-      : tpl.surfaceTone === 'calm_mineral'
-      ? { bg: '#F4F8F7', surface: '#FFFFFF', soft: '#EAF1EF', ink: '#14201E', muted: '#4B5E5A', line: '#D5E1DE' }
-      : { bg: '#FBF8F5', surface: '#FFFFFF', soft: '#F4EEE7', ink: '#1F1D1B', muted: '#645C54', line: '#E6DDD3' };
-
-  const headingFontCss = isAr
-    ? "'Cairo',system-ui,sans-serif"
-    : tpl.fontPairing === 'condensed_sans'
-    ? "'Barlow Condensed',system-ui,sans-serif"
-    : tpl.fontPairing === 'editorial_serif'
-    ? "Georgia,'Times New Roman',serif"
-    : "'Inter',system-ui,-apple-system,sans-serif";
-
-  const bodyFontCss = isAr
-    ? "'Cairo',system-ui,sans-serif"
-    : "'Inter',system-ui,-apple-system,sans-serif";
-
-  const schemaType =
-    site.context === 'medical_clinic'
-      ? 'MedicalClinic'
-      : site.context === 'legal_accounting'
-      ? 'LegalService'
-      : site.context === 'pos_inventory' && site.tradeVariant === 'restaurant_menu'
-      ? 'Restaurant'
-      : 'LocalBusiness';
-
-  const jsonLd = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': schemaType,
-    name: bizName,
-    description: heroSubtitle,
-    url: canonicalUrl,
-    telephone: settings.phone || settings.whatsapp || undefined,
-    address: address ? { '@type': 'PostalAddress', streetAddress: address, addressCountry: 'DZ' } : undefined,
-    sameAs: configuredSocials.length > 0 ? configuredSocials.map((s) => s.url) : undefined,
-  }).replace(/</g, '\\u003c');
-
-  const wilayaOptionsHtml = ALGERIAN_WILAYAS.map(
-    (w) =>
-      `<option value="${w.code}">${String(w.code).padStart(2, '0')} - ${escapeHtml(
-        isAr ? w.nameAr : w.nameFr
-      )}</option>`
-  ).join('');
-
-  const supportsQtyPick = tpl.supportsDirectOrder || tpl.submissionKind === 'quote';
-
-  const catalogCardsHtml = visibleCatalog
-    .map((item) => {
-      const title = isAr ? item.titleAr || item.titleFr : item.titleFr;
-      const desc = isAr ? item.descAr || item.descFr || '' : item.descFr || '';
-      const priceText =
-        !content.showPrices || item.priceOnRequest
-          ? isAr
-            ? 'السعر عند الطلب'
-            : 'Prix sur demande'
-          : `${Math.round(item.priceCentimes / 100).toLocaleString('fr-FR')} ${escapeHtml(item.currency || 'DZD')}`;
-      const availLabel = item.available
-        ? isAr
-          ? 'متوفر'
-          : 'Disponible'
-        : isAr
-        ? 'غير متوفر'
-        : 'Indisponible';
-      const searchHay = `${item.titleFr} ${item.titleAr || ''} ${item.descFr || ''} ${item.descAr || ''}`.toLowerCase();
-
-      return `<article class="card interactive-card" tabindex="0" role="button" data-card-kind="catalog" data-item-id="${escapeHtml(item.id)}" data-item-title="${escapeHtml(title)}" data-item-desc="${escapeHtml(desc)}" data-item-price="${escapeHtml(priceText)}" data-item-avail="${escapeHtml(availLabel)}" data-item-available="${item.available ? '1' : '0'}" data-item-photo="${item.photoUrl ? escapeHtml(sanitizePublicHref(item.photoUrl)) : ''}" data-item-kind="${escapeHtml(item.itemKind)}" data-search-hay="${escapeHtml(searchHay)}" data-cat-tag="${escapeHtml(desc.trim())}">
-        ${
-          item.photoUrl
-            ? `<div class="thumb-wrap"><img class="thumb" src="${escapeHtml(sanitizePublicHref(item.photoUrl))}" alt="${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer" /></div>`
-            : ''
-        }
-        <div class="card-body">
-          <div class="card-meta">
-            <span>${escapeHtml(desc || item.itemKind)}</span>
-            <span aria-hidden="true">·</span>
-            <span class="avail ${item.available ? 'ok' : 'no'}">${escapeHtml(availLabel)}</span>
-          </div>
-          <h3>${escapeHtml(title)}</h3>
-          <div class="card-foot">
-            <strong class="price">${escapeHtml(priceText)}</strong>
-            ${
-              item.available && supportsQtyPick
-                ? `<div class="qty-stepper" onclick="event.stopPropagation()">
-                    <button type="button" class="step-btn" data-step="-1" data-target-id="${escapeHtml(item.id)}" aria-label="${isAr ? 'إنقاص' : 'Diminuer'}">−</button>
-                    <input type="number" min="0" max="99" value="0" data-catalog-id="${escapeHtml(item.id)}" data-price="${item.priceOnRequest ? 0 : item.priceCentimes}" aria-label="${isAr ? 'الكمية' : 'Quantité'}" />
-                    <button type="button" class="step-btn step-add" data-step="1" data-target-id="${escapeHtml(item.id)}" aria-label="${isAr ? 'إضافة' : 'Ajouter'}">+</button>
-                  </div>`
-                : `<span class="card-cta">${isAr ? 'عرض التفاصيل' : 'Détails →'}</span>`
-            }
-          </div>
-        </div>
-      </article>`;
-    })
-    .join('');
-
-  const showcaseHtml =
-    content.showShowcaseSection && visibleShowcase.length > 0
-      ? `<section class="section" id="showcaseSection">
-          <div class="section-head">
-            <h2>${isAr ? 'معرض الأعمال والمنتجات' : 'Galerie & réalisations'}</h2>
-          </div>
-          <div class="grid showcase-grid">
-            ${visibleShowcase
-              .map((sh) => {
-                const t = isAr ? sh.titleAr || sh.titleFr : sh.titleFr;
-                const d = isAr ? sh.descAr || sh.descFr || '' : sh.descFr || '';
-                const pText = sh.priceCentimes ? `${Math.round(sh.priceCentimes / 100).toLocaleString('fr-FR')} DZD` : '';
-                const hay = `${sh.titleFr} ${sh.titleAr || ''} ${sh.descFr || ''}`.toLowerCase();
-                return `<figure class="card interactive-card" tabindex="0" role="button" data-card-kind="showcase" data-item-title="${escapeHtml(t)}" data-item-desc="${escapeHtml(d)}" data-item-price="${escapeHtml(pText)}" data-item-photo="${escapeHtml(sanitizePublicHref(sh.photoUrl))}" data-search-hay="${escapeHtml(hay)}">
-                  <div class="thumb-wrap"><img class="thumb" src="${escapeHtml(sanitizePublicHref(sh.photoUrl))}" alt="${escapeHtml(t)}" loading="lazy" referrerpolicy="no-referrer" /></div>
-                  <figcaption class="card-body">
-                    <h3>${escapeHtml(t)}</h3>
-                    ${d ? `<p class="muted">${escapeHtml(d)}</p>` : ''}
-                    ${pText ? `<strong class="price">${escapeHtml(pText)}</strong>` : ''}
-                  </figcaption>
-                </figure>`;
-              })
-              .join('')}
-          </div>
-        </section>`
-      : '';
-
-  const hoursListHtml = content.showHoursSection
-    ? `<div class="hours-drawer" id="hoursPanel" hidden>
-        <div class="hours-grid">
-          ${Object.entries(settings.hours || {})
-            .map(
-              ([day, slot]) =>
-                `<div class="hour-row"><span class="hour-day">${escapeHtml(day)}</span><span class="tabular">${
-                  slot.closed ? (isAr ? 'مغلق' : 'Fermé') : `${escapeHtml(slot.open)}–${escapeHtml(slot.close)}`
-                }</span></div>`
-            )
-            .join('')}
-        </div>
-      </div>`
-    : '';
-
-  const highlightsHtml = `<div class="highlights-grid">
-    ${tpl.highlights
-      .map(
-        (hl) => `<div class="highlight-card">
-          <div class="hl-title">${escapeHtml(isAr ? hl.titleAr : hl.titleFr)}</div>
-          <div class="hl-meta">${escapeHtml(isAr ? hl.metaAr : hl.metaFr)}</div>
-        </div>`
-      )
-      .join('')}
-  </div>`;
-
-  const headerSocialsHtml = configuredSocials
-    .slice(0, 5)
-    .map(
-      (soc) =>
-        `<a class="social-icon-btn" href="${escapeHtml(soc.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(soc.label)}" data-feedback="${escapeHtml(soc.label)}">${renderSocialGlyphSvg(soc.key)}</a>`
-    )
-    .join('');
-
-  const footerSocialsHtml =
-    configuredSocials.length > 0
-      ? `<div class="footer-socials" aria-label="${isAr ? 'روابط التواصل الاجتماعي' : 'Réseaux sociaux'}">
-          ${configuredSocials
-            .map(
-              (soc) =>
-                `<a class="social-pill-link" href="${escapeHtml(soc.url)}" target="_blank" rel="noopener noreferrer" data-feedback="${escapeHtml(soc.label)}">${renderSocialGlyphSvg(soc.key)}<span>${escapeHtml(soc.label)}</span></a>`
-            )
-            .join('')}
-        </div>`
-      : '';
-
-  const deliveryRatesJson = JSON.stringify(settings.wilayaDeliveryFees || {}).replace(/</g, '\\u003c');
-  const waNumber = (settings.whatsapp || '').replace(/[^0-9]/g, '');
-  const madeByLabel = isAr ? 'صُمم عبر Atrium' : 'Conçu avec Atrium';
-
-  return `<!doctype html>
-<html lang="${isAr ? 'ar' : 'fr'}" dir="${dir}">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>${escapeHtml(bizName)}</title>
-  <meta name="description" content="${escapeHtml(heroSubtitle)}" />
-  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
-  <meta property="og:title" content="${escapeHtml(bizName)}" />
-  <meta property="og:description" content="${escapeHtml(heroSubtitle)}" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
-  ${content.coverUrl ? `<meta property="og:image" content="${escapeHtml(sanitizePublicHref(content.coverUrl))}" />` : ''}
-  <meta name="twitter:card" content="summary_large_image" />
-  <script type="application/ld+json">${jsonLd}</script>
-  <style>
-    @font-face{font-family:'Barlow Condensed';src:url('/fonts/BarlowCondensed-Bold.woff2') format('woff2');font-weight:700;font-display:swap}
-    @font-face{font-family:'Barlow Condensed';src:url('/fonts/BarlowCondensed-Medium.woff2') format('woff2');font-weight:500;font-display:swap}
-    @font-face{font-family:'Cairo';src:url('/fonts/Cairo-arabic.woff2') format('woff2');font-weight:400 700;font-display:swap}
-    :root{--accent:${escapeHtml(content.accentHex || tpl.accentHex)};--bg:${surfacePalette.bg};--surface:${surfacePalette.surface};--soft:${surfacePalette.soft};--ink:${surfacePalette.ink};--muted:${surfacePalette.muted};--line:${surfacePalette.line}}
-    *{box-sizing:border-box}
-    html{scroll-behavior:smooth}
-    body{margin:0;font-family:${bodyFontCss};background:var(--bg);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
-    .tabular{font-variant-numeric:tabular-nums}
-    .wrap{max-width:1120px;margin:0 auto;padding:16px 20px 40px}
-    .topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
-    .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.05rem;white-space:nowrap;text-decoration:none;color:var(--ink)}
-    .brand img{width:38px;height:38px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
-    .brand-monogram{width:38px;height:38px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:.85rem}
-    .search-wrap{position:relative;flex:1 1 240px;max-width:380px}
-    .search-icon{position:absolute;top:50%;transform:translateY(-50%);inset-inline-start:12px;color:var(--muted);pointer-events:none;display:flex}
-    .search-input{width:100%;height:42px;padding-inline:38px 36px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9rem;transition:border-color 150ms ease,box-shadow 150ms ease}
-    .search-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
-    .search-clear{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:8px;width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--muted);cursor:pointer;display:none;place-items:center;font-size:1rem}
-    .search-clear.visible{display:grid}
-    .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    .social-icon-btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;text-decoration:none;transition:transform 150ms cubic-bezier(.16,1,.3,1),border-color 150ms ease}
-    .social-icon-btn:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
-    .social-icon-btn:active{transform:scale(.95)}
-    .nav-link{text-decoration:none;color:var(--ink);min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-size:.84rem;font-weight:600;display:inline-flex;align-items:center;background:var(--surface);white-space:nowrap;transition:transform 150ms ease,border-color 150ms ease}
-    .nav-link:hover{border-color:var(--accent)}
-    .nav-link:active{transform:scale(.97)}
-    .hero{margin:24px 0;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:clamp(24px,4vw,42px)}
-    .hero.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:center}
-    .hero.editorial{text-align:center}
-    .hero.editorial .hero-inner{max-width:68ch;margin:0 auto}
-    .hero.editorial .actions{justify-content:center}
-    .kicker{font-size:.82rem;font-weight:600;color:var(--muted);margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-    .hero.editorial .kicker{justify-content:center}
-    .kicker strong{color:var(--accent);font-weight:700}
-    h1,h2,h3{font-family:${headingFontCss};margin:0}
-    .hero h1{font-size:clamp(1.85rem,3.6vw,2.85rem);line-height:1.12;letter-spacing:-0.015em;text-wrap:balance;margin-bottom:14px}
-    .hero p{margin:0 0 12px;color:var(--muted);font-size:1rem;max-width:64ch}
-    .hero.editorial p{margin-inline:auto}
-    .hero-about{font-size:.9rem;opacity:.88}
-    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
-    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:12px;border:1px solid transparent;font:inherit;font-weight:600;text-decoration:none;cursor:pointer;font-size:.92rem;white-space:nowrap;transition:transform 150ms cubic-bezier(.16,1,.3,1),background-color 150ms ease,border-color 150ms ease}
-    .btn:active{transform:scale(.97)}
-    .btn:focus-visible,.interactive-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-    .btn-primary{background:var(--accent);color:#fff}
-    .btn-primary:hover{filter:brightness(1.06)}
-    .btn-outline{background:var(--surface);color:var(--ink);border-color:var(--line)}
-    .btn-outline:hover{border-color:var(--accent)}
-    .hero-rail{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
-    .hero-rail-title{font-size:.82rem;font-weight:700;color:var(--muted)}
-    .highlights-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:24px 0}
-    .highlight-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
-    .hero-rail .highlight-card{background:var(--surface);padding:12px 14px;border-radius:12px}
-    .hl-title{font-weight:700;font-size:.92rem;margin-bottom:4px}
-    .hl-meta{font-size:.82rem;color:var(--muted)}
-    .hours-drawer{margin-top:16px;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px}
-    .hours-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
-    .hour-row{display:flex;justify-content:space-between;gap:8px;font-size:.82rem;padding:4px 8px;background:var(--surface);border-radius:8px;border:1px solid var(--line)}
-    .hour-day{font-weight:700;text-transform:uppercase;color:var(--muted)}
-    .section{margin:36px 0}
-    .section-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:16px}
-    .section-head h2{font-size:clamp(1.3rem,2.2vw,1.7rem)}
-    .filter-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-    .filter-tab{min-height:38px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.84rem;font-weight:600;cursor:pointer;transition:transform 150ms ease,background-color 150ms ease,color 150ms ease}
-    .filter-tab:active{transform:scale(.96)}
-    .filter-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
-    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:18px}
-    .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:transform 160ms cubic-bezier(.16,1,.3,1),box-shadow 160ms ease,border-color 160ms ease}
-    .interactive-card{cursor:pointer}
-    .interactive-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 10px 24px rgba(15,23,42,.06)}
-    .interactive-card:active{transform:scale(.99)}
-    .thumb-wrap{aspect-ratio:4/3;background:var(--soft);overflow:hidden}
-    .thumb{width:100%;height:100%;object-fit:cover;display:block}
-    .card-body{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
-    .card-meta{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted)}
-    .card-body h3{font-size:1.05rem;line-height:1.3}
-    .muted{color:var(--muted);font-size:.86rem;margin:0}
-    .avail{font-weight:600;white-space:nowrap}
-    .avail.ok{color:#047857}.avail.no{color:#B91C1C}
-    .card-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
-    .price{font-variant-numeric:tabular-nums;color:var(--accent);font-size:.98rem}
-    .card-cta{font-size:.8rem;font-weight:600;color:var(--muted)}
-    .qty-stepper{display:inline-flex;align-items:center;gap:4px}
-    .step-btn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:1rem;cursor:pointer;display:grid;place-items:center;transition:transform 120ms ease}
-    .step-btn.step-add{background:var(--accent);border-color:var(--accent);color:#fff}
-    .step-btn:active{transform:scale(.9)}
-    .qty-stepper input{width:46px;height:34px;padding:0 4px;text-align:center;border:1px solid var(--line);border-radius:9px;background:var(--soft);font:inherit;font-size:.86rem;font-weight:700;font-variant-numeric:tabular-nums}
-    .empty-search{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px;text-align:center;display:none}
-    .empty-search.visible{display:block}
-    .tracker-box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:12px}
-    .tracker-row{display:flex;flex-wrap:wrap;gap:10px}
-    .tracker-row input{flex:1 1 200px}
-    form.box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;display:grid;gap:14px}
-    .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-    label.field{display:grid;gap:6px;font-size:.86rem;font-weight:600}
-    input,select,textarea{font:inherit;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
-    textarea{min-height:92px}
-    .selected-banner{display:none;padding:10px 14px;border-radius:10px;background:var(--soft);border:1px solid var(--line);font-size:.86rem;font-weight:600;justify-content:space-between;align-items:center;gap:10px}
-    .selected-banner.visible{display:flex}
-    .hp{position:absolute;left:-9999px;opacity:0}
-    .notice{font-size:.84rem;color:var(--muted)}
-    .status-box{padding:12px 14px;border-radius:10px;background:#ECFDF5;color:#065F46;display:none}
-    .status-box.err{background:#FEF2F2;color:#991B1B}
-    .floating-cart{position:sticky;bottom:14px;z-index:18;margin:18px auto 0;max-width:520px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 16px;display:none;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 16px 32px rgba(15,23,42,.22)}
-    .floating-cart.visible{display:flex}
-    .toast{position:fixed;bottom:20px;inset-inline-end:20px;z-index:60;background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;font-size:.86rem;font-weight:600;box-shadow:0 14px 30px rgba(0,0,0,.22);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity 180ms ease,transform 180ms ease}
-    .toast.show{opacity:1;transform:translateY(0)}
-    .modal-backdrop{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px}
-    .modal-backdrop.open{display:flex}
-    .modal-card{width:100%;max-width:480px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px;display:grid;gap:14px;max-height:90vh;overflow:auto;box-shadow:0 24px 60px rgba(15,23,42,.24)}
-    .modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-    .modal-close{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;font-size:1.1rem;display:grid;place-items:center}
-    .modal-img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;background:var(--soft)}
-    footer{margin-top:44px;padding-top:22px;border-top:1px solid var(--line);font-size:.84rem;color:var(--muted);display:grid;gap:14px}
-    .footer-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
-    .footer-socials{display:flex;flex-wrap:wrap;gap:8px}
-    .social-pill-link{min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;font-size:.82rem;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:transform 150ms ease,border-color 150ms ease}
-    .social-pill-link:hover{border-color:var(--accent);color:var(--accent)}
-    .footer-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
-    .atrium-badge{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;font-size:.8rem;font-weight:600;transition:border-color 150ms ease,transform 150ms ease}
-    .atrium-badge:hover{border-color:var(--accent);transform:translateY(-1px)}
-    .atrium-dot{width:8px;height:8px;border-radius:3px;background:var(--accent);display:inline-block}
-    @media (max-width:780px){
-      .hero.split{grid-template-columns:1fr}
-      .search-wrap{order:3;max-width:none;flex-basis:100%}
-    }
-    @media (prefers-reduced-motion:reduce){
-      *{transition:none!important;scroll-behavior:auto!important}
-    }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <header class="topbar">
-      <a class="brand" href="/s/${encodeURIComponent(site.slug)}?lang=${lang}">
-        ${
-          content.logoUrl
-            ? `<img src="${escapeHtml(sanitizePublicHref(content.logoUrl))}" alt="${escapeHtml(bizName)}" referrerpolicy="no-referrer" />`
-            : `<span class="brand-monogram" aria-hidden="true">${escapeHtml(bizName.slice(0, 2).toUpperCase())}</span>`
-        }
-        <span>${escapeHtml(bizName)}</span>
-      </a>
-
-      <div class="search-wrap">
-        <span class="search-icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        </span>
-        <input id="siteSearchInput" class="search-input" type="search" placeholder="${isAr ? 'ابحث عن منتج أو خدمة...' : 'Rechercher un article, service...'}" aria-label="${isAr ? 'بحث' : 'Rechercher'}" />
-        <button id="siteSearchClear" class="search-clear" type="button" aria-label="${isAr ? 'مسح البحث' : 'Effacer la recherche'}">×</button>
-      </div>
-
-      <nav class="top-actions" aria-label="${isAr ? 'روابط سريعة' : 'Actions rapides'}">
-        ${headerSocialsHtml}
-        <a class="nav-link" href="/s/${encodeURIComponent(site.slug)}?lang=${isAr ? 'fr' : 'ar'}">${isAr ? 'FR' : 'العربية'}</a>
-        <a class="nav-link" href="/s/${encodeURIComponent(site.slug)}/track?lang=${lang}">${isAr ? 'تتبع الطلب' : 'Suivi'}</a>
-      </nav>
-    </header>
-
-    <section class="hero ${
-      tpl.heroStyle === 'split_feature'
-        ? 'split'
-        : tpl.heroStyle === 'editorial_center'
-        ? 'editorial'
-        : ''
-    }">
-      <div class="hero-inner">
-        <div class="kicker">
-          <strong>${escapeHtml(isAr ? tpl.kickerAr : tpl.kickerFr)}</strong>
-          ${address ? `<span aria-hidden="true">·</span><span>${escapeHtml(address)}</span>` : ''}
-        </div>
-        <h1>${escapeHtml(heroTitle)}</h1>
-        <p>${escapeHtml(heroSubtitle)}</p>
-        <p class="hero-about">${escapeHtml(aboutText)}</p>
-        <div class="actions">
-          <a href="#request-form" class="btn btn-primary" data-feedback="${escapeHtml(ctaLabel)}">${escapeHtml(ctaLabel)}</a>
-          ${
-            waNumber && content.allowWhatsappDirect
-              ? `<a href="https://wa.me/${escapeHtml(waNumber)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" data-feedback="WhatsApp" onclick="navigator.sendBeacon&&navigator.sendBeacon('/api/public/sites/${escapeHtml(site.slug)}/beacon',JSON.stringify({event:'whatsapp'}))">WhatsApp</a>`
-              : ''
-          }
-          ${
-            settings.phone
-              ? `<a href="tel:${escapeHtml(settings.phone)}" class="btn btn-outline tabular" data-feedback="${escapeHtml(settings.phone)}" onclick="navigator.sendBeacon&&navigator.sendBeacon('/api/public/sites/${escapeHtml(site.slug)}/beacon',JSON.stringify({event:'call'}))">${escapeHtml(settings.phone)}</a>`
-              : ''
-          }
-          ${
-            content.showHoursSection
-              ? `<button type="button" id="hoursToggleBtn" class="btn btn-outline" aria-expanded="false">${isAr ? 'أوقات العمل' : 'Horaires'}</button>`
-              : ''
-          }
-        </div>
-        ${hoursListHtml}
-      </div>
-      ${
-        tpl.heroStyle === 'split_feature'
-          ? `<aside class="hero-rail" aria-label="${escapeHtml(isAr ? tpl.highlightsHeadingAr : tpl.highlightsHeadingFr)}">
-              <div class="hero-rail-title">${escapeHtml(isAr ? tpl.highlightsHeadingAr : tpl.highlightsHeadingFr)}</div>
-              ${tpl.highlights
-                .map(
-                  (hl) => `<div class="highlight-card">
-                    <div class="hl-title">${escapeHtml(isAr ? hl.titleAr : hl.titleFr)}</div>
-                    <div class="hl-meta">${escapeHtml(isAr ? hl.metaAr : hl.metaFr)}</div>
-                  </div>`
-                )
-                .join('')}
-            </aside>`
-          : ''
-      }
-    </section>
-
-    ${tpl.heroStyle !== 'split_feature' ? highlightsHtml : ''}
-
-    ${
-      site.context === 'logistics_delivery'
-        ? `<section class="section">
-            <div class="section-head">
-              <h2>${isAr ? 'تتبع الطرود الفوري' : 'Suivi colis en direct'}</h2>
-            </div>
-            <div class="tracker-box">
-              <div class="tracker-row">
-                <input id="inlineTrackInput" type="text" placeholder="${isAr ? 'أدخل رقم التتبع أو المرجع...' : 'Entrez votre n° colis ou référence WEB-...'}" />
-                <button type="button" id="inlineTrackBtn" class="btn btn-primary">${isAr ? 'تحقق من الحالة' : 'Vérifier'}</button>
-              </div>
-              <div id="inlineTrackResult" class="status-box"></div>
-            </div>
-          </section>`
-        : ''
-    }
-
-    ${
-      visibleCatalog.length > 0
-        ? `<section class="section" id="catalogSection">
-            <div class="section-head">
-              <h2>${escapeHtml(isAr ? tpl.catalogHeadingAr : tpl.catalogHeadingFr)} <span id="catalogCountLabel" class="notice tabular">(${visibleCatalog.length})</span></h2>
-              <span class="notice">${isAr ? 'آخر تحديث للأسعار والتوفر:' : 'Tarifs & disponibilités actualisés :'} ${escapeHtml(new Date(liveUpdatedAt).toLocaleString(isAr ? 'ar-DZ' : 'fr-DZ'))}</span>
-            </div>
-            ${
-              categoryTags.length > 1
-                ? `<div class="filter-bar" role="tablist" aria-label="${isAr ? 'تصنيف العناصر' : 'Catégories'}">
-                    <button type="button" class="filter-tab active" data-cat-filter="all">${isAr ? 'الكل' : 'Tous'}</button>
-                    ${categoryTags
-                      .map(
-                        (tag) =>
-                          `<button type="button" class="filter-tab" data-cat-filter="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`
-                      )
-                      .join('')}
-                  </div>`
-                : ''
-            }
-            <div class="grid" id="catalogGrid">${catalogCardsHtml}</div>
-            <div class="empty-search" id="emptySearchBox">
-              <p>${isAr ? 'لم يتم العثور على عناصر مطابقة لبحثك.' : 'Aucun article ne correspond à votre recherche.'}</p>
-              <button type="button" class="btn btn-primary" id="resetSearchBtn">${isAr ? 'إعادة ضبط البحث' : 'Réinitialiser'}</button>
-            </div>
-          </section>`
-        : ''
-    }
-
-    ${showcaseHtml}
-
-    <div class="floating-cart" id="floatingCartBar">
-      <span id="floatingCartText" class="tabular"></span>
-      <a href="#request-form" class="btn btn-primary" style="min-height:36px;padding:6px 14px">${escapeHtml(ctaLabel)}</a>
-    </div>
-
-    <section class="section" id="request-form">
-      <div class="section-head">
-        <h2>${escapeHtml(ctaLabel)}</h2>
-      </div>
-      <form class="box" id="pubForm">
-        <input class="hp" name="website_hp" tabindex="-1" autocomplete="off" />
-        <div id="selectedItemBanner" class="selected-banner">
-          <span id="selectedItemLabel"></span>
-          <button type="button" id="clearSelectedItemBtn" class="modal-close" aria-label="Clear">×</button>
-        </div>
-        <div class="row2">
-          <label class="field">${isAr ? 'الاسم الكامل *' : 'Nom complet *'}
-            <input name="customerName" required minlength="2" />
-          </label>
-          <label class="field">${isAr ? 'رقم الهاتف *' : 'Téléphone *'}
-            <input name="customerPhone" required minlength="8" />
-          </label>
-        </div>
-        ${
-          site.context === 'project_milestone'
-            ? `<label class="field">${isAr ? 'نوع التسجيل / الطلب' : 'Type de demande / candidature'}
-                <select name="signupType">
-                  <option value="talent">${isAr ? 'ترشح منشط / مضيفة (بوابة المواهب)' : 'Candidature Animateur / Hôtesse (Portail Talents)'}</option>
-                  <option value="client_brief">${isAr ? 'طلب عرض سعر / تفعيل ميداني' : 'Demande Client / Brief Activation'}</option>
-                </select>
-              </label>`
-            : ''
-        }
-        ${
-          !tpl.isRegulatedLight
-            ? `<div class="row2">
-                <label class="field">${isAr ? 'الولاية' : 'Wilaya'}
-                  <select name="wilayaCode" id="wilayaSelect">
-                    <option value="">—</option>
-                    ${wilayaOptionsHtml}
-                  </select>
-                </label>
-                <label class="field">${isAr ? 'طريقة الاستلام' : 'Mode'}
-                  <select name="deliveryMode" id="deliveryModeSelect">
-                    ${settings.shippingOptions.pickup ? `<option value="pickup">${isAr ? 'استلام من المحل' : 'Retrait sur place'}</option>` : ''}
-                    ${settings.shippingOptions.localDelivery ? `<option value="local_delivery">${isAr ? 'توصيل محلي' : 'Livraison locale'}</option>` : ''}
-                    ${settings.shippingOptions.wilayaCourier ? `<option value="wilaya_courier">${isAr ? 'توصيل عبر الولايات (الدفع عند الاستلام)' : 'Livraison wilaya (COD)'}</option>` : ''}
-                    ${!tpl.supportsDirectOrder ? `<option value="none">${isAr ? 'استشارة / حجز فقط' : 'Rendez-vous / Devis'}</option>` : ''}
-                  </select>
-                </label>
-              </div>`
-            : `<label class="field">${isAr ? 'التاريخ أو الفترة المطلوبة' : 'Date ou créneau souhaité'}
-                <input name="preferredDate" type="date" />
-              </label>`
-        }
-        ${
-          !tpl.isRegulatedLight
-            ? `<label class="field">${isAr ? 'ملاحظات إضافية' : 'Précisions / Message'}
-                <textarea name="notes" id="pubNotesInput" rows="3"></textarea>
-              </label>`
-            : ''
-        }
-        ${
-          !tpl.isRegulatedLight && tpl.supportsDirectOrder
-            ? `<div style="display:grid;gap:6px">
-                <label class="field" for="voucherCodeInput">${isAr ? 'رمز القسيمة أو المكافأة (اختياري)' : 'Code promo / Bon fidélité (optionnel)'}</label>
-                <div style="display:flex;gap:8px;flex-wrap:wrap">
-                  <input id="voucherCodeInput" name="voucherCode" placeholder="${isAr ? 'مثال: ATR-1234' : 'Ex: ATR-1234'}" style="flex:1 1 180px;text-transform:uppercase" />
-                  <button type="button" id="applyVoucherBtn" class="btn btn-outline">${isAr ? 'تطبيق' : 'Appliquer'}</button>
-                </div>
-                <div id="voucherStatusMsg" class="notice"></div>
-              </div>`
-            : ''
-        }
-        <label style="display:flex;gap:8px;align-items:flex-start;font-size:.84rem">
-          <input type="checkbox" name="consentGiven" required checked style="min-height:auto;margin-top:3px" />
-          <span>${escapeHtml(getNeutralPrivacyNotice(lang))}</span>
-        </label>
-        <div id="orderSummaryLine" class="notice tabular"></div>
-        <button class="btn btn-primary" type="submit">${escapeHtml(ctaLabel)}</button>
-        <div id="formResult" class="status-box"></div>
-      </form>
-    </section>
-
-    <footer>
-      <div class="footer-top">
-        <span>${escapeHtml(bizName)}${address ? ` · ${escapeHtml(address)}` : ''}</span>
-        <span>${escapeHtml(getNeutralPrivacyNotice(lang))}</span>
-      </div>
-      ${footerSocialsHtml}
-      <div class="footer-bottom">
-        <span>© ${new Date().getUTCFullYear()} ${escapeHtml(bizName)}</span>
-        <a class="atrium-badge" href="https://atrium.dz" target="_blank" rel="noopener noreferrer" data-feedback="Atrium">
-          <span class="atrium-dot" aria-hidden="true"></span>
-          <span>${escapeHtml(madeByLabel)}</span>
-        </a>
-      </div>
-    </footer>
-  </div>
-
-  <div class="modal-backdrop" id="itemDetailModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-card">
-      <div class="modal-head">
-        <div>
-          <div id="modalMeta" class="card-meta"></div>
-          <h3 id="modalTitle" style="font-size:1.25rem;margin-top:4px"></h3>
-        </div>
-        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="${isAr ? 'إغلاق' : 'Fermer'}">×</button>
-      </div>
-      <img id="modalImg" class="modal-img" alt="" hidden referrerpolicy="no-referrer" />
-      <p id="modalDesc" class="muted"></p>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:10px;border-top:1px solid var(--line)">
-        <strong id="modalPrice" class="price tabular"></strong>
-        <button type="button" id="modalActionBtn" class="btn btn-primary"></button>
-      </div>
-    </div>
-  </div>
-
-  <div id="siteToast" class="toast" role="status" aria-live="polite"></div>
-
-  <script>
-    (function(){
-      var fees = ${deliveryRatesJson};
-      var isAr = ${isAr ? 'true' : 'false'};
-      var supportsQtyPick = ${supportsQtyPick ? 'true' : 'false'};
-      var form = document.getElementById('pubForm');
-      var resBox = document.getElementById('formResult');
-      var sumLine = document.getElementById('orderSummaryLine');
-      var toastEl = document.getElementById('siteToast');
-      var toastTimer = null;
-      var activeCat = 'all';
-      var modal = document.getElementById('itemDetailModal');
-      var modalTargetItem = null;
-      var appliedVoucher = null;
-
-      function showToastMsg(msg){
-        if (!toastEl || !msg) return;
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2200);
-      }
-
-      function computeCartSubtotalCentimes(){
-        var inputs = document.querySelectorAll('input[data-catalog-id]');
-        var sub = 0;
-        var totalQty = 0;
-        inputs.forEach(function(el){
-          var q = Math.max(0, Number(el.value || 0));
-          var p = Math.max(0, Number(el.getAttribute('data-price') || 0));
-          totalQty += q;
-          sub += q * p;
-        });
-        return { sub: sub, totalQty: totalQty };
-      }
-
-      function updateSummary(){
-        var cart = computeCartSubtotalCentimes();
-        var sub = cart.sub;
-        var totalQty = cart.totalQty;
-        var discount = appliedVoucher ? Math.min(sub, Number(appliedVoucher.discountCentimes || 0)) : 0;
-        var netSub = Math.max(0, sub - discount);
-        var modeEl = document.getElementById('deliveryModeSelect');
-        var wEl = document.getElementById('wilayaSelect');
-        var fee = 0;
-        if (modeEl && modeEl.value === 'wilaya_courier' && wEl && wEl.value) {
-          fee = Number(fees[String(wEl.value)] || 60000);
-        }
-        var totalTxt = Math.round((netSub + fee) / 100).toLocaleString('fr-FR') + ' DZD';
-        if (sub > 0 || fee > 0) {
-          var discLabel = discount > 0
-            ? (' · -' + Math.round(discount / 100).toLocaleString('fr-FR') + ' DZD')
-            : '';
-          sumLine.textContent = (isAr ? 'المجموع التقديري: ' : 'Total estimé : ') + totalTxt + discLabel;
-        } else {
-          sumLine.textContent = '';
-        }
-        var floatBar = document.getElementById('floatingCartBar');
-        var floatTxt = document.getElementById('floatingCartText');
-        if (floatBar && floatTxt) {
-          if (totalQty > 0) {
-            floatBar.classList.add('visible');
-            floatTxt.textContent = totalQty + '× · ' + totalTxt;
-          } else {
-            floatBar.classList.remove('visible');
-          }
-        }
-      }
-
-      function applySearchAndFilter(){
-        var input = document.getElementById('siteSearchInput');
-        var clearBtn = document.getElementById('siteSearchClear');
-        var q = (input ? input.value : '').trim().toLowerCase();
-        if (clearBtn) clearBtn.classList.toggle('visible', q.length > 0);
-        var visibleCount = 0;
-        document.querySelectorAll('#catalogGrid [data-card-kind="catalog"]').forEach(function(card){
-          var hay = card.getAttribute('data-search-hay') || '';
-          var tag = card.getAttribute('data-cat-tag') || '';
-          var matchSearch = !q || hay.indexOf(q) !== -1;
-          var matchCat = activeCat === 'all' || tag === activeCat;
-          var show = matchSearch && matchCat;
-          card.style.display = show ? '' : 'none';
-          if (show) visibleCount += 1;
-        });
-        document.querySelectorAll('#showcaseSection [data-card-kind="showcase"]').forEach(function(card){
-          var hay = card.getAttribute('data-search-hay') || '';
-          card.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
-        });
-        var countEl = document.getElementById('catalogCountLabel');
-        if (countEl) countEl.textContent = '(' + visibleCount + ')';
-        var emptyBox = document.getElementById('emptySearchBox');
-        if (emptyBox) emptyBox.classList.toggle('visible', visibleCount === 0);
-      }
-
-      var searchInput = document.getElementById('siteSearchInput');
-      if (searchInput) {
-        searchInput.addEventListener('input', applySearchAndFilter);
-        searchInput.addEventListener('keydown', function(e){
-          if (e.key === 'Escape') {
-            searchInput.value = '';
-            applySearchAndFilter();
-          }
-        });
-      }
-      var clearSearchBtn = document.getElementById('siteSearchClear');
-      if (clearSearchBtn && searchInput) {
-        clearSearchBtn.addEventListener('click', function(){
-          searchInput.value = '';
-          applySearchAndFilter();
-          showToastMsg(isAr ? 'تم مسح البحث' : 'Recherche réinitialisée');
-        });
-      }
-      var resetSearchBtn = document.getElementById('resetSearchBtn');
-      if (resetSearchBtn && searchInput) {
-        resetSearchBtn.addEventListener('click', function(){
-          searchInput.value = '';
-          activeCat = 'all';
-          document.querySelectorAll('.filter-tab').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-cat-filter') === 'all'); });
-          applySearchAndFilter();
-        });
-      }
-
-      document.querySelectorAll('.filter-tab').forEach(function(btn){
-        btn.addEventListener('click', function(){
-          activeCat = btn.getAttribute('data-cat-filter') || 'all';
-          document.querySelectorAll('.filter-tab').forEach(function(b){ b.classList.remove('active'); });
-          btn.classList.add('active');
-          applySearchAndFilter();
-          showToastMsg(btn.textContent || '');
-        });
-      });
-
-      var hoursBtn = document.getElementById('hoursToggleBtn');
-      var hoursPanel = document.getElementById('hoursPanel');
-      if (hoursBtn && hoursPanel) {
-        hoursBtn.addEventListener('click', function(){
-          var isHidden = hoursPanel.hasAttribute('hidden');
-          if (isHidden) hoursPanel.removeAttribute('hidden');
-          else hoursPanel.setAttribute('hidden', '');
-          hoursBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
-          showToastMsg(isAr ? 'أوقات العمل' : 'Horaires du jour');
-        });
-      }
-
-      document.querySelectorAll('.step-btn').forEach(function(btn){
-        btn.addEventListener('click', function(ev){
-          ev.stopPropagation();
-          var targetId = btn.getAttribute('data-target-id');
-          var delta = Number(btn.getAttribute('data-step') || 0);
-          var inp = document.querySelector('input[data-catalog-id="' + targetId + '"]');
-          if (!inp) return;
-          var next = Math.max(0, Math.min(99, Number(inp.value || 0) + delta));
-          inp.value = String(next);
-          updateSummary();
-          showToastMsg(delta > 0 ? (isAr ? 'تمت الإضافة للطلب' : 'Ajouté à votre demande') : (isAr ? 'تم تحديث الكمية' : 'Quantité mise à jour'));
-        });
-      });
-
-      function openCardModal(card){
-        if (!modal) return;
-        var kind = card.getAttribute('data-card-kind');
-        var itemId = card.getAttribute('data-item-id') || '';
-        var title = card.getAttribute('data-item-title') || '';
-        var desc = card.getAttribute('data-item-desc') || '';
-        var price = card.getAttribute('data-item-price') || '';
-        var avail = card.getAttribute('data-item-avail') || '';
-        var isAvailable = card.getAttribute('data-item-available') !== '0';
-        var photo = card.getAttribute('data-item-photo') || '';
-
-        modalTargetItem = { kind: kind, id: itemId, title: title, available: isAvailable };
-        document.getElementById('modalTitle').textContent = title;
-        document.getElementById('modalDesc').textContent = desc;
-        document.getElementById('modalPrice').textContent = price;
-        document.getElementById('modalMeta').textContent = avail ? avail : (isAr ? 'معرض الأعمال' : 'Réalisation');
-        var imgEl = document.getElementById('modalImg');
-        if (photo) {
-          imgEl.src = photo;
-          imgEl.alt = title;
-          imgEl.removeAttribute('hidden');
-        } else {
-          imgEl.setAttribute('hidden', '');
-        }
-        var actBtn = document.getElementById('modalActionBtn');
-        if (kind === 'catalog' && supportsQtyPick && isAvailable) {
-          actBtn.textContent = isAr ? 'إضافة للطلب' : 'Ajouter à ma commande';
-        } else {
-          actBtn.textContent = isAr ? 'اختيار وطلب' : 'Sélectionner & demander';
-        }
-        modal.classList.add('open');
-      }
-
-      document.querySelectorAll('.interactive-card').forEach(function(card){
-        card.addEventListener('click', function(){ openCardModal(card); });
-        card.addEventListener('keydown', function(ev){
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            openCardModal(card);
-          }
-        });
-      });
-
-      var closeModal = function(){ if (modal) modal.classList.remove('open'); };
-      var modalCloseBtn = document.getElementById('modalCloseBtn');
-      if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeModal);
-      if (modal) {
-        modal.addEventListener('click', function(ev){ if (ev.target === modal) closeModal(); });
-      }
-      var modalActionBtn = document.getElementById('modalActionBtn');
-      if (modalActionBtn) {
-        modalActionBtn.addEventListener('click', function(){
-          if (!modalTargetItem) return;
-          if (modalTargetItem.kind === 'catalog' && supportsQtyPick && modalTargetItem.available) {
-            var inp = document.querySelector('input[data-catalog-id="' + modalTargetItem.id + '"]');
-            if (inp) {
-              inp.value = String(Math.min(99, Number(inp.value || 0) + 1));
-              updateSummary();
-              showToastMsg((isAr ? 'تمت إضافة ' : 'Ajouté : ') + modalTargetItem.title);
-            }
-          } else {
-            var banner = document.getElementById('selectedItemBanner');
-            var labelEl = document.getElementById('selectedItemLabel');
-            var notesEl = document.getElementById('pubNotesInput');
-            if (banner && labelEl) {
-              labelEl.textContent = (isAr ? 'العنصر المحدد: ' : 'Sélection : ') + modalTargetItem.title;
-              banner.classList.add('visible');
-            }
-            if (notesEl && !notesEl.value) {
-              notesEl.value = modalTargetItem.title;
-            }
-            var reqForm = document.getElementById('request-form');
-            if (reqForm) reqForm.scrollIntoView({ behavior: 'smooth' });
-            showToastMsg((isAr ? 'تم اختيار ' : 'Sélectionné : ') + modalTargetItem.title);
-          }
-          closeModal();
-        });
-      }
-      var clearSelectedBtn = document.getElementById('clearSelectedItemBtn');
-      if (clearSelectedBtn) {
-        clearSelectedBtn.addEventListener('click', function(){
-          var banner = document.getElementById('selectedItemBanner');
-          if (banner) banner.classList.remove('visible');
-        });
-      }
-
-      document.querySelectorAll('[data-feedback]').forEach(function(el){
-        el.addEventListener('click', function(){
-          showToastMsg(el.getAttribute('data-feedback') || '');
-        });
-      });
-
-      var trackBtn = document.getElementById('inlineTrackBtn');
-      var trackInp = document.getElementById('inlineTrackInput');
-      var trackOut = document.getElementById('inlineTrackResult');
-      if (trackBtn && trackInp && trackOut) {
-        trackBtn.addEventListener('click', function(){
-          var ref = (trackInp.value || '').trim();
-          if (!ref) return;
-          fetch('/api/public/sites/${escapeHtml(site.slug)}/track?ref=' + encodeURIComponent(ref))
-            .then(function(r){ return r.json(); })
-            .then(function(d){
-              trackOut.style.display = 'block';
-              if (d && d.found) {
-                trackOut.className = 'status-box';
-                trackOut.textContent = d.referenceCode + ' · ' + d.status + (d.wilayaName ? ' · ' + d.wilayaName : '');
-              } else {
-                trackOut.className = 'status-box err';
-                trackOut.textContent = isAr ? 'لم يتم العثور على المرجع.' : 'Référence introuvable.';
-              }
-            }).catch(function(){
-              trackOut.style.display = 'block';
-              trackOut.className = 'status-box err';
-              trackOut.textContent = isAr ? 'تعذر التحقق حالياً' : 'Erreur de vérification';
-            });
-        });
-      }
-
-      var applyVoucherBtn = document.getElementById('applyVoucherBtn');
-      var voucherInp = document.getElementById('voucherCodeInput');
-      var voucherOut = document.getElementById('voucherStatusMsg');
-      if (applyVoucherBtn && voucherInp && voucherOut) {
-        applyVoucherBtn.addEventListener('click', function(){
-          var code = (voucherInp.value || '').trim();
-          if (!code) {
-            appliedVoucher = null;
-            voucherOut.textContent = '';
-            updateSummary();
-            return;
-          }
-          var cart = computeCartSubtotalCentimes();
-          fetch('/api/public/sites/${escapeHtml(site.slug)}/validate-voucher', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: code, subtotalCentimes: cart.sub })
-          })
-            .then(function(r){ return r.json(); })
-            .then(function(d){
-              if (d && d.ok) {
-                appliedVoucher = d;
-                voucherOut.style.color = '#065F46';
-                voucherOut.textContent = (isAr ? 'تم تطبيق القسيمة: ' : 'Bon appliqué : ') + d.codeDisplay + (d.discountCentimes > 0 ? (' (-' + Math.round(d.discountCentimes / 100).toLocaleString('fr-FR') + ' DZD)') : '');
-              } else {
-                appliedVoucher = null;
-                voucherOut.style.color = '#991B1B';
-                voucherOut.textContent = (d && d.error) ? d.error : (isAr ? 'رمز غير صالح' : 'Code invalide');
-              }
-              updateSummary();
-            })
-            .catch(function(){
-              appliedVoucher = null;
-              voucherOut.style.color = '#991B1B';
-              voucherOut.textContent = isAr ? 'تعذر التحقق من الرمز' : 'Erreur de validation';
-              updateSummary();
-            });
-        });
-      }
-
-      document.addEventListener('input', updateSummary);
-      document.addEventListener('change', updateSummary);
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/public/sites/${escapeHtml(site.slug)}/beacon', JSON.stringify({ event: 'view' }));
-      }
-      form.addEventListener('submit', function(ev){
-        ev.preventDefault();
-        var fd = new FormData(form);
-        var items = [];
-        document.querySelectorAll('input[data-catalog-id]').forEach(function(el){
-          var q = Number(el.value || 0);
-          if (q > 0) items.push({ catalogItemId: el.getAttribute('data-catalog-id'), quantity: q });
-        });
-        fetch('/api/public/sites/${escapeHtml(site.slug)}/submit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            customerName: fd.get('customerName'),
-            customerPhone: fd.get('customerPhone'),
-            wilayaCode: fd.get('wilayaCode') ? Number(fd.get('wilayaCode')) : undefined,
-            deliveryMode: fd.get('deliveryMode') || 'none',
-            preferredDate: fd.get('preferredDate') || undefined,
-            notes: fd.get('notes') || '',
-            signupType: fd.get('signupType') || undefined,
-            voucherCode: appliedVoucher ? appliedVoucher.codeDisplay : (fd.get('voucherCode') ? String(fd.get('voucherCode')).trim() : undefined),
-            honeypot: fd.get('website_hp') || '',
-            consentGiven: Boolean(fd.get('consentGiven')),
-            items: items,
-            idempotencyKey: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())
-          })
-        }).then(function(r){ return r.json(); }).then(function(data){
-          resBox.style.display = 'block';
-          if (data && data.ok) {
-            resBox.className = 'status-box';
-            resBox.textContent = (data.submission && data.submission.referenceCode ? ('Ref: ' + data.submission.referenceCode + ' — ') : '') + '${escapeHtml(isAr ? settings.afterSubmitMessageAr : settings.afterSubmitMessageFr)}';
-            form.reset();
-            appliedVoucher = null;
-            if (voucherOut) voucherOut.textContent = '';
-            updateSummary();
-            showToastMsg(isAr ? 'تم إرسال الطلب بنجاح' : 'Demande enregistrée');
-          } else {
-            resBox.className = 'status-box err';
-            resBox.textContent = (data && data.error) ? data.error : 'Error';
-          }
-        }).catch(function(){
-          resBox.style.display = 'block';
-          resBox.className = 'status-box err';
-          resBox.textContent = 'Network error';
-        });
-      });
-    })();
-  </script>
-</body>
-</html>`;
+  return renderModularPublicSiteHtml(params);
 }
 
 export function renderPublicTrackPageHtml(params: {
   site: BusinessSiteRecord;
-  lang: 'fr' | 'ar';
+  lang: WebsiteLanguage;
   queryRef?: string;
 }): string {
   const { site, lang, queryRef } = params;
   const isAr = lang === 'ar';
+  const isEn = lang === 'en';
   const lookup = queryRef ? lookupCustomerTrackingStatus(site.slug, queryRef) : null;
-  const madeByLabel = isAr ? 'صُمم عبر Atrium' : 'Conçu avec Atrium';
+  const titleLabel = isAr ? 'تتبع الطلب' : isEn ? 'Order tracking' : 'Suivi de demande';
+  const h1Label = isAr
+    ? 'تتبع حالة الطلب / الطرد'
+    : isEn
+    ? 'Track your order or parcel'
+    : 'Suivi de commande ou colis';
+  const placeholderLabel = isAr
+    ? 'مثال: WEB-2026-0001 أو رقم الطرد'
+    : isEn
+    ? 'Ex: WEB-2026-0001 or parcel ID'
+    : 'Ex: WEB-2026-0001 ou n° colis';
+  const submitLabel = isAr ? 'بحث' : isEn ? 'Check' : 'Vérifier';
+  const notFoundLabel = isAr
+    ? 'لم يتم العثور على المرجع.'
+    : isEn
+    ? 'Reference not found.'
+    : 'Référence introuvable.';
+  const backLabel = isAr ? 'العودة إلى الموقع' : isEn ? 'Back to website' : 'Retour au site';
 
   return `<!doctype html>
-<html lang="${isAr ? 'ar' : 'fr'}" dir="${isAr ? 'rtl' : 'ltr'}">
+<html lang="${escapeHtml(lang)}" dir="${isAr ? 'rtl' : 'ltr'}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>${escapeHtml(site.slug)} — ${isAr ? 'تتبع الطلب' : 'Suivi de demande'}</title>
+  <title>${escapeHtml(site.slug)} — ${escapeHtml(titleLabel)}</title>
   <style>
-    body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#FBF8F5;color:#1F1D1B;padding:24px}
-    .card{max-width:520px;margin:40px auto;background:#fff;border:1px solid #E7DFD7;border-radius:16px;padding:24px}
-    input{width:100%;padding:10px 12px;border:1px solid #E7DFD7;border-radius:10px;margin:10px 0;min-height:44px;box-sizing:border-box}
-    button{background:${escapeHtml(site.draftContent.accentHex)};color:#fff;border:none;padding:10px 18px;border-radius:10px;cursor:pointer;font-weight:600;min-height:42px}
-    .track-foot{margin-top:20px;padding-top:14px;border-top:1px solid #E7DFD7;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:.82rem}
+    body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:#FBF8F5;color:#14110F;padding:24px}
+    .card{max-width:520px;margin:40px auto;background:#fff;border:1px solid #E4DCD5;border-radius:14px;padding:24px}
+    input{width:100%;padding:10px 12px;border:1px solid #E4DCD5;border-radius:10px;margin:10px 0;min-height:44px;box-sizing:border-box}
+    button{background:${escapeHtml(site.draftContent.accentHex)};color:#fff;border:none;padding:10px 20px;border-radius:999px;cursor:pointer;font-weight:600;min-height:42px}
+    .track-foot{margin-top:20px;padding-top:14px;border-top:1px solid #E4DCD5;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:.82rem}
   </style>
 </head>
 <body>
   <main class="card">
-    <h1>${isAr ? 'تتبع حالة الطلب / الطرد' : 'Suivi de commande ou colis'}</h1>
+    <h1>${escapeHtml(h1Label)}</h1>
     <form method="GET">
-      <input name="ref" placeholder="${isAr ? 'مثال: WEB-2026-0001 أو رقم الطرد' : 'Ex: WEB-2026-0001 ou n° colis'}" value="${escapeHtml(queryRef || '')}" required />
-      <input type="hidden" name="lang" value="${lang}" />
-      <button type="submit">${isAr ? 'بحث' : 'Vérifier'}</button>
+      <input name="ref" placeholder="${escapeHtml(placeholderLabel)}" value="${escapeHtml(queryRef || '')}" required />
+      <input type="hidden" name="lang" value="${escapeHtml(lang)}" />
+      <button type="submit">${escapeHtml(submitLabel)}</button>
     </form>
     ${
       lookup
@@ -1824,12 +856,12 @@ export function renderPublicTrackPageHtml(params: {
               <strong>${escapeHtml(lookup.referenceCode)}</strong> · ${escapeHtml(lookup.status)}
               ${lookup.wilayaName ? `<div>${escapeHtml(lookup.wilayaName)}</div>` : ''}
             </div>`
-          : `<div style="margin-top:16px;padding:12px;background:#FEF2F2;border-radius:10px">${isAr ? 'لم يتم العثور على المرجع.' : 'Référence introuvable.'}</div>`
+          : `<div style="margin-top:16px;padding:12px;background:#FEF2F2;border-radius:10px">${escapeHtml(notFoundLabel)}</div>`
         : ''
     }
     <div class="track-foot">
-      <a href="/s/${encodeURIComponent(site.slug)}?lang=${lang}">${isAr ? 'العودة إلى الموقع' : 'Retour au site'}</a>
-      <a href="https://atrium.dz" target="_blank" rel="noopener noreferrer" style="color:#645C54;text-decoration:none;font-weight:600">${escapeHtml(madeByLabel)}</a>
+      <a href="/s/${encodeURIComponent(site.slug)}?lang=${escapeHtml(lang)}">${escapeHtml(backLabel)}</a>
+      <a href="https://atrium.dz" target="_blank" rel="noopener noreferrer" style="color:#645C54;text-decoration:none;font-weight:700">by Atrium</a>
     </div>
   </main>
 </body>

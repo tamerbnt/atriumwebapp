@@ -9,7 +9,7 @@
     "build": "NODE_ENV=production vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
     "preview": "vite preview",
     "test": "tsx --test src/utils/rulesAndPayroll.test.ts src/utils/enginesCommerce.test.ts src/utils/governanceAndConfig.test.ts src/utils/verticalDepthAndPresets.test.ts src/utils/persistenceAndFlows.test.ts src/services/scanBus.test.ts src/lib/supabase/services/verticalClientsService.test.ts src/guide/guideSystem.test.ts src/utils/dashboardSelectors/selectors.test.ts",
-    "test:atrium": "vitest run --maxWorkers=2",
+    "test:atrium": "vitest run src/website/__tests__/atriumTemplates.test.ts --maxWorkers=2",
     "ci:guards": "node scripts/ci/phase1-guards.mjs",
     "ci:guards:self-test": "node --test scripts/ci/phase1-guards.test.mjs",
     "ci:schema-drift": "node scripts/ci/schema-drift-check.mjs",

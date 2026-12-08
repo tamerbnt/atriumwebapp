@@ -48,9 +48,9 @@ const BUCKET_RULES: Record<
     allowedExts: new Set(['pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'ai', 'eps', 'svg']),
   },
   'site-assets': {
-    maxBytes: 5 * 1024 * 1024,
-    allowedMimes: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']),
-    allowedExts: new Set(['jpg', 'jpeg', 'png', 'webp', 'svg']),
+    maxBytes: 10 * 1024 * 1024,
+    allowedMimes: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml']),
+    allowedExts: new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'svg']),
   },
   'platform-attachments': {
     maxBytes: 25 * 1024 * 1024,
@@ -186,6 +186,16 @@ export async function validateFileContentForBucket(
     }
     return { valid: true };
   }
+  if (ext === 'avif') {
+    const isFtyp = startsWithBytes(bytes, [0x66, 0x74, 0x79, 0x70], 4);
+    const isAvifBrand =
+      startsWithBytes(bytes, [0x61, 0x76, 0x69, 0x66], 8) ||
+      startsWithBytes(bytes, [0x61, 0x76, 0x69, 0x73], 8);
+    if (!isFtyp || !isAvifBrand) {
+      return { valid: false, reason: 'Invalid AVIF signature.' };
+    }
+    return { valid: true };
+  }
   if (ext === 'tif' || ext === 'tiff') {
     const isLittle = startsWithBytes(bytes, [0x49, 0x49, 0x2a, 0x00]);
     const isBig = startsWithBytes(bytes, [0x4d, 0x4d, 0x00, 0x2a]);
@@ -302,6 +312,38 @@ export const storageService = {
       return {
         success: false,
         error: err instanceof Error ? err.message : 'Storage upload failed.',
+      };
+    }
+  },
+
+  async deleteScopedFiles(
+    bucket: AtriumStorageBucket,
+    storagePaths: string[]
+  ): Promise<{ success: boolean; error?: string }> {
+    const cleanPaths = Array.from(
+      new Set(
+        storagePaths
+          .map((p) => String(p || '').trim())
+          .filter((p) => p.length > 0 && !p.startsWith('data:'))
+      )
+    );
+    if (cleanPaths.length === 0) return { success: true };
+
+    const client = getSupabaseClient();
+    if (!client || !isSupabaseConfigured()) {
+      return { success: true };
+    }
+
+    try {
+      const { error } = await client.storage.from(bucket).remove(cleanPaths);
+      if (error) {
+        return { success: false, error: error.message || 'Failed to delete storage objects.' };
+      }
+      return { success: true };
+    } catch (err: unknown) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Failed to delete storage objects.',
       };
     }
   },
