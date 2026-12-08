@@ -180,6 +180,12 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
       targetStep?: 1 | 2 | 3;
       seq?: number;
     }>(DEFAULT_PREFORM_STATE);
+    const [listingsFilter, setListingsFilter] = useState<{
+      query?: string;
+      category?: string;
+      sort?: 'featured' | 'price_asc' | 'price_desc';
+      seq?: number;
+    }>({});
 
     const [lightboxItems, setLightboxItems] = useState<LightboxItem[]>([]);
     const [lightboxIdx, setLightboxIdx] = useState(0);
@@ -311,6 +317,13 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         },
         onNotifyToast: pushToast,
         customSections,
+        listingsFilter,
+        onApplyListingsFilter: (patch) =>
+          setListingsFilter((prev) => ({
+            ...prev,
+            ...patch,
+            seq: (prev.seq || 0) + 1,
+          })),
         isEditorPreview,
         previewDevice,
         onJumpToCatalog,
@@ -337,6 +350,7 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         onTrackParcel,
         pushToast,
         customSections,
+        listingsFilter,
         isEditorPreview,
         previewDevice,
         onJumpToCatalog,

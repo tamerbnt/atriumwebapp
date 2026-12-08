@@ -36,32 +36,93 @@ export const RevealItem: React.FC<RevealItemProps> = ({
       return;
     }
 
-    const rootEl = scrollContainerRef?.current ?? null;
-    const rootHeight = rootEl ? rootEl.clientHeight : window.innerHeight || 720;
-    const rect = el.getBoundingClientRect();
-    const rootBottom = rootEl ? rootEl.getBoundingClientRect().bottom : window.innerHeight || 720;
-    if (rect.top < rootBottom - 20) {
+    let revealed = false;
+    let observer: IntersectionObserver | null = null;
+    let ro: ResizeObserver | null = null;
+    let rafId = 0;
+
+    const getRootBounds = () => {
+      const rootEl = scrollContainerRef?.current ?? null;
+      if (rootEl) {
+        const rb = rootEl.getBoundingClientRect();
+        return {
+          rootEl,
+          rootHeight: rootEl.clientHeight || window.innerHeight || 720,
+          rootBottom: rb.bottom || window.innerHeight || 720,
+        };
+      }
+      const vh = window.innerHeight || 720;
+      return { rootEl: null as HTMLElement | null, rootHeight: vh, rootBottom: vh };
+    };
+
+    const cleanup = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      observer?.disconnect();
+      observer = null;
+      ro?.disconnect();
+      ro = null;
+      window.removeEventListener('scroll', onCheck, true);
+      window.removeEventListener('resize', onCheck);
+    };
+
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
       setVisible(true);
-      return;
+      cleanup();
+    };
+
+    const checkVisible = (): boolean => {
+      if (revealed) return true;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return false;
+      const { rootBottom } = getRootBounds();
+      if (rootBottom <= 0) return false;
+      if (rect.top < rootBottom - 10 && rect.bottom > 0) {
+        reveal();
+        return true;
+      }
+      return false;
+    };
+
+    function onCheck() {
+      checkVisible();
     }
 
-    const threshold = rect.height > rootHeight * 0.7 ? 0.05 : MOTION_BEHAVIOR.revealThreshold;
+    if (checkVisible()) return;
 
-    const observer = new IntersectionObserver(
+    const { rootEl, rootHeight } = getRootBounds();
+    const rect = el.getBoundingClientRect();
+    const threshold =
+      rect.height > rootHeight * 0.5 ? 0.05 : MOTION_BEHAVIOR.revealThreshold;
+
+    observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting || entry.intersectionRatio >= threshold) {
-            setVisible(true);
-            observer.disconnect();
+            reveal();
             break;
           }
         }
       },
       { root: rootEl, threshold }
     );
-
     observer.observe(el);
-    return () => observer.disconnect();
+
+    window.addEventListener('scroll', onCheck, { passive: true, capture: true });
+    window.addEventListener('resize', onCheck, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(onCheck);
+      ro.observe(rootEl || document.documentElement);
+    }
+    rafId = window.requestAnimationFrame(() => {
+      checkVisible();
+    });
+
+    return cleanup;
   }, [reducedMotion, scrollContainerRef]);
 
   const cappedIndex = Math.max(
@@ -112,9 +173,15 @@ export const CountUpStat: React.FC<CountUpStatProps> = ({
     }
 
     let rafId = 0;
+    let checkRafId = 0;
+    let observer: IntersectionObserver | null = null;
+
     const startCount = () => {
       if (startedRef.current) return;
       startedRef.current = true;
+      observer?.disconnect();
+      window.removeEventListener('scroll', checkVisible, true);
+      window.removeEventListener('resize', checkVisible);
       const t0 = performance.now();
       const step = (now: number) => {
         const elapsed = now - t0;
@@ -130,13 +197,25 @@ export const CountUpStat: React.FC<CountUpStatProps> = ({
       rafId = window.requestAnimationFrame(step);
     };
 
+    const checkVisible = () => {
+      if (startedRef.current) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+      const rootEl = scrollContainerRef?.current ?? null;
+      const rootBottom = rootEl
+        ? rootEl.getBoundingClientRect().bottom || window.innerHeight || 720
+        : window.innerHeight || 720;
+      if (rootBottom > 0 && rect.top < rootBottom - 10 && rect.bottom > 0) {
+        startCount();
+      }
+    };
+
     const rootEl = scrollContainerRef?.current ?? null;
-    const observer = new IntersectionObserver(
+    observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
             startCount();
-            observer.disconnect();
             break;
           }
         }
@@ -145,8 +224,15 @@ export const CountUpStat: React.FC<CountUpStatProps> = ({
     );
 
     observer.observe(el);
+    window.addEventListener('scroll', checkVisible, { passive: true, capture: true });
+    window.addEventListener('resize', checkVisible, { passive: true });
+    checkRafId = window.requestAnimationFrame(checkVisible);
+
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
+      window.removeEventListener('scroll', checkVisible, true);
+      window.removeEventListener('resize', checkVisible);
+      if (checkRafId) window.cancelAnimationFrame(checkRafId);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [target, reducedMotion, scrollContainerRef]);

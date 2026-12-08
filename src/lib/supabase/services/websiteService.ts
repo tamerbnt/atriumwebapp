@@ -98,6 +98,45 @@ function defaultHours(): SiteSettingsRecord['hours'] {
   };
 }
 
+const ERP_CATEGORY_BADGES: Record<string, { fr: string; ar: string }> = {
+  Supplement: { fr: 'Compléments', ar: 'مكملات غذائية' },
+  Equipment: { fr: 'Équipement', ar: 'معدات' },
+  Beverage: { fr: 'Boissons', ar: 'مشروبات' },
+  Clothing: { fr: 'Vêtements', ar: 'ملابس' },
+  Service: { fr: 'Services', ar: 'خدمات' },
+  Food: { fr: 'Plats & Cuisine', ar: 'أطباق ومأكولات' },
+  'Hair Care': { fr: 'Soins Capillaires', ar: 'عناية بالشعر' },
+  'Skin Care': { fr: 'Soins Visage & Peau', ar: 'عناية بالبشرة' },
+  'Beauty Products': { fr: 'Beauté & Cosmétiques', ar: 'منتجات التجميل' },
+  'Nails & Spa': { fr: 'Ongles & Spa', ar: 'أظافر وسبا' },
+  Accessories: { fr: 'Accessoires', ar: 'إكسسوارات' },
+  Bakery: { fr: 'Boulangerie & Pâtisserie', ar: 'مخبوزات وحلويات' },
+  Grocery: { fr: 'Épicerie', ar: 'بقالة' },
+  General: { fr: 'Général', ar: 'عام' },
+  Other: { fr: 'Divers', ar: 'متنوعات' },
+  Hair: { fr: 'Coiffure', ar: 'حلاقة وتصفيف' },
+  Nails: { fr: 'Onglerie', ar: 'عناية بالأظافر' },
+  Facial: { fr: 'Soins Visage', ar: 'عناية بالوجه' },
+  Massage: { fr: 'Massage', ar: 'تدليك' },
+  Bridal: { fr: 'Mariée & Cérémonie', ar: 'تجهيز العرائس' },
+  Barber: { fr: 'Barbier', ar: 'حلاقة رجالية' },
+  Tattoo: { fr: 'Esthétique', ar: 'تجميل' },
+  Laser: { fr: 'Laser & Soins', ar: 'ليزر وعناية' },
+  Hammam: { fr: 'Hammam & Spa', ar: 'حمام وسبا' },
+};
+
+function resolveErpCategoryBadges(
+  rawCat: string | undefined,
+  fallbackFr: string,
+  fallbackAr: string
+): { fr: string; ar: string } {
+  const clean = (rawCat || '').trim();
+  if (!clean) return { fr: fallbackFr, ar: fallbackAr };
+  const mapped = ERP_CATEGORY_BADGES[clean];
+  if (mapped) return mapped;
+  return { fr: clean, ar: clean };
+}
+
 export function buildCatalogFromErp(params: {
   siteId: string;
   businessId: string;
@@ -106,27 +145,32 @@ export function buildCatalogFromErp(params: {
   source: LiveErpSourceBundle;
   priceOnRequestAll?: boolean;
 }): SiteCatalogItem[] {
-  const visibilityBySourceId = new Map(
-    params.existingCatalog.map((item) => [item.sourceId, item.isVisible])
+  const existingBySourceId = new Map(
+    params.existingCatalog.map((item) => [item.sourceId, item])
   );
   const nowIso = new Date().toISOString();
   const items: SiteCatalogItem[] = [];
+  const seenIds = new Set<string>();
   let sortOrder = 0;
 
-  if (
-    params.category === 'pos_inventory' ||
-    params.category === 'trading_commercial' ||
-    params.category === 'agriculture_farming' ||
-    params.category === 'manufacturing_production'
-  ) {
+  const pushUniqueItem = (item: SiteCatalogItem) => {
+    if (seenIds.has(item.id)) return;
+    seenIds.add(item.id);
+    items.push(item);
+  };
+
+  const pushProducts = (fallbackDescFr: string, fallbackDescAr: string) => {
     const bizProducts = params.source.products.filter(
-      (p) => p.businessId === params.businessId
+      (p) => !p.businessId || p.businessId === params.businessId
     );
     for (const p of bizProducts) {
       sortOrder += 1;
+      const prev = existingBySourceId.get(p.id);
       const priceCentimes = dzdToCentimes(Number(p.price?.amount || 0));
       const qty = typeof p.stockQuantity === 'number' ? p.stockQuantity : 0;
-      items.push({
+      const badge = resolveErpCategoryBadges(p.category, 'Produits', 'منتجات');
+      const descText = (p.description || '').trim() || (p.category || '').trim();
+      pushUniqueItem({
         id: `cat_${params.businessId}_${p.id}`,
         siteId: params.siteId,
         businessId: params.businessId,
@@ -135,24 +179,89 @@ export function buildCatalogFromErp(params: {
         itemKind: 'product',
         titleFr: p.name,
         titleAr: p.name,
-        descFr: p.category || undefined,
-        descAr: p.category || undefined,
+        descFr: descText || fallbackDescFr || undefined,
+        descAr: descText || fallbackDescAr || undefined,
         priceCentimes,
         priceOnRequest: Boolean(params.priceOnRequestAll),
-        currency: 'DZD',
+        currency: p.price?.currency || 'DZD',
         stockQty: qty,
         available: qty > 0 && p.isActive !== false,
-        isVisible: visibilityBySourceId.get(p.id) ?? true,
+        isVisible: prev?.isVisible ?? true,
+        photoUrl: prev?.photoUrl || p.imageUrl || undefined,
+        badgeFr: prev?.badgeFr || badge.fr,
+        badgeAr: prev?.badgeAr || badge.ar,
         sortOrder,
         updatedAt: nowIso,
       });
     }
-  }
+  };
 
-  if (params.category === 'membership_session') {
-    for (const plan of params.source.plans) {
+  const pushServices = (
+    itemKind: SiteCatalogItem['itemKind'],
+    fallbackDescFr: string,
+    fallbackDescAr: string,
+    forcePriceOnRequest = false
+  ) => {
+    const bizServices = params.source.services.filter(
+      (sv) => !sv.businessId || sv.businessId === params.businessId
+    );
+    for (const sv of bizServices) {
       sortOrder += 1;
-      items.push({
+      const prev = existingBySourceId.get(sv.id);
+      const badge = resolveErpCategoryBadges(sv.category, 'Services', 'خدمات');
+      const duration = sv.durationMinutes || 45;
+      const baseDesc = (sv.description || '').trim();
+      const descFr = baseDesc
+        ? `${baseDesc} · ${duration} min`
+        : fallbackDescFr
+          ? `${fallbackDescFr} · ${duration} min`
+          : `${duration} min`;
+      const descAr = baseDesc
+        ? `${baseDesc} · ${duration} دقيقة`
+        : fallbackDescAr
+          ? `${fallbackDescAr} · ${duration} دقيقة`
+          : `${duration} دقيقة`;
+      pushUniqueItem({
+        id: `cat_${params.businessId}_${sv.id}`,
+        siteId: params.siteId,
+        businessId: params.businessId,
+        sourceTable: 'services',
+        sourceId: sv.id,
+        itemKind,
+        titleFr: sv.name,
+        titleAr: sv.name,
+        descFr,
+        descAr,
+        priceCentimes: dzdToCentimes(Number(sv.price || 0)),
+        priceOnRequest: forcePriceOnRequest || Boolean(params.priceOnRequestAll),
+        currency: 'DZD',
+        stockQty: null,
+        available: sv.isActive !== false,
+        isVisible: prev?.isVisible ?? true,
+        photoUrl: prev?.photoUrl,
+        badgeFr: prev?.badgeFr || badge.fr,
+        badgeAr: prev?.badgeAr || badge.ar,
+        sortOrder,
+        updatedAt: nowIso,
+      });
+    }
+  };
+
+  const pushPlans = () => {
+    const bizPlans = params.source.plans.filter(
+      (plan) => !plan.businessId || plan.businessId === params.businessId
+    );
+    for (const plan of bizPlans) {
+      sortOrder += 1;
+      const prev = existingBySourceId.get(plan.id);
+      const baseDesc = (plan.description || '').trim();
+      const durationLabelFr = plan.durationDays ? `${plan.durationDays} jours` : '';
+      const durationLabelAr = plan.durationDays ? `${plan.durationDays} يوم` : '';
+      const sessionsLabelFr = plan.totalSessions ? `${plan.totalSessions} séances` : '';
+      const sessionsLabelAr = plan.totalSessions ? `${plan.totalSessions} حصة` : '';
+      const frParts = [baseDesc, durationLabelFr || (!sessionsLabelFr ? '30 jours' : ''), sessionsLabelFr].filter(Boolean);
+      const arParts = [baseDesc, durationLabelAr || (!sessionsLabelAr ? '30 يوم' : ''), sessionsLabelAr].filter(Boolean);
+      pushUniqueItem({
         id: `cat_${params.businessId}_${plan.id}`,
         siteId: params.siteId,
         businessId: params.businessId,
@@ -161,123 +270,38 @@ export function buildCatalogFromErp(params: {
         itemKind: 'plan',
         titleFr: plan.name,
         titleAr: plan.name,
-        descFr: `Abonnement · ${plan.durationDays ?? 30} jours`,
-        descAr: `اشتراك · ${plan.durationDays ?? 30} يوم`,
+        descFr: frParts.join(' · ') || 'Abonnement · 30 jours',
+        descAr: arParts.join(' · ') || 'اشتراك · 30 يوم',
         priceCentimes: dzdToCentimes(Number(plan.price?.amount || 0)),
         priceOnRequest: false,
-        currency: 'DZD',
+        currency: plan.price?.currency || 'DZD',
         stockQty: null,
         available: plan.isActive !== false,
-        isVisible: visibilityBySourceId.get(plan.id) ?? true,
+        isVisible: prev?.isVisible ?? true,
+        photoUrl: prev?.photoUrl,
+        badgeFr: prev?.badgeFr || 'Formule',
+        badgeAr: prev?.badgeAr || 'عرض',
         sortOrder,
         updatedAt: nowIso,
       });
     }
+  };
 
-    const bizServices = params.source.services.filter(
-      (sv) => !sv.businessId || sv.businessId === params.businessId
+  const pushRentableUnits = (itemKind: 'room' | 'property') => {
+    if (!params.source.rentableUnits) return;
+    const units = params.source.rentableUnits.filter(
+      (u) => !u.businessId || u.businessId === params.businessId
     );
-    for (const sv of bizServices) {
+    for (const unit of units) {
       sortOrder += 1;
-      items.push({
-        id: `cat_${params.businessId}_${sv.id}`,
-        siteId: params.siteId,
-        businessId: params.businessId,
-        sourceTable: 'services',
-        sourceId: sv.id,
-        itemKind: 'service',
-        titleFr: sv.name,
-        titleAr: sv.name,
-        descFr: `Coaching & Service · ${sv.durationMinutes || 45} min`,
-        descAr: `تدريب وخدمة · ${sv.durationMinutes || 45} دقيقة`,
-        priceCentimes: dzdToCentimes(Number(sv.price || 0)),
-        priceOnRequest: false,
-        currency: 'DZD',
-        stockQty: null,
-        available: sv.isActive !== false,
-        isVisible: visibilityBySourceId.get(sv.id) ?? true,
-        sortOrder,
-        updatedAt: nowIso,
-      });
-    }
-
-    const bizProducts = params.source.products.filter(
-      (p) => p.businessId === params.businessId
-    );
-    for (const p of bizProducts) {
-      sortOrder += 1;
-      const priceCentimes = dzdToCentimes(Number(p.price?.amount || 0));
-      const qty = typeof p.stockQuantity === 'number' ? p.stockQuantity : 0;
-      items.push({
-        id: `cat_${params.businessId}_${p.id}`,
-        siteId: params.siteId,
-        businessId: params.businessId,
-        sourceTable: 'products',
-        sourceId: p.id,
-        itemKind: 'product',
-        titleFr: p.name,
-        titleAr: p.name,
-        descFr: p.category || 'Matériel & Produits',
-        descAr: p.category || 'معدات ومنتجات',
-        priceCentimes,
-        priceOnRequest: Boolean(params.priceOnRequestAll),
-        currency: 'DZD',
-        stockQty: qty,
-        available: qty > 0 && p.isActive !== false,
-        isVisible: visibilityBySourceId.get(p.id) ?? true,
-        sortOrder,
-        updatedAt: nowIso,
-      });
-    }
-  }
-
-  if (
-    params.category === 'appointment_service' ||
-    params.category === 'medical_clinic' ||
-    params.category === 'legal_accounting' ||
-    params.category === 'auto_garage' ||
-    params.category === 'freelance_solo'
-  ) {
-    const bizServices = params.source.services.filter(
-      (sv) => !sv.businessId || sv.businessId === params.businessId
-    );
-    for (const sv of bizServices) {
-      sortOrder += 1;
-      items.push({
-        id: `cat_${params.businessId}_${sv.id}`,
-        siteId: params.siteId,
-        businessId: params.businessId,
-        sourceTable: 'services',
-        sourceId: sv.id,
-        itemKind: params.category === 'legal_accounting' ? 'practice_area' : 'service',
-        titleFr: sv.name,
-        titleAr: sv.name,
-        descFr: `${sv.durationMinutes || 45} min`,
-        descAr: `${sv.durationMinutes || 45} دقيقة`,
-        priceCentimes: dzdToCentimes(Number(sv.price || 0)),
-        priceOnRequest: params.category === 'legal_accounting',
-        currency: 'DZD',
-        stockQty: null,
-        available: sv.isActive !== false,
-        isVisible: visibilityBySourceId.get(sv.id) ?? true,
-        sortOrder,
-        updatedAt: nowIso,
-      });
-    }
-  }
-
-  if (params.category === 'rental_booking' && params.source.rentableUnits) {
-    for (const unit of params.source.rentableUnits.filter(
-      (u) => u.businessId === params.businessId
-    )) {
-      sortOrder += 1;
-      items.push({
+      const prev = existingBySourceId.get(unit.id);
+      pushUniqueItem({
         id: `cat_${params.businessId}_${unit.id}`,
         siteId: params.siteId,
         businessId: params.businessId,
         sourceTable: 'rentable_units',
         sourceId: unit.id,
-        itemKind: 'room',
+        itemKind,
         titleFr: unit.name,
         titleAr: unit.name,
         priceCentimes: dzdToCentimes(Number(unit.dailyRateDzd || 0)),
@@ -285,19 +309,23 @@ export function buildCatalogFromErp(params: {
         currency: 'DZD',
         stockQty: null,
         available: unit.isActive !== false,
-        isVisible: visibilityBySourceId.get(unit.id) ?? true,
+        isVisible: prev?.isVisible ?? true,
+        photoUrl: prev?.photoUrl,
+        badgeFr: prev?.badgeFr || (itemKind === 'property' ? 'Biens' : 'Hébergement'),
+        badgeAr: prev?.badgeAr || (itemKind === 'property' ? 'عقارات' : 'إقامة'),
         sortOrder,
         updatedAt: nowIso,
       });
     }
-  }
+  };
 
-  if (params.category === 'education_cohort') {
+  const pushEduCourses = () => {
     for (const c of (params.source.eduCourses || []).filter(
-      (x) => x.businessId === params.businessId
+      (x) => !x.businessId || x.businessId === params.businessId
     )) {
       sortOrder += 1;
-      items.push({
+      const prev = existingBySourceId.get(c.id);
+      pushUniqueItem({
         id: `cat_${params.businessId}_${c.id}`,
         siteId: params.siteId,
         businessId: params.businessId,
@@ -313,110 +341,79 @@ export function buildCatalogFromErp(params: {
         currency: 'DZD',
         stockQty: null,
         available: c.isActive !== false,
-        isVisible: visibilityBySourceId.get(c.id) ?? true,
+        isVisible: prev?.isVisible ?? true,
+        photoUrl: prev?.photoUrl,
+        badgeFr: prev?.badgeFr || 'Formation',
+        badgeAr: prev?.badgeAr || 'تكوين',
         sortOrder,
         updatedAt: nowIso,
       });
     }
-    for (const sv of params.source.services.filter((sv) => sv.businessId === params.businessId)) {
-      sortOrder += 1;
-      items.push({
-        id: `cat_${params.businessId}_${sv.id}`,
-        siteId: params.siteId,
-        businessId: params.businessId,
-        sourceTable: 'services',
-        sourceId: sv.id,
-        itemKind: 'service',
-        titleFr: sv.name,
-        titleAr: sv.name,
-        descFr: 'Atelier & Accompagnement',
-        descAr: 'ورشة ومرافقة',
-        priceCentimes: dzdToCentimes(Number(sv.price || 0)),
-        priceOnRequest: false,
-        currency: 'DZD',
-        stockQty: null,
-        available: sv.isActive !== false,
-        isVisible: visibilityBySourceId.get(sv.id) ?? true,
-        sortOrder,
-        updatedAt: nowIso,
-      });
-    }
-    for (const p of params.source.products.filter((p) => p.businessId === params.businessId)) {
-      sortOrder += 1;
-      const qty = typeof p.stockQuantity === 'number' ? p.stockQuantity : 0;
-      items.push({
-        id: `cat_${params.businessId}_${p.id}`,
-        siteId: params.siteId,
-        businessId: params.businessId,
-        sourceTable: 'products',
-        sourceId: p.id,
-        itemKind: 'product',
-        titleFr: p.name,
-        titleAr: p.name,
-        descFr: p.category || 'Manuels & Matériel',
-        descAr: p.category || 'كتب ومستلزمات',
-        priceCentimes: dzdToCentimes(Number(p.price?.amount || 0)),
-        priceOnRequest: Boolean(params.priceOnRequestAll),
-        currency: 'DZD',
-        stockQty: qty,
-        available: qty > 0 && p.isActive !== false,
-        isVisible: visibilityBySourceId.get(p.id) ?? true,
-        sortOrder,
-        updatedAt: nowIso,
-      });
-    }
-  }
+  };
 
-  if (params.category === 'project_milestone') {
-    for (const sv of params.source.services.filter(
-      (sv) => !sv.businessId || sv.businessId === params.businessId
-    )) {
-      sortOrder += 1;
-      items.push({
-        id: `cat_${params.businessId}_${sv.id}`,
-        siteId: params.siteId,
-        businessId: params.businessId,
-        sourceTable: 'services',
-        sourceId: sv.id,
-        itemKind: 'service',
-        titleFr: sv.name,
-        titleAr: sv.name,
-        descFr: 'Prestation & Activation',
-        descAr: 'خدمة وتنشيط ميداني',
-        priceCentimes: dzdToCentimes(Number(sv.price || 0)),
-        priceOnRequest: true,
-        currency: 'DZD',
-        stockQty: null,
-        available: sv.isActive !== false,
-        isVisible: visibilityBySourceId.get(sv.id) ?? true,
-        sortOrder,
-        updatedAt: nowIso,
-      });
-    }
-    for (const p of params.source.products.filter((p) => p.businessId === params.businessId)) {
-      sortOrder += 1;
-      const qty = typeof p.stockQuantity === 'number' ? p.stockQuantity : 0;
-      items.push({
-        id: `cat_${params.businessId}_${p.id}`,
-        siteId: params.siteId,
-        businessId: params.businessId,
-        sourceTable: 'products',
-        sourceId: p.id,
-        itemKind: 'product',
-        titleFr: p.name,
-        titleAr: p.name,
-        descFr: p.category || 'Matériel & PLV',
-        descAr: p.category || 'عتاد وتجهيزات',
-        priceCentimes: dzdToCentimes(Number(p.price?.amount || 0)),
-        priceOnRequest: Boolean(params.priceOnRequestAll),
-        currency: 'DZD',
-        stockQty: qty,
-        available: qty > 0 && p.isActive !== false,
-        isVisible: visibilityBySourceId.get(p.id) ?? true,
-        sortOrder,
-        updatedAt: nowIso,
-      });
-    }
+  if (
+    params.category === 'pos_inventory' ||
+    params.category === 'trading_commercial' ||
+    params.category === 'agriculture_farming' ||
+    params.category === 'manufacturing_production'
+  ) {
+    pushProducts('', '');
+    pushServices('service', 'Service', 'خدمة');
+    pushPlans();
+  } else if (params.category === 'membership_session') {
+    pushPlans();
+    pushServices('service', 'Coaching & Service', 'تدريب وخدمة');
+    pushProducts('Matériel & Produits', 'معدات ومنتجات');
+  } else if (
+    params.category === 'appointment_service' ||
+    params.category === 'medical_clinic' ||
+    params.category === 'legal_accounting' ||
+    params.category === 'auto_garage' ||
+    params.category === 'freelance_solo'
+  ) {
+    pushServices(
+      params.category === 'legal_accounting' ? 'practice_area' : 'service',
+      '',
+      '',
+      params.category === 'legal_accounting'
+    );
+    pushProducts('', '');
+    pushPlans();
+  } else if (params.category === 'rental_booking') {
+    pushRentableUnits('room');
+    pushServices('service', '', '');
+    pushProducts('', '');
+    pushPlans();
+  } else if (params.category === 'real_estate') {
+    pushRentableUnits('property');
+    pushServices('service', '', '');
+    pushProducts('', '');
+    pushPlans();
+  } else if (params.category === 'education_cohort') {
+    pushEduCourses();
+    pushServices('service', 'Atelier & Accompagnement', 'ورشة ومرافقة');
+    pushProducts('Manuels & Matériel', 'كتب ومستلزمات');
+    pushPlans();
+  } else if (
+    params.category === 'project_milestone' ||
+    params.category === 'construction_contractor' ||
+    params.category === 'logistics_delivery'
+  ) {
+    pushServices(
+      'service',
+      params.category === 'logistics_delivery'
+        ? 'Expédition & Logistique'
+        : 'Prestation & Activation',
+      params.category === 'logistics_delivery'
+        ? 'شحن وتوصيل'
+        : 'خدمة وتنشيط ميداني',
+      params.category === 'project_milestone'
+    );
+    pushProducts(
+      params.category === 'project_milestone' ? 'Matériel & PLV' : '',
+      params.category === 'project_milestone' ? 'عتاد وتجهيزات' : ''
+    );
+    pushPlans();
   }
 
   return items;

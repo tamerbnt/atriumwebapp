@@ -29,19 +29,37 @@ export const TabUnderlineBar: React.FC<TabUnderlineBarProps> = ({
     const bar = barRef.current;
     const line = lineRef.current;
     if (!bar || !line) return;
-    const btn = bar.querySelector<HTMLElement>(`[data-tab-id="${activeId}"]`);
+    const btn = Array.from(bar.querySelectorAll<HTMLElement>('[data-tab-id]')).find(
+      (el) => el.dataset.tabId === activeId
+    );
     if (!btn) return;
-    line.style.width = `${btn.offsetWidth}px`;
-    line.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
+    const barRect = bar.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    const width = btnRect.width || btn.offsetWidth;
+    const offsetX =
+      barRect.width > 0 ? btnRect.left - barRect.left + bar.scrollLeft : btn.offsetLeft;
+    line.style.width = `${width}px`;
+    line.style.transform = `translate3d(${offsetX}px, 0, 0)`;
   }, [activeId]);
 
   useEffect(() => {
     moveUnderline();
+    const rafId = window.requestAnimationFrame(() => moveUnderline());
+    return () => window.cancelAnimationFrame(rafId);
   }, [moveUnderline, items]);
 
   useEffect(() => {
     window.addEventListener('resize', moveUnderline);
-    return () => window.removeEventListener('resize', moveUnderline);
+    const bar = barRef.current;
+    let ro: ResizeObserver | null = null;
+    if (bar && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(moveUnderline);
+      ro.observe(bar);
+    }
+    return () => {
+      window.removeEventListener('resize', moveUnderline);
+      ro?.disconnect();
+    };
   }, [moveUnderline]);
 
   return (

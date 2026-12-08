@@ -67,7 +67,32 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
     [ctx.catalogItems]
   );
 
-  const categories = useMemo(() => {
+  const kindLabel = useMemo(
+    () => (k: SiteCatalogItem['itemKind']): string => {
+      if (ctx.lang === 'ar') {
+        if (k === 'service' || k === 'practice_area') return 'خدمات';
+        if (k === 'plan' || k === 'pack') return 'عروض';
+        if (k === 'course') return 'تكوين';
+        if (k === 'room') return 'إقامة';
+        return 'منتجات';
+      }
+      if (ctx.lang === 'en') {
+        if (k === 'service' || k === 'practice_area') return 'Services';
+        if (k === 'plan' || k === 'pack') return 'Plans';
+        if (k === 'course') return 'Courses';
+        if (k === 'room') return 'Units';
+        return 'Products';
+      }
+      if (k === 'service' || k === 'practice_area') return 'Services';
+      if (k === 'plan' || k === 'pack') return 'Formules';
+      if (k === 'course') return 'Formations';
+      if (k === 'room') return 'Unités';
+      return 'Produits';
+    },
+    [ctx.lang]
+  );
+
+  const explicitBadges = useMemo(() => {
     const badges = new Set<string>();
     for (const item of visibleItems) {
       const b =
@@ -78,6 +103,50 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
     return Array.from(badges);
   }, [visibleItems, ctx.lang]);
 
+  const useKindFallback = explicitBadges.length <= 1;
+
+  const resolveItemFilterCat = useMemo(
+    () => (item: SiteCatalogItem): string => {
+      const explicit = (
+        (ctx.lang === 'ar' ? item.badgeAr || item.badgeFr : item.badgeFr) || ''
+      ).trim();
+      if (!useKindFallback) return explicit;
+      return explicit || kindLabel(item.itemKind);
+    },
+    [ctx.lang, useKindFallback, kindLabel]
+  );
+
+  const categories = useMemo(() => {
+    if (!useKindFallback) return explicitBadges;
+    const resolved = new Set<string>();
+    for (const item of visibleItems) {
+      const cat = resolveItemFilterCat(item);
+      if (cat) resolved.add(cat);
+    }
+    return Array.from(resolved);
+  }, [useKindFallback, explicitBadges, visibleItems, resolveItemFilterCat]);
+
+  useEffect(() => {
+    if (!ctx.listingsFilter?.seq) return;
+    if (ctx.listingsFilter.query !== undefined) {
+      setSearchQuery(ctx.listingsFilter.query);
+    }
+    if (ctx.listingsFilter.category !== undefined) {
+      setSelectedBadge(ctx.listingsFilter.category);
+    }
+    if (ctx.listingsFilter.sort !== undefined) {
+      setSortBy(ctx.listingsFilter.sort);
+    }
+    setVisibleLimit(INITIAL_WINDOW_MEDIUM);
+    setCurrentPage(1);
+  }, [ctx.listingsFilter]);
+
+  useEffect(() => {
+    if (selectedBadge !== 'ALL' && !categories.includes(selectedBadge)) {
+      setSelectedBadge('ALL');
+    }
+  }, [categories, selectedBadge]);
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const matched = visibleItems.filter((item) => {
@@ -87,15 +156,17 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         (ctx.lang === 'ar' ? item.descAr || item.descFr : item.descFr) || '';
       const badge =
         (ctx.lang === 'ar' ? item.badgeAr || item.badgeFr : item.badgeFr) || '';
+      const filterCat = resolveItemFilterCat(item);
 
-      if (selectedBadge !== 'ALL' && badge.trim() !== selectedBadge) {
+      if (selectedBadge !== 'ALL' && filterCat !== selectedBadge) {
         return false;
       }
       if (!q) return true;
       return (
         title.toLowerCase().includes(q) ||
         desc.toLowerCase().includes(q) ||
-        badge.toLowerCase().includes(q)
+        badge.toLowerCase().includes(q) ||
+        filterCat.toLowerCase().includes(q)
       );
     });
 
@@ -105,7 +176,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
       const pb = b.priceOnRequest ? Number.MAX_SAFE_INTEGER : b.priceCentimes;
       return sortBy === 'price_asc' ? pa - pb : pb - pa;
     });
-  }, [visibleItems, searchQuery, selectedBadge, sortBy, ctx.lang]);
+  }, [visibleItems, searchQuery, selectedBadge, sortBy, ctx.lang, resolveItemFilterCat]);
 
   const totalCount = visibleItems.length;
   const isMediumCatalog = totalCount >= 9 && totalCount <= 24;
@@ -327,7 +398,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
               </div>
             )}
 
-            {totalCount >= 9 && (
+            {(totalCount >= 4 || categories.length > 1) && (
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <select
                   aria-label={s.sortFeatured}

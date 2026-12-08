@@ -32,19 +32,30 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
     ? (ctx.customSections.plans as CustomPlanItem[]).slice(0, 4)
     : [];
 
+  const visibleCatalog = ctx.catalogItems.filter((item) => item.isVisible);
+  const directPlanItems = visibleCatalog.filter(
+    (item) =>
+      item.itemKind === 'plan' ||
+      item.itemKind === 'pack' ||
+      item.itemKind === 'course' ||
+      ctx.category === 'membership_session' ||
+      ctx.category === 'freelance_solo'
+  );
+  const allowCatalogFallbackForPlans =
+    ctx.category === 'logistics_delivery' ||
+    ctx.category === 'agriculture_farming' ||
+    !ctx.modules.some((m) => m.kind === 'listings');
+  const fallbackCatalogItems =
+    directPlanItems.length > 0
+      ? directPlanItems
+      : allowCatalogFallbackForPlans
+        ? visibleCatalog
+        : [];
+
   const catalogPlans: CustomPlanItem[] =
     customPlans.length > 0
       ? customPlans
-      : ctx.catalogItems
-          .filter(
-            (item) =>
-              item.isVisible &&
-              (item.itemKind === 'plan' ||
-                item.itemKind === 'pack' ||
-                item.itemKind === 'course' ||
-                ctx.category === 'membership_session' ||
-                ctx.category === 'freelance_solo')
-          )
+      : fallbackCatalogItems
           .slice(0, 4)
           .map((item, idx) => ({
             id: item.id,

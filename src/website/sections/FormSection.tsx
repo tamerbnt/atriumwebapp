@@ -47,6 +47,9 @@ export const FormSection: React.FC<FormSectionProps> = ({
   const [shakeField, setShakeField] = useState<'name' | 'phone' | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
   const [formError, setFormError] = useState('');
+  const [propQuery, setPropQuery] = useState('');
+  const [propCategory, setPropCategory] = useState('ALL');
+  const [propSort, setPropSort] = useState<'featured' | 'price_asc' | 'price_desc'>('featured');
 
   const isBookingVariant =
     module.variant === 'booking' ||
@@ -290,6 +293,75 @@ export const FormSection: React.FC<FormSectionProps> = ({
       )}
     </>
   );
+
+  if (module.variant === 'property_search') {
+    const propBadges = Array.from(
+      new Set(
+        ctx.catalogItems
+          .filter((i) => i.isVisible)
+          .map((i) => (ctx.lang === 'ar' ? i.badgeAr || i.badgeFr : i.badgeFr) || '')
+          .map((b) => b.trim())
+          .filter(Boolean)
+      )
+    );
+    return (
+      <SectionShell ctx={ctx} module={module}>
+        <form
+          id="atr-prop-search-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            ctx.onApplyListingsFilter?.({
+              query: propQuery,
+              category: propCategory,
+              sort: propSort,
+            });
+            const listingsId =
+              ctx.modules.find((m) => m.kind === 'listings')?.id || 'listings';
+            ctx.onScrollToSection(`#${listingsId}`);
+          }}
+          className="k4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end text-start"
+        >
+          <FloatingField
+            label={s.searchPlaceholder}
+            name="propSearchQuery"
+            type="search"
+            value={propQuery}
+            onChange={setPropQuery}
+          />
+          {propBadges.length > 1 && (
+            <FloatingField
+              label={s.categoryLabel}
+              name="propSearchCategory"
+              value={propCategory}
+              onChange={setPropCategory}
+              options={[
+                { value: 'ALL', label: s.filterAll },
+                ...propBadges.map((b) => ({ value: b, label: b })),
+              ]}
+            />
+          )}
+          <FloatingField
+            label={s.sortFeatured}
+            name="propSearchSort"
+            value={propSort}
+            onChange={(val) =>
+              setPropSort(
+                val === 'price_asc' || val === 'price_desc' ? val : 'featured'
+              )
+            }
+            options={[
+              { value: 'featured', label: s.sortFeatured },
+              { value: 'price_asc', label: s.sortPriceAsc },
+              { value: 'price_desc', label: s.sortPriceDesc },
+            ]}
+          />
+          <button type="submit" className="btn b1 h-[50px]">
+            {s.searchPlaceholder.replace(/\.+$/, '') || s.choose}
+          </button>
+        </form>
+      </SectionShell>
+    );
+  }
 
   return (
     <SectionShell ctx={ctx} module={module}>

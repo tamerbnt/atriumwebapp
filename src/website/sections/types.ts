@@ -9,7 +9,10 @@ import type {
   SiteTeamMemberRecord,
   WebsiteLanguage,
 } from '../../types';
-import type { CategoryBlueprint } from '../resources/categoryBlueprints';
+import {
+  resolveOrderedModules,
+  type CategoryBlueprint,
+} from '../resources/categoryBlueprints';
 import type { SiteCartItem } from '../motion/CartDrawer';
 import type { LightboxItem } from '../motion/LightboxModal';
 import type { ItemDetailPayload } from '../motion/ItemDetailModal';
@@ -88,6 +91,17 @@ export interface SiteRenderContext {
   onOpenItemDetail: (item: ItemDetailPayload) => void;
   onNotifyToast: (message: string) => void;
   customSections: Record<string, unknown>;
+  listingsFilter?: {
+    query?: string;
+    category?: string;
+    sort?: 'featured' | 'price_asc' | 'price_desc';
+    seq?: number;
+  };
+  onApplyListingsFilter?: (patch: {
+    query?: string;
+    category?: string;
+    sort?: 'featured' | 'price_asc' | 'price_desc';
+  }) => void;
   isEditorPreview?: boolean;
   previewDevice?: 'desktop' | 'tablet' | 'mobile';
   onJumpToCatalog?: () => void;
@@ -208,7 +222,7 @@ export function hasCollectionSectionContent(
     case 'plans': {
       const customPlans = Array.isArray(custom.plans) ? custom.plans : [];
       if (customPlans.length > 0) return true;
-      return visibleCatalog.some(
+      const hasDirectPlans = visibleCatalog.some(
         (item) =>
           item.itemKind === 'plan' ||
           item.itemKind === 'pack' ||
@@ -216,6 +230,20 @@ export function hasCollectionSectionContent(
           site.context === 'membership_session' ||
           site.context === 'freelance_solo'
       );
+      if (hasDirectPlans) return true;
+      const resolvedModules = resolveOrderedModules(
+        site.context,
+        site.draftContent.modules,
+        {
+          showHoursSection: site.draftContent.showHoursSection,
+          showShowcaseSection: site.draftContent.showShowcaseSection,
+        }
+      );
+      const allowCatalogFallback =
+        site.context === 'logistics_delivery' ||
+        site.context === 'agriculture_farming' ||
+        !resolvedModules.some((m) => m.kind === 'listings' && m.enabled);
+      return allowCatalogFallback && visibleCatalog.length > 0;
     }
     case 'schedule':
       return Array.isArray(custom.scheduleSlots) && custom.scheduleSlots.length > 0;

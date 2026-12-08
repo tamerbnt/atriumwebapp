@@ -308,10 +308,15 @@ export function renderModularPublicSiteHtml(params: {
   );
   const accentFg = ensureAccessibleInk(accentHex);
 
+  const effectiveSite: BusinessSiteRecord = {
+    ...site,
+    draftContent: content,
+  };
+
   const orderedModules = resolveOrderedModules(category, content.modules, {
     showHoursSection: content.showHoursSection,
     showShowcaseSection: content.showShowcaseSection,
-  }).filter((m) => m.enabled && hasCollectionSectionContent(m, site));
+  }).filter((m) => m.enabled && hasCollectionSectionContent(m, effectiveSite));
 
   const navAnchors = orderedModules.filter(
     (m) =>
@@ -659,18 +664,28 @@ export function renderModularPublicSiteHtml(params: {
         const customPlans = Array.isArray(customSections.plans)
           ? (customSections.plans as PlanEntry[]).slice(0, 4)
           : [];
+        const directPlanItems = visibleCatalog.filter(
+          (item) =>
+            item.itemKind === 'plan' ||
+            item.itemKind === 'pack' ||
+            item.itemKind === 'course' ||
+            category === 'membership_session' ||
+            category === 'freelance_solo'
+        );
+        const allowCatalogFallbackForPlans =
+          category === 'logistics_delivery' ||
+          category === 'agriculture_farming' ||
+          !orderedModules.some((m) => m.kind === 'listings');
+        const fallbackCatalogItems =
+          directPlanItems.length > 0
+            ? directPlanItems
+            : allowCatalogFallbackForPlans
+              ? visibleCatalog
+              : [];
         const plans: PlanEntry[] =
           customPlans.length > 0
             ? customPlans
-            : visibleCatalog
-                .filter(
-                  (item) =>
-                    item.itemKind === 'plan' ||
-                    item.itemKind === 'pack' ||
-                    item.itemKind === 'course' ||
-                    category === 'membership_session' ||
-                    category === 'freelance_solo'
-                )
+            : fallbackCatalogItems
                 .slice(0, 4)
                 .map((item, idx) => ({
                   id: item.id,
@@ -758,7 +773,7 @@ export function renderModularPublicSiteHtml(params: {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
         const days = Array.from(new Set(rawSlots.map((slot) => slot.day)));
-        const tabsHtml = `<div class="k10" data-tab-group="schedule">
+        const tabsHtml = `<div style="overflow-x:auto;padding-bottom:4px"><div class="k10" data-tab-group="schedule">
           <button type="button" data-tab-val="ALL" aria-selected="true">${escapeHtml(s.filterAll)} (${rawSlots.length})</button>
           ${days
             .map(
@@ -767,7 +782,7 @@ export function renderModularPublicSiteHtml(params: {
             )
             .join('')}
           <i class="atr-tab-line" aria-hidden="true"></i>
-        </div>`;
+        </div></div>`;
 
         const slotsHtml = rawSlots
           .map((slot, idx) => {
@@ -868,7 +883,28 @@ export function renderModularPublicSiteHtml(params: {
         if (total === 0) {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
-        const badges = Array.from(
+        const kindLabel = (k: SiteCatalogItem['itemKind']): string => {
+          if (lang === 'ar') {
+            if (k === 'service' || k === 'practice_area') return 'خدمات';
+            if (k === 'plan' || k === 'pack') return 'عروض';
+            if (k === 'course') return 'تكوين';
+            if (k === 'room') return 'إقامة';
+            return 'منتجات';
+          }
+          if (lang === 'en') {
+            if (k === 'service' || k === 'practice_area') return 'Services';
+            if (k === 'plan' || k === 'pack') return 'Plans';
+            if (k === 'course') return 'Courses';
+            if (k === 'room') return 'Units';
+            return 'Products';
+          }
+          if (k === 'service' || k === 'practice_area') return 'Services';
+          if (k === 'plan' || k === 'pack') return 'Formules';
+          if (k === 'course') return 'Formations';
+          if (k === 'room') return 'Unités';
+          return 'Produits';
+        };
+        const explicitBadges = Array.from(
           new Set(
             visibleCatalog
               .map((i) => (lang === 'ar' ? i.badgeAr || i.badgeFr : i.badgeFr) || '')
@@ -876,6 +912,15 @@ export function renderModularPublicSiteHtml(params: {
               .filter(Boolean)
           )
         );
+        const useKindFallback = explicitBadges.length <= 1;
+        const resolveItemFilterCat = (item: SiteCatalogItem): string => {
+          const explicit = ((lang === 'ar' ? item.badgeAr || item.badgeFr : item.badgeFr) || '').trim();
+          if (!useKindFallback) return explicit;
+          return explicit || kindLabel(item.itemKind);
+        };
+        const badges = useKindFallback
+          ? Array.from(new Set(visibleCatalog.map(resolveItemFilterCat).filter(Boolean)))
+          : explicitBadges;
         const canAddCart =
           blueprint.supportsCartDrawer &&
           content.showPrices &&
@@ -952,7 +997,7 @@ export function renderModularPublicSiteHtml(params: {
             ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px">
                 ${
                   badges.length > 1
-                    ? `<div class="k10" data-tab-group="listings">
+                    ? `<div style="overflow-x:auto;padding-bottom:4px"><div class="k10" data-tab-group="listings">
                         <button type="button" data-cat-filter="ALL" aria-selected="true">${escapeHtml(s.filterAll)} (${total})</button>
                         ${badges
                           .map(
@@ -961,12 +1006,12 @@ export function renderModularPublicSiteHtml(params: {
                           )
                           .join('')}
                         <i class="atr-tab-line" aria-hidden="true"></i>
-                      </div>`
+                      </div></div>`
                     : ''
                 }
                 ${
-                  total >= 9
-                    ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+                  total >= 4 || badges.length > 1
+                    ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-inline-start:auto">
                         <select id="atr-listings-sort" aria-label="${escapeHtml(s.sortFeatured)}" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff);color:var(--mod-fg,#14110F);font:600 12px 'Inter',sans-serif">
                           <option value="featured">${escapeHtml(s.sortFeatured)}</option>
                           <option value="price_asc">${escapeHtml(s.sortPriceAsc)}</option>
@@ -991,6 +1036,7 @@ export function renderModularPublicSiteHtml(params: {
             const title = lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr;
             const desc = (lang === 'ar' ? item.descAr || item.descFr : item.descFr) || '';
             const badge = (lang === 'ar' ? item.badgeAr || item.badgeFr : item.badgeFr) || '';
+            const filterCat = resolveItemFilterCat(item);
             const hidePrice =
               !content.showPrices ||
               item.priceOnRequest ||
@@ -1022,7 +1068,7 @@ export function renderModularPublicSiteHtml(params: {
               })
             );
 
-            return `<article class="k4 rv" data-stagger="${idx % 6}" data-listing-card="true" data-cat="${escapeHtml(badge.trim())}" data-price="${unitPriceNum}" data-order="${idx}" data-hay="${escapeHtml(searchHay)}" data-detail-trigger="true" data-detail-payload="${cardDetailJson}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+            return `<article class="k4 rv" data-stagger="${idx % 6}" data-listing-card="true" data-cat="${escapeHtml(filterCat)}" data-price="${unitPriceNum}" data-order="${idx}" data-hay="${escapeHtml(searchHay)}" data-detail-trigger="true" data-detail-payload="${cardDetailJson}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:14px">
               <div style="display:flex;flex-direction:column;gap:12px">
                 <div style="position:relative;height:160px;border-radius:10px;overflow:hidden;background:#0E0B0A">
                   ${mediaHtml}
@@ -1051,7 +1097,7 @@ export function renderModularPublicSiteHtml(params: {
 
         return sectionWrapper(
           mod,
-          `${filterToolbar}<div class="${gridCls}" id="atr-listings-grid" data-listings-mode="${total >= 25 ? 'paginated' : total >= 9 ? 'expandable' : 'standard'}"${total > 100 ? ' data-virtualized-window="true"' : ''}>${cardsHtml}</div>${
+          `${filterToolbar}<div class="${gridCls}" id="atr-listings-grid" data-listings-mode="${total >= 25 ? 'paginated' : total >= 9 ? 'expandable' : 'standard'}"${total > 100 ? ' data-virtualized-window="true"' : ''}>${cardsHtml}</div><div id="atr-listings-empty" class="atr-empty" hidden style="margin-top:12px">${escapeHtml(s.emptySection)}</div>${
             total >= 9 && total <= 24
               ? `<div id="atr-listings-more-wrap" style="text-align:center;margin-top:20px"><button type="button" id="atr-listings-showmore" class="btn b1 sm gh">${escapeHtml(s.showMore)}</button></div>`
               : ''
@@ -1196,6 +1242,49 @@ export function renderModularPublicSiteHtml(params: {
       }
 
       case 'form': {
+        if (mod.variant === 'property_search') {
+          const propBadges = Array.from(
+            new Set(
+              visibleCatalog
+                .map((i) => (lang === 'ar' ? i.badgeAr || i.badgeFr : i.badgeFr) || '')
+                .map((b) => b.trim())
+                .filter(Boolean)
+            )
+          );
+          const propCatOpts = propBadges
+            .map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`)
+            .join('');
+          return sectionWrapper(
+            mod,
+            `<form id="atr-prop-search-form" class="k4" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
+              <label class="fl">
+                <input type="search" id="atr-prop-search-q" placeholder=" " />
+                <span class="atr-fl-label">${escapeHtml(s.searchPlaceholder)}</span>
+              </label>
+              ${
+                propBadges.length > 1
+                  ? `<label class="fl">
+                      <select id="atr-prop-search-cat" data-filled="true">
+                        <option value="ALL">${escapeHtml(s.filterAll)}</option>
+                        ${propCatOpts}
+                      </select>
+                      <span class="atr-fl-label">${escapeHtml(s.categoryLabel)}</span>
+                    </label>`
+                  : ''
+              }
+              <label class="fl">
+                <select id="atr-prop-search-sort" data-filled="true">
+                  <option value="featured">${escapeHtml(s.sortFeatured)}</option>
+                  <option value="price_asc">${escapeHtml(s.sortPriceAsc)}</option>
+                  <option value="price_desc">${escapeHtml(s.sortPriceDesc)}</option>
+                </select>
+                <span class="atr-fl-label">${escapeHtml(s.sortFeatured)}</span>
+              </label>
+              <button type="submit" class="btn b1" style="height:50px">${escapeHtml(s.searchPlaceholder.replace(/\.+$/, '') || s.choose)}</button>
+            </form>`
+          );
+        }
+
         const isBookingVariant =
           mod.variant === 'booking' ||
           mod.variant === 'booking_steps' ||
@@ -1783,12 +1872,19 @@ export function renderModularPublicSiteHtml(params: {
     }, { passive: true });
     applyScrollEffects(targetY);
 
-    /* Nav & Tab underline indicators */
+    /* Nav & Tab underline indicators (RTL/LTR safe via getBoundingClientRect) */
     function positionIndicator(container, activeBtn, indicatorSel){
       var ind = container ? container.querySelector(indicatorSel) : null;
       if (!ind || !activeBtn) return;
-      ind.style.width = activeBtn.offsetWidth + 'px';
-      ind.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
+      var applyPos = function(){
+        var cRect = container.getBoundingClientRect();
+        var bRect = activeBtn.getBoundingClientRect();
+        if (!bRect.width) return;
+        ind.style.width = bRect.width + 'px';
+        ind.style.transform = 'translateX(' + (bRect.left - cRect.left) + 'px)';
+      };
+      applyPos();
+      requestAnimationFrame(applyPos);
     }
     var navBar = document.getElementById('atr-nav-bar');
     if (navBar) {
@@ -1893,13 +1989,31 @@ export function renderModularPublicSiteHtml(params: {
         var banner = document.getElementById('atr-preselect-banner');
         if (banner) { banner.textContent = iso; banner.hidden = false; }
         if (setBookingStepFn) setBookingStepFn(2);
-        var f = document.getElementById('${escapeHtml(targetFormId)}');
+        var f = document.getElementById(${JSON.stringify(targetFormId)});
         if (f) f.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
       });
     });
 
-    /* Reveal observer (threshold 0.2, 60ms stagger, max 6) */
+    /* Reveal observer (above-the-fold immediate check + low threshold for tall mobile sections + stagger) */
     var reveals = Array.prototype.slice.call(document.querySelectorAll('.rv'));
+    function checkRevealEl(el){
+      if (!el || el.classList.contains('in')) return true;
+      var cs = window.getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+      var rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return false;
+      var vh = window.innerHeight || document.documentElement.clientHeight || 720;
+      if (rect.top < vh - 12 && rect.bottom > 0) {
+        var idx = Number(el.getAttribute('data-stagger') || 0);
+        el.style.transitionDelay = Math.min(idx, 5) * 60 + 'ms';
+        el.classList.add('in');
+        return true;
+      }
+      return false;
+    }
+    function scanReveals(){
+      reveals.forEach(checkRevealEl);
+    }
     if ('IntersectionObserver' in window && !reduced) {
       var io = new IntersectionObserver(function(entries){
         entries.forEach(function(entry){
@@ -1910,8 +2024,13 @@ export function renderModularPublicSiteHtml(params: {
             io.unobserve(entry.target);
           }
         });
-      }, { threshold: 0.2 });
-      reveals.forEach(function(el){ io.observe(el); });
+      }, { threshold: 0.05 });
+      reveals.forEach(function(el){
+        if (!checkRevealEl(el)) io.observe(el);
+      });
+      requestAnimationFrame(scanReveals);
+      window.addEventListener('scroll', scanReveals, { passive: true });
+      window.addEventListener('resize', scanReveals, { passive: true });
     } else {
       reveals.forEach(function(el){ el.classList.add('in'); });
     }
@@ -1959,6 +2078,7 @@ export function renderModularPublicSiteHtml(params: {
             document.querySelectorAll('[data-schedule-day]').forEach(function(slot){
               slot.style.display = (day === 'ALL' || slot.getAttribute('data-schedule-day') === day) ? 'flex' : 'none';
             });
+            scanReveals();
           } else if (grp === 'listings') {
             activeListCat = btn.getAttribute('data-cat-filter') || 'ALL';
             currentPage = 1;
@@ -2020,6 +2140,7 @@ export function renderModularPublicSiteHtml(params: {
     var prevBtn = document.getElementById('atr-page-prev');
     var nextBtn = document.getElementById('atr-page-next');
     var pagerInfo = document.getElementById('atr-pager-info');
+    var listingEmpty = document.getElementById('atr-listings-empty');
     if (listSearch && searchTerm) listSearch.value = searchTerm;
     if (listSort && sortOrder) listSort.value = sortOrder;
 
@@ -2031,6 +2152,19 @@ export function renderModularPublicSiteHtml(params: {
       if (currentPage > 1) url.searchParams.set('page', String(currentPage)); else url.searchParams.delete('page');
       if (sortOrder !== 'featured') url.searchParams.set('sort', sortOrder); else url.searchParams.delete('sort');
       window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+
+    function syncListingTabSelection(){
+      var bar = document.querySelector('.k10[data-tab-group="listings"]');
+      if (!bar) return;
+      var buttons = Array.prototype.slice.call(bar.querySelectorAll('button[data-cat-filter]'));
+      var matched = null;
+      buttons.forEach(function(b){
+        var isAct = (b.getAttribute('data-cat-filter') || 'ALL') === activeListCat;
+        b.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        if (isAct) matched = b;
+      });
+      if (matched) positionIndicator(bar, matched, 'i.atr-tab-line');
     }
 
     function refreshListings(){
@@ -2053,6 +2187,7 @@ export function renderModularPublicSiteHtml(params: {
       var sliceStart = total >= 25 ? (currentPage - 1) * 20 : 0;
       var sliceEnd = total >= 25 ? currentPage * 20 : (total >= 9 && total <= 24 ? visibleLimitMed : matches.length);
       matches.slice(sliceStart, sliceEnd).forEach(function(c){ c.style.display = 'flex'; });
+      if (listingEmpty) listingEmpty.hidden = matches.length > 0;
       if (pagerInfo && total >= 25) {
         pagerInfo.textContent = (matches.length ? (sliceStart + 1) : 0) + '–' + Math.min(sliceEnd, matches.length) + ' / ' + matches.length;
       }
@@ -2061,6 +2196,8 @@ export function renderModularPublicSiteHtml(params: {
         showMoreBtn.parentElement.style.display = (total >= 9 && total <= 24 && remaining > 0) ? 'block' : 'none';
         if (remaining > 0) showMoreBtn.textContent = ${JSON.stringify(s.showMore)} + ' (+' + Math.min(8, remaining) + ')';
       }
+      syncListingTabSelection();
+      scanReveals();
       syncListingsUrl();
     }
     if (listSearch) listSearch.addEventListener('input', function(){ searchTerm = (listSearch.value || '').toLowerCase(); visibleLimitMed = 12; currentPage = 1; refreshListings(); });
@@ -2068,6 +2205,29 @@ export function renderModularPublicSiteHtml(params: {
     if (showMoreBtn) showMoreBtn.addEventListener('click', function(){ visibleLimitMed += 8; refreshListings(); });
     if (prevBtn) prevBtn.addEventListener('click', function(){ currentPage = Math.max(1, currentPage - 1); refreshListings(); });
     if (nextBtn) nextBtn.addEventListener('click', function(){ currentPage += 1; refreshListings(); });
+    var propSearchForm = document.getElementById('atr-prop-search-form');
+    if (propSearchForm) {
+      propSearchForm.addEventListener('submit', function(ev){
+        ev.preventDefault();
+        var pq = document.getElementById('atr-prop-search-q');
+        var pcat = document.getElementById('atr-prop-search-cat');
+        var psort = document.getElementById('atr-prop-search-sort');
+        if (pq) {
+          searchTerm = (pq.value || '').toLowerCase();
+          if (listSearch) listSearch.value = pq.value || '';
+        }
+        if (pcat) activeListCat = pcat.value || 'ALL';
+        if (psort) {
+          sortOrder = psort.value || 'featured';
+          if (listSort) listSort.value = sortOrder;
+        }
+        visibleLimitMed = 12;
+        currentPage = 1;
+        refreshListings();
+        var listingsSec = document.getElementById('listings');
+        if (listingsSec) listingsSec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+      });
+    }
     refreshListings();
 
     /* Accordion toggle */
@@ -2207,7 +2367,7 @@ export function renderModularPublicSiteHtml(params: {
     if (cartOverlay) cartOverlay.addEventListener('click', function(ev){ if (ev.target === cartOverlay) setCartOpen(false); });
     if (checkoutCartBtn) checkoutCartBtn.addEventListener('click', function(){
       setCartOpen(false);
-      var f = document.getElementById('${escapeHtml(targetFormId)}');
+      var f = document.getElementById(${JSON.stringify(targetFormId)});
       if (f) f.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
     });
 
@@ -2330,7 +2490,7 @@ export function renderModularPublicSiteHtml(params: {
           teamHead.appendChild(av);
         } else {
           var initBox = document.createElement('div');
-          initBox.style.cssText = 'width:76px;height:76px;border-radius:999px;background:var(--a);color:var(--a-fg,#fff);display:flex;align-items:center;justify-content:center;font:700 24px ${headingFont};flex-shrink:0';
+          initBox.style.cssText = 'width:76px;height:76px;border-radius:999px;background:var(--a);color:var(--a-fg,#fff);display:flex;align-items:center;justify-content:center;font:700 24px ' + ${JSON.stringify(headingFont)} + ';flex-shrink:0';
           initBox.textContent = payload.initials || '';
           teamHead.appendChild(initBox);
         }
@@ -2339,7 +2499,7 @@ export function renderModularPublicSiteHtml(params: {
         roleEyebrow.style.cssText = 'font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.7';
         roleEyebrow.textContent = ${JSON.stringify(s.stepStaff)};
         var nameEl = document.createElement('h3');
-        nameEl.style.cssText = 'font:700 24px/1.15 ${headingFont};text-transform:uppercase;margin:4px 0 0';
+        nameEl.style.cssText = 'font:700 24px/1.15 ' + ${JSON.stringify(headingFont)} + ';text-transform:uppercase;margin:4px 0 0';
         nameEl.textContent = payload.name || '';
         metaCol.appendChild(roleEyebrow);
         metaCol.appendChild(nameEl);
@@ -2399,7 +2559,7 @@ export function renderModularPublicSiteHtml(params: {
           slotTop.appendChild(tSpan);
           dtlBody.appendChild(slotTop);
           var actH = document.createElement('h3');
-          actH.style.cssText = 'font:700 24px/1.15 ${headingFont};text-transform:uppercase;margin:0';
+          actH.style.cssText = 'font:700 24px/1.15 ' + ${JSON.stringify(headingFont)} + ';text-transform:uppercase;margin:0';
           actH.textContent = payload.activity || '';
           dtlBody.appendChild(actH);
           if (payload.coach) {
@@ -2412,7 +2572,7 @@ export function renderModularPublicSiteHtml(params: {
           var headRow = document.createElement('div');
           headRow.style.cssText = 'display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px';
           var h3 = document.createElement('h3');
-          h3.style.cssText = 'font:700 24px/1.15 ${headingFont};text-transform:uppercase;margin:0';
+          h3.style.cssText = 'font:700 24px/1.15 ' + ${JSON.stringify(headingFont)} + ';text-transform:uppercase;margin:0';
           h3.textContent = payload.title || '';
           headRow.appendChild(h3);
 
@@ -2789,7 +2949,7 @@ export function renderModularPublicSiteHtml(params: {
 <body>
   <div id="atrium-site-root" data-atrium-site="true" data-category="${escapeHtml(category)}" data-bg-treatment="${escapeHtml(globalBackground)}" dir="${dir}" style="background:${escapeHtml(globalPreset.backgroundCss || globalPreset.surfaceBg)};--a:${escapeHtml(accentHex)};--a-fg:${escapeHtml(accentFg)};--site-bg:${escapeHtml(globalPreset.surfaceBg)};--site-alt:${escapeHtml(globalPreset.surfaceAlt)};--site-card:${escapeHtml(globalPreset.cardBg)};--site-fg:${escapeHtml(globalPreset.inkPrimary)};--site-line:${escapeHtml(globalPreset.lineColor)};--site-header-bg:${escapeHtml(globalPreset.headerBg)}">
     <div class="sr-only" aria-hidden="true">${getReferenceSymbolSheet()}</div>
-    ${visibleCatalog.length < 9 ? '<input type="search" id="siteSearchInput" class="sr-only" aria-hidden="true" tabindex="-1" />' : ''}
+    ${visibleCatalog.length < 4 ? '<input type="search" id="siteSearchInput" class="sr-only" aria-hidden="true" tabindex="-1" />' : ''}
     ${modulesHtml}
     <div id="atr-cart-overlay" class="ov" aria-hidden="true">
       <div id="atr-cart-drawer" class="md2 dr" role="dialog" aria-label="${escapeHtml(s.cartTitle)}">
