@@ -35,6 +35,8 @@ import { LabelInput } from '../../ui/LabelInput';
 import { FilterSelect } from '../../ui/FilterSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSelect } from '../../ui/live/LiveSelect';
+import { ALGERIAN_WILAYAS } from '../../../utils/algerianPtt';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -148,6 +150,7 @@ const getAttendanceBadge = (
 
 export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ initialTab }) => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -197,12 +200,19 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
 
   const [showPhoneSimulator, setShowPhoneSimulator] = useState(false);
 
+  const SUP_VALID_TABS = ['missions', 'attendance', 'staffing', 'expense'] as const;
+  const resolvedSubTab = SUP_VALID_TABS.includes(
+    activePmSubScreen as (typeof SUP_VALID_TABS)[number]
+  )
+    ? activePmSubScreen
+    : initialTab || 'missions';
+
   const activeTab: 'missions' | 'attendance' | 'staffing' | 'expense' =
-    activePmSubScreen === 'attendance' || initialTab === 'attendance'
+    resolvedSubTab === 'attendance'
       ? 'attendance'
-      : activePmSubScreen === 'staffing' || initialTab === 'staffing'
+      : resolvedSubTab === 'staffing'
       ? 'staffing'
-      : activePmSubScreen === 'expense' || initialTab === 'expense'
+      : resolvedSubTab === 'expense'
       ? 'expense'
       : 'missions';
 
@@ -219,7 +229,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
     setActiveTab
   );
 
-  const prevInitialTabRef = useRef(initialTab);
+  const prevInitialTabRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (initialTab && prevInitialTabRef.current !== initialTab) {
       prevInitialTabRef.current = initialTab;
@@ -535,7 +545,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         categoryLabel: `${att.shiftRating}/5 ★`,
         statusLabel: att.isLocked ? `${badge.label} (Verrouillé)` : badge.label,
         statusVariant: badge.variant,
-        metricPrimary: formatMoney(att.grossPayableDzd, 'DZD'),
+        metricPrimary: formatMoney(att.grossPayableDzd, businessCurrency),
         metricSecondary: att.date,
         branchName: br.name,
         branchCode: br.code,
@@ -546,8 +556,8 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         },
         detailCol2: {
           heading: isAr ? 'المستحقات' : 'Rémunération',
-          primaryText: formatMoney(att.grossPayableDzd, 'DZD'),
-          secondaryText: `Forfait ${formatMoney(att.dayRateDzd, 'DZD')}`,
+          primaryText: formatMoney(att.grossPayableDzd, businessCurrency),
+          secondaryText: `Forfait ${formatMoney(att.dayRateDzd, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'التقييم والقفل' : isEn ? 'Rating & Lock' : 'Évaluation & Visa',
@@ -744,7 +754,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         align: 'right',
         renderCell: (att) => (
           <div className="tabular-nums t-small font-semibold text-[var(--ink)]">
-            {formatMoney(att.grossPayableDzd, 'DZD')}
+            {formatMoney(att.grossPayableDzd, businessCurrency)}
           </div>
         ),
       },
@@ -1127,11 +1137,18 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   isAr ? 'بحث بالرمز أو الموقع أو الولاية...' : isEn ? 'Search code, venue or wilaya...' : 'Rechercher par code, lieu ou wilaya...'
                 }
                 statusOptions={[
-                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: pmMissions.length },
-                  { value: '16', label: isAr ? 'الجزائر' : isEn ? 'Algiers' : 'Alger' },
-                  { value: '31', label: isAr ? 'وهران' : 'Oran' },
-                  { value: '25', label: isAr ? 'قسنطينة' : 'Constantine' },
-                  { value: '19', label: isAr ? 'سطيف' : 'Sétif' },
+                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All (58 Wilayas)' : 'Toutes (58 Wilayas)', count: pmMissions.length },
+                  ...Array.from(
+                    new Map(
+                      pmMissions
+                        .filter((m) => Boolean(m.wilayaCode))
+                        .map((m) => [m.wilayaCode, `${m.wilayaCode} - ${m.wilayaName}`])
+                    ).entries()
+                  ).map(([code, label]) => ({
+                    value: code,
+                    label,
+                    count: pmMissions.filter((m) => m.wilayaCode === code).length,
+                  })),
                 ]}
                 statusValue={wilayaFilter}
                 onStatusChange={setWilayaFilter}
@@ -1464,7 +1481,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                     </div>
                     <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-between">
                       <span className="tabular-nums font-semibold t-label text-[var(--ink)]">
-                        {formatMoney(att.grossPayableDzd, 'DZD')}
+                        {formatMoney(att.grossPayableDzd, businessCurrency)}
                       </span>
                       <span
                         className={`px-2 py-1 rounded-full t-small font-semibold ${
@@ -1721,16 +1738,17 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         sections={[
           {
             id: 'wilaya',
-            kind: 'segmented',
-            label: isAr ? 'الولاية' : 'Wilaya',
+            kind: 'tiles',
+            label: isAr ? 'الولاية (58 ولاية)' : isEn ? 'Wilaya (All 58)' : 'Wilaya (58 Wilayas)',
             value: wilayaFilter,
             onChange: setWilayaFilter,
             options: [
-              { value: 'all', label: isAr ? 'الكل' : 'Toutes', count: pmMissions.length },
-              { value: '16', label: '16 - Alger' },
-              { value: '31', label: '31 - Oran' },
-              { value: '25', label: '25 - Constantine' },
-              { value: '19', label: '19 - Sétif' },
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: pmMissions.length },
+              ...ALGERIAN_WILAYAS.map((w) => ({
+                value: w.code,
+                label: isAr ? `${w.code} - ${w.nameAr}` : `${w.code} - ${w.nameFr}`,
+                count: pmMissions.filter((m) => m.wilayaCode === w.code).length,
+              })),
             ],
           },
         ]}
@@ -1886,9 +1904,9 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
             )}
             <InspectorSection index={1}>
               <InspectorBigStat
-                value={formatMoney(att.grossPayableDzd, 'DZD')}
+                value={formatMoney(att.grossPayableDzd, businessCurrency)}
                 tone="accent"
-                caption={`Forfait jour : ${formatMoney(att.dayRateDzd, 'DZD')} · Date : ${att.date}`}
+                caption={`Forfait jour : ${formatMoney(att.dayRateDzd, businessCurrency)} · Date : ${att.date}`}
               />
             </InspectorSection>
             <InspectorSection index={2} title={isAr ? 'تفاصيل المناوبة' : 'Détails Vacation'}>
@@ -1985,7 +2003,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                           {att.talentName}
                         </div>
                         <div className="t-cap text-[var(--muted)] tabular-nums">
-                          {att.status.toUpperCase()} · {formatMoney(att.grossPayableDzd, 'DZD')}
+                          {att.status.toUpperCase()} · {formatMoney(att.grossPayableDzd, businessCurrency)}
                         </div>
                       </div>
                       <span

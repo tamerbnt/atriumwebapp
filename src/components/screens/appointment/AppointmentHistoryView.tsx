@@ -19,6 +19,7 @@ import { Appointment } from '../../../types/index';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -112,6 +113,9 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   const [sortBy, setSortBy] = useState('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [receiptAppointment, setReceiptAppointment] = useState<Appointment | null>(null);
+  const [printSheetState, setPrintSheetState] = useState<
+    { mode: 'ledger' } | { mode: 'receipt'; apt: Appointment } | null
+  >(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
 
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -408,7 +412,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           id: 'print',
           label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
           icon: <Printer className="w-[15px] h-[15px]" />,
-          onClick: () => window.print(),
+          onClick: () => setPrintSheetState({ mode: 'receipt', apt }),
         },
         {
           id: 'view',
@@ -449,7 +453,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
         icon: <Printer className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
-        onClick: () => window.print(),
+        onClick: () => setPrintSheetState({ mode: 'receipt', apt }),
       },
     ],
     [isAr, isEn]
@@ -487,7 +491,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         primaryAction={{
           label: isAr ? 'طباعة السجل' : isEn ? 'Print Ledger' : 'Imprimer Journal',
           icon: <Printer size={15} />,
-          onClick: () => window.print(),
+          onClick: () => setPrintSheetState({ mode: 'ledger' }),
         }}
       />
 
@@ -701,7 +705,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
                     tone={apt.status === 'Completed' ? 'ok' : 'accent'}
                     action={{
                       label: 'Imprimer Ticket 80mm',
-                      onClick: () => window.print(),
+                      onClick: () => setPrintSheetState({ mode: 'receipt', apt }),
                     }}
                   />
                 </InspectorSection>
@@ -745,7 +749,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
                       label: 'Imprimer Ticket',
                       icon: <Printer className="w-[18px] h-[18px]" />,
                       primary: true,
-                      onClick: () => window.print(),
+                      onClick: () => setPrintSheetState({ mode: 'receipt', apt }),
                     },
                     {
                       id: 'copy',
@@ -776,12 +780,80 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
                   label="Imprimer Ticket 80mm"
                   icon={<Printer className="w-4 h-4" />}
                   tone="dark"
-                  onClick={() => window.print()}
+                  onClick={() => setPrintSheetState({ mode: 'receipt', apt })}
                 />
               </InspectorSection>
             </>
           );
         }}
+      />
+
+      <PrintSheetModal
+        isOpen={Boolean(printSheetState)}
+        onClose={() => setPrintSheetState(null)}
+        language={language}
+        format={printSheetState?.mode === 'receipt' ? '80mm' : 'a4'}
+        docTypeKey={printSheetState?.mode === 'receipt' ? 'pos_receipt_80mm' : 'sales_report'}
+        title={
+          printSheetState?.mode === 'receipt'
+            ? isAr
+              ? 'وصل الخدمة 80mm'
+              : isEn
+              ? 'Service Receipt 80mm'
+              : 'Ticket Prestation 80mm'
+            : isAr
+            ? 'سجل خدمات الصالون'
+            : isEn
+            ? 'Salon Service Ledger'
+            : 'Journal des Prestations'
+        }
+        subtitle={
+          printSheetState?.mode === 'receipt'
+            ? `${printSheetState.apt.clientName} · ${printSheetState.apt.date}`
+            : `${currentBranch?.name || 'Salon'} · ${sortedAppointments.length}`
+        }
+        onExportCsv={printSheetState?.mode === 'ledger' ? handleExportCSV : undefined}
+        pages={
+          printSheetState?.mode === 'receipt'
+            ? ([
+                {
+                  id: printSheetState.apt.id,
+                  title: printSheetState.apt.clientName,
+                  subtitle: `${printSheetState.apt.date} · ${printSheetState.apt.startTime}`,
+                  badgeText: localizeStatus(printSheetState.apt.status, language),
+                  sections: [
+                    {
+                      rows: [
+                        { label: isEn ? 'Service' : 'Prestation', value: printSheetState.apt.serviceName },
+                        { label: isEn ? 'Stylist' : 'Styliste', value: printSheetState.apt.staffName },
+                        { label: isEn ? 'Duration' : 'Durée', value: `${printSheetState.apt.durationMinutes} min` },
+                        { label: isEn ? 'Payment' : 'Règlement', value: printSheetState.apt.paymentMethod || 'Espèces' },
+                        { label: 'Total', value: formatMoney(printSheetState.apt.price, businessCurrency) },
+                      ],
+                    },
+                  ],
+                  qrValue: `ATRIUM:APT:${printSheetState.apt.id}`,
+                },
+              ] satisfies PrintSheetPage[])
+            : printSheetState?.mode === 'ledger'
+            ? ([
+                {
+                  id: 'salon-ledger',
+                  title: isAr ? 'سجل المواعيد والمداخيل' : isEn ? 'Appointment History Ledger' : 'Journal Chronologique des Prestations',
+                  subtitle: `${currentBranch?.name || 'Salon'} · ${formatMoney(historyStats.totalRevenue, businessCurrency)}`,
+                  tableHeaders: ['Date', 'Client', 'Prestation', 'Styliste', `Tarif (${businessCurrency})`, 'Statut'],
+                  tableRows: sortedAppointments.map((a) => [
+                    `${a.date} ${a.startTime}`,
+                    a.clientName,
+                    a.serviceName,
+                    a.staffName,
+                    formatMoney(a.price, businessCurrency),
+                    localizeStatus(a.status, language),
+                  ]),
+                },
+              ] satisfies PrintSheetPage[])
+            : []
+        }
       />
     </div>
   );

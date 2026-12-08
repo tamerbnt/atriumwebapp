@@ -219,14 +219,21 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
+  const COMPTA_VALID_TABS = ['payroll', 'ccp', 'expenses', 'stock', 'receivables'] as const;
+  const resolvedSubTab = COMPTA_VALID_TABS.includes(
+    activePmSubScreen as (typeof COMPTA_VALID_TABS)[number]
+  )
+    ? activePmSubScreen
+    : initialTab || 'payroll';
+
   const activeTab: 'payroll' | 'ccp' | 'expenses' | 'stock' | 'receivables' =
-    activePmSubScreen === 'ccp' || initialTab === 'ccp'
+    resolvedSubTab === 'ccp'
       ? 'ccp'
-      : activePmSubScreen === 'expenses' || initialTab === 'expenses'
+      : resolvedSubTab === 'expenses'
       ? 'expenses'
-      : activePmSubScreen === 'stock' || initialTab === 'stock'
+      : resolvedSubTab === 'stock'
       ? 'stock'
-      : activePmSubScreen === 'receivables' || initialTab === 'receivables'
+      : resolvedSubTab === 'receivables'
       ? 'receivables'
       : 'payroll';
 
@@ -243,7 +250,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
     setActiveTab
   );
 
-  const prevInitialTabRef = useRef(initialTab);
+  const prevInitialTabRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (initialTab && prevInitialTabRef.current !== initialTab) {
       prevInitialTabRef.current = initialTab;

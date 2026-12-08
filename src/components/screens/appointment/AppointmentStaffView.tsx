@@ -3,11 +3,14 @@ import { ColumnDefinition } from '../../ui/collection';
 import { useStaffFoundation } from '../../common/staff/useStaffFoundation';
 import { StandardStaffScreen } from '../../common/staff/StandardStaffScreen';
 import { StaffMember } from '../../../types/index';
+import { selectCurrentBusinessConfigFromState, useAtriumSelector } from '../../../services/store';
 import { Scissors, Sparkles, Clock, CheckCircle2 } from 'lucide-react';
 
 export const AppointmentStaffView: React.FC = () => {
   const foundation = useStaffFoundation({ category: 'appointment_service' });
   const { isAr, isEn, language } = foundation;
+  const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const defaultCommissionPercent = currentBusinessConfig?.categorySettings?.defaultCommissionPercent ?? 35;
 
   const columns: ColumnDefinition<StaffMember>[] = [
     {
@@ -113,7 +116,9 @@ export const AppointmentStaffView: React.FC = () => {
       accessorKey: 'serviceCommissionRate',
       cell: (member) => (
         <span className="t-small font-semibold text-[var(--brand-text)]">
-          {member.serviceCommissionRate ? `${member.serviceCommissionRate}%` : 'Standard'}
+          {member.serviceCommissionRate !== undefined
+            ? `${member.serviceCommissionRate}%`
+            : `${defaultCommissionPercent}%`}
         </span>
       ),
     },

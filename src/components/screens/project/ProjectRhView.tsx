@@ -7,7 +7,6 @@ import {
   selectCurrentPmTalentsFromState,
   useAtriumActions,
 } from '../../../services/store';
-import { registerUndoEntry } from '../../../services/undoEngine';
 import { PMTalent } from '../../../types/index';
 import { ALGERIAN_WILAYAS, validateCcpAccount } from '../../../utils/algerianPtt';
 import { validateAlgerianPhone } from '../../../utils/logisticsRules';
@@ -167,6 +166,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   const {
     addPmTalent,
     updatePmTalentStatus,
+    updatePmTalentNotes,
     batchUpdatePmTalentStatus,
     batchDeletePmTalents,
     setActivePmSubScreen,
@@ -174,10 +174,17 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   } = useAtriumActions();
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
+  const RH_VALID_TABS = ['talents', 'dossier', 'walkin'] as const;
+  const resolvedSubTab = RH_VALID_TABS.includes(
+    activePmSubScreen as (typeof RH_VALID_TABS)[number]
+  )
+    ? activePmSubScreen
+    : initialTab || 'talents';
+
   const activeTab =
-    activePmSubScreen === 'dossier' || initialTab === 'dossier'
+    resolvedSubTab === 'dossier'
       ? 'dossier'
-      : activePmSubScreen === 'walkin' || initialTab === 'walkin'
+      : resolvedSubTab === 'walkin'
       ? 'walkin'
       : 'talents';
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
@@ -189,6 +196,14 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
     },
     [setActivePmSubScreen]
   );
+
+  const prevInitialTabRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (initialTab && prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      setActivePmSubScreen(initialTab);
+    }
+  }, [initialTab, setActivePmSubScreen]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedWilaya, setSelectedWilaya] = useState('all');
@@ -204,7 +219,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   const [inspectedTalent, setInspectedTalent] = useState<PMTalent | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [inspectorTab, setInspectorTab] = useState('overview');
-  const [notesByTalent, setNotesByTalent] = useState<Record<string, string>>({});
 
   const [selectedTalentIds, setSelectedTalentIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedTalentIds, setPinnedTalentIds] = useState<Set<string>>(() => new Set<string>());
@@ -251,6 +265,14 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
     () => pmTalents.filter((item) => item.status === 'active').length,
     [pmTalents]
   );
+
+  const verifiedKycPct = useMemo(() => {
+    if (pmTalents.length === 0) return 0;
+    const verified = pmTalents.filter(
+      (item) => item.isHrVerified && validateCcpAccount(item.ccpNumber || '', item.ccpKey || '').valid
+    ).length;
+    return Math.round((verified / pmTalents.length) * 100);
+  }, [pmTalents]);
 
   const filteredTalents = useMemo(() => {
     return pmTalents.filter((item) => {
@@ -338,14 +360,14 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       counts.set(item.wilayaCode, (counts.get(item.wilayaCode) || 0) + 1);
     });
     return [
-      { value: 'all', label: isAr ? 'الكل (كل الولايات)' : isEn ? 'All Wilayas' : 'Toutes les Wilayas', count: pmTalents.length },
-      { value: '16', label: '16 - Alger', count: counts.get('16') || 0 },
-      { value: '31', label: '31 - Oran', count: counts.get('31') || 0 },
-      { value: '25', label: '25 - Constantine', count: counts.get('25') || 0 },
-      { value: '19', label: '19 - Sétif', count: counts.get('19') || 0 },
-      { value: '09', label: '09 - Blida', count: counts.get('09') || 0 },
+      { value: 'all', label: isAr ? 'الكل (كل الولايات)' : isEn ? 'All 58 Wilayas' : 'Toutes les Wilayas (58)', count: pmTalents.length },
+      ...ALGERIAN_WILAYAS.map((w) => ({
+        value: w.code,
+        label: isAr ? `${w.code} - ${w.nameAr}` : `${w.code} - ${w.nameFr}`,
+        count: counts.get(w.code) || 0,
+      })),
     ];
-  }, [pmTalents, isAr]);
+  }, [pmTalents, isAr, isEn]);
 
   const filterSections = useMemo<KineticFilterSection[]>(
     () => [
@@ -887,13 +909,13 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
             }}
             darkCard={{
               label: isAr ? 'شبكة الأجور CCP' : isEn ? 'Banked Payroll Grid' : 'Grille Paie Bancarisée CCP',
-              badgeCount: 1,
-              badgePrefix: 'PTT SFP 0',
-              badgeSuffix: '',
-              valueCount: 100,
+              badgeCount: pmTalents.filter((x) => x.isHrVerified).length,
+              badgePrefix: 'KYC · ',
+              badgeSuffix: `/${pmTalents.length}`,
+              valueCount: verifiedKycPct,
               valuePrefix: '',
               valueSuffix: '%',
-              caption: isAr ? 'حسابات ومفاتيح CCP موثقة' : 'Comptes CCP & Clés RIP vérifiés',
+              caption: isAr ? 'حسابات ومفاتيح CCP موثقة' : isEn ? 'Verified KYC & CCP accounts' : 'Comptes CCP & KYC vérifiés',
             }}
           />
           <ScreenPod>
@@ -1594,31 +1616,9 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
 
               <InspectorSection index={3} title="Notes Évaluation RH">
                 <InspectorNotesField
-                  value={notesByTalent[talent.id] ?? talent.hrNotes ?? ''}
+                  value={talent.hrNotes ?? ''}
                   onSave={(next) => {
-                    const hasPrev = Object.prototype.hasOwnProperty.call(notesByTalent, talent.id);
-                    const prevVal = notesByTalent[talent.id];
-                    setNotesByTalent((prev) => ({ ...prev, [talent.id]: next }));
-                    registerUndoEntry({
-                      vertical: 'project_milestone',
-                      operationType: 'edit',
-                      summary: `Note RH : ${talent.fullName}`,
-                      entityLabel: talent.fullName,
-                      branchId: talent.facilityId || currentBranch?.id,
-                      undo: () => {
-                        setNotesByTalent((prev) => {
-                          if (!hasPrev) {
-                            const copy = { ...prev };
-                            delete copy[talent.id];
-                            return copy;
-                          }
-                          return { ...prev, [talent.id]: prevVal };
-                        });
-                      },
-                      redo: () => {
-                        setNotesByTalent((prev) => ({ ...prev, [talent.id]: next }));
-                      },
-                    });
+                    updatePmTalentNotes(talent.id, next);
                   }}
                 />
               </InspectorSection>

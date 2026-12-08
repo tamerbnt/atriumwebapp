@@ -103,6 +103,8 @@ export interface MembershipDashboardInput {
   language: SupportedLanguage;
   anchorDate?: Date;
   cardFilters?: Record<string, string>;
+  rfidExpiryWarningDays?: number;
+  studioCapacity?: number;
 }
 
 export function selectMembershipDashboard(input: MembershipDashboardInput) {
@@ -118,11 +120,12 @@ export function selectMembershipDashboard(input: MembershipDashboardInput) {
   const funnelScope = cardFilters.funnel || 'all';
   const cohortsScope = cardFilters.cohorts || 'all';
 
+  const expiryWarnDays = Math.max(1, input.rfidExpiryWarningDays ?? 14);
   const expiringMembers = activeMembers.filter((m) => {
     const expMs = parseIsoDayMs(m.expirationDate);
     if (expMs === null) return false;
     const days = Math.ceil((expMs - nowMs) / DAY_MS);
-    return days >= 0 && days <= 14;
+    return days >= 0 && days <= expiryWarnDays;
   });
 
   const inactiveRisk = members.filter((m) => m.status === 'Expired' || m.status === 'Frozen').length;
@@ -134,16 +137,17 @@ export function selectMembershipDashboard(input: MembershipDashboardInput) {
       : expiringMembers.length + inactiveRisk;
   const churnRiskRate = members.length > 0 ? Math.round((churnRiskCount / members.length) * 1000) / 10 : 0;
 
+  const baseStudioCapacity = Math.max(1, input.studioCapacity ?? 40);
   let floorOccupied = 0;
   let totalCapacity = 0;
   if (capacityWindow === '7d') {
     const weekCheckIns = filterByPeriod(checkIns, (c) => c.timestamp, '7d', anchorDate).length;
     floorOccupied = Math.round(weekCheckIns / 7);
-    totalCapacity = activeMembers.length > 0 ? Math.max(40, floorOccupied) : 0;
+    totalCapacity = activeMembers.length > 0 ? Math.max(baseStudioCapacity, floorOccupied) : 0;
   } else if (capacityWindow === 'today') {
     const todayCheckIns = filterByPeriod(checkIns, (c) => c.timestamp, 'today', anchorDate).length;
     floorOccupied = todayCheckIns;
-    totalCapacity = activeMembers.length > 0 ? Math.max(40, todayCheckIns) : 0;
+    totalCapacity = activeMembers.length > 0 ? Math.max(baseStudioCapacity, todayCheckIns) : 0;
   } else {
     const recentWindowMs = nowMs - 2 * 3600 * 1000;
     let recentCheckIns = 0;
@@ -152,7 +156,7 @@ export function selectMembershipDashboard(input: MembershipDashboardInput) {
       if (ms !== null && ms >= recentWindowMs && ms <= nowMs) recentCheckIns += 1;
     }
     floorOccupied = recentCheckIns;
-    totalCapacity = activeMembers.length > 0 ? Math.max(40, recentCheckIns) : 0;
+    totalCapacity = activeMembers.length > 0 ? Math.max(baseStudioCapacity, recentCheckIns) : 0;
   }
 
   const validSales = sales.filter((s) => s.status !== 'Voided' && s.status !== 'Refunded');

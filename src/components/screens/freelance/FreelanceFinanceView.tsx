@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Wallet,
   Plus,
@@ -29,7 +29,10 @@ import {
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatCurrencyAmount } from '../../../utils/rules';
-import { evaluateAutoEntrepreneurTurnover } from '../../../utils/freelanceDepth';
+import {
+  evaluateAutoEntrepreneurTurnover,
+  getConfiguredFreelanceFxRates,
+} from '../../../utils/freelanceDepth';
 import { validateFileForBucket } from '../../../lib/supabase';
 import { FreelanceExpense, ExpenseCategory, CurrencyCode } from '../../../types/index';
 import { LabelInput } from '../../ui/LabelInput';
@@ -107,7 +110,11 @@ export const FreelanceFinanceView: React.FC = () => {
 
   const defaultTaxReserve = currentBusinessConfig.categorySettings?.taxReservePercent ?? 20;
   const defaultCurrency = (currentBusinessConfig.currency as CurrencyCode) || 'EUR';
-  const configuredHourlyRate = currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 85;
+  const configuredHourlyRate = currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 45;
+  const tenantFxRates = useMemo(
+    () => getConfiguredFreelanceFxRates(currentBusinessConfig.categorySettings),
+    [currentBusinessConfig.categorySettings]
+  );
 
   const aeSummary = useMemo(
     () =>
@@ -120,6 +127,9 @@ export const FreelanceFinanceView: React.FC = () => {
   );
 
   const [taxRate, setTaxRate] = useState(defaultTaxReserve);
+  useEffect(() => {
+    setTaxRate(defaultTaxReserve);
+  }, [defaultTaxReserve]);
   const [isAddExpenseModalOpen, setIsAddExpenseModalOpen] = useState(false);
   const [isAeModalOpen, setIsAeModalOpen] = useState(false);
 
@@ -179,23 +189,27 @@ export const FreelanceFinanceView: React.FC = () => {
     const eur = paid.filter((i) => i.currency === 'EUR').reduce((s, i) => s + i.totalAmount, 0);
     const usd = paid.filter((i) => i.currency === 'USD').reduce((s, i) => s + i.totalAmount, 0);
     const dzd = paid.filter((i) => i.currency === 'DZD').reduce((s, i) => s + i.totalAmount, 0);
+    const eurRate = tenantFxRates.EUR || 145;
+    const usdToEur = (tenantFxRates.USD || 135) / eurRate;
     return {
       eur,
       usd,
       dzd,
-      totalEurEquiv: Math.round(eur + usd / 1.08 + dzd / 230),
+      totalEurEquiv: Math.round(eur + usd * usdToEur + dzd / eurRate),
     };
-  }, [freelanceInvoices]);
+  }, [freelanceInvoices, tenantFxRates]);
 
   const totalExpensesEurEquiv = useMemo(() => {
+    const eurRate = tenantFxRates.EUR || 145;
+    const usdToEur = (tenantFxRates.USD || 135) / eurRate;
     return Math.round(
       freelanceExpenses.reduce((sum, exp) => {
         if (exp.currency === 'EUR') return sum + exp.amount;
-        if (exp.currency === 'USD') return sum + exp.amount / 1.08;
-        return sum + exp.amount / 230;
+        if (exp.currency === 'USD') return sum + exp.amount * usdToEur;
+        return sum + exp.amount / eurRate;
       }, 0)
     );
-  }, [freelanceExpenses]);
+  }, [freelanceExpenses, tenantFxRates]);
 
   const grossProfitEur = Math.max(0, currencyTotals.totalEurEquiv - totalExpensesEurEquiv);
   const taxReserveAmount = Math.round(grossProfitEur * (taxRate / 100));
@@ -1275,12 +1289,14 @@ export const FreelanceFinanceView: React.FC = () => {
         }
         holdToDelete={true}
         renderBody={(exp, tab) => {
+          const eurRate = tenantFxRates.EUR || 145;
+          const usdToEur = (tenantFxRates.USD || 135) / eurRate;
           const eurEquiv =
             exp.currency === 'EUR'
               ? exp.amount
               : exp.currency === 'USD'
-              ? Math.round(exp.amount / 1.08)
-              : Math.round(exp.amount / 230);
+              ? Math.round(exp.amount * usdToEur)
+              : Math.round(exp.amount / eurRate);
           if (tab === 'tax') {
             return (
               <>
@@ -1411,29 +1427,31 @@ export const FreelanceFinanceView: React.FC = () => {
                   />
                 </InspectorCard>
               </InspectorSection>
-              <InspectorSection index={2} title={t('free_depth_exp_receipt', language)}>
-                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--chip)] text-[var(--ink)] t-small font-semibold cursor-pointer hover:bg-[var(--hover)] transition-colors">
-                  <Upload size={14} />
-                  <span>
-                    {isUploadingReceipt
-                      ? '...'
-                      : exp.receiptFileName
-                      ? exp.receiptFileName
-                      : t('free_depth_exp_receipt_upload', language)}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*,application/pdf"
-                    className="sr-only"
-                    disabled={isUploadingReceipt}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      handleAttachInspectorReceipt(exp.id, file);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-              </InspectorSection>
+              {!isReadOnlyAuditor && (
+                <InspectorSection index={2} title={t('free_depth_exp_receipt', language)}>
+                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--chip)] text-[var(--ink)] t-small font-semibold cursor-pointer hover:bg-[var(--hover)] transition-colors">
+                    <Upload size={14} />
+                    <span>
+                      {isUploadingReceipt
+                        ? '...'
+                        : exp.receiptFileName
+                        ? exp.receiptFileName
+                        : t('free_depth_exp_receipt_upload', language)}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      className="sr-only"
+                      disabled={isUploadingReceipt}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        handleAttachInspectorReceipt(exp.id, file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </InspectorSection>
+              )}
             </>
           );
         }}

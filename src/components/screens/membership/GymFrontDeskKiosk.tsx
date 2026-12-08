@@ -48,6 +48,7 @@ import { getBoutiqueStrings } from '../../shared/boutique/boutiqueI18n';
 import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
 import type { BoutiqueCatalogItem } from '../../shared/boutique/boutiqueTypes';
 import {
+  selectCurrentBusinessConfigFromState,
   selectCurrentProductsFromState,
   selectCurrentRbacPermissionsFromState,
 } from '../../../services/store';
@@ -91,6 +92,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     products,
     activeMembershipRole,
     rbacMatrix,
+    currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
       members: selectCurrentMembersFromState(s),
@@ -111,9 +113,22 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       products: selectCurrentProductsFromState(s),
       activeMembershipRole: s.activeMembershipRole,
       rbacMatrix: selectCurrentRbacPermissionsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
+  const defaultDayPassDzd = Math.max(
+    1,
+    currentBusinessConfig?.categorySettings?.defaultDayPassDzd ?? 800
+  );
+  const currency = currentBusinessConfig?.currency || 'DZD';
+  const dayPassPresetAmounts = useMemo(() => {
+    const low = Math.max(100, Math.round((defaultDayPassDzd * 0.5) / 50) * 50);
+    const high = Math.round((defaultDayPassDzd * 1.5) / 50) * 50;
+    return Array.from(new Set([low, defaultDayPassDzd, high]))
+      .sort((a, b) => a - b)
+      .map((amt) => String(amt));
+  }, [defaultDayPassDzd]);
 
   const [kioskTab, setKioskTab] = useState<'checkins' | 'boutique'>('checkins');
   const kioskTabTransition = useTabTransition(kioskTab, { kind: 'bead' });
@@ -189,7 +204,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
   const [walkInName, setWalkInName] = useState('');
   const [walkInPhone, setWalkInPhone] = useState('');
-  const [walkInAmount, setWalkInAmount] = useState('');
+  const [walkInAmount, setWalkInAmount] = useState(() => String(defaultDayPassDzd));
   const [walkInFormError, setWalkInFormError] = useState<string | null>(null);
   const [walkInPaymentMethod, setWalkInPaymentMethod] = useState('cash');
   const [applyTimbreFiscal, setApplyTimbreFiscal] = useState(true);
@@ -206,6 +221,12 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  useEffect(() => {
+    if (isWalkInModalOpen) {
+      setWalkInAmount((prev) => (prev.trim() ? prev : String(defaultDayPassDzd)));
+    }
+  }, [isWalkInModalOpen, defaultDayPassDzd]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -473,8 +494,8 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         const msg = isRtl
           ? 'يرجى إدخال اسم الزائر ومبلغ الحصة أكبر من الصفر.'
           : language === 'en'
-          ? 'Please enter visitor name and a positive day-pass amount (DZD).'
-          : 'Veuillez saisir le nom du visiteur et un tarif de séance positif (DZD).';
+          ? `Please enter visitor name and a positive day-pass amount (${currency}).`
+          : `Veuillez saisir le nom du visiteur et un tarif de séance positif (${currency}).`;
         setWalkInFormError(msg);
         showToast?.({
           type: 'warning',
@@ -552,7 +573,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         setIsWalkInModalOpen(false);
         setWalkInName('');
         setWalkInPhone('');
-        setWalkInAmount('');
+        setWalkInAmount(String(defaultDayPassDzd));
         setWalkInFormError(null);
         playChime('success');
       } finally {
@@ -562,6 +583,8 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     [
       isCreatingWalkIn,
       walkInAmount,
+      defaultDayPassDzd,
+      currency,
       walkInPaymentMethod,
       applyTimbreFiscal,
       account,
@@ -1202,22 +1225,25 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                 />
                 <div className="space-y-2">
                   <label className="block t-cap font-semibold text-[var(--muted)]">
-                    {isRtl ? 'مبلغ الحصة (د.ج)' : 'Tarif de la séance (DZD)'}
+                    {isRtl ? `مبلغ الحصة (${currency})` : `Tarif de la séance (${currency})`}
                   </label>
                   <LiveSegmentedControl
                     size="md"
                     fullWidth
-                    value={['500', '800', '1000'].includes(walkInAmount) ? walkInAmount : ''}
+                    value={dayPassPresetAmounts.includes(walkInAmount) ? walkInAmount : ''}
                     onValueChange={setWalkInAmount}
                     aria-label={isRtl ? 'مبلغ الحصة' : 'Tarif de la séance'}
-                    options={[
-                      { value: '500', label: <span className="tabular-nums">500 DA</span>, 'aria-label': '500 DA' },
-                      { value: '800', label: <span className="tabular-nums">800 DA</span>, 'aria-label': '800 DA' },
-                      { value: '1000', label: <span className="tabular-nums">1 000 DA</span>, 'aria-label': '1 000 DA' },
-                    ]}
+                    options={dayPassPresetAmounts.map((amtStr) => {
+                      const labelStr = formatMoney(Number(amtStr), currency);
+                      return {
+                        value: amtStr,
+                        label: <span className="tabular-nums">{labelStr}</span>,
+                        'aria-label': labelStr,
+                      };
+                    })}
                   />
                   <LabelInput
-                    label={isRtl ? 'المبلغ المخصص (د.ج)' : 'Montant personnalisé (DZD)'}
+                    label={isRtl ? `المبلغ المخصص (${currency})` : `Montant personnalisé (${currency})`}
                     type="number"
                     required
                     value={walkInAmount}
@@ -1262,19 +1288,19 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   <div className="flex justify-between">
                     <span className="text-[var(--muted)]">{isRtl ? 'الحصة' : 'Tarif'}</span>
                     <span className="tabular-nums font-semibold text-[var(--ink)]">
-                      {formatMoney(parseFloat(walkInAmount) || 0, 'DZD')}
+                      {formatMoney(parseFloat(walkInAmount) || 0, currency)}
                     </span>
                   </div>
                   {dayPassPreview.timbreDzd > 0 && (
                     <div className="flex justify-between text-amber-600 dark:text-amber-400">
                       <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
-                      <span className="tabular-nums font-semibold">+{dayPassPreview.timbreDzd} DZD</span>
+                      <span className="tabular-nums font-semibold">+{formatMoney(dayPassPreview.timbreDzd, currency)}</span>
                     </div>
                   )}
                   <div className="flex justify-between pt-1 border-t border-[var(--atr-divider)] font-semibold text-[var(--ink)]">
                     <span>{isRtl ? 'الإجمالي' : 'Total'}</span>
                     <span className="tabular-nums text-[var(--brand-text)]">
-                      {formatMoney(dayPassPreview.totalDzd, 'DZD')}
+                      {formatMoney(dayPassPreview.totalDzd, currency)}
                     </span>
                   </div>
                 </div>
@@ -1341,19 +1367,19 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
               <div className="flex justify-between">
                 <span className="text-[var(--muted)] print:text-black">{isRtl ? 'المبلغ' : 'Montant'}</span>
                 <span className="font-semibold tabular-nums text-[var(--ink)] print:text-black">
-                  {formatMoney(retainedLastPrintedTicket.amountDzd, 'DZD')}
+                  {formatMoney(retainedLastPrintedTicket.amountDzd, currency)}
                 </span>
               </div>
               {retainedLastPrintedTicket.timbreFiscalDzd > 0 && (
                 <div className="flex justify-between t-small text-amber-600 dark:text-amber-400 print:text-black font-medium tabular-nums">
                   <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
-                  <span>+{retainedLastPrintedTicket.timbreFiscalDzd} DA</span>
+                  <span>+{formatMoney(retainedLastPrintedTicket.timbreFiscalDzd, currency)}</span>
                 </div>
               )}
               <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold">
                 <span>{isRtl ? 'الإجمالي المقبوض' : 'Total Reçu'}</span>
                 <span className="text-[var(--brand-text)] print:text-black tabular-nums">
-                  {formatMoney(retainedLastPrintedTicket.amountDzd + retainedLastPrintedTicket.timbreFiscalDzd, 'DZD')}
+                  {formatMoney(retainedLastPrintedTicket.amountDzd + retainedLastPrintedTicket.timbreFiscalDzd, currency)}
                 </span>
               </div>
             </div>

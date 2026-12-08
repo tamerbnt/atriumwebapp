@@ -30,6 +30,7 @@ import {
   selectCurrentCrmCredentialsFromState,
   showToast,
 } from '../../../services/store';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatCurrencyAmount, formatDuration } from '../../../utils/rules';
@@ -111,6 +112,10 @@ export const FreelanceClientsView: React.FC = () => {
     () => resolveCategoryCapabilities('freelance_solo', currentUser?.role, currentBusinessConfig),
     [currentUser?.role, currentBusinessConfig]
   );
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const configuredHourlyRate = currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 3500;
+  const configuredCurrency = (currentBusinessConfig.currency as CurrencyCode) || (businessCurrency as CurrencyCode) || 'DZD';
   const { isSyncing, networkMode, retryCloudSync, lastSyncedAt, isSyncTimeout } =
     useDashboardShellState();
   const {
@@ -155,8 +160,8 @@ export const FreelanceClientsView: React.FC = () => {
     email: '',
     phone: '',
     country: 'Algeria',
-    currency: 'DZD' as CurrencyCode,
-    hourlyRate: 3500,
+    currency: configuredCurrency,
+    hourlyRate: configuredHourlyRate,
     status: 'ProjectBased' as FreelanceClientStatus,
     monthlyRetainerHours: 0,
     monthlyRetainerAmount: 0,
@@ -277,15 +282,15 @@ export const FreelanceClientsView: React.FC = () => {
       email: '',
       phone: '',
       country: 'Algeria',
-      currency: 'DZD',
-      hourlyRate: 3500,
+      currency: configuredCurrency,
+      hourlyRate: configuredHourlyRate,
       status: 'ProjectBased',
       monthlyRetainerHours: 0,
       monthlyRetainerAmount: 0,
       notes: '',
     });
     setIsAddModalOpen(true);
-  }, []);
+  }, [configuredCurrency, configuredHourlyRate]);
 
   const handleOpenEditModal = useCallback((client: FreelanceClient) => {
     setClientToEdit(client);
@@ -875,15 +880,19 @@ export const FreelanceClientsView: React.FC = () => {
       <ScreenHeaderBar
         icon={<Users size={22} />}
         title={t('free_clients_crm_title', language)}
-        primaryAction={{
-          label: t('free_clients_add_new', language),
-          onClick: handleOpenAddModal,
-          icon: <Plus size={16} strokeWidth={2.2} />,
-          dataAction: 'add-freelance-client',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: t('free_clients_add_new', language),
+                onClick: handleOpenAddModal,
+                icon: <Plus size={16} strokeWidth={2.2} />,
+                dataAction: 'add-freelance-client',
+              }
+        }
       />
 
-      {selectedClientIds.size > 0 && (
+      {!isReadOnlyAuditor && selectedClientIds.size > 0 && (
         <div
           data-sq="card"
           data-sq-border="none"
@@ -991,8 +1000,8 @@ export const FreelanceClientsView: React.FC = () => {
           badgeSuffix: isAr ? 'عميل' : 'clients',
           valueCount: totalBilledEquiv,
           valuePrefix: '',
-          valueSuffix: ' DZD',
-          formatValue: (n) => `${n.toLocaleString()} DZD`,
+          valueSuffix: ` ${businessCurrency}`,
+          formatValue: (n) => formatCurrencyAmount(n, businessCurrency),
           caption: isAr ? 'إجمالي المقبوضات المسواة' : isFr ? 'Volume cumulé réglé' : 'Total paid revenue',
         }}
       />
@@ -1152,7 +1161,7 @@ export const FreelanceClientsView: React.FC = () => {
         language={language}
         title={activeClient?.name || ''}
         subtitle={activeClient?.company || t('free_clients_private_client', language)}
-        categoryLabel={activeClient?.currency || 'DZD'}
+        categoryLabel={activeClient?.currency || businessCurrency}
         avatarText={activeClient ? activeClient.name.slice(0, 2).toUpperCase() : 'CL'}
         avatarColor="var(--pri)"
         branchName={

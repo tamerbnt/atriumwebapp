@@ -15,6 +15,7 @@ import {
 import {
   selectCurrentAppointmentsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentMembersFromState,
   selectCurrentProductsFromState,
   selectCurrentSalonConsentFormsFromState,
@@ -89,6 +90,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     consentForms,
     products,
     currentBranch,
+    currentBusinessConfig,
     language,
     networkMode,
   } = useAtriumSelector(
@@ -104,11 +106,17 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       consentForms: selectCurrentSalonConsentFormsFromState(s),
       products: selectCurrentProductsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       language: s.language,
       networkMode: s.networkMode || 'online',
     }),
     shallowEqualObjects
   );
+  const slotIntervalMinutes =
+    currentBusinessConfig?.categorySettings?.slotIntervalMinutes ?? 30;
+  const defaultCancellationWindowHours =
+    currentBusinessConfig?.categorySettings?.cancellationWindowHours ?? 12;
+  const currency = currentBusinessConfig?.currency || 'DZD';
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -130,7 +138,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const [notes, setNotes] = useState('');
   const [bookingChannel, setBookingChannel] = useState<'desk' | 'online' | 'whatsapp' | 'walkin'>('desk');
   const [depositDzd, setDepositDzd] = useState('0');
-  const [cutoffHours, setCutoffHours] = useState('24');
+  const [cutoffHours, setCutoffHours] = useState(() => String(defaultCancellationWindowHours));
   const [allergyOverrideConfirmed, setAllergyOverrideConfirmed] = useState(false);
 
   // Checkout settlement sub-panel state
@@ -161,7 +169,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       setNotes(appointment.notes || '');
       setBookingChannel(appointment.bookingChannel || 'desk');
       setDepositDzd(String(appointment.depositCentimes ? centimesToDzd(appointment.depositCentimes) : 0));
-      setCutoffHours(String(appointment.cancellationCutoffHours ?? 24));
+      setCutoffHours(String(appointment.cancellationCutoffHours ?? defaultCancellationWindowHours));
       setAllergyOverrideConfirmed(Boolean(appointment.allergyOverrideConfirmed));
       setBookingMode('registered');
     } else {
@@ -188,7 +196,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       setBookingMode('registered');
       setBookingChannel('desk');
       setDepositDzd('0');
-      setCutoffHours('24');
+      setCutoffHours(String(defaultCancellationWindowHours));
       setAllergyOverrideConfirmed(false);
       setSelectedClientId(preselectedClient ? preselectedClient.id : initialClientId || '');
     }
@@ -200,7 +208,22 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     setTipAmountDzd('0');
     setActionSuccessMessage(null);
     setConfirmingDelete(false);
-  }, [appointment, isOpen, initialDate, initialTime, initialStaffId, initialClientId, staff, servicesCatalog, members]);
+  }, [appointment, isOpen, initialDate, initialTime, initialStaffId, initialClientId, staff, servicesCatalog, members, defaultCancellationWindowHours]);
+
+  const startTimeOptions = useMemo(() => {
+    const step = Math.max(15, Number(slotIntervalMinutes) || 30);
+    const list: string[] = [];
+    for (let mins = 9 * 60; mins <= 19 * 60 + 45; mins += step) {
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+      const mm = String(mins % 60).padStart(2, '0');
+      list.push(`${hh}:${mm}`);
+    }
+    if (startTime && !list.includes(startTime)) {
+      list.push(startTime);
+      list.sort();
+    }
+    return list;
+  }, [slotIntervalMinutes, startTime]);
 
   const handleServiceChange = (serviceId: string) => {
     setSelectedServiceId(serviceId);
@@ -951,12 +974,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               label={t('apt_field_start_time', language)}
               value={startTime}
               onChange={setStartTime}
-              options={[
-                '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-                '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
-                '15:00', '15:30', '16:00', '16:30', '17:00', '17:30',
-                '18:00', '18:30', '19:00', '19:30',
-              ]}
+              options={startTimeOptions}
               width="100%"
               height={40}
               corner={12}
@@ -1121,7 +1139,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             />
             <LabelInput
               field="DepositDzd"
-              label={isEn ? 'Deposit Held (DZD)' : 'Acompte versé (DZD)'}
+              label={isEn ? `Deposit Held (${currency})` : `Acompte versé (${currency})`}
               type="number"
               min={0}
               step={500}

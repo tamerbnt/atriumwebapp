@@ -23,6 +23,7 @@ import { formatCurrencyAmount, localizeStatus } from '../../../utils/rules';
 import { validateDepositDeduction } from '../../../utils/rentalDepth';
 import { t as i18nT } from '../../../utils/i18n';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
@@ -70,6 +71,7 @@ const extractStr = (val: any): string =>
 
 export const VenueFinanceView: React.FC = () => {
   const { t, language } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -585,7 +587,7 @@ export const VenueFinanceView: React.FC = () => {
           label: t('venue_fin_kpi_escrow'),
           badgeText: `${totalHeldCount} ${isAr ? 'ودائع محجوزة' : isFr ? 'cautions actives' : 'active held'}`,
           count: totalHeld,
-          formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
+          formatValue: (v) => formatCurrencyAmount(v, businessCurrency),
           tone: 'emerald',
           isActive: statusFilter === 'Held',
           onToggle: () => setStatusFilter((prev) => (prev === 'Held' ? 'All' : 'Held')),
@@ -594,7 +596,7 @@ export const VenueFinanceView: React.FC = () => {
           label: t('venue_fin_kpi_released'),
           badgeText: isAr ? 'مستردة بالكامل' : isFr ? 'Restitué' : 'Released',
           count: totalReleased,
-          formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
+          formatValue: (v) => formatCurrencyAmount(v, businessCurrency),
           tone: 'terracotta',
           isActive: statusFilter === 'Released',
           onToggle: () =>
@@ -607,7 +609,7 @@ export const VenueFinanceView: React.FC = () => {
           badgeSuffix: isAr ? 'عقود' : 'dossiers',
           valueCount: totalBookingRevenue,
           valuePrefix: '',
-          formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
+          formatValue: (v) => formatCurrencyAmount(v, businessCurrency),
           caption: currentBranch?.name || (isFr ? 'Complexe Principal' : 'Main Complex'),
         }}
       />
@@ -1107,7 +1109,13 @@ export const VenueFinanceView: React.FC = () => {
                 </div>
               </div>
               <LabelInput
-                label={isAr ? 'المبلغ المقتطع (دج)' : isFr ? 'Montant à Retenir (DZD)' : 'Deduction Amount (DZD)'}
+                label={
+                  isAr
+                    ? `المبلغ المقتطع (${businessCurrency})`
+                    : isFr
+                    ? `Montant à Retenir (${businessCurrency})`
+                    : `Deduction Amount (${businessCurrency})`
+                }
                 type="number"
                 value={deductionAmount.toString()}
                 onChange={(v) => setDeductionAmount(parseFloat(extractStr(v)) || 0)}

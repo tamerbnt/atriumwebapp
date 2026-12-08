@@ -17,8 +17,10 @@ import {
   selectCurrentRentalBookingsFromState,
   selectCurrentRentalPricingRulesFromState,
   selectCurrentRentalContractTemplatesFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { runUndoBatch } from '../../../services/undoEngine';
 import {
   RentalBooking,
@@ -69,6 +71,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     rentalBookings,
     rentalPricingRules,
     rentalContractTemplates,
+    currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
       rentableUnits: selectCurrentRentableUnitsFromState(s),
@@ -76,8 +79,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       rentalBookings: selectCurrentRentalBookingsFromState(s),
       rentalPricingRules: selectCurrentRentalPricingRulesFromState(s),
       rentalContractTemplates: selectCurrentRentalContractTemplatesFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
+  );
+  const businessCurrency = useBusinessCurrency();
+  const defaultDepositPercent = Math.max(
+    0,
+    Number(currentBusinessConfig?.categorySettings?.defaultSecurityDepositPercent ?? 30)
+  );
+  const turnoverBufferHours = Math.max(
+    0,
+    Number(currentBusinessConfig?.categorySettings?.turnoverBufferHours ?? 2)
   );
   const { createRentalBooking, updateRentalBooking, createRentalRenter, allocateDocumentNumber } = useAtriumActions();
 
@@ -103,7 +116,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [contractTemplateId, setContractTemplateId] = useState<string>('');
   const [contractSignerName, setContractSignerName] = useState<string>('');
   const [contractSignatureData, setContractSignatureData] = useState<string>('');
-  const [depositAmount, setDepositAmount] = useState<number>(20000);
+  const [depositAmount, setDepositAmount] = useState<number>(0);
+  const [depositManuallyEdited, setDepositManuallyEdited] = useState<boolean>(false);
   const [depositStatus, setDepositStatus] = useState<DepositStatus>('Held');
   const [paidAmount, setPaidAmount] = useState<number>(0);
   const [notes, setNotes] = useState('');
@@ -173,6 +187,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setContractSignerName(bookingToEdit.contractSignerName || bookingToEdit.renterName);
       setContractSignatureData(bookingToEdit.contractSignatureData || '');
       setDepositAmount(bookingToEdit.depositAmount);
+      setDepositManuallyEdited(true);
       setDepositStatus(bookingToEdit.depositStatus);
       setPaidAmount(bookingToEdit.paidAmount);
       setNotes(bookingToEdit.notes || '');
@@ -210,7 +225,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setContractTemplateId('');
       setContractSignerName('');
       setContractSignatureData('');
-      setDepositAmount(20000);
+      setDepositAmount(0);
+      setDepositManuallyEdited(false);
       setDepositStatus('Held');
       setPaidAmount(0);
       setNotes('');
@@ -260,9 +276,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           endDateTime,
           status,
         },
-        rentalBookings
+        rentalBookings,
+        { turnoverBufferHours }
       ),
-    [bookingToEdit?.id, selectedUnit?.id, startDateTime, endDateTime, status, rentalBookings]
+    [bookingToEdit?.id, selectedUnit?.id, startDateTime, endDateTime, status, rentalBookings, turnoverBufferHours]
   );
 
   const pricingBreakdown = useMemo(
@@ -283,6 +300,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const addonsTotal = pricingBreakdown.addonsTotalDzd;
   const totalAmount = pricingBreakdown.totalDzd;
   const balanceDue = Math.max(0, totalAmount - paidAmount);
+
+  useEffect(() => {
+    if (!isOpen || bookingToEdit || depositManuallyEdited) return;
+    setDepositAmount(Math.round(totalAmount * (defaultDepositPercent / 100)));
+  }, [isOpen, bookingToEdit, depositManuallyEdited, totalAmount, defaultDepositPercent]);
 
   const stagedSchedulePreview = useMemo(() => {
     if (!useWeddingSchedule) return undefined;
@@ -343,10 +365,22 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     if (overlapResult.hasOverlap) {
       showToast({
         type: 'error',
-        title: t('venue_depth_overlap_title'),
+        title: overlapResult.bufferConflict
+          ? language === 'ar'
+            ? 'فترة تجهيز غير كافية'
+            : language === 'fr'
+            ? 'Délai de battement insuffisant'
+            : 'Turnover Buffer Conflict'
+          : t('venue_depth_overlap_title'),
         message:
           overlapResult.reasonCode === 'INVALID_WINDOW'
             ? t('venue_depth_invalid_window_msg')
+            : overlapResult.bufferConflict
+            ? language === 'ar'
+              ? `يجب ترك ${turnoverBufferHours} ساعة للتنظيف/التجهيز بين الحجوزات.`
+              : language === 'fr'
+              ? `Un délai de battement de ${turnoverBufferHours}h est requis entre deux réservations.`
+              : `A ${turnoverBufferHours}h turnover buffer is required between bookings.`
             : t('venue_depth_overlap_msg'),
       });
       return;
@@ -425,7 +459,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           phone: renterPhone.trim() || '+213 550 00 00 00',
           driverLicenseNumber: driverLicenseNumber.trim() || undefined,
           driverLicenseExpiry: driverLicenseExpiry.trim() || undefined,
-          currency: selectedUnit.currency || 'DZD',
+          currency: selectedUnit.currency || businessCurrency,
         });
         targetRenterId = newRenter.id;
       }
@@ -562,11 +596,27 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             >
               <AlertTriangle size={18} className="shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
               <div className="space-y-0.5 t-cap">
-                <div className="font-semibold">{t('venue_depth_overlap_title')}</div>
+                <div className="font-semibold">
+                  {overlapResult.bufferConflict
+                    ? language === 'ar'
+                      ? 'فترة تجهيز/تنظيف غير كافية'
+                      : language === 'fr'
+                      ? 'Conflit de délai de préparation'
+                      : 'Turnover Buffer Conflict'
+                    : t('venue_depth_overlap_title')}
+                </div>
                 <div>
                   {overlapResult.reasonCode === 'INVALID_WINDOW'
                     ? t('venue_depth_invalid_window_msg')
-                    : `${t('venue_depth_overlap_msg')}${
+                    : `${
+                        overlapResult.bufferConflict
+                          ? language === 'ar'
+                            ? `يلزم هامش ${turnoverBufferHours} ساعات بين الحجوزات.`
+                            : language === 'fr'
+                            ? `Un battement de ${turnoverBufferHours}h est requis autour de la réservation existante.`
+                            : `Requires a ${turnoverBufferHours}h turnover buffer around existing booking.`
+                          : t('venue_depth_overlap_msg')
+                      }${
                         overlapResult.conflictingBooking
                           ? ` (${overlapResult.conflictingBooking.renterName}: ${overlapResult.conflictingBooking.startDateTime.slice(0, 16)} → ${overlapResult.conflictingBooking.endDateTime.slice(0, 16)})`
                           : ''
@@ -917,10 +967,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <div>
                 <LabelInput
                   id="booking-deposit"
-                  label={t('venue_modal_field_deposit')}
+                  label={`${t('venue_modal_field_deposit')} (${defaultDepositPercent}%)`}
                   type="number"
                   value={depositAmount}
-                  onChange={(val) => setDepositAmount(Number(val) || 0)}
+                  onChange={(val) => {
+                    setDepositManuallyEdited(true);
+                    setDepositAmount(Number(val) || 0);
+                  }}
                 />
               </div>
 

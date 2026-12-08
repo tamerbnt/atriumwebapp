@@ -1587,7 +1587,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     disabled={!canEdit}
                     label={L(`Default Hourly Rate (${currency})`, `Taux horaire par défaut (${currency})`, `سعر الساعة الافتراضي (${currency})`)}
                     value={catSettings.defaultHourlyRate ?? 45}
-                    onChange={(val) => updateSetting('defaultHourlyRate', Number(val) || 0)}
+                    onChange={(val) => updateSetting('defaultHourlyRate', Math.max(0, Number(val) || 0))}
                   />
                   <LabelInput
                     type="number"
@@ -1596,7 +1596,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     disabled={!canEdit}
                     label={L('Tax / IRG Reserve (%)', 'Réserve Fiscale IFU/IRG (%)', 'نسبة الاحتياط الضريبي (%)')}
                     value={catSettings.taxReservePercent ?? 20}
-                    onChange={(val) => updateSetting('taxReservePercent', Number(val) || 0)}
+                    onChange={(val) => updateSetting('taxReservePercent', Math.max(0, Number(val) || 0))}
                   />
                   <LabelInput
                     type="number"
@@ -1605,7 +1605,25 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     disabled={!canEdit}
                     label={L('Invoice Net Terms (Days)', 'Délai règlement factures (Jours)', 'أجل استحقاق الفاتورة (يوم)')}
                     value={catSettings.invoicePaymentTermsDays ?? 15}
-                    onChange={(val) => updateSetting('invoicePaymentTermsDays', Number(val) || 0)}
+                    onChange={(val) => updateSetting('invoicePaymentTermsDays', Math.max(0, Number(val) || 0))}
+                  />
+                  <LabelInput
+                    type="number"
+                    min={1}
+                    step={0.5}
+                    disabled={!canEdit}
+                    label={L('FX Rate 1 EUR → DZD', 'Taux Change 1 EUR → DZD', 'سعر صرف 1 يورو ← دج')}
+                    value={catSettings.eurToDzdRate ?? 145}
+                    onChange={(val) => updateSetting('eurToDzdRate', Math.max(1, Number(val) || 145))}
+                  />
+                  <LabelInput
+                    type="number"
+                    min={1}
+                    step={0.5}
+                    disabled={!canEdit}
+                    label={L('FX Rate 1 USD → DZD', 'Taux Change 1 USD → DZD', 'سعر صرف 1 دولار ← دج')}
+                    value={catSettings.usdToDzdRate ?? 135}
+                    onChange={(val) => updateSetting('usdToDzdRate', Math.max(1, Number(val) || 135))}
                   />
                 </>
               )}

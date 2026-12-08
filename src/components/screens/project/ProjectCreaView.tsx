@@ -151,14 +151,21 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
   } = useAtriumActions();
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
+  const CREA_VALID_TABS = ['upload', 'livrables', 'production', 'briefs', 'demandes', 'kanban'] as const;
+  const resolvedSubTab = CREA_VALID_TABS.includes(
+    activePmSubScreen as (typeof CREA_VALID_TABS)[number]
+  )
+    ? activePmSubScreen
+    : initialTab || 'kanban';
+
   const activeTab =
-    activePmSubScreen === 'upload' || activePmSubScreen === 'livrables' || initialTab === 'upload'
+    resolvedSubTab === 'upload' || resolvedSubTab === 'livrables'
       ? 'upload'
-      : activePmSubScreen === 'production' || initialTab === 'production'
+      : resolvedSubTab === 'production'
       ? 'production'
-      : activePmSubScreen === 'briefs' || initialTab === 'briefs'
+      : resolvedSubTab === 'briefs'
       ? 'briefs'
-      : activePmSubScreen === 'demandes' || initialTab === 'demandes'
+      : resolvedSubTab === 'demandes'
       ? 'demandes'
       : 'kanban';
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
@@ -177,7 +184,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
     setActiveTab
   );
 
-  const prevInitialTabRef = useRef(initialTab);
+  const prevInitialTabRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (initialTab && prevInitialTabRef.current !== initialTab) {
       prevInitialTabRef.current = initialTab;

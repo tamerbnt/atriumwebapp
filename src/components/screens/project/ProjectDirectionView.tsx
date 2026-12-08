@@ -149,7 +149,7 @@ import { selectProjectDashboard } from '../../../utils/dashboardSelectors/coreVe
 import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboardHelpText';
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface ProjectDirectionViewProps {
   initialTab?:
@@ -230,6 +230,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   initialTab = 'dashboard',
 }) => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { theme, isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
@@ -308,7 +309,11 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     setActivePmSubScreen
   );
 
-  const prevInitialTabRef = useRef(initialTab);
+  const directionApprovalThresholdDzd =
+    businessConfig?.categorySettings?.directionApprovalThresholdDzd ?? 100000;
+  const targetMarginPercent = businessConfig?.categorySettings?.targetMarginPercent ?? 28;
+
+  const prevInitialTabRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (initialTab && prevInitialTabRef.current !== initialTab) {
       prevInitialTabRef.current = initialTab;
@@ -329,20 +334,36 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   const [overrideExpenseId, setOverrideExpenseId] = useState<string | null>(null);
   const [overrideReason, setOverrideReason] = useState('');
 
+  const DIR_VALID_SCREENS = [
+    'dashboard',
+    'projects',
+    'gantt',
+    'billing',
+    'timesheets',
+    'new_project',
+    'approvals',
+    'reports',
+  ] as const;
+  const resolvedSubScreen = DIR_VALID_SCREENS.includes(
+    activePmSubScreen as (typeof DIR_VALID_SCREENS)[number]
+  )
+    ? activePmSubScreen
+    : initialTab || 'dashboard';
+
   const currentScreen =
-    activePmSubScreen === 'new_project' || initialTab === 'new_project'
+    resolvedSubScreen === 'new_project'
       ? 'new_project'
-      : activePmSubScreen === 'approvals' || initialTab === 'approvals'
+      : resolvedSubScreen === 'approvals'
       ? 'approvals'
-      : activePmSubScreen === 'reports' || initialTab === 'reports'
+      : resolvedSubScreen === 'reports'
       ? 'reports'
-      : activePmSubScreen === 'gantt' || initialTab === 'gantt'
+      : resolvedSubScreen === 'gantt'
       ? 'gantt'
-      : activePmSubScreen === 'billing' || initialTab === 'billing'
+      : resolvedSubScreen === 'billing'
       ? 'billing'
-      : activePmSubScreen === 'timesheets' || initialTab === 'timesheets'
+      : resolvedSubScreen === 'timesheets'
       ? 'timesheets'
-      : activePmSubScreen === 'projects' || initialTab === 'projects'
+      : resolvedSubScreen === 'projects'
       ? 'projects'
       : 'dashboard';
   const screenTransition = useTabTransition(currentScreen, { kind: 'bead' });
@@ -384,10 +405,10 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         id: 'budget',
         label: localizeText(language, 'Plafond', 'Cap', 'السقف'),
         format: 'currency' as const,
-        currency: 'DZD',
+        currency: businessCurrency,
       },
     ],
-    [language]
+    [language, businessCurrency]
   );
 
   const projectDashData = useMemo(
@@ -473,7 +494,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   const [newProjectScope, setNewProjectScope] = useState('');
   const [newProjectBudgetCap, setNewProjectBudgetCap] = useState('');
   const [newProjectMaxField, setNewProjectMaxField] = useState('');
-  const [newProjectMargin, setNewProjectMargin] = useState('');
+  const [newProjectMargin, setNewProjectMargin] = useState(() => String(targetMarginPercent));
   const [newProjectCurrency, setNewProjectCurrency] = useState<UnifiedCurrency>('DZD');
   const [newProjectFxRate, setNewProjectFxRate] = useState('1');
   const [newProjectAlertThreshold, setNewProjectAlertThreshold] = useState('85');
@@ -623,11 +644,11 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       const matchClient = projectClientFilter === 'All' || p.clientName === projectClientFilter;
       const matchMargin =
         projectMarginFilter === 'All' ||
-        (projectMarginFilter === 'high' && p.targetGrossMarginPercent >= 30) ||
-        (projectMarginFilter === 'standard' && p.targetGrossMarginPercent < 30);
+        (projectMarginFilter === 'high' && p.targetGrossMarginPercent >= targetMarginPercent) ||
+        (projectMarginFilter === 'standard' && p.targetGrossMarginPercent < targetMarginPercent);
       return matchSearch && matchStatus && matchClient && matchMargin;
     });
-  }, [pmProjects, projectSearch, projectStatusFilter, projectClientFilter, projectMarginFilter]);
+  }, [pmProjects, projectSearch, projectStatusFilter, projectClientFilter, projectMarginFilter, targetMarginPercent]);
 
   const sortedProjects = useMemo(() => {
     return [...filteredProjects].sort((a, b) => {
@@ -688,12 +709,15 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     if (projectMarginFilter !== 'All') {
       chips.push({
         key: 'margin',
-        label: projectMarginFilter === 'high' ? 'Marge ≥ 30%' : 'Marge < 30%',
+        label:
+          projectMarginFilter === 'high'
+            ? `Marge ≥ ${targetMarginPercent}%`
+            : `Marge < ${targetMarginPercent}%`,
         onRemove: () => setProjectMarginFilter('All'),
       });
     }
     return chips;
-  }, [projectStatusFilter, projectClientFilter, projectMarginFilter, language]);
+  }, [projectStatusFilter, projectClientFilter, projectMarginFilter, language, targetMarginPercent]);
 
   const resetProjectFilters = useCallback(() => {
     setProjectSearch('');
@@ -752,8 +776,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         onChange: setProjectMarginFilter,
         options: [
           { value: 'All', label: localizeText(language, 'Toutes', 'All', 'الكل') },
-          { value: 'high', label: '≥ 30%' },
-          { value: 'standard', label: '< 30%' },
+          { value: 'high', label: `≥ ${targetMarginPercent}%` },
+          { value: 'standard', label: `< ${targetMarginPercent}%` },
         ],
       },
       {
@@ -944,7 +968,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                     {proj.currency}
                   </span>
                 )}
-                <span>{formatMoney(proj.budgetCapDzd, 'DZD')}</span>
+                <span>{formatMoney(proj.budgetCapDzd, businessCurrency)}</span>
               </div>
               {prof && prof.alertLevel !== 'ok' && (
                 <div
@@ -972,12 +996,15 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         renderCell: (proj) => {
           const prof = profitabilityByProjectId.get(proj.id);
           const realMargin = prof ? prof.realMarginPct : proj.targetGrossMarginPercent;
+          const isBelowMarginTarget = realMargin < (proj.targetGrossMarginPercent || targetMarginPercent);
           return (
             <div className="flex flex-col items-center gap-0.5">
               <span
                 className={`tabular-nums t-small font-semibold px-2 py-0.5 rounded-[var(--r-check,6px)] ${
                   realMargin < 0
                     ? 'text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40'
+                    : isBelowMarginTarget
+                    ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40'
                     : 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40'
                 }`}
               >
@@ -1150,7 +1177,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     const client = pmClients.find((c) => c.id === newProjectClientId) || pmClients[0];
     const budgetCap = Number(newProjectBudgetCap);
     const maxField = Number(newProjectMaxField || 0);
-    const targetMargin = Number(newProjectMargin || 0);
+    const targetMargin =
+      newProjectMargin.trim() !== '' ? Number(newProjectMargin) : targetMarginPercent;
     if (!newProjectTitle.trim() || !Number.isFinite(budgetCap) || budgetCap <= 0) {
       showToast({
         type: 'warning',
@@ -1188,7 +1216,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       budgetCapDzd: budgetCap,
       maxFieldExpensesDzd: Number.isFinite(maxField) && maxField >= 0 ? maxField : 0,
       targetGrossMarginPercent:
-        Number.isFinite(targetMargin) && targetMargin >= 0 ? targetMargin : 0,
+        Number.isFinite(targetMargin) && targetMargin >= 0 ? targetMargin : targetMarginPercent,
       currency: newProjectCurrency,
       fxRateToDzd: normalizeFxRateToDzd(newProjectCurrency, Number(newProjectFxRate || 1)),
       budgetAlertThresholdPct: Math.min(100, Math.max(50, Number(newProjectAlertThreshold || 85))),
@@ -1214,7 +1242,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     setNewProjectScope('');
     setNewProjectBudgetCap('');
     setNewProjectMaxField('');
-    setNewProjectMargin('');
+    setNewProjectMargin(String(targetMarginPercent));
     setNewProjectCurrency('DZD');
     setNewProjectFxRate('1');
     setNewProjectAlertThreshold('85');
@@ -1449,7 +1477,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 value={projectDashData.totalBudget}
                 deltaPercent={projectDashData.budgetDelta}
                 format="currency"
-                currency="DZD"
+                currency={businessCurrency}
                 series={projectDashData.budgetSpark}
                 filter={makeDashFilter('budget', dashPortfolioTf)}
                 emptyMessage={localizeText(
@@ -1515,7 +1543,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 state={resolveChartState(projectDashData.waterfallSteps.length > 0)}
                 steps={projectDashData.waterfallSteps}
                 format="currency"
-                currency="DZD"
+                currency={businessCurrency}
                 filter={makeDashFilter('waterfall', dashFullTf)}
                 emptyMessage={localizeText(
                   language,
@@ -1576,7 +1604,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 state={resolveChartState(projectDashData.bulletItems.length > 0)}
                 items={projectDashData.bulletItems}
                 format="currency"
-                currency="DZD"
+                currency={businessCurrency}
                 filter={makeDashFilter('bullets', dashBulletOpts)}
                 emptyMessage={localizeText(
                   language,
@@ -1693,12 +1721,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               badgePrefix: 'Marge ',
               badgeSuffix: '%',
               valueCount: totalTurnoverDzd,
-              formatValue: (v) => formatMoney(Math.round(v), 'DZD'),
+              formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
               caption: localizeText(
                 language,
-                `${pmProjects.length} comptes · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} jalons livrés`,
-                `${pmProjects.length} accounts · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} milestones`,
-                `${pmProjects.length} مشاريع · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} مراحل منجزة`
+                `${pmProjects.length} comptes · Marge cible ${targetMarginPercent}% · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} jalons`,
+                `${pmProjects.length} accounts · Target ${targetMarginPercent}% · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} milestones`,
+                `${pmProjects.length} مشاريع · هامش ${targetMarginPercent}% · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} مراحل`
               ),
             }}
           />
@@ -2055,24 +2083,24 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                         />
                         <InspectorKeyValue
                           label={t('pm_depth_invoiced_revenue')}
-                          value={formatMoney(prof?.invoicedRevenueDzd || 0, 'DZD')}
+                          value={formatMoney(prof?.invoicedRevenueDzd || 0, businessCurrency)}
                         />
                         <InspectorKeyValue
                           label={t('pm_depth_collected_cash')}
-                          value={formatMoney(prof?.collectedCashDzd || 0, 'DZD')}
+                          value={formatMoney(prof?.collectedCashDzd || 0, businessCurrency)}
                         />
-                        <InspectorKeyValue label="Paies Terrain" value={formatMoney(spentPayroll, 'DZD')} />
+                        <InspectorKeyValue label="Paies Terrain" value={formatMoney(spentPayroll, businessCurrency)} />
                         <InspectorKeyValue
                           label={t('pm_depth_ts_labor_cost')}
-                          value={formatMoney(prof?.timesheetCostDzd || 0, 'DZD')}
+                          value={formatMoney(prof?.timesheetCostDzd || 0, businessCurrency)}
                         />
                         <InspectorKeyValue
                           label={t('pm_depth_print_orders_cost')}
-                          value={formatMoney(prof?.printOrdersCostDzd || 0, 'DZD')}
+                          value={formatMoney(prof?.printOrdersCostDzd || 0, businessCurrency)}
                         />
                         <InspectorKeyValue
                           label="Frais Terrain"
-                          value={`${formatMoney(spentField, 'DZD')} / ${formatMoney(proj.maxFieldExpensesDzd, 'DZD')}`}
+                          value={`${formatMoney(spentField, businessCurrency)} / ${formatMoney(proj.maxFieldExpensesDzd, businessCurrency)}`}
                           tone={spentField > proj.maxFieldExpensesDzd ? 'danger' : 'ok'}
                           isLast
                         />
@@ -2104,7 +2132,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                                 subtitle={`${e.declaredByUserName} · ${e.category}${
                                   comp.missingReceiptFlagged ? ` · ${t('pm_depth_missing_receipt_badge')}` : ''
                                 }`}
-                                metaRight={formatMoney(e.amountDzd, 'DZD')}
+                                metaRight={formatMoney(e.amountDzd, businessCurrency)}
                                 badge={{
                                   label: comp.missingReceiptFlagged
                                     ? t('pm_depth_missing_receipt_short')
@@ -2178,9 +2206,9 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
                   <InspectorSection index={1}>
                     <InspectorBigStat
-                      value={formatMoney(proj.budgetCapDzd, 'DZD')}
+                      value={formatMoney(proj.budgetCapDzd, businessCurrency)}
                       tone="accent"
-                      caption={`Marge cible ${proj.targetGrossMarginPercent}% · Plafond terrain ${formatMoney(proj.maxFieldExpensesDzd, 'DZD')}`}
+                      caption={`Marge cible ${proj.targetGrossMarginPercent}% · Plafond terrain ${formatMoney(proj.maxFieldExpensesDzd, businessCurrency)}`}
                     />
                   </InspectorSection>
 
@@ -2496,6 +2524,14 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 <h2 className="t-dialog font-semibold text-[var(--ink)] mt-0.5">
                   {t('pm_dir_approvals_title')}
                 </h2>
+                <span className="t-cap text-[var(--muted)] tabular-nums block mt-0.5">
+                  {localizeText(
+                    language,
+                    `Seuil validation Direction : ${formatMoney(directionApprovalThresholdDzd, businessCurrency)}`,
+                    `Direction approval threshold: ${formatMoney(directionApprovalThresholdDzd, businessCurrency)}`,
+                    `سقف اعتماد الإدارة: ${formatMoney(directionApprovalThresholdDzd, businessCurrency)}`
+                  )}
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Seek
@@ -2597,8 +2633,13 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                             {t('common_amount')}
                           </span>
                           <span className="font-semibold t-pod text-[var(--ink)] tabular-nums">
-                            {formatMoney(batch.totalAmountDzd, 'DZD')}
+                            {formatMoney(batch.totalAmountDzd, businessCurrency)}
                           </span>
+                          {batch.totalAmountDzd >= directionApprovalThresholdDzd && (
+                            <span className="px-2 py-0.5 rounded-[var(--r-check,6px)] t-cap font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 block mt-1">
+                              {isAr ? 'يتجاوز السقف' : isEn ? 'Above DG Threshold' : 'Seuil DG dépassé'}
+                            </span>
+                          )}
                         </div>
                         {canApproveInDirection && (
                           <button
@@ -2666,6 +2707,11 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                                 Facture Fiscale
                               </span>
                             )}
+                            {expense.amountDzd >= directionApprovalThresholdDzd && (
+                              <span className="px-2 py-1 rounded-[var(--r-check,6px)] bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 t-small font-semibold">
+                                {isAr ? 'موافقة الإدارة العليا' : isEn ? 'DG Sign-Off' : 'Arbitrage DG requis'}
+                              </span>
+                            )}
                             {compliance.missingReceiptFlagged && (
                               <span className="px-2 py-1 rounded-[var(--r-check,6px)] bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 t-small font-semibold inline-flex items-center gap-1">
                                 <AlertTriangle className="w-3.5 h-3.5" />
@@ -2696,7 +2742,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               {t('common_amount')}
                             </span>
                             <span className="font-semibold t-card text-[var(--ink)] tabular-nums">
-                              {formatMoney(expense.amountDzd, 'DZD')}
+                              {formatMoney(expense.amountDzd, businessCurrency)}
                             </span>
                           </div>
                           {canApproveInDirection && (
@@ -2828,7 +2874,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       )}
                     </span>
                     <div className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
-                      {formatMoney(auditSummary.totalRevenueDzd, 'DZD')}
+                      {formatMoney(auditSummary.totalRevenueDzd, businessCurrency)}
                     </div>
                     <span className="t-cap text-[var(--muted)]">
                       {localizeText(
@@ -2847,15 +2893,21 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                     <span className="t-small font-semibold text-[var(--muted)] block mb-1">
                       {t('pm_dir_kpi_avg_margin')}
                     </span>
-                    <div className="t-dialog font-semibold text-emerald-600 tabular-nums">
+                    <div
+                      className={`t-dialog font-semibold tabular-nums ${
+                        auditSummary.avgMarginPct < targetMarginPercent
+                          ? 'text-amber-600'
+                          : 'text-emerald-600'
+                      }`}
+                    >
                       {auditSummary.avgMarginPct.toFixed(1)} %
                     </div>
                     <span className="t-cap text-[var(--muted)]">
                       {localizeText(
                         language,
-                        `Coûts engagés: ${formatMoney(auditSummary.totalExpensesDzd + auditSummary.totalPayrollDzd, 'DZD')}`,
-                        `Committed costs: ${formatMoney(auditSummary.totalExpensesDzd + auditSummary.totalPayrollDzd, 'DZD')}`,
-                        `التكاليف المسجلة: ${formatMoney(auditSummary.totalExpensesDzd + auditSummary.totalPayrollDzd, 'DZD')}`
+                        `Cible ${targetMarginPercent}% · Coûts: ${formatMoney(auditSummary.totalExpensesDzd + auditSummary.totalPayrollDzd, businessCurrency)}`,
+                        `Target ${targetMarginPercent}% · Costs: ${formatMoney(auditSummary.totalExpensesDzd + auditSummary.totalPayrollDzd, businessCurrency)}`,
+                        `المستهدف ${targetMarginPercent}% · التكاليف: ${formatMoney(auditSummary.totalExpensesDzd + auditSummary.totalPayrollDzd, businessCurrency)}`
                       )}
                     </span>
                   </div>
@@ -2932,7 +2984,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                           <div className="flex justify-between items-center">
                             <span className="font-semibold text-[var(--ink)]">{cli.clientName}</span>
                             <span className="tabular-nums text-[var(--muted)]">
-                              {formatMoney(cli.revenueDzd, 'DZD')} · {cli.marginPct}%
+                              {formatMoney(cli.revenueDzd, businessCurrency)} · {cli.marginPct}%
                             </span>
                           </div>
                           <div className="w-full h-2 rounded-full bg-[var(--chip)] overflow-hidden">
@@ -2986,7 +3038,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                           <div className="flex justify-between items-center">
                             <span className="font-semibold text-[var(--ink)]">{item.categoryKey}</span>
                             <span className="tabular-nums text-[var(--muted)]">
-                              {formatMoney(item.amountDzd, 'DZD')} ({item.pctShare}%)
+                              {formatMoney(item.amountDzd, businessCurrency)} ({item.pctShare}%)
                             </span>
                           </div>
                           <div className="w-full h-2 rounded-full bg-[var(--chip)] overflow-hidden">
@@ -3046,19 +3098,21 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                             {prof.currency} ({prof.fxRateToDzd}x)
                           </td>
                           <td className="py-2.5 px-3 text-right tabular-nums">
-                            {formatMoney(prof.invoicedRevenueDzd, 'DZD')}
+                            {formatMoney(prof.invoicedRevenueDzd, businessCurrency)}
                           </td>
                           <td className="py-2.5 px-3 text-right tabular-nums">
-                            {formatMoney(prof.totalRealCostDzd, 'DZD')}
+                            {formatMoney(prof.totalRealCostDzd, businessCurrency)}
                           </td>
                           <td
                             className={`py-2.5 px-3 text-right tabular-nums font-semibold ${
                               prof.realProfitDzd < 0
                                 ? 'text-red-600 dark:text-red-400'
+                                : prof.realMarginPct < targetMarginPercent
+                                ? 'text-amber-600 dark:text-amber-400'
                                 : 'text-emerald-600 dark:text-emerald-400'
                             }`}
                           >
-                            {formatMoney(prof.realProfitDzd, 'DZD')} ({prof.realMarginPct.toFixed(1)}%)
+                            {formatMoney(prof.realProfitDzd, businessCurrency)} ({prof.realMarginPct.toFixed(1)}%)
                           </td>
                           <td className="py-2.5 pl-3 text-center">
                             <span

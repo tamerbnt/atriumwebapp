@@ -151,18 +151,24 @@ export const PosFinanceView: React.FC = () => {
   );
   const negVariancePinThresholdDzd = centimesToDzd(negVariancePinThresholdCentimes);
 
+  const defaultOpeningFloatDzd = Math.max(
+    0,
+    currentBusinessConfig?.categorySettings?.openingCashFloatDzd ?? 15000
+  );
   const openSession = useMemo(
     () => posCashSessions.find((cs) => cs.status === 'open') || null,
     [posCashSessions]
   );
   const [openingFloatInput, setOpeningFloatInput] = useState<string>(() =>
-    openSession ? String(centimesToDzd(openSession.openingFloatCentimes)) : ''
+    openSession ? String(centimesToDzd(openSession.openingFloatCentimes)) : String(defaultOpeningFloatDzd)
   );
   useEffect(() => {
     if (openSession) {
       setOpeningFloatInput(String(centimesToDzd(openSession.openingFloatCentimes)));
+    } else {
+      setOpeningFloatInput(String(defaultOpeningFloatDzd));
     }
-  }, [openSession?.id, openSession?.openingFloatCentimes]);
+  }, [openSession?.id, openSession?.openingFloatCentimes, defaultOpeningFloatDzd]);
   const [drawerFloatError, setDrawerFloatError] = useState<string | null>(null);
   const [expenseFormError, setExpenseFormError] = useState<string | null>(null);
 
@@ -622,7 +628,7 @@ export const PosFinanceView: React.FC = () => {
         sortable: true,
         renderCell: (e) => (
           <span className="tabular-nums font-semibold t-label text-red-600 dark:text-red-400">
-            -{formatMoney(e.amount)}
+            -{formatMoney(e.amount, businessCurrency)}
           </span>
         ),
       },
@@ -759,28 +765,28 @@ export const PosFinanceView: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex flex-wrap items-center gap-3 t-cap tabular-nums">
             <span className="text-[var(--muted)]">
-              Fond <strong className="text-[var(--ink)]">{formatMoney(openingFloat)}</strong>
+              Fond <strong className="text-[var(--ink)]">{formatMoney(openingFloat, businessCurrency)}</strong>
             </span>
             <span>+</span>
             <span className="text-emerald-600 dark:text-emerald-400">
-              Espèces <strong>+{formatMoney(financeTotals.cashSales)}</strong>
+              Espèces <strong>+{formatMoney(financeTotals.cashSales, businessCurrency)}</strong>
             </span>
             <span>-</span>
             <span className="text-red-500">
-              Sorties <strong>-{formatMoney(financeTotals.totalCashPayouts)}</strong>
+              Sorties <strong>-{formatMoney(financeTotals.totalCashPayouts, businessCurrency)}</strong>
             </span>
             <span>=</span>
             <span className="text-[var(--brand-text)] font-semibold">
-              {formatMoney(financeTotals.expectedCashInDrawer)}
+              {formatMoney(financeTotals.expectedCashInDrawer, businessCurrency)}
             </span>
             {financeTotals.tipsCollectedDzd > 0 && (
               <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-semibold">
-                {isAr ? 'الإكراميات:' : isEn ? 'Tips:' : 'Pourboires :'} +{formatMoney(financeTotals.tipsCollectedDzd)}
+                {isAr ? 'الإكراميات:' : isEn ? 'Tips:' : 'Pourboires :'} +{formatMoney(financeTotals.tipsCollectedDzd, businessCurrency)}
               </span>
             )}
             {financeTotals.carnetRepaymentsDzd > 0 && (
               <span className="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold">
-                {isAr ? 'تحصيل الديون:' : isEn ? 'Carnet Collected:' : 'Recouvrement Carnet :'} +{formatMoney(financeTotals.carnetRepaymentsDzd)}
+                {isAr ? 'تحصيل الديون:' : isEn ? 'Carnet Collected:' : 'Recouvrement Carnet :'} +{formatMoney(financeTotals.carnetRepaymentsDzd, businessCurrency)}
               </span>
             )}
             {financeTotals.pinRequiredForClose && (
@@ -788,10 +794,10 @@ export const PosFinanceView: React.FC = () => {
                 <ShieldCheck size={13} />
                 <span>
                   {isAr
-                    ? `يتطلب PIN للمطابقة (>${formatMoney(negVariancePinThresholdDzd)})`
+                    ? `يتطلب PIN للمطابقة (>${formatMoney(negVariancePinThresholdDzd, businessCurrency)})`
                     : isEn
-                    ? `Manager PIN required (>${formatMoney(negVariancePinThresholdDzd)} variance)`
-                    : `PIN gérant requis (>${formatMoney(negVariancePinThresholdDzd)} écart)`}
+                    ? `Manager PIN required (>${formatMoney(negVariancePinThresholdDzd, businessCurrency)} variance)`
+                    : `PIN gérant requis (>${formatMoney(negVariancePinThresholdDzd, businessCurrency)} écart)`}
                 </span>
               </span>
             )}
@@ -849,7 +855,7 @@ export const PosFinanceView: React.FC = () => {
               </span>
             </div>
             <div className="t-dialog font-semibold tabular-nums text-[var(--ink)]">
-              {formatMoney(financeTotals.cashSales)}
+              {formatMoney(financeTotals.cashSales, businessCurrency)}
             </div>
           </div>
 
@@ -870,7 +876,7 @@ export const PosFinanceView: React.FC = () => {
               </span>
             </div>
             <div className="t-dialog font-semibold tabular-nums text-[var(--ink)]">
-              {formatMoney(financeTotals.cardSales)}
+              {formatMoney(financeTotals.cardSales, businessCurrency)}
             </div>
           </div>
 
@@ -891,7 +897,7 @@ export const PosFinanceView: React.FC = () => {
               </span>
             </div>
             <div className="t-dialog font-semibold tabular-nums text-[var(--ink)]">
-              {formatMoney(financeTotals.baridiMobSales)}
+              {formatMoney(financeTotals.baridiMobSales, businessCurrency)}
             </div>
           </div>
         </div>
@@ -1157,7 +1163,7 @@ export const PosFinanceView: React.FC = () => {
             <div className="space-y-4">
               <InspectorSection index={0}>
                 <InspectorBigStat
-                  value={`-${formatMoney(exp.amount)}`}
+                  value={`-${formatMoney(exp.amount, businessCurrency)}`}
                   tone="danger"
                   caption={`${exp.paymentMethod} · ${exp.paidBy}`}
                 />
@@ -1200,7 +1206,7 @@ export const PosFinanceView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <LabelInput
               field="Amount"
-              label={isAr ? 'المبلغ (د.ج)' : isEn ? 'Amount (DZD)' : 'Montant (DZD)'}
+              label={isAr ? `المبلغ (${businessCurrency})` : isEn ? `Amount (${businessCurrency})` : `Montant (${businessCurrency})`}
               type="number"
               required
               value={expAmount}
@@ -1304,7 +1310,7 @@ export const PosFinanceView: React.FC = () => {
                     {new Date(rep.closedAt).toLocaleString()} · {rep.closedByName || 'Cashier'}
                   </div>
                   <div className="flex items-center justify-between tabular-nums font-semibold text-[var(--ink)]">
-                    <span>{formatMoney(centimesToDzd(rep.actualCashCentimes))}</span>
+                    <span>{formatMoney(centimesToDzd(rep.actualCashCentimes), businessCurrency)}</span>
                     <span className="text-[var(--muted)]">
                       {rep.reprintedCount > 0 ? `×${rep.reprintedCount}` : ''}
                     </span>
@@ -1403,45 +1409,45 @@ export const PosFinanceView: React.FC = () => {
                   <div className="space-y-1 py-1 border-b border-dashed border-black/[0.22] t-cap">
                     <div className="flex justify-between">
                       <span>FOND DE CAISSE INITIAL :</span>
-                      <span className="font-semibold">{formatMoney(repOpeningDzd)}</span>
+                      <span className="font-semibold">{formatMoney(repOpeningDzd, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>VENTES BRUTES :</span>
-                      <span className="font-semibold">{formatMoney(grossTotalDzd)}</span>
+                      <span className="font-semibold">{formatMoney(grossTotalDzd, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between text-red-600">
                       <span>SORTIES DE CAISSE :</span>
-                      <span>-{formatMoney(repOutDzd)}</span>
+                      <span>-{formatMoney(repOutDzd, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between pt-1 font-semibold t-label">
                       <span>SOLDE THÉORIQUE ATTENDU :</span>
-                      <span>{formatMoney(repExpectedDzd)}</span>
+                      <span>{formatMoney(repExpectedDzd, businessCurrency)}</span>
                     </div>
                   </div>
                   <div className="space-y-1 py-1 border-b border-dashed border-black/[0.22] t-cap">
                     <div className="font-semibold t-small text-black/55">VENTILATION PAR MODE DE PAIEMENT :</div>
                     <div className="flex justify-between">
                       <span>ESPÈCES :</span>
-                      <span className="font-semibold">{formatMoney(repCashDzd)}</span>
+                      <span className="font-semibold">{formatMoney(repCashDzd, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>CARTE CIB / EDAHABIA :</span>
-                      <span className="font-semibold">{formatMoney(repCardDzd)}</span>
+                      <span className="font-semibold">{formatMoney(repCardDzd, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>BARIDIMOB / VIREMENT :</span>
-                      <span className="font-semibold">{formatMoney(repBaridiDzd)}</span>
+                      <span className="font-semibold">{formatMoney(repBaridiDzd, businessCurrency)}</span>
                     </div>
                   </div>
                   <div className="space-y-1 py-1 border-b border-dashed border-black/[0.22] t-cap">
                     <div className="flex justify-between font-semibold">
                       <span>ESPÈCES PHYSICOMPTÉES :</span>
-                      <span>{formatMoney(repActualDzd)}</span>
+                      <span>{formatMoney(repActualDzd, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>ÉCART DE CAISSE :</span>
                       <span className={repVarianceDzd >= 0 ? 'text-emerald-700 font-semibold' : 'text-red-700 font-semibold'}>
-                        {repVarianceDzd >= 0 ? `+${formatMoney(repVarianceDzd)}` : formatMoney(repVarianceDzd)}
+                        {repVarianceDzd >= 0 ? `+${formatMoney(repVarianceDzd, businessCurrency)}` : formatMoney(repVarianceDzd, businessCurrency)}
                       </span>
                     </div>
                     {rep && rep.reprintedCount > 0 && (
@@ -1500,10 +1506,10 @@ export const PosFinanceView: React.FC = () => {
         title={isAr ? 'تأكيد فرق الصندوق برمز PIN' : isEn ? 'Variance Manager PIN Required' : 'Validation Écart Caisse (PIN)'}
         description={
           isAr
-            ? `يتجاوز العجز النقدي عتبة ${formatMoney(negVariancePinThresholdDzd)}. أدخل رمز PIN المدير.`
+            ? `يتجاوز العجز النقدي عتبة ${formatMoney(negVariancePinThresholdDzd, businessCurrency)}. أدخل رمز PIN المدير.`
             : isEn
-            ? `Negative cash variance exceeds ${formatMoney(negVariancePinThresholdDzd)}. Manager PIN is required to close.`
-            : `Écart négatif supérieur à ${formatMoney(negVariancePinThresholdDzd)}. Code PIN gérant requis.`
+            ? `Negative cash variance exceeds ${formatMoney(negVariancePinThresholdDzd, businessCurrency)}. Manager PIN is required to close.`
+            : `Écart négatif supérieur à ${formatMoney(negVariancePinThresholdDzd, businessCurrency)}. Code PIN gérant requis.`
         }
       />
     </div>

@@ -14,6 +14,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentEduCohortsFromState,
   selectCurrentEduSessionsFromState,
   selectCurrentEduStudentsFromState,
@@ -79,9 +80,10 @@ export const EducationAttendanceView: React.FC = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { currentBranch, branches, eduCohorts, eduSessions, eduStudents, eduEnrollments, eduAttendance, eduGrades, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { currentBranch, currentBusinessConfig, branches, eduCohorts, eduSessions, eduStudents, eduEnrollments, eduAttendance, eduGrades, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       eduCohorts: selectCurrentEduCohortsFromState(s),
       eduSessions: selectCurrentEduSessionsFromState(s),
@@ -95,6 +97,15 @@ export const EducationAttendanceView: React.FC = () => {
       isSyncTimeout: s.isSyncTimeout || false,
     }),
     shallowEqualObjects
+  );
+  const minAttendancePercent = Math.max(
+    0,
+    Number(currentBusinessConfig?.categorySettings?.minAttendancePercentForCertificate ?? 80)
+  );
+  const warnAttendancePercent = Math.max(0, minAttendancePercent - 15);
+  const passingGradeOutOf20 = Math.max(
+    0,
+    Number(currentBusinessConfig?.categorySettings?.passingGradeOutOf20 ?? 10)
   );
   const { recordEduGrade, batchRecordAttendance, retryCloudSync } = useAtriumActions();
 
@@ -341,6 +352,8 @@ export const EducationAttendanceView: React.FC = () => {
         cohortGrades: eduGrades.filter((g) => g.cohortId === targetCohort.id),
         studentAttendance: eduAttendance.filter((a) => a.studentId === student.id),
         language,
+        passingGradeOutOf20,
+        minAttendancePercentForCertificate: minAttendancePercent,
       });
       setReportCardPages([
         {
@@ -468,7 +481,7 @@ export const EducationAttendanceView: React.FC = () => {
         avatarText: st.fullName.slice(0, 2).toUpperCase(),
         subline: st.phone || st.email || st.schoolGrade || 'Enrolled',
         categoryLabel: st.schoolGrade || 'Standard',
-        statusVariant: rate >= 85 ? 'active' : rate >= 70 ? 'warning' : 'blocked',
+        statusVariant: rate >= minAttendancePercent ? 'active' : rate >= warnAttendancePercent ? 'warning' : 'blocked',
         statusLabel: localizeStatus(st.status, language),
         metricPrimary: `${rate}%`,
         metricSecondary: `${total} ${isAr ? 'جلسات' : 'séances'}`,
@@ -491,7 +504,7 @@ export const EducationAttendanceView: React.FC = () => {
         isPinned: pinnedStudentIds.has(st.id),
       };
     },
-    [cohortAttendance, pinnedStudentIds, isAr, isEn, language]
+    [cohortAttendance, pinnedStudentIds, isAr, isEn, language, minAttendancePercent, warnAttendancePercent]
   );
 
   const toggleStudentPin = useCallback((id: string) => {
@@ -650,7 +663,7 @@ export const EducationAttendanceView: React.FC = () => {
               <div className="w-20 h-2 rounded-full bg-[var(--chip)] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${
-                    rate >= 85 ? 'bg-emerald-500' : rate >= 70 ? 'bg-amber-500' : 'bg-rose-500'
+                    rate >= minAttendancePercent ? 'bg-emerald-500' : rate >= warnAttendancePercent ? 'bg-amber-500' : 'bg-rose-500'
                   }`}
                   style={{ width: `${rate}%` }}
                 />
@@ -1136,7 +1149,7 @@ export const EducationAttendanceView: React.FC = () => {
                 avatarText: st.fullName.slice(0, 2).toUpperCase(),
                 subline: st.schoolGrade || 'Standard',
                 categoryLabel: `${stGrades.length} ${isAr ? 'تقييمات' : 'notes'}`,
-                statusVariant: stGrades.length === 0 ? 'warning' : avgScore >= 80 ? 'active' : avgScore >= 50 ? 'warning' : 'blocked',
+                statusVariant: stGrades.length === 0 ? 'warning' : avgScore >= 80 ? 'active' : avgScore >= passingGradeOutOf20 * 5 ? 'warning' : 'blocked',
                 statusLabel: stGrades.length > 0 ? `${avgOnScale}/${activeScale}` : '—',
                 metricPrimary: stGrades.length > 0 ? `${avgOnScale}/${activeScale}` : '—',
                 metricSecondary: `${stGrades.length} évaluations`,
@@ -1331,14 +1344,14 @@ export const EducationAttendanceView: React.FC = () => {
               <InspectorSection index={1}>
                 <InspectorBigStat
                   value={`${rate}%`}
-                  tone={rate >= 85 ? 'ok' : rate >= 70 ? 'default' : 'danger'}
+                  tone={rate >= minAttendancePercent ? 'ok' : rate >= warnAttendancePercent ? 'default' : 'danger'}
                   caption={t('edu_col_attendance')}
                 />
               </InspectorSection>
               <InspectorSection index={2} title={t('edu_col_student')}>
                 <InspectorCard>
-                  <InspectorKeyValue label={t('edu_col_attendance')} value={`${rate}%`} tone={rate >= 85 ? 'ok' : 'danger'} />
-                  <InspectorProgressBar percent={rate} tone={rate >= 85 ? 'ok' : rate >= 70 ? 'warn' : 'danger'} animateKey={st.id} />
+                  <InspectorKeyValue label={t('edu_col_attendance')} value={`${rate}%`} tone={rate >= minAttendancePercent ? 'ok' : 'danger'} />
+                  <InspectorProgressBar percent={rate} tone={rate >= minAttendancePercent ? 'ok' : rate >= warnAttendancePercent ? 'warn' : 'danger'} animateKey={st.id} />
                   <InspectorKeyValue label="Grade / Level" value={st.schoolGrade || 'Standard'} mono={false} />
                   <InspectorKeyValue label="RFID" value={st.rfidBadgeCode || '—'} isLast />
                 </InspectorCard>

@@ -11,6 +11,7 @@ import {
   Download,
   Upload,
   X,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   showToast,
@@ -19,19 +20,23 @@ import {
   selectCurrentRentableUnitsFromState,
   selectCurrentRentalBookingsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { RentableUnit, RentalBooking } from '../../../types/index';
 import { formatCurrencyAmount, localizeStatus } from '../../../utils/rules';
 import {
   buildRentalBookingsIcs,
+  computeLateReturnFee,
   filterBookingSegmentsForDate,
 } from '../../../utils/rentalDepth';
 import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
 import { VenueCloudSyncModal, useCanAccessVenueCloudDiagnostics } from './VenueCloudSyncModal';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
+import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
@@ -74,11 +79,20 @@ export const VenueTimelineView: React.FC = () => {
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
-  const { rentableUnits, rentalBookings, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const {
+    rentableUnits,
+    rentalBookings,
+    currentBranch,
+    currentBusinessConfig,
+    branches,
+    isSyncing,
+    networkMode,
+  } = useAtriumSelector(
     (s) => ({
       rentableUnits: selectCurrentRentableUnitsFromState(s),
       rentalBookings: selectCurrentRentalBookingsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -127,6 +141,24 @@ export const VenueTimelineView: React.FC = () => {
   const [pinnedBookingIds, setPinnedBookingIds] = useState<Set<string>>(() => new Set<string>());
   const [bookingSortBy, setBookingSortBy] = useState<string>('date');
   const [bookingSortDir, setBookingSortDir] = useState<'asc' | 'desc'>('asc');
+
+  const [checkoutTarget, setCheckoutTarget] = useState<RentalBooking | null>(null);
+  const [checkoutReturnAt, setCheckoutReturnAt] = useState('');
+  const [checkoutMileageIn, setCheckoutMileageIn] = useState('');
+  const [checkoutFuelIn, setCheckoutFuelIn] = useState('');
+  const [checkoutDamageDetected, setCheckoutDamageDetected] = useState(false);
+  const [checkoutDamageAmount, setCheckoutDamageAmount] = useState('0');
+  const [checkoutConditionNotes, setCheckoutConditionNotes] = useState('');
+
+  const openCheckoutModal = useCallback((b: RentalBooking) => {
+    setCheckoutTarget(b);
+    setCheckoutReturnAt(new Date().toISOString().slice(0, 16));
+    setCheckoutMileageIn(b.mileageOut ? String(b.mileageOut) : '');
+    setCheckoutFuelIn(b.fuelOutPct !== undefined ? String(b.fuelOutPct) : '');
+    setCheckoutDamageDetected(false);
+    setCheckoutDamageAmount('0');
+    setCheckoutConditionNotes('');
+  }, []);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -986,7 +1018,7 @@ export const VenueTimelineView: React.FC = () => {
                     id: 'checkout',
                     label: t('venue_btn_checkout_space'),
                     icon: <LogOut size={14} />,
-                    onClick: () => checkOutBooking(b.id),
+                    onClick: () => openCheckoutModal(b),
                   },
                 ]
               : []),
@@ -1016,7 +1048,7 @@ export const VenueTimelineView: React.FC = () => {
                     id: 'checkout',
                     label: t('venue_btn_checkout_space'),
                     icon: <LogOut size={13} />,
-                    onClick: () => checkOutBooking(b.id),
+                    onClick: () => openCheckoutModal(b),
                   },
                 ]
               : []),
@@ -1200,7 +1232,7 @@ export const VenueTimelineView: React.FC = () => {
                           label: t('venue_btn_checkout_space'),
                           icon: <LogOut size={15} />,
                           primary: true,
-                          onClick: () => checkOutBooking(booking.id),
+                          onClick: () => openCheckoutModal(booking),
                         },
                       ]
                     : []),
@@ -1327,6 +1359,131 @@ export const VenueTimelineView: React.FC = () => {
             </AtriumButton>
           </div>
         </div>
+      </KineticModalShell>
+
+      <KineticModalShell
+        isOpen={Boolean(checkoutTarget)}
+        onClose={() => setCheckoutTarget(null)}
+        maxWidthClass="max-w-lg"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/50"
+      >
+        {checkoutTarget && (() => {
+          const unit = rentableUnits.find((u) => u.id === checkoutTarget.unitId);
+          const actualIso = checkoutReturnAt ? `${checkoutReturnAt}:00Z` : new Date().toISOString();
+          const feePreview = computeLateReturnFee({
+            scheduledEndDateTime: checkoutTarget.endDateTime,
+            actualReturnDateTime: actualIso,
+            hourlyRate: unit?.lateHourlyRate || unit?.hourlyRate || 0,
+            dailyRate: unit?.dailyRate || 0,
+            graceMinutes: unit?.graceMinutes ?? 15,
+            overtimeHourlyFeeDzd: unit?.lateHourlyRate
+              ? undefined
+              : currentBusinessConfig?.categorySettings?.overtimeHourlyFeeDzd,
+          });
+          return (
+            <div
+              data-sq="panel"
+              data-sq-border="solid"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+                <h3 className="font-semibold t-card text-[var(--ink)]">
+                  {t('venue_depth_checkout_modal_title')}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutTarget(null)}
+                  className="text-[var(--muted)] p-1"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <LabelInput
+                label={t('venue_depth_actual_return')}
+                type="datetime-local"
+                value={checkoutReturnAt}
+                onChange={setCheckoutReturnAt}
+              />
+              <div
+                data-sq="ctl"
+                data-sq-border="none"
+                className="p-3 bg-[var(--panel)] t-cap space-y-1"
+              >
+                <div className="flex justify-between">
+                  <span>{t('venue_depth_late_fee_preview')}</span>
+                  <strong className="tabular-nums text-[var(--brand-text)]">
+                    {formatCurrencyAmount(feePreview.lateFeeDzd, checkoutTarget.currency)}
+                  </strong>
+                </div>
+                <div className="text-[var(--muted)]">
+                  Overdue: {feePreview.overdueMinutes} min ({feePreview.billableLateHours}h billed after {unit?.graceMinutes ?? 15}m grace)
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <LabelInput
+                  label={t('venue_depth_odometer_in')}
+                  type="number"
+                  value={checkoutMileageIn}
+                  onChange={setCheckoutMileageIn}
+                />
+                <LabelInput
+                  label={t('venue_depth_fuel_in')}
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={checkoutFuelIn}
+                  onChange={setCheckoutFuelIn}
+                />
+              </div>
+              <div className="flex items-center justify-between px-3 py-2 bg-[var(--panel)]">
+                <span className="t-cap font-medium flex items-center gap-1.5">
+                  <AlertTriangle size={14} className="text-amber-500" />
+                  {t('venue_depth_damage_detected')}
+                </span>
+                <LiveSwitch
+                  checked={checkoutDamageDetected}
+                  onCheckedChange={setCheckoutDamageDetected}
+                  aria-label={t('venue_depth_damage_detected')}
+                />
+              </div>
+              {checkoutDamageDetected && (
+                <LabelInput
+                  label={t('venue_depth_damage_charge')}
+                  type="number"
+                  value={checkoutDamageAmount}
+                  onChange={setCheckoutDamageAmount}
+                />
+              )}
+              <LabelInput
+                label={t('venue_depth_condition_notes')}
+                value={checkoutConditionNotes}
+                onChange={setCheckoutConditionNotes}
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <AtriumButton variant="secondary" onClick={() => setCheckoutTarget(null)}>
+                  {t('action_cancel')}
+                </AtriumButton>
+                <AtriumButton
+                  variant="primary"
+                  onClick={() => {
+                    checkOutBooking(checkoutTarget.id, {
+                      actualReturnAt: actualIso,
+                      mileageIn: checkoutMileageIn ? Number(checkoutMileageIn) : undefined,
+                      fuelInPct: checkoutFuelIn ? Number(checkoutFuelIn) : undefined,
+                      conditionNotes: checkoutConditionNotes.trim() || undefined,
+                      damageDetected: checkoutDamageDetected,
+                      damageAmountDzd: checkoutDamageDetected ? Number(checkoutDamageAmount) || 0 : 0,
+                    });
+                    setCheckoutTarget(null);
+                  }}
+                >
+                  {t('venue_depth_confirm_checkout')}
+                </AtriumButton>
+              </div>
+            </div>
+          );
+        })()}
       </KineticModalShell>
     </div>
   );

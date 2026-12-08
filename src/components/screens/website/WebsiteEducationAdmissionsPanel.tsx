@@ -19,8 +19,11 @@ import {
   selectCurrentEduCoursesFromState,
   selectCurrentEduCohortsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { formatMoney } from '../../../utils/rules';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { AdmissionStage, EduAdmissionLead } from '../../../types';
 import { checkCohortCapacity } from '../../../utils/educationDepth';
@@ -66,12 +69,14 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { eduAdmissions, eduCourses, eduCohorts, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const businessCurrency = useBusinessCurrency();
+  const { eduAdmissions, eduCourses, eduCohorts, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       eduAdmissions: selectCurrentEduAdmissionsFromState(s),
       eduCourses: selectCurrentEduCoursesFromState(s),
       eduCohorts: selectCurrentEduCohortsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -79,6 +84,10 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       isSyncTimeout: s.isSyncTimeout || false,
     }),
     shallowEqualObjects
+  );
+  const registrationFeeDzd = Math.max(
+    0,
+    Number(currentBusinessConfig?.categorySettings?.registrationFeeDzd ?? 2500)
   );
   const {
     addEduAdmissionLead,
@@ -108,6 +117,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
   const [conversionLead, setConversionLead] = useState<EduAdmissionLead | null>(null);
   const [targetCohortId, setTargetCohortId] = useState<string>(eduCohorts[0]?.id || '');
   const [conversionDeposit, setConversionDeposit] = useState<number>(0);
+  const [includeRegFeeConversion, setIncludeRegFeeConversion] = useState<boolean>(true);
   const [allowWaitlistConversion, setAllowWaitlistConversion] = useState<boolean>(false);
 
   const [selectedLead, setSelectedLead] = useState<EduAdmissionLead | null>(null);
@@ -227,6 +237,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
     if (!conversionLead || !targetCohortId) return;
     const res = convertAdmissionToStudent(conversionLead.id, targetCohortId, conversionDeposit, {
       allowWaitlist: allowWaitlistConversion,
+      registrationFeeDzd: includeRegFeeConversion ? registrationFeeDzd : 0,
     });
     if (!res) return;
     setConversionLead(null);
@@ -1244,14 +1255,40 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                   </div>
                 );
               })()}
+              {registrationFeeDzd > 0 && (
+                <div
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-3 bg-[var(--pod)] flex items-center justify-between gap-3"
+                >
+                  <div className="t-cap text-[var(--atr-ink-2)] font-medium">
+                    {isAr
+                      ? `رسوم التسجيل (${formatMoney(registrationFeeDzd, businessCurrency)})`
+                      : isEn
+                      ? `Include registration fee (${formatMoney(registrationFeeDzd, businessCurrency)})`
+                      : `Inclure frais d'inscription (${formatMoney(registrationFeeDzd, businessCurrency)})`}
+                  </div>
+                  <LiveSwitch
+                    checked={includeRegFeeConversion}
+                    onCheckedChange={setIncludeRegFeeConversion}
+                    aria-label="Include Registration Fee"
+                  />
+                </div>
+              )}
               <LabelInput
                 field="InitialDeposit"
-                label="Acompte Initial Reçu (DZD)"
+                label={
+                  isAr
+                    ? `الدفعة الأولى المستلمة (${businessCurrency})`
+                    : isEn
+                    ? `Initial Deposit Received (${businessCurrency})`
+                    : `Acompte Initial Reçu (${businessCurrency})`
+                }
                 type="number"
                 min="0"
                 step="1000"
                 value={conversionDeposit === 0 ? '' : conversionDeposit}
-                placeholder="0 DZD (Optionnel - Règlement à l'inscription)"
+                placeholder={`0 ${businessCurrency}`}
                 onChange={(val) => setConversionDeposit(Math.max(0, Number(val) || 0))}
                 width="100%"
                 height={40}

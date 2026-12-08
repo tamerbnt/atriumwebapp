@@ -63,6 +63,7 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { SkeletonPosRegister } from '../../ui/skeleton/StructuralSkeletons';
 import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
@@ -289,17 +290,24 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     ]
   );
 
+  const businessCurrency = useBusinessCurrency();
   const allowNegativeStock =
-    wmsNegativeStockPolicy === 'allow' || wmsNegativeStockPolicy === 'warn';
+    currentBusinessConfig?.categorySettings?.allowNegativeStock !== undefined
+      ? Boolean(currentBusinessConfig.categorySettings.allowNegativeStock)
+      : wmsNegativeStockPolicy === 'allow' || wmsNegativeStockPolicy === 'warn';
   const defaultTvaRate = currentBusinessConfig?.defaultTvaRate ?? 0;
+  const defaultLowStockThreshold = Math.max(
+    0,
+    currentBusinessConfig?.categorySettings?.lowStockThreshold ?? 5
+  );
 
   // Low-stock alert count badge for Catalogue & Stock tab
   const lowStockAlertCount = useMemo(
     () =>
       catalogItems.filter(
-        (i) => i.kind !== 'service' && i.stockQuantity <= (i.reorderLevel || 5)
+        (i) => i.kind !== 'service' && i.stockQuantity <= (i.reorderLevel ?? defaultLowStockThreshold)
       ).length,
-    [catalogItems]
+    [catalogItems, defaultLowStockThreshold]
   );
 
   // Build role-gated BeadTabs options
@@ -446,7 +454,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       }
       if (stockFilter !== 'all' && it.kind !== 'service') {
         const isOut = it.stockQuantity <= 0;
-        const isLow = !isOut && it.stockQuantity <= (it.reorderLevel || 5);
+        const isLow = !isOut && it.stockQuantity <= (it.reorderLevel ?? defaultLowStockThreshold);
         if (stockFilter === 'out' && !isOut) return false;
         if (stockFilter === 'low' && !isLow) return false;
         if (stockFilter === 'ok' && (isOut || isLow)) return false;
@@ -1110,8 +1118,8 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
           facilityId: currentBranch.id,
           name: l.item.name,
           description: l.item.description || l.item.category,
-          price: { amount: l.item.priceDzd, currency: 'DZD' },
-          cost: { amount: l.item.costDzd, currency: 'DZD' },
+          price: { amount: l.item.priceDzd, currency: businessCurrency },
+          cost: { amount: l.item.costDzd, currency: businessCurrency },
           costPrice: l.item.costDzd,
           stockQuantity: l.item.kind === 'service' ? 9999 : l.item.stockQuantity,
           sku: l.item.sku,
@@ -1218,7 +1226,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       showToast({
         type: 'success',
         title: strings.saleRecordedToast,
-        message: `${receipt.totalAmount.toLocaleString('fr-FR')} DZD`,
+        message: `${receipt.totalAmount.toLocaleString('fr-FR')} ${businessCurrency}`,
       });
     },
     [
@@ -1508,7 +1516,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
                       {strings.ticketTitle} · {ticketLines.reduce((s, l) => s + l.quantity, 0)} art.
                     </div>
                     <div className="font-condensed font-bold text-[22px] leading-none tabular-nums text-[var(--ink)]">
-                      {totalToPay.toLocaleString('fr-FR')} DZD
+                      {totalToPay.toLocaleString('fr-FR')} {businessCurrency}
                     </div>
                   </div>
                   <button

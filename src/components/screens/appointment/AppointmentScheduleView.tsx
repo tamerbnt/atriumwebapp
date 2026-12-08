@@ -24,6 +24,7 @@ import {
   selectCurrentAppointmentsFromState,
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentStylistSchedulesFromState,
   selectCurrentMembersFromState,
   selectCurrentCrmPartiesFromState,
@@ -31,6 +32,7 @@ import {
   selectCurrentRewardWalletsFromState,
   showToast,
 } from '../../../services/store';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { Appointment } from '../../../types/index';
 import { AppointmentModal } from '../../modals/AppointmentModal';
 import { StylistScheduleModal } from './StylistScheduleModal';
@@ -51,7 +53,9 @@ import {
 import {
   buildOnlineBookingLink,
   buildWhatsappBookingUrl,
+  evaluateDepositCancellationPolicy,
   evaluateStylistAvailability,
+  minutesToTimeString,
 } from '../../../utils/appointmentDepth';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -85,35 +89,14 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-const TIME_SLOTS = [
-  '09:00',
-  '09:30',
-  '10:00',
-  '10:30',
-  '11:00',
-  '11:30',
-  '12:00',
-  '12:30',
-  '13:00',
-  '13:30',
-  '14:00',
-  '14:30',
-  '15:00',
-  '15:30',
-  '16:00',
-  '16:30',
-  '17:00',
-  '17:30',
-  '18:00',
-  '18:30',
-  '19:00',
-  '19:30',
-];
+const SCHEDULE_START_MINUTES = 9 * 60;
+const SCHEDULE_END_MINUTES = 19 * 60 + 45;
 
 export const AppointmentScheduleView: React.FC = React.memo(() => {
   const {
     account,
     currentBusinessId,
+    currentBusinessConfig,
     appointments,
     staff,
     stylistSchedules,
@@ -132,6 +115,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
     (s) => ({
       account: s.account,
       currentBusinessId: s.currentBusinessId,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       appointments: selectCurrentAppointmentsFromState(s),
       staff: selectCurrentStaffFromState(s),
       stylistSchedules: selectCurrentStylistSchedulesFromState(s),
@@ -160,6 +144,26 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
     ensurePartyForEntity,
     retryCloudSync,
   } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+
+  const slotIntervalMinutes = useMemo(() => {
+    const raw = Number(currentBusinessConfig?.categorySettings?.slotIntervalMinutes ?? 30);
+    return Math.min(60, Math.max(15, Number.isFinite(raw) ? raw : 30));
+  }, [currentBusinessConfig?.categorySettings?.slotIntervalMinutes]);
+
+  const cancellationWindowHours = useMemo(() => {
+    const raw = Number(currentBusinessConfig?.categorySettings?.cancellationWindowHours ?? 24);
+    return Math.max(0, Number.isFinite(raw) ? raw : 24);
+  }, [currentBusinessConfig?.categorySettings?.cancellationWindowHours]);
+
+  const timeSlots = useMemo(() => {
+    const slots: string[] = [];
+    for (let m = SCHEDULE_START_MINUTES; m <= SCHEDULE_END_MINUTES; m += slotIntervalMinutes) {
+      slots.push(minutesToTimeString(m));
+    }
+    return slots;
+  }, [slotIntervalMinutes]);
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -183,6 +187,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeAppointment, setActiveAppointment] = useState<Appointment | null>(null);
   const [inspectingApt, setInspectingApt] = useState<Appointment | null>(null);
+  const [pendingCancelApt, setPendingCancelApt] = useState<Appointment | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [slotPrefill, setSlotPrefill] = useState<any>(null);
 
@@ -587,7 +592,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         renderCell: (apt) => (
           <div className="tabular-nums">
             <span className="tabular-nums t-label font-semibold text-[var(--brand-text)] block">
-              {formatMoney(apt.price)}
+              {formatMoney(apt.price, businessCurrency)}
             </span>
             <span className="t-cap tabular-nums text-[var(--muted)] block">
               {apt.durationMinutes} min
@@ -619,7 +624,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         categoryLabel: apt.staffName,
         statusLabel: apt.status === 'InChair' ? t('salon_kpi_in_chair', language) : localizeStatus(apt.status, language),
         statusVariant,
-        metricPrimary: formatMoney(apt.price),
+        metricPrimary: formatMoney(apt.price, businessCurrency),
         metricSecondary: `${apt.durationMinutes} min`,
         detailCol1: {
           heading: isAr ? 'بيانات العميل' : 'Client & Créneau',
@@ -634,12 +639,12 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         },
         detailCol3: {
           heading: isAr ? 'التكلفة والحالة' : 'Tarif & Paiement',
-          primaryText: formatMoney(apt.price),
+          primaryText: formatMoney(apt.price, businessCurrency),
           secondaryText: apt.isPaid ? `Payé (${apt.paymentMethod || 'Espèces'})` : 'À encaisser',
         },
       };
     },
-    [branchesById, currentBranch, language, isAr]
+    [branchesById, currentBranch, language, isAr, businessCurrency]
   );
 
   const getFanActions = useCallback(
@@ -752,12 +757,16 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
             </Button>
           </div>
         }
-        primaryAction={{
-          label: t('salon_btn_new_appointment', language),
-          icon: <Plus size={15} strokeWidth={2.5} />,
-          onClick: () => handleOpenAddModal('10:00'),
-          dataAction: 'add-appointment',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: t('salon_btn_new_appointment', language),
+                icon: <Plus size={15} strokeWidth={2.5} />,
+                onClick: () => handleOpenAddModal('10:00'),
+                dataAction: 'add-appointment',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
@@ -840,7 +849,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           badgeSuffix: ' clôturés',
           valuePrefix: '',
           valueCount: stats.revenue,
-          formatValue: (n) => formatMoney(n),
+          formatValue: (n) => formatMoney(n, businessCurrency),
           caption: `${currentBranch?.name || 'Salon'} · ${selectedDate}`,
         }}
       />
@@ -997,7 +1006,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                     })}
                   </div>
                   <div className="divide-y divide-[var(--atr-divider)]">
-                    {TIME_SLOTS.map((time) => (
+                    {timeSlots.map((time) => (
                       <div
                         key={time}
                         className="grid grid-cols-[100px_repeat(auto-fit,minmax(200px,1fr))] min-h-[68px]"
@@ -1015,7 +1024,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                                 staffId: stylist.id,
                                 date: selectedDate,
                                 startTime: time,
-                                durationMinutes: 30,
+                                durationMinutes: slotIntervalMinutes,
                               })
                             : null;
                           const closedReason = slotAvail?.issues.find((iss) =>
@@ -1063,7 +1072,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                                       {apt.startTime}-{apt.endTime}
                                       {apt.depositStatus === 'held' && apt.depositCentimes ? ' · Acompte' : ''}
                                     </span>
-                                    <span className="font-semibold text-[var(--brand-text)]">{formatMoney(apt.price)}</span>
+                                    <span className="font-semibold text-[var(--brand-text)]">{formatMoney(apt.price, businessCurrency)}</span>
                                   </div>
                                 </button>
                               ) : (
@@ -1249,10 +1258,10 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
               <>
                 <InspectorSection index={0} title="Montant prestation">
                   <InspectorBigStat
-                    value={formatMoney(apt.price)}
+                    value={formatMoney(apt.price, businessCurrency)}
                     tone={apt.isPaid ? 'ok' : 'accent'}
                     action={
-                      apt.status !== 'Completed' && apt.status !== 'Cancelled'
+                      !isReadOnlyAuditor && apt.status !== 'Completed' && apt.status !== 'Cancelled'
                         ? {
                             label: t('salon_quick_checkout', language),
                             onClick: () => {
@@ -1270,13 +1279,13 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                       title={apt.serviceName}
                       subtitle={`${apt.date} · ${apt.startTime}-${apt.endTime}`}
                       badge={{ label: apt.isPaid ? 'Réglé' : 'À payer', tone: apt.isPaid ? 'ok' : 'warn' }}
-                      metaRight={formatMoney(apt.price)}
+                      metaRight={formatMoney(apt.price, businessCurrency)}
                       isLast={!apt.depositCentimes}
                     />
                     {Number(apt.depositCentimes || 0) > 0 && (
                       <InspectorKeyValue
                         label={isAr ? 'العربون' : isEn ? 'Deposit' : 'Acompte'}
-                        value={`${formatMoney(centimesToDzd(apt.depositCentimes || 0))} (${apt.depositStatus || 'none'})`}
+                        value={`${formatMoney(centimesToDzd(apt.depositCentimes || 0), businessCurrency)} (${apt.depositStatus || 'none'})`}
                         isLast
                       />
                     )}
@@ -1291,7 +1300,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
               <InspectorSection index={0} title="Actions rapides">
                 <InspectorQuickActions
                   actions={[
-                    ...(apt.status === 'Confirmed'
+                    ...(!isReadOnlyAuditor && apt.status === 'Confirmed'
                       ? [
                           {
                             id: 'chair',
@@ -1305,7 +1314,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                           },
                         ]
                       : []),
-                    ...(apt.status !== 'Completed' && apt.status !== 'Cancelled' && apt.status !== 'NoShow'
+                    ...(!isReadOnlyAuditor && apt.status !== 'Completed' && apt.status !== 'Cancelled' && apt.status !== 'NoShow'
                       ? [
                           {
                             id: 'checkout',
@@ -1331,21 +1340,36 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                             label: isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler',
                             icon: <XCircle className="w-[18px] h-[18px]" />,
                             onClick: () => {
-                              updateAppointmentStatus(apt.id, 'Cancelled');
-                              setInspectingApt(null);
+                              const decision = evaluateDepositCancellationPolicy({
+                                appointment: {
+                                  ...apt,
+                                  cancellationCutoffHours: apt.cancellationCutoffHours ?? cancellationWindowHours,
+                                },
+                                newStatus: 'Cancelled',
+                              });
+                              if (!decision.outsideCutoffWindow) {
+                                setPendingCancelApt(apt);
+                              } else {
+                                updateAppointmentStatus(apt.id, 'Cancelled');
+                                setInspectingApt(null);
+                              }
                             },
                           },
                         ]
                       : []),
-                    {
-                      id: 'edit',
-                      label: 'Modifier RDV',
-                      icon: <Edit2 className="w-[18px] h-[18px]" />,
-                      onClick: () => {
-                        setInspectingApt(null);
-                        handleOpenEditModal(apt);
-                      },
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'edit',
+                            label: 'Modifier RDV',
+                            icon: <Edit2 className="w-[18px] h-[18px]" />,
+                            onClick: () => {
+                              setInspectingApt(null);
+                              handleOpenEditModal(apt);
+                            },
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </InspectorSection>
@@ -1355,12 +1379,12 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                   <InspectorKeyValue label="Prestation" value={apt.serviceName} tone="accent" mono={false} />
                   <InspectorKeyValue label="Horaire" value={`${apt.date} · ${apt.startTime}-${apt.endTime}`} />
                   <InspectorKeyValue label="Styliste" value={apt.staffName} mono={false} />
-                  <InspectorKeyValue label="Tarif" value={formatMoney(apt.price)} tone="ok" />
+                  <InspectorKeyValue label="Tarif" value={formatMoney(apt.price, businessCurrency)} tone="ok" />
                   <InspectorKeyValue label={isAr ? 'القناة' : isEn ? 'Channel' : 'Canal'} value={apt.bookingChannel || 'desk'} mono={false} />
                   {Number(apt.depositCentimes || 0) > 0 && (
                     <InspectorKeyValue
                       label={isAr ? 'العربون' : isEn ? 'Deposit' : 'Acompte'}
-                      value={`${formatMoney(centimesToDzd(apt.depositCentimes || 0))} · ${apt.depositStatus || 'held'}`}
+                      value={`${formatMoney(centimesToDzd(apt.depositCentimes || 0), businessCurrency)} · ${apt.depositStatus || 'held'}`}
                     />
                   )}
                   <InspectorKeyValue label="Branche" icon={<Building2 className="w-[15px] h-[15px]" />} value={branchName} mono={false} isLast />
@@ -1530,6 +1554,64 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
               </div>
             );
           })()}
+      </KineticModalShell>
+
+      <KineticModalShell
+        isOpen={Boolean(pendingCancelApt)}
+        onClose={() => setPendingCancelApt(null)}
+        maxWidthClass="max-w-sm"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/45"
+      >
+        {pendingCancelApt && (() => {
+          const cutoff = pendingCancelApt.cancellationCutoffHours ?? cancellationWindowHours;
+          const hasHeldDeposit = pendingCancelApt.depositStatus === 'held' && (pendingCancelApt.depositCentimes || 0) > 0;
+          const depositAmt = centimesToDzd(pendingCancelApt.depositCentimes || 0);
+          return (
+            <div
+              data-sq="panel"
+              data-sq-border="solid"
+              className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            >
+              <h3 className="t-card font-semibold text-[var(--ink)]">
+                {isAr ? 'تأكيد الإلغاء المتأخر' : isEn ? 'Late Cancellation Warning' : 'Confirmation d’Annulation Tardive'}
+              </h3>
+              <p className="t-small text-[var(--atr-ink-2)]">
+                {isAr
+                  ? `هذا الموعد ضمن مهلة الإلغاء (${cutoff} ساعة) قبل البداية.`
+                  : isEn
+                  ? `This appointment is within the ${cutoff}h cancellation cutoff window.`
+                  : `Ce rendez-vous est dans la fenêtre d’annulation de ${cutoff}h avant la prestation.`}
+              </p>
+              {hasHeldDeposit && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 t-small font-medium">
+                  {isAr
+                    ? `سيتم مصادرة العربون المحجوز (${formatMoney(depositAmt, businessCurrency)}) حسب سياسة الإلغاء.`
+                    : isEn
+                    ? `The held deposit (${formatMoney(depositAmt, businessCurrency)}) will be forfeited per cancellation policy.`
+                    : `L’acompte détenu (${formatMoney(depositAmt, businessCurrency)}) sera conservé selon la politique d’annulation.`}
+                </div>
+              )}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+                <Button type="button" tone="soft" size={40} onClick={() => setPendingCancelApt(null)}>
+                  {isAr ? 'تراجع' : isEn ? 'Keep Booking' : 'Conserver'}
+                </Button>
+                <Button
+                  type="button"
+                  tone="danger"
+                  size={40}
+                  onClick={() => {
+                    updateAppointmentStatus(pendingCancelApt.id, 'Cancelled');
+                    setPendingCancelApt(null);
+                    setInspectingApt(null);
+                  }}
+                >
+                  {isAr ? 'تأكيد الإلغاء' : isEn ? 'Confirm Cancel' : 'Confirmer l’annulation'}
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
       </KineticModalShell>
     </div>
   );

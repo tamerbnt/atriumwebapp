@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentFreelanceClientsFromState,
   selectCurrentFreelanceProjectsFromState,
   selectCurrentTimeLogsFromState,
@@ -28,7 +29,7 @@ import {
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatDuration, formatCurrencyAmount } from '../../../utils/rules';
-import { TimeLogEntry } from '../../../types/index';
+import { CurrencyCode, TimeLogEntry } from '../../../types/index';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -86,7 +87,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
   } = useAtriumActions();
   const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
     useDashboardShellState();
-  const { timeLogs, freelanceClients, freelanceProjects, branches, currentBranch } =
+  const { timeLogs, freelanceClients, freelanceProjects, branches, currentBranch, currentBusinessConfig } =
     useAtriumSelector(
       (s) => ({
         timeLogs: selectCurrentTimeLogsFromState(s),
@@ -94,6 +95,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         freelanceProjects: selectCurrentFreelanceProjectsFromState(s),
         branches: s.branches,
         currentBranch: selectCurrentBranchFromState(s),
+        currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       }),
       shallowEqualObjects
     );
@@ -427,8 +429,8 @@ export const FreelanceTimeTrackerView: React.FC = () => {
       taskDescription: manualForm.taskDescription,
       durationSeconds,
       isBillable: manualForm.isBillable,
-      rateAtMoment: client?.hourlyRate || 85,
-      currency: client?.currency || 'EUR',
+      rateAtMoment: client?.hourlyRate ?? currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 45,
+      currency: client?.currency || (currentBusinessConfig.currency as CurrencyCode) || 'EUR',
       date: manualForm.date,
     });
     setManualForm({

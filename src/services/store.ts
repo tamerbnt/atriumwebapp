@@ -773,6 +773,7 @@ import {
   resolveFreelanceFxRate,
   computeInvoiceDzdEquivalentCentimes,
   computeNextRecurrenceDate,
+  normalizeFreelanceRecurrenceInterval,
   buildRecurringDraftFromInvoice,
   buildDefaultFreelanceContractTemplates,
   renderFreelanceContractBody,
@@ -3302,7 +3303,13 @@ export function selectCurrentReminderDeliveryLogsFromState(
 
 export function selectCurrentWmsNegativeStockPolicyFromState(state: AppState): WmsNegativeStockPolicy {
   const bizId = state.currentBusinessId || '';
-  return (state.wmsNegativeStockPolicyByBusiness || {})[bizId] || 'block';
+  const explicit = (state.wmsNegativeStockPolicyByBusiness || {})[bizId];
+  if (explicit) return explicit;
+  const cfg = selectCurrentBusinessConfigFromState(state);
+  if (cfg?.categorySettings?.allowNegativeStock !== undefined) {
+    return cfg.categorySettings.allowNegativeStock ? 'allow' : 'block';
+  }
+  return 'block';
 }
 
 export function selectCurrentWmsBinsFromState(state: AppState): WmsBin[] {
@@ -11996,6 +12003,7 @@ function createAtriumActions() {
         duplicateWindowMinutes: options?.duplicateWindowMinutes,
         overrideReason: options?.overrideReason,
         allowExpiredOrQuotaOverride: options?.allowExpiredOrQuotaOverride,
+        expiringWarningDays: currentBiz?.config?.categorySettings?.rfidExpiryWarningDays,
       }
     );
 
@@ -13807,12 +13815,20 @@ function createAtriumActions() {
   }) => {
     const member = (globalState.members || []).find((m) => m.id === params.memberId);
     if (!member) return { allowed: false as const, error: 'MEMBER_NOT_FOUND' as const };
+    const bizCfg = selectCurrentBusinessConfigFromState(globalState);
+    const maxFreezeDaysPerCycle = Math.max(
+      1,
+      bizCfg?.categorySettings?.maxFreezeDaysPerYear ?? DEFAULT_FREEZE_POLICY.maxFreezeDaysPerCycle
+    );
     const evalRes = evaluateMemberFreeze({
       member,
       checkInLogs: globalState.memberCheckIns || [],
       daysRequested: params.daysRequested,
       feeCentimes: params.feeCentimes,
-      policy: DEFAULT_FREEZE_POLICY,
+      policy: {
+        ...DEFAULT_FREEZE_POLICY,
+        maxFreezeDaysPerCycle,
+      },
       allowDuringActiveCheckIn: params.allowDuringActiveCheckIn,
       overrideReason: params.overrideReason,
     });
@@ -16119,6 +16135,8 @@ function createAtriumActions() {
 
     const before = captureStoreSlices(['appointments']);
     const depositCentimes = Math.max(0, Math.round(Number(aptData.depositCentimes || 0)));
+    const bizCfg = selectCurrentBusinessConfigFromState(globalState);
+    const defaultCutoffHours = bizCfg?.categorySettings?.cancellationWindowHours ?? 24;
     const newApt: Appointment = {
       ...getTraceContext(),
       ...aptData,
@@ -16128,7 +16146,7 @@ function createAtriumActions() {
       depositStatus:
         aptData.depositStatus || (depositCentimes > 0 ? 'held' : 'none'),
       cancellationCutoffHours:
-        aptData.cancellationCutoffHours ?? 24,
+        aptData.cancellationCutoffHours ?? defaultCutoffHours,
       bookingChannel: aptData.bookingChannel || 'desk',
       id: `apt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       tenantId: globalState.account.id,
@@ -16186,6 +16204,8 @@ function createAtriumActions() {
     if (!apt) return;
     const before = captureStoreSlices(['appointments']);
     const cancelAt = options?.cancelledAtIso || new Date().toISOString();
+    const bizCfg = selectCurrentBusinessConfigFromState(globalState);
+    const configuredCutoff = apt.cancellationCutoffHours ?? bizCfg?.categorySettings?.cancellationWindowHours ?? 24;
     let depositPatch: Partial<Appointment> = {};
     if (
       (status === 'Cancelled' || status === 'NoShow') &&
@@ -16193,7 +16213,7 @@ function createAtriumActions() {
       Number(apt.depositCentimes || 0) > 0
     ) {
       const decision = evaluateDepositCancellationPolicy({
-        appointment: apt,
+        appointment: { ...apt, cancellationCutoffHours: configuredCutoff },
         cancelledAtIso: cancelAt,
         newStatus: status,
       });
@@ -20591,7 +20611,9 @@ function createAtriumActions() {
     const totalAmount = roundedSubtotal + taxAmount;
 
     const invoiceNum = `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-    const fxRateToDzd = resolveFreelanceFxRate(client.currency, undefined);
+    const freelanceCatSettings = selectCurrentBusinessConfigFromState(globalState).categorySettings;
+    const termsDays = Math.max(0, Number(freelanceCatSettings?.invoicePaymentTermsDays ?? 15));
+    const fxRateToDzd = resolveFreelanceFxRate(client.currency, undefined, freelanceCatSettings);
     const totalAmountDzdCentimes = computeInvoiceDzdEquivalentCentimes(totalAmount, client.currency, fxRateToDzd);
     const newInvoice: FreelanceInvoice = {
       ...getTraceContext(),
@@ -20608,7 +20630,7 @@ function createAtriumActions() {
       totalAmountDzdCentimes,
       shareToken: `share_${Date.now()}`,
       issueDate: new Date().toISOString().split('T')[0],
-      dueDate: new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
+      dueDate: new Date(Date.now() + termsDays * 86400000).toISOString().split('T')[0],
       status: 'Sent',
       items: unbilled.map((t) => ({
         id: `item_${t.id}`,
@@ -20694,16 +20716,20 @@ function createAtriumActions() {
   const createFreelanceInvoice = (invoiceData: Omit<FreelanceInvoice, 'id' | 'tenantId' | 'facilityId' | 'createdAt'>) => {
     const before = captureStoreSlices(['freelanceInvoices', 'freelanceClients']);
     const prevClient = globalState.freelanceClients.find((c) => c.id === invoiceData.clientId);
-    const fxRateToDzd = resolveFreelanceFxRate(invoiceData.currency, invoiceData.fxRateToDzd);
+    const freelanceCatSettings = selectCurrentBusinessConfigFromState(globalState).categorySettings;
+    const fxRateToDzd = resolveFreelanceFxRate(invoiceData.currency, invoiceData.fxRateToDzd, freelanceCatSettings);
     const totalAmountDzdCentimes = computeInvoiceDzdEquivalentCentimes(
       invoiceData.totalAmount,
       invoiceData.currency,
       fxRateToDzd
     );
+    const normalizedRecurrence = invoiceData.recurrenceInterval
+      ? normalizeFreelanceRecurrenceInterval(invoiceData.recurrenceInterval)
+      : undefined;
     const nextRecurrenceDate =
-      invoiceData.isRecurring && invoiceData.recurrenceInterval
+      invoiceData.isRecurring && normalizedRecurrence
         ? invoiceData.nextRecurrenceDate ||
-          computeNextRecurrenceDate(invoiceData.issueDate, invoiceData.recurrenceInterval)
+          computeNextRecurrenceDate(invoiceData.issueDate, normalizedRecurrence)
         : invoiceData.nextRecurrenceDate;
 
     const newInv: FreelanceInvoice = {
@@ -20714,6 +20740,7 @@ function createAtriumActions() {
       facilityId: globalState.currentBranchId,
       fxRateToDzd,
       totalAmountDzdCentimes,
+      recurrenceInterval: normalizedRecurrence,
       nextRecurrenceDate,
       shareToken: invoiceData.shareToken || `share_${Date.now()}`,
       createdAt: new Date().toISOString(),
@@ -20841,11 +20868,13 @@ function createAtriumActions() {
 
     const before = captureStoreSlices(['freelanceInvoices', 'freelanceClients']);
     const nextCurrency = updates.currency ?? prev.currency;
-    const nextFx = resolveFreelanceFxRate(nextCurrency, updates.fxRateToDzd ?? prev.fxRateToDzd);
+    const freelanceCatSettings = selectCurrentBusinessConfigFromState(globalState).categorySettings;
+    const nextFx = resolveFreelanceFxRate(nextCurrency, updates.fxRateToDzd ?? prev.fxRateToDzd, freelanceCatSettings);
     const nextTotal = updates.totalAmount !== undefined ? Number(updates.totalAmount) : prev.totalAmount;
     const nextCentimes = computeInvoiceDzdEquivalentCentimes(nextTotal, nextCurrency, nextFx);
     const nextIsRecurring = updates.isRecurring !== undefined ? updates.isRecurring : prev.isRecurring;
-    const nextInterval = updates.recurrenceInterval ?? prev.recurrenceInterval;
+    const rawInterval = updates.recurrenceInterval ?? prev.recurrenceInterval;
+    const nextInterval = rawInterval ? normalizeFreelanceRecurrenceInterval(rawInterval) : undefined;
     const nextRecDate =
       nextIsRecurring && nextInterval
         ? updates.nextRecurrenceDate ??
@@ -21355,7 +21384,8 @@ function createAtriumActions() {
     if (!source || !source.recurrenceInterval) return null;
     const issueDate = new Date().toISOString().slice(0, 10);
     const nextNum = `INV-${new Date().getFullYear()}-${String(globalState.freelanceInvoices.length + 101).padStart(3, '0')}`;
-    const draftPayload = buildRecurringDraftFromInvoice(source, nextNum, issueDate);
+    const termsDays = selectCurrentBusinessConfigFromState(globalState).categorySettings?.invoicePaymentTermsDays ?? 15;
+    const draftPayload = buildRecurringDraftFromInvoice(source, nextNum, issueDate, termsDays);
     const created = createFreelanceInvoice(draftPayload);
     const advancedNextDate = computeNextRecurrenceDate(issueDate, source.recurrenceInterval);
     updateFreelanceInvoice(source.id, { nextRecurrenceDate: advancedNextDate });
@@ -21889,6 +21919,7 @@ function createAtriumActions() {
     if (!entry) return null;
     const client = globalState.freelanceClients.find((c) => c.id === entry.clientId);
     const invNum = `INV-TR-${new Date().getFullYear()}-${String(globalState.freelanceInvoices.length + 1).padStart(3, '0')}`;
+    const termsDays = Math.max(0, Number(selectCurrentBusinessConfigFromState(globalState).categorySettings?.invoicePaymentTermsDays ?? 15));
     const inv = createFreelanceInvoice({
       clientId: entry.clientId,
       clientName: entry.clientName,
@@ -21897,7 +21928,7 @@ function createAtriumActions() {
       invoiceNumber: invNum,
       currency: entry.currency,
       issueDate: new Date().toISOString().slice(0, 10),
-      dueDate: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
+      dueDate: new Date(Date.now() + termsDays * 86400000).toISOString().slice(0, 10),
       status: 'Sent',
       items: [
         {
@@ -22042,6 +22073,7 @@ function createAtriumActions() {
     if (!shoot) return null;
     const client = globalState.freelanceClients.find((c) => c.id === shoot.clientId);
     const invNum = `INV-PH-${new Date().getFullYear()}-${String(globalState.freelanceInvoices.length + 1).padStart(3, '0')}`;
+    const termsDays = Math.max(0, Number(selectCurrentBusinessConfigFromState(globalState).categorySettings?.invoicePaymentTermsDays ?? 15));
     const inv = createFreelanceInvoice({
       clientId: shoot.clientId,
       clientName: shoot.clientName,
@@ -22050,7 +22082,7 @@ function createAtriumActions() {
       invoiceNumber: invNum,
       currency: shoot.currency,
       issueDate: new Date().toISOString().slice(0, 10),
-      dueDate: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
+      dueDate: new Date(Date.now() + termsDays * 86400000).toISOString().slice(0, 10),
       status: 'Sent',
       items: [
         {
@@ -22483,12 +22515,15 @@ function createAtriumActions() {
     const before = captureStoreSlices(['rentalBookings', 'rentableUnits', 'rentalAssetLogs']);
     const nowIso = options?.actualReturnAt || new Date().toISOString();
 
+    const configuredOvertimeHourly =
+      selectCurrentBusinessConfigFromState(globalState)?.categorySettings?.overtimeHourlyFeeDzd;
     const feeCalc = computeLateReturnFee({
       scheduledEndDateTime: booking.endDateTime,
       actualReturnDateTime: nowIso,
       hourlyRate: prevUnit?.lateHourlyRate || prevUnit?.hourlyRate || 0,
       dailyRate: prevUnit?.dailyRate || 0,
       graceMinutes: prevUnit?.graceMinutes ?? 15,
+      overtimeHourlyFeeDzd: prevUnit?.lateHourlyRate ? undefined : configuredOvertimeHourly,
     });
     const lateFeeDzd = feeCalc.lateFeeDzd;
     const addedLateFee = Math.max(0, lateFeeDzd - Number(booking.lateFeeDzd || 0));
@@ -24984,7 +25019,7 @@ function createAtriumActions() {
     leadId: string,
     cohortId: string,
     initialDeposit: number = 0,
-    options?: { allowWaitlist?: boolean }
+    options?: { allowWaitlist?: boolean; registrationFeeDzd?: number }
   ) => {
     const lead = (globalState.eduAdmissions || []).find((l) => l.id === leadId);
     const cohort = (globalState.eduCohorts || []).find((c) => c.id === cohortId);
@@ -25020,8 +25055,9 @@ function createAtriumActions() {
       createdAt: new Date().toISOString(),
     };
 
-    const tuition = cohort.tuitionFee;
-    const tranche1 = Math.round(tuition * 0.5);
+    const regFee = Math.max(0, Number(options?.registrationFeeDzd ?? 0));
+    const tuition = cohort.tuitionFee + regFee;
+    const tranche1 = Math.round(cohort.tuitionFee * 0.5) + regFee;
     const tranche2 = tuition - tranche1;
 
     const paid = Math.min(tuition, Math.max(0, initialDeposit));
@@ -27191,9 +27227,34 @@ function createAtriumActions() {
     return newOrder;
   };
 
+  const isPrintOrderBlockedByBat = (order: PMPrintOrder): boolean => {
+    const requireBat =
+      selectCurrentBusinessConfigFromState(globalState)?.categorySettings?.requireBatBeforePrint ??
+      true;
+    if (!requireBat) return false;
+    const proj = (globalState.pmProjects || []).find((p) => p.id === order.projectId);
+    if (proj?.isNonPrintPreset) return false;
+    const hasApprovedBat = (globalState.pmBatDeliverables || []).some(
+      (b) => b.projectId === order.projectId && b.approvalStatus === 'approved'
+    );
+    return !hasApprovedBat;
+  };
+
   const updatePmPrintOrderStatus = (orderId: string, status: PMPrintOrder['status']) => {
     const prev = (globalState.pmPrintOrders || []).find((o) => o.id === orderId);
     if (!prev) return;
+    if ((status === 'in_print' || status === 'delivered') && isPrintOrderBlockedByBat(prev)) {
+      showToast({
+        type: 'warning',
+        title: ul('BAT Approval Required', 'Validation BAT requise', 'مطلوب اعتماد BAT'),
+        message: ul(
+          `Approve a BAT deliverable for ${prev.projectTitle} before sending ${prev.orderNumber} to print.`,
+          `Validez un BAT pour ${prev.projectTitle} avant d'envoyer ${prev.orderNumber} à l'imprimeur.`,
+          `يرجى اعتماد ملف BAT للمشروع ${prev.projectTitle} قبل إرسال أمر الطباعة ${prev.orderNumber}.`
+        ),
+      });
+      return;
+    }
     const before = captureStoreSlices(['pmPrintOrders']);
     const updatedOrders = (globalState.pmPrintOrders || []).map((o) =>
       o.id === orderId ? { ...o, status } : o
@@ -27483,6 +27544,27 @@ function createAtriumActions() {
     const prev = (globalState.pmMilestones || []).find((m) => m.id === milestoneId);
     if (!prev) return null;
     const clampedPct = Math.max(0, Math.min(100, Number(approvedPct || 0)));
+    if (clampedPct >= 100 && prev.dependsOnMilestoneId) {
+      const prerequisite = (globalState.pmMilestones || []).find(
+        (m) => m.id === prev.dependsOnMilestoneId
+      );
+      if (prerequisite && !prerequisite.isCompleted) {
+        showToast({
+          type: 'warning',
+          title: ul(
+            'Prerequisite Milestone Incomplete',
+            'Jalon prérequis non complété',
+            'المرحلة السابقة غير مكتملة'
+          ),
+          message: ul(
+            `Complete "${prerequisite.title}" before marking "${prev.title}" 100% done.`,
+            `Complétez « ${prerequisite.title} » avant de valider « ${prev.title} » à 100 %.`,
+            `أكمل المرحلة «${prerequisite.title}» قبل إغلاق «${prev.title}».`
+          ),
+        });
+        return null;
+      }
+    }
     const nextApprovalStatus: PMMilestone['approvalStatus'] =
       clampedPct >= 100 ? 'approved' : clampedPct > 0 ? 'partial_approved' : 'pending';
     const nextInvoiced = Math.max(
@@ -27902,6 +27984,43 @@ function createAtriumActions() {
       redo: () => {
         restoreStoreSlices(after);
         if (updated && isSupabaseConfigured()) {
+          projectMilestoneService.upsertTalent(updated).catch(() => {});
+        }
+      },
+    });
+  };
+
+  const updatePmTalentNotes = (talentId: string, hrNotes: string) => {
+    const prev = (globalState.pmTalents || []).find((t) => t.id === talentId);
+    if (!prev) return;
+    const before = captureStoreSlices(['pmTalents']);
+    const updated: PMTalent = { ...prev, hrNotes };
+    globalState = {
+      ...globalState,
+      pmTalents: (globalState.pmTalents || []).map((t) => (t.id === talentId ? updated : t)),
+    };
+    notify();
+    projectMilestoneService.upsertTalent(updated).catch(() => {});
+    const after = captureStoreSlices(['pmTalents']);
+    registerUndoEntry({
+      vertical: 'project_milestone',
+      operationType: 'edit',
+      summary: ul(
+        `HR note updated: ${prev.fullName}`,
+        `Note RH : ${prev.fullName}`,
+        `تحديث ملاحظة الموارد: ${prev.fullName}`
+      ),
+      entityLabel: prev.fullName,
+      branchId: prev.facilityId || prev.branchId,
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          projectMilestoneService.upsertTalent(prev).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
           projectMilestoneService.upsertTalent(updated).catch(() => {});
         }
       },
@@ -28663,9 +28782,28 @@ function createAtriumActions() {
   const batchApprovePmPayrollBatches = batchApprovePmPayrollBatchesAction;
 
   const batchUpdatePmPrintOrderStatus = (orderIds: string[], status: PMPrintOrder['status']) => {
-    const idSet = new Set(orderIds);
-    const prevOrders = (globalState.pmPrintOrders || []).filter((o) => idSet.has(o.id));
+    const requestedSet = new Set(orderIds);
+    const candidateOrders = (globalState.pmPrintOrders || []).filter((o) =>
+      requestedSet.has(o.id)
+    );
+    if (candidateOrders.length === 0) return;
+    const needsBatCheck = status === 'in_print' || status === 'delivered';
+    const prevOrders = needsBatCheck
+      ? candidateOrders.filter((o) => !isPrintOrderBlockedByBat(o))
+      : candidateOrders;
+    if (needsBatCheck && prevOrders.length < candidateOrders.length) {
+      showToast({
+        type: 'warning',
+        title: ul('BAT Approval Required', 'Validation BAT requise', 'مطلوب اعتماد BAT'),
+        message: ul(
+          'Print dispatch is blocked for projects without an approved BAT deliverable.',
+          'L’envoi à l’impression est bloqué tant qu’aucun BAT n’est validé pour le projet.',
+          'تم إيقاف الإرسال للطباعة لعدم وجود ملف BAT معتمد للمشروع.'
+        ),
+      });
+    }
     if (prevOrders.length === 0) return;
+    const idSet = new Set(prevOrders.map((o) => o.id));
     const before = captureStoreSlices(['pmPrintOrders']);
     const updatedOrders = (globalState.pmPrintOrders || []).map((o) =>
       idSet.has(o.id) ? { ...o, status } : o
@@ -32768,12 +32906,22 @@ function createAtriumActions() {
       },
       updatedAt: new Date().toISOString(),
     };
+    const hasAllowNegativeStockPatch =
+      patch.categorySettings !== undefined && 'allowNegativeStock' in patch.categorySettings;
     globalState = {
       ...globalState,
       businessConfigs: {
         ...(globalState.businessConfigs || {}),
         [biz.id]: nextConfig,
       },
+      ...(hasAllowNegativeStockPatch
+        ? {
+            wmsNegativeStockPolicyByBusiness: {
+              ...(globalState.wmsNegativeStockPolicyByBusiness || {}),
+              [biz.id]: nextConfig.categorySettings?.allowNegativeStock ? 'allow' : 'block',
+            },
+          }
+        : {}),
     };
     if ('defaultMotionTier' in patch) {
       syncResolvedMotionTierFromGlobalState();
@@ -36574,12 +36722,28 @@ function createAtriumActions() {
   const setWmsNegativeStockPolicy = (policy: WmsNegativeStockPolicy): WmsNegativeStockPolicy => {
     const bizId = globalState.currentBusinessId || '';
     if (!bizId) return policy;
+    const existingCfg = globalState.businessConfigs?.[bizId];
     globalState = {
       ...globalState,
       wmsNegativeStockPolicyByBusiness: {
         ...(globalState.wmsNegativeStockPolicyByBusiness || {}),
         [bizId]: policy,
       },
+      ...(existingCfg
+        ? {
+            businessConfigs: {
+              ...globalState.businessConfigs,
+              [bizId]: {
+                ...existingCfg,
+                categorySettings: {
+                  ...(existingCfg.categorySettings || {}),
+                  allowNegativeStock: policy !== 'block',
+                },
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          }
+        : {}),
     };
     notify();
     showToast({
@@ -40950,6 +41114,7 @@ function createAtriumActions() {
     reviewPmBatDeliverable: withGuideEmit(reviewPmBatDeliverable, 'pm_approve_bat'),
     addPmTalent,
     updatePmTalentStatus,
+    updatePmTalentNotes,
     addPmMission,
     updatePmAttendanceStatus,
     closePmRollCall: withGuideEmit(closePmRollCall, 'pm_complete_mission'),

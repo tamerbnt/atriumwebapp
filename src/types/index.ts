@@ -6635,6 +6635,8 @@ export interface CategorySpecificSettings {
   defaultHourlyRate?: number;
   taxReservePercent?: number;
   invoicePaymentTermsDays?: number;
+  eurToDzdRate?: number;
+  usdToDzdRate?: number;
   // 8. trading_commercial
   defaultCreditLimitDzd?: number;
   defaultNetDays?: number;

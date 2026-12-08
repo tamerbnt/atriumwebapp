@@ -1,13 +1,11 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   Scissors,
-  CheckCircle2,
   Play,
   Check,
   CreditCard,
   Plus,
   User,
-  Printer,
   Building2,
   Clock,
   QrCode,
@@ -43,7 +41,9 @@ import { normalizeAlgerianPhoneForCrm } from '../../../utils/crmPartyEngine';
 import { computeWalletAvailableBalances } from '../../../utils/rewardsEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
 import { SkeletonKioskGrid } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -143,6 +143,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     retryCloudSync,
   } = useAtriumActions();
   const taxContext = useTaxRegimeContext();
+  const businessCurrency = useBusinessCurrency();
   const isRtl = language === 'ar';
 
   const boutiquePerms = useMemo(
@@ -557,7 +558,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         showToast({
           type: 'warning',
           title: isRtl ? 'رصيد Avoir غير كافٍ' : 'Solde Avoir insuffisant',
-          message: `${partyWalletDzd.toLocaleString('en-US')} DZD`,
+          message: formatMoney(partyWalletDzd, businessCurrency),
         });
         return;
       }
@@ -862,7 +863,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           badgeSuffix: ' en cours',
           valuePrefix: '',
           valueCount: metrics.activeRevenue,
-          formatValue: (n) => formatMoney(n),
+          formatValue: (n) => formatMoney(n, businessCurrency),
           caption: `${currentBranch?.name || 'Salon Principal'} · Live Kiosk`,
         }}
       />
@@ -970,7 +971,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                         <div className="flex items-center justify-between pt-1 font-semibold">
                           <span>{isRtl ? 'السعر' : 'Tarif'} :</span>
                           <span className="text-[var(--brand-text)] tabular-nums t-body">
-                            {formatMoney(getStationPriceDzd(active), 'DZD')}
+                            {formatMoney(getStationPriceDzd(active), businessCurrency)}
                           </span>
                         </div>
                         {active.startTime && (
@@ -1117,7 +1118,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
             return (
               <InspectorSection index={0} title={isRtl ? 'قيمة الفاتورة' : 'Encaissement poste'}>
                 <InspectorBigStat
-                  value={st ? formatMoney(getStationPriceDzd(st), 'DZD') : '0 DA'}
+                  value={st ? formatMoney(getStationPriceDzd(st), businessCurrency) : formatMoney(0, businessCurrency)}
                   tone={st ? 'accent' : 'ok'}
                   action={
                     st
@@ -1171,7 +1172,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                 <InspectorCard>
                   <InspectorKeyValue label="Poste" value={ws.name} mono={false} />
                   <InspectorKeyValue label="Client actif" value={st?.clientName || 'Libre'} mono={false} />
-                  <InspectorKeyValue label="Montant en cours" value={st ? formatMoney(getStationPriceDzd(st), 'DZD') : '—'} tone="accent" isLast />
+                  <InspectorKeyValue label="Montant en cours" value={st ? formatMoney(getStationPriceDzd(st), businessCurrency) : '—'} tone="accent" isLast />
                 </InspectorCard>
               </InspectorSection>
               {!st && (
@@ -1232,25 +1233,25 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                   <div className="flex justify-between">
                     <span>{isRtl ? 'سعر الخدمة' : 'Prestation'}</span>
                     <span className="tabular-nums font-semibold">
-                      {formatMoney(grossPrice, 'DZD')}
+                      {formatMoney(grossPrice, businessCurrency)}
                     </span>
                   </div>
                   {checkoutRewardsDraft.totalDiscountDzd > 0 && (
                     <div className="flex justify-between text-[var(--ok-fg)] font-medium tabular-nums">
                       <span>{isRtl ? 'خصم المكافآت / الرصيد' : 'Déduction Fidélité / Avoir'}</span>
-                      <span>-{formatMoney(checkoutRewardsDraft.totalDiscountDzd, 'DZD')}</span>
+                      <span>-{formatMoney(checkoutRewardsDraft.totalDiscountDzd, businessCurrency)}</span>
                     </div>
                   )}
                   {paymentMethod === 'cash' && netAfterRewards > 0 && (
                     <div className="flex justify-between text-amber-600 font-medium">
                       <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
-                      <span>+{timbreAmt} DA</span>
+                      <span>+{formatMoney(timbreAmt, businessCurrency)}</span>
                     </div>
                   )}
                   <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
                     <span>{isRtl ? 'الإجمالي' : 'Total Net'}</span>
                     <span className="text-[var(--brand-text)] tabular-nums">
-                      {formatMoney(netAfterRewards + timbreAmt, 'DZD')}
+                      {formatMoney(netAfterRewards + timbreAmt, businessCurrency)}
                     </span>
                   </div>
                 </div>
@@ -1267,7 +1268,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                 {matchedParty && walletDzd > 0 && (
                   <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold tabular-nums">
                     <span>{isRtl ? 'رصيد Avoir متاح' : 'Solde Avoir disponible'}</span>
-                    <span>{walletDzd.toLocaleString('en-US')} DZD</span>
+                    <span>{formatMoney(walletDzd, businessCurrency)}</span>
                   </div>
                 )}
                 <LiveSegmentedControl
@@ -1386,7 +1387,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                   onChange={setSelectedServiceId}
                   options={servicesCatalog.map((s) => ({
                     value: s.id,
-                    label: `${s.name} — ${formatMoney(s.price, 'DZD')}`,
+                    label: `${s.name} — ${formatMoney(s.price, businessCurrency)}`,
                   }))}
                 />
                 <LabelSelect
@@ -1423,76 +1424,42 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
             </div>
       </KineticModalShell>
 
-      <KineticModalShell
+      <PrintSheetModal
         isOpen={Boolean(lastReceipt)}
         onClose={() => setLastReceipt(null)}
-        isPrintModal={true}
-        maxWidthClass="max-w-sm print:max-w-none"
-        zIndexClass="z-50"
-        scrimClassName="bg-black/45 print:bg-white print:p-0 print:static print:z-auto"
-      >
-        {retainedReceipt && (
-          <div
-            data-sq="panel"
-            data-sq-border="solid"
-            className="printable-document print-format-80mm bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 text-center"
-          >
-            <div
-              data-sq="tile-lg"
-              data-sq-border="none"
-              className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 mx-auto flex items-center justify-center mb-3 print:hidden"
-            >
-              <CheckCircle2 size={24} />
-            </div>
-            <h3 className="t-card font-semibold text-[var(--ink)] mb-1">
-              {isRtl ? 'وصل التحصيل جاهز' : 'Ticket de Caisse Validé'}
-            </h3>
-            <p className="t-small mb-4 tabular-nums font-semibold text-[var(--brand-text)]">{retainedReceipt.receiptNumber}</p>
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2 text-start mb-5"
-            >
-              <div className="flex justify-between">
-                <span>Client :</span>
-                <span className="font-semibold">{retainedReceipt.clientName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Service :</span>
-                <span className="font-semibold">{retainedReceipt.serviceName}</span>
-              </div>
-              <div className="flex justify-between font-semibold pt-2 border-t border-[var(--atr-divider)]">
-                <span>Total :</span>
-                <span className="text-[var(--brand-text)] tabular-nums">
-                  {formatMoney(retainedReceipt.amountDzd + retainedReceipt.timbreFiscalDzd, 'DZD')}
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
-              <Button
-                type="button"
-                tone="soft"
-                size={40}
-                onClick={() => setLastReceipt(null)}
-              >
-                Fermer
-              </Button>
-              <Button
-                type="button"
-                tone="accent"
-                size={40}
-                leading={<Printer size={14} />}
-                onClick={() => {
-                  window.print();
-                  setLastReceipt(null);
-                }}
-              >
-                Imprimer
-              </Button>
-            </div>
-          </div>
-        )}
-      </KineticModalShell>
+        language={language}
+        format="80mm"
+        docTypeKey="pos_receipt_80mm"
+        title={isRtl ? 'وصل التحصيل جاهز' : 'Ticket de Caisse Validé'}
+        subtitle={retainedReceipt?.receiptNumber}
+        pages={
+          retainedReceipt
+            ? ([
+                {
+                  id: String(retainedReceipt.receiptNumber || 'receipt'),
+                  title: isRtl ? 'وصل التحصيل جاهز' : 'Ticket de Caisse Validé',
+                  subtitle: retainedReceipt.receiptNumber,
+                  sections: [
+                    {
+                      rows: [
+                        { label: 'Client', value: retainedReceipt.clientName },
+                        { label: 'Service', value: retainedReceipt.serviceName },
+                        ...(retainedReceipt.timbreFiscalDzd > 0
+                          ? [{ label: 'Timbre Art. 317', value: formatMoney(retainedReceipt.timbreFiscalDzd, businessCurrency) }]
+                          : []),
+                        {
+                          label: 'Total',
+                          value: formatMoney(retainedReceipt.amountDzd + retainedReceipt.timbreFiscalDzd, businessCurrency),
+                        },
+                      ],
+                    },
+                  ],
+                  qrValue: `ATRIUM:SALON:${retainedReceipt.receiptNumber}`,
+                },
+              ] satisfies PrintSheetPage[])
+            : []
+        }
+      />
 
       {isChairScannerOpen && (
         <UniversalCameraScannerModal

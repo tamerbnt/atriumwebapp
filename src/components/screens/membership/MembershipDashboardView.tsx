@@ -22,6 +22,7 @@ import {
   selectCurrentTrainerCommissionsFromState,
   selectCurrentRentableUnitsFromState,
   selectCurrentRentalBookingsFromState,
+  selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { computeMembershipRetentionSummary, isGymCourtOrResourceUnit } from '../../../utils/membershipDepth';
 import { centimesToDzd } from '../../../utils/money';
@@ -75,6 +76,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
     trainerCommissions,
     rentableUnits,
     rentalBookings,
+    currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
       sales: selectCurrentSalesFromState(s),
@@ -85,9 +87,12 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
       trainerCommissions: selectCurrentTrainerCommissionsFromState(s),
       rentableUnits: selectCurrentRentableUnitsFromState(s),
       rentalBookings: selectCurrentRentalBookingsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
+  const rfidExpiryWarningDays = Math.max(1, currentBusinessConfig?.categorySettings?.rfidExpiryWarningDays ?? 14);
+  const studioCapacity = Math.max(1, currentBusinessConfig?.categorySettings?.studioCapacity ?? 40);
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -118,10 +123,10 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
   const riskOptions = useMemo(
     () => [
       { id: 'all', label: localizeText(language, 'Tous', 'All', 'الكل') },
-      { id: 'expiring', label: localizeText(language, '<14j', '<14d', '<14ي') },
+      { id: 'expiring', label: localizeText(language, `<${rfidExpiryWarningDays}j`, `<${rfidExpiryWarningDays}d`, `<${rfidExpiryWarningDays}ي`) },
       { id: 'inactive', label: localizeText(language, 'Expirés', 'Expired', 'منتهي') },
     ],
-    [language]
+    [language, rfidExpiryWarningDays]
   );
   const cohortOptions = useMemo(
     () => [
@@ -173,8 +178,10 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
         period: '30d',
         cardFilters: filters,
         language,
+        rfidExpiryWarningDays,
+        studioCapacity,
       }),
-    [members, memberCheckIns, sales, leads, filters, language]
+    [members, memberCheckIns, sales, leads, filters, language, rfidExpiryWarningDays, studioCapacity]
   );
 
   const retentionSummary = useMemo(() => {

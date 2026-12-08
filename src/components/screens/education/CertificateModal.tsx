@@ -10,13 +10,17 @@ import {
   Share2,
 } from 'lucide-react';
 import {
+  showToast,
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentEduStudentsFromState,
   selectCurrentEduCohortsFromState,
+  selectCurrentEduAttendanceFromState,
+  selectCurrentEduGradesFromState,
   selectCurrentBusinessFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { computeWeightedAverageOnScale } from '../../../utils/educationDepth';
 import { EduCertificate } from '../../../types';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -53,15 +57,33 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
-  const { eduStudents, eduCohorts, currentBusiness, businessConfig, accountFullName } = useAtriumSelector(
+  const {
+    eduStudents,
+    eduCohorts,
+    eduAttendance,
+    eduGrades,
+    currentBusiness,
+    businessConfig,
+    accountFullName,
+  } = useAtriumSelector(
     (s) => ({
       eduStudents: selectCurrentEduStudentsFromState(s),
       eduCohorts: selectCurrentEduCohortsFromState(s),
+      eduAttendance: selectCurrentEduAttendanceFromState(s),
+      eduGrades: selectCurrentEduGradesFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
       businessConfig: selectCurrentBusinessConfigFromState(s),
       accountFullName: s.account?.fullName,
     }),
     shallowEqualObjects
+  );
+  const passingGradeOutOf20 = Math.max(
+    0,
+    Number(businessConfig?.categorySettings?.passingGradeOutOf20 ?? 10)
+  );
+  const minAttendancePercentForCertificate = Math.max(
+    0,
+    Number(businessConfig?.categorySettings?.minAttendancePercentForCertificate ?? 80)
   );
   const { issueEduCertificate, reissueEduCertificate, revokeEduCertificate } = useAtriumActions();
   const certTemplate = useResolvedPrintTemplate('edu_cert', 'service_attestation');
@@ -120,9 +142,65 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   const selectedStudent = eduStudents.find((s) => s.id === studentId);
   const selectedCohort = eduCohorts.find((c) => c.id === cohortId);
 
+  const studentAttRecords = selectedStudent
+    ? eduAttendance.filter(
+        (a) => a.studentId === selectedStudent.id && (!selectedCohort || a.cohortId === selectedCohort.id)
+      )
+    : [];
+  const effectiveAttendancePct =
+    studentAttRecords.length > 0
+      ? Math.round(
+          (studentAttRecords.filter((a) => a.status === 'Present' || a.status === 'Late').length /
+            studentAttRecords.length) *
+            1000
+        ) / 10
+      : Number(selectedStudent?.attendanceRatePercent ?? 100);
+
+  const studentGradeRecords =
+    selectedStudent && selectedCohort
+      ? eduGrades.filter((g) => g.studentId === selectedStudent.id && g.cohortId === selectedCohort.id)
+      : [];
+  const recordedAvgOutOf20 =
+    studentGradeRecords.length > 0 ? computeWeightedAverageOnScale(studentGradeRecords, 20) : null;
+  const effectiveGradeOutOf20 =
+    recordedAvgOutOf20 !== null
+      ? recordedAvgOutOf20
+      : averageGrade > 20
+      ? Math.round((averageGrade / 5) * 100) / 100
+      : averageGrade;
+
+  const passesGradeThreshold = effectiveGradeOutOf20 >= passingGradeOutOf20;
+  const passesAttendanceThreshold =
+    effectiveAttendancePct >= minAttendancePercentForCertificate;
+  const meetsCertEligibility = passesGradeThreshold && passesAttendanceThreshold;
+
   const handleIssue = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedStudent || !selectedCohort) return;
+    if (!passesAttendanceThreshold) {
+      showToast({
+        type: 'error',
+        title: L('Insufficient Attendance', 'Assiduité insuffisante', 'نسبة الحضور غير كافية'),
+        message: L(
+          `${selectedStudent.fullName} has ${effectiveAttendancePct}% attendance (minimum required: ${minAttendancePercentForCertificate}%).`,
+          `${selectedStudent.fullName} affiche ${effectiveAttendancePct}% d’assiduité (minimum requis : ${minAttendancePercentForCertificate}%).`,
+          `نسبة حضور ${selectedStudent.fullName} هي ${effectiveAttendancePct}% (الحد الأدنى المطلوب: ${minAttendancePercentForCertificate}%).`
+        ),
+      });
+      return;
+    }
+    if (!passesGradeThreshold) {
+      showToast({
+        type: 'error',
+        title: L('Below Passing Grade', 'Moyenne insuffisante', 'المعدل دون عتبة النجاح'),
+        message: L(
+          `Grade ${effectiveGradeOutOf20}/20 is below the configured ${passingGradeOutOf20}/20 passing threshold.`,
+          `La moyenne ${effectiveGradeOutOf20}/20 est inférieure au seuil requis (${passingGradeOutOf20}/20).`,
+          `المعدل ${effectiveGradeOutOf20}/20 أقل من عتبة النجاح (${passingGradeOutOf20}/20).`
+        ),
+      });
+      return;
+    }
 
     const cert = issueEduCertificate({
       studentId: selectedStudent.id,
@@ -130,7 +208,10 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
       cohortId: selectedCohort.id,
       courseTitle: selectedCohort.courseTitle,
       issueDate: new Date().toISOString().split('T')[0],
-      averageGradeScore: averageGrade,
+      averageGradeScore:
+        recordedAvgOutOf20 !== null
+          ? Math.round((recordedAvgOutOf20 / 20) * 100)
+          : averageGrade,
       honors,
       signatoryName,
       signatoryTitle,
@@ -421,11 +502,32 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 />
               </div>
 
+              {selectedStudent && (
+                <div
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className={`p-3 t-cap flex flex-wrap items-center justify-between gap-2 ${
+                    meetsCertEligibility
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200'
+                      : 'bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200'
+                  }`}
+                >
+                  <div>
+                    <span className="font-semibold">
+                      {L('Eligibility Check:', 'Éligibilité académique :', 'شروط الأهلية:')}
+                    </span>{' '}
+                    {L('Grade', 'Moyenne', 'المعدل')}: {effectiveGradeOutOf20}/20 ({L('min', 'min', 'الحد')}{' '}
+                    {passingGradeOutOf20}/20) · {L('Attendance', 'Présence', 'الحضور')}:{' '}
+                    {effectiveAttendancePct}% ({L('min', 'min', 'الحد')} {minAttendancePercentForCertificate}%)
+                  </div>
+                </div>
+              )}
+
               <div className="pt-4 flex justify-end gap-2.5 border-t border-[var(--atr-divider)]">
                 <Button tone="soft" size={40} type="button" onClick={onClose}>
                   {t('common_cancel')}
                 </Button>
-                <Button tone="accent" size={40} leading={<FileCheck size={14} />} type="submit">
+                <Button tone="accent" size={40} leading={<FileCheck size={14} />} type="submit" disabled={!meetsCertEligibility}>
                   {t('edu_cert_generate')}
                 </Button>
               </div>

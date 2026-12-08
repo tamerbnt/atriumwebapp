@@ -74,6 +74,7 @@ import { FilterSelect } from '../../ui/FilterSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -218,6 +219,7 @@ const getBatStatusBadge = (
 
 export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ initialTab }) => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -313,20 +315,52 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
     [businessConfig?.onboardingContext?.selectedTradeId, currentSelectedProject?.isNonPrintPreset]
   );
 
+  const requireBatBeforePrint =
+    businessConfig?.categorySettings?.requireBatBeforePrint ?? true;
+
+  const isOrderBlockedByBat = useCallback(
+    (order: PMPrintOrder): boolean => {
+      if (!requireBatBeforePrint) return false;
+      const proj = pmProjects.find((p) => p.id === order.projectId);
+      if (proj?.isNonPrintPreset) return false;
+      return !pmBatDeliverables.some(
+        (b) => b.projectId === order.projectId && b.approvalStatus === 'approved'
+      );
+    },
+    [requireBatBeforePrint, pmProjects, pmBatDeliverables]
+  );
+
+  const CP_VALID_TABS = [
+    'portfolio',
+    'gantt',
+    'billing',
+    'timesheets',
+    'catalog',
+    'orders',
+    'bat',
+    'files',
+    'expenses',
+  ] as const;
+  const resolvedSubTab = CP_VALID_TABS.includes(
+    activePmSubScreen as (typeof CP_VALID_TABS)[number]
+  )
+    ? activePmSubScreen
+    : initialTab || 'portfolio';
+
   const rawTab: 'portfolio' | 'gantt' | 'billing' | 'timesheets' | 'catalog' | 'orders' | 'bat' | 'expenses' =
-    activePmSubScreen === 'gantt' || initialTab === 'gantt'
+    resolvedSubTab === 'gantt'
       ? 'gantt'
-      : activePmSubScreen === 'billing' || initialTab === 'billing'
+      : resolvedSubTab === 'billing'
       ? 'billing'
-      : activePmSubScreen === 'timesheets' || initialTab === 'timesheets'
+      : resolvedSubTab === 'timesheets'
       ? 'timesheets'
-      : activePmSubScreen === 'catalog' || initialTab === 'catalog'
+      : resolvedSubTab === 'catalog'
       ? 'catalog'
-      : activePmSubScreen === 'orders' || initialTab === 'orders'
+      : resolvedSubTab === 'orders'
       ? 'orders'
-      : activePmSubScreen === 'bat' || activePmSubScreen === 'files' || initialTab === 'bat'
+      : resolvedSubTab === 'bat' || resolvedSubTab === 'files'
       ? 'bat'
-      : activePmSubScreen === 'expenses' || initialTab === 'expenses'
+      : resolvedSubTab === 'expenses'
       ? 'expenses'
       : 'portfolio';
 
@@ -354,7 +388,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
     setActiveTab
   );
 
-  const prevInitialTabRef = useRef(initialTab);
+  const prevInitialTabRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (initialTab && prevInitialTabRef.current !== initialTab) {
       prevInitialTabRef.current = initialTab;
@@ -905,7 +939,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           ? 'Standard'
           : 'Standard',
         statusVariant: 'info',
-        metricPrimary: formatMoney(item.unitCostDzd, 'DZD'),
+        metricPrimary: formatMoney(item.unitCostDzd, businessCurrency),
         metricSecondary: item.material,
         branchName: br.name,
         branchCode: br.code,
@@ -917,7 +951,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         detailCol2: {
           heading: isAr ? 'المادة' : isEn ? 'Material' : 'Support',
           primaryText: item.material,
-          secondaryText: formatMoney(item.unitCostDzd, 'DZD'),
+          secondaryText: formatMoney(item.unitCostDzd, businessCurrency),
         },
         detailCol3: {
           heading: isAr ? 'التوافر والفرع' : isEn ? 'Availability' : 'Disponibilité',
@@ -926,7 +960,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         },
       };
     },
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, currentBranch, language, isAr, isEn, businessCurrency]
   );
 
   const getOrderRowMeta = useCallback(
@@ -941,7 +975,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         categoryLabel: `${order.items.length} réf. (${totalQty} u)`,
         statusLabel: badge.label,
         statusVariant: badge.variant,
-        metricPrimary: formatMoney(order.totalCostDzd, 'DZD'),
+        metricPrimary: formatMoney(order.totalCostDzd, businessCurrency),
         metricSecondary: order.createdAt.slice(0, 10),
         branchName: br.name,
         branchCode: br.code,
@@ -953,7 +987,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         },
         detailCol2: {
           heading: isAr ? 'المالية' : isEn ? 'Totals' : 'Valorisation',
-          primaryText: formatMoney(order.totalCostDzd, 'DZD'),
+          primaryText: formatMoney(order.totalCostDzd, businessCurrency),
           secondaryText: badge.label,
         },
         detailCol3: {
@@ -1033,7 +1067,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           : isRej
           ? 'blocked'
           : 'warning',
-        metricPrimary: formatMoney(exp.amountDzd, 'DZD'),
+        metricPrimary: formatMoney(exp.amountDzd, businessCurrency),
         metricSecondary: comp.missingReceiptFlagged
           ? t('pm_depth_missing_receipt_badge')
           : exp.hasFiscalInvoice
@@ -1058,12 +1092,12 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         },
         detailCol3: {
           heading: isAr ? 'المبلغ والحالة' : isEn ? 'Amount & Status' : 'Montant & Statut',
-          primaryText: formatMoney(exp.amountDzd, 'DZD'),
+          primaryText: formatMoney(exp.amountDzd, businessCurrency),
           secondaryText: isApp ? (isAr ? 'معتمد' : 'Validé') : isRej ? (isAr ? 'مرفوض' : 'Rejeté') : isAr ? 'قيد الانتظار' : 'En attente',
         },
       };
     },
-    [branchesById, currentBranch, language, isAr, isEn, t]
+    [branchesById, currentBranch, language, isAr, isEn, t, businessCurrency]
   );
 
   // Columns
@@ -1120,7 +1154,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         align: 'right',
         renderCell: (item) => (
           <div className="tabular-nums t-small font-semibold text-[var(--ink)]">
-            {formatMoney(item.unitCostDzd, 'DZD')}
+            {formatMoney(item.unitCostDzd, businessCurrency)}
           </div>
         ),
       },
@@ -1219,7 +1253,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         align: 'right',
         renderCell: (order) => (
           <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(order.totalCostDzd, 'DZD')}
+            {formatMoney(order.totalCostDzd, businessCurrency)}
           </div>
         ),
       },
@@ -1339,7 +1373,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         align: 'right',
         renderCell: (exp) => (
           <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
-            {formatMoney(exp.amountDzd, 'DZD')}
+            {formatMoney(exp.amountDzd, businessCurrency)}
           </span>
         ),
       },
@@ -1618,15 +1652,15 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 ? 'Field Expenses Consumed'
                 : 'Dépenses Terrain Consommées',
               valueCount: totalExpensesSpent,
-              formatValue: (v) => formatMoney(Math.round(v), 'DZD'),
+              formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
               badgeCount: burnRatePercent,
               badgePrefix: '',
               badgeSuffix: `% ${isAr ? 'مستهلك' : isEn ? 'used' : 'consommé'}`,
               caption: isAr
-                ? `سقف المشروع: ${formatMoney(fieldExpensesLimit, 'DZD')}`
+                ? `سقف المشروع: ${formatMoney(fieldExpensesLimit, businessCurrency)}`
                 : isEn
-                ? `Project Cap: ${formatMoney(fieldExpensesLimit, 'DZD')}`
-                : `Plafond : ${formatMoney(fieldExpensesLimit, 'DZD')}`,
+                ? `Project Cap: ${formatMoney(fieldExpensesLimit, businessCurrency)}`
+                : `Plafond : ${formatMoney(fieldExpensesLimit, businessCurrency)}`,
             }}
           />
         )}
@@ -1708,7 +1742,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     </span>
                   </div>
                   <span className="tabular-nums shrink-0">
-                    {t('pm_depth_real_profit')}: {formatMoney(selectedProjectProfitability.realProfitDzd, 'DZD')}
+                    {t('pm_depth_real_profit')}: {formatMoney(selectedProjectProfitability.realProfitDzd, businessCurrency)}
                   </span>
                 </div>
               )}
@@ -1755,14 +1789,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       </span>{' '}
                       · {isAr ? 'السقف المعتمد:' : isEn ? 'Cap:' : 'Plafond autorisé :'}{' '}
                       <span className="tabular-nums font-semibold">
-                        {formatMoney(selectedProject?.maxFieldExpensesDzd || 0, 'DZD')}
+                        {formatMoney(selectedProject?.maxFieldExpensesDzd || 0, businessCurrency)}
                       </span>
                       {selectedProjectProfitability && (
                         <>
                           {' '}
                           · {t('pm_depth_real_profit')}:{' '}
                           <span className="tabular-nums font-semibold">
-                            {formatMoney(selectedProjectProfitability.realProfitDzd, 'DZD')}
+                            {formatMoney(selectedProjectProfitability.realProfitDzd, businessCurrency)}
                           </span>
                         </>
                       )}
@@ -1778,7 +1812,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           isOverThreshold ? 'text-red-600 font-semibold' : 'text-[var(--ink)]'
                         }`}
                       >
-                        {formatMoney(totalExpensesSpent, 'DZD')} ({burnRatePercent}%)
+                        {formatMoney(totalExpensesSpent, businessCurrency)} ({burnRatePercent}%)
                       </span>
                     </div>
                     <div className="w-full h-2.5 rounded-full bg-[var(--chip)] overflow-hidden">
@@ -1829,13 +1863,13 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           <div className="flex justify-between">
                             <span>{isAr ? 'الميزانية الإجمالية:' : isEn ? 'Global Cap:' : 'Plafond Global:'}</span>
                             <span className="tabular-nums font-semibold text-[var(--ink)]">
-                              {formatMoney(p.budgetCapDzd, 'DZD')}
+                              {formatMoney(p.budgetCapDzd, businessCurrency)}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>{isAr ? 'مصاريف الميدان:' : isEn ? 'Field Spend:' : 'Dépenses Terrain:'}</span>
                             <span className="tabular-nums">
-                              {formatMoney(spent, 'DZD')} / {formatMoney(limit, 'DZD')}
+                              {formatMoney(spent, businessCurrency)} / {formatMoney(limit, businessCurrency)}
                             </span>
                           </div>
                         </div>
@@ -1964,7 +1998,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     </div>
                     <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-between">
                       <span className="tabular-nums font-semibold t-label text-[var(--ink)]">
-                        {formatMoney(item.unitCostDzd, 'DZD')}
+                        {formatMoney(item.unitCostDzd, businessCurrency)}
                       </span>
                       <AtriumButton
                         type="button"
@@ -2127,7 +2161,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     <div className="pt-3 border-t border-[var(--atr-divider)] flex justify-between items-center t-cap">
                       <span className="text-[var(--muted)]">Total :</span>
                       <span className="tabular-nums font-semibold text-[var(--ink)]">
-                        {formatMoney(order.totalCostDzd, 'DZD')}
+                        {formatMoney(order.totalCostDzd, businessCurrency)}
                       </span>
                     </div>
                   </div>
@@ -2455,7 +2489,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           </div>
                         </div>
                         <span className="tabular-nums font-semibold t-label text-[var(--ink)] shrink-0">
-                          {formatMoney(exp.amountDzd, 'DZD')}
+                          {formatMoney(exp.amountDzd, businessCurrency)}
                         </span>
                       </div>
                     );
@@ -2730,7 +2764,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             )}
             <InspectorSection index={1}>
               <InspectorBigStat
-                value={formatMoney(item.unitCostDzd, 'DZD')}
+                value={formatMoney(item.unitCostDzd, businessCurrency)}
                 tone="accent"
                 caption={`${item.material} · ${item.dimensions}`}
               />
@@ -2802,9 +2836,17 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             </InspectorSection>
             <InspectorSection index={1}>
               <InspectorBigStat
-                value={formatMoney(order.totalCostDzd, 'DZD')}
+                value={formatMoney(order.totalCostDzd, businessCurrency)}
                 tone="accent"
-                caption={`${order.items.reduce((a, i) => a + i.quantity, 0)} unité(s) · ${order.projectTitle}`}
+                caption={`${order.items.reduce((a, i) => a + i.quantity, 0)} unité(s) · ${order.projectTitle}${
+                  isOrderBlockedByBat(order)
+                    ? isAr
+                      ? ' · يتطلب اعتماد BAT قبل الطباعة'
+                      : isEn
+                      ? ' · Approved BAT required before print'
+                      : ' · Validation BAT requise avant impression'
+                    : ''
+                }`}
               />
             </InspectorSection>
             <InspectorSection index={2} title={isAr ? 'تفاصيل المواد' : `Articles commandés (${order.items.length})`}>
@@ -2813,8 +2855,8 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   <InspectorListItem
                     key={`${it.collateralItemId}-${idx}`}
                     title={it.itemTitle}
-                    subtitle={`${it.quantity} × ${formatMoney(it.unitPriceDzd, 'DZD')}`}
-                    metaRight={formatMoney(it.quantity * it.unitPriceDzd, 'DZD')}
+                    subtitle={`${it.quantity} × ${formatMoney(it.unitPriceDzd, businessCurrency)}`}
+                    metaRight={formatMoney(it.quantity * it.unitPriceDzd, businessCurrency)}
                     isLast={idx === order.items.length - 1}
                   />
                 ))}
@@ -2852,7 +2894,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                         title: order.orderNumber,
                         subtitle: order.projectTitle,
                         badgeText: order.status,
-                        metaLines: [`${order.items.length} réf. · ${formatMoney(order.totalCostDzd, 'DZD')}`],
+                        metaLines: [`${order.items.length} réf. · ${formatMoney(order.totalCostDzd, businessCurrency)}`],
                         qrValue: url,
                         barcodeValue: order.orderNumber,
                         barcodeFormat: 'code128',
@@ -2872,7 +2914,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                         title: order.orderNumber,
                         subtitle: order.projectTitle,
                         badgeText: order.status,
-                        metaLines: [`${order.items.length} réf. · ${formatMoney(order.totalCostDzd, 'DZD')}`],
+                        metaLines: [`${order.items.length} réf. · ${formatMoney(order.totalCostDzd, businessCurrency)}`],
                         qrValue: url,
                         barcodeValue: order.orderNumber,
                         barcodeFormat: 'code128',
@@ -3016,7 +3058,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           <>
             <InspectorSection index={0}>
               <InspectorBigStat
-                value={formatMoney(exp.amountDzd, 'DZD')}
+                value={formatMoney(exp.amountDzd, businessCurrency)}
                 tone="accent"
                 caption={`${exp.declaredByUserName} · ${exp.hasFiscalInvoice ? 'Facture Fiscale NIF' : 'Reçu Simple'}`}
               />
@@ -3111,7 +3153,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           {ci.item.title}
                         </div>
                         <div className="t-cap text-[var(--muted)] tabular-nums">
-                          {formatMoney(ci.item.unitCostDzd, 'DZD')} / unité
+                          {formatMoney(ci.item.unitCostDzd, businessCurrency)} / unité
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -3150,7 +3192,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               <div className="flex justify-between items-center t-label font-semibold">
                 <span>{isAr ? 'الإجمالي التقديري:' : 'Total Estimé HT :'}</span>
                 <span className="tabular-nums t-body text-[var(--brand-text)]">
-                  {formatMoney(cartTotalDzd, 'DZD')}
+                  {formatMoney(cartTotalDzd, businessCurrency)}
                 </span>
               </div>
               <AtriumButton
@@ -3327,8 +3369,8 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           onClose={() => setSharePrintOrder(null)}
           language={language}
           title={`${sharePrintOrder.orderNumber} · ${sharePrintOrder.projectTitle}`}
-          subtitle={`${sharePrintOrder.items.length} réf. · ${formatMoney(sharePrintOrder.totalCostDzd, 'DZD')}`}
-          shareText={`${sharePrintOrder.orderNumber} — ${sharePrintOrder.projectTitle} (${formatMoney(sharePrintOrder.totalCostDzd, 'DZD')})`}
+          subtitle={`${sharePrintOrder.items.length} réf. · ${formatMoney(sharePrintOrder.totalCostDzd, businessCurrency)}`}
+          shareText={`${sharePrintOrder.orderNumber} — ${sharePrintOrder.projectTitle} (${formatMoney(sharePrintOrder.totalCostDzd, businessCurrency)})`}
           verifyUrl={buildVerificationUrl(`ATRIUM:PMO:${sharePrintOrder.orderNumber}`)}
           qrValue={buildVerificationUrl(`ATRIUM:PMO:${sharePrintOrder.orderNumber}`)}
           filenameBase={`bon-print-${sharePrintOrder.orderNumber}`}
@@ -3336,7 +3378,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             title: sharePrintOrder.orderNumber,
             subtitle: sharePrintOrder.projectTitle,
             badgeText: sharePrintOrder.status,
-            metaLines: [`${sharePrintOrder.items.length} réf. · ${formatMoney(sharePrintOrder.totalCostDzd, 'DZD')}`],
+            metaLines: [`${sharePrintOrder.items.length} réf. · ${formatMoney(sharePrintOrder.totalCostDzd, businessCurrency)}`],
             qrValue: buildVerificationUrl(`ATRIUM:PMO:${sharePrintOrder.orderNumber}`),
             barcodeValue: sharePrintOrder.orderNumber,
             barcodeFormat: 'code128',
@@ -3347,7 +3389,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               title: sharePrintOrder.orderNumber,
               subtitle: sharePrintOrder.projectTitle,
               badgeText: sharePrintOrder.status,
-              metaLines: [`${sharePrintOrder.items.length} réf. · ${formatMoney(sharePrintOrder.totalCostDzd, 'DZD')}`],
+              metaLines: [`${sharePrintOrder.items.length} réf. · ${formatMoney(sharePrintOrder.totalCostDzd, businessCurrency)}`],
               qrValue: buildVerificationUrl(`ATRIUM:PMO:${sharePrintOrder.orderNumber}`),
               barcodeValue: sharePrintOrder.orderNumber,
               barcodeFormat: 'code128',

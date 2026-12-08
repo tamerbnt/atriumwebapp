@@ -45,6 +45,7 @@ export function evaluateMemberCheckIn(
     duplicateWindowMinutes?: number;
     overrideReason?: string;
     allowExpiredOrQuotaOverride?: boolean;
+    expiringWarningDays?: number;
   }
 ): CheckInEvaluationResult {
   const nowMs = Date.parse(nowIso) || Date.now();
@@ -137,7 +138,8 @@ export function evaluateMemberCheckIn(
     remainingBefore !== undefined && remainingBefore !== null
       ? Math.max(0, remainingBefore - (hasFiniteSessions ? 1 : 0))
       : undefined;
-  const isWarning = daysLeft <= 5 || isExpiredMember || isQuotaZero;
+  const warnDays = Math.max(0, options?.expiringWarningDays ?? 5);
+  const isWarning = daysLeft <= warnDays || isExpiredMember || isQuotaZero;
 
   return {
     allowed: true,

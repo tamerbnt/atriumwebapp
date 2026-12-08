@@ -1464,7 +1464,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
               return l3(language, 'STUDIO DISPONIBLE', 'STUDIO READY', 'المكتب جاهز');
             })()}
             summary={(() => {
-              const canSeeFinance = role !== 'subcontractor';
+              const canSeeFinance = role === 'owner' || role === 'external_accountant';
               const unbilledCount = timeLogs.filter((t) => !t.isInvoiced).length;
               if (timerPreview.isRunning) {
                 return canSeeFinance
@@ -1496,7 +1496,9 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
                   );
             })()}
             stats={[
-              { value: invoices.filter((i) => i.status !== 'Paid').length, label: l3(language, 'À encaisser', 'Unpaid', 'غير محصلة') },
+              ...(role === 'owner' || role === 'external_accountant'
+                ? [{ value: invoices.filter((i) => i.status !== 'Paid').length, label: l3(language, 'À encaisser', 'Unpaid', 'غير محصلة') }]
+                : [{ value: proposals.filter((p) => p.status === 'Pending').length, label: l3(language, 'Devis', 'Quotes', 'العروض') }]),
               { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
               { value: timeLogs.filter((t) => !t.isInvoiced).length, label: l3(language, 'Non facturées', 'Unbilled', 'غير مفوترة') },
             ]}

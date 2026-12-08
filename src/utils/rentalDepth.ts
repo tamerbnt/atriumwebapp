@@ -61,13 +61,15 @@ export interface OverlapCheckCandidate {
 
 export interface OverlapCheckResult {
   hasOverlap: boolean;
-  reasonCode?: 'INVALID_WINDOW' | 'RENTAL_BOOKING_OVERLAP';
+  reasonCode?: 'INVALID_WINDOW' | 'RENTAL_BOOKING_OVERLAP' | 'RENTAL_TURNOVER_BUFFER';
   conflictingBooking?: RentalBooking;
+  bufferConflict?: boolean;
 }
 
 export function detectRentalBookingOverlap(
   candidate: OverlapCheckCandidate,
-  existingBookings: RentalBooking[]
+  existingBookings: RentalBooking[],
+  options?: { turnoverBufferHours?: number }
 ): OverlapCheckResult {
   const startMs = Date.parse(candidate.startDateTime);
   const endMs = Date.parse(candidate.endDateTime);
@@ -80,6 +82,9 @@ export function detectRentalBookingOverlap(
   if (!candidate.unitId) {
     return { hasOverlap: false };
   }
+
+  const bufferHours = Math.max(0, Number(options?.turnoverBufferHours ?? 0));
+  const bufferMs = bufferHours * 3_600_000;
 
   for (const existing of existingBookings) {
     if (candidate.id && existing.id === candidate.id) continue;
@@ -96,12 +101,23 @@ export function detectRentalBookingOverlap(
       continue;
     }
 
-    // Half-open [start, end) overlap check: adjacent slots (end === next.start) do NOT collide
+    // Half-open [start, end) direct overlap check
     if (startMs < exEndMs && endMs > exStartMs) {
       return {
         hasOverlap: true,
         reasonCode: 'RENTAL_BOOKING_OVERLAP',
         conflictingBooking: existing,
+        bufferConflict: false,
+      };
+    }
+
+    // Turnover / cleaning buffer check [exStartMs - bufferMs, exEndMs + bufferMs)
+    if (bufferMs > 0 && startMs < exEndMs + bufferMs && endMs > exStartMs - bufferMs) {
+      return {
+        hasOverlap: true,
+        reasonCode: 'RENTAL_TURNOVER_BUFFER',
+        conflictingBooking: existing,
+        bufferConflict: true,
       };
     }
   }
@@ -249,6 +265,7 @@ export function computeLateReturnFee(input: {
   dailyRate?: number;
   graceMinutes?: number;
   overtimeMultiplier?: number;
+  overtimeHourlyFeeDzd?: number;
 }): LateReturnFeeResult {
   const scheduledMs = Date.parse(input.scheduledEndDateTime);
   const actualMs = Date.parse(input.actualReturnDateTime);
@@ -276,13 +293,20 @@ export function computeLateReturnFee(input: {
   }
 
   const billableLateHours = Math.ceil(billableLateMinutes / 60);
-  const overtimeMultiplier = Math.max(1, Number(input.overtimeMultiplier ?? 1.25));
-  const rawHourly = Math.max(0, Number(input.hourlyRate || 0));
-  const fallbackFromDaily =
-    rawHourly > 0 ? rawHourly : Math.max(0, Number(input.dailyRate || 0) / 8);
-  const lateFeeDzd = roundHalfAwayFromZero(
-    billableLateHours * fallbackFromDaily * overtimeMultiplier
-  );
+  let lateFeeDzd = 0;
+  if (input.overtimeHourlyFeeDzd !== undefined && Number(input.overtimeHourlyFeeDzd) >= 0) {
+    lateFeeDzd = roundHalfAwayFromZero(
+      billableLateHours * Number(input.overtimeHourlyFeeDzd)
+    );
+  } else {
+    const overtimeMultiplier = Math.max(1, Number(input.overtimeMultiplier ?? 1.25));
+    const rawHourly = Math.max(0, Number(input.hourlyRate || 0));
+    const fallbackFromDaily =
+      rawHourly > 0 ? rawHourly : Math.max(0, Number(input.dailyRate || 0) / 8);
+    lateFeeDzd = roundHalfAwayFromZero(
+      billableLateHours * fallbackFromDaily * overtimeMultiplier
+    );
+  }
 
   return {
     overdueMinutes,

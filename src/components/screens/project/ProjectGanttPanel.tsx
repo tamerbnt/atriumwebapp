@@ -4,6 +4,8 @@ import type { PMMilestone, PMProject } from '../../../types/index';
 import { buildGanttTimelineItems } from '../../../utils/projectDepth';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { showToast } from '../../../services/store';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -28,6 +30,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
   onApproveMilestonePartial,
 }) => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -336,9 +339,21 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                                   ? `Mark ${msObj.title} pending`
                                   : `Complete ${msObj.title}`
                               }
-                              onClick={() =>
-                                onApproveMilestonePartial(msObj.id, msObj.isCompleted ? 0 : 100)
-                              }
+                              onClick={() => {
+                                if (!msObj.isCompleted && depObj && !depObj.isCompleted) {
+                                  showToast({
+                                    type: 'warning',
+                                    title: isAr ? 'مرحلة سابقة غير مكتملة' : isEn ? 'Prerequisite incomplete' : 'Jalon prérequis incomplet',
+                                    message: isAr
+                                      ? `أكمل «${depObj.title}» قبل إغلاق «${msObj.title}».`
+                                      : isEn
+                                      ? `Complete "${depObj.title}" before closing "${msObj.title}".`
+                                      : `Complétez « ${depObj.title} » avant de valider « ${msObj.title} ».`,
+                                  });
+                                  return;
+                                }
+                                onApproveMilestonePartial(msObj.id, msObj.isCompleted ? 0 : 100);
+                              }}
                               className="cursor-pointer shrink-0"
                             >
                               {msObj.isCompleted ? (
@@ -362,7 +377,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                               <span>{item.subtitle}</span>
                               {msObj && (msObj.amountDzd || 0) > 0 && (
                                 <span className="tabular-nums">
-                                  · {formatMoney(msObj.amountDzd || 0, 'DZD')}
+                                  · {formatMoney(msObj.amountDzd || 0, businessCurrency)}
                                 </span>
                               )}
                               {depObj && (

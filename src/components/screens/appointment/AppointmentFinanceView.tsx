@@ -16,9 +16,13 @@ import {
   shallowEqualObjects,
   selectCurrentAppointmentsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentSalonPrepaidPackagesFromState,
   selectCurrentSalonGiftCardsFromState,
 } from '../../../services/store';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
+import { Button } from '@/atrium/core';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { StylistPayout } from '../../../types/index';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -38,6 +42,7 @@ import {
   ActiveFilterChip,
   KineticFilterModal,
   KineticFilterSection,
+  KineticModalShell,
   KineticSlideOverInspector,
   InspectorSection,
   InspectorQuickActions,
@@ -61,6 +66,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
     giftCards,
     branches,
     currentBranch,
+    currentBusinessConfig,
     language,
     isSyncing,
     networkMode,
@@ -74,6 +80,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
       giftCards: selectCurrentSalonGiftCardsFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       language: s.language,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -84,6 +91,9 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
   );
 
   const { updateStylistPayoutStatus, retryCloudSync } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const defaultCommissionPercent = currentBusinessConfig?.categorySettings?.defaultCommissionPercent ?? 35;
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -100,6 +110,10 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
   const [sortBy, setSortBy] = useState<string>('totalPayout');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [inspectingPayout, setInspectingPayout] = useState<StylistPayout | null>(null);
+  const [printPayout, setPrintPayout] = useState<StylistPayout | null>(null);
+  const [confirmBulkAction, setConfirmBulkAction] = useState<
+    { type: 'approve'; items: StylistPayout[] } | { type: 'pay'; ids: string[] } | null
+  >(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
 
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -198,8 +212,8 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
       'Styliste',
       'Période',
       'Soins Réalisés',
-      'Recette Soins (DZD)',
-      'Net Commission (DZD)',
+      `Recette Soins (${businessCurrency})`,
+      `Net Commission (${businessCurrency})`,
       'Statut',
       isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
     ];
@@ -213,7 +227,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
       resolveRecordBranch(p, branchesById, currentBranch, language).name,
     ]);
     downloadCsvSafe(`atrium-salon-commissions-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-  }, [sortedPayouts, isAr, isEn, branchesById, currentBranch, language]);
+  }, [sortedPayouts, isAr, isEn, branchesById, currentBranch, language, businessCurrency]);
 
   const statusOptions = useMemo(
     () => [
@@ -394,7 +408,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
 
   const getFanActions = useCallback(
     (payout: StylistPayout): KineticRowFanAction[] => [
-      ...(payout.status === 'Pending'
+      ...(!isReadOnlyAuditor && payout.status === 'Pending'
         ? [
             {
               id: 'approve',
@@ -403,7 +417,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
               onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
             },
           ]
-        : payout.status === 'Approved'
+        : !isReadOnlyAuditor && payout.status === 'Approved'
         ? [
             {
               id: 'pay',
@@ -423,7 +437,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
         },
       },
     ],
-    [isAr, isEn, updateStylistPayoutStatus]
+    [isAr, isEn, isReadOnlyAuditor, updateStylistPayoutStatus]
   );
 
   const getDetailActions = useCallback(
@@ -434,7 +448,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
         icon: <Eye className="w-3.5 h-3.5" />,
         onClick: () => setInspectingPayout(payout),
       },
-      ...(payout.status === 'Pending'
+      ...(!isReadOnlyAuditor && payout.status === 'Pending'
         ? [
             {
               id: 'approve',
@@ -443,7 +457,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
               onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
             },
           ]
-        : payout.status === 'Approved'
+        : !isReadOnlyAuditor && payout.status === 'Approved'
         ? [
             {
               id: 'pay',
@@ -454,7 +468,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
           ]
         : []),
     ],
-    [isAr, isEn, updateStylistPayoutStatus]
+    [isAr, isEn, isReadOnlyAuditor, updateStylistPayoutStatus]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -486,39 +500,29 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
       <ScreenHeaderBar
         icon={<DollarSign size={22} />}
         title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
-        primaryAction={{
-          label: isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions',
-          icon: <CheckCircle2 size={15} />,
-          dataAction: 'finance-entry',
-          disabled: metrics.pendingCount === 0,
-          tooltip:
-            metrics.pendingCount === 0
-              ? isAr
-                ? 'لا توجد عمولات قيد الانتظار'
-                : isEn
-                ? 'No pending commissions to approve'
-                : 'Aucune commission en attente'
-              : undefined,
-          onClick: () => {
-            const pending = stylistPayouts.filter((p) => p.status === 'Pending');
-            if (pending.length === 0) return;
-            runUndoBatch(
-              {
-                vertical: 'appointment_service',
-                operationType: 'bulk',
-                affectedCount: pending.length,
-                summary: isAr
-                  ? `اعتماد العمولات (${pending.length})`
-                  : isEn
-                  ? `Approve commissions (${pending.length})`
-                  : `Validation commissions (${pending.length})`,
-              },
-              () => {
-                pending.forEach((p) => updateStylistPayoutStatus(p.id, 'Approved'));
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions',
+                icon: <CheckCircle2 size={15} />,
+                dataAction: 'finance-entry',
+                disabled: metrics.pendingCount === 0,
+                tooltip:
+                  metrics.pendingCount === 0
+                    ? isAr
+                      ? 'لا توجد عمولات قيد الانتظار'
+                      : isEn
+                      ? 'No pending commissions to approve'
+                      : 'Aucune commission en attente'
+                    : undefined,
+                onClick: () => {
+                  const pending = stylistPayouts.filter((p) => p.status === 'Pending');
+                  if (pending.length === 0) return;
+                  setConfirmBulkAction({ type: 'approve', items: pending });
+                },
               }
-            );
-          },
-        }}
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -526,7 +530,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
         language={language}
         primaryCard={{
           label: isAr ? 'العمولات المدفوعة' : isEn ? 'Settled Payouts' : 'Commissions Réglées',
-          badgeText: `↗ ${stylistPayouts.length} ${isAr ? 'مصففات' : isEn ? 'stylists' : 'stylistes'}`,
+          badgeText: `↗ ${stylistPayouts.length} ${isAr ? 'مصففات' : isEn ? 'stylists' : 'stylistes'} · ${defaultCommissionPercent}%`,
           count: metrics.paidCount,
           tone: 'emerald',
           isActive: selectedStatusFilter === 'Paid',
@@ -544,11 +548,11 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
           label: isAr ? 'مجموع العمولات المستحقة' : isEn ? 'Stylist Commissions Pool' : 'Cagnotte Commissions Stylistes',
           badgePrefix: 'Net Salon: ',
           badgeCount: metrics.netSalonProfit,
-          badgeSuffix: ' DZD',
+          badgeSuffix: ` ${businessCurrency}`,
           valuePrefix: '',
           valueCount: metrics.totalCommissionsDue,
-          formatValue: (n) => formatMoney(n),
-          caption: `${isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces'} ${formatMoney(metrics.cash)} · BaridiMob ${formatMoney(metrics.baridiMob)}`,
+          formatValue: (n) => formatMoney(n, businessCurrency),
+          caption: `${isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces'} ${formatMoney(metrics.cash, businessCurrency)} · BaridiMob ${formatMoney(metrics.baridiMob, businessCurrency)}`,
         }}
       />
 
@@ -650,30 +654,19 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
           viewMode={displayViewMode}
           hideToolbar
           openItemId={inspectingPayout?.id ?? null}
-          bulkSecondaryAction={{
-            label: isAr ? 'دفع الكل' : isEn ? 'Mark Paid' : 'Régler Sélection',
-            icon: <CheckCircle2 size={13} />,
-            onClick: (ids) => {
-              if (ids.size === 0) return;
-              runUndoBatch(
-                {
-                  vertical: 'appointment_service',
-                  operationType: 'bulk',
-                  affectedCount: ids.size,
-                  summary: isAr
-                    ? `دفع الكشوفات (${ids.size})`
-                    : isEn
-                    ? `Mark payouts paid (${ids.size})`
-                    : `Règlement bordereaux (${ids.size})`,
-                },
-                () => {
-                  ids.forEach((id) => updateStylistPayoutStatus(id, 'Paid', 'BaridiMob'));
+          bulkSecondaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'دفع الكل' : isEn ? 'Mark Paid' : 'Régler Sélection',
+                  icon: <CheckCircle2 size={13} />,
+                  onClick: (ids) => {
+                    if (ids.size === 0) return;
+                    setConfirmBulkAction({ type: 'pay', ids: Array.from(ids) });
+                  },
+                  variant: 'primary',
                 }
-              );
-              setSelectedPayoutIds(new Set());
-            },
-            variant: 'primary',
-          }}
+              : undefined
+          }
           isLoading={isSyncing || networkMode === 'force_skeleton'}
           isOffline={networkMode === 'offline'}
           isTimedOut={isSyncTimeout}
@@ -685,8 +678,8 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             setSortBy(key);
             setSortDir(dir);
           }}
-          selectedIds={selectedPayoutIds}
-          onSelectionChange={setSelectedPayoutIds}
+          selectedIds={isReadOnlyAuditor ? undefined : selectedPayoutIds}
+          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedPayoutIds}
           pinnedIds={pinnedPayoutIds}
           onPinToggle={(p: any) => {
             const id = typeof p === 'string' ? p : p.id;
@@ -706,7 +699,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             setInspectingPayout(payout);
           }}
           customActions={(payout) =>
-            payout.status === 'Pending'
+            !isReadOnlyAuditor && payout.status === 'Pending'
               ? [
                   {
                     id: 'approve',
@@ -715,7 +708,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                     onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
                   },
                 ]
-              : payout.status === 'Approved'
+              : !isReadOnlyAuditor && payout.status === 'Approved'
               ? [
                   {
                     id: 'pay',
@@ -808,7 +801,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                     label="Imprimer le bordereau"
                     icon={<Printer className="w-4 h-4" />}
                     tone="dark"
-                    onClick={() => window.print()}
+                    onClick={() => setPrintPayout(payout)}
                   />
                 </InspectorSection>
               </>
@@ -820,7 +813,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
               <InspectorSection index={0} title="Actions rapides">
                 <InspectorQuickActions
                   actions={[
-                    ...(payout.status === 'Pending'
+                    ...(!isReadOnlyAuditor && payout.status === 'Pending'
                       ? [
                           {
                             id: 'approve',
@@ -833,7 +826,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                             },
                           },
                         ]
-                      : payout.status === 'Approved'
+                      : !isReadOnlyAuditor && payout.status === 'Approved'
                       ? [
                           {
                             id: 'pay',
@@ -851,7 +844,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                       id: 'print',
                       label: 'Imprimer',
                       icon: <Printer className="w-[18px] h-[18px]" />,
-                      onClick: () => window.print(),
+                      onClick: () => setPrintPayout(payout),
                     },
                   ]}
                 />
@@ -859,10 +852,10 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
 
               <InspectorSection index={1} title="Net à reverser">
                 <InspectorBigStat
-                  value={formatMoney(payout.totalPayout)}
+                  value={formatMoney(payout.totalPayout, businessCurrency)}
                   tone={payout.status === 'Paid' ? 'ok' : 'accent'}
                   action={
-                    payout.status === 'Pending'
+                    !isReadOnlyAuditor && payout.status === 'Pending'
                       ? {
                           label: 'Approuver le bordereau',
                           onClick: () => {
@@ -870,7 +863,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                             setInspectingPayout({ ...payout, status: 'Approved' });
                           },
                         }
-                      : payout.status === 'Approved'
+                      : !isReadOnlyAuditor && payout.status === 'Approved'
                       ? {
                           label: 'Régler via BaridiMob',
                           onClick: () => {
@@ -886,7 +879,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
               <InspectorSection index={2} title="Récapitulatif">
                 <InspectorCard>
                   <InspectorKeyValue label="Période" value={`${payout.periodStart} → ${payout.periodEnd}`} />
-                  <InspectorKeyValue label="Recette brute" value={formatMoney(payout.totalServiceRevenue)} />
+                  <InspectorKeyValue label="Recette brute" value={formatMoney(payout.totalServiceRevenue, businessCurrency)} />
                   <InspectorKeyValue label="Mode" value={payout.paymentMethod || 'À définir'} mono={false} />
                   <InspectorKeyValue label="Branche" icon={<Building2 className="w-[15px] h-[15px]" />} value={branchName} mono={false} isLast />
                 </InspectorCard>
@@ -894,6 +887,137 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             </>
           );
         }}
+      />
+
+      <KineticModalShell
+        isOpen={Boolean(confirmBulkAction)}
+        onClose={() => setConfirmBulkAction(null)}
+        maxWidthClass="max-w-sm"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/45"
+      >
+        {confirmBulkAction && (
+          <div
+            data-sq="panel"
+            data-sq-border="solid"
+            className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          >
+            <h3 className="t-card font-semibold text-[var(--ink)]">
+              {confirmBulkAction.type === 'approve'
+                ? isAr
+                  ? 'تأكيد اعتماد العمولات'
+                  : isEn
+                  ? 'Confirm Commission Approval'
+                  : 'Confirmer la Validation'
+                : isAr
+                ? 'تأكيد صرف المستحقات'
+                : isEn
+                ? 'Confirm Payout Settlement'
+                : 'Confirmer le Règlement'}
+            </h3>
+            <p className="t-small text-[var(--atr-ink-2)]">
+              {confirmBulkAction.type === 'approve'
+                ? isAr
+                  ? `سيتم اعتماد ${confirmBulkAction.items.length} كشوفات عمولات معلقة.`
+                  : isEn
+                  ? `This will approve ${confirmBulkAction.items.length} pending commission slip(s).`
+                  : `Vous êtes sur le point de valider ${confirmBulkAction.items.length} bordereau(x) en attente.`
+                : isAr
+                ? `سيتم تسجيل دفع ${confirmBulkAction.ids.length} كشوفات عبر BaridiMob.`
+                : isEn
+                ? `This will mark ${confirmBulkAction.ids.length} selected slip(s) as Paid via BaridiMob.`
+                : `Vous êtes sur le point de régler ${confirmBulkAction.ids.length} bordereau(x) via BaridiMob.`}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+              <Button type="button" tone="soft" size={40} onClick={() => setConfirmBulkAction(null)}>
+                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+              </Button>
+              <Button
+                type="button"
+                tone="accent"
+                size={40}
+                onClick={() => {
+                  if (confirmBulkAction.type === 'approve') {
+                    const pending = confirmBulkAction.items;
+                    runUndoBatch(
+                      {
+                        vertical: 'appointment_service',
+                        operationType: 'bulk',
+                        affectedCount: pending.length,
+                        summary: isAr
+                          ? `اعتماد العمولات (${pending.length})`
+                          : isEn
+                          ? `Approve commissions (${pending.length})`
+                          : `Validation commissions (${pending.length})`,
+                      },
+                      () => {
+                        pending.forEach((p) => updateStylistPayoutStatus(p.id, 'Approved'));
+                      }
+                    );
+                  } else {
+                    const ids = confirmBulkAction.ids;
+                    runUndoBatch(
+                      {
+                        vertical: 'appointment_service',
+                        operationType: 'bulk',
+                        affectedCount: ids.length,
+                        summary: isAr
+                          ? `دفع الكشوفات (${ids.length})`
+                          : isEn
+                          ? `Mark payouts paid (${ids.length})`
+                          : `Règlement bordereaux (${ids.length})`,
+                      },
+                      () => {
+                        ids.forEach((id) => updateStylistPayoutStatus(id, 'Paid', 'BaridiMob'));
+                      }
+                    );
+                    setSelectedPayoutIds(new Set());
+                  }
+                  setConfirmBulkAction(null);
+                }}
+              >
+                {isAr ? 'تأكيد' : isEn ? 'Confirm' : 'Confirmer'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </KineticModalShell>
+
+      <PrintSheetModal
+        isOpen={Boolean(printPayout)}
+        onClose={() => setPrintPayout(null)}
+        language={language}
+        format="a4"
+        docTypeKey="salary_slip"
+        title={isAr ? 'كشف عمولة المصففة' : isEn ? 'Stylist Commission Slip' : 'Bordereau de Commission Styliste'}
+        subtitle={printPayout ? `${printPayout.staffName} · ${printPayout.periodStart} → ${printPayout.periodEnd}` : undefined}
+        onExportCsv={handleExportCSV}
+        pages={
+          printPayout
+            ? ([
+                {
+                  id: printPayout.id,
+                  title: printPayout.staffName,
+                  subtitle: `${printPayout.periodStart} → ${printPayout.periodEnd}`,
+                  badgeText: localizeStatus(printPayout.status, language),
+                  sections: [
+                    {
+                      heading: isAr ? 'التفاصيل' : isEn ? 'Breakdown' : 'Ventilation Soins & Revente',
+                      rows: [
+                        { label: isAr ? 'الخدمات' : isEn ? 'Services Count' : 'Soins réalisés', value: `${printPayout.totalServicesCount}` },
+                        { label: isAr ? 'إيراد الخدمات' : isEn ? 'Service Revenue' : 'Recette prestations', value: formatMoney(printPayout.totalServiceRevenue, businessCurrency) },
+                        { label: `${isEn ? 'Service Commission' : 'Part Soins'} (${printPayout.commissionRate}%)`, value: formatMoney(printPayout.commissionAmount, businessCurrency) },
+                        { label: `${isEn ? 'Retail Commission' : 'Part Revente'} (${printPayout.retailCommissionRate}%)`, value: formatMoney(printPayout.retailCommissionAmount, businessCurrency) },
+                        { label: isAr ? 'صافي العمولة' : isEn ? 'Net Payout' : 'Net à reverser', value: formatMoney(printPayout.totalPayout, businessCurrency) },
+                      ],
+                    },
+                  ],
+                  signatureLeft: currentBranch?.name || 'Direction Salon',
+                  signatureRight: printPayout.staffName,
+                },
+              ] satisfies PrintSheetPage[])
+            : []
+        }
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   FileText,
   Plus,
@@ -29,14 +29,16 @@ import {
   selectCurrentTimeLogsFromState,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatCurrencyAmount } from '../../../utils/rules';
 import {
-  DEFAULT_FREELANCE_FX_RATES_TO_DZD,
   computeInvoiceDzdEquivalent,
   computeNextRecurrenceDate,
+  getConfiguredFreelanceFxRates,
+  normalizeFreelanceRecurrenceInterval,
   resolveFreelanceFxRate,
   validateInvoiceCurrencyUpdate,
 } from '../../../utils/freelanceDepth';
@@ -45,7 +47,7 @@ import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { useBusinessNumberingSeries, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import {
   FreelanceInvoice,
@@ -96,6 +98,7 @@ export const FreelanceInvoicesView: React.FC = () => {
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
 
   const {
     freelanceInvoices,
@@ -104,6 +107,7 @@ export const FreelanceInvoicesView: React.FC = () => {
     branches,
     currentBranch,
     currentBusiness,
+    currentBusinessConfig,
     currentUser,
     account,
   } = useAtriumSelector(
@@ -114,6 +118,7 @@ export const FreelanceInvoicesView: React.FC = () => {
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentUser: s.currentUser,
       account: s.account,
     }),
@@ -135,6 +140,19 @@ export const FreelanceInvoicesView: React.FC = () => {
   } = useAtriumActions();
   const taxContext = useTaxRegimeContext();
   const { previewFor } = useBusinessNumberingSeries();
+
+  const tenantFxRates = useMemo(
+    () => getConfiguredFreelanceFxRates(currentBusinessConfig.categorySettings),
+    [currentBusinessConfig.categorySettings]
+  );
+  const paymentTermsDays = Math.max(
+    0,
+    Number(currentBusinessConfig.categorySettings?.invoicePaymentTermsDays ?? 15)
+  );
+  const defaultDueDateStr = useCallback(
+    () => new Date(Date.now() + paymentTermsDays * 86400000).toISOString().split('T')[0],
+    [paymentTermsDays]
+  );
 
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedInvoiceIds, setPinnedInvoiceIds] = useState<Set<string>>(() => new Set<string>());
@@ -164,14 +182,17 @@ export const FreelanceInvoicesView: React.FC = () => {
 
   const [targetClientId, setTargetClientId] = useState(freelanceClients[0]?.id || '');
   const [currency, setCurrency] = useState<CurrencyCode>('EUR');
-  const [fxRateToDzd, setFxRateToDzd] = useState<number>(DEFAULT_FREELANCE_FX_RATES_TO_DZD.EUR);
+  const [fxRateToDzd, setFxRateToDzd] = useState<number>(tenantFxRates.EUR);
   const [initialStatus, setInitialStatus] = useState<'Draft' | 'Sent'>('Sent');
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurrenceInterval, setRecurrenceInterval] =
     useState<FreelanceRecurrenceInterval>('monthly');
-  const [dueDate, setDueDate] = useState(
-    new Date(Date.now() + 1296000000).toISOString().split('T')[0]
-  );
+  const [dueDate, setDueDate] = useState(() => defaultDueDateStr());
+  useEffect(() => {
+    if (!isCreateModalOpen) {
+      setDueDate(defaultDueDateStr());
+    }
+  }, [defaultDueDateStr, isCreateModalOpen]);
   const [taxPercent, setTaxPercent] = useState(0);
   const [notes, setNotes] = useState(() => t('free_inv_default_terms', language));
   const [items, setItems] = useState(() => [
@@ -184,7 +205,7 @@ export const FreelanceInvoicesView: React.FC = () => {
 
   const [editDueDate, setEditDueDate] = useState('');
   const [editCurrency, setEditCurrency] = useState<CurrencyCode>('EUR');
-  const [editFxRateToDzd, setEditFxRateToDzd] = useState<number>(DEFAULT_FREELANCE_FX_RATES_TO_DZD.EUR);
+  const [editFxRateToDzd, setEditFxRateToDzd] = useState<number>(tenantFxRates.EUR);
   const [editTaxPercent, setEditTaxPercent] = useState(0);
   const [editNotes, setEditNotes] = useState('');
   const [editStatus, setEditStatus] = useState<InvoiceStatus>('Draft');
@@ -314,14 +335,14 @@ export const FreelanceInvoicesView: React.FC = () => {
     setInvoiceToEdit(inv);
     setEditDueDate(inv.dueDate);
     setEditCurrency(inv.currency);
-    setEditFxRateToDzd(resolveFreelanceFxRate(inv.currency, inv.fxRateToDzd));
+    setEditFxRateToDzd(resolveFreelanceFxRate(inv.currency, inv.fxRateToDzd, currentBusinessConfig.categorySettings));
     setEditTaxPercent(inv.taxPercent);
     setEditNotes(inv.notes || '');
     setEditStatus(inv.status);
     setEditIsRecurring(Boolean(inv.isRecurring));
-    setEditRecurrenceInterval(inv.recurrenceInterval || 'monthly');
+    setEditRecurrenceInterval(normalizeFreelanceRecurrenceInterval(inv.recurrenceInterval));
     setEditError(null);
-  }, []);
+  }, [currentBusinessConfig.categorySettings]);
 
   const openPaymentModal = useCallback((inv: FreelanceInvoice) => {
     setInvoiceForPayment(inv);
@@ -1099,7 +1120,7 @@ export const FreelanceInvoicesView: React.FC = () => {
           label: t('free_inv_filter_paid', language),
           badgeText: `${paidCount} ${isAr ? 'مدفوعة' : isFr ? 'payées' : 'paid'}`,
           count: Math.round(paidTotal),
-          formatValue: (n) => formatCurrencyAmount(n, 'EUR'),
+          formatValue: (n) => formatCurrencyAmount(n, businessCurrency),
           tone: 'emerald',
           isActive: selectedStatus === 'paid',
           onToggle: () => setSelectedStatus((prev) => (prev === 'paid' ? 'all' : 'paid')),
@@ -1112,7 +1133,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             : 'Sent & In Progress',
           badgeText: `${pendingCount} ${isAr ? 'معلقة' : isFr ? 'en attente' : 'pending'}`,
           count: Math.round(pendingTotal),
-          formatValue: (n) => formatCurrencyAmount(n, 'EUR'),
+          formatValue: (n) => formatCurrencyAmount(n, businessCurrency),
           tone: 'terracotta',
           isActive: selectedStatus === 'sent',
           onToggle: () => setSelectedStatus((prev) => (prev === 'sent' ? 'all' : 'sent')),
@@ -1123,7 +1144,7 @@ export const FreelanceInvoicesView: React.FC = () => {
           badgePrefix: '',
           badgeSuffix: isAr ? 'متأخرة' : isFr ? 'en retard' : 'overdue',
           valueCount: Math.round(overdueTotal),
-          formatValue: (n) => formatCurrencyAmount(n, 'EUR'),
+          formatValue: (n) => formatCurrencyAmount(n, businessCurrency),
           caption:
             overdueCount > 0
               ? isAr
@@ -1700,7 +1721,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                     const cl = freelanceClients.find((c) => c.id === clientId);
                     if (cl) {
                       setCurrency(cl.currency);
-                      setFxRateToDzd(DEFAULT_FREELANCE_FX_RATES_TO_DZD[cl.currency]);
+                      setFxRateToDzd(tenantFxRates[cl.currency]);
                     }
                   }}
                   options={freelanceClients.map((c) => ({
@@ -1724,7 +1745,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                   onChange={(val) => {
                     const nextCur = val as CurrencyCode;
                     setCurrency(nextCur);
-                    setFxRateToDzd(DEFAULT_FREELANCE_FX_RATES_TO_DZD[nextCur]);
+                    setFxRateToDzd(tenantFxRates[nextCur]);
                   }}
                   options={[
                     { value: 'DZD', label: 'DZD' },
@@ -2046,7 +2067,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                   onChange={(val) => {
                     const c = val as CurrencyCode;
                     setEditCurrency(c);
-                    setEditFxRateToDzd(DEFAULT_FREELANCE_FX_RATES_TO_DZD[c]);
+                    setEditFxRateToDzd(tenantFxRates[c]);
                   }}
                   options={[
                     { value: 'DZD', label: 'DZD' },
@@ -2133,7 +2154,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                         { value: 'weekly', label: t('free_depth_inv_int_weekly', language) },
                         { value: 'monthly', label: t('free_depth_inv_int_monthly', language) },
                         { value: 'quarterly', label: t('free_depth_inv_int_quarterly', language) },
-                        { value: 'annual', label: t('free_depth_inv_int_annual', language) },
+                        { value: 'yearly', label: t('free_depth_inv_int_annual', language) },
                       ]}
                       width="100%"
                       height={36}

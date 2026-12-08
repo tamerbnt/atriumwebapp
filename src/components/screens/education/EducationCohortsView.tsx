@@ -32,6 +32,7 @@ import { Button } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -68,6 +69,7 @@ type CourseCat = 'All' | 'Language' | 'Technology' | 'Academic' | 'Arts';
 
 export const EducationCohortsView: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -217,7 +219,7 @@ export const EducationCohortsView: React.FC = () => {
         durationWeeks: 12,
         totalHours: 48,
         defaultPrice: formData.tuitionFee || 35000,
-        currency: 'DZD',
+        currency: businessCurrency,
         gradeScale: formData.gradeScale,
         tradeMode: formData.tradeMode,
       });
@@ -249,7 +251,7 @@ export const EducationCohortsView: React.FC = () => {
       endDate: formData.endDate,
       maxStudents: formData.maxStudents,
       tuitionFee: formData.tuitionFee,
-      currency: 'DZD',
+      currency: businessCurrency,
       scheduleSummary: formData.scheduleSummary,
       status: formData.status as CohortStatus,
       gradeScale: formData.gradeScale,
@@ -285,7 +287,7 @@ export const EducationCohortsView: React.FC = () => {
       isAr ? 'تاريخ البداية' : isEn ? 'Start Date' : 'Date Début',
       isAr ? 'تاريخ النهاية' : isEn ? 'End Date' : 'Date Fin',
       isAr ? 'المقاعد المسجلة' : isEn ? 'Enrolled' : 'Inscrits',
-      isAr ? 'رسوم التسجيل' : isEn ? 'Tuition (DZD)' : 'Frais (DZD)',
+      isAr ? 'رسوم التسجيل' : isEn ? `Tuition (${businessCurrency})` : `Frais (${businessCurrency})`,
       isAr ? 'الحالة' : isEn ? 'Status' : 'Statut',
     ];
     const rows = sortedCohorts.map((c) => [
@@ -380,7 +382,7 @@ export const EducationCohortsView: React.FC = () => {
             ? 'neutral'
             : 'warning',
         statusLabel: localizeStatus(cohort.status, language),
-        metricPrimary: formatMoney(cohort.tuitionFee),
+        metricPrimary: formatMoney(cohort.tuitionFee, businessCurrency),
         metricSecondary: `${cohort.enrolledCount}/${cohort.maxStudents} (${pct}%)`,
         detailCol1: {
           heading: isAr ? 'الفوج والأستاذ' : isEn ? 'Cohort & Instructor' : 'Cohorte & Formateur',
@@ -395,12 +397,12 @@ export const EducationCohortsView: React.FC = () => {
         },
         detailCol3: {
           heading: isAr ? 'رسوم التكوين' : isEn ? 'Tuition & Status' : 'Frais & Statut',
-          primaryText: formatMoney(cohort.tuitionFee),
+          primaryText: formatMoney(cohort.tuitionFee, businessCurrency),
           secondaryText: localizeStatus(cohort.status, language),
         },
       };
     },
-    [isAr, isEn, language]
+    [isAr, isEn, language, businessCurrency]
   );
 
   const getCohortFanActions = useCallback(
@@ -548,7 +550,7 @@ export const EducationCohortsView: React.FC = () => {
         width: '125px',
         sortable: true,
         renderCell: (cohort) => (
-          <span className="font-semibold text-[var(--ink)] tabular-nums">{formatMoney(cohort.tuitionFee)}</span>
+          <span className="font-semibold text-[var(--ink)] tabular-nums">{formatMoney(cohort.tuitionFee, businessCurrency)}</span>
         ),
       },
       {
@@ -656,7 +658,7 @@ export const EducationCohortsView: React.FC = () => {
           label: isAr ? 'القيمة الإجمالية للدورات' : isEn ? 'Cohort Tuition Value' : 'Valeur Financière Cohortes',
           valueCount: totalCohortValue,
           valuePrefix: '',
-          formatValue: (v) => formatMoney(v),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           badgeCount: totalEnrolled,
           badgePrefix: '',
           badgeSuffix: isAr ? ' مسجل' : isEn ? ' enrolled' : ' inscrits',
@@ -952,7 +954,7 @@ export const EducationCohortsView: React.FC = () => {
                       <InspectorListItem
                         key={enrollment.id}
                         title={enrollment.studentName}
-                        subtitle={`${student?.phone || '—'} · ${formatMoney(enrollment.paidAmount)}`}
+                        subtitle={`${student?.phone || '—'} · ${formatMoney(enrollment.paidAmount, businessCurrency)}`}
                         badge={{
                           label: enrollment.paymentStatus,
                           tone: enrollment.paymentStatus === 'Paid' ? 'ok' : enrollment.paymentStatus === 'Overdue' ? 'danger' : 'warn',
@@ -1032,7 +1034,7 @@ export const EducationCohortsView: React.FC = () => {
                   />
                   <InspectorKeyValue
                     label={isAr ? 'رسوم التسجيل' : isEn ? 'Tuition Fee' : "Frais d'inscription"}
-                    value={formatMoney(cohort.tuitionFee)}
+                    value={formatMoney(cohort.tuitionFee, businessCurrency)}
                     tone="accent"
                     isLast
                   />

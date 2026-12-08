@@ -193,6 +193,8 @@ export function buildStudentTermReportCard(input: {
   cohortGrades: EduGrade[];
   studentAttendance: EduAttendance[];
   language?: string;
+  passingGradeOutOf20?: number;
+  minAttendancePercentForCertificate?: number;
 }): EduTermReportCard {
   const gradeScale: EduGradeScale = input.cohort.gradeScale === 100 ? 100 : 20;
   const studentGrades = input.cohortGrades.filter((g) => g.studentId === input.student.id);
@@ -226,11 +228,19 @@ export function buildStudentTermReportCard(input: {
       : Number(input.student.attendanceRatePercent ?? 100);
 
   const lang = input.language || 'fr';
-  const passThreshold = gradeScale === 100 ? 50 : 10;
-  const honorsThreshold = gradeScale === 100 ? 80 : 16;
+  const configuredPassingOutOf20 = Math.max(0, Number(input.passingGradeOutOf20 ?? 10));
+  const passThreshold = gradeScale === 100 ? configuredPassingOutOf20 * 5 : configuredPassingOutOf20;
+  const honorsThreshold = Math.max(passThreshold, gradeScale === 100 ? 80 : 16);
+  const minAttThreshold =
+    input.minAttendancePercentForCertificate !== undefined
+      ? Math.max(0, Number(input.minAttendancePercentForCertificate))
+      : undefined;
+  const belowMinAtt = minAttThreshold !== undefined && attendanceRatePercent < minAttThreshold;
   let decisionLabel = '';
   if (studentGrades.length === 0) {
     decisionLabel = lang === 'ar' ? 'قيد التقييم' : lang === 'en' ? 'In Progress' : 'En cours d’évaluation';
+  } else if (belowMinAtt) {
+    decisionLabel = lang === 'ar' ? 'مؤجل (نقص المواظبة)' : lang === 'en' ? 'Attendance Below Min' : 'Assiduité insuffisante';
   } else if (weightedAverageOnScale >= honorsThreshold) {
     decisionLabel =
       lang === 'ar'

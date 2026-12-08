@@ -19,6 +19,8 @@ import type {
   ProductVariant,
 } from '../../../types/index';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Modal } from '../../ui/Modal';
@@ -78,7 +80,13 @@ export const PosInventoryView: React.FC = () => {
     [currentUser, account?.id, currentBranch?.id, activePosRole, activePosSubRole, rbacMatrix]
   );
 
-  const configuredDefaultTva = currentBusinessConfig.defaultTvaRate ?? 19;
+  const taxContext = useTaxRegimeContext();
+  const businessCurrency = useBusinessCurrency();
+  const configuredDefaultTva = taxContext.isZeroTva ? 0 : (currentBusinessConfig.defaultTvaRate ?? 19);
+  const lowStockThreshold = Math.max(
+    0,
+    currentBusinessConfig?.categorySettings?.lowStockThreshold ?? 10
+  );
   const isStaff = !perms.canManageCatalogue;
 
   // Complex Product Form Modal state (variants, BOM, PLU scale, expiryDate)
@@ -119,9 +127,9 @@ export const PosInventoryView: React.FC = () => {
           p.costPrice ?? p.cost?.amount ?? Math.round((p.price?.amount || 0) * 0.6)
         ),
         stockQuantity: Number(p.stockQuantity || 0),
-        reorderLevel: Number(p.reorderLevel ?? 5),
+        reorderLevel: Number(p.reorderLevel ?? lowStockThreshold),
         unit: p.unit || 'pcs',
-        taxRate: p.taxRate ?? configuredDefaultTva,
+        taxRate: taxContext.isZeroTva ? 0 : (p.taxRate ?? configuredDefaultTva),
         isActive: p.isActive !== false,
         isWeighted: Boolean(p.isWeighted),
         pluCode: p.pluCode,
@@ -130,7 +138,7 @@ export const PosInventoryView: React.FC = () => {
         description: p.description,
         rawProduct: p,
       })),
-    [products, configuredDefaultTva]
+    [products, configuredDefaultTva, lowStockThreshold, taxContext.isZeroTva]
   );
 
   const handleOpenAddProduct = useCallback(() => {
@@ -142,7 +150,7 @@ export const PosInventoryView: React.FC = () => {
     setFormPrice('');
     setFormCost('');
     setFormStock('');
-    setFormReorder('5');
+    setFormReorder(String(lowStockThreshold));
     setFormUnit('pcs');
     setFormTaxRate(configuredDefaultTva);
     setFormPluCode('');
@@ -151,7 +159,7 @@ export const PosInventoryView: React.FC = () => {
     setFormVariants([]);
     setFormRecipeBom([]);
     setIsProductFormModalOpen(true);
-  }, [configuredDefaultTva]);
+  }, [configuredDefaultTva, lowStockThreshold]);
 
   const handleOpenEditProduct = useCallback(
     (prod: Product) => {
@@ -165,9 +173,9 @@ export const PosInventoryView: React.FC = () => {
         String(prod.costPrice || prod.cost?.amount || Math.round(prod.price.amount * 0.6))
       );
       setFormStock(String(prod.stockQuantity));
-      setFormReorder(String(prod.reorderLevel || 5));
+      setFormReorder(String(prod.reorderLevel ?? lowStockThreshold));
       setFormUnit(prod.unit || 'pcs');
-      setFormTaxRate(prod.taxRate ?? configuredDefaultTva);
+      setFormTaxRate(taxContext.isZeroTva ? 0 : (prod.taxRate ?? configuredDefaultTva));
       setFormPluCode(prod.pluCode || '');
       setFormIsWeighted(Boolean(prod.isWeighted));
       setFormExpiryDate(prod.expiryDate || '');
@@ -179,7 +187,7 @@ export const PosInventoryView: React.FC = () => {
       );
       setIsProductFormModalOpen(true);
     },
-    [configuredDefaultTva]
+    [configuredDefaultTva, lowStockThreshold, taxContext.isZeroTva]
   );
 
   const handleSaveProduct = (e: React.FormEvent) => {
@@ -188,7 +196,7 @@ export const PosInventoryView: React.FC = () => {
     const priceNum = parseFloat(formPrice);
     const costNum = formCost === '' ? 0 : parseFloat(formCost);
     const stockNum = parseInt(formStock, 10);
-    const reorderNum = formReorder === '' ? 5 : parseInt(formReorder, 10);
+    const reorderNum = formReorder === '' ? lowStockThreshold : parseInt(formReorder, 10);
     if (!formName.trim() || isNaN(priceNum) || priceNum <= 0 || isNaN(stockNum) || stockNum < 0) {
       return;
     }
@@ -203,13 +211,13 @@ export const PosInventoryView: React.FC = () => {
         category: formCategory,
         sku: formSku.trim(),
         barcode: formBarcode.trim() || undefined,
-        price: { amount: priceNum, currency: 'DZD' },
-        cost: { amount: isNaN(costNum) ? 0 : costNum, currency: 'DZD' },
+        price: { amount: priceNum, currency: businessCurrency },
+        cost: { amount: isNaN(costNum) ? 0 : costNum, currency: businessCurrency },
         costPrice: isNaN(costNum) ? 0 : costNum,
         stockQuantity: stockNum,
-        reorderLevel: isNaN(reorderNum) ? 5 : reorderNum,
+        reorderLevel: isNaN(reorderNum) ? lowStockThreshold : reorderNum,
         unit: formUnit,
-        taxRate: formTaxRate,
+        taxRate: taxContext.isZeroTva ? 0 : formTaxRate,
         pluCode: formPluCode.trim() || undefined,
         isWeighted: formIsWeighted,
         expiryDate: formExpiryDate || undefined,
@@ -223,13 +231,13 @@ export const PosInventoryView: React.FC = () => {
         category: formCategory,
         sku: formSku.trim() || `SKU-${Date.now().toString().slice(-4)}`,
         barcode: formBarcode.trim() || `6131100${Date.now().toString().slice(-6)}`,
-        price: { amount: priceNum, currency: 'DZD' },
-        cost: { amount: isNaN(costNum) ? 0 : costNum, currency: 'DZD' },
+        price: { amount: priceNum, currency: businessCurrency },
+        cost: { amount: isNaN(costNum) ? 0 : costNum, currency: businessCurrency },
         costPrice: isNaN(costNum) ? 0 : costNum,
         stockQuantity: stockNum,
-        reorderLevel: isNaN(reorderNum) ? 5 : reorderNum,
+        reorderLevel: isNaN(reorderNum) ? lowStockThreshold : reorderNum,
         unit: formUnit,
-        taxRate: formTaxRate,
+        taxRate: taxContext.isZeroTva ? 0 : formTaxRate,
         pluCode: formPluCode.trim() || undefined,
         isWeighted: formIsWeighted,
         expiryDate: formExpiryDate || undefined,
@@ -382,7 +390,7 @@ export const PosInventoryView: React.FC = () => {
           <div className={`grid ${isStaff ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'} gap-3`}>
             <LabelInput
               field="ProdRetail"
-              label={L('Retail Price TTC (DA)', 'Prix de Vente TTC (DA)', 'سعر البيع للعموم (د.ج)')}
+              label={L(`Retail Price TTC (${businessCurrency})`, `Prix de Vente TTC (${businessCurrency})`, `سعر البيع للعموم (${businessCurrency})`)}
               type="number"
               placeholder="1500"
               required
@@ -395,7 +403,7 @@ export const PosInventoryView: React.FC = () => {
             {!isStaff && (
               <LabelInput
                 field="ProdCost"
-                label={L('Cost Price HT (DA)', 'Coût d’Achat HT (DA)', 'سعر التكلفة / الشراء (د.ج)')}
+                label={L(`Cost Price HT (${businessCurrency})`, `Coût d’Achat HT (${businessCurrency})`, `سعر التكلفة / الشراء (${businessCurrency})`)}
                 type="number"
                 placeholder="900"
                 required
@@ -424,7 +432,7 @@ export const PosInventoryView: React.FC = () => {
               field="ProdReorder"
               label={L('Reorder Threshold', 'Seuil d’Alerte Réassort', 'حد التنبيه بالنقص')}
               type="number"
-              placeholder="5"
+              placeholder={String(lowStockThreshold)}
               required
               value={formReorder}
               onChange={setFormReorder}
@@ -514,7 +522,7 @@ export const PosInventoryView: React.FC = () => {
                       )
                     )
                   }
-                  placeholder="DA"
+                  placeholder={businessCurrency}
                   className="col-span-3 h-8 px-2 rounded bg-[var(--card)] text-[var(--ink)] t-cap tabular-nums"
                 />
                 <input

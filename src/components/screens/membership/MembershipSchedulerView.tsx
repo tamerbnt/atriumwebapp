@@ -22,6 +22,7 @@ import {
   selectCurrentMembersFromState,
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectTerminologyFromState,
   showToast,
 } from '../../../services/store';
@@ -78,6 +79,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
     isSyncing,
     networkMode,
     lastSyncedAt,
+    currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -92,8 +94,13 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
+  );
+  const studioCapacity = Math.max(
+    1,
+    currentBusinessConfig?.categorySettings?.studioCapacity ?? 45
   );
 
   const {
@@ -169,7 +176,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   const [newRoom, setNewRoom] = useState('Studio A');
   const [newStartTime, setNewStartTime] = useState('09:00');
   const [newEndTime, setNewEndTime] = useState('10:00');
-  const [newCapacity, setNewCapacity] = useState(20);
+  const [newCapacity, setNewCapacity] = useState(() => studioCapacity);
 
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -337,6 +344,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       });
       return;
     }
+    const clampedCapacity = Math.min(studioCapacity, Math.max(1, newCapacity || studioCapacity));
     const created: ScheduleEvent = {
       id: `sch_${Date.now()}`,
       tenantId: activeAccountId,
@@ -348,12 +356,12 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       endTime: newEndTime,
       trainerOrStaff: newTrainer.trim() || 'Coach Atrium',
       roomOrArea: newRoom.trim() || 'Studio A',
-      capacity: Math.max(1, newCapacity),
+      capacity: clampedCapacity,
       enrolledCount: 0,
     };
     upsertScheduleEvent(created);
     setIsAddModalOpen(false);
-  }, [account?.id, currentBranch, language, newTitle, newCategory, selectedDay, newStartTime, newEndTime, newTrainer, newRoom, newCapacity, upsertScheduleEvent]);
+  }, [account?.id, currentBranch, language, newTitle, newCategory, selectedDay, newStartTime, newEndTime, newTrainer, newRoom, newCapacity, studioCapacity, upsertScheduleEvent]);
 
   const eventColumns: ColumnDefinition<ScheduleEvent>[] = useMemo(
     () => [
@@ -742,7 +750,10 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         primaryAction={{
           label: t('schedule_new_session', language),
           icon: <Plus size={15} strokeWidth={2.5} />,
-          onClick: () => setIsAddModalOpen(true),
+          onClick: () => {
+            setNewCapacity(studioCapacity);
+            setIsAddModalOpen(true);
+          },
           dataAction: 'add-session',
         }}
       />
@@ -1211,7 +1222,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
             />
             <LabelInput
               field="Capacity"
-              label={t('schedule_field_capacity', language)}
+              label={`${t('schedule_field_capacity', language)} (max ${studioCapacity})`}
               value={String(newCapacity)}
               onChange={(val) => setNewCapacity(parseInt(val, 10) || 0)}
               width="100%"

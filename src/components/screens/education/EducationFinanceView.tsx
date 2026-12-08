@@ -445,8 +445,8 @@ export const EducationFinanceView: React.FC = () => {
           : enr.paymentStatus === 'Overdue'
           ? t('edu_tuition_overdue')
           : t('edu_tuition_partial'),
-      metricPrimary: formatMoney(enr.paidAmount),
-      metricSecondary: enr.balanceDue > 0 ? `${formatMoney(enr.balanceDue)} dû` : formatMoney(enr.agreedTuition),
+      metricPrimary: formatMoney(enr.paidAmount, businessCurrency),
+      metricSecondary: enr.balanceDue > 0 ? `${formatMoney(enr.balanceDue, businessCurrency)} dû` : formatMoney(enr.agreedTuition, businessCurrency),
       detailCol1: {
         heading: isAr ? 'الطالب والفوج' : isEn ? 'Student & Cohort' : 'Apprenant & Cohorte',
         primaryText: enr.studentName,
@@ -455,12 +455,12 @@ export const EducationFinanceView: React.FC = () => {
       },
       detailCol2: {
         heading: isAr ? 'الرسوم والمدفوع' : isEn ? 'Tuition & Paid' : 'Scolarité & Encaissé',
-        primaryText: `${formatMoney(enr.paidAmount)} / ${formatMoney(enr.agreedTuition)}`,
+        primaryText: `${formatMoney(enr.paidAmount, businessCurrency)} / ${formatMoney(enr.agreedTuition, businessCurrency)}`,
         secondaryText: `${enr.installments?.length || 1} ${isAr ? 'أقساط' : 'tranches'}`,
       },
       detailCol3: {
         heading: isAr ? 'المتبقي والحالة' : isEn ? 'Balance Due' : 'Reste & Statut',
-        primaryText: enr.balanceDue > 0 ? formatMoney(enr.balanceDue) : (isAr ? 'مسدد بالكامل' : 'Soldé'),
+        primaryText: enr.balanceDue > 0 ? formatMoney(enr.balanceDue, businessCurrency) : (isAr ? 'مسدد بالكامل' : 'Soldé'),
         secondaryText:
           enr.paymentStatus === 'Paid'
             ? t('edu_tuition_paid')
@@ -469,7 +469,7 @@ export const EducationFinanceView: React.FC = () => {
             : t('edu_tuition_partial'),
       },
     }),
-    [isAr, isEn, t]
+    [isAr, isEn, t, businessCurrency]
   );
 
   const getEnrollmentFanActions = useCallback(
@@ -1147,11 +1147,11 @@ export const EducationFinanceView: React.FC = () => {
                   <InspectorKeyValue label={t('edu_col_cohort')} value={enr.cohortName} mono={false} />
                   <InspectorKeyValue
                     label={isAr ? 'التخفيض / المنحة' : isEn ? 'Discounts / Scholarship' : 'Remise / Bourse'}
-                    value={formatMoney(enr.discountAmount || 0)}
+                    value={formatMoney(enr.discountAmount || 0, businessCurrency)}
                   />
                   <InspectorKeyValue
                     label={isAr ? 'المبلغ المسترد' : isEn ? 'Refunded' : 'Remboursé'}
-                    value={formatMoney(enr.refundedAmount || 0)}
+                    value={formatMoney(enr.refundedAmount || 0, businessCurrency)}
                   />
                   <InspectorKeyValue
                     label={isAr ? 'مستوى التذكير' : isEn ? 'Dunning Level' : 'Niveau Relance'}
@@ -1207,7 +1207,7 @@ export const EducationFinanceView: React.FC = () => {
                   {t('edu_label_cohort')}: {retainedPaymentEnrollment.cohortName}
                 </div>
                 <div className="text-[var(--brand-text)] font-semibold">
-                  {t('edu_fin_receivables')}: {formatMoney(retainedPaymentEnrollment.balanceDue)}
+                  {t('edu_fin_receivables')}: {formatMoney(retainedPaymentEnrollment.balanceDue, businessCurrency)}
                 </div>
               </div>
               {retainedPaymentEnrollment.installments && retainedPaymentEnrollment.installments.length > 0 && (
@@ -1233,7 +1233,7 @@ export const EducationFinanceView: React.FC = () => {
                         }`}
                       >
                         <div className="t-cap text-[var(--muted)]">Échéance #{idx + 1}</div>
-                        <div className="font-semibold tabular-nums">{formatMoney(inst.amount)}</div>
+                        <div className="font-semibold tabular-nums">{formatMoney(inst.amount, businessCurrency)}</div>
                         <div className="t-cap text-[var(--muted)]">
                           {inst.isPaid ? '✓ Soldée' : `Due le ${inst.dueDate}`}
                         </div>
@@ -1350,7 +1350,7 @@ export const EducationFinanceView: React.FC = () => {
                   <div className="flex justify-between pt-2 border-t border-black/10 font-semibold t-label">
                     <span>{isAr ? 'المبلغ المسدد:' : isEn ? 'Amount Paid:' : 'Montant payé :'}</span>
                     <span className="text-emerald-700">
-                      {formatMoney(retainedReceipt.amount)}
+                      {formatMoney(retainedReceipt.amount, businessCurrency)}
                     </span>
                   </div>
                 </div>
@@ -1378,7 +1378,7 @@ export const EducationFinanceView: React.FC = () => {
                       const blob = await renderCardOrLabelPngBlob({
                         title: `Reçu #${retainedReceipt.receiptNumber}`,
                         subtitle: `${retainedReceipt.studentName} · ${retainedReceipt.cohortName}`,
-                        badgeText: formatMoney(retainedReceipt.amount),
+                        badgeText: formatMoney(retainedReceipt.amount, businessCurrency),
                         metaLines: [`${retainedReceipt.date} · ${retainedReceipt.method}`],
                         qrValue: receiptVerifyUrl,
                         barcodeValue: retainedReceipt.receiptNumber,
@@ -1397,7 +1397,7 @@ export const EducationFinanceView: React.FC = () => {
                       const svg = exportCompositeCardSvgMarkup({
                         title: `Reçu #${retainedReceipt.receiptNumber}`,
                         subtitle: `${retainedReceipt.studentName} · ${retainedReceipt.cohortName}`,
-                        badgeText: formatMoney(retainedReceipt.amount),
+                        badgeText: formatMoney(retainedReceipt.amount, businessCurrency),
                         metaLines: [`${retainedReceipt.date} · ${retainedReceipt.method}`],
                         qrValue: receiptVerifyUrl,
                         barcodeValue: retainedReceipt.receiptNumber,
@@ -1434,7 +1434,7 @@ export const EducationFinanceView: React.FC = () => {
                   language={language}
                   title={`Reçu #${retainedReceipt.receiptNumber}`}
                   subtitle={`${retainedReceipt.studentName} · ${retainedReceipt.cohortName}`}
-                  shareText={`Reçu #${retainedReceipt.receiptNumber} — ${retainedReceipt.studentName} (${formatMoney(retainedReceipt.amount)})`}
+                  shareText={`Reçu #${retainedReceipt.receiptNumber} — ${retainedReceipt.studentName} (${formatMoney(retainedReceipt.amount, businessCurrency)})`}
                   verifyUrl={receiptVerifyUrl}
                   qrValue={receiptVerifyUrl}
                   filenameBase={`recu-edu-${retainedReceipt.receiptNumber}`}
@@ -1572,11 +1572,11 @@ export const EducationFinanceView: React.FC = () => {
                   <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1 t-small">
                     <div className="flex justify-between">
                       <span>{isAr ? 'المبلغ الصافي الجديد:' : isEn ? 'New Net Tuition:' : 'Net convenu :'}</span>
-                      <b className="tabular-nums">{formatMoney(preview.agreedTuitionDzd)}</b>
+                      <b className="tabular-nums">{formatMoney(preview.agreedTuitionDzd, businessCurrency)}</b>
                     </div>
                     <div className="flex justify-between">
                       <span>{isAr ? 'الرصيد المتبقي:' : isEn ? 'New Balance Due:' : 'Nouveau solde :'}</span>
-                      <b className="tabular-nums text-[var(--brand-text)]">{formatMoney(preview.balanceDueDzd)}</b>
+                      <b className="tabular-nums text-[var(--brand-text)]">{formatMoney(preview.balanceDueDzd, businessCurrency)}</b>
                     </div>
                   </div>
                 );

@@ -4,6 +4,7 @@ import type { PMMilestone, PMProject, PMTimesheet, StaffMember } from '../../../
 import { computeTeamUtilization } from '../../../utils/projectDepth';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -41,6 +42,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
   onDeleteTimesheet,
 }) => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -148,7 +150,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                 {t('pm_depth_ts_labor_cost')}
               </span>
               <span className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
-                {formatMoney(utilization.totalLaborCostDzd, 'DZD')}
+                {formatMoney(utilization.totalLaborCostDzd, businessCurrency)}
               </span>
             </div>
           </div>
@@ -449,7 +451,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
 
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="t-small tabular-nums font-semibold text-[var(--ink)]">
-                            {formatMoney(Math.round(ts.hoursWorked * ts.hourlyCostDzd), 'DZD')}
+                            {formatMoney(Math.round(ts.hoursWorked * ts.hourlyCostDzd), businessCurrency)}
                           </span>
                           {ts.approvalStatus !== 'approved' && (
                             <button

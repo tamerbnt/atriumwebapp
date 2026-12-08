@@ -21,15 +21,34 @@ export const DEFAULT_FREELANCE_FX_RATES_TO_DZD: Record<CurrencyCode, number> = {
   USD: 135,
 };
 
+export interface FreelanceFxRatesConfig {
+  eurToDzdRate?: number | null;
+  usdToDzdRate?: number | null;
+}
+
+export function getConfiguredFreelanceFxRates(
+  configured?: FreelanceFxRatesConfig | null
+): Record<CurrencyCode, number> {
+  const eurRaw = Number(configured?.eurToDzdRate);
+  const usdRaw = Number(configured?.usdToDzdRate);
+  return {
+    DZD: 1,
+    EUR: Number.isFinite(eurRaw) && eurRaw > 0 ? eurRaw : DEFAULT_FREELANCE_FX_RATES_TO_DZD.EUR,
+    USD: Number.isFinite(usdRaw) && usdRaw > 0 ? usdRaw : DEFAULT_FREELANCE_FX_RATES_TO_DZD.USD,
+  };
+}
+
 export function resolveFreelanceFxRate(
   currency?: CurrencyCode | string | null,
-  explicitRate?: number | null
+  explicitRate?: number | null,
+  configuredRates?: FreelanceFxRatesConfig | null
 ): number {
   const cur = (currency || 'DZD') as CurrencyCode;
   if (cur === 'DZD') return 1;
   const parsed = Number(explicitRate);
   if (Number.isFinite(parsed) && parsed > 0) return parsed;
-  return DEFAULT_FREELANCE_FX_RATES_TO_DZD[cur] || 1;
+  const tenantRates = getConfiguredFreelanceFxRates(configuredRates);
+  return tenantRates[cur] || 1;
 }
 
 export function computeInvoiceDzdEquivalent(
@@ -170,18 +189,29 @@ export function validateInvoiceCurrencyUpdate(
   return { allowed: true };
 }
 
+export function normalizeFreelanceRecurrenceInterval(
+  interval?: string | null
+): FreelanceRecurrenceInterval {
+  const norm = String(interval || '').trim().toLowerCase();
+  if (norm === 'annual' || norm === 'yearly') return 'yearly';
+  if (norm === 'weekly') return 'weekly';
+  if (norm === 'quarterly') return 'quarterly';
+  return 'monthly';
+}
+
 export function computeNextRecurrenceDate(
   issueDate: string,
-  interval: FreelanceRecurrenceInterval
+  interval: FreelanceRecurrenceInterval | 'annual' | string
 ): string {
   const parsed = Date.parse(`${issueDate.slice(0, 10)}T00:00:00Z`);
   const base = Number.isFinite(parsed) ? new Date(parsed) : new Date();
   const y = base.getUTCFullYear();
   const m = base.getUTCMonth();
   const day = base.getUTCDate();
+  const normalizedInterval = normalizeFreelanceRecurrenceInterval(interval);
 
   let target: Date;
-  switch (interval) {
+  switch (normalizedInterval) {
     case 'weekly':
       target = new Date(Date.UTC(y, m, day + 7));
       break;
@@ -210,14 +240,16 @@ export function computeNextRecurrenceDate(
 export function buildRecurringDraftFromInvoice(
   source: FreelanceInvoice,
   nextInvoiceNumber: string,
-  issueDate: string
+  issueDate: string,
+  defaultTermsDays = 15
 ): Omit<FreelanceInvoice, 'id' | 'tenantId' | 'facilityId' | 'createdAt'> {
   const srcIssueMs = Date.parse(`${source.issueDate.slice(0, 10)}T00:00:00Z`);
   const srcDueMs = Date.parse(`${source.dueDate.slice(0, 10)}T00:00:00Z`);
+  const fallbackTerms = Math.max(0, Number(defaultTermsDays ?? 15));
   const termDays =
     Number.isFinite(srcIssueMs) && Number.isFinite(srcDueMs) && srcDueMs >= srcIssueMs
       ? Math.round((srcDueMs - srcIssueMs) / 86400000)
-      : 15;
+      : fallbackTerms;
   const issueMs = Date.parse(`${issueDate.slice(0, 10)}T00:00:00Z`);
   const dueDate = new Date(
     (Number.isFinite(issueMs) ? issueMs : Date.now()) + termDays * 86400000
@@ -231,8 +263,11 @@ export function buildRecurringDraftFromInvoice(
     source.currency,
     fxRateToDzd
   );
-  const nextRecurrenceDate = source.recurrenceInterval
-    ? computeNextRecurrenceDate(issueDate, source.recurrenceInterval)
+  const normalizedInterval = source.recurrenceInterval
+    ? normalizeFreelanceRecurrenceInterval(source.recurrenceInterval)
+    : undefined;
+  const nextRecurrenceDate = normalizedInterval
+    ? computeNextRecurrenceDate(issueDate, normalizedInterval)
     : undefined;
 
   return {
@@ -257,7 +292,7 @@ export function buildRecurringDraftFromInvoice(
     taxAmount: source.taxAmount,
     totalAmount: source.totalAmount,
     isRecurring: source.isRecurring,
-    recurrenceInterval: source.recurrenceInterval,
+    recurrenceInterval: normalizedInterval,
     nextRecurrenceDate,
     notes: source.notes,
     paymentDetails: source.paymentDetails ? { ...source.paymentDetails } : undefined,

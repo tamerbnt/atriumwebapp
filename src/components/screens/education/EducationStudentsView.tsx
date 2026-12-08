@@ -27,6 +27,7 @@ import {
   selectCurrentEduCertificatesFromState,
   selectCurrentEduParentCommsFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   selectCurrentCrmCredentialsFromState,
   useAtriumActions,
@@ -105,7 +106,7 @@ export const EducationStudentsView: React.FC = () => {
   const canAccessFinance = useCanAccessScreen('finance');
   const businessCurrency = useBusinessCurrency();
 
-  const { eduStudents, eduCohorts, eduEnrollments, eduAttendance, eduGrades, eduCertificates, eduParentComms, currentBusiness, currentBranch, branches, crmCredentials, activeEducationRole, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { eduStudents, eduCohorts, eduEnrollments, eduAttendance, eduGrades, eduCertificates, eduParentComms, currentBusiness, currentBusinessConfig, currentBranch, branches, crmCredentials, activeEducationRole, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       eduStudents: selectCurrentEduStudentsFromState(s),
       eduCohorts: selectCurrentEduCohortsFromState(s),
@@ -115,6 +116,7 @@ export const EducationStudentsView: React.FC = () => {
       eduCertificates: selectCurrentEduCertificatesFromState(s),
       eduParentComms: selectCurrentEduParentCommsFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
@@ -125,6 +127,18 @@ export const EducationStudentsView: React.FC = () => {
       isSyncTimeout: s.isSyncTimeout || false,
     }),
     shallowEqualObjects
+  );
+  const minAttendancePercent = Math.max(
+    0,
+    Number(currentBusinessConfig?.categorySettings?.minAttendancePercentForCertificate ?? 80)
+  );
+  const passingGradeOutOf20 = Math.max(
+    0,
+    Number(currentBusinessConfig?.categorySettings?.passingGradeOutOf20 ?? 10)
+  );
+  const registrationFeeDzd = Math.max(
+    0,
+    Number(currentBusinessConfig?.categorySettings?.registrationFeeDzd ?? 2500)
   );
   const {
     addEduStudent,
@@ -168,6 +182,7 @@ export const EducationStudentsView: React.FC = () => {
   const [transferAllowWaitlist, setTransferAllowWaitlist] = useState(false);
   const [transferReason, setTransferReason] = useState('');
   const [allowInitialWaitlist, setAllowInitialWaitlist] = useState(false);
+  const [applyRegistrationFee, setApplyRegistrationFee] = useState(true);
   const [parentMsgSubject, setParentMsgSubject] = useState('');
   const [parentMsgBody, setParentMsgBody] = useState('');
   const [parentMsgChannel, setParentMsgChannel] = useState<'portal' | 'sms' | 'whatsapp'>('portal');
@@ -350,24 +365,27 @@ export const EducationStudentsView: React.FC = () => {
       if (formData.initialCohortId) {
         const cohort = eduCohorts.find((c) => c.id === formData.initialCohortId);
         if (cohort) {
+          const appliedRegFee = applyRegistrationFee ? registrationFeeDzd : 0;
+          const totalAgreedTuition = cohort.tuitionFee + appliedRegFee;
+          const tranche1Amount = Math.round(cohort.tuitionFee * 0.5) + appliedRegFee;
           const enrResult = addEduEnrollment(
             {
               studentId: newStudent.id,
               studentName: newStudent.fullName,
               cohortId: cohort.id,
               cohortName: cohort.name,
-              agreedTuition: cohort.tuitionFee,
+              agreedTuition: totalAgreedTuition,
               discountAmount: 0,
               paidAmount: 0,
-              balanceDue: cohort.tuitionFee,
-              currency: cohort.currency,
+              balanceDue: totalAgreedTuition,
+              currency: cohort.currency || businessCurrency,
               paymentStatus: 'Pending',
               status: 'Active',
               installments: [
-                { dueDate: cohort.startDate, amount: Math.round(cohort.tuitionFee * 0.5), isPaid: false },
+                { dueDate: cohort.startDate, amount: tranche1Amount, isPaid: false },
                 {
                   dueDate: cohort.endDate,
-                  amount: cohort.tuitionFee - Math.round(cohort.tuitionFee * 0.5),
+                  amount: totalAgreedTuition - tranche1Amount,
                   isPaid: false,
                 },
               ],
@@ -397,6 +415,8 @@ export const EducationStudentsView: React.FC = () => {
         cohortGrades: eduGrades.filter((g) => g.cohortId === cohort.id),
         studentAttendance: eduAttendance.filter((a) => a.studentId === st.id),
         language,
+        passingGradeOutOf20,
+        minAttendancePercentForCertificate: minAttendancePercent,
       });
       setReportCardPages([
         {
@@ -573,7 +593,7 @@ export const EducationStudentsView: React.FC = () => {
             : 'blocked',
         statusLabel: localizeStatus(student.status, language),
         metricPrimary: `${rate}%`,
-        metricSecondary: enrollment ? formatMoney(enrollment.paidAmount) : student.guardianName || undefined,
+        metricSecondary: enrollment ? formatMoney(enrollment.paidAmount, businessCurrency) : student.guardianName || undefined,
         detailCol1: {
           heading: isAr ? 'بيانات الاتصال والولي' : isEn ? 'Contact & Guardian' : 'Contact & Tuteur',
           primaryText: student.phone,
@@ -587,12 +607,12 @@ export const EducationStudentsView: React.FC = () => {
         },
         detailCol3: {
           heading: isAr ? 'الوضعية المالية' : isEn ? 'Tuition & Status' : 'Scolarité & Statut',
-          primaryText: enrollment ? formatMoney(enrollment.paidAmount) : localizeStatus(student.status, language),
-          secondaryText: enrollment && enrollment.balanceDue > 0 ? `${formatMoney(enrollment.balanceDue)} dû` : localizeStatus(student.status, language),
+          primaryText: enrollment ? formatMoney(enrollment.paidAmount, businessCurrency) : localizeStatus(student.status, language),
+          secondaryText: enrollment && enrollment.balanceDue > 0 ? `${formatMoney(enrollment.balanceDue, businessCurrency)} dû` : localizeStatus(student.status, language),
         },
       };
     },
-    [eduEnrollments, isAr, isEn, language]
+    [eduEnrollments, isAr, isEn, language, businessCurrency]
   );
 
   const getStudentFanActions = useCallback(
@@ -745,7 +765,7 @@ export const EducationStudentsView: React.FC = () => {
           return (
             <div className="flex items-center gap-2">
               <div className="w-12 h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
-                <div className={`h-full rounded-full ${rate >= 85 ? 'bg-emerald-500' : 'bg-rose-500'}`} style={{ width: `${rate}%` }} />
+                <div className={`h-full rounded-full ${rate >= minAttendancePercent ? 'bg-emerald-500' : 'bg-rose-500'}`} style={{ width: `${rate}%` }} />
               </div>
               <span className="font-semibold text-[var(--atr-ink-2)] tabular-nums">{rate}%</span>
             </div>
@@ -1258,7 +1278,6 @@ export const EducationStudentsView: React.FC = () => {
                 <InspectorSection index={1} title={isAr ? 'ملاحظات' : 'Notes'}>
                   <InspectorNotesField
                     value={st.notes || ''}
-                    readOnly={isReadOnlyAuditor}
                     onSave={
                       isReadOnlyAuditor
                         ? undefined
@@ -1496,12 +1515,12 @@ export const EducationStudentsView: React.FC = () => {
                   <InspectorKeyValue
                     label={t('edu_col_attendance')}
                     value={`${attRate}%`}
-                    tone={attRate >= 85 ? 'ok' : 'danger'}
+                    tone={attRate >= minAttendancePercent ? 'ok' : 'danger'}
                     isLast
                   />
                   <InspectorProgressBar
                     percent={attRate}
-                    tone={attRate >= 85 ? 'ok' : 'danger'}
+                    tone={attRate >= minAttendancePercent ? 'ok' : 'danger'}
                     animateKey={st.id}
                   />
                 </InspectorCard>
@@ -1530,7 +1549,7 @@ export const EducationStudentsView: React.FC = () => {
                       <InspectorListItem
                         key={enr.id}
                         title={enr.cohortName}
-                        subtitle={!isStaff ? `${formatMoney(enr.paidAmount)} / ${formatMoney(enr.agreedTuition)}` : undefined}
+                        subtitle={!isStaff ? `${formatMoney(enr.paidAmount, businessCurrency)} / ${formatMoney(enr.agreedTuition, businessCurrency)}` : undefined}
                         badge={{ label: enr.status, tone: 'ok' }}
                         isLast={idx === studentEnrollments.length - 1}
                       />
@@ -1755,6 +1774,26 @@ export const EducationStudentsView: React.FC = () => {
                       </div>
                     );
                   })()}
+                  {formData.initialCohortId && registrationFeeDzd > 0 && (
+                    <div
+                      data-sq="card"
+                      data-sq-border="solid"
+                      className="p-3 bg-[var(--pod)] flex items-center justify-between gap-3"
+                    >
+                      <span className="t-cap text-[var(--atr-ink-2)] font-medium">
+                        {isAr
+                          ? `إضافة حقوق التسجيل (${formatMoney(registrationFeeDzd, businessCurrency)})`
+                          : isEn
+                          ? `Include registration fee (${formatMoney(registrationFeeDzd, businessCurrency)})`
+                          : `Inclure frais d'inscription (${formatMoney(registrationFeeDzd, businessCurrency)})`}
+                      </span>
+                      <LiveSwitch
+                        checked={applyRegistrationFee}
+                        onCheckedChange={setApplyRegistrationFee}
+                        aria-label="Apply Registration Fee"
+                      />
+                    </div>
+                  )}
                 </>
               )}
               <div
@@ -1989,11 +2028,11 @@ export const EducationStudentsView: React.FC = () => {
                   <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1 t-small">
                     <div className="flex justify-between">
                       <span>{isAr ? 'الرصيد المحول التناسبي:' : isEn ? 'Carried Prorated Credit:' : 'Crédit proratisé reporté :'}</span>
-                      <b className="tabular-nums text-emerald-600">{formatMoney(proration.carriedCreditDzd)}</b>
+                      <b className="tabular-nums text-emerald-600">{formatMoney(proration.carriedCreditDzd, businessCurrency)}</b>
                     </div>
                     <div className="flex justify-between">
                       <span>{isAr ? 'المتبقي للدفع:' : isEn ? 'New Balance Due:' : 'Nouveau solde dû :'}</span>
-                      <b className="tabular-nums">{formatMoney(proration.newBalanceDueDzd)}</b>
+                      <b className="tabular-nums">{formatMoney(proration.newBalanceDueDzd, businessCurrency)}</b>
                     </div>
                   </div>
                 )}

@@ -45,7 +45,7 @@ import { Member } from '../../../types/index';
 import { calculateDaysRemaining, formatMoney, localizeStatus } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { collectAutoRenewalCandidates } from '../../../utils/membershipDepth';
-import { AppointmentModal } from '../../modals/AppointmentModal';
+import { selectCurrentBusinessConfigFromState } from '../../../services/store';
 import { MemberSlideOverInspector } from './MemberSlideOverInspector';
 import {
   ClientSmartPassModal,
@@ -143,18 +143,24 @@ interface PreparedMemberEntry {
 }
 
 export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, onEditMember }) => {
-  const { members, plans, branches, currentBranch, currentBusiness, crmCredentials, terminology } = useAtriumSelector(
+  const { members, plans, branches, currentBranch, currentBusiness, currentBusinessConfig, crmCredentials, terminology } = useAtriumSelector(
     (s) => ({
       members: selectCurrentMembersFromState(s),
       plans: selectCurrentPlansFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
       terminology: selectTerminologyFromState(s),
     }),
     shallowEqualObjects
   );
+  const expiryWarningDays = Math.max(
+    1,
+    currentBusinessConfig?.categorySettings?.rfidExpiryWarningDays ?? 14
+  );
+  const currency = currentBusinessConfig?.currency || 'DZD';
 
   const {
     language,
@@ -220,7 +226,6 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const [expandedMemberIds, setExpandedMemberIds] = useState<Set<string>>(() => new Set());
   const [memberSortBy, setMemberSortBy] = useState('member');
   const [memberSortDir, setMemberSortDir] = useState<'asc' | 'desc'>('asc');
-  const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [isAutoRenewModalOpen, setIsAutoRenewModalOpen] = useState(false);
   const [renewTargetMember, setRenewTargetMember] = useState<Member | null>(null);
   const [renewPaymentMethod, setRenewPaymentMethod] = useState<string>('cash');
@@ -410,7 +415,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           heading: language === 'ar' ? 'الحصص والرصيد' : language === 'fr' ? 'Séances & Solde' : 'Sessions & Balance',
           primaryText:
             member.balance && member.balance > 0
-              ? `${Math.round(member.balance).toLocaleString()} DZD`
+              ? `${Math.round(member.balance).toLocaleString()} ${currency}`
               : language === 'ar'
               ? 'خالص'
               : language === 'fr'
@@ -438,7 +443,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         rowData,
       };
     });
-  }, [members, daysRemainingByDate, branchesById, currentBranch, language, pinnedMemberIds]);
+  }, [members, daysRemainingByDate, branchesById, currentBranch, language, pinnedMemberIds, currency]);
 
   const {
     activeMembersCount,
@@ -474,7 +479,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       else if (m.status === 'Frozen') frozen++;
       else if (m.status === 'Expired') expired++;
       else if (m.status === 'Banned' || m.status === 'Suspended') archived++;
-      if (item.daysRemaining <= 14 && item.daysRemaining > 0) expiring++;
+      if (item.daysRemaining <= expiryWarningDays && item.daysRemaining > 0) expiring++;
       const age = item.age;
       if (age === null) ag.unspecified++;
       else if (age < 18) ag.under18++;
@@ -513,7 +518,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         count: info.count,
       })),
     };
-  }, [preparedMembers, dynamicAvailablePlans]);
+  }, [preparedMembers, dynamicAvailablePlans, expiryWarningDays]);
 
   const sortedPreparedMembers = useMemo(() => {
     const dirSign = memberSortDir === 'asc' ? 1 : -1;
@@ -575,7 +580,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         if (deferredStatusFilter === 'Active' && member.status !== 'Active') continue;
         if (deferredStatusFilter === 'Frozen' && member.status !== 'Frozen') continue;
         if (deferredStatusFilter === 'Expired' && member.status !== 'Expired') continue;
-        if (deferredStatusFilter === 'Expiring' && item.daysRemaining > 14) continue;
+        if (deferredStatusFilter === 'Expiring' && item.daysRemaining > expiryWarningDays) continue;
         if (
           deferredStatusFilter === 'Archived' &&
           member.status !== 'Banned' &&
@@ -611,6 +616,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     deferredAgeGroupFilter,
     deferredBranchFilter,
     deferredSearchQuery,
+    expiryWarningDays,
   ]);
 
   const displayMembers = sortedMembers;
@@ -660,14 +666,14 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         label: language === 'ar' ? 'قريب' : language === 'fr' ? 'Imminent' : 'Expiring',
         tooltip:
           language === 'ar'
-            ? 'قيد التجديد خلال أقل من 14 يوماً'
+            ? `قيد التجديد خلال أقل من ${expiryWarningDays} يوماً`
             : language === 'fr'
-            ? 'À renouveler sous 14 jours'
-            : 'Expiring within 14 days',
+            ? `À renouveler sous ${expiryWarningDays} jours`
+            : `Expiring within ${expiryWarningDays} days`,
         count: hideCountsForIssue ? '–' : expiringCount,
       },
     ],
-    [language, hideCountsForIssue, members.length, activeMembersCount, expiringCount]
+    [language, hideCountsForIssue, members.length, activeMembersCount, expiringCount, expiryWarningDays]
   );
 
   const extendedStatusOptions = useMemo(
@@ -1650,10 +1656,10 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               : 'Renewal & Retention Alert',
           badgeText:
             language === 'ar'
-              ? 'تنتهي قريباً (<14 يوم)'
+              ? `تنتهي قريباً (<${expiryWarningDays} يوم)`
               : language === 'fr'
-              ? 'expirent sous 14j'
-              : 'expiring (<14d)',
+              ? `expirent sous ${expiryWarningDays}j`
+              : `expiring (<${expiryWarningDays}d)`,
           count: expiringCount,
           isActive: statusFilter === 'Expiring',
           onToggle: () => handleToggleKpiStatusFilter('Expiring'),
@@ -1863,15 +1869,6 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         onClear={handleBulkClear}
       />
 
-      <AppointmentModal
-        isOpen={isBookModalOpen && Boolean(selectedMember)}
-        onClose={() => setIsBookModalOpen(false)}
-        appointment={null}
-        initialDate={new Date().toISOString().split('T')[0]}
-        initialTime="10:00"
-        initialStaffId={undefined}
-      />
-
       <KineticModalShell
         isOpen={isAutoRenewModalOpen}
         onClose={() => setIsAutoRenewModalOpen(false)}
@@ -1904,10 +1901,10 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                 </h3>
                 <p className="t-cap text-[var(--muted)]">
                   {language === 'ar'
-                    ? `${autoRenewalCandidates.length} اشتراكات جاهزة للتجديد التلقائي · ${expiringCount} قريبة الانتهاء`
+                    ? `${autoRenewalCandidates.length} اشتراكات جاهزة للتجديد التلقائي · ${expiringCount} قريبة الانتهاء (<${expiryWarningDays}ي)`
                     : language === 'fr'
-                    ? `${autoRenewalCandidates.length} éligible(s) au renouvellement auto · ${expiringCount} expiration(s) <14j`
-                    : `${autoRenewalCandidates.length} due for auto-renewal · ${expiringCount} expiring (<14d)`}
+                    ? `${autoRenewalCandidates.length} éligible(s) au renouvellement auto · ${expiringCount} expiration(s) <${expiryWarningDays}j`
+                    : `${autoRenewalCandidates.length} due for auto-renewal · ${expiringCount} expiring (<${expiryWarningDays}d)`}
                 </p>
               </div>
             </div>
@@ -1937,7 +1934,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                     </div>
                   </div>
                   <span className="font-semibold tabular-nums text-[var(--ok-fg)] shrink-0">
-                    {centimesToDzd(c.renewalAmountCentimes).toLocaleString()} DZD
+                    {formatMoney(centimesToDzd(c.renewalAmountCentimes), currency)}
                   </span>
                 </div>
               ))}

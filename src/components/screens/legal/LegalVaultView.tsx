@@ -283,10 +283,10 @@ export const LegalVaultView: React.FC<any> = () => {
       confidentialityLevel:
         item.confidentialityLevel ||
         (item.status === 'Confidential'
-          ? 'AttorneyClientPrivilege'
+          ? 'Restricted'
           : item.status === 'MinuteOfficielle'
           ? 'NotarialMinute'
-          : 'Confidential'),
+          : 'Internal'),
       fileUrl: item.fileUrl,
       storageBucket: item.storageBucket || 'legal-vault',
       storagePath: item.storagePath,

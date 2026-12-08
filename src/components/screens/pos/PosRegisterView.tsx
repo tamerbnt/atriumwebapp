@@ -50,6 +50,7 @@ import {
   useResolvedPrintTemplate,
   useTaxRegimeContext,
 } from '../../../hooks/useOrganizationGovernance';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import {
   buildPosLineKey,
@@ -194,8 +195,17 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
   );
 
   const taxContext = useTaxRegimeContext();
+  const businessCurrency = useBusinessCurrency();
   const posTicketTemplate = useResolvedPrintTemplate('pos_ticket', 'receipt');
   const configuredDefaultTva = taxContext.isZeroTva ? 0 : (currentBusinessConfig.defaultTvaRate ?? 19);
+  const openingCashFloatDzd = Math.max(
+    0,
+    currentBusinessConfig?.categorySettings?.openingCashFloatDzd ?? 15000
+  );
+  const lowStockThreshold = Math.max(
+    0,
+    currentBusinessConfig?.categorySettings?.lowStockThreshold ?? 10
+  );
   const openCashSession = useMemo(
     () => posCashSessions.find((cs) => cs.status === 'open') || null,
     [posCashSessions]
@@ -263,7 +273,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         priceDzd: Number(p.price?.amount || 0),
         costDzd: Number(p.costPrice ?? p.cost?.amount ?? Math.round((p.price?.amount || 0) * 0.6)),
         stockQuantity: Number(p.stockQuantity || 0),
-        reorderLevel: Number(p.reorderLevel ?? 5),
+        reorderLevel: Number(p.reorderLevel ?? lowStockThreshold),
         unit: p.unit || 'pcs',
         taxRate: taxContext.isZeroTva ? 0 : (p.taxRate ?? configuredDefaultTva),
         isActive: p.isActive !== false,
@@ -274,7 +284,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         description: p.description,
         rawProduct: p,
       })),
-    [products, configuredDefaultTva]
+    [products, configuredDefaultTva, lowStockThreshold, taxContext.isZeroTva]
   );
 
   // Resolve CRM wallet (Avoir + reward credit) via link -> credential -> normalized +213 phone -> name
@@ -345,13 +355,13 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
 
   const handleQuickOpenCashDrawer = useCallback(
     (explicitFloatDzd?: number) => {
-      const floatVal = typeof explicitFloatDzd === 'number' ? explicitFloatDzd : 5000;
+      const floatVal = typeof explicitFloatDzd === 'number' ? explicitFloatDzd : openingCashFloatDzd;
       openPosCashSession({
         openingFloatCentimes: dzdToCentimes(Math.max(0, floatVal)),
         notes: 'Opened from POS Register',
       });
     },
-    [openPosCashSession]
+    [openPosCashSession, openingCashFloatDzd]
   );
 
   // Intercept items with variants/modifiers/weighted scale to open PosVariantModifierModal
@@ -423,8 +433,8 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       facilityId: currentBranch.id,
       name: customItemName.trim(),
       description: 'Quick custom entered register item',
-      price: { amount: parsedPrice, currency: 'DZD' },
-      cost: { amount: Math.round(parsedPrice * 0.6), currency: 'DZD' },
+      price: { amount: parsedPrice, currency: businessCurrency },
+      cost: { amount: Math.round(parsedPrice * 0.6), currency: businessCurrency },
       costPrice: Math.round(parsedPrice * 0.6),
       stockQuantity: 9999,
       sku: `QUICK-${Date.now().toString().slice(-4)}`,
@@ -474,7 +484,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
               priceDzd: prod.price.amount,
               costDzd: prod.costPrice || prod.cost?.amount || Math.round(prod.price.amount * 0.6),
               stockQuantity: prod.stockQuantity,
-              reorderLevel: prod.reorderLevel || 5,
+              reorderLevel: prod.reorderLevel ?? lowStockThreshold,
               unit: prod.unit || 'pcs',
               taxRate: taxContext.isZeroTva ? 0 : (prod.taxRate ?? configuredDefaultTva),
               isActive: prod.isActive !== false,
@@ -574,8 +584,8 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
           facilityId: currentBranch.id,
           name: l.item.name,
           description: l.item.category,
-          price: { amount: l.item.priceDzd, currency: 'DZD' },
-          cost: { amount: l.item.costDzd, currency: 'DZD' },
+          price: { amount: l.item.priceDzd, currency: businessCurrency },
+          cost: { amount: l.item.costDzd, currency: businessCurrency },
           costPrice: l.item.costDzd,
           stockQuantity: l.item.stockQuantity,
           sku: l.item.sku,
@@ -727,8 +737,8 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         facilityId: currentBranch.id,
         name: l.item.name,
         description: l.item.category,
-        price: { amount: l.item.priceDzd, currency: 'DZD' },
-        cost: { amount: l.item.costDzd, currency: 'DZD' },
+        price: { amount: l.item.priceDzd, currency: businessCurrency },
+        cost: { amount: l.item.costDzd, currency: businessCurrency },
         costPrice: l.item.costDzd,
         stockQuantity: l.item.stockQuantity,
         sku: l.item.sku,
@@ -1093,24 +1103,24 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                       {previewLines.map((line) => (
                         <div key={line.key} className="flex justify-between gap-2">
                           <span className="truncate">{line.label}</span>
-                          <span className="shrink-0">{formatMoney(line.amount)}</span>
+                          <span className="shrink-0">{formatMoney(line.amount, businessCurrency)}</span>
                         </div>
                       ))}
                     </div>
                     <div className="py-2 space-y-1 border-b border-dashed border-black/[0.22]">
                       <div className="flex justify-between">
                         <span>{t('shop_receipt_subtotal_header')}</span>
-                        <span>{formatMoney(previewSubtotal)}</span>
+                        <span>{formatMoney(previewSubtotal, businessCurrency)}</span>
                       </div>
                       {receiptConfig.showTaxBreakdown && (
                         <div className="flex justify-between t-cap text-black/75">
                           <span>{t('shop_receipt_vat_header')}</span>
-                          <span>{formatMoney(previewTax)}</span>
+                          <span>{formatMoney(previewTax, businessCurrency)}</span>
                         </div>
                       )}
                       <div className="flex justify-between t-label font-semibold pt-1">
                         <span>{t('shop_receipt_total_due_header')}</span>
-                        <span>{formatMoney(previewTotal)}</span>
+                        <span>{formatMoney(previewTotal, businessCurrency)}</span>
                       </div>
                     </div>
                     <div className="pt-3 text-center space-y-2">
@@ -1200,7 +1210,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         <AtriumButton
           variant="secondary"
           size="sm"
-          onClick={() => handleQuickOpenCashDrawer(5000)}
+          onClick={() => handleQuickOpenCashDrawer(openingCashFloatDzd)}
           icon={<LockOpen size={13} />}
         >
           {L('Open Drawer', 'Ouvrir Caisse', 'فتح الدرج')}
@@ -1534,14 +1544,14 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                           <span>
                             {it.quantity}x {it.productName}
                           </span>
-                          <span className="font-semibold">{formatMoney(it.totalPrice)}</span>
+                          <span className="font-semibold">{formatMoney(it.totalPrice, businessCurrency)}</span>
                         </div>
                       ))}
                     </div>
                     <div className="py-2 space-y-1 border-b border-dashed border-black/[0.22]">
                       <div className="flex justify-between t-label font-semibold pt-1">
                         <span>TOTAL PAYÉ</span>
-                        <span>{formatMoney(retainedCompletedSale.totalAmount)}</span>
+                        <span>{formatMoney(retainedCompletedSale.totalAmount, businessCurrency)}</span>
                       </div>
                     </div>
                     <div className="pt-2 text-center space-y-2">
@@ -1576,7 +1586,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                     onClick={async () => {
                       const blob = await renderCardOrLabelPngBlob({
                         title: `${receiptConfig.headerTitle} · #${receiptCode}`,
-                        subtitle: `Total ${formatMoney(retainedCompletedSale.totalAmount)}`,
+                        subtitle: `Total ${formatMoney(retainedCompletedSale.totalAmount, businessCurrency)}`,
                         codeLabel: receiptCode,
                         qrValue: receiptQr,
                         barcodeValue: receiptCode,
@@ -1595,7 +1605,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                     onClick={() => {
                       const svg = exportCompositeCardSvgMarkup({
                         title: `${receiptConfig.headerTitle} · #${receiptCode}`,
-                        subtitle: `Total ${formatMoney(retainedCompletedSale.totalAmount)}`,
+                        subtitle: `Total ${formatMoney(retainedCompletedSale.totalAmount, businessCurrency)}`,
                         codeLabel: receiptCode,
                         qrValue: receiptQr,
                         barcodeValue: receiptCode,
@@ -1647,9 +1657,10 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
           onClose={() => setShareCompletedSale(null)}
           language={language}
           title={`${receiptConfig.headerTitle} · #${shareCompletedSale.id.slice(-8).toUpperCase()}`}
-          subtitle={formatMoney(shareCompletedSale.totalAmount)}
+          subtitle={formatMoney(shareCompletedSale.totalAmount, businessCurrency)}
           shareText={`Ticket POS #${shareCompletedSale.id.slice(-8).toUpperCase()} — Total: ${formatMoney(
-            shareCompletedSale.totalAmount
+            shareCompletedSale.totalAmount,
+            businessCurrency
           )}`}
           verifyUrl={buildVerificationUrl(`ATRIUM:INV:${shareCompletedSale.id}`)}
           qrValue={buildVerificationUrl(`ATRIUM:INV:${shareCompletedSale.id}`)}
@@ -1659,7 +1670,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
               title: `${receiptConfig.headerTitle} · #${shareCompletedSale.id
                 .slice(-8)
                 .toUpperCase()}`,
-              subtitle: formatMoney(shareCompletedSale.totalAmount),
+              subtitle: formatMoney(shareCompletedSale.totalAmount, businessCurrency),
               codeLabel: shareCompletedSale.id.slice(-8).toUpperCase(),
               qrValue: buildVerificationUrl(`ATRIUM:INV:${shareCompletedSale.id}`),
               barcodeValue: shareCompletedSale.id.slice(-8).toUpperCase(),
@@ -1670,7 +1681,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
             title: `${receiptConfig.headerTitle} · #${shareCompletedSale.id
               .slice(-8)
               .toUpperCase()}`,
-            subtitle: formatMoney(shareCompletedSale.totalAmount),
+            subtitle: formatMoney(shareCompletedSale.totalAmount, businessCurrency),
             codeLabel: shareCompletedSale.id.slice(-8).toUpperCase(),
             qrValue: buildVerificationUrl(`ATRIUM:INV:${shareCompletedSale.id}`),
             barcodeValue: shareCompletedSale.id.slice(-8).toUpperCase(),

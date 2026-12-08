@@ -11,6 +11,7 @@ import {
   selectCurrentPmTimesheetsFromState,
   selectCurrentPmPrintOrdersFromState,
   selectCurrentPmEquipmentStockFromState,
+  selectCurrentPmPayrollBatchesFromState,
   selectCurrentBranchFromState,
   useAtriumActions,
 } from '../../../services/store';
@@ -52,6 +53,7 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
     pmTimesheets,
     pmPrintOrders,
     pmEquipmentStock,
+    pmPayrollBatches,
     branches,
     currentBusinessId,
     currentBranchId,
@@ -71,6 +73,7 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
       pmTimesheets: selectCurrentPmTimesheetsFromState(s),
       pmPrintOrders: selectCurrentPmPrintOrdersFromState(s),
       pmEquipmentStock: selectCurrentPmEquipmentStockFromState(s),
+      pmPayrollBatches: selectCurrentPmPayrollBatchesFromState(s),
       branches: s.branches,
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
@@ -183,25 +186,26 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         id: `ts_${ts.id}`,
         group: 'field_exp',
         kindLabel: l3('ساعات عمل', 'Feuille de Temps', 'Timesheet'),
-        code: `${ts.hoursLogged}h`,
-        title: ts.taskTitle || ts.projectTitle,
+        code: `${ts.hoursWorked}h`,
+        title: ts.taskSummary || ts.projectTitle,
         subtitle: ts.projectTitle,
         actorOrClient: ts.staffName,
-        amountDzd: Math.round((ts.hoursLogged || 0) * (ts.hourlyRateDzd || 0)),
-        status: ts.status || (ts.isBillable ? 'Facturable' : 'Interne'),
-        dateStr: ts.date || ts.createdAt,
+        amountDzd: Math.round((ts.hoursWorked || 0) * (ts.hourlyBillDzd || ts.hourlyCostDzd || 0)),
+        status: ts.approvalStatus || (ts.billable ? 'Facturable' : 'Interne'),
+        dateStr: ts.workDate || ts.createdAt,
         branchId: ts.branchId,
       });
     });
     (pmPrintOrders || []).forEach((po) => {
+      const totalQty = (po.items || []).reduce((sum, it) => sum + (it.quantity || 0), 0);
       out.push({
         id: `po_${po.id}`,
         group: 'proj_bat',
         kindLabel: l3('أمر طباعة', 'Impression CMJN', 'Print Order'),
-        code: po.orderNumber || po.paperFormat,
-        title: po.title,
-        subtitle: `${po.projectTitle} · ${po.quantity} ex.`,
-        actorOrClient: po.supplierName || 'Atelier',
+        code: po.orderNumber || 'PRINT',
+        title: po.items?.[0]?.itemTitle || po.projectTitle,
+        subtitle: `${po.projectTitle} · ${totalQty} ex.`,
+        actorOrClient: 'Atelier',
         amountDzd: po.totalCostDzd || 0,
         status: po.status,
         dateStr: po.createdAt,
@@ -213,18 +217,33 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         id: `eq_${eq.id}`,
         group: 'field_exp',
         kindLabel: l3('عتاد ومخزون', 'Stock & Matériel', 'Equipment Stock'),
-        code: eq.sku || eq.category,
-        title: eq.name,
-        subtitle: `${eq.quantityAvailable}/${eq.quantityTotal} ${eq.unit}`,
-        actorOrClient: eq.locationName || 'Dépôt',
-        amountDzd: eq.unitCostDzd ? eq.unitCostDzd * eq.quantityTotal : 0,
-        status: eq.status,
-        dateStr: eq.updatedAt || eq.createdAt || new Date().toISOString(),
+        code: eq.assetCode || eq.category,
+        title: eq.title,
+        subtitle: `${eq.qrLabelCode || eq.category} · ${eq.conditionReport}`,
+        actorOrClient: eq.currentCustodianName || 'Dépôt',
+        amountDzd: eq.acquisitionCostDzd || 0,
+        status: eq.currentStatus,
+        dateStr: eq.createdAt || new Date().toISOString(),
         branchId: eq.branchId,
       });
     });
+    (pmPayrollBatches || []).forEach((batch) => {
+      out.push({
+        id: `pay_${batch.id}`,
+        group: 'field_exp',
+        kindLabel: l3('دفعة رواتب', 'Lot de Paie', 'Payroll Batch'),
+        code: batch.batchNumber || batch.missionCode,
+        title: `${batch.projectTitle} · ${batch.batchNumber}`,
+        subtitle: `${batch.totalBeneficiaries} ${l3('متعاون', 'bénéficiaires', 'talents')} · ${batch.missionCode}`,
+        actorOrClient: batch.missionCode || 'Paie Terrain',
+        amountDzd: batch.totalAmountDzd || 0,
+        status: batch.status,
+        dateStr: batch.directionApprovedAt || batch.createdAt,
+        branchId: batch.branchId,
+      });
+    });
     return out;
-  }, [pmProjects, pmBatDeliverables, pmExpenses, pmMissions, pmCcpSlips, pmTimesheets, pmPrintOrders, pmEquipmentStock, isAr, isEn]);
+  }, [pmProjects, pmBatDeliverables, pmExpenses, pmMissions, pmCcpSlips, pmTimesheets, pmPrintOrders, pmEquipmentStock, pmPayrollBatches, isAr, isEn]);
 
   const stats = useMemo(() => {
     const projBatCount = allItems.filter((i) => i.group === 'proj_bat').length;
@@ -439,7 +458,7 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-projects-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Title', 'Owner/Client', 'Amount DZD', 'Status', 'Date'],
+          ['Type', 'Title', 'Owner/Client', `Amount ${businessCurrency}`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.title, i.actorOrClient, i.amountDzd, i.status, i.dateStr])
         )
       }

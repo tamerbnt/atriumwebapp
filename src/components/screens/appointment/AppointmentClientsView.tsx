@@ -150,7 +150,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
     const [inspectingClient, setInspectingClient] = useState<Member | null>(null);
     const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
     const [newFormulaText, setNewFormulaText] = useState('');
-    const [newFormulaStylist, setNewFormulaStylist] = useState('Sarah Louati');
+    const [newFormulaStylist, setNewFormulaStylist] = useState(() => staff[0]?.fullName || '');
     const [newFormulaNotes, setNewFormulaNotes] = useState('');
 
     const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -177,18 +177,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
       return () => window.removeEventListener('atrium:focus-client-id', handleFocus);
     }, [salonClients]);
 
-    const salonStylists = useMemo(
-      () =>
-        staff.length > 0
-          ? staff
-          : [
-              { id: 'st_01', fullName: 'Sarah Louati', role: 'Coloriste Senior' },
-              { id: 'st_02', fullName: 'Nadia Belkacem', role: 'Coiffeuse Styliste' },
-              { id: 'st_03', fullName: 'Amel Mansouri', role: 'Esthéticienne Cabine' },
-              { id: 'st_04', fullName: 'Lyna Cherif', role: 'Nail Artist' },
-            ],
-      [staff]
-    );
+    const salonStylists = useMemo(() => staff, [staff]);
+    const defaultStylistFallback = staff[0]?.fullName || '—';
 
     const metrics = useMemo(() => {
       const totalClients = salonClients.length;
@@ -449,7 +439,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           c.phoneNumber || '',
           c.email || '',
           c.segmentData?.hairType || 'Ondulé',
-          c.segmentData?.preferredStylistName || 'Sarah Louati',
+          c.segmentData?.preferredStylistName || defaultStylistFallback,
           c.segmentData?.totalVisits || 1,
           c.segmentData?.lifetimeSpent || 0,
           resolveRecordBranch(c, branchesById, currentBranch, language).name,
@@ -460,7 +450,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         ];
       });
       downloadCsvSafe(`atrium-salon-clients-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-    }, [sortedClients, crmCredentials, isAr, isEn, branchesById, currentBranch, language]);
+    }, [sortedClients, crmCredentials, defaultStylistFallback, isAr, isEn, branchesById, currentBranch, language]);
 
     const statusOptions = useMemo(
       () => [
@@ -623,7 +613,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             <div className="flex items-center gap-2 t-cap text-[var(--ink)] min-w-0">
               <User size={13} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate font-medium">
-                {client.segmentData?.preferredStylistName || 'Sarah Louati'}
+                {client.segmentData?.preferredStylistName || defaultStylistFallback}
               </span>
             </div>
           ),
@@ -654,7 +644,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           ),
         },
       ],
-      [isAr, isEn, branchesById, currentBranch, language]
+      [isAr, isEn, branchesById, currentBranch, language, defaultStylistFallback]
     );
 
     const getRowMeta = useCallback(
@@ -664,7 +654,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         const branch = resolveRecordBranch(client, branchesById, currentBranch, language);
         const lastFormula = client.segmentData?.colorFormulas?.[0]?.formula;
         return {
-          subline: `${client.phoneNumber || '—'} · ${client.segmentData?.preferredStylistName || 'Sarah Louati'}`,
+          subline: `${client.phoneNumber || '—'} · ${client.segmentData?.preferredStylistName || defaultStylistFallback}`,
           categoryLabel: isVip ? 'VIP LOUNGE' : client.segmentData?.hairType || 'Standard',
           statusLabel: hasAllergies
             ? isAr ? 'حساسية' : isEn ? 'Allergy Alert' : 'Alerte Allergie'
@@ -687,14 +677,14 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           },
           detailCol3: {
             heading: isAr ? 'المصففة والتنبيهات' : isEn ? 'Stylist & Alerts' : 'Styliste & Préférences',
-            primaryText: client.segmentData?.preferredStylistName || 'Sarah Louati',
+            primaryText: client.segmentData?.preferredStylistName || defaultStylistFallback,
             secondaryText: hasAllergies
               ? `⚠️ ${client.segmentData?.allergies?.join(', ')}`
-              : client.segmentData?.preferredDrink || 'Café noir',
+              : client.segmentData?.preferredDrink || '—',
           },
         };
       },
-      [branchesById, currentBranch, language, isAr, isEn]
+      [branchesById, currentBranch, language, isAr, isEn, defaultStylistFallback]
     );
 
     const getFanActions = useCallback(
@@ -1280,14 +1270,14 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                   <InspectorCard>
                     <InspectorKeyValue
                       label="Styliste attitrée"
-                      value={client.segmentData?.preferredStylistName || 'Sarah Louati'}
+                      value={client.segmentData?.preferredStylistName || defaultStylistFallback}
                       mono={false}
                       tone="accent"
                     />
                     <InspectorKeyValue
                       label="Boisson préférée"
                       icon={<Coffee className="w-[15px] h-[15px]" />}
-                      value={client.segmentData?.preferredDrink || 'Café noir'}
+                      value={client.segmentData?.preferredDrink || '—'}
                       mono={false}
                     />
                     <InspectorKeyValue

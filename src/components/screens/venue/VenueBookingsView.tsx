@@ -26,6 +26,7 @@ import {
   selectCurrentRentalContractTemplatesFromState,
   selectCurrentUnifiedDocumentsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -121,6 +122,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
     unifiedDocuments,
     businessName,
     currentBranch,
+    currentBusinessConfig,
     branches,
     isSyncing,
     networkMode,
@@ -134,6 +136,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
       businessName:
         s.businesses.find((b) => b.id === s.currentBusinessId)?.name || 'Atrium Venue & Fleet',
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -1641,6 +1644,9 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             hourlyRate: unit?.lateHourlyRate || unit?.hourlyRate || 0,
             dailyRate: unit?.dailyRate || 0,
             graceMinutes: unit?.graceMinutes ?? 15,
+            overtimeHourlyFeeDzd: unit?.lateHourlyRate
+              ? undefined
+              : currentBusinessConfig?.categorySettings?.overtimeHourlyFeeDzd,
           });
           return (
             <div

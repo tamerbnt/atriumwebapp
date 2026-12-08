@@ -33,6 +33,7 @@ import {
 import { formatMoney } from '../../../utils/rules';
 import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
 import {
+  selectCurrentBusinessConfigFromState,
   selectCurrentCrmCredentialsFromState,
   useAtriumActions,
   useAtriumSelector,
@@ -75,6 +76,14 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
   onResume,
   showToast,
 }) => {
+  const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const maxFreezeDaysPerCycle = Math.max(
+    1,
+    currentBusinessConfig?.categorySettings?.maxFreezeDaysPerYear ??
+      DEFAULT_FREEZE_POLICY.maxFreezeDaysPerCycle
+  );
+  const currency = currentBusinessConfig?.currency || 'DZD';
+
   const isFrozen = member.status === 'Frozen';
   const [daysRequested, setDaysRequested] = useState('7');
   const [feeDzd, setFeeDzd] = useState(
@@ -99,10 +108,11 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
       checkInLogs,
       daysRequested: Math.max(1, parseInt(daysRequested, 10) || 0),
       feeCentimes: dzdToCentimes(Math.max(0, parseFloat(feeDzd) || 0)),
+      policy: { maxFreezeDaysPerCycle },
       allowDuringActiveCheckIn: allowActiveOverride,
       overrideReason: overrideReason.trim() || undefined,
     });
-  }, [isFrozen, member, checkInLogs, daysRequested, feeDzd, allowActiveOverride, overrideReason]);
+  }, [isFrozen, member, checkInLogs, daysRequested, feeDzd, maxFreezeDaysPerCycle, allowActiveOverride, overrideReason]);
 
   const resumePreview = useMemo(() => {
     if (!isFrozen) return null;
@@ -265,7 +275,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
                 />
                 <LabelInput
                   field="freezeFee"
-                  label={pickL(locale, 'Admin Fee (DZD)', 'Frais de gel (DZD)', 'رسوم التجميد (دج)')}
+                  label={pickL(locale, `Admin Fee (${currency})`, `Frais de gel (${currency})`, `رسوم التجميد (${currency})`)}
                   type="number"
                   value={feeDzd}
                   onChange={setFeeDzd}
@@ -282,7 +292,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
                     {pickL(locale, 'Freeze allowance used', 'Quota utilisé', 'الرصيد المستخدم')}
                   </span>
                   <b className="tabular-nums text-[var(--ink)]">
-                    {member.freezeDaysUsed || 0} / {DEFAULT_FREEZE_POLICY.maxFreezeDaysPerCycle}{' '}
+                    {member.freezeDaysUsed || 0} / {maxFreezeDaysPerCycle}{' '}
                     {pickL(locale, 'days', 'jours', 'يوم')}
                   </b>
                 </div>
@@ -346,9 +356,9 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
                 <p className="t-small text-[var(--atr-danger)] font-medium">
                   {pickL(
                     locale,
-                    `Exceeds maximum ${DEFAULT_FREEZE_POLICY.maxFreezeDaysPerCycle} days per cycle.`,
-                    `Dépasse le plafond de ${DEFAULT_FREEZE_POLICY.maxFreezeDaysPerCycle} jours par cycle.`,
-                    `يتجاوز الحد الأقصى (${DEFAULT_FREEZE_POLICY.maxFreezeDaysPerCycle} يوماً لكل دورة).`
+                    `Exceeds maximum ${maxFreezeDaysPerCycle} days per cycle.`,
+                    `Dépasse le plafond de ${maxFreezeDaysPerCycle} jours par cycle.`,
+                    `يتجاوز الحد الأقصى (${maxFreezeDaysPerCycle} يوماً لكل دورة).`
                   )}
                 </p>
               )}
