@@ -32,6 +32,7 @@ import { LogisticsOperationsPanel } from './LogisticsOperationsPanel';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { aggregateDriverPayrollSummaries } from '../../../utils/logisticsDepth';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
@@ -74,6 +75,8 @@ export const LogisticsCodView: React.FC<any> = () => {
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
 
   const {
     shipments,
@@ -268,6 +271,7 @@ export const LogisticsCodView: React.FC<any> = () => {
 
   const handleSettle = useCallback(
     (id: string, merchant: string, netAmount: number) => {
+      if (isReadOnlyAuditor) return;
       if (!settledIds.includes(id)) {
         const prevSettled = cloneSnapshot(settledIds);
         const nextSettled = [...prevSettled, id];
@@ -276,9 +280,9 @@ export const LogisticsCodView: React.FC<any> = () => {
           vertical: 'logistics_delivery',
           operationType: 'status',
           summary: pickLocalizedText(language, {
-            en: `COD settled for ${merchant} (${formatMoney(netAmount, language)})`,
-            fr: `Virement net validé pour ${merchant} (${formatMoney(netAmount, language)})`,
-            ar: `تم تحويل مستحقات ${merchant} (${formatMoney(netAmount, language)})`,
+            en: `COD settled for ${merchant} (${formatMoney(netAmount, businessCurrency)})`,
+            fr: `Virement net validé pour ${merchant} (${formatMoney(netAmount, businessCurrency)})`,
+            ar: `تم تحويل مستحقات ${merchant} (${formatMoney(netAmount, businessCurrency)})`,
           }),
           entityLabel: merchant,
           toastType: 'success',
@@ -287,7 +291,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         });
       }
     },
-    [settledIds, language, toggleSettledId, setSettledIds]
+    [isReadOnlyAuditor, settledIds, language, businessCurrency, toggleSettledId, setSettledIds]
   );
 
   const handleSelectShipment = useCallback(
@@ -390,8 +394,8 @@ export const LogisticsCodView: React.FC<any> = () => {
         statusLabel: isSettled
           ? isAr ? 'محوّل' : isEn ? 'Settled' : 'Viré'
           : isAr ? 'قيد التسوية' : isEn ? 'Pending' : 'À Régler',
-        metricPrimary: formatMoney(net, language),
-        metricSecondary: `Brut ${formatMoney(s.codAmountDzd, language)}`,
+        metricPrimary: formatMoney(net, businessCurrency),
+        metricSecondary: `Brut ${formatMoney(s.codAmountDzd, businessCurrency)}`,
         isPinned: pinnedIds.has(s.id),
         detailCol1: {
           heading: isAr ? 'المستلم والتاجر' : isEn ? 'Recipient & Merchant' : 'Destinataire & Marchand',
@@ -400,8 +404,8 @@ export const LogisticsCodView: React.FC<any> = () => {
         },
         detailCol2: {
           heading: isAr ? 'الصافي والمحصّل' : isEn ? 'Net & COD' : 'Net & Brut COD',
-          primaryText: formatMoney(net, language),
-          secondaryText: `Brut ${formatMoney(s.codAmountDzd, language)}`,
+          primaryText: formatMoney(net, businessCurrency),
+          secondaryText: `Brut ${formatMoney(s.codAmountDzd, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'التتبع والمركز' : isEn ? 'AWB & Hub' : 'Bordereau & Hub',
@@ -410,7 +414,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         },
       };
     },
-    [settledIds, pinnedIds, branchesById, currentBranch, language, isAr, isEn]
+    [settledIds, pinnedIds, branchesById, currentBranch, language, businessCurrency, isAr, isEn]
   );
 
   const getCodFanActions = useCallback(
@@ -424,7 +428,7 @@ export const LogisticsCodView: React.FC<any> = () => {
           icon: <Eye className="w-[15px] h-[15px]" />,
           onClick: (e) => handleSelectShipment(s, e.currentTarget),
         },
-        ...(!isSettled
+        ...(!isSettled && !isReadOnlyAuditor
           ? [
               {
                 id: 'settle',
@@ -448,7 +452,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         },
       ];
     },
-    [settledIds, pinnedIds, isAr, handleSelectShipment, handleSettle, handleTogglePin]
+    [settledIds, pinnedIds, isAr, isReadOnlyAuditor, handleSelectShipment, handleSettle, handleTogglePin]
   );
 
   const getCodDetailActions = useCallback(
@@ -462,7 +466,7 @@ export const LogisticsCodView: React.FC<any> = () => {
           icon: <Eye className="w-3.5 h-3.5" />,
           onClick: () => handleSelectShipment(s),
         },
-        ...(!isSettled
+        ...(!isSettled && !isReadOnlyAuditor
           ? [
               {
                 id: 'settle',
@@ -486,7 +490,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         },
       ];
     },
-    [settledIds, pinnedIds, isAr, handleSelectShipment, handleSettle, handleTogglePin]
+    [settledIds, pinnedIds, isAr, isReadOnlyAuditor, handleSelectShipment, handleSettle, handleTogglePin]
   );
 
   const handleExportCsv = useCallback(() => {
@@ -639,7 +643,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         width: '1.2*',
         renderCell: (s) => (
           <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(s.codAmountDzd, language)}
+            {formatMoney(s.codAmountDzd, businessCurrency)}
           </span>
         ),
       },
@@ -649,7 +653,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         width: '1.1*',
         renderCell: (s) => (
           <span className="tabular-nums t-cap text-[var(--muted)]">
-            -{formatMoney(s.shippingFeeDzd, language)}
+            -{formatMoney(s.shippingFeeDzd, businessCurrency)}
           </span>
         ),
       },
@@ -660,7 +664,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         sortable: true,
         renderCell: (s) => (
           <span className="tabular-nums font-semibold t-small text-emerald-600 dark:text-emerald-400">
-            {formatMoney(s.codAmountDzd - s.shippingFeeDzd, language)}
+            {formatMoney(s.codAmountDzd - s.shippingFeeDzd, businessCurrency)}
           </span>
         ),
       },
@@ -684,7 +688,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         },
       },
     ],
-    [settledIds, isAr, isEn, branchesById, currentBranch, language]
+    [settledIds, isAr, isEn, branchesById, currentBranch, language, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -828,10 +832,10 @@ export const LogisticsCodView: React.FC<any> = () => {
               label: isAr ? 'صافي مستحقات المتاجر للتحويل' : isEn ? 'Net Merchant Payout' : 'Solde Net à Reverser',
               badgeCount: totalShippingFees,
               badgePrefix: 'Comm. ',
-              badgeSuffix: ' DZD',
+              badgeSuffix: ` ${businessCurrency}`,
               formatBadgeValue: (v) => Math.round(v).toLocaleString(),
               valueCount: totalNetToMerchants,
-              formatValue: (v) => formatMoney(Math.round(v), language),
+              formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
               caption: isAr ? 'جاهز للتحويل البريدي CCP / BaridiMob' : 'Prêt pour virement CCP / BaridiMob',
             }}
           />
@@ -888,31 +892,35 @@ export const LogisticsCodView: React.FC<any> = () => {
               setSortBy(key);
               setSortDir(dir);
             }}
-            selectedIds={selectedIds}
-            onSelectionChange={setSelectedIds}
-            bulkSecondaryAction={{
-              label: isAr ? 'تحويل المستحقات' : 'Virer Net',
-              icon: <Send size={14} />,
-              onClick: (ids) => {
-                const prevSettled = cloneSnapshot(settledIds);
-                const nextSettled = Array.from(new Set([...prevSettled, ...Array.from(ids)]));
-                setSettledIds(nextSettled);
-                setSelectedIds(new Set<string>());
-                registerUndoEntry({
-                  vertical: 'logistics_delivery',
-                  operationType: 'bulk',
-                  summary: pickLocalizedText(language, {
-                    en: `Settled ${ids.size} COD shipment(s)`,
-                    fr: `${ids.size} versement(s) marqués comme virés`,
-                    ar: `تم تحويل مستحقات ${ids.size} شحنة`,
-                  }),
-                  affectedCount: ids.size,
-                  toastType: 'success',
-                  undo: () => setSettledIds(cloneSnapshot(prevSettled)),
-                  redo: () => setSettledIds(cloneSnapshot(nextSettled)),
-                });
-              },
-            }}
+            selectedIds={isReadOnlyAuditor ? undefined : selectedIds}
+            onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedIds}
+            bulkSecondaryAction={
+              isReadOnlyAuditor
+                ? undefined
+                : {
+                    label: isAr ? 'تحويل المستحقات' : 'Virer Net',
+                    icon: <Send size={14} />,
+                    onClick: (ids) => {
+                      const prevSettled = cloneSnapshot(settledIds);
+                      const nextSettled = Array.from(new Set([...prevSettled, ...Array.from(ids)]));
+                      setSettledIds(nextSettled);
+                      setSelectedIds(new Set<string>());
+                      registerUndoEntry({
+                        vertical: 'logistics_delivery',
+                        operationType: 'bulk',
+                        summary: pickLocalizedText(language, {
+                          en: `Settled ${ids.size} COD shipment(s)`,
+                          fr: `${ids.size} versement(s) marqués comme virés`,
+                          ar: `تم تحويل مستحقات ${ids.size} شحنة`,
+                        }),
+                        affectedCount: ids.size,
+                        toastType: 'success',
+                        undo: () => setSettledIds(cloneSnapshot(prevSettled)),
+                        redo: () => setSettledIds(cloneSnapshot(nextSettled)),
+                      });
+                    },
+                  }
+            }
             isPinned={(s) => pinnedIds.has(s.id)}
             onTogglePin={handleTogglePin}
             openItemId={activeShipment?.id || null}
@@ -925,7 +933,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               const net = s.codAmountDzd - s.shippingFeeDzd;
               const isSettled = settledIds.includes(s.id);
               return [
-                ...(!isSettled
+                ...(!isSettled && !isReadOnlyAuditor
                   ? [
                       {
                         id: 'settle',
@@ -1025,9 +1033,9 @@ export const LogisticsCodView: React.FC<any> = () => {
                 width: '1.8*',
                 renderCell: (d) => (
                   <div className="tabular-nums t-cap">
-                    <span className="text-[var(--muted)]">{formatMoney(d.expectedCodDzd, language)}</span>
+                    <span className="text-[var(--muted)]">{formatMoney(d.expectedCodDzd, businessCurrency)}</span>
                     <span className="mx-1.5 text-black/30">/</span>
-                    <span className="font-semibold text-[var(--ink)]">{formatMoney(d.actualCashTurnedInDzd, language)}</span>
+                    <span className="font-semibold text-[var(--ink)]">{formatMoney(d.actualCashTurnedInDzd, businessCurrency)}</span>
                   </div>
                 ),
               },
@@ -1045,7 +1053,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                         : 'text-blue-600'
                     }`}
                   >
-                    {d.discrepancyDzd === 0 ? '0 DZD' : `${d.discrepancyDzd} DZD`}
+                    {d.discrepancyDzd === 0 ? `0 ${businessCurrency}` : `${d.discrepancyDzd} ${businessCurrency}`}
                   </span>
                 ),
               },
@@ -1073,8 +1081,8 @@ export const LogisticsCodView: React.FC<any> = () => {
               categoryLabel: 'Vault',
               statusVariant: d.status === 'Clean' ? 'active' : 'blocked',
               statusLabel: d.status === 'Clean' ? 'Décharge Conforme' : 'Manquant',
-              metricPrimary: formatMoney(d.actualCashTurnedInDzd, language),
-              metricSecondary: `Écart ${d.discrepancyDzd} DZD`,
+              metricPrimary: formatMoney(d.actualCashTurnedInDzd, businessCurrency),
+              metricSecondary: `Écart ${d.discrepancyDzd} ${businessCurrency}`,
               isPinned: pinnedDischargeIds.has(d.id),
               detailCol1: {
                 heading: 'N° Décharge & Chauffeur',
@@ -1083,12 +1091,12 @@ export const LogisticsCodView: React.FC<any> = () => {
               },
               detailCol2: {
                 heading: 'Attendu vs Compté',
-                primaryText: `Expected ${formatMoney(d.expectedCodDzd, language)}`,
-                secondaryText: `Actual ${formatMoney(d.actualCashTurnedInDzd, language)}`,
+                primaryText: `Expected ${formatMoney(d.expectedCodDzd, businessCurrency)}`,
+                secondaryText: `Actual ${formatMoney(d.actualCashTurnedInDzd, businessCurrency)}`,
               },
               detailCol3: {
                 heading: 'Écart & Horodatage',
-                primaryText: `Écart ${d.discrepancyDzd} DZD`,
+                primaryText: `Écart ${d.discrepancyDzd} ${businessCurrency}`,
                 secondaryText: d.timestamp.replace('T', ' ').slice(0, 16),
               },
             })}
@@ -1225,7 +1233,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                 width: '1.3*',
                 renderCell: (r) => (
                   <span className="tabular-nums font-semibold t-small text-emerald-600 dark:text-emerald-400">
-                    {formatMoney(r.netPayoutDzd, language)}
+                    {formatMoney(r.netPayoutDzd, businessCurrency)}
                   </span>
                 ),
               },
@@ -1253,7 +1261,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               categoryLabel: r.paymentChannel,
               statusVariant: r.status === 'Executed' ? 'active' : 'warning',
               statusLabel: r.status === 'Executed' ? 'Exécuté' : 'En Attente',
-              metricPrimary: formatMoney(r.netPayoutDzd, language),
+              metricPrimary: formatMoney(r.netPayoutDzd, businessCurrency),
               metricSecondary: `${r.ccpAccount} Clé ${r.ccpKey}`,
               isPinned: pinnedRemittanceIds.has(r.id),
               detailCol1: {
@@ -1268,12 +1276,12 @@ export const LogisticsCodView: React.FC<any> = () => {
               },
               detailCol3: {
                 heading: 'Montant Net',
-                primaryText: `Net ${formatMoney(r.netPayoutDzd, language)}`,
+                primaryText: `Net ${formatMoney(r.netPayoutDzd, businessCurrency)}`,
                 secondaryText: r.status === 'Executed' ? 'Archivé' : 'Prêt pour exécution',
               },
             })}
             getFanActions={(r): KineticRowFanAction[] => [
-              ...(r.status !== 'Executed'
+              ...(r.status !== 'Executed' && !isReadOnlyAuditor
                 ? [
                     {
                       id: 'execute',
@@ -1291,7 +1299,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               },
             ]}
             getDetailActions={(r): KineticDetailAction[] => [
-              ...(r.status !== 'Executed'
+              ...(r.status !== 'Executed' && !isReadOnlyAuditor
                 ? [
                     {
                       id: 'execute',
@@ -1368,33 +1376,35 @@ export const LogisticsCodView: React.FC<any> = () => {
                           </span>
                         </div>
                       </div>
-                      <AtriumButton
-                        variant={alreadySaved ? 'secondary' : 'primary'}
-                        size="sm"
-                        onClick={() => {
-                          addDriverPayout({
-                            driverName: driver.driverName,
-                            employmentType: driver.employmentType,
-                            periodLabel: new Date().toISOString().slice(0, 7),
-                            deliveredCount: driver.deliveredCount,
-                            returnedCount: driver.returnedCount,
-                            shortageDeductionDzd: driver.dischargeShortageDzd,
-                            grossCompensationDzd: driver.grossCompensationDzd,
-                            taxWithheldDzd: driver.taxWithheldDzd,
-                            netPayableDzd: driver.netPayableAfterDeductionsDzd,
-                            status: 'Paid',
-                            paidAt: new Date().toISOString(),
-                          });
-                          showToast(
-                            isAr
-                              ? `تم اعتماد صرف أجر ${driver.driverName}`
-                              : `Paie validée pour ${driver.driverName}`,
-                            'success'
-                          );
-                        }}
-                      >
-                        {alreadySaved ? (isAr ? 'مؤكدة' : 'Enregistrée') : isAr ? 'اعتماد الصرف' : 'Valider Paie'}
-                      </AtriumButton>
+                      {!isReadOnlyAuditor && (
+                        <AtriumButton
+                          variant={alreadySaved ? 'secondary' : 'primary'}
+                          size="sm"
+                          onClick={() => {
+                            addDriverPayout({
+                              driverName: driver.driverName,
+                              employmentType: driver.employmentType,
+                              periodLabel: new Date().toISOString().slice(0, 7),
+                              deliveredCount: driver.deliveredCount,
+                              returnedCount: driver.returnedCount,
+                              shortageDeductionDzd: driver.dischargeShortageDzd,
+                              grossCompensationDzd: driver.grossCompensationDzd,
+                              taxWithheldDzd: driver.taxWithheldDzd,
+                              netPayableDzd: driver.netPayableAfterDeductionsDzd,
+                              status: 'Paid',
+                              paidAt: new Date().toISOString(),
+                            });
+                            showToast(
+                              isAr
+                                ? `تم اعتماد صرف أجر ${driver.driverName}`
+                                : `Paie validée pour ${driver.driverName}`,
+                              'success'
+                            );
+                          }}
+                        >
+                          {alreadySaved ? (isAr ? 'مؤكدة' : 'Enregistrée') : isAr ? 'اعتماد الصرف' : 'Valider Paie'}
+                        </AtriumButton>
+                      )}
                     </div>
                     <div
                       data-sq="ctl"
@@ -1414,14 +1424,14 @@ export const LogisticsCodView: React.FC<any> = () => {
                           {isAr ? 'إجمالي الأجر والمنح:' : 'Rémunération Brute :'}
                         </span>
                         <span className="tabular-nums font-semibold text-emerald-600">
-                          {formatMoney(driver.grossCompensationDzd, language)}
+                          {formatMoney(driver.grossCompensationDzd, businessCurrency)}
                         </span>
                       </div>
                       {driver.taxWithheldDzd > 0 && (
                         <div className="flex justify-between text-red-600">
                           <span>{isAr ? 'اقتطاع IFU 5%:' : 'Retenue IFU 5% :'}</span>
                           <span className="tabular-nums font-semibold">
-                            -{formatMoney(driver.taxWithheldDzd, language)}
+                            -{formatMoney(driver.taxWithheldDzd, businessCurrency)}
                           </span>
                         </div>
                       )}
@@ -1429,14 +1439,14 @@ export const LogisticsCodView: React.FC<any> = () => {
                         <div className="flex justify-between text-red-600">
                           <span>{isAr ? 'خصم عجز الصندوق:' : 'Déduction Écart Caisse :'}</span>
                           <span className="tabular-nums font-semibold">
-                            -{formatMoney(driver.dischargeShortageDzd, language)}
+                            -{formatMoney(driver.dischargeShortageDzd, businessCurrency)}
                           </span>
                         </div>
                       )}
                       <div className="pt-2 border-t border-[var(--atr-divider)] flex justify-between font-semibold t-label">
                         <span>{isAr ? 'صافي مستحق الدفع:' : 'Net à Payer :'}</span>
                         <span className="tabular-nums text-[var(--brand-text)]">
-                          {formatMoney(driver.netPayableAfterDeductionsDzd, language)}
+                          {formatMoney(driver.netPayableAfterDeductionsDzd, businessCurrency)}
                         </span>
                       </div>
                     </div>
@@ -1553,7 +1563,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                 <InspectorSection index={0} title={isAr ? 'إجراءات التحويل السريعة' : 'Actions Rapides'}>
                   <InspectorQuickActions
                     actions={[
-                      ...(!isSettled
+                      ...(!isSettled && !isReadOnlyAuditor
                         ? [
                             {
                               id: 'settle',
@@ -1594,11 +1604,11 @@ export const LogisticsCodView: React.FC<any> = () => {
             <>
               <InspectorSection index={0}>
                 <InspectorBigStat
-                  value={formatMoney(net, language)}
+                  value={formatMoney(net, businessCurrency)}
                   tone={isSettled ? 'ok' : 'accent'}
                   caption={isAr ? 'صافي مستحقات التاجر' : 'Net à Reverser au Marchand'}
                   action={
-                    !isSettled
+                    !isSettled && !isReadOnlyAuditor
                       ? {
                           label: isAr ? 'تأكيد التحويل للمتجر' : 'Virer le Net au Marchand',
                           onClick: () => handleSettle(s.id, s.merchantName || s.recipientName, net),
@@ -1622,11 +1632,11 @@ export const LogisticsCodView: React.FC<any> = () => {
                   />
                   <InspectorKeyValue
                     label={isAr ? 'المبلغ المحصّل' : 'Brut Encaissé'}
-                    value={formatMoney(s.codAmountDzd, language)}
+                    value={formatMoney(s.codAmountDzd, businessCurrency)}
                   />
                   <InspectorKeyValue
                     label={isAr ? 'العمولة' : 'Commission Livraison'}
-                    value={`-${formatMoney(s.shippingFeeDzd, language)}`}
+                    value={`-${formatMoney(s.shippingFeeDzd, businessCurrency)}`}
                     tone="accent"
                     isLast
                   />
@@ -1674,9 +1684,9 @@ export const LogisticsCodView: React.FC<any> = () => {
                       {
                         heading: isAr ? 'التسوية المالية' : 'Décompte Financier',
                         rows: [
-                          { label: isAr ? 'المبلغ المحصل' : 'Brut Encaissé', value: formatMoney(receiptShipment.codAmountDzd, language) },
-                          { label: isAr ? 'عمولة التوصيل' : 'Commission Livraison', value: `-${formatMoney(receiptShipment.shippingFeeDzd, language)}` },
-                          { label: isAr ? 'صافي المستحقات' : 'Net Reversé Marchand', value: formatMoney(net, language) },
+                          { label: isAr ? 'المبلغ المحصل' : 'Brut Encaissé', value: formatMoney(receiptShipment.codAmountDzd, businessCurrency) },
+                          { label: isAr ? 'عمولة التوصيل' : 'Commission Livraison', value: `-${formatMoney(receiptShipment.shippingFeeDzd, businessCurrency)}` },
+                          { label: isAr ? 'صافي المستحقات' : 'Net Reversé Marchand', value: formatMoney(net, businessCurrency) },
                         ],
                       },
                     ],

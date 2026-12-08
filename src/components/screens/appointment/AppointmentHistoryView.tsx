@@ -18,6 +18,7 @@ import {
 import { Appointment } from '../../../types/index';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -78,6 +79,8 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   );
 
   const { deleteAppointment, batchDeleteAppointments, retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { entries: undoEntries } = useUndoHistory(currentBusinessId, currentBranchId);
@@ -201,7 +204,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
       'Client',
       'Prestation',
       'Styliste',
-      'Tarif (DZD)',
+      `Tarif (${businessCurrency})`,
       'Statut',
       'Paiement',
       isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
@@ -218,7 +221,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
       resolveRecordBranch(a, branchesById, currentBranch, language).name,
     ]);
     downloadCsvSafe(`atrium-salon-history-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-  }, [sortedAppointments, isAr, isEn, branchesById, currentBranch, language]);
+  }, [sortedAppointments, isAr, isEn, branchesById, currentBranch, language, businessCurrency]);
 
   const statusOptions = useMemo(
     () => [
@@ -343,7 +346,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         renderCell: (apt) => (
           <div className="tabular-nums">
             <span className="tabular-nums t-label font-semibold text-[var(--ink)] block">
-              {formatMoney(apt.price)}
+              {formatMoney(apt.price, businessCurrency)}
             </span>
             <span className="t-cap text-[var(--muted)] block">
               {apt.paymentMethod || 'Non payé'}
@@ -362,7 +365,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         ),
       },
     ],
-    [isAr, isEn, branchesById, currentBranch, language]
+    [isAr, isEn, branchesById, currentBranch, language, businessCurrency]
   );
 
   const getRowMeta = useCallback(
@@ -375,7 +378,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         categoryLabel: apt.paymentMethod || 'Espèces',
         statusLabel: isCompleted ? 'Terminé' : isInChair ? 'En Fauteuil' : 'Confirmé',
         statusVariant: isCompleted ? 'active' : 'warning',
-        metricPrimary: formatMoney(apt.price),
+        metricPrimary: formatMoney(apt.price, businessCurrency),
         metricSecondary: `${apt.durationMinutes} min`,
         detailCol1: {
           heading: isAr ? 'الخدمة والتوقيت' : 'Soin & Horaire',
@@ -390,43 +393,48 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         },
         detailCol3: {
           heading: isAr ? 'الدفع والوصول' : 'Règlement',
-          primaryText: formatMoney(apt.price),
+          primaryText: formatMoney(apt.price, businessCurrency),
           secondaryText: apt.paymentMethod || 'Non payé',
         },
       };
     },
-    [branchesById, currentBranch, language, isAr]
+    [branchesById, currentBranch, language, isAr, businessCurrency]
   );
 
   const getFanActions = useCallback(
-    (apt: Appointment): KineticRowFanAction[] => [
-      {
-        id: 'print',
-        label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-        icon: <Printer className="w-[15px] h-[15px]" />,
-        onClick: () => window.print(),
-      },
-      {
-        id: 'view',
-        label: isAr ? 'معاينة' : isEn ? 'View' : 'Reçu 80mm',
-        icon: <Eye className="w-[15px] h-[15px]" />,
-        onClick: (e) => {
-          setDrawerOpenerEl(e.currentTarget);
-          setReceiptAppointment(apt);
+    (apt: Appointment): KineticRowFanAction[] => {
+      const actions: KineticRowFanAction[] = [
+        {
+          id: 'print',
+          label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
+          icon: <Printer className="w-[15px] h-[15px]" />,
+          onClick: () => window.print(),
         },
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
-        isDanger: true,
-        onClick: () => {
-          deleteAppointment(apt.id);
-          if (receiptAppointment?.id === apt.id) setReceiptAppointment(null);
+        {
+          id: 'view',
+          label: isAr ? 'معاينة' : isEn ? 'View' : 'Reçu 80mm',
+          icon: <Eye className="w-[15px] h-[15px]" />,
+          onClick: (e) => {
+            setDrawerOpenerEl(e.currentTarget);
+            setReceiptAppointment(apt);
+          },
         },
-      },
-    ],
-    [isAr, isEn, deleteAppointment, receiptAppointment?.id]
+      ];
+      if (!isReadOnlyAuditor) {
+        actions.push({
+          id: 'del',
+          label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+          icon: <Trash2 className="w-[15px] h-[15px]" />,
+          isDanger: true,
+          onClick: () => {
+            deleteAppointment(apt.id);
+            if (receiptAppointment?.id === apt.id) setReceiptAppointment(null);
+          },
+        });
+      }
+      return actions;
+    },
+    [isAr, isEn, isReadOnlyAuditor, deleteAppointment, receiptAppointment?.id]
   );
 
   const getDetailActions = useCallback(
@@ -509,7 +517,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           badgeSuffix: isAr ? 'وصولات' : 'reçus',
           valuePrefix: '',
           valueCount: historyStats.totalRevenue,
-          formatValue: (n) => formatMoney(n),
+          formatValue: (n) => formatMoney(n, businessCurrency),
           caption: `${currentBranch?.name || 'Salon'} · ${isAr ? 'وصولات 80mm' : 'Tickets 80mm Certifiés'}`,
         }}
       />
@@ -585,8 +593,8 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
               setSortBy(key);
               setSortDir(dir);
             }}
-            selectedIds={selectedHistoryIds}
-            onSelectionChange={setSelectedHistoryIds}
+            selectedIds={isReadOnlyAuditor ? undefined : selectedHistoryIds}
+            onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedHistoryIds}
             pinnedIds={pinnedHistoryIds}
             onPinToggle={(a: any) => {
               const id = typeof a === 'string' ? a : a.id;
@@ -605,14 +613,22 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
               setDrawerOpenerEl(opener || null);
               setReceiptAppointment(apt);
             }}
-            onDelete={(apt) => {
-              deleteAppointment(apt.id);
-              if (receiptAppointment?.id === apt.id) setReceiptAppointment(null);
-            }}
-            onBulkDelete={(ids) => {
-              batchDeleteAppointments(Array.from(ids));
-              setSelectedHistoryIds(new Set());
-            }}
+            onDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (apt) => {
+                    deleteAppointment(apt.id);
+                    if (receiptAppointment?.id === apt.id) setReceiptAppointment(null);
+                  }
+            }
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    batchDeleteAppointments(Array.from(ids));
+                    setSelectedHistoryIds(new Set());
+                  }
+            }
             emptyTitle={isAr ? 'لا يوجد سجل' : 'Aucun historique trouvé'}
             emptyDescription={isAr ? 'ستظهر المواعيد المكتملة هنا' : 'Les rendez-vous terminés apparaîtront ici.'}
             onResetFilters={handleResetFilters}
@@ -665,10 +681,14 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         onSelectItem={(a) => setReceiptAppointment(a)}
         holdToDelete
         deleteLabel={isAr ? 'حذف' : 'Supprimer'}
-        onDelete={(a) => {
-          deleteAppointment(a.id);
-          setReceiptAppointment(null);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (a) => {
+                deleteAppointment(a.id);
+                setReceiptAppointment(null);
+              }
+        }
         renderBody={(apt, activeTab) => {
           const branchName = resolveRecordBranch(apt, branchesById, currentBranch, language).name;
 
@@ -677,7 +697,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
               <>
                 <InspectorSection index={0} title="Montant encaissé">
                   <InspectorBigStat
-                    value={formatMoney(apt.price)}
+                    value={formatMoney(apt.price, businessCurrency)}
                     tone={apt.status === 'Completed' ? 'ok' : 'accent'}
                     action={{
                       label: 'Imprimer Ticket 80mm',
@@ -732,7 +752,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
                       label: 'Copier Réf.',
                       icon: <Copy className="w-[18px] h-[18px]" />,
                       onClick: () => {
-                        const ref = `${apt.clientName} · ${apt.serviceName} (${formatMoney(apt.price)})`;
+                        const ref = `${apt.clientName} · ${apt.serviceName} (${formatMoney(apt.price, businessCurrency)})`;
                         navigator.clipboard?.writeText(ref);
                         showToast?.({ type: 'success', title: 'Copié', message: ref });
                       },
@@ -746,7 +766,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
                   <InspectorKeyValue label="Soin" value={apt.serviceName} tone="accent" mono={false} />
                   <InspectorKeyValue label="Styliste" value={apt.staffName} mono={false} />
                   <InspectorKeyValue label="Horaire" value={`${apt.date} · ${apt.startTime} (${apt.durationMinutes}m)`} />
-                  <InspectorKeyValue label="Tarif" value={formatMoney(apt.price)} tone="ok" />
+                  <InspectorKeyValue label="Tarif" value={formatMoney(apt.price, businessCurrency)} tone="ok" />
                   <InspectorKeyValue label="Branche" icon={<Building2 className="w-[15px] h-[15px]" />} value={branchName} mono={false} isLast />
                 </InspectorCard>
               </InspectorSection>

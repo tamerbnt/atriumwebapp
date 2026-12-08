@@ -75,6 +75,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 const getInitials2 = (name: string): string => {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
@@ -105,6 +106,8 @@ export const PosFinanceView: React.FC = () => {
   const isEn = language === 'en';
   const { isSyncing, networkMode, retryCloudSync, lastSyncedAt, isSyncTimeout } =
     useDashboardShellState();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     openPosCashSession,
     addPosCashMovement,
@@ -634,26 +637,30 @@ export const PosFinanceView: React.FC = () => {
           </span>
         ),
       },
-      {
-        key: 'actions',
-        header: '',
-        width: '60px',
-        renderCell: (e) => (
-          <button
-            type="button"
-            onClick={(ev) => {
-              ev.stopPropagation();
-              handleDeleteExpense(e.id);
-            }}
-            className="text-[var(--muted)] hover:text-red-500 cursor-pointer p-1"
-            title="Delete entry"
-          >
-            <Trash2 size={14} />
-          </button>
-        ),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              key: 'actions',
+              header: '',
+              width: '60px',
+              renderCell: (e: PosExpense) => (
+                <button
+                  type="button"
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    handleDeleteExpense(e.id);
+                  }}
+                  className="text-[var(--muted)] hover:text-red-500 cursor-pointer p-1"
+                  title="Delete entry"
+                >
+                  <Trash2 size={14} />
+                </button>
+              ),
+            },
+          ]
+        : []),
     ],
-    [isAr, isEn, branchesById, currentBranch, language]
+    [isAr, isEn, branchesById, currentBranch, language, isReadOnlyAuditor]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -677,37 +684,43 @@ export const PosFinanceView: React.FC = () => {
         icon={<Wallet size={22} />}
         title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
         secondaryActions={
-          <div className="flex items-center gap-2 flex-wrap">
-            {!openSession && (
+          !isReadOnlyAuditor ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              {!openSession && (
+                <AtriumButton
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={handleOpenDrawerSession}
+                  icon={<LockOpen size={15} className="text-emerald-600 dark:text-emerald-400" />}
+                >
+                  {isAr ? 'فتح درج الصندوق' : isEn ? 'Open Cash Drawer' : 'Ouvrir Caisse'}
+                </AtriumButton>
+              )}
               <AtriumButton
                 type="button"
                 variant="secondary"
                 size="md"
-                onClick={handleOpenDrawerSession}
-                icon={<LockOpen size={15} className="text-emerald-600 dark:text-emerald-400" />}
+                disabled={isClosingZ}
+                data-guide-action="pos-close-z"
+                onClick={handleRequestCloseZReport}
+                icon={<Printer size={15} className="text-[var(--brand-text)]" />}
               >
-                {isAr ? 'فتح درج الصندوق' : isEn ? 'Open Cash Drawer' : 'Ouvrir Caisse'}
+                {isAr ? 'إغلاق وإصدار تقرير Z' : isEn ? 'Close Drawer & Issue Z' : 'Clôturer & Émettre Z'}
               </AtriumButton>
-            )}
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={isClosingZ}
-              data-guide-action="pos-close-z"
-              onClick={handleRequestCloseZReport}
-              icon={<Printer size={15} className="text-[var(--brand-text)]" />}
-            >
-              {isAr ? 'إغلاق وإصدار تقرير Z' : isEn ? 'Close Drawer & Issue Z' : 'Clôturer & Émettre Z'}
-            </AtriumButton>
-          </div>
+            </div>
+          ) : undefined
         }
-        primaryAction={{
-          label: isAr ? 'تسجيل مصاريف الصندوق' : isEn ? 'Cash Payout' : 'Sortie de Caisse',
-          icon: <Plus size={15} />,
-          dataAction: 'finance-entry',
-          onClick: () => setIsExpenseModalOpen(true),
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'تسجيل مصاريف الصندوق' : isEn ? 'Cash Payout' : 'Sortie de Caisse',
+                icon: <Plus size={15} />,
+                dataAction: 'finance-entry',
+                onClick: () => setIsExpenseModalOpen(true),
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -717,14 +730,14 @@ export const PosFinanceView: React.FC = () => {
           label: isAr ? 'إجمالي المبيعات اليومية' : isEn ? 'Gross Sales Today' : 'Ventes Brutes Jour',
           badgeText: `${todaySales.length} tickets`,
           count: financeTotals.totalGrossSales,
-          formatValue: (n) => formatMoney(n),
+          formatValue: (n) => formatMoney(n, businessCurrency),
           tone: 'emerald',
         }}
         secondaryCard={{
           label: isAr ? 'سحوبات ومصاريف' : isEn ? 'Cash Payouts' : 'Sorties de Caisse',
           badgeText: 'dépenses',
           count: financeTotals.totalCashPayouts,
-          formatValue: (n) => formatMoney(n),
+          formatValue: (n) => formatMoney(n, businessCurrency),
           tone: 'terracotta',
           isActive: methodFilter === 'Cash',
           onToggle: () => setMethodFilter((p) => (p === 'Cash' ? 'all' : 'Cash')),
@@ -733,10 +746,10 @@ export const PosFinanceView: React.FC = () => {
           label: isAr ? 'الرصيد النظري في الدرج' : isEn ? 'Expected Drawer Cash' : 'Solde Théorique Attendu',
           badgePrefix: '',
           badgeCount: Math.round(financeTotals.cashVariance),
-          badgeSuffix: financeTotals.hasCounted ? 'DA écart' : 'DA fond',
+          badgeSuffix: `${businessCurrency} ${financeTotals.hasCounted ? 'écart' : 'fond'}`,
           valuePrefix: '',
           valueCount: financeTotals.expectedCashInDrawer,
-          formatValue: (n) => formatMoney(n),
+          formatValue: (n) => formatMoney(n, businessCurrency),
           caption: `${currentBranch?.name || 'Magasin'} · ${openSession ? (isAr ? 'الدرج مفتوح' : isEn ? 'Drawer Open' : 'Caisse ouverte') : (isAr ? 'مغلق' : isEn ? 'Drawer Closed' : 'Caisse fermée')}`,
         }}
       />
@@ -789,8 +802,8 @@ export const PosFinanceView: React.FC = () => {
               <span>{isAr ? 'الرصيد الافتتاحي:' : 'Fond initial:'}</span>
               <input
                 type="number"
-                disabled={Boolean(openSession)}
-                placeholder="DZD"
+                disabled={isReadOnlyAuditor || Boolean(openSession)}
+                placeholder={businessCurrency}
                 value={openingFloatInput}
                 onChange={(e) => {
                   setOpeningFloatInput(e.target.value);
@@ -808,10 +821,11 @@ export const PosFinanceView: React.FC = () => {
               <span>{isAr ? 'المعدود فعلياً:' : 'Espèces comptées:'}</span>
               <input
                 type="number"
-                placeholder="DA réel"
+                disabled={isReadOnlyAuditor}
+                placeholder={`${businessCurrency} réel`}
                 value={actualCashInput}
                 onChange={(e) => setActualCashInput(e.target.value)}
-                className="w-28 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[var(--chip)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
+                className="w-28 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[var(--chip)] text-[var(--ink)] disabled:opacity-65 focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
               />
             </label>
           </div>
@@ -941,7 +955,7 @@ export const PosFinanceView: React.FC = () => {
             setInspectorTab('overview');
             setInspectingExpense(e);
           }}
-          onDelete={(e) => handleDeleteExpense(e.id)}
+          onDelete={isReadOnlyAuditor ? undefined : (e) => handleDeleteExpense(e.id)}
           getRowMeta={(e): Partial<KineticRowData> => {
             const branchInfo = resolveRecordBranch(e, branchesById, currentBranch, language);
             return {
@@ -951,7 +965,7 @@ export const PosFinanceView: React.FC = () => {
               categoryLabel: e.category,
               statusLabel: e.paymentMethod === 'Cash' ? 'Espèces' : e.paymentMethod,
               statusVariant: 'warning',
-              metricPrimary: `-${formatMoney(e.amount)}`,
+              metricPrimary: `-${formatMoney(e.amount, businessCurrency)}`,
               metricSecondary: e.paidBy,
               branchName: branchInfo.name,
               branchCode: branchInfo.code,
@@ -969,7 +983,7 @@ export const PosFinanceView: React.FC = () => {
               },
               detailCol3: {
                 heading: isAr ? 'المبلغ المصروف' : isEn ? 'Amount' : 'Montant Décaissement',
-                primaryText: `-${formatMoney(e.amount)}`,
+                primaryText: `-${formatMoney(e.amount, businessCurrency)}`,
                 secondaryText: new Date(e.createdAt).toLocaleDateString(),
               },
             };
@@ -985,13 +999,17 @@ export const PosFinanceView: React.FC = () => {
                 setInspectingExpense(e);
               },
             },
-            {
-              id: 'del',
-              label: isAr ? 'حذف' : 'Supprimer',
-              icon: <Trash2 className="w-[15px] h-[15px]" />,
-              isDanger: true,
-              onClick: () => handleDeleteExpense(e.id),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'del',
+                    label: isAr ? 'حذف' : 'Supprimer',
+                    icon: <Trash2 className="w-[15px] h-[15px]" />,
+                    isDanger: true,
+                    onClick: () => handleDeleteExpense(e.id),
+                  },
+                ]
+              : []),
           ]}
           getDetailActions={(e): KineticDetailAction[] => [
             {
@@ -1024,8 +1042,8 @@ export const PosFinanceView: React.FC = () => {
           }}
           emptyTitle={isAr ? 'لا توجد مصاريف مطابقة' : 'Aucune dépense de caisse trouvée'}
           emptyDescription={isAr ? 'انقر على إضافة سحب لتسجيل مصاريف جديدة' : 'Enregistrez vos achats de fournitures ou paiements fournisseurs.'}
-          primaryActionLabel={isAr ? 'إضافة سحب' : 'Nouvelle Dépense'}
-          onAddFirstItem={() => setIsExpenseModalOpen(true)}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'إضافة سحب' : 'Nouvelle Dépense'}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsExpenseModalOpen(true)}
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || methodFilter !== 'all' || searchQuery.trim().length > 0}
         />
@@ -1070,9 +1088,9 @@ export const PosFinanceView: React.FC = () => {
           setInspectorTab('overview');
           setInspectingExpense(e);
         }}
-        holdToDelete
+        holdToDelete={!isReadOnlyAuditor}
         deleteLabel={isAr ? 'حذف' : 'Supprimer'}
-        onDelete={(e) => handleDeleteExpense(e.id)}
+        onDelete={isReadOnlyAuditor ? undefined : (e) => handleDeleteExpense(e.id)}
         renderBody={(exp, tab) => {
           if (tab === 'details') {
             return (
@@ -1105,15 +1123,19 @@ export const PosFinanceView: React.FC = () => {
                           setIsZReportOpen(true);
                         },
                       },
-                      {
-                        id: 'new',
-                        label: isAr ? 'سحب جديد' : 'Nouvelle sortie',
-                        icon: <Plus size={16} />,
-                        onClick: () => {
-                          setInspectingExpense(null);
-                          setIsExpenseModalOpen(true);
-                        },
-                      },
+                      ...(!isReadOnlyAuditor
+                        ? [
+                            {
+                              id: 'new',
+                              label: isAr ? 'سحب جديد' : 'Nouvelle sortie',
+                              icon: <Plus size={16} />,
+                              onClick: () => {
+                                setInspectingExpense(null);
+                                setIsExpenseModalOpen(true);
+                              },
+                            },
+                          ]
+                        : []),
                     ]}
                   />
                 </InspectorSection>
@@ -1154,7 +1176,7 @@ export const PosFinanceView: React.FC = () => {
       />
 
       <Modal
-        isOpen={isExpenseModalOpen}
+        isOpen={!isReadOnlyAuditor && isExpenseModalOpen}
         onClose={() => setIsExpenseModalOpen(false)}
         title={isAr ? 'تسجيل سحب نقدي من الصندوق' : isEn ? 'Record Petty Cash Expense' : 'Enregistrer une Sortie de Caisse'}
       >

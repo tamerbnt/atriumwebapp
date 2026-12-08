@@ -14,6 +14,8 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { useRealEstateData } from './realEstateData';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { formatMoney } from '../../../utils/rules';
 import { SkeletonDashboardRealEstate } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { RealEstatePropertyModal } from './RealEstatePropertyModal';
@@ -38,7 +40,9 @@ import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboar
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 
 export const RealEstateDashboardView: React.FC = () => {
-  const { t, language, isRtl } = useTranslation();
+  const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -56,7 +60,6 @@ export const RealEstateDashboardView: React.FC = () => {
     buyers,
     addProperty,
     addLease,
-    resetToDemoSeeds,
   } = useRealEstateData();
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
@@ -147,24 +150,26 @@ export const RealEstateDashboardView: React.FC = () => {
     >
       <DashboardHeader
         extraActions={
-          <div className="flex items-center gap-2 flex-wrap max-w-full">
-            <AtriumButton
-              variant="outline"
-              size="md"
-              icon={<Building2 size={15} />}
-              onClick={() => setIsPropModalOpen(true)}
-            >
-              {localizeText(language, 'Nouveau bien', 'Property', 'عقار جديد')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<Key size={15} />}
-              onClick={() => setIsLeaseModalOpen(true)}
-            >
-              {localizeText(language, 'Nouveau bail', 'New Lease', 'عقد إيجار')}
-            </AtriumButton>
-          </div>
+          !isReadOnlyAuditor ? (
+            <div className="flex items-center gap-2 flex-wrap max-w-full">
+              <AtriumButton
+                variant="outline"
+                size="md"
+                icon={<Building2 size={15} />}
+                onClick={() => setIsPropModalOpen(true)}
+              >
+                {localizeText(language, 'Nouveau bien', 'Property', 'عقار جديد')}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="md"
+                icon={<Key size={15} />}
+                onClick={() => setIsLeaseModalOpen(true)}
+              >
+                {localizeText(language, 'Nouveau bail', 'New Lease', 'عقد إيجار')}
+              </AtriumButton>
+            </div>
+          ) : undefined
         }
       />
 
@@ -186,7 +191,7 @@ export const RealEstateDashboardView: React.FC = () => {
             value={data.collectedTotal}
             deltaPercent={data.collectedDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.collectedSpark}
             filter={makeFilter('collected', fullTf)}
             emptyMessage={localizeText(
@@ -207,7 +212,7 @@ export const RealEstateDashboardView: React.FC = () => {
             helpText={getDashboardHelpText('realestate', isMandatesMode ? 'arrearsMandates' : 'arrearsDebt', language)}
             subtitle={
               isMandatesMode
-                ? localizeText(language, `${data.arrearsTotal.toLocaleString()} DZD d’impayés`, `${data.arrearsTotal.toLocaleString()} DZD rent arrears`, `${data.arrearsTotal.toLocaleString()} دج متأخرات`)
+                ? localizeText(language, `${formatMoney(data.arrearsTotal, businessCurrency)} d’impayés`, `${formatMoney(data.arrearsTotal, businessCurrency)} rent arrears`, `${formatMoney(data.arrearsTotal, businessCurrency)} متأخرات`)
                 : localizeText(language, `${data.expiringMandates} mandats à renouveler`, `${data.expiringMandates} mandates expiring`, `${data.expiringMandates} تفويضات قاربت الانتهاء`)
             }
             locale={locale}
@@ -215,7 +220,7 @@ export const RealEstateDashboardView: React.FC = () => {
             state={resolveChartState(leases.length > 0 || mandates.length > 0)}
             value={isMandatesMode ? data.expiringMandates : data.arrearsTotal}
             format={isMandatesMode ? 'number' : 'currency'}
-            currency={isMandatesMode ? undefined : 'DZD'}
+            currency={isMandatesMode ? undefined : businessCurrency}
             series={[]}
             filter={makeFilter('arrears', arrearsOptions)}
             emptyMessage={localizeText(
@@ -248,7 +253,7 @@ export const RealEstateDashboardView: React.FC = () => {
             xAxisLabel={localizeText(language, 'Surface (m²)', 'Area (m²)', 'المساحة')}
             sizeLabel={localizeText(language, 'Pièces', 'Rooms', 'الغرف')}
             yFormat="currency"
-            currency="DZD"
+            currency={businessCurrency}
             xUnit="m²"
             filter={makeFilter('bubble', listingOptions)}
             emptyMessage={localizeText(
@@ -366,17 +371,21 @@ export const RealEstateDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <RealEstatePropertyModal
-        isOpen={isPropModalOpen}
-        onClose={() => setIsPropModalOpen(false)}
-        onSave={addProperty}
-      />
-      <RealEstateLeaseModal
-        isOpen={isLeaseModalOpen}
-        onClose={() => setIsLeaseModalOpen(false)}
-        properties={properties}
-        onSave={addLease}
-      />
+      {!isReadOnlyAuditor && (
+        <>
+          <RealEstatePropertyModal
+            isOpen={isPropModalOpen}
+            onClose={() => setIsPropModalOpen(false)}
+            onSave={addProperty}
+          />
+          <RealEstateLeaseModal
+            isOpen={isLeaseModalOpen}
+            onClose={() => setIsLeaseModalOpen(false)}
+            properties={properties}
+            onSave={addLease}
+          />
+        </>
+      )}
     </DashboardBentoFrame>
   );
 };

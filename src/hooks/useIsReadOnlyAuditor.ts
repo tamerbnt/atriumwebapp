@@ -4,9 +4,17 @@ import {
   shallowEqualObjects,
   useAtriumSelector,
 } from '../services/store';
-import { isRoleReadOnlyAuditor } from '../utils/routePermissions';
+import {
+  canAccessRoute,
+  isRoleReadOnlyAuditor,
+  type RolePermissionState,
+} from '../utils/routePermissions';
 
-export function useIsReadOnlyAuditor(): boolean {
+function useRolePermissionSnapshot(): {
+  category: string;
+  permissionState: RolePermissionState;
+  currency: string;
+} {
   const snapshot = useAtriumSelector(
     (s) => ({
       currentUser: s.currentUser,
@@ -41,29 +49,51 @@ export function useIsReadOnlyAuditor(): boolean {
     (r) => r.businessId === bizId && !r.deletedAt
   );
 
-  return isRoleReadOnlyAuditor(snapshot.currentBusiness?.category || 'membership_session', {
-    currentUser: snapshot.currentUser,
-    accountId: snapshot.accountId,
-    businessId: bizId,
-    branchId: snapshot.currentBranchId,
-    activePmRole: snapshot.activePmRole,
-    activeGarageRole: snapshot.activeGarageRole,
-    activeRealEstateRole: snapshot.activeRealEstateRole,
-    activeManufacturingRole: snapshot.activeManufacturingRole,
-    activeLegalRole: snapshot.activeLegalRole,
-    activeLogisticsRole: snapshot.activeLogisticsRole,
-    activeContractorRole: snapshot.activeContractorRole,
-    activeAgriRole: snapshot.activeAgriRole,
-    activeMembershipRole: snapshot.activeMembershipRole,
-    activeAppointmentRole: snapshot.activeAppointmentRole,
-    activePosRole: snapshot.activePosRole,
-    activeEducationRole: snapshot.activeEducationRole,
-    activeTradingRole: snapshot.activeTradingRole,
-    activeMedicalRole: snapshot.activeMedicalRole,
-    activeRentalRole: snapshot.activeRentalRole,
-    activeFreelanceRole: snapshot.activeFreelanceRole,
-    rbacMatrix,
-    regionalBranchAssignments: snapshot.regionalBranchAssignments,
-    businessConfig: snapshot.businessConfig,
+  return {
+    category: snapshot.currentBusiness?.category || 'membership_session',
+    currency: snapshot.businessConfig?.currency || 'DZD',
+    permissionState: {
+      currentUser: snapshot.currentUser,
+      accountId: snapshot.accountId,
+      businessId: bizId,
+      branchId: snapshot.currentBranchId,
+      activePmRole: snapshot.activePmRole,
+      activeGarageRole: snapshot.activeGarageRole,
+      activeRealEstateRole: snapshot.activeRealEstateRole,
+      activeManufacturingRole: snapshot.activeManufacturingRole,
+      activeLegalRole: snapshot.activeLegalRole,
+      activeLogisticsRole: snapshot.activeLogisticsRole,
+      activeContractorRole: snapshot.activeContractorRole,
+      activeAgriRole: snapshot.activeAgriRole,
+      activeMembershipRole: snapshot.activeMembershipRole,
+      activeAppointmentRole: snapshot.activeAppointmentRole,
+      activePosRole: snapshot.activePosRole,
+      activeEducationRole: snapshot.activeEducationRole,
+      activeTradingRole: snapshot.activeTradingRole,
+      activeMedicalRole: snapshot.activeMedicalRole,
+      activeRentalRole: snapshot.activeRentalRole,
+      activeFreelanceRole: snapshot.activeFreelanceRole,
+      rbacMatrix,
+      regionalBranchAssignments: snapshot.regionalBranchAssignments,
+      businessConfig: snapshot.businessConfig,
+    },
+  };
+}
+
+export function useIsReadOnlyAuditor(): boolean {
+  const { category, permissionState } = useRolePermissionSnapshot();
+  return isRoleReadOnlyAuditor(category, permissionState);
+}
+
+export function useCanAccessScreen(targetScreen: string): boolean {
+  const { category, permissionState } = useRolePermissionSnapshot();
+  return canAccessRoute(category, permissionState, targetScreen, {
+    isDev: Boolean(import.meta.env?.DEV),
   });
+}
+
+export function useBusinessCurrency(): string {
+  return useAtriumSelector(
+    (s) => selectCurrentBusinessConfigFromState(s)?.currency || 'DZD'
+  );
 }

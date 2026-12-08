@@ -9,6 +9,7 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -53,6 +54,8 @@ export const VenueHistoryView: React.FC = React.memo(() => {
     shallowEqualObjects
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenScheduler = useCanAccessScreen('scheduler');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -78,7 +81,7 @@ export const VenueHistoryView: React.FC = React.memo(() => {
         renterName: b.renterName,
         unitName: b.unitName,
         amount: b.totalAmount,
-        currency: b.currency || 'DZD',
+        currency: b.currency || businessCurrency,
         status: b.status,
         detailText: `${b.durationHours}h · ${b.purpose || b.unitType}`,
         dateStr: b.startDateTime || b.createdAt,
@@ -93,7 +96,7 @@ export const VenueHistoryView: React.FC = React.memo(() => {
         renterName: d.renterName,
         unitName: d.unitName,
         amount: d.amount,
-        currency: d.currency || 'DZD',
+        currency: d.currency || businessCurrency,
         status: d.status,
         detailText: `${d.paymentMethod}${d.deductionReason ? ` · ${d.deductionReason}` : ''}`,
         dateStr: d.releasedAt || d.collectedAt,
@@ -101,7 +104,7 @@ export const VenueHistoryView: React.FC = React.memo(() => {
       });
     });
     return out;
-  }, [rentalBookings, securityDeposits, isAr, isEn]);
+  }, [rentalBookings, securityDeposits, isAr, isEn, businessCurrency]);
 
   const stats = useMemo(() => {
     const bookingsCount = allItems.filter((i) => i.group === 'bookings').length;
@@ -192,11 +195,15 @@ export const VenueHistoryView: React.FC = React.memo(() => {
     <VerticalHistoryScaffold<VenueLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل الحجوزات والضمانات', 'Historique Locations & Cautions', 'Venue & Bookings History')}
-      primaryAction={{
-        label: l3('الجدول الزمني', 'Planning Salles', 'Timeline'),
-        icon: <Calendar size={16} />,
-        onClick: () => setScreen('scheduler'),
-      }}
+      primaryAction={
+        canOpenScheduler
+          ? {
+              label: l3('الجدول الزمني', 'Planning Salles', 'Timeline'),
+              icon: <Calendar size={16} />,
+              onClick: () => setScreen('scheduler'),
+            }
+          : undefined
+      }
       kpiHeading={l3('مؤشرات الكراء والضمانات', 'Audit Réservations & Cautions', 'Bookings & Deposits Audit')}
       primaryCard={{
         label: l3('الحجوزات', 'Réservations', 'Bookings'),
@@ -221,7 +228,7 @@ export const VenueHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('سجلات', 'mouvements', 'entries'),
         valuePrefix: '',
         valueCount: stats.totalAmount,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Espace'} · Venue Ledger`,
       }}
       podTitle={l3('أرشيف الحجوزات والضمانات', 'Registre Réservations & Cautions', 'Bookings & Deposits Ledger')}

@@ -11,6 +11,7 @@ import {
 } from '@/atrium';
 import { useDashboardShellState } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData } from './garageData';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
@@ -39,7 +40,9 @@ import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboar
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 
 export const AutoGarageDashboardView: React.FC = () => {
-  const { t, language, isRtl } = useTranslation();
+  const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -48,7 +51,7 @@ export const AutoGarageDashboardView: React.FC = () => {
     lastSyncedAt,
   } = useDashboardShellState();
 
-  const { orders, vehicles, parts, bays, fleets, invoices, addOrder, addVehicle, resetGarageDemoData } =
+  const { orders, vehicles, parts, bays, fleets, invoices, addOrder, addVehicle } =
     useGarageData();
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
@@ -91,10 +94,10 @@ export const AutoGarageDashboardView: React.FC = () => {
   );
   const criteria = useMemo(
     () => [
-      { id: 'revenue', label: localizeText(language, 'CA', 'Revenue', 'الإيراد'), format: 'currency' as const, currency: 'DZD' },
+      { id: 'revenue', label: localizeText(language, 'CA', 'Revenue', 'الإيراد'), format: 'currency' as const, currency: businessCurrency },
       { id: 'orders', label: localizeText(language, 'OR', 'Orders', 'الأوامر'), format: 'number' as const },
     ],
-    [language]
+    [language, businessCurrency]
   );
   const toneLabels = useMemo(
     () => ({
@@ -146,24 +149,26 @@ export const AutoGarageDashboardView: React.FC = () => {
     >
       <DashboardHeader
         extraActions={
-          <div className="flex items-center gap-2 flex-wrap max-w-full">
-            <AtriumButton
-              variant="outline"
-              size="md"
-              icon={<Car size={15} />}
-              onClick={() => setIsVehicleModalOpen(true)}
-            >
-              {localizeText(language, 'Véhicule', 'Vehicle', 'مركبة')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<Wrench size={15} />}
-              onClick={() => setIsOrderModalOpen(true)}
-            >
-              {localizeText(language, 'Nouvel OR', 'New Repair', 'أمر إصلاح')}
-            </AtriumButton>
-          </div>
+          !isReadOnlyAuditor ? (
+            <div className="flex items-center gap-2 flex-wrap max-w-full">
+              <AtriumButton
+                variant="outline"
+                size="md"
+                icon={<Car size={15} />}
+                onClick={() => setIsVehicleModalOpen(true)}
+              >
+                {localizeText(language, 'Véhicule', 'Vehicle', 'مركبة')}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="md"
+                icon={<Wrench size={15} />}
+                onClick={() => setIsOrderModalOpen(true)}
+              >
+                {localizeText(language, 'Nouvel OR', 'New Repair', 'أمر إصلاح')}
+              </AtriumButton>
+            </div>
+          ) : undefined
         }
       />
 
@@ -185,7 +190,7 @@ export const AutoGarageDashboardView: React.FC = () => {
             value={data.workshopRevenue}
             deltaPercent={data.revenueDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.revenueSpark}
             filter={makeFilter('revenue', fullTf)}
             emptyMessage={localizeText(
@@ -243,7 +248,7 @@ export const AutoGarageDashboardView: React.FC = () => {
             state={resolveChartState(data.waterfallSteps.length > 0)}
             steps={data.waterfallSteps}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('waterfall', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -361,17 +366,21 @@ export const AutoGarageDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <AutoOrderModal
-        isOpen={isOrderModalOpen}
-        vehicles={vehicles}
-        onClose={() => setIsOrderModalOpen(false)}
-        onSave={addOrder}
-      />
-      <AutoVehicleModal
-        isOpen={isVehicleModalOpen}
-        onClose={() => setIsVehicleModalOpen(false)}
-        onSave={addVehicle}
-      />
+      {!isReadOnlyAuditor && (
+        <>
+          <AutoOrderModal
+            isOpen={isOrderModalOpen}
+            vehicles={vehicles}
+            onClose={() => setIsOrderModalOpen(false)}
+            onSave={addOrder}
+          />
+          <AutoVehicleModal
+            isOpen={isVehicleModalOpen}
+            onClose={() => setIsVehicleModalOpen(false)}
+            onSave={addVehicle}
+          />
+        </>
+      )}
     </DashboardBentoFrame>
   );
 };

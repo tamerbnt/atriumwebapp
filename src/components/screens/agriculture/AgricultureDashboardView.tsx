@@ -35,6 +35,8 @@ import {
 import { selectAgricultureDashboard } from '../../../utils/dashboardSelectors/specializedVerticals';
 import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboardHelpText';
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const AgricultureDashboardView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
@@ -45,6 +47,8 @@ export const AgricultureDashboardView: React.FC = () => {
     retryCloudSync,
     lastSyncedAt,
   } = useDashboardShellState();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
 
   const {
     parcels,
@@ -196,14 +200,16 @@ export const AgricultureDashboardView: React.FC = () => {
     >
       <DashboardHeader
         extraActions={
-          <AtriumButton
-            variant="primary"
-            size="md"
-            icon={<Plus size={15} />}
-            onClick={() => setIsModalOpen(true)}
-          >
-            {localizeText(language, 'Nouvelle parcelle', 'New Parcel', 'قطعة فلاحية')}
-          </AtriumButton>
+          !isReadOnlyAuditor ? (
+            <AtriumButton
+              variant="primary"
+              size="md"
+              icon={<Plus size={15} />}
+              onClick={() => setIsModalOpen(true)}
+            >
+              {localizeText(language, 'Nouvelle parcelle', 'New Parcel', 'قطعة فلاحية')}
+            </AtriumButton>
+          ) : undefined
         }
       />
 
@@ -437,7 +443,7 @@ export const AgricultureDashboardView: React.FC = () => {
                 totalNetMargin >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
               }`}
             >
-              {Math.round(totalNetMargin).toLocaleString()} DZD
+              {formatMoney(Math.round(totalNetMargin), businessCurrency)}
             </div>
           </div>
           <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PMCcpSlip } from '../../../types/index';
 import { Printer, X, CheckCircle, ShieldCheck, Share2 } from 'lucide-react';
 import { useTranslation } from '../../../utils/useTranslation';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic/KineticModalShell';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
@@ -29,9 +31,12 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
   onClose,
   onMarkPrinted,
 }) => {
-  const { t, language, isRtl } = useTranslation();
+  const { t, language } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const slip = useRetainedModalValue(isOpen ? rawSlip : null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [hasTriggeredPrint, setHasTriggeredPrint] = useState(false);
   const { currentBusiness, currentBusinessConfig } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -47,14 +52,29 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
     language as 'fr' | 'en' | 'ar'
   );
 
+  useEffect(() => {
+    setHasTriggeredPrint(false);
+  }, [isOpen, rawSlip?.id]);
+
+  useEffect(() => {
+    if (!isOpen || !slip || !hasTriggeredPrint || isReadOnlyAuditor || !onMarkPrinted || slip.isPrinted) {
+      return;
+    }
+    const handleAfterPrint = () => {
+      onMarkPrinted(slip.id);
+    };
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => {
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, [hasTriggeredPrint, isOpen, isReadOnlyAuditor, onMarkPrinted, slip]);
+
   const slipVerifyUrl = slip
     ? buildVerificationUrl(`ATRIUM:CCP:${slip.ccpNumber}:${slip.transactionReference}`)
     : '';
 
   const handlePrint = () => {
-    if (onMarkPrinted && slip) {
-      onMarkPrinted(slip.id);
-    }
+    setHasTriggeredPrint(true);
     window.print();
   };
 
@@ -92,7 +112,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
               onClick={async () => {
                 const blob = await renderCardOrLabelPngBlob({
                   title: `CCP ${slip.ccpNumber} / ${slip.ccpKey}`,
-                  subtitle: `${slip.beneficiaryName} · ${slip.amountDzd.toLocaleString()} DA`,
+                  subtitle: `${slip.beneficiaryName} · ${formatMoney(slip.amountDzd, businessCurrency)}`,
                   badgeText: 'SFP 01',
                   metaLines: [slip.transactionReference],
                   qrValue: slipVerifyUrl,
@@ -111,7 +131,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
               onClick={() => {
                 const svg = exportCompositeCardSvgMarkup({
                   title: `CCP ${slip.ccpNumber} / ${slip.ccpKey}`,
-                  subtitle: `${slip.beneficiaryName} · ${slip.amountDzd.toLocaleString()} DA`,
+                  subtitle: `${slip.beneficiaryName} · ${formatMoney(slip.amountDzd, businessCurrency)}`,
                   badgeText: 'SFP 01',
                   metaLines: [slip.transactionReference],
                   qrValue: slipVerifyUrl,
@@ -140,6 +160,16 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
             >
               {t('common_print')} (A4)
             </AtriumButton>
+            {!isReadOnlyAuditor && onMarkPrinted && !slip.isPrinted && hasTriggeredPrint && (
+              <AtriumButton
+                size="xs"
+                variant="outline"
+                icon={<CheckCircle className="w-3.5 h-3.5 text-emerald-600" />}
+                onClick={() => onMarkPrinted(slip.id)}
+              >
+                {language === 'ar' ? 'تأكيد الطباعة' : language === 'en' ? 'Confirm Printed' : 'Confirmer imprimé'}
+              </AtriumButton>
+            )}
             <button
               onClick={onClose}
               data-sq="ctl-sm"
@@ -217,7 +247,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
                   {t('pm_ccp_amount_digits')}
                 </span>
                 <span className="tabular-nums font-semibold t-pod text-emerald-700">
-                  {slip.amountDzd.toLocaleString()} DA
+                  {formatMoney(slip.amountDzd, businessCurrency)}
                 </span>
               </div>
             </div>
@@ -336,8 +366,8 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
           onClose={() => setShareOpen(false)}
           language={language}
           title={`Bordereau CCP SFP 01 — ${slip.ccpNumber}/${slip.ccpKey}`}
-          subtitle={`${slip.beneficiaryName} · ${slip.amountDzd.toLocaleString()} DA`}
-          shareText={`CCP ${slip.ccpNumber} Clé ${slip.ccpKey} — ${slip.beneficiaryName} : ${slip.amountDzd.toLocaleString()} DA (${slip.transactionReference})`}
+          subtitle={`${slip.beneficiaryName} · ${formatMoney(slip.amountDzd, businessCurrency)}`}
+          shareText={`CCP ${slip.ccpNumber} Clé ${slip.ccpKey} — ${slip.beneficiaryName} : ${formatMoney(slip.amountDzd, businessCurrency)} (${slip.transactionReference})`}
           verifyUrl={slipVerifyUrl}
           qrValue={slipVerifyUrl}
           filenameBase={`ccp-${slip.ccpNumber}`}

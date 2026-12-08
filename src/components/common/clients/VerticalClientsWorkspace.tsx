@@ -381,7 +381,10 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     [locale]
   );
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
-  const tenantCurrency = currentBusiness?.currency || currentBusinessConfig?.currency || 'DZD';
+  const tenantCurrency =
+    (currentBusiness as { currency?: string } | undefined)?.currency ||
+    currentBusinessConfig?.currency ||
+    'DZD';
   const capabilities = useMemo(
     () =>
       resolveCategoryCapabilities(

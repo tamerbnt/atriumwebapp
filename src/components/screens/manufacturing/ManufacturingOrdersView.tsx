@@ -35,6 +35,7 @@ import {
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   computeOrderActualVsStandardCosting,
   buildLotTraceabilityGraph,
@@ -108,6 +109,9 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const scrapTolerancePercent = currentBusinessConfig?.categorySettings?.scrapTolerancePercent ?? 3;
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const mfgTemplate = useResolvedPrintTemplate('mfg_of', 'vertical_doc');
@@ -697,7 +701,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
         sortable: true,
         renderCell: (o) => (
           <div>
-            <span className="t-small tabular-nums font-semibold text-[var(--ink)]">{formatMoney(o.totalCostDzd, language)}</span>
+            <span className="t-small tabular-nums font-semibold text-[var(--ink)]">{formatMoney(o.totalCostDzd, businessCurrency)}</span>
             <div className="t-cap text-[var(--muted)]">{isAr ? 'مواد + عمالة' : 'Matières + MO'}</div>
           </div>
         ),
@@ -732,7 +736,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
         },
       },
     ],
-    [pinnedIds, branchesById, currentBranch, language, isAr, isEn]
+    [pinnedIds, branchesById, currentBranch, language, isAr, isEn, businessCurrency]
   );
 
   const retainedOrderForFiche = useRetainedModalValue(orderForFiche);
@@ -786,12 +790,16 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
             {isAr ? 'مسح OF / دفعة' : isEn ? 'Scan WO / Lot' : 'Scanner OF / Lot'}
           </AtriumButton>
         }
-        primaryAction={{
-          label: isAr ? 'أمر تصنيع جديد' : 'Nouvel OF',
-          onClick: handleOpenAdd,
-          icon: <Plus size={16} strokeWidth={2.2} />,
-          dataAction: 'mfg-order',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: isAr ? 'أمر تصنيع جديد' : 'Nouvel OF',
+                onClick: handleOpenAdd,
+                icon: <Plus size={16} strokeWidth={2.2} />,
+                dataAction: 'mfg-order',
+              }
+        }
       />
 
       <ScreenKpiBanner
@@ -820,8 +828,8 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
           badgeSuffix: isAr ? 'أمر' : 'OF',
           valueCount: Math.round(totalValueInWork),
           valuePrefix: '',
-          valueSuffix: ' DA',
-          formatValue: (v) => formatMoney(v, language),
+          valueSuffix: ` ${businessCurrency}`,
+          formatValue: (v) => formatMoney(v, businessCurrency),
           caption: isAr ? 'تتبع الأرقام التسلسلية والدفعات 100%' : 'N° de lots et traçabilité amont/aval',
         }}
       />
@@ -890,14 +898,14 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               },
             },
           ]}
-          onBulkDelete={handleBulkDelete}
+          onBulkDelete={isReadOnlyAuditor ? undefined : handleBulkDelete}
           isPinned={(o) => pinnedIds.has(o.id)}
           onTogglePin={handleTogglePin}
           openItemId={activeOrder?.id}
           onItemClick={handleSelectOrder}
           onViewDetails={handleSelectOrder}
-          onEdit={handleOpenEdit}
-          onDelete={handleDelete}
+          onEdit={isReadOnlyAuditor ? undefined : handleOpenEdit}
+          onDelete={isReadOnlyAuditor ? undefined : handleDelete}
           getRowMeta={(o): Partial<KineticRowData> => {
             const bInfo = resolveRecordBranch(o, branchesById, currentBranch, language);
             const target = o.targetQuantity || o.quantityOrdered || 1;
@@ -912,7 +920,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               categoryLabel: o.assignedStation || (isAr ? 'ورشة' : 'Atelier'),
               statusLabel: isDone ? (isAr ? 'مكتمل' : 'Terminé') : isRunning ? (isAr ? 'قيد التصنيع' : 'En Cours') : isAr ? 'مخطط' : 'Planifié',
               statusVariant: isDone ? 'active' : isRunning ? 'warning' : 'info',
-              metricPrimary: formatMoney(o.totalCostDzd, language),
+              metricPrimary: formatMoney(o.totalCostDzd, businessCurrency),
               metricSecondary: `${done} / ${target} u`,
               branchName: bInfo.name,
               branchCode: bInfo.code,
@@ -931,41 +939,45 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               },
               detailCol3: {
                 heading: isAr ? 'التكلفة الإجمالية' : isEn ? 'Total Cost' : 'Coût Production',
-                primaryText: formatMoney(o.totalCostDzd, language),
+                primaryText: formatMoney(o.totalCostDzd, businessCurrency),
                 secondaryText: o.bomId ? (bomMap.get(o.bomId)?.bomCode || 'BOM') : 'Standard',
               },
             };
           }}
-          getFanActions={(o): KineticRowFanAction[] => [
-            {
-              id: 'advance',
-              label: isAr ? 'تقديم الحالة' : isEn ? 'Advance' : 'Avancer',
-              icon: <Play className="w-[15px] h-[15px]" />,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleAdvanceStatus(o);
-              },
-            },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-              icon: <Edit className="w-[15px] h-[15px]" />,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleOpenEdit(o);
-              },
-            },
-            {
-              id: 'del',
-              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-              icon: <Trash2 className="w-[15px] h-[15px]" />,
-              isDanger: true,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleDelete(o);
-              },
-            },
-          ]}
+          getFanActions={(o): KineticRowFanAction[] =>
+            isReadOnlyAuditor
+              ? []
+              : [
+                  {
+                    id: 'advance',
+                    label: isAr ? 'تقديم الحالة' : isEn ? 'Advance' : 'Avancer',
+                    icon: <Play className="w-[15px] h-[15px]" />,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      handleAdvanceStatus(o);
+                    },
+                  },
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                    icon: <Edit className="w-[15px] h-[15px]" />,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      handleOpenEdit(o);
+                    },
+                  },
+                  {
+                    id: 'del',
+                    label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+                    icon: <Trash2 className="w-[15px] h-[15px]" />,
+                    isDanger: true,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      handleDelete(o);
+                    },
+                  },
+                ]
+          }
           getDetailActions={(o): KineticDetailAction[] => [
             {
               id: 'inspect',
@@ -973,12 +985,16 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               icon: <Eye className="w-3.5 h-3.5" />,
               onClick: () => handleSelectOrder(o),
             },
-            {
-              id: 'advance',
-              label: isAr ? 'تقديم الحالة' : isEn ? 'Advance' : 'Avancer Étape',
-              icon: <Play className="w-3.5 h-3.5" />,
-              onClick: () => handleAdvanceStatus(o),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'advance',
+                    label: isAr ? 'تقديم الحالة' : isEn ? 'Advance' : 'Avancer Étape',
+                    icon: <Play className="w-3.5 h-3.5" />,
+                    onClick: () => handleAdvanceStatus(o),
+                  },
+                ]
+              : []),
             {
               id: 'print',
               label: isAr ? 'بطاقة التتبع' : 'Fiche Suiveuse',
@@ -991,18 +1007,22 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               icon: <Tag className="w-3.5 h-3.5" />,
               onClick: () => setLotLabelTargets([orderToLotLabelTarget(o)]),
             },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-              icon: <Edit className="w-3.5 h-3.5" />,
-              onClick: () => handleOpenEdit(o),
-            },
-            {
-              id: 'del',
-              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
-              onClick: () => handleDelete(o),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                    icon: <Edit className="w-3.5 h-3.5" />,
+                    onClick: () => handleOpenEdit(o),
+                  },
+                  {
+                    id: 'del',
+                    label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+                    icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+                    onClick: () => handleDelete(o),
+                  },
+                ]
+              : []),
           ]}
           customActions={(o) => [
             {
@@ -1020,14 +1040,18 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               variant: 'outline',
               onClick: () => setLotLabelTargets([orderToLotLabelTarget(o)]),
             },
-            {
-              id: 'advance',
-              label: isAr ? 'تقديم الحالة' : 'Avancer Étape',
-              tooltip: isAr ? 'تقديم حالة التصنيع' : "Passer à l'étape suivante",
-              icon: <Play size={13} />,
-              variant: 'primary',
-              onClick: () => handleAdvanceStatus(o),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'advance',
+                    label: isAr ? 'تقديم الحالة' : 'Avancer Étape',
+                    tooltip: isAr ? 'تقديم حالة التصنيع' : "Passer à l'étape suivante",
+                    icon: <Play size={13} />,
+                    variant: 'primary' as const,
+                    onClick: () => handleAdvanceStatus(o),
+                  },
+                ]
+              : []),
           ]}
           renderCard={(o) => {
             const isPinned = pinnedIds.has(o.id);
@@ -1047,7 +1071,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   {o.orderNumber}
                 </span>
                 <div className="w-full pt-3 border-t border-[var(--atr-divider)] t-cap space-y-1 text-center">
-                  <div className="text-[var(--ink)] tabular-nums font-semibold t-label">{formatMoney(o.totalCostDzd, language)}</div>
+                  <div className="text-[var(--ink)] tabular-nums font-semibold t-label">{formatMoney(o.totalCostDzd, businessCurrency)}</div>
                   <div className="flex items-center justify-between pt-1 border-t border-[var(--atr-divider)] t-cap">
                     <span className="text-[var(--muted)] tabular-nums">
                       {done} / {target} unités
@@ -1068,8 +1092,8 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               ? 'أطلق أول أمر تصنيع أو أعد ضبط معايير البحث'
               : 'Lancez un premier ordre de fabrication ou modifiez vos filtres de recherche'
           }
-          primaryActionLabel={isAr ? 'أمر جديد' : 'Nouvel OF'}
-          onAddFirstItem={handleOpenAdd}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'أمر جديد' : 'Nouvel OF'}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : handleOpenAdd}
           onResetFilters={resetAllFilters}
           hasActiveFilters={hasAnyFilters}
         />
@@ -1127,7 +1151,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(o) => handleSelectOrder(o)}
         onClose={() => setSelectedOrder(null)}
-        onDelete={handleDelete}
+        onDelete={isReadOnlyAuditor ? undefined : handleDelete}
         holdToDelete
         renderBody={(ord, tab) => {
           const bom = ord.bomId ? bomMap.get(ord.bomId) : undefined;
@@ -1155,36 +1179,40 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
           return (
           <div className="space-y-4">
             <div className="flex items-center gap-2 flex-wrap">
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={<Play size={13} />}
-                onClick={() => handleAdvanceStatus(ord)}
-              >
-                {isAr ? 'تقديم الخطوة' : 'Avancer Étape'}
-              </AtriumButton>
-              {isPhase2_5Enabled() && (
-                <AtriumButton
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  icon={<FileText size={13} />}
-                  onClick={() => handleOpenSalesDoc(ord, ord.status === 'Completed' ? 'facture' : 'devis')}
-                >
-                  {isAr ? 'فاتورة / عرض سعر' : ord.status === 'Completed' ? 'Facturer / BL (6.1)' : 'Devis Client (6.1)'}
-                </AtriumButton>
-              )}
-              {!hasFgLot && (ord.actualQuantityProduced || ord.targetQuantity) > 0 && (
-                <AtriumButton
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  icon={<PackageCheck size={13} />}
-                  onClick={() => handleProduceFinishedGoods(ord)}
-                >
-                  {isAr ? 'إدخال للمنتج النهائي' : 'Entrée Stock PF'}
-                </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <>
+                  <AtriumButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<Play size={13} />}
+                    onClick={() => handleAdvanceStatus(ord)}
+                  >
+                    {isAr ? 'تقديم الخطوة' : 'Avancer Étape'}
+                  </AtriumButton>
+                  {isPhase2_5Enabled() && (
+                    <AtriumButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      icon={<FileText size={13} />}
+                      onClick={() => handleOpenSalesDoc(ord, ord.status === 'Completed' ? 'facture' : 'devis')}
+                    >
+                      {isAr ? 'فاتورة / عرض سعر' : ord.status === 'Completed' ? 'Facturer / BL (6.1)' : 'Devis Client (6.1)'}
+                    </AtriumButton>
+                  )}
+                  {!hasFgLot && (ord.actualQuantityProduced || ord.targetQuantity) > 0 && (
+                    <AtriumButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      icon={<PackageCheck size={13} />}
+                      onClick={() => handleProduceFinishedGoods(ord)}
+                    >
+                      {isAr ? 'إدخال للمنتج النهائي' : 'Entrée Stock PF'}
+                    </AtriumButton>
+                  )}
+                </>
               )}
               <AtriumButton
                 type="button"
@@ -1204,15 +1232,17 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               >
                 {isAr ? 'ملصق الدفعة' : 'Étiquette Lot'}
               </AtriumButton>
-              <AtriumButton
-                type="button"
-                variant="outline"
-                size="sm"
-                icon={<Edit size={13} />}
-                onClick={() => handleOpenEdit(ord)}
-              >
-                {isAr ? 'تعديل' : 'Modifier'}
-              </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <AtriumButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={<Edit size={13} />}
+                  onClick={() => handleOpenEdit(ord)}
+                >
+                  {isAr ? 'تعديل' : 'Modifier'}
+                </AtriumButton>
+              )}
               <AtriumButton
                 type="button"
                 variant="ghost"
@@ -1272,7 +1302,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                       </div>
                     </div>
                     <span className="tabular-nums font-semibold text-emerald-700 dark:text-emerald-300">
-                      {formatMoney(centimesToDzd(linkedDoc.totalTtcCentimes), language)}
+                      {formatMoney(centimesToDzd(linkedDoc.totalTtcCentimes), businessCurrency)}
                     </span>
                   </div>
                 )}
@@ -1328,19 +1358,19 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
                     <span className="text-[var(--muted)]">{isAr ? 'مواد معيارية / فعلية' : 'Matières (Std / Réel net)'}</span>
                     <span className="tabular-nums font-semibold text-[var(--ink)]">
-                      {formatMoney(centimesToDzd(costing.standardMaterialCentimes), language)} / {formatMoney(centimesToDzd(costing.actualMaterialNetCentimes), language)}
+                      {formatMoney(centimesToDzd(costing.standardMaterialCentimes), businessCurrency)} / {formatMoney(centimesToDzd(costing.actualMaterialNetCentimes), businessCurrency)}
                     </span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
                     <span className="text-[var(--muted)]">{isAr ? 'يد عاملة وآلات' : `MO & Machines (${costing.actualHoursLogged}h loggées)`}</span>
                     <span className="tabular-nums font-semibold text-[var(--ink)]">
-                      {formatMoney(centimesToDzd(costing.standardLaborCentimes), language)} / {formatMoney(centimesToDzd(costing.actualLaborMachineCentimes), language)}
+                      {formatMoney(centimesToDzd(costing.standardLaborCentimes), businessCurrency)} / {formatMoney(centimesToDzd(costing.actualLaborMachineCentimes), businessCurrency)}
                     </span>
                   </div>
                   <div className="flex justify-between py-2 font-semibold text-[var(--ink)] t-label">
                     <span>{isAr ? 'الإجمالي المعياري / الفعلي' : 'Total Std vs Réel'}</span>
                     <span className="tabular-nums text-[var(--brand-text)]">
-                      {formatMoney(centimesToDzd(costing.standardTotalCentimes), language)} / {formatMoney(centimesToDzd(costing.actualTotalCentimes), language)}
+                      {formatMoney(centimesToDzd(costing.standardTotalCentimes), businessCurrency)} / {formatMoney(centimesToDzd(costing.actualTotalCentimes), businessCurrency)}
                     </span>
                   </div>
                 </div>
@@ -1358,7 +1388,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                       <div className="tabular-nums">
                         {isAr ? 'الفارق:' : 'Delta calculé :'}{' '}
                         {costing.cmupRecalcDeltaCentimes > 0 ? '+' : ''}
-                        {formatMoney(centimesToDzd(costing.cmupRecalcDeltaCentimes), language)}
+                        {formatMoney(centimesToDzd(costing.cmupRecalcDeltaCentimes), businessCurrency)}
                       </div>
                     </div>
                   </div>
@@ -1393,7 +1423,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                           {snapshot ? (isAr ? ' (نسخة مثبتة)' : ' (Snapshot figé)') : ''}
                         </span>
                         <span className="tabular-nums text-[var(--brand-text)]">
-                          {formatMoney(stdDzd, language)} / lot
+                          {formatMoney(stdDzd, businessCurrency)} / lot
                         </span>
                       </div>
                       <div className="space-y-2">
@@ -1466,13 +1496,13 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   {trace.finishedGoodsLots.map((fg) => (
                     <div key={fg.id} className="p-2 rounded bg-[var(--card)] flex items-center justify-between">
                       <span className="font-semibold tabular-nums">{fg.lotNumber} ({fg.releaseStatus})</span>
-                      <span className="tabular-nums">{fg.qtyProduced} u · {formatMoney(centimesToDzd(fg.unitCmupCentimes), language)}/u</span>
+                      <span className="tabular-nums">{fg.qtyProduced} u · {formatMoney(centimesToDzd(fg.unitCmupCentimes), businessCurrency)}/u</span>
                     </div>
                   ))}
                   {trace.downstreamDocuments.map((d) => (
                     <div key={d.id} className="p-2 rounded bg-emerald-50 dark:bg-emerald-950/35 flex items-center justify-between">
                       <span className="font-semibold tabular-nums">{d.documentNumber} ({d.documentType.toUpperCase()})</span>
-                      <span className="tabular-nums">{formatMoney(centimesToDzd(d.totalCentimes), language)}</span>
+                      <span className="tabular-nums">{formatMoney(centimesToDzd(d.totalCentimes), businessCurrency)}</span>
                     </div>
                   ))}
                 </div>
@@ -1485,7 +1515,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   field="ofInspectorNotes"
                   label={isAr ? 'ملاحظات وتوجيهات الورشة' : "Consignes d'Atelier & Rebuts"}
                   value={inspectorNotes}
-                  onChange={setInspectorNotes}
+                  onChange={isReadOnlyAuditor ? () => {} : setInspectorNotes}
                   rows={7}
                   placeholder={isAr ? 'أدخل ملاحظات الورشة...' : 'Tolérances dimensionnelles, cadence, rebus observés...'}
                   width="100%"
@@ -1499,9 +1529,11 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                       </span>
                     )}
                   </span>
-                  <Button type="button" tone="accent" size={36} leading={<Save size={13} />} onClick={handleSaveNotes}>
-                    {isAr ? 'حفظ الملاحظات' : 'Enregistrer'}
-                  </Button>
+                  {!isReadOnlyAuditor && (
+                    <Button type="button" tone="accent" size={36} leading={<Save size={13} />} onClick={handleSaveNotes}>
+                      {isAr ? 'حفظ الملاحظات' : 'Enregistrer'}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
@@ -1510,7 +1542,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
         }}
       />
 
-      {isPhase2_5Enabled() && (
+      {!isReadOnlyAuditor && isPhase2_5Enabled() && (
         <UnifiedInvoiceComposerModal
           isOpen={Boolean(salesPrefill)}
           onClose={() => setSalesPrefill(null)}
@@ -1530,7 +1562,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
       )}
 
       <ManufacturingOrderModal
-        isOpen={isOrderModalOpen}
+        isOpen={!isReadOnlyAuditor && isOrderModalOpen}
         onClose={() => {
           setIsOrderModalOpen(false);
           setOrderToEdit(null);
@@ -1745,7 +1777,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                 <span>
                   ⚠️ <strong>Sécurité Loi 88-07 :</strong> Port des EPI (lunettes, gants, chaussures) obligatoire sur toute la phase.
                 </span>
-                <span className="tabular-nums font-semibold text-black">{'Tolérance Rebut : < 3%'}</span>
+                <span className="tabular-nums font-semibold text-black">{`Tolérance Rebut : < ${scrapTolerancePercent}%`}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t text-center t-cap">
                 <div>

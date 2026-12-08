@@ -58,6 +58,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const AgricultureWholesaleView: React.FC = () => {
   const {
@@ -79,6 +80,8 @@ export const AgricultureWholesaleView: React.FC = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -710,7 +713,7 @@ export const AgricultureWholesaleView: React.FC = () => {
     (t: AgriHarvestTicket): KineticRowFanAction[] => {
       const isSettled = settledSet.has(t.id);
       return [
-        ...(!isSettled
+        ...(!isReadOnlyAuditor && !isSettled
           ? [
               {
                 id: 'settle',
@@ -737,7 +740,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         },
       ];
     },
-    [settledSet, handleSettle, getTicketNet, handleSelectTicket, isAr]
+    [settledSet, handleSettle, getTicketNet, handleSelectTicket, isAr, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
@@ -750,7 +753,7 @@ export const AgricultureWholesaleView: React.FC = () => {
           icon: <Scale className="w-3.5 h-3.5" />,
           onClick: () => handleSelectTicket(t),
         },
-        ...(!isSettled
+        ...(!isReadOnlyAuditor && !isSettled
           ? [
               {
                 id: 'settle',
@@ -771,7 +774,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         },
       ];
     },
-    [settledSet, handleSelectTicket, handleSettle, getTicketNet, isAr]
+    [settledSet, handleSelectTicket, handleSettle, getTicketNet, isAr, isReadOnlyAuditor]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -841,13 +844,13 @@ export const AgricultureWholesaleView: React.FC = () => {
           label: isAr ? 'صافي مستحقات المزرعة' : isEn ? 'Net Farm Payout' : 'Net à Verser Domaine',
           badgeCount: Math.round(totalMandataireFees),
           badgePrefix: isAr ? 'عمولة ' : 'Com. ',
-          badgeSuffix: ' DZD',
+          badgeSuffix: ` ${businessCurrency}`,
           formatBadgeValue: (v) => Math.round(v).toLocaleString(),
           valueCount: Math.round(totalNetFarm),
-          formatValue: (v) => formatMoney(v, language),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           caption: isAr
-            ? `إجمالي المبيعات: ${formatMoney(totalGrossSales, language)}`
-            : `CA Brut: ${formatMoney(totalGrossSales, language)} · Trésorerie Gros`,
+            ? `إجمالي المبيعات: ${formatMoney(totalGrossSales, businessCurrency)}`
+            : `CA Brut: ${formatMoney(totalGrossSales, businessCurrency)} · Trésorerie Gros`,
         }}
       />
 
@@ -861,7 +864,7 @@ export const AgricultureWholesaleView: React.FC = () => {
             {isAr ? 'مجموع تكاليف الإنتاج (P&L)' : isEn ? 'Production Costs (Farm P&L)' : 'Charges Exploitation (P&L)'}
           </span>
           <span className="t-label font-semibold tabular-nums text-[var(--ink)]">
-            {formatMoney(totalDomainCosts, language)}
+            {formatMoney(totalDomainCosts, businessCurrency)}
           </span>
         </div>
         <div className="flex items-center justify-between sm:block">
@@ -875,7 +878,7 @@ export const AgricultureWholesaleView: React.FC = () => {
                 : 'text-red-600 dark:text-red-400'
             }`}
           >
-            {formatMoney(totalNetFarm - totalDomainCosts, language)}
+            {formatMoney(totalNetFarm - totalDomainCosts, businessCurrency)}
           </span>
         </div>
         <div className="flex items-center justify-between sm:block">
@@ -951,31 +954,39 @@ export const AgricultureWholesaleView: React.FC = () => {
           defaultViewMode={displayViewMode}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
-          bulkSecondaryAction={{
-            label: isAr ? 'تأكيد القبض المحدد' : 'Marquer Encaissés',
-            icon: <CheckCircle2 size={14} />,
-            onClick: handleBulkSettle,
-          }}
-          onBulkDelete={(ids) => {
-            runUndoBatch(
-              {
-                vertical: 'agriculture_farming',
-                operationType: 'bulk',
-                affectedCount: ids.size,
-                toastType: 'info',
-                summary: pickLocalizedText(language, {
-                  en: `Deleted ${ids.size} wholesale ticket(s)`,
-                  fr: `${ids.size} bordereau(x) supprimé(s)`,
-                  ar: `تم حذف ${ids.size} وصولات جملة`,
-                }),
-              },
-              () => {
-                ids.forEach((id) => deleteHarvestTicket(id));
-              }
-            );
-            setSelectedIds(new Set<string>());
-            if (selectedTicket && ids.has(selectedTicket.id)) setSelectedTicket(null);
-          }}
+          bulkSecondaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'تأكيد القبض المحدد' : 'Marquer Encaissés',
+                  icon: <CheckCircle2 size={14} />,
+                  onClick: handleBulkSettle,
+                }
+              : undefined
+          }
+          onBulkDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (ids) => {
+                  runUndoBatch(
+                    {
+                      vertical: 'agriculture_farming',
+                      operationType: 'bulk',
+                      affectedCount: ids.size,
+                      toastType: 'info',
+                      summary: pickLocalizedText(language, {
+                        en: `Deleted ${ids.size} wholesale ticket(s)`,
+                        fr: `${ids.size} bordereau(x) supprimé(s)`,
+                        ar: `تم حذف ${ids.size} وصولات جملة`,
+                      }),
+                    },
+                    () => {
+                      ids.forEach((id) => deleteHarvestTicket(id));
+                    }
+                  );
+                  setSelectedIds(new Set<string>());
+                  if (selectedTicket && ids.has(selectedTicket.id)) setSelectedTicket(null);
+                }
+          }
           isPinned={(t) => pinnedIds.has(t.id)}
           onTogglePin={handleTogglePin}
           sortBy={sortBy}
@@ -990,7 +1001,7 @@ export const AgricultureWholesaleView: React.FC = () => {
           getRowMeta={getRowMeta}
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
-          onDelete={handleDeleteTicket}
+          onDelete={isReadOnlyAuditor ? undefined : handleDeleteTicket}
           emptyTitle={isAr ? 'لا توجد وصولات بيع بالجملة' : 'Aucun bordereau de criée'}
           emptyDescription={
             searchQuery || activeFiltersCount > 0
@@ -1002,7 +1013,7 @@ export const AgricultureWholesaleView: React.FC = () => {
           customActions={(t) => {
             const isSettled = settledSet.has(t.id);
             return [
-              ...(!isSettled
+              ...(!isReadOnlyAuditor && !isSettled
                 ? [
                     {
                       id: 'settle',
@@ -1088,8 +1099,8 @@ export const AgricultureWholesaleView: React.FC = () => {
         onTabChange={setInspectorTab}
         onSelectItem={(item) => handleSelectTicket(item)}
         onClose={() => setSelectedTicket(null)}
-        onDelete={handleDeleteTicket}
-        holdToDelete
+        onDelete={isReadOnlyAuditor ? undefined : handleDeleteTicket}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(item, tab) => {
           const isSettled = settledSet.has(item.id);
           const gross = getTicketGross(item);
@@ -1101,8 +1112,8 @@ export const AgricultureWholesaleView: React.FC = () => {
               ? `${
                   item.timbreFiscalDzd ||
                   calculateArt317Timbre(item.subtotalProduceDzd || item.totalGrossDzd || 0)
-                } DZD`
-              : '0 DZD (Exonéré)';
+                } ${businessCurrency}`
+              : `0 ${businessCurrency} (Exonéré)`;
 
           if (tab === 'pesee') {
             return (
@@ -1164,7 +1175,7 @@ export const AgricultureWholesaleView: React.FC = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isEn ? 'Quick Actions' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    ...(!isSettled
+                    ...(!isReadOnlyAuditor && !isSettled
                       ? [
                           {
                             id: 'settle',
@@ -1215,11 +1226,11 @@ export const AgricultureWholesaleView: React.FC = () => {
 
               <InspectorSection index={1} title={isAr ? 'صافي مستحقات المزرعة' : 'Net liquide domaine'}>
                 <InspectorBigStat
-                  value={formatMoney(net, language)}
+                  value={formatMoney(net, businessCurrency)}
                   tone={isSettled ? 'ok' : 'accent'}
                   caption={isSettled ? 'Règlement encaissé & pointé' : 'En attente de chèque / virement'}
                   action={
-                    !isSettled
+                    !isReadOnlyAuditor && !isSettled
                       ? {
                           label: isAr ? 'تأكيد القبض' : 'Marquer Encaissé',
                           onClick: () => handleSettle(item.id, item.ticketNumber, net),
@@ -1232,11 +1243,11 @@ export const AgricultureWholesaleView: React.FC = () => {
               <InspectorSection index={2} title={isAr ? 'تفاصيل البيع والعمولة' : 'Décompte mandataire (Criée)'}>
                 <InspectorCard>
                   <InspectorKeyValue label="Poids facturé" value={`${item.netWeightKg.toLocaleString()} kg`} />
-                  <InspectorKeyValue label="Prix moyen criée" value={`${item.unitPriceDzdPerKg} DZD/kg`} />
-                  <InspectorKeyValue label="Chiffre d'affaires brut" value={formatMoney(gross, language)} />
+                  <InspectorKeyValue label="Prix moyen criée" value={`${item.unitPriceDzdPerKg} ${businessCurrency}/kg`} />
+                  <InspectorKeyValue label="Chiffre d'affaires brut" value={formatMoney(gross, businessCurrency)} />
                   <InspectorKeyValue
                     label={`Commission mandataire (${feePct}%)`}
-                    value={`-${formatMoney(fee, language)}`}
+                    value={`-${formatMoney(fee, businessCurrency)}`}
                     tone="warn"
                     isLast
                   />

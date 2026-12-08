@@ -95,7 +95,79 @@ interface VaultItem {
   signedByName?: string;
   confidentialityLevel?: LegalConfidentialityLevel;
   fileUrl?: string;
+  storageBucket?: string;
+  storagePath?: string;
+  fileSizeBytes?: number;
+  mimeType?: string;
   renderedBody?: string;
+  notes?: string;
+}
+
+const LEGACY_LEGAL_VAULT_CACHE_KEY = 'atrium_legal_vault_v2';
+
+function buildScopedVaultCacheKey(businessId?: string, branchId?: string): string {
+  return `${LEGACY_LEGAL_VAULT_CACHE_KEY}_${businessId || 'global'}_${branchId || 'global'}`;
+}
+
+function readScopedVaultCache(scopedKey: string): VaultItem[] {
+  try {
+    const storage = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!storage || typeof storage.getItem !== 'function') return [];
+    const scopedRaw = storage.getItem(scopedKey);
+    if (scopedRaw) {
+      const parsed = JSON.parse(scopedRaw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+    const legacyRaw = storage.getItem(LEGACY_LEGAL_VAULT_CACHE_KEY);
+    if (legacyRaw) {
+      const parsed = JSON.parse(legacyRaw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (err) {
+    console.warn('[LegalVault] Failed to read cached vault items:', err);
+  }
+  return [];
+}
+
+function writeScopedVaultCache(scopedKey: string, items: VaultItem[]): void {
+  try {
+    const storage = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!storage || typeof storage.setItem !== 'function') return;
+    storage.setItem(scopedKey, JSON.stringify(items));
+  } catch (err) {
+    console.warn('[LegalVault] Failed to persist vault items to storage:', err);
+  }
+}
+
+function mapSignedDocToVaultItem(signedDoc: LegalSignedDocument): VaultItem {
+  const resolvedHash =
+    signedDoc.sha256Hash ||
+    computeSha256Hex(signedDoc.renderedBody || signedDoc.title || signedDoc.id);
+  return {
+    id: signedDoc.id,
+    code: signedDoc.vaultCode || `SEAL-${signedDoc.id.slice(-6).toUpperCase()}`,
+    title: signedDoc.title,
+    matterReference: signedDoc.matterReference || '—',
+    category: signedDoc.docCategory,
+    depositDate: signedDoc.depositDate || new Date().toISOString().split('T')[0],
+    status: signedDoc.vaultStatus,
+    roleScope: signedDoc.roleScope,
+    branchId: signedDoc.branchId,
+    cadastralVolume: signedDoc.cadastralVolume,
+    cadastralNumber: signedDoc.cadastralNumber,
+    officialSealNumber:
+      signedDoc.officialSealNumber || `SEAL-${resolvedHash.slice(0, 8).toUpperCase()}`,
+    sha256Hash: resolvedHash,
+    signatureSvg: signedDoc.signatureSvg,
+    signedByName: signedDoc.signedByName,
+    confidentialityLevel: signedDoc.confidentialityLevel,
+    fileUrl: signedDoc.fileUrl,
+    storageBucket: signedDoc.storageBucket,
+    storagePath: signedDoc.storagePath,
+    fileSizeBytes: signedDoc.fileSizeBytes,
+    mimeType: signedDoc.mimeType,
+    renderedBody: signedDoc.renderedBody,
+  };
 }
 
 const extractStr = (v: unknown): string => {
@@ -138,15 +210,16 @@ export const LegalVaultView: React.FC<any> = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const [vaultItems, setVaultItems] = useState<VaultItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_legal_vault_v2');
-      if (saved) return JSON.parse(saved);
-    } catch (err) {
-      console.warn('[LegalVault] Failed to read cached vault items:', err);
-    }
-    return [];
-  });
+  const scopedVaultKey = useMemo(
+    () => buildScopedVaultCacheKey(currentBusiness?.id || currentBranch?.businessId, currentBranch?.id),
+    [currentBusiness?.id, currentBranch?.businessId, currentBranch?.id]
+  );
+
+  const [vaultItems, setVaultItems] = useState<VaultItem[]>(() =>
+    readScopedVaultCache(
+      buildScopedVaultCacheKey(currentBusiness?.id || currentBranch?.businessId, currentBranch?.id)
+    )
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
@@ -171,6 +244,7 @@ export const LegalVaultView: React.FC<any> = () => {
   const [matterReference, setMatterReference] = useState('');
   const [category, setCategory] = useState('Contrats');
   const [status, setStatus] = useState<VaultItem['status']>('OriginalScanned');
+  const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
 
   const [selectedItem, setSelectedItem] = useState<VaultItem | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -185,14 +259,75 @@ export const LegalVaultView: React.FC<any> = () => {
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
-  const saveVault = useCallback((items: VaultItem[]) => {
-    setVaultItems(items);
-    try {
-      localStorage.setItem('atrium_legal_vault_v2', JSON.stringify(items));
-    } catch (err) {
-      console.warn('[LegalVault] Failed to persist vault items to storage:', err);
-    }
-  }, []);
+  const saveVault = useCallback(
+    (items: VaultItem[]) => {
+      setVaultItems(items);
+      writeScopedVaultCache(scopedVaultKey, items);
+    },
+    [scopedVaultKey]
+  );
+
+  const toSignedVaultDocument = useCallback(
+    (item: VaultItem): LegalSignedDocument => ({
+      id: item.id,
+      accountId: currentBranch?.accountId || account?.id || 'acc_legal',
+      businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_legal',
+      branchId: item.branchId || currentBranch?.id || 'branch_legal_main',
+      staffId: currentUser?.id || undefined,
+      matterReference: item.matterReference,
+      vaultCode: item.code,
+      title: item.title,
+      docCategory: item.category,
+      roleScope: item.roleScope,
+      vaultStatus: item.status,
+      confidentialityLevel:
+        item.confidentialityLevel ||
+        (item.status === 'Confidential'
+          ? 'AttorneyClientPrivilege'
+          : item.status === 'MinuteOfficielle'
+          ? 'NotarialMinute'
+          : 'Confidential'),
+      fileUrl: item.fileUrl,
+      storageBucket: item.storageBucket || 'legal-vault',
+      storagePath: item.storagePath,
+      sha256Hash: item.sha256Hash,
+      fileSizeBytes: item.fileSizeBytes,
+      mimeType: item.mimeType,
+      officialSealNumber: item.officialSealNumber,
+      cadastralVolume: item.cadastralVolume,
+      cadastralNumber: item.cadastralNumber,
+      renderedBody: item.renderedBody ?? item.notes,
+      signatureSvg: item.signatureSvg,
+      signedByName: item.signedByName,
+      depositDate: item.depositDate,
+      createdAt: `${item.depositDate}T00:00:00Z`,
+    }),
+    [account?.id, currentBranch?.accountId, currentBranch?.businessId, currentBranch?.id, currentBusiness?.id, currentUser?.id]
+  );
+
+  useEffect(() => {
+    const localItems = readScopedVaultCache(scopedVaultKey);
+    setVaultItems(localItems);
+    const activeBranchId = currentBranch?.id;
+    if (!activeBranchId) return;
+    let cancelled = false;
+    legalService
+      .fetchSignedVaultDocuments(activeBranchId)
+      .then((cloudDocs) => {
+        if (cancelled || !Array.isArray(cloudDocs) || cloudDocs.length === 0) return;
+        const mappedCloud = cloudDocs.map(mapSignedDocToVaultItem);
+        const cloudIds = new Set(mappedCloud.map((d) => d.id));
+        const merged = [...mappedCloud, ...localItems.filter((item) => !cloudIds.has(item.id))];
+        setVaultItems(merged);
+        writeScopedVaultCache(scopedVaultKey, merged);
+      })
+      .catch((err) => {
+        console.warn('[LegalVault] Failed to hydrate cloud vault documents:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scopedVaultKey, currentBranch?.id]);
 
   const targetScope = useMemo<'avocat' | 'notaire' | 'comptable' | 'secretaire'>(() => {
     if (activeLegalRole === 'notaire_titulaire') return 'notaire';
@@ -222,6 +357,10 @@ export const LegalVaultView: React.FC<any> = () => {
     if (!selectedItem) return null;
     return roleScopedItems.find((i) => i.id === selectedItem.id) || selectedItem;
   }, [selectedItem, roleScopedItems]);
+
+  useEffect(() => {
+    setInspectorNotes(activeItem?.notes ?? activeItem?.renderedBody ?? '');
+  }, [activeItem?.id, activeItem?.notes, activeItem?.renderedBody]);
 
   const getVaultToken = useCallback(
     (item: VaultItem) =>
@@ -404,6 +543,7 @@ export const LegalVaultView: React.FC<any> = () => {
 
   const openCreateModal = () => {
     setVaultToEdit(null);
+    setPendingUploadFile(null);
     setCode(
       `${
         targetScope === 'notaire'
@@ -442,6 +582,7 @@ export const LegalVaultView: React.FC<any> = () => {
     (item: VaultItem) => {
       if (isFilingOnly) return;
       setVaultToEdit(item);
+      setPendingUploadFile(null);
       setCode(item.code);
       setTitle(item.title);
       setMatterReference(item.matterReference);
@@ -452,9 +593,9 @@ export const LegalVaultView: React.FC<any> = () => {
     [isFilingOnly]
   );
 
-  const handleSaveModal = (e: React.FormEvent) => {
+  const handleSaveModal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isFilingOnly && vaultToEdit) {
+    if (isReadOnlyAuditor || (isFilingOnly && vaultToEdit)) {
       setIsModalOpen(false);
       return;
     }
@@ -470,8 +611,42 @@ export const LegalVaultView: React.FC<any> = () => {
         ? 'PieceClient'
         : status;
     const depositDate = vaultToEdit?.depositDate || new Date().toISOString().split('T')[0];
+    const resolvedBranchId = vaultToEdit?.branchId || currentBranch?.id || 'branch_legal_main';
+
+    let fileMeta: {
+      sha256Hash?: string;
+      fileUrl?: string;
+      storagePath?: string;
+      fileSizeBytes?: number;
+      mimeType?: string;
+    } = {
+      sha256Hash: vaultToEdit?.sha256Hash,
+      fileUrl: vaultToEdit?.fileUrl,
+      storagePath: vaultToEdit?.storagePath,
+      fileSizeBytes: vaultToEdit?.fileSizeBytes,
+      mimeType: vaultToEdit?.mimeType,
+    };
+
+    if (pendingUploadFile) {
+      const uploadRes = await legalService.uploadVaultDocumentFile({
+        branchId: resolvedBranchId,
+        file: pendingUploadFile,
+      });
+      if (!uploadRes.ok) {
+        showToast(uploadRes.reason || (isAr ? 'ملف غير مدعوم' : 'Fichier non autorisé'), 'error');
+        return;
+      }
+      fileMeta = {
+        sha256Hash: uploadRes.sha256Hash,
+        fileUrl: uploadRes.fileUrl,
+        storagePath: uploadRes.storagePath,
+        fileSizeBytes: pendingUploadFile.size,
+        mimeType: pendingUploadFile.type || 'application/octet-stream',
+      };
+    }
+
     const computedHash =
-      vaultToEdit?.sha256Hash ||
+      fileMeta.sha256Hash ||
       computeSha256Hex(`${code.trim()}|${title.trim()}|${matterReference.trim()}|${category.trim()}|${depositDate}`);
     const payload: VaultItem = {
       id: vaultToEdit?.id || `v_${Date.now()}`,
@@ -482,11 +657,20 @@ export const LegalVaultView: React.FC<any> = () => {
       depositDate,
       status: safeStatus,
       roleScope: targetScope,
-      branchId: vaultToEdit?.branchId || currentBranch?.id || 'branch_legal_main',
+      branchId: resolvedBranchId,
       officialSealNumber:
         vaultToEdit?.officialSealNumber || `SEAL-${Math.floor(1000 + Math.random() * 9000)}`,
       sha256Hash: computedHash,
+      fileUrl: fileMeta.fileUrl,
+      storageBucket: fileMeta.storagePath ? 'legal-vault' : vaultToEdit?.storageBucket,
+      storagePath: fileMeta.storagePath,
+      fileSizeBytes: fileMeta.fileSizeBytes,
+      mimeType: fileMeta.mimeType,
+      notes: vaultToEdit?.notes,
     };
+
+    void legalService.upsertSignedVaultDocument(toSignedVaultDocument(payload));
+
     if (vaultToEdit) {
       const prevItems = cloneSnapshot(vaultItems);
       const updated = vaultItems.map((item) => (item.id === payload.id ? payload : item));
@@ -505,10 +689,12 @@ export const LegalVaultView: React.FC<any> = () => {
         undo: () => {
           saveVault(cloneSnapshot(prevItems));
           const prevItem = prevItems.find((i) => i.id === payload.id) || null;
+          if (prevItem) void legalService.upsertSignedVaultDocument(toSignedVaultDocument(prevItem));
           setSelectedItem((cur) => (cur?.id === payload.id ? prevItem : cur));
         },
         redo: () => {
           saveVault(cloneSnapshot(updated));
+          void legalService.upsertSignedVaultDocument(toSignedVaultDocument(payload));
           setSelectedItem((cur) => (cur?.id === payload.id ? payload : cur));
         },
       });
@@ -529,14 +715,17 @@ export const LegalVaultView: React.FC<any> = () => {
         toastType: 'success',
         undo: () => {
           saveVault(cloneSnapshot(prevItems));
+          void legalService.deleteSignedVaultDocument(payload.id, currentUser?.id);
           setSelectedItem((cur) => (cur?.id === payload.id ? null : cur));
         },
         redo: () => {
           saveVault(cloneSnapshot(updated));
+          void legalService.upsertSignedVaultDocument(toSignedVaultDocument(payload));
           setSelectedItem(payload);
         },
       });
     }
+    setPendingUploadFile(null);
     setIsModalOpen(false);
   };
 
@@ -551,9 +740,11 @@ export const LegalVaultView: React.FC<any> = () => {
 
   const handleDelete = useCallback(
     (item: VaultItem) => {
+      if (isMutationLocked) return;
       const prevItems = cloneSnapshot(vaultItems);
       const updated = vaultItems.filter((i) => i.id !== item.id);
       saveVault(updated);
+      void legalService.deleteSignedVaultDocument(item.id, currentUser?.id);
       if (selectedItem?.id === item.id) setSelectedItem(null);
       registerUndoEntry({
         vertical: 'legal_accounting',
@@ -567,14 +758,16 @@ export const LegalVaultView: React.FC<any> = () => {
         toastType: 'info',
         undo: () => {
           saveVault(cloneSnapshot(prevItems));
+          void legalService.upsertSignedVaultDocument(toSignedVaultDocument(item));
         },
         redo: () => {
           saveVault(cloneSnapshot(updated));
+          void legalService.deleteSignedVaultDocument(item.id, currentUser?.id);
           setSelectedItem((cur) => (cur?.id === item.id ? null : cur));
         },
       });
     },
-    [vaultItems, saveVault, selectedItem, language]
+    [isMutationLocked, vaultItems, saveVault, selectedItem, language, currentUser?.id, toSignedVaultDocument]
   );
 
   const handleCertifyHash = useCallback(
@@ -809,6 +1002,23 @@ export const LegalVaultView: React.FC<any> = () => {
               className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
               {targetScope === 'notaire' ? <Scroll size={16} /> : <Lock size={16} />}
+            </div>
+
+            <div>
+              <label className="block t-cap font-medium text-[var(--muted)] mb-1">
+                {isAr ? 'ملف مرفق مشفّر (PDF / صورة)' : isEn ? 'Sealed File Attachment (PDF / Image)' : 'Pièce jointe chiffrée (PDF / Image)'}
+              </label>
+              <input
+                type="file"
+                accept=".pdf,image/png,image/jpeg,image/webp"
+                onChange={(ev) => setPendingUploadFile(ev.target.files?.[0] || null)}
+                className="block w-full t-small text-[var(--ink)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:t-cap file:font-semibold file:bg-[var(--pri)]/15 file:text-[var(--brand-text)] hover:file:bg-[var(--pri)]/25 cursor-pointer"
+              />
+              {pendingUploadFile && (
+                <p className="t-cap text-[var(--muted)] mt-1 tabular-nums">
+                  {pendingUploadFile.name} · {(pendingUploadFile.size / 1024).toFixed(1)} KB
+                </p>
+              )}
             </div>
             <div className="min-w-0">
               <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
@@ -1176,15 +1386,19 @@ export const LegalVaultView: React.FC<any> = () => {
           keyExtractor={(i) => i.id}
           viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
+          selectedIds={isMutationLocked ? undefined : selectedIds}
+          onSelectionChange={isMutationLocked ? undefined : setSelectedIds}
           onBulkDelete={
             isMutationLocked
               ? undefined
               : (ids) => {
                   const prevItems = cloneSnapshot(vaultItems);
+                  const deletedItems = prevItems.filter((i) => ids.has(i.id));
                   const updated = vaultItems.filter((i) => !ids.has(i.id));
                   saveVault(updated);
+                  deletedItems.forEach((d) => {
+                    void legalService.deleteSignedVaultDocument(d.id, currentUser?.id);
+                  });
                   setSelectedIds(new Set());
                   if (selectedItem && ids.has(selectedItem.id)) setSelectedItem(null);
                   registerUndoEntry({
@@ -1199,9 +1413,15 @@ export const LegalVaultView: React.FC<any> = () => {
                     toastType: 'info',
                     undo: () => {
                       saveVault(cloneSnapshot(prevItems));
+                      deletedItems.forEach((d) => {
+                        void legalService.upsertSignedVaultDocument(toSignedVaultDocument(d));
+                      });
                     },
                     redo: () => {
                       saveVault(cloneSnapshot(updated));
+                      deletedItems.forEach((d) => {
+                        void legalService.deleteSignedVaultDocument(d.id, currentUser?.id);
+                      });
                       setSelectedItem((cur) => (cur && ids.has(cur.id) ? null : cur));
                     },
                   });
@@ -1529,6 +1749,12 @@ export const LegalVaultView: React.FC<any> = () => {
                   placeholder="Mentionner la notification aux parties, récépissé de dépôt..."
                   onSave={(next) => {
                     setInspectorNotes(next);
+                    if (isMutationLocked) return;
+                    const updatedItem: VaultItem = { ...item, notes: next };
+                    const nextItems = vaultItems.map((v) => (v.id === item.id ? updatedItem : v));
+                    saveVault(nextItems);
+                    setSelectedItem(updatedItem);
+                    void legalService.upsertSignedVaultDocument(toSignedVaultDocument(updatedItem));
                     showToast(isAr ? 'تم حفظ الملاحظات' : 'Bordereau enregistré', 'success');
                   }}
                 />

@@ -53,6 +53,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const RealEstateMandatesView: React.FC<any> = () => {
   const { language, currentBranch, branches, isSyncing, networkMode, staffList } = useAtriumSelector(
@@ -68,6 +69,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
   );
   const [mandatePrintPage, setMandatePrintPage] = useState<PrintSheetPage | null>(null);
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -500,12 +503,16 @@ export const RealEstateMandatesView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<FileText size={22} />}
         title={isAr ? 'الوكالات' : isEn ? 'Mandates' : 'Mandats Décret 09-18'}
-        primaryAction={{
-          label: isAr ? 'تحرير وكالة جديدة' : isEn ? 'New Mandate' : 'Nouveau Mandat',
-          onClick: () => setIsMandateModalOpen(true),
-          icon: <Plus size={16} strokeWidth={2.2} />,
-          dataAction: 're-mandate',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'تحرير وكالة جديدة' : isEn ? 'New Mandate' : 'Nouveau Mandat',
+                onClick: () => setIsMandateModalOpen(true),
+                icon: <Plus size={16} strokeWidth={2.2} />,
+                dataAction: 're-mandate',
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -534,7 +541,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
           badgeSuffix: isAr ? ' حصري' : ' exclusifs',
           valueCount: totalVolumeDzd,
           valuePrefix: '',
-          formatValue: (v) => formatMoney(v, language),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           caption: isAr ? `${mandates.length} وكالة مسجلة بالسجل` : `${mandates.length} mandats au registre légal`,
         }}
       />
@@ -588,13 +595,13 @@ export const RealEstateMandatesView: React.FC<any> = () => {
           }}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
-          onBulkDelete={handleBulkDelete}
+          onBulkDelete={isReadOnlyAuditor ? undefined : handleBulkDelete}
           isPinned={(m) => pinnedIds.has(m.id)}
           onTogglePin={handleTogglePin}
           openItemId={activeMandate?.id}
           onItemClick={handleOpenInspector}
           onViewDetails={handleOpenInspector}
-          onDelete={handleDelete}
+          onDelete={isReadOnlyAuditor ? undefined : handleDelete}
           getRowMeta={(m): Partial<KineticRowData> => {
             const bInfo = resolveRecordBranch(m, branchesById, currentBranch, language);
             const exp = evaluateMandateExpiryStatus(m);
@@ -611,23 +618,27 @@ export const RealEstateMandatesView: React.FC<any> = () => {
               isPinned: pinnedIds.has(m.id),
               statusLabel: exp.derivedStatus === 'Expired' ? 'Expiré' : exp.derivedStatus === 'Expiring' ? `Expire ${exp.daysRemaining}j` : 'Actif',
               statusVariant: isExpiring ? 'warning' : 'active',
-              metricPrimary: formatMoney(m.askingPriceDzd, language),
-              metricSecondary: `Hon: ${formatMoney(m.commissionEstimatedTtcDzd, language)}`,
+              metricPrimary: formatMoney(m.askingPriceDzd, businessCurrency),
+              metricSecondary: `Hon: ${formatMoney(m.commissionEstimatedTtcDzd, businessCurrency)}`,
               detailCol1: { heading: isAr ? 'الموكل' : 'Mandant', primaryText: m.ownerFullName },
               detailCol2: { heading: isAr ? 'الصلاحية' : 'Échéance', primaryText: m.endDate },
-              detailCol3: { heading: 'Décret 09-18', primaryText: formatMoney(m.commissionEstimatedTtcDzd, language) },
+              detailCol3: { heading: 'Décret 09-18', primaryText: formatMoney(m.commissionEstimatedTtcDzd, businessCurrency) },
             };
           }}
           getFanActions={(item): KineticRowFanAction[] => [
-            {
-              id: 'proroger',
-              label: isAr ? 'تمديد 3 أشهر' : 'Proroger',
-              icon: <Clock size={14} />,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleProrogation(item);
-              },
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'proroger',
+                    label: isAr ? 'تمديد 3 أشهر' : 'Proroger',
+                    icon: <Clock size={14} />,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      handleProrogation(item);
+                    },
+                  },
+                ]
+              : []),
             {
               id: 'print',
               label: isAr ? 'طباعة' : 'Imprimer',
@@ -670,12 +681,16 @@ export const RealEstateMandatesView: React.FC<any> = () => {
             },
           ]}
           getDetailActions={(item): KineticDetailAction[] => [
-            {
-              id: 'proroger',
-              label: isAr ? 'تمديد 3 أشهر' : 'Proroger 3 mois',
-              icon: <Clock size={14} />,
-              onClick: () => handleProrogation(item),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'proroger',
+                    label: isAr ? 'تمديد 3 أشهر' : 'Proroger 3 mois',
+                    icon: <Clock size={14} />,
+                    onClick: () => handleProrogation(item),
+                  },
+                ]
+              : []),
             {
               id: 'print',
               label: isAr ? 'طباعة العقد' : 'Imprimer Mandat',
@@ -695,8 +710,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                       rows: [
                         { label: isAr ? 'الموكل' : 'Mandant', value: item.ownerFullName },
                         { label: isAr ? 'الهاتف' : 'Téléphone', value: item.ownerPhone || '—' },
-                        { label: isAr ? 'السعر المطلوب' : 'Prix Demandé', value: formatMoney(item.askingPriceDzd, language) },
-                        { label: isAr ? 'الأتعاب المقدرة' : 'Honoraires TTC', value: formatMoney(item.commissionEstimatedTtcDzd, language) },
+                        { label: isAr ? 'السعر المطلوب' : 'Prix Demandé', value: formatMoney(item.askingPriceDzd, businessCurrency) },
+                        { label: isAr ? 'الأتعاب المقدرة' : 'Honoraires TTC', value: formatMoney(item.commissionEstimatedTtcDzd, businessCurrency) },
                         { label: isAr ? 'الصلاحية' : 'Échéance', value: item.endDate },
                       ],
                     },
@@ -709,8 +724,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
           ]}
           emptyTitle={isAr ? 'لا توجد وكالات مطابقة' : 'Aucun mandat enregistré'}
           emptyDescription={isAr ? 'أضف وكالة جديدة أو أعد ضبط المرشحات' : 'Créez un nouveau mandat ou réinitialisez les filtres'}
-          primaryActionLabel={isAr ? 'تحرير وكالة جديدة' : 'Nouveau Mandat'}
-          onAddFirstItem={() => setIsMandateModalOpen(true)}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'تحرير وكالة جديدة' : 'Nouveau Mandat'}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsMandateModalOpen(true)}
           onResetFilters={resetAllFilters}
           hasActiveFilters={hasAnyFilters}
         />
@@ -759,24 +774,29 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         onTabChange={setInspectorTab}
         onSelectItem={(m) => handleOpenInspector(m)}
         onClose={() => setSelectedMandate(null)}
-        onDelete={handleDelete}
-        holdToDelete
+        onDelete={isReadOnlyAuditor ? undefined : handleDelete}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(m, tab) => (
           <div className="space-y-4">
             <InspectorSection index={0}>
               <InspectorQuickActions
                 actions={[
-                  {
-                    id: 'proroger',
-                    label: isAr ? 'تمديد 3 أشهر' : 'Proroger 3M',
-                    icon: <Clock size={16} />,
-                    primary: true,
-                    onClick: () => handleProrogation(m),
-                  },
+                  ...(!isReadOnlyAuditor
+                    ? [
+                        {
+                          id: 'proroger',
+                          label: isAr ? 'تمديد 3 أشهر' : 'Proroger 3M',
+                          icon: <Clock size={16} />,
+                          primary: true,
+                          onClick: () => handleProrogation(m),
+                        },
+                      ]
+                    : []),
                   {
                     id: 'print',
                     label: isAr ? 'طباعة العقد' : 'Imprimer',
                     icon: <Printer size={16} />,
+                    primary: isReadOnlyAuditor,
                     onClick: () => {
                       setMandatePrintPage({
                         id: m.id,
@@ -792,8 +812,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                             rows: [
                               { label: isAr ? 'الموكل' : 'Mandant', value: m.ownerFullName },
                               { label: isAr ? 'الهاتف' : 'Téléphone', value: m.ownerPhone || '—' },
-                              { label: isAr ? 'السعر المطلوب' : 'Prix Demandé', value: formatMoney(m.askingPriceDzd, language) },
-                              { label: isAr ? 'الأتعاب المقدرة' : 'Honoraires TTC', value: formatMoney(m.commissionEstimatedTtcDzd, language) },
+                              { label: isAr ? 'السعر المطلوب' : 'Prix Demandé', value: formatMoney(m.askingPriceDzd, businessCurrency) },
+                              { label: isAr ? 'الأتعاب المقدرة' : 'Honoraires TTC', value: formatMoney(m.commissionEstimatedTtcDzd, businessCurrency) },
                               { label: isAr ? 'الصلاحية' : 'Échéance', value: m.endDate },
                             ],
                           },
@@ -811,9 +831,9 @@ export const RealEstateMandatesView: React.FC<any> = () => {
               <>
                 <InspectorSection index={1} title={isAr ? 'القيمة المطلوبة' : 'Prix Demandé'}>
                   <InspectorBigStat
-                    value={formatMoney(m.askingPriceDzd, language)}
+                    value={formatMoney(m.askingPriceDzd, businessCurrency)}
                     tone="accent"
-                    caption={`${m.isExclusive ? 'Exclusivité Totale' : 'Mandat Simple'} · Seuil min ${formatMoney(m.minimumAcceptablePriceDzd, language)}`}
+                    caption={`${m.isExclusive ? 'Exclusivité Totale' : 'Mandat Simple'} · Seuil min ${formatMoney(m.minimumAcceptablePriceDzd, businessCurrency)}`}
                   />
                 </InspectorSection>
                 <InspectorSection index={2} title={isAr ? 'شروط الوكالة والعقار' : 'Validité & Bien Sous Contrat'}>

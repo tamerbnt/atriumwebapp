@@ -1,4 +1,5 @@
-import type { AppState, BusinessCategory, BusinessCategoryConfig } from '../types/index';
+import type { BusinessCategory, BusinessCategoryConfig } from '../types/index';
+import type { AppState } from '../services/store';
 import { assertCanMutate, type RolePermissionState } from './routePermissions';
 import { normalizeBusinessCategory } from './staffRules';
 

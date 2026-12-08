@@ -26,6 +26,7 @@ import {
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardEducation } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { RollCallModal } from './RollCallModal';
@@ -50,6 +51,9 @@ import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboar
 
 export const EducationDashboardView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessMembers = useCanAccessScreen('members');
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -161,26 +165,30 @@ export const EducationDashboardView: React.FC = () => {
     >
       <DashboardHeader
         extraActions={
-          <div className="flex items-center gap-2 flex-wrap max-w-full">
-            <AtriumButton
-              variant="outline"
-              size="md"
-              icon={<UserPlus size={15} />}
-              onClick={() => setScreen('members')}
-            >
-              {localizeText(language, 'Étudiants', 'Students', 'الطلاب')}
-            </AtriumButton>
-            {nextSessionId && (
-              <AtriumButton
-                variant="primary"
-                size="md"
-                icon={<ClipboardCheck size={15} />}
-                onClick={() => setSelectedSessionForRollCall(nextSessionId)}
-              >
-                {localizeText(language, 'Appel séance', 'Roll Call', 'تحضير الحصة')}
-              </AtriumButton>
-            )}
-          </div>
+          canAccessMembers || (!isReadOnlyAuditor && nextSessionId) ? (
+            <div className="flex items-center gap-2 flex-wrap max-w-full">
+              {canAccessMembers && (
+                <AtriumButton
+                  variant="outline"
+                  size="md"
+                  icon={<UserPlus size={15} />}
+                  onClick={() => setScreen('members')}
+                >
+                  {localizeText(language, 'Étudiants', 'Students', 'الطلاب')}
+                </AtriumButton>
+              )}
+              {!isReadOnlyAuditor && nextSessionId && (
+                <AtriumButton
+                  variant="primary"
+                  size="md"
+                  icon={<ClipboardCheck size={15} />}
+                  onClick={() => setSelectedSessionForRollCall(nextSessionId)}
+                >
+                  {localizeText(language, 'Appel séance', 'Roll Call', 'تحضير الحصة')}
+                </AtriumButton>
+              )}
+            </div>
+          ) : undefined
         }
       />
 
@@ -191,9 +199,9 @@ export const EducationDashboardView: React.FC = () => {
             title={localizeText(language, 'Frais de scolarité encaissés', 'Tuition Collected', 'الرسوم المحصلة')}
             subtitle={localizeText(
               language,
-              `${data.activeStudents} étudiants actifs · reste dû ${data.overdueBalance.toLocaleString()} DZD`,
-              `${data.activeStudents} active students · due ${data.overdueBalance.toLocaleString()} DZD`,
-              `${data.activeStudents} طالب نشط · متبقي ${data.overdueBalance.toLocaleString()} دج`
+              `${data.activeStudents} étudiants actifs · reste dû ${data.overdueBalance.toLocaleString()} ${businessCurrency}`,
+              `${data.activeStudents} active students · due ${data.overdueBalance.toLocaleString()} ${businessCurrency}`,
+              `${data.activeStudents} طالب نشط · متبقي ${data.overdueBalance.toLocaleString()} ${businessCurrency}`
             )}
             helpText={getDashboardHelpText('education', 'tuition', language)}
             locale={locale}
@@ -202,7 +210,7 @@ export const EducationDashboardView: React.FC = () => {
             value={data.tuitionCollected}
             deltaPercent={data.tuitionDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.tuitionSpark}
             filter={makeFilter('tuition', compactTf)}
             emptyMessage={localizeText(

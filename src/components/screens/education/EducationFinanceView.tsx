@@ -79,6 +79,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 type PaymentFilterKey = 'all' | 'pending' | 'partial' | 'overdue' | 'paid';
 
@@ -86,6 +87,8 @@ export const EducationFinanceView: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
 
   const { eduEnrollments, eduStudents, eduCohorts, currentBusiness, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
@@ -481,7 +484,7 @@ export const EducationFinanceView: React.FC = () => {
           setInspectorTab('summary');
         },
       },
-      ...(enr.balanceDue > 0
+      ...(!isReadOnlyAuditor && enr.balanceDue > 0
         ? [
             {
               id: 'pay',
@@ -507,7 +510,7 @@ export const EducationFinanceView: React.FC = () => {
             },
           ]),
     ],
-    [isAr, isEn, handleOpenPayment]
+    [isAr, isEn, handleOpenPayment, isReadOnlyAuditor]
   );
 
   const getEnrollmentDetailActions = useCallback(
@@ -521,7 +524,7 @@ export const EducationFinanceView: React.FC = () => {
           setInspectorTab('summary');
         },
       },
-      ...(enr.balanceDue > 0
+      ...(!isReadOnlyAuditor && enr.balanceDue > 0
         ? [
             {
               id: 'pay',
@@ -546,7 +549,7 @@ export const EducationFinanceView: React.FC = () => {
           }),
       },
     ],
-    [isAr, isEn, t, handleOpenPayment]
+    [isAr, isEn, t, handleOpenPayment, isReadOnlyAuditor]
   );
 
   const columns: ColumnDefinition<EduEnrollment>[] = useMemo(
@@ -610,7 +613,7 @@ export const EducationFinanceView: React.FC = () => {
         minWidth: '115px',
         sortable: true,
         renderCell: (enr) => (
-          <span className="font-semibold text-[var(--ink)] tabular-nums">{formatMoney(enr.agreedTuition)}</span>
+          <span className="font-semibold text-[var(--ink)] tabular-nums">{formatMoney(enr.agreedTuition, businessCurrency)}</span>
         ),
       },
       {
@@ -625,10 +628,10 @@ export const EducationFinanceView: React.FC = () => {
             <div className="space-y-1">
               <div className="flex items-center justify-between t-cap tabular-nums">
                 <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                  {formatMoney(enr.paidAmount)}
+                  {formatMoney(enr.paidAmount, businessCurrency)}
                 </span>
                 <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                  {formatMoney(enr.balanceDue)}
+                  {formatMoney(enr.balanceDue, businessCurrency)}
                 </span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
@@ -674,7 +677,7 @@ export const EducationFinanceView: React.FC = () => {
         minWidth: '115px',
         renderCell: (enr) => (
           <div className="flex items-center gap-2 justify-end rtl:justify-start">
-            {enr.balanceDue > 0 ? (
+            {!isReadOnlyAuditor && enr.balanceDue > 0 ? (
               <button
                 type="button"
                 data-sq="ctl-sm"
@@ -713,7 +716,7 @@ export const EducationFinanceView: React.FC = () => {
         ),
       },
     ],
-    [isAr, isEn, t, branchesById, currentBranch, language, handleOpenPayment]
+    [isAr, isEn, t, branchesById, currentBranch, language, handleOpenPayment, isReadOnlyAuditor, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -750,22 +753,24 @@ export const EducationFinanceView: React.FC = () => {
         title={t('edu_finance_title')}
         secondaryActions={
           <div className="flex items-center gap-2">
-            <AtriumButton
-              variant="outline"
-              size="sm"
-              icon={<Bell size={14} />}
-              onClick={() => dispatchEducationDunningReminders()}
-              data-testid="edu-dunning-scan-btn"
-            >
-              <span>{t('edu_btn_dunning_dispatch')}</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton
+                variant="outline"
+                size="sm"
+                icon={<Bell size={14} />}
+                onClick={() => dispatchEducationDunningReminders()}
+                data-testid="edu-dunning-scan-btn"
+              >
+                <span>{t('edu_btn_dunning_dispatch')}</span>
+              </AtriumButton>
+            )}
             <AtriumButton variant="outline" size="sm" icon={<Printer size={14} />} onClick={() => window.print()}>
               <span>{isAr ? 'طباعة كشف الحساب' : isEn ? 'Print Ledger' : 'Grand Livre'}</span>
             </AtriumButton>
           </div>
         }
         primaryAction={
-          eduEnrollments.length > 0
+          !isReadOnlyAuditor && eduEnrollments.length > 0
             ? {
                 label: t('edu_btn_log_payment'),
                 icon: <Plus size={14} />,
@@ -775,7 +780,7 @@ export const EducationFinanceView: React.FC = () => {
         }
       />
 
-      {selectedEnrollmentIds.size > 0 && (
+      {!isReadOnlyAuditor && selectedEnrollmentIds.size > 0 && (
         <div
           data-sq="card"
           data-sq-border="solid"
@@ -833,7 +838,7 @@ export const EducationFinanceView: React.FC = () => {
         primaryCard={{
           label: isAr ? 'سرعة التحصيل' : isEn ? 'Collection Rate' : 'Taux de Recouvrement',
           count: totalCollected,
-          formatValue: (v) => formatMoney(v),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           badgeText: `↗ ${collectionVelocity}%`,
           tone: 'emerald',
           isActive: filterKey === 'paid',
@@ -842,7 +847,7 @@ export const EducationFinanceView: React.FC = () => {
         secondaryCard={{
           label: t('edu_fin_receivables'),
           count: totalOutstanding,
-          formatValue: (v) => formatMoney(v),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           badgeText: `${eduEnrollments.filter((e) => e.balanceDue > 0).length} ${isAr ? 'معلق' : isEn ? 'pending' : 'en attente'}`,
           tone: 'terracotta',
           isActive: filterKey === 'pending',
@@ -851,7 +856,7 @@ export const EducationFinanceView: React.FC = () => {
         darkCard={{
           label: t('edu_fin_overdue'),
           valueCount: overdueBalance,
-          formatValue: (v) => formatMoney(v),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           badgeCount: eduEnrollments.filter((e) => e.paymentStatus === 'Overdue').length,
           badgeSuffix: isAr ? ' متأخر' : isEn ? ' overdue' : ' retards',
           caption: isAr ? 'متأخرات تستوجب المتابعة' : isEn ? 'Overdue receivables with reminders' : 'Créances échues avec relance',
@@ -945,7 +950,7 @@ export const EducationFinanceView: React.FC = () => {
           getRowMeta={getEnrollmentRowMeta}
           getFanActions={getEnrollmentFanActions}
           getDetailActions={getEnrollmentDetailActions}
-          onEdit={(enr) => handleOpenPayment(enr, 0)}
+          onEdit={isReadOnlyAuditor ? undefined : (enr) => handleOpenPayment(enr, 0)}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1027,7 +1032,7 @@ export const EducationFinanceView: React.FC = () => {
                         key={idx}
                         title={`${isAr ? 'القسط' : 'Versement'} #${idx + 1}`}
                         subtitle={`${inst.dueDate}${inst.paidAt ? ` · ${inst.paidAt.split('T')[0]}` : ''}`}
-                        metaRight={formatMoney(inst.amount)}
+                        metaRight={formatMoney(inst.amount, businessCurrency)}
                         badge={{ label: inst.isPaid ? 'Soldé' : 'En attente', tone: inst.isPaid ? 'ok' : 'warn' }}
                         isLast={idx === enr.installments!.length - 1}
                       />
@@ -1044,7 +1049,7 @@ export const EducationFinanceView: React.FC = () => {
                 <InspectorSection index={0}>
                   <InspectorQuickActions
                     actions={[
-                      ...(enr.balanceDue > 0
+                      ...(!isReadOnlyAuditor && enr.balanceDue > 0
                         ? [
                             {
                               id: 'pay',
@@ -1058,29 +1063,33 @@ export const EducationFinanceView: React.FC = () => {
                             },
                           ]
                         : []),
-                      {
-                        id: 'discount',
-                        label: t('edu_btn_discount_refund'),
-                        icon: <Percent size={16} />,
-                        onClick: () => {
-                          handleOpenDiscountModal(enr);
-                          setDetailEnrollment(null);
-                        },
-                      },
-                      {
-                        id: 'contract',
-                        label: t('edu_btn_enrollment_contract'),
-                        icon: <FileSignature size={16} />,
-                        onClick: () => {
-                          handleOpenContractModal(enr);
-                          setDetailEnrollment(null);
-                        },
-                      },
+                      ...(!isReadOnlyAuditor
+                        ? [
+                            {
+                              id: 'discount',
+                              label: t('edu_btn_discount_refund'),
+                              icon: <Percent size={16} />,
+                              onClick: () => {
+                                handleOpenDiscountModal(enr);
+                                setDetailEnrollment(null);
+                              },
+                            },
+                            {
+                              id: 'contract',
+                              label: t('edu_btn_enrollment_contract'),
+                              icon: <FileSignature size={16} />,
+                              onClick: () => {
+                                handleOpenContractModal(enr);
+                                setDetailEnrollment(null);
+                              },
+                            },
+                          ]
+                        : []),
                       {
                         id: 'print',
                         label: isAr ? 'طباعة الوصل' : isEn ? 'Print Receipt' : 'Imprimer Reçu',
                         icon: <Printer size={16} />,
-                        primary: enr.balanceDue <= 0,
+                        primary: isReadOnlyAuditor || enr.balanceDue <= 0,
                         onClick: () =>
                           setReceiptToPrint({
                             studentName: enr.studentName,
@@ -1094,7 +1103,7 @@ export const EducationFinanceView: React.FC = () => {
                     ]}
                   />
                 </InspectorSection>
-                {enr.balanceDue > 0 && (
+                {!isReadOnlyAuditor && enr.balanceDue > 0 && (
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={t('edu_btn_log_payment')}
@@ -1115,17 +1124,17 @@ export const EducationFinanceView: React.FC = () => {
             <>
               <InspectorSection index={0}>
                 <InspectorBigStat
-                  value={formatMoney(enr.balanceDue)}
+                  value={formatMoney(enr.balanceDue, businessCurrency)}
                   tone={enr.balanceDue > 0 ? 'danger' : 'ok'}
                   caption={isAr ? 'الرصيد المتبقي' : isEn ? 'Remaining Balance' : 'Solde Restant'}
                 />
               </InspectorSection>
               <InspectorSection index={1} title={isAr ? 'نسبة التحصيل' : isEn ? 'Collection Progress' : 'Recouvrement'}>
                 <InspectorCard>
-                  <InspectorKeyValue label={t('edu_field_tuition_fee')} value={formatMoney(enr.agreedTuition)} />
+                  <InspectorKeyValue label={t('edu_field_tuition_fee')} value={formatMoney(enr.agreedTuition, businessCurrency)} />
                   <InspectorKeyValue
                     label={isAr ? 'المبلغ المدفوع' : isEn ? 'Paid Amount' : 'Montant Payé'}
-                    value={formatMoney(enr.paidAmount)}
+                    value={formatMoney(enr.paidAmount, businessCurrency)}
                     tone="ok"
                   />
                   <InspectorKeyValue label={isAr ? 'النسبة' : 'Taux'} value={`${pct}%`} isLast />

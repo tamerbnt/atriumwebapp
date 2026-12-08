@@ -68,6 +68,7 @@ import {
 } from '../../../utils/autoIdEngine';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { formatMoney } from '../../../utils/rules';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -156,6 +157,8 @@ const getEquipmentStatusBadge = (
 
 export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab }) => {
   const { language, t, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -503,7 +506,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           ? 'Pending Print'
           : 'À Imprimer (SFP 01)',
         statusVariant: slip.isPrinted ? 'active' : 'warning',
-        metricPrimary: formatMoney(slip.amountDzd, 'DZD'),
+        metricPrimary: formatMoney(slip.amountDzd, businessCurrency),
         metricSecondary: `Clé ${slip.ccpKey}`,
         branchName: br.name,
         branchCode: br.code,
@@ -516,7 +519,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         detailCol2: {
           heading: 'Mandat SFP 01',
           primaryText: slip.transactionReference,
-          secondaryText: formatMoney(slip.amountDzd, 'DZD'),
+          secondaryText: formatMoney(slip.amountDzd, businessCurrency),
         },
         detailCol3: {
           heading: isAr ? 'المستفيد والولاية' : isEn ? 'Beneficiary' : 'Bénéficiaire & Wilaya',
@@ -525,7 +528,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         },
       };
     },
-    [branchesById, currentBranch, language, pinnedSlipIds, isAr, isEn]
+    [branchesById, currentBranch, language, pinnedSlipIds, isAr, isEn, businessCurrency]
   );
 
   const getExpenseRowMeta = useCallback(
@@ -556,7 +559,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           ? 'Pending'
           : 'En Attente DG',
         statusVariant: isApp ? 'active' : isRej ? 'blocked' : 'warning',
-        metricPrimary: formatMoney(exp.amountDzd, 'DZD'),
+        metricPrimary: formatMoney(exp.amountDzd, businessCurrency),
         metricSecondary: exp.category,
         branchName: br.name,
         branchCode: br.code,
@@ -574,12 +577,12 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         },
         detailCol3: {
           heading: isAr ? 'المبلغ والاعتماد' : isEn ? 'Amount & Audit' : 'Montant & Visa',
-          primaryText: formatMoney(exp.amountDzd, 'DZD'),
+          primaryText: formatMoney(exp.amountDzd, businessCurrency),
           secondaryText: isApp ? (isAr ? 'مُصادق عليه' : 'Validé DG') : isRej ? (isAr ? 'مرفوض' : 'Rejeté') : isAr ? 'قيد الانتظار' : 'En Attente DG',
         },
       };
     },
-    [branchesById, currentBranch, language, pinnedExpenseIds, isAr, isEn]
+    [branchesById, currentBranch, language, pinnedExpenseIds, isAr, isEn, businessCurrency]
   );
 
   const getStockRowMeta = useCallback(
@@ -593,7 +596,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         categoryLabel: eq.category.replace(/_/g, ' '),
         statusLabel: badge.label,
         statusVariant: badge.variant,
-        metricPrimary: formatMoney(eq.acquisitionCostDzd, 'DZD'),
+        metricPrimary: formatMoney(eq.acquisitionCostDzd, businessCurrency),
         metricSecondary: eq.conditionReport,
         branchName: br.name,
         branchCode: br.code,
@@ -611,12 +614,12 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         },
         detailCol3: {
           heading: isAr ? 'قيمة الاستحواذ' : isEn ? 'Acquisition Cost' : 'Valeur Actif',
-          primaryText: formatMoney(eq.acquisitionCostDzd, 'DZD'),
+          primaryText: formatMoney(eq.acquisitionCostDzd, businessCurrency),
           secondaryText: badge.label,
         },
       };
     },
-    [branchesById, currentBranch, language, pinnedStockIds, isAr]
+    [branchesById, currentBranch, language, pinnedStockIds, isAr, businessCurrency]
   );
 
   // Columns
@@ -681,7 +684,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         align: 'right',
         renderCell: (slip) => (
           <div className="tabular-nums t-small font-semibold text-[var(--ink)]">
-            {formatMoney(slip.amountDzd, 'DZD')}
+            {formatMoney(slip.amountDzd, businessCurrency)}
           </div>
         ),
       },
@@ -725,7 +728,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         ),
       },
     ],
-    [pinnedSlipIds, handleTogglePinSlip, isAr, isEn]
+    [pinnedSlipIds, handleTogglePinSlip, isAr, isEn, businessCurrency]
   );
 
   const expenseColumns = useMemo<ColumnDefinition<PMExpense>[]>(
@@ -763,7 +766,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         align: 'right',
         renderCell: (exp) => (
           <div className="tabular-nums t-small font-semibold text-[var(--ink)]">
-            {formatMoney(exp.amountDzd, 'DZD')}
+            {formatMoney(exp.amountDzd, businessCurrency)}
           </div>
         ),
       },
@@ -816,7 +819,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           ) : null,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   const stockColumns = useMemo<ColumnDefinition<PMEquipmentStock>[]>(
@@ -846,7 +849,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         align: 'right',
         renderCell: (eq) => (
           <div className="tabular-nums t-small font-semibold text-[var(--ink)]">
-            {formatMoney(eq.acquisitionCostDzd, 'DZD')}
+            {formatMoney(eq.acquisitionCostDzd, businessCurrency)}
           </div>
         ),
       },
@@ -866,7 +869,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         },
       },
     ],
-    [language, isAr, isEn]
+    [language, isAr, isEn, businessCurrency]
   );
 
   const retainedReceiptUrl = useRetainedModalValue(selectedReceiptUrl);
@@ -978,7 +981,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           ) : undefined
         }
         primaryAction={
-          pmPayrollBatches.some((b) => b.status === 'approved_by_direction')
+          !isReadOnlyAuditor && pmPayrollBatches.some((b) => b.status === 'approved_by_direction')
             ? {
                 label: isAr
                   ? 'إصدار جميع صكوك CCP'
@@ -1095,7 +1098,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 ? 'Total CCP SFP 01 Volume'
                 : 'Volume Mandats CCP SFP 01',
               valueCount: totalCcpVolume,
-              formatValue: (v) => formatMoney(Math.round(v), 'DZD'),
+              formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
               badgeCount: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
               badgePrefix: 'POSTE ALGÉRIE · ',
               badgeSuffix: isAr ? ' دفعات' : ' lots',
@@ -1142,7 +1145,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                       {isAr ? 'صرف الخزينة البريدية' : isEn ? 'Treasury Release' : 'Déblocage Trésorerie Postale'}
                     </h3>
                   </div>
-                  {pmPayrollBatches.some((b) => b.status === 'approved_by_direction') && (
+                  {!isReadOnlyAuditor && pmPayrollBatches.some((b) => b.status === 'approved_by_direction') && (
                     <button
                       type="button"
                       onClick={handleGenerateAllCcpBatch}
@@ -1200,10 +1203,10 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                             Montant Global
                           </span>
                           <span className="tabular-nums font-semibold t-pod text-[var(--ink)]">
-                            {formatMoney(batch.totalAmountDzd, 'DZD')}
+                            {formatMoney(batch.totalAmountDzd, businessCurrency)}
                           </span>
                         </div>
-                        {batch.status !== 'ccp_generated' && (
+                        {!isReadOnlyAuditor && batch.status !== 'ccp_generated' && (
                           <button
                             type="button"
                             onClick={() => generatePmCcpSlipsForBatch(batch.id)}
@@ -1294,18 +1297,22 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   setSlipSortBy(key);
                   setSlipSortDir(dir);
                 }}
-                selectedIds={selectedSlipIds}
-                onSelectionChange={setSelectedSlipIds}
+                selectedIds={isReadOnlyAuditor ? undefined : selectedSlipIds}
+                onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedSlipIds}
                 isPinned={(s) => pinnedSlipIds.has(s.id)}
                 onTogglePin={handleTogglePinSlip}
-                bulkSecondaryAction={{
-                  label: isAr ? 'تحديد كمطبوع' : 'Marquer Imprimés',
-                  icon: <Printer size={14} />,
-                  onClick: () => {
-                    batchMarkPmCcpSlipsPrinted(Array.from(selectedSlipIds));
-                    setSelectedSlipIds(new Set<string>());
-                  },
-                }}
+                bulkSecondaryAction={
+                  isReadOnlyAuditor
+                    ? undefined
+                    : {
+                        label: isAr ? 'تحديد كمطبوع' : 'Marquer Imprimés',
+                        icon: <Printer size={14} />,
+                        onClick: () => {
+                          batchMarkPmCcpSlipsPrinted(Array.from(selectedSlipIds));
+                          setSelectedSlipIds(new Set<string>());
+                        },
+                      }
+                }
                 openItemId={activeSlip?.id || null}
                 onItemClick={(s, el) => {
                   if (el) setSlipOpenerEl(el);
@@ -1350,7 +1357,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     </div>
                     <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-between">
                       <span className="tabular-nums font-semibold t-label text-[#DC2626]">
-                        {formatMoney(slip.amountDzd, 'DZD')}
+                        {formatMoney(slip.amountDzd, businessCurrency)}
                       </span>
                       <button
                         type="button"
@@ -1425,22 +1432,30 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 viewMode={expenseViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
                 defaultViewMode={expenseViewTransition.settledTab}
                 columns={expenseColumns}
-                selectedIds={selectedExpenseIds}
-                onSelectionChange={setSelectedExpenseIds}
+                selectedIds={isReadOnlyAuditor ? undefined : selectedExpenseIds}
+                onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedExpenseIds}
                 isPinned={(e) => pinnedExpenseIds.has(e.id)}
                 onTogglePin={handleTogglePinExpense}
-                bulkSecondaryAction={{
-                  label: isAr ? 'تأكيد الاسترداد' : 'Valider Remboursement',
-                  icon: <CheckCircle size={14} />,
-                  onClick: () => {
-                    batchApprovePmExpenses(Array.from(selectedExpenseIds));
-                    setSelectedExpenseIds(new Set<string>());
-                  },
-                }}
-                onBulkDelete={(ids) => {
-                  batchDeletePmExpenses(Array.from(ids));
-                  setSelectedExpenseIds(new Set<string>());
-                }}
+                bulkSecondaryAction={
+                  isReadOnlyAuditor
+                    ? undefined
+                    : {
+                        label: isAr ? 'تأكيد الاسترداد' : 'Valider Remboursement',
+                        icon: <CheckCircle size={14} />,
+                        onClick: () => {
+                          batchApprovePmExpenses(Array.from(selectedExpenseIds));
+                          setSelectedExpenseIds(new Set<string>());
+                        },
+                      }
+                }
+                onBulkDelete={
+                  isReadOnlyAuditor
+                    ? undefined
+                    : (ids) => {
+                        batchDeletePmExpenses(Array.from(ids));
+                        setSelectedExpenseIds(new Set<string>());
+                      }
+                }
                 openItemId={activeExpense?.id || null}
                 onItemClick={(e, el) => {
                   if (el) setExpenseOpenerEl(el);
@@ -1452,7 +1467,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 }}
                 getRowMeta={getExpenseRowMeta}
                 getFanActions={(exp): KineticRowFanAction[] => [
-                  ...(exp.status === 'pending_direction_approval'
+                  ...(!isReadOnlyAuditor && exp.status === 'pending_direction_approval'
                     ? [
                         {
                           id: 'approve',
@@ -1487,7 +1502,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     icon: <Eye size={14} />,
                     onClick: () => setInspectedExpense(exp),
                   },
-                  ...(exp.status === 'pending_direction_approval'
+                  ...(!isReadOnlyAuditor && exp.status === 'pending_direction_approval'
                     ? [
                         {
                           id: 'approve',
@@ -1543,7 +1558,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                       </div>
                       <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-between">
                         <span className="tabular-nums font-semibold t-label text-[#DC2626]">
-                          {formatMoney(exp.amountDzd, 'DZD')}
+                          {formatMoney(exp.amountDzd, businessCurrency)}
                         </span>
                         <span
                           className={`px-2 py-1 rounded-full t-small font-semibold ${
@@ -1613,14 +1628,18 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 viewMode={stockViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
                 defaultViewMode={stockViewTransition.settledTab}
                 columns={stockColumns}
-                selectedIds={selectedStockIds}
-                onSelectionChange={setSelectedStockIds}
+                selectedIds={isReadOnlyAuditor ? undefined : selectedStockIds}
+                onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedStockIds}
                 isPinned={(eq) => pinnedStockIds.has(eq.id)}
                 onTogglePin={handleTogglePinStock}
-                onBulkDelete={(ids) => {
-                  batchDeletePmEquipmentStock(Array.from(ids));
-                  setSelectedStockIds(new Set<string>());
-                }}
+                onBulkDelete={
+                  isReadOnlyAuditor
+                    ? undefined
+                    : (ids) => {
+                        batchDeletePmEquipmentStock(Array.from(ids));
+                        setSelectedStockIds(new Set<string>());
+                      }
+                }
                 openItemId={activeStock?.id || null}
                 onItemClick={(eq, el) => {
                   if (el) setStockOpenerEl(el);
@@ -1631,33 +1650,41 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   setInspectedStock(eq);
                 }}
                 getRowMeta={getStockRowMeta}
-                getFanActions={(eq): KineticRowFanAction[] => [
-                  {
-                    id: 'instock',
-                    label: isAr ? 'مخزن' : 'Stock',
-                    icon: <PackageCheck size={14} />,
-                    onClick: () => updatePmEquipmentStatus(eq.id, 'in_stock'),
-                  },
-                  {
-                    id: 'maint',
-                    label: isAr ? 'صيانة' : 'SAV',
-                    icon: <Wrench size={14} />,
-                    onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
-                  },
-                ]}
+                getFanActions={(eq): KineticRowFanAction[] =>
+                  isReadOnlyAuditor
+                    ? []
+                    : [
+                        {
+                          id: 'instock',
+                          label: isAr ? 'مخزن' : 'Stock',
+                          icon: <PackageCheck size={14} />,
+                          onClick: () => updatePmEquipmentStatus(eq.id, 'in_stock'),
+                        },
+                        {
+                          id: 'maint',
+                          label: isAr ? 'صيانة' : 'SAV',
+                          icon: <Wrench size={14} />,
+                          onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
+                        },
+                      ]
+                }
                 getDetailActions={(eq): KineticDetailAction[] => [
-                  {
-                    id: 'instock',
-                    label: isAr ? 'متوفر بالمخزن' : isEn ? 'In Stock' : 'Mettre en Stock',
-                    icon: <PackageCheck size={14} />,
-                    onClick: () => updatePmEquipmentStatus(eq.id, 'in_stock'),
-                  },
-                  {
-                    id: 'maint',
-                    label: isAr ? 'صيانة' : isEn ? 'Maintenance' : 'Envoyer en SAV',
-                    icon: <Wrench size={14} />,
-                    onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
-                  },
+                  ...(!isReadOnlyAuditor
+                    ? [
+                        {
+                          id: 'instock',
+                          label: isAr ? 'متوفر بالمخزن' : isEn ? 'In Stock' : 'Mettre en Stock',
+                          icon: <PackageCheck size={14} />,
+                          onClick: () => updatePmEquipmentStatus(eq.id, 'in_stock'),
+                        },
+                        {
+                          id: 'maint',
+                          label: isAr ? 'صيانة' : isEn ? 'Maintenance' : 'Envoyer en SAV',
+                          icon: <Wrench size={14} />,
+                          onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
+                        },
+                      ]
+                    : []),
                   {
                     id: 'asset_tag',
                     label: isAr ? 'ملصق الأصل QR' : isEn ? 'Print Asset Tag' : 'Étiquette 50×30 / A4',
@@ -1693,7 +1720,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     </div>
                     <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-between">
                       <span className="tabular-nums font-semibold t-label text-[var(--ink)]">
-                        {formatMoney(eq.acquisitionCostDzd, 'DZD')}
+                        {formatMoney(eq.acquisitionCostDzd, businessCurrency)}
                       </span>
                       <span
                         className={`px-2 py-1 rounded-full t-small font-semibold ${
@@ -1744,18 +1771,18 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                           <div className="flex justify-between">
                             <span>{t('pm_depth_invoiced_revenue')}</span>
                             <span className="font-semibold text-[var(--ink)]">
-                              {formatMoney(prof.invoicedRevenueDzd, 'DZD')}
+                              {formatMoney(prof.invoicedRevenueDzd, businessCurrency)}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>{t('pm_depth_collected_cash')}</span>
                             <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                              {formatMoney(prof.collectedCashDzd, 'DZD')}
+                              {formatMoney(prof.collectedCashDzd, businessCurrency)}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>{t('pm_depth_real_costs_total')}</span>
-                            <span>{formatMoney(prof.totalRealCostDzd, 'DZD')}</span>
+                            <span>{formatMoney(prof.totalRealCostDzd, businessCurrency)}</span>
                           </div>
                           <div className="flex justify-between pt-1 border-t border-[var(--atr-divider)]">
                             <span>{t('pm_depth_real_profit')}</span>
@@ -1766,7 +1793,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                                   : 'text-emerald-600 dark:text-emerald-400'
                               }`}
                             >
-                              {formatMoney(prof.realProfitDzd, 'DZD')} ({prof.realMarginPct.toFixed(1)}%)
+                              {formatMoney(prof.realProfitDzd, businessCurrency)} ({prof.realMarginPct.toFixed(1)}%)
                             </span>
                           </div>
                         </div>
@@ -1813,8 +1840,8 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                                 </div>
                                 <div className="t-cap text-[var(--muted)] tabular-nums">
                                   {doc.docType.toUpperCase()} · {doc.status} ·{' '}
-                                  {totalAmt.toLocaleString('fr-FR')} {doc.currency || 'DZD'} · Due:{' '}
-                                  {dueAmt.toLocaleString('fr-FR')} {doc.currency || 'DZD'}
+                                  {totalAmt.toLocaleString('fr-FR')} {doc.currency || businessCurrency} · Due:{' '}
+                                  {dueAmt.toLocaleString('fr-FR')} {doc.currency || businessCurrency}
                                 </div>
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
@@ -1826,7 +1853,8 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                                 >
                                   {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
                                 </button>
-                                {isPhase2_5Enabled() &&
+                                {!isReadOnlyAuditor &&
+                                  isPhase2_5Enabled() &&
                                   doc.status !== 'Draft' &&
                                   doc.docType === 'facture' &&
                                   doc.balanceDueCentimes > 0 && (
@@ -1973,7 +2001,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           <>
             <InspectorSection index={0}>
               <InspectorBigStat
-                value={formatMoney(slip.amountDzd, 'DZD')}
+                value={formatMoney(slip.amountDzd, businessCurrency)}
                 tone="accent"
                 caption={slip.amountInWordsFr}
               />
@@ -2010,16 +2038,20 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         avatarText="EX"
         onClose={() => setInspectedExpense(null)}
         onSelectItem={(e) => setInspectedExpense(e)}
-        onDelete={(e) => {
-          batchDeletePmExpenses([e.id]);
-          setInspectedExpense(null);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (e) => {
+                batchDeletePmExpenses([e.id]);
+                setInspectedExpense(null);
+              }
+        }
         holdToDelete
         renderBody={(exp) => (
           <>
             <InspectorSection index={0}>
               <InspectorBigStat
-                value={formatMoney(exp.amountDzd, 'DZD')}
+                value={formatMoney(exp.amountDzd, businessCurrency)}
                 tone="accent"
                 caption={`${exp.declaredByUserName} · ${
                   exp.hasFiscalInvoice ? 'Facture Fiscale NIF' : 'Reçu Simple'
@@ -2036,7 +2068,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
             </InspectorSection>
             <InspectorSection index={2} title="Actions Comptables">
               <div className="space-y-2">
-                {exp.status === 'pending_direction_approval' && (
+                {!isReadOnlyAuditor && exp.status === 'pending_direction_approval' && (
                   <InspectorWideButton
                     label={
                       evaluateExpenseReceiptCompliance(exp).missingReceiptFlagged
@@ -2094,41 +2126,47 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         }
         onClose={() => setInspectedStock(null)}
         onSelectItem={(eq) => setInspectedStock(eq)}
-        onDelete={(eq) => {
-          batchDeletePmEquipmentStock([eq.id]);
-          setInspectedStock(null);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (eq) => {
+                batchDeletePmEquipmentStock([eq.id]);
+                setInspectedStock(null);
+              }
+        }
         holdToDelete
         renderBody={(eq) => (
           <>
-            <InspectorSection index={0} title="Actions Statut Matériel">
-              <InspectorQuickActions
-                actions={[
-                  {
-                    id: 'in_stock',
-                    label: 'En Stock',
-                    icon: <PackageCheck className="w-[18px] h-[18px]" />,
-                    primary: true,
-                    onClick: () => updatePmEquipmentStatus(eq.id, 'in_stock'),
-                  },
-                  {
-                    id: 'deployed',
-                    label: 'Déployé',
-                    icon: <Boxes className="w-[18px] h-[18px]" />,
-                    onClick: () => updatePmEquipmentStatus(eq.id, 'deployed_on_mission'),
-                  },
-                  {
-                    id: 'maint',
-                    label: 'Maintenance',
-                    icon: <Wrench className="w-[18px] h-[18px]" />,
-                    onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
-                  },
-                ]}
-              />
-            </InspectorSection>
+            {!isReadOnlyAuditor && (
+              <InspectorSection index={0} title="Actions Statut Matériel">
+                <InspectorQuickActions
+                  actions={[
+                    {
+                      id: 'in_stock',
+                      label: 'En Stock',
+                      icon: <PackageCheck className="w-[18px] h-[18px]" />,
+                      primary: true,
+                      onClick: () => updatePmEquipmentStatus(eq.id, 'in_stock'),
+                    },
+                    {
+                      id: 'deployed',
+                      label: 'Déployé',
+                      icon: <Boxes className="w-[18px] h-[18px]" />,
+                      onClick: () => updatePmEquipmentStatus(eq.id, 'deployed_on_mission'),
+                    },
+                    {
+                      id: 'maint',
+                      label: 'Maintenance',
+                      icon: <Wrench className="w-[18px] h-[18px]" />,
+                      onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
+                    },
+                  ]}
+                />
+              </InspectorSection>
+            )}
             <InspectorSection index={1}>
               <InspectorBigStat
-                value={formatMoney(eq.acquisitionCostDzd, 'DZD')}
+                value={formatMoney(eq.acquisitionCostDzd, businessCurrency)}
                 tone="accent"
                 caption={`Code QR : ${eq.qrLabelCode} · État : ${eq.conditionReport}`}
               />
@@ -2173,7 +2211,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         title: eq.title,
                         subtitle: `${eq.assetCode} · ${eq.category}`,
                         badgeText: eq.conditionReport,
-                        metaLines: [`Détenteur: ${eq.currentCustodianName || 'Agence'}`, formatMoney(eq.acquisitionCostDzd, 'DZD')],
+                        metaLines: [`Détenteur: ${eq.currentCustodianName || 'Agence'}`, formatMoney(eq.acquisitionCostDzd, businessCurrency)],
                         qrValue: url,
                         barcodeValue: eq.qrLabelCode || eq.assetCode,
                         barcodeFormat: 'code128',
@@ -2194,7 +2232,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         title: eq.title,
                         subtitle: `${eq.assetCode} · ${eq.category}`,
                         badgeText: eq.conditionReport,
-                        metaLines: [`Détenteur: ${eq.currentCustodianName || 'Agence'}`, formatMoney(eq.acquisitionCostDzd, 'DZD')],
+                        metaLines: [`Détenteur: ${eq.currentCustodianName || 'Agence'}`, formatMoney(eq.acquisitionCostDzd, businessCurrency)],
                         qrValue: url,
                         barcodeValue: eq.qrLabelCode || eq.assetCode,
                         barcodeFormat: 'code128',
@@ -2257,11 +2295,15 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         isOpen={Boolean(selectedSlip)}
         onClose={() => setSelectedSlip(null)}
         slip={selectedSlip}
-        onMarkPrinted={() => {
-          if (!selectedSlip) return;
-          markPmCcpSlipPrinted(selectedSlip.id);
-          setSelectedSlip(null);
-        }}
+        onMarkPrinted={
+          isReadOnlyAuditor
+            ? undefined
+            : () => {
+                if (!selectedSlip) return;
+                markPmCcpSlipPrinted(selectedSlip.id);
+                setSelectedSlip(null);
+              }
+        }
       />
 
       <KineticModalShell
@@ -2319,7 +2361,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
       </KineticModalShell>
 
       <KineticModalShell
-        isOpen={Boolean(overrideExpenseId)}
+        isOpen={!isReadOnlyAuditor && Boolean(overrideExpenseId)}
         onClose={() => setOverrideExpenseId(null)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
@@ -2390,7 +2432,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         document={printDoc}
       />
 
-      {isPhase2_5Enabled() && (
+      {!isReadOnlyAuditor && isPhase2_5Enabled() && (
         <UnifiedPaymentModal
           isOpen={Boolean(paymentDoc)}
           onClose={() => setPaymentDoc(null)}

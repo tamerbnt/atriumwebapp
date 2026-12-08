@@ -88,6 +88,11 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import {
+  useBusinessCurrency,
+  useCanAccessScreen,
+  useIsReadOnlyAuditor,
+} from '../../../hooks/useIsReadOnlyAuditor';
 
 type FilterKey = 'all' | 'active' | 'minors' | 'overdue' | 'graduated';
 type StudentDrawerTab = 'academic' | 'financial' | 'guardian' | 'portal' | 'certificates' | 'crm360';
@@ -96,6 +101,9 @@ export const EducationStudentsView: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessFinance = useCanAccessScreen('finance');
+  const businessCurrency = useBusinessCurrency();
 
   const { eduStudents, eduCohorts, eduEnrollments, eduAttendance, eduGrades, eduCertificates, eduParentComms, currentBusiness, currentBranch, branches, crmCredentials, activeEducationRole, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
@@ -599,24 +607,28 @@ export const EducationStudentsView: React.FC = () => {
           setActiveDrawerTab('academic');
         },
       },
-      {
-        id: 'edit',
-        label: t('action_edit', 'Modifier'),
-        icon: <Edit2 className="w-[15px] h-[15px]" />,
-        onClick: () => handleOpenEdit(student),
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
-        isDanger: true,
-        onClick: () => {
-          deleteEduStudent(student.id);
-          if (selectedStudent?.id === student.id) setSelectedStudent(null);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: t('action_edit', 'Modifier'),
+              icon: <Edit2 className="w-[15px] h-[15px]" />,
+              onClick: () => handleOpenEdit(student),
+            },
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              isDanger: true,
+              onClick: () => {
+                deleteEduStudent(student.id);
+                if (selectedStudent?.id === student.id) setSelectedStudent(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, isEn, t, handleOpenEdit, deleteEduStudent, selectedStudent?.id]
+    [isAr, isEn, t, handleOpenEdit, deleteEduStudent, selectedStudent?.id, isReadOnlyAuditor]
   );
 
   const getStudentDetailActions = useCallback(
@@ -630,33 +642,37 @@ export const EducationStudentsView: React.FC = () => {
           setActiveDrawerTab('academic');
         },
       },
-      {
-        id: 'cert',
-        label: t('edu_drawer_issue_certificate'),
-        icon: <Award className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
-        onClick: () => {
-          setSelectedStudent(student);
-          setActiveDrawerTab('certificates');
-          setIsCertModalOpen(true);
-        },
-      },
-      {
-        id: 'edit',
-        label: t('action_edit', 'Modifier'),
-        icon: <Edit2 className="w-3.5 h-3.5" />,
-        onClick: () => handleOpenEdit(student),
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
-        onClick: () => {
-          deleteEduStudent(student.id);
-          if (selectedStudent?.id === student.id) setSelectedStudent(null);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'cert',
+              label: t('edu_drawer_issue_certificate'),
+              icon: <Award className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+              onClick: () => {
+                setSelectedStudent(student);
+                setActiveDrawerTab('certificates');
+                setIsCertModalOpen(true);
+              },
+            },
+            {
+              id: 'edit',
+              label: t('action_edit', 'Modifier'),
+              icon: <Edit2 className="w-3.5 h-3.5" />,
+              onClick: () => handleOpenEdit(student),
+            },
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              onClick: () => {
+                deleteEduStudent(student.id);
+                if (selectedStudent?.id === student.id) setSelectedStudent(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, isEn, t, handleOpenEdit, deleteEduStudent, selectedStudent?.id]
+    [isAr, isEn, t, handleOpenEdit, deleteEduStudent, selectedStudent?.id, isReadOnlyAuditor]
   );
 
   const studentColumns: ColumnDefinition<EduStudent>[] = useMemo(() => {
@@ -754,7 +770,7 @@ export const EducationStudentsView: React.FC = () => {
                   : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
               }`}
             >
-              {enrollment.paymentStatus} · {formatMoney(enrollment.paidAmount)}
+              {enrollment.paymentStatus} · {formatMoney(enrollment.paidAmount, businessCurrency)}
             </span>
           ) : (
             <span className="text-[var(--muted)]">—</span>
@@ -779,7 +795,7 @@ export const EducationStudentsView: React.FC = () => {
         ),
     });
     return cols;
-  }, [eduEnrollments, t, isStaff, isAr, isEn, branchesById, currentBranch, language]);
+  }, [eduEnrollments, t, isStaff, isAr, isEn, branchesById, currentBranch, language, businessCurrency]);
 
   const studentEnrollments = activeStudent ? eduEnrollments.filter((e) => e.studentId === activeStudent.id) : [];
   const studentAttendance = activeStudent ? eduAttendance.filter((a) => a.studentId === activeStudent.id) : [];
@@ -819,12 +835,16 @@ export const EducationStudentsView: React.FC = () => {
       <ScreenHeaderBar
         icon={<Users size={22} />}
         title={t('edu_students_title')}
-        primaryAction={{
-          label: t('edu_modal_add_student'),
-          icon: <Plus size={15} />,
-          onClick: handleOpenAdd,
-          dataAction: 'add-student',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: t('edu_modal_add_student'),
+                icon: <Plus size={15} />,
+                onClick: handleOpenAdd,
+                dataAction: 'add-student',
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -865,7 +885,7 @@ export const EducationStudentsView: React.FC = () => {
                 label: isAr ? 'إجمالي التحصيل الدراسي' : isEn ? 'Collected Tuition' : 'Frais Scolaires Encaissés',
                 valueCount: totalBilledEquiv,
                 valuePrefix: '',
-                formatValue: (v) => formatMoney(v),
+                formatValue: (v) => formatMoney(v, businessCurrency),
                 badgeCount: eduCohorts.length,
                 badgePrefix: '',
                 badgeSuffix: isAr ? 'فوج' : 'cohortes',
@@ -961,48 +981,60 @@ export const EducationStudentsView: React.FC = () => {
           getRowMeta={getStudentRowMeta}
           getFanActions={getStudentFanActions}
           getDetailActions={getStudentDetailActions}
-          onEdit={(st) => handleOpenEdit(st)}
-          onDelete={(st) => {
-            deleteEduStudent(st.id);
-            if (selectedStudent?.id === st.id) setSelectedStudent(null);
-          }}
-          customActions={(st) => [
-            {
-              id: 'cert',
-              tooltip: t('edu_drawer_issue_certificate'),
-              icon: <Award size={13} />,
-              iconColor: 'var(--pri)',
-              onClick: () => {
-                setSelectedStudent(st);
-                setActiveDrawerTab('certificates');
-                setIsCertModalOpen(true);
-              },
-            },
-          ]}
-          bulkSecondaryAction={{
-            label: isAr ? 'تفعيل الطلبة' : isEn ? 'Activate Selected' : 'Activer sélection',
-            icon: <Check size={13} />,
-            onClick: (ids) => {
-              if (ids.size === 0) return;
-              runUndoBatch(
-                {
-                  vertical: 'education_cohort',
-                  operationType: 'bulk',
-                  affectedCount: ids.size,
-                  summary: isAr
-                    ? `تفعيل طلبة (${ids.size})`
-                    : isEn
-                    ? `Activate students (${ids.size})`
-                    : `Activation étudiants (${ids.size})`,
-                },
-                () => {
-                  ids.forEach((id) => updateEduStudent(id, { status: 'Active' }));
+          onEdit={isReadOnlyAuditor ? undefined : (st) => handleOpenEdit(st)}
+          onDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (st) => {
+                  deleteEduStudent(st.id);
+                  if (selectedStudent?.id === st.id) setSelectedStudent(null);
                 }
-              );
-              setSelectedStudentIds(new Set<string>());
-            },
-            variant: 'primary',
-          }}
+          }
+          customActions={
+            !isReadOnlyAuditor
+              ? (st) => [
+                  {
+                    id: 'cert',
+                    tooltip: t('edu_drawer_issue_certificate'),
+                    icon: <Award size={13} />,
+                    iconColor: 'var(--pri)',
+                    onClick: () => {
+                      setSelectedStudent(st);
+                      setActiveDrawerTab('certificates');
+                      setIsCertModalOpen(true);
+                    },
+                  },
+                ]
+              : undefined
+          }
+          bulkSecondaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'تفعيل الطلبة' : isEn ? 'Activate Selected' : 'Activer sélection',
+                  icon: <Check size={13} />,
+                  onClick: (ids) => {
+                    if (ids.size === 0) return;
+                    runUndoBatch(
+                      {
+                        vertical: 'education_cohort',
+                        operationType: 'bulk',
+                        affectedCount: ids.size,
+                        summary: isAr
+                          ? `تفعيل طلبة (${ids.size})`
+                          : isEn
+                          ? `Activate students (${ids.size})`
+                          : `Activation étudiants (${ids.size})`,
+                      },
+                      () => {
+                        ids.forEach((id) => updateEduStudent(id, { status: 'Active' }));
+                      }
+                    );
+                    setSelectedStudentIds(new Set<string>());
+                  },
+                  variant: 'primary',
+                }
+              : undefined
+          }
           bulkCustomActions={[
             {
               id: 'cr80_badges',
@@ -1014,30 +1046,34 @@ export const EducationStudentsView: React.FC = () => {
               },
             },
           ]}
-          onBulkDelete={(ids) => {
-            if (ids.size === 0) return;
-            runUndoBatch(
-              {
-                vertical: 'education_cohort',
-                operationType: 'bulk',
-                affectedCount: ids.size,
-                summary: isAr
-                  ? `حذف طلبة (${ids.size})`
-                  : isEn
-                  ? `Delete students (${ids.size})`
-                  : `Suppression étudiants (${ids.size})`,
-              },
-              () => {
-                ids.forEach((id) => deleteEduStudent(id));
-              }
-            );
-            setSelectedStudentIds(new Set<string>());
-            if (selectedStudent && ids.has(selectedStudent.id)) setSelectedStudent(null);
-          }}
+          onBulkDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (ids) => {
+                  if (ids.size === 0) return;
+                  runUndoBatch(
+                    {
+                      vertical: 'education_cohort',
+                      operationType: 'bulk',
+                      affectedCount: ids.size,
+                      summary: isAr
+                        ? `حذف طلبة (${ids.size})`
+                        : isEn
+                        ? `Delete students (${ids.size})`
+                        : `Suppression étudiants (${ids.size})`,
+                    },
+                    () => {
+                      ids.forEach((id) => deleteEduStudent(id));
+                    }
+                  );
+                  setSelectedStudentIds(new Set<string>());
+                  if (selectedStudent && ids.has(selectedStudent.id)) setSelectedStudent(null);
+                }
+          }
           emptyTitle={t('edu_no_students_enrolled')}
           emptyDescription={t('edu_no_students_enrolled')}
-          primaryActionLabel={t('edu_modal_add_student')}
-          onAddFirstItem={handleOpenAdd}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : t('edu_modal_add_student')}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : handleOpenAdd}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1097,10 +1133,14 @@ export const EducationStudentsView: React.FC = () => {
           setActiveDrawerTab('academic');
         }}
         onClose={() => setSelectedStudent(null)}
-        onDelete={(s) => {
-          deleteEduStudent(s.id);
-          setSelectedStudent(null);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (s) => {
+                deleteEduStudent(s.id);
+                setSelectedStudent(null);
+              }
+        }
         renderBody={(st, tab) => {
           const attRate = st.attendanceRatePercent ?? 100;
           if (isPhase2_5Enabled() && tab === 'crm360') {
@@ -1123,7 +1163,7 @@ export const EducationStudentsView: React.FC = () => {
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(totalDue)}
+                    value={formatMoney(totalDue, businessCurrency)}
                     tone={totalDue > 0 ? 'danger' : 'ok'}
                     caption={`${studentEnrollments.length} ${t('edu_cohorts_title')}`}
                   />
@@ -1133,32 +1173,34 @@ export const EducationStudentsView: React.FC = () => {
                     <InspectorCard>
                       <InspectorKeyValue
                         label={t('edu_field_tuition_fee')}
-                        value={formatMoney(enr.agreedTuition)}
+                        value={formatMoney(enr.agreedTuition, businessCurrency)}
                       />
                       <InspectorKeyValue
                         label={isAr ? 'المدفوع' : isEn ? 'Paid' : 'Payé'}
-                        value={formatMoney(enr.paidAmount)}
+                        value={formatMoney(enr.paidAmount, businessCurrency)}
                         tone="ok"
                       />
                       <InspectorKeyValue
                         label={t('edu_fin_receivables')}
-                        value={formatMoney(enr.balanceDue)}
+                        value={formatMoney(enr.balanceDue, businessCurrency)}
                         tone={enr.balanceDue > 0 ? 'danger' : 'ok'}
                         isLast
                       />
                     </InspectorCard>
                   </InspectorSection>
                 ))}
-                <InspectorSection index={studentEnrollments.length + 1}>
-                  <InspectorWideButton
-                    label={t('edu_btn_log_payment')}
-                    tone="accent"
-                    onClick={() => {
-                      setSelectedStudent(null);
-                      setScreen('finance');
-                    }}
-                  />
-                </InspectorSection>
+                {!isReadOnlyAuditor && canAccessFinance && (
+                  <InspectorSection index={studentEnrollments.length + 1}>
+                    <InspectorWideButton
+                      label={t('edu_btn_log_payment')}
+                      tone="accent"
+                      onClick={() => {
+                        setSelectedStudent(null);
+                        setScreen('finance');
+                      }}
+                    />
+                  </InspectorSection>
+                )}
               </>
             );
           }
@@ -1216,9 +1258,14 @@ export const EducationStudentsView: React.FC = () => {
                 <InspectorSection index={1} title={isAr ? 'ملاحظات' : 'Notes'}>
                   <InspectorNotesField
                     value={st.notes || ''}
-                    onSave={(next) => {
-                      updateEduStudent(st.id, { notes: next });
-                    }}
+                    readOnly={isReadOnlyAuditor}
+                    onSave={
+                      isReadOnlyAuditor
+                        ? undefined
+                        : (next) => {
+                            updateEduStudent(st.id, { notes: next });
+                          }
+                    }
                   />
                 </InspectorSection>
               </>
@@ -1232,16 +1279,18 @@ export const EducationStudentsView: React.FC = () => {
                   index={0}
                   title={t('edu_drawer_certificates')}
                   action={
-                    <button
-                      type="button"
-                      data-sq="ctl-sm"
-                      data-sq-border="none"
-                      onClick={() => setIsCertModalOpen(true)}
-                      className="px-2.5 py-1 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
-                    >
-                      <Plus size={12} />
-                      <span>{t('edu_btn_issue_certificate')}</span>
-                    </button>
+                    !isReadOnlyAuditor ? (
+                      <button
+                        type="button"
+                        data-sq="ctl-sm"
+                        data-sq-border="none"
+                        onClick={() => setIsCertModalOpen(true)}
+                        className="px-2.5 py-1 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
+                      >
+                        <Plus size={12} />
+                        <span>{t('edu_btn_issue_certificate')}</span>
+                      </button>
+                    ) : undefined
                   }
                 >
                   {studentCerts.length === 0 ? (
@@ -1250,11 +1299,15 @@ export const EducationStudentsView: React.FC = () => {
                         variant="compact"
                         icon={<Award />}
                         title={isAr ? 'لا توجد شهادات بعد' : isEn ? 'No certificates issued yet' : 'Aucun certificat délivré'}
-                        secondaryAction={{
-                          label: t('edu_btn_issue_certificate'),
-                          icon: <Plus />,
-                          onClick: () => setIsCertModalOpen(true),
-                        }}
+                        secondaryAction={
+                          !isReadOnlyAuditor
+                            ? {
+                                label: t('edu_btn_issue_certificate'),
+                                icon: <Plus />,
+                                onClick: () => setIsCertModalOpen(true),
+                              }
+                            : undefined
+                        }
                       />
                     </KineticEmptyStateMotion>
                   ) : (
@@ -1293,61 +1346,63 @@ export const EducationStudentsView: React.FC = () => {
                     />
                   </InspectorCard>
                 </InspectorSection>
-                <InspectorSection index={1} title={isAr ? 'إرسال إشعار جديد' : isEn ? 'Send Parent Message' : 'Nouveau Message Parent'}>
-                  <div className="space-y-3">
-                    <LabelSelect
-                      field="ParentCommChannel"
-                      label={isAr ? 'القناة' : isEn ? 'Channel' : 'Canal'}
-                      value={parentMsgChannel}
-                      onChange={(v) => setParentMsgChannel(v as 'portal' | 'sms' | 'whatsapp')}
-                      options={[
-                        { value: 'portal', label: isAr ? 'بوابة الولي' : isEn ? 'Parent Portal' : 'Portail Parent' },
-                        { value: 'sms', label: 'SMS' },
-                        { value: 'whatsapp', label: 'WhatsApp' },
-                      ]}
-                      width="100%"
-                      height={38}
-                      corner={10}
-                    />
-                    <LabelInput
-                      field="ParentMsgSubject"
-                      label={isAr ? 'الموضوع' : isEn ? 'Subject' : 'Objet'}
-                      value={parentMsgSubject}
-                      onChange={setParentMsgSubject}
-                      placeholder={isAr ? 'متابعة الحضور أو النتائج' : isEn ? 'Attendance or term update' : 'Suivi assiduité / résultats'}
-                      width="100%"
-                      height={38}
-                      corner={10}
-                    />
-                    <LabelTextarea
-                      field="ParentMsgBody"
-                      label={isAr ? 'نص الرسالة' : isEn ? 'Message' : 'Message'}
-                      rows={3}
-                      value={parentMsgBody}
-                      onChange={setParentMsgBody}
-                      width="100%"
-                      corner={10}
-                    />
-                    <InspectorWideButton
-                      label={isAr ? 'إرسال للولي' : isEn ? 'Send Notice' : 'Envoyer au Parent'}
-                      icon={<MessageSquare size={15} />}
-                      tone="accent"
-                      onClick={() => {
-                        if (!parentMsgSubject.trim() || !parentMsgBody.trim()) return;
-                        sendEduParentCommunication({
-                          studentId: st.id,
-                          channel: parentMsgChannel,
-                          category: 'general',
-                          subject: parentMsgSubject,
-                          body: parentMsgBody,
-                        });
-                        setParentMsgSubject('');
-                        setParentMsgBody('');
-                      }}
-                    />
-                  </div>
-                </InspectorSection>
-                <InspectorSection index={2} title={isAr ? 'سجل المراسلات' : isEn ? 'Communication Log' : 'Historique Échanges'}>
+                {!isReadOnlyAuditor && (
+                  <InspectorSection index={1} title={isAr ? 'إرسال إشعار جديد' : isEn ? 'Send Parent Message' : 'Nouveau Message Parent'}>
+                    <div className="space-y-3">
+                      <LabelSelect
+                        field="ParentCommChannel"
+                        label={isAr ? 'القناة' : isEn ? 'Channel' : 'Canal'}
+                        value={parentMsgChannel}
+                        onChange={(v) => setParentMsgChannel(v as 'portal' | 'sms' | 'whatsapp')}
+                        options={[
+                          { value: 'portal', label: isAr ? 'بوابة الولي' : isEn ? 'Parent Portal' : 'Portail Parent' },
+                          { value: 'sms', label: 'SMS' },
+                          { value: 'whatsapp', label: 'WhatsApp' },
+                        ]}
+                        width="100%"
+                        height={38}
+                        corner={10}
+                      />
+                      <LabelInput
+                        field="ParentMsgSubject"
+                        label={isAr ? 'الموضوع' : isEn ? 'Subject' : 'Objet'}
+                        value={parentMsgSubject}
+                        onChange={setParentMsgSubject}
+                        placeholder={isAr ? 'متابعة الحضور أو النتائج' : isEn ? 'Attendance or term update' : 'Suivi assiduité / résultats'}
+                        width="100%"
+                        height={38}
+                        corner={10}
+                      />
+                      <LabelTextarea
+                        field="ParentMsgBody"
+                        label={isAr ? 'نص الرسالة' : isEn ? 'Message' : 'Message'}
+                        rows={3}
+                        value={parentMsgBody}
+                        onChange={setParentMsgBody}
+                        width="100%"
+                        corner={10}
+                      />
+                      <InspectorWideButton
+                        label={isAr ? 'إرسال للولي' : isEn ? 'Send Notice' : 'Envoyer au Parent'}
+                        icon={<MessageSquare size={15} />}
+                        tone="accent"
+                        onClick={() => {
+                          if (!parentMsgSubject.trim() || !parentMsgBody.trim()) return;
+                          sendEduParentCommunication({
+                            studentId: st.id,
+                            channel: parentMsgChannel,
+                            category: 'general',
+                            subject: parentMsgSubject,
+                            body: parentMsgBody,
+                          });
+                          setParentMsgSubject('');
+                          setParentMsgBody('');
+                        }}
+                      />
+                    </div>
+                  </InspectorSection>
+                )}
+                <InspectorSection index={isReadOnlyAuditor ? 1 : 2} title={isAr ? 'سجل المراسلات' : isEn ? 'Communication Log' : 'Historique Échanges'}>
                   {stComms.length === 0 ? (
                     <InspectorCard>
                       <InspectorListItem title={isAr ? 'لا توجد رسائل بعد' : isEn ? 'No messages sent yet' : 'Aucun message envoyé'} isLast />
@@ -1363,7 +1418,7 @@ export const EducationStudentsView: React.FC = () => {
                             label: cm.readAt ? (isAr ? 'مقروء' : isEn ? 'Read' : 'Lu') : (isAr ? 'جديد' : isEn ? 'Unread' : 'Non lu'),
                             tone: cm.readAt ? 'ok' : 'warn',
                           }}
-                          onClick={() => markEduParentCommRead(cm.id)}
+                          onClick={isReadOnlyAuditor ? undefined : () => markEduParentCommRead(cm.id)}
                           isLast={idx === stComms.length - 1}
                         />
                       ))}
@@ -1379,19 +1434,24 @@ export const EducationStudentsView: React.FC = () => {
               <InspectorSection index={0}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'edit',
-                      label: t('action_edit', 'Modifier'),
-                      icon: <Edit2 size={16} />,
-                      primary: true,
-                      onClick: () => handleOpenEdit(st),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'edit',
+                            label: t('action_edit', 'Modifier'),
+                            icon: <Edit2 size={16} />,
+                            primary: true,
+                            onClick: () => handleOpenEdit(st),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'qr_card',
                       label: t('edu_btn_issue_card_qr'),
                       icon: <QrCode size={16} />,
+                      primary: isReadOnlyAuditor,
                       onClick: () => {
-                        const updated = issueStudentCardQr(st.id);
+                        const updated = isReadOnlyAuditor ? st : issueStudentCardQr(st.id);
                         setQrCardStudent(updated || st);
                       },
                     },
@@ -1401,7 +1461,7 @@ export const EducationStudentsView: React.FC = () => {
                       icon: <FileText size={16} />,
                       onClick: () => handleOpenReportCard(st),
                     },
-                    ...(studentEnrollments.some((e) => e.status === 'Active')
+                    ...(!isReadOnlyAuditor && studentEnrollments.some((e) => e.status === 'Active')
                       ? [
                           {
                             id: 'transfer',
@@ -1417,12 +1477,16 @@ export const EducationStudentsView: React.FC = () => {
                           },
                         ]
                       : []),
-                    {
-                      id: 'cert',
-                      label: t('edu_btn_issue_certificate'),
-                      icon: <Award size={16} />,
-                      onClick: () => setIsCertModalOpen(true),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'cert',
+                            label: t('edu_btn_issue_certificate'),
+                            icon: <Award size={16} />,
+                            onClick: () => setIsCertModalOpen(true),
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </InspectorSection>

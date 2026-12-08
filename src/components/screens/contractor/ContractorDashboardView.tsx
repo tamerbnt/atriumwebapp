@@ -11,6 +11,8 @@ import {
 } from '@/atrium';
 import { useDashboardShellState } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useContractorData } from './contractorData';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
@@ -37,7 +39,9 @@ import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboar
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 
 export const ContractorDashboardView: React.FC = () => {
-  const { t, language, isRtl } = useTranslation();
+  const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -56,7 +60,6 @@ export const ContractorDashboardView: React.FC = () => {
     subcontractors,
     equipmentLogs,
     addProject,
-    resetContractorDemoData,
   } = useContractorData();
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
@@ -164,14 +167,16 @@ export const ContractorDashboardView: React.FC = () => {
     >
       <DashboardHeader
         extraActions={
-          <AtriumButton
-            variant="primary"
-            size="md"
-            icon={<Plus size={15} />}
-            onClick={() => setIsModalOpen(true)}
-          >
-            {localizeText(language, 'Nouveau chantier', 'New Project', 'ورشة جديدة')}
-          </AtriumButton>
+          !isReadOnlyAuditor ? (
+            <AtriumButton
+              variant="primary"
+              size="md"
+              icon={<Plus size={15} />}
+              onClick={() => setIsModalOpen(true)}
+            >
+              {localizeText(language, 'Nouveau chantier', 'New Project', 'ورشة جديدة')}
+            </AtriumButton>
+          ) : undefined
         }
       />
 
@@ -193,7 +198,7 @@ export const ContractorDashboardView: React.FC = () => {
             value={data.dgpCertifiedTotal}
             deltaPercent={data.dgpDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.dgpSpark}
             filter={makeFilter('dgp', fullTf)}
             emptyMessage={localizeText(
@@ -213,9 +218,9 @@ export const ContractorDashboardView: React.FC = () => {
             }
             subtitle={localizeText(
               language,
-              `${data.activeStopOrders} ordres d’arrêt (OS) · ${data.totalRetention.toLocaleString()} DZD`,
-              `${data.activeStopOrders} active stop orders · ${data.totalRetention.toLocaleString()} DZD`,
-              `${data.activeStopOrders} أوامر توقف · ${data.totalRetention.toLocaleString()} دج`
+              `${data.activeStopOrders} ordres d’arrêt (OS) · ${formatMoney(data.totalRetention, businessCurrency)}`,
+              `${data.activeStopOrders} active stop orders · ${formatMoney(data.totalRetention, businessCurrency)}`,
+              `${data.activeStopOrders} أوامر توقف · ${formatMoney(data.totalRetention, businessCurrency)}`
             )}
             helpText={getDashboardHelpText(
               'contractor',
@@ -227,7 +232,7 @@ export const ContractorDashboardView: React.FC = () => {
             state={resolveChartState(projects.length > 0 || dgps.length > 0 || serviceOrders.length > 0)}
             value={showingStops ? data.activeStopOrders : data.totalRetention}
             format={showingStops ? 'number' : 'currency'}
-            currency={showingStops ? undefined : 'DZD'}
+            currency={showingStops ? undefined : businessCurrency}
             series={[]}
             filter={makeFilter('retention', retentionOptions)}
             emptyMessage={localizeText(
@@ -257,7 +262,7 @@ export const ContractorDashboardView: React.FC = () => {
             state={resolveChartState(data.waterfallSteps.length > 0)}
             steps={data.waterfallSteps}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('waterfall', portfolioTf)}
             emptyMessage={localizeText(
               language,
@@ -334,7 +339,7 @@ export const ContractorDashboardView: React.FC = () => {
             state={resolveChartState(data.boqBullets.length > 0)}
             items={data.boqBullets}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             actualLegendLabel={localizeText(language, 'Exécuté', 'Executed', 'المنجز')}
             targetLegendLabel={localizeText(language, 'Prévu DQE', 'Planned BOQ', 'المخطط')}
             filter={makeFilter('bullets', bulletsOptions)}
@@ -361,7 +366,7 @@ export const ContractorDashboardView: React.FC = () => {
             state={resolveChartState(data.treemapItems.length > 0)}
             items={data.treemapItems}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('treemap', treemapOptions)}
             emptyMessage={localizeText(
               language,
@@ -373,11 +378,13 @@ export const ContractorDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <ContractorProjectModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSave={addProject}
-      />
+      {!isReadOnlyAuditor && (
+        <ContractorProjectModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSave={addProject}
+        />
+      )}
     </DashboardBentoFrame>
   );
 };

@@ -15,11 +15,13 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { formatMoney } from '../../../utils/rules';
 import { t } from '../../../utils/i18n';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useManufacturingData } from './manufacturingData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
@@ -59,10 +61,11 @@ import {
 } from '../../ui/kinetic';
 
 export const ManufacturingQcView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode, currentUser } = useAtriumSelector(
+  const { language, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode, currentUser } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -71,6 +74,9 @@ export const ManufacturingQcView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const scrapTolerancePercent = currentBusinessConfig?.categorySettings?.scrapTolerancePercent ?? 2;
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -440,7 +446,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
         sortable: true,
         renderCell: (o) => {
           const qty = o.actualQuantityProduced || o.targetQuantity || 1;
-          return <span className="tabular-nums t-small font-semibold text-[var(--atr-ink-2)]">{formatMoney(Math.round(o.totalCostDzd / qty), language)}</span>;
+          return <span className="tabular-nums t-small font-semibold text-[var(--atr-ink-2)]">{formatMoney(Math.round(o.totalCostDzd / qty), businessCurrency)}</span>;
         },
       },
       {
@@ -461,7 +467,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
         ),
       },
     ],
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, currentBranch, language, isAr, isEn, businessCurrency]
   );
 
   const retainedOrderForCertificate = useRetainedModalValue(orderForCertificate);
@@ -567,7 +573,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
           valueCount: 98.8,
           valuePrefix: '',
           valueSuffix: '%',
-          caption: isAr ? 'شهادات IANOR / ISO معتمدة 100%' : 'Taux de rebut < 2% (Seuil ISO)',
+          caption: isAr ? 'شهادات IANOR / ISO معتمدة 100%' : `Taux de rebut < ${scrapTolerancePercent}% (Seuil ISO)`,
         }}
       />
 
@@ -621,8 +627,8 @@ export const ManufacturingQcView: React.FC<any> = () => {
             setSortBy(key);
             setSortDir(dir);
           }}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
+          selectedIds={isReadOnlyAuditor ? undefined : selectedIds}
+          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedIds}
           openItemId={activeOrder?.id}
           onItemClick={handleSelectOrder}
           onViewDetails={handleSelectOrder}
@@ -642,7 +648,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
               categoryLabel: `Lot ${o.batchLotNumber || 'STD'}`,
               statusLabel: isReleased ? (isAr ? 'محرر مطابق' : 'Libéré ✓') : isAr ? 'قيد الفحص' : 'En contrôle',
               statusVariant: isReleased ? 'active' : 'warning',
-              metricPrimary: formatMoney(unitCost, language),
+              metricPrimary: formatMoney(unitCost, businessCurrency),
               metricSecondary: `${qty} pcs · 98.8% AQL`,
               branchName: bInfo.name,
               branchCode: bInfo.code,
@@ -659,21 +665,25 @@ export const ManufacturingQcView: React.FC<any> = () => {
               },
               detailCol3: {
                 heading: isAr ? 'تكلفة الوحدة' : isEn ? 'Unit Cost' : 'Coût Unitaire',
-                primaryText: formatMoney(unitCost, language),
-                secondaryText: `${isAr ? 'الإجمالي:' : 'Lot:'} ${formatMoney(o.totalCostDzd, language)}`,
+                primaryText: formatMoney(unitCost, businessCurrency),
+                secondaryText: `${isAr ? 'الإجمالي:' : 'Lot:'} ${formatMoney(o.totalCostDzd, businessCurrency)}`,
               },
             };
           }}
           getFanActions={(o): KineticRowFanAction[] => [
-            {
-              id: 'release',
-              label: isAr ? 'تحرير' : 'Libérer',
-              icon: <Check className="w-[15px] h-[15px]" />,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleReleaseLot(o);
-              },
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'release',
+                    label: isAr ? 'تحرير' : 'Libérer',
+                    icon: <Check className="w-[15px] h-[15px]" />,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      handleReleaseLot(o);
+                    },
+                  },
+                ]
+              : []),
             {
               id: 'cert',
               label: isAr ? 'شهادة' : 'Certificat',
@@ -709,12 +719,16 @@ export const ManufacturingQcView: React.FC<any> = () => {
               icon: <Eye className="w-3.5 h-3.5" />,
               onClick: () => handleSelectOrder(o),
             },
-            {
-              id: 'release',
-              label: isAr ? 'تحرير الدفعة' : 'Libérer Lot',
-              icon: <Check className="w-3.5 h-3.5" />,
-              onClick: () => handleReleaseLot(o),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'release',
+                    label: isAr ? 'تحرير الدفعة' : 'Libérer Lot',
+                    icon: <Check className="w-3.5 h-3.5" />,
+                    onClick: () => handleReleaseLot(o),
+                  },
+                ]
+              : []),
             {
               id: 'cert',
               label: isAr ? 'شهادة المطابقة' : 'Certificat ISO',
@@ -727,21 +741,29 @@ export const ManufacturingQcView: React.FC<any> = () => {
               icon: <Pin className={`w-3.5 h-3.5 ${pinnedIds.has(o.id) ? 'fill-current' : ''}`} />,
               onClick: () => handleTogglePin(o.id),
             },
-            {
-              id: 'scrap',
-              label: isAr ? 'تسجيل تالف' : 'Rebut',
-              icon: <AlertCircle className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
-              onClick: () => openScrapModal(o),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'scrap',
+                    label: isAr ? 'تسجيل تالف' : 'Rebut',
+                    icon: <AlertCircle className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+                    onClick: () => openScrapModal(o),
+                  },
+                ]
+              : []),
           ]}
           customActions={(o) => [
-            {
-              id: 'release',
-              label: isAr ? 'تحرير الدفعة' : 'Libérer Lot',
-              icon: <Check size={13} />,
-              variant: 'primary',
-              onClick: () => handleReleaseLot(o),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'release',
+                    label: isAr ? 'تحرير الدفعة' : 'Libérer Lot',
+                    icon: <Check size={13} />,
+                    variant: 'primary' as const,
+                    onClick: () => handleReleaseLot(o),
+                  },
+                ]
+              : []),
             {
               id: 'cert',
               label: isAr ? 'شهادة المطابقة' : 'Certificat ISO',
@@ -749,13 +771,17 @@ export const ManufacturingQcView: React.FC<any> = () => {
               variant: 'outline',
               onClick: () => setOrderForCertificate(o),
             },
-            {
-              id: 'scrap',
-              label: isAr ? 'تسجيل تالف' : 'Rebut',
-              icon: <AlertCircle size={13} />,
-              variant: 'danger',
-              onClick: () => openScrapModal(o),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'scrap',
+                    label: isAr ? 'تسجيل تالف' : 'Rebut',
+                    icon: <AlertCircle size={13} />,
+                    variant: 'danger' as const,
+                    onClick: () => openScrapModal(o),
+                  },
+                ]
+              : []),
           ]}
           renderCard={(o) => {
             const qty = o.actualQuantityProduced || o.targetQuantity || 1;
@@ -779,7 +805,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap">
                   <div>
                     <span className="t-cap text-[var(--muted)] block">Coût Unitaire</span>
-                    <span className="tabular-nums font-semibold text-[var(--atr-ink-2)]">{formatMoney(unitCost, language)}</span>
+                    <span className="tabular-nums font-semibold text-[var(--atr-ink-2)]">{formatMoney(unitCost, businessCurrency)}</span>
                   </div>
                   <span className="text-emerald-600 font-semibold t-small">
                     {o.status === 'Completed' ? 'Libéré ✓' : 'En contrôle'}
@@ -844,15 +870,17 @@ export const ManufacturingQcView: React.FC<any> = () => {
         renderBody={(ord, tab) => (
           <div className="space-y-4 t-cap">
             <div className="flex items-center gap-2 flex-wrap">
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={<Check size={13} />}
-                onClick={() => handleReleaseLot(ord)}
-              >
-                {isAr ? 'تحرير واعتماد الدفعة' : 'Libérer Lot ✓'}
-              </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <AtriumButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={<Check size={13} />}
+                  onClick={() => handleReleaseLot(ord)}
+                >
+                  {isAr ? 'تحرير واعتماد الدفعة' : 'Libérer Lot ✓'}
+                </AtriumButton>
+              )}
               <AtriumButton
                 type="button"
                 variant="outline"
@@ -940,18 +968,18 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--muted)]">Matières Premières:</span>
                   <span className="tabular-nums font-semibold text-[var(--ink)]">
-                    {formatMoney(ord.totalMaterialCostDzd, language)}
+                    {formatMoney(ord.totalMaterialCostDzd, businessCurrency)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--muted)]">Main d'Œuvre Directe:</span>
                   <span className="tabular-nums font-semibold text-[var(--ink)]">
-                    {formatMoney(ord.totalLaborCostDzd, language)}
+                    {formatMoney(ord.totalLaborCostDzd, businessCurrency)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-[var(--atr-divider)]">
                   <span className="font-semibold text-[var(--ink)]">Coût Total Lot:</span>
-                  <span className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(ord.totalCostDzd, language)}</span>
+                  <span className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(ord.totalCostDzd, businessCurrency)}</span>
                 </div>
               </div>
             )}
@@ -1105,7 +1133,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
       </KineticModalShell>
 
       <KineticModalShell
-        isOpen={Boolean(scrapModalOrder)}
+        isOpen={!isReadOnlyAuditor && Boolean(scrapModalOrder)}
         onClose={() => setScrapModalOrder(null)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"

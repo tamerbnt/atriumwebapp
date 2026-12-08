@@ -30,6 +30,7 @@ import { UnifiedPaymentsLedgerPanel } from '../../common/invoicing/UnifiedPaymen
 import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWorkspace';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -69,6 +70,8 @@ type DrawerTab = 'facture' | 'lignes' | 'reglement';
 
 export const TradingFinanceView: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { commercialDocs, b2bClients, b2bSuppliers, unifiedPayments, scfPostingFailures, currentBranch, branches, isSyncing, networkMode, isSyncTimeout, lastSyncedAt } = useAtriumSelector(
@@ -420,7 +423,7 @@ export const TradingFinanceView: React.FC = () => {
         sortable: true,
         renderCell: (doc) => (
           <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(doc.netToPay)}
+            {formatMoney(doc.netToPay, businessCurrency)}
           </span>
         ),
       },
@@ -453,41 +456,43 @@ export const TradingFinanceView: React.FC = () => {
         renderCell: (doc) => (
           <div className="flex items-center justify-end gap-1.5">
             {doc.status !== 'Paid' ? (
-              <>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSettlementDoc(doc);
-                  }}
-                  data-sq="ctl-sm"
-                  data-sq-border="none"
-                  className="px-2.5 py-1 t-small font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center gap-1 cursor-pointer"
-                >
-                  <CheckCircle size={13} />
-                  <span>{t('trading_finance_settle_invoice', 'Encaisser')}</span>
-                </button>
-                {isPhase2_5Enabled() && (
+              !isReadOnlyAuditor ? (
+                <>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setUnifiedPaymentTarget({
-                        partyId: doc.clientId,
-                        partyName: doc.clientName,
-                        amountDzd: doc.netToPay,
-                        commercialDocId: doc.id,
-                      });
-                      setUnifiedPaymentOpen(true);
+                      setSettlementDoc(doc);
                     }}
                     data-sq="ctl-sm"
-                    data-sq-border="solid"
-                    className="px-2 py-1 t-small font-medium bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer whitespace-nowrap"
+                    data-sq-border="none"
+                    className="px-2.5 py-1 t-small font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center gap-1 cursor-pointer"
                   >
-                    {isAr ? 'شيك / سفتجة' : isEn ? 'Cheque / Draft' : 'Chèque / Traite'}
+                    <CheckCircle size={13} />
+                    <span>{t('trading_finance_settle_invoice', 'Encaisser')}</span>
                   </button>
-                )}
-              </>
+                  {isPhase2_5Enabled() && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setUnifiedPaymentTarget({
+                          partyId: doc.clientId,
+                          partyName: doc.clientName,
+                          amountDzd: doc.netToPay,
+                          commercialDocId: doc.id,
+                        });
+                        setUnifiedPaymentOpen(true);
+                      }}
+                      data-sq="ctl-sm"
+                      data-sq-border="solid"
+                      className="px-2 py-1 t-small font-medium bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {isAr ? 'شيك / سفتجة' : isEn ? 'Cheque / Draft' : 'Chèque / Traite'}
+                    </button>
+                  )}
+                </>
+              ) : null
             ) : (
               <span className="t-small tabular-nums text-emerald-600 dark:text-emerald-400 font-medium">Soldée ✓</span>
             )}
@@ -495,7 +500,7 @@ export const TradingFinanceView: React.FC = () => {
         ),
       },
     ],
-    [t, isAr, isEn, branchesById, currentBranch, language]
+    [t, isAr, isEn, branchesById, currentBranch, language, businessCurrency, isReadOnlyAuditor]
   );
 
   const retainedSettlementDoc = useRetainedModalValue(settlementDoc);
@@ -533,7 +538,7 @@ export const TradingFinanceView: React.FC = () => {
         icon={<Wallet size={22} />}
         title={t('trading_finance_title', 'Finances')}
         primaryAction={
-          isPhase2_5Enabled()
+          isPhase2_5Enabled() && !isReadOnlyAuditor
             ? {
                 label: isAr ? 'تحصيل دفعة موحدة' : isEn ? 'Record Payment' : 'Encaisser Règlement',
                 icon: <CheckCircle size={15} />,
@@ -586,7 +591,7 @@ export const TradingFinanceView: React.FC = () => {
         primaryCard={{
           label: isAr ? 'التحصيلات المحققة الفعلية' : 'Encaissements Clientèle Réalisés',
           count: agingAnalysis.totalPaidAmount,
-          formatValue: (v) => formatMoney(v),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           badgeText: `${agingAnalysis.paidCount} soldées`,
           tone: 'emerald',
           title: 'Règlements virement, chèque ou espèces',
@@ -596,7 +601,7 @@ export const TradingFinanceView: React.FC = () => {
         secondaryCard={{
           label: isAr ? 'المستحقات الواجبة للموردين' : 'Dettes Fournisseurs Exigibles',
           count: agingAnalysis.totalSupplierPayable,
-          formatValue: (v) => formatMoney(v),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           badgeText: `(${b2bSuppliers.length} fournisseurs)`,
           tone: 'terracotta',
           title: 'Échéancier de trésorerie décaissable',
@@ -607,13 +612,13 @@ export const TradingFinanceView: React.FC = () => {
           label: isAr ? 'إجمالي مستحقات العملاء غير المحصلة' : 'Créances Clients Non Encaissées',
           valueCount: agingAnalysis.totalUnpaid,
           valuePrefix: '',
-          formatValue: (v) => formatMoney(v),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           badgeCount: agingAnalysis.unpaidCount,
           badgePrefix: '',
           badgeSuffix: 'ouvertes',
           caption:
             agingAnalysis.bucket90Plus > 0
-              ? `${formatMoney(agingAnalysis.bucket90Plus)} en contentieux (>90j)`
+              ? `${formatMoney(agingAnalysis.bucket90Plus, businessCurrency)} en contentieux (>90j)`
               : 'Aucun dossier en contentieux',
         }}
       />
@@ -646,7 +651,7 @@ export const TradingFinanceView: React.FC = () => {
               {t('trading_finance_aging_current', '0 à 30 jours (Courant)')}
             </span>
             <div className="t-dialog font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-              {formatMoney(agingAnalysis.bucketCurrent)}
+              {formatMoney(agingAnalysis.bucketCurrent, businessCurrency)}
             </div>
             <span className="t-cap text-[var(--muted)] mt-1 block">Créances normales</span>
           </button>
@@ -670,7 +675,7 @@ export const TradingFinanceView: React.FC = () => {
               {t('trading_finance_aging_31_60', '31 à 60 jours')}
             </span>
             <div className="t-dialog font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-              {formatMoney(agingAnalysis.bucket31_60)}
+              {formatMoney(agingAnalysis.bucket31_60, businessCurrency)}
             </div>
             <span className="t-cap text-amber-600/80 mt-1 block">Relance commerciale</span>
           </button>
@@ -694,7 +699,7 @@ export const TradingFinanceView: React.FC = () => {
               {t('trading_finance_aging_61_90', '61 à 90 jours')}
             </span>
             <div className="t-dialog font-semibold tabular-nums text-orange-600 dark:text-orange-400">
-              {formatMoney(agingAnalysis.bucket61_90)}
+              {formatMoney(agingAnalysis.bucket61_90, businessCurrency)}
             </div>
             <span className="t-cap text-orange-600/80 mt-1 block">Mise en demeure requise</span>
           </button>
@@ -718,7 +723,7 @@ export const TradingFinanceView: React.FC = () => {
               {t('trading_finance_aging_90_plus', '> 90 jours (Contentieux)')}
             </span>
             <div className="t-dialog font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-              {formatMoney(agingAnalysis.bucket90Plus)}
+              {formatMoney(agingAnalysis.bucket90Plus, businessCurrency)}
             </div>
             <span className="t-cap text-rose-500 mt-1 block">Recouvrement forcé</span>
           </button>
@@ -805,7 +810,7 @@ export const TradingFinanceView: React.FC = () => {
               categoryLabel: inv.paymentMethod || 'Virement',
               statusLabel: isPaid ? 'Soldée' : 'Non Encaissée',
               statusVariant: isPaid ? 'active' : 'blocked',
-              metricPrimary: formatMoney(inv.netToPay),
+              metricPrimary: formatMoney(inv.netToPay, businessCurrency),
               metricSecondary: `Éch: ${inv.dueDate || '30j'}`,
               branchName: branchInfo.name,
               detailCol1: { heading: 'Client B2B', primaryText: inv.clientName },
@@ -815,7 +820,7 @@ export const TradingFinanceView: React.FC = () => {
           }}
           getFanActions={(inv) => {
             const actions = [];
-            if (inv.status !== 'Paid') {
+            if (inv.status !== 'Paid' && !isReadOnlyAuditor) {
               actions.push({
                 id: 'settle',
                 label: t('trading_finance_settle_invoice', 'Encaisser'),
@@ -833,7 +838,7 @@ export const TradingFinanceView: React.FC = () => {
           }}
           getDetailActions={(inv) => {
             const actions = [];
-            if (inv.status !== 'Paid') {
+            if (inv.status !== 'Paid' && !isReadOnlyAuditor) {
               actions.push({
                 id: 'settle',
                 label: t('trading_finance_settle_invoice', 'Encaisser'),
@@ -899,17 +904,19 @@ export const TradingFinanceView: React.FC = () => {
                     <tr key={doc.id} className="hover:bg-[var(--hover)]">
                       <td className="py-2 px-3 font-semibold text-[var(--ink)]">{doc.docNumber}</td>
                       <td className="py-2 px-3">{doc.clientName}</td>
-                      <td className="py-2 px-3 text-right">{formatMoney(held)}</td>
-                      <td className="py-2 px-3 text-right text-[var(--muted)]">{formatMoney(released)}</td>
-                      <td className="py-2 px-3 text-right font-semibold text-blue-600 dark:text-blue-400">{formatMoney(remaining)}</td>
+                      <td className="py-2 px-3 text-right">{formatMoney(held, businessCurrency)}</td>
+                      <td className="py-2 px-3 text-right text-[var(--muted)]">{formatMoney(released, businessCurrency)}</td>
+                      <td className="py-2 px-3 text-right font-semibold text-blue-600 dark:text-blue-400">{formatMoney(remaining, businessCurrency)}</td>
                       <td className="py-2 px-3 text-right">
-                        <AtriumButton
-                          variant="secondary"
-                          size="xs"
-                          onClick={() => openGuaranteeModal(doc)}
-                        >
-                          {isAr ? 'تحرير' : isEn ? 'Release' : 'Libérer'}
-                        </AtriumButton>
+                        {!isReadOnlyAuditor && (
+                          <AtriumButton
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => openGuaranteeModal(doc)}
+                          >
+                            {isAr ? 'تحرير' : isEn ? 'Release' : 'Libérer'}
+                          </AtriumButton>
+                        )}
                       </td>
                     </tr>
                   );
@@ -980,8 +987,8 @@ export const TradingFinanceView: React.FC = () => {
                         <InspectorListItem
                           key={it.id}
                           title={it.description}
-                          subtitle={`${it.quantity} ${it.unit} × ${formatMoney(it.unitPriceHt)}`}
-                          metaRight={formatMoney(it.totalHt)}
+                          subtitle={`${it.quantity} ${it.unit} × ${formatMoney(it.unitPriceHt, businessCurrency)}`}
+                          metaRight={formatMoney(it.totalHt, businessCurrency)}
                           isLast={idx === doc.items.length - 1}
                         />
                       ))
@@ -997,7 +1004,7 @@ export const TradingFinanceView: React.FC = () => {
               <div className="space-y-4">
                 <InspectorSection index={0} title="Statut d'encaissement">
                   <InspectorBigStat
-                    value={formatMoney(doc.netToPay)}
+                    value={formatMoney(doc.netToPay, businessCurrency)}
                     tone={doc.status === 'Paid' ? 'ok' : 'danger'}
                     caption={doc.status === 'Paid' ? 'Facture intégralement soldée' : `Échéance : ${doc.dueDate || '30 jours'}`}
                   />
@@ -1006,7 +1013,7 @@ export const TradingFinanceView: React.FC = () => {
                     <InspectorKeyValue label="Conditions" value={doc.paymentTerms || '30 jours'} isLast />
                   </InspectorCard>
                 </InspectorSection>
-                {doc.status !== 'Paid' && (
+                {doc.status !== 'Paid' && !isReadOnlyAuditor && (
                   <InspectorWideButton
                     label={t('trading_finance_settle_invoice', 'Encaisser cette facture')}
                     icon={<CheckCircle size={14} />}
@@ -1023,7 +1030,7 @@ export const TradingFinanceView: React.FC = () => {
 
           return (
             <div className="space-y-4">
-              {doc.status !== 'Paid' && (
+              {doc.status !== 'Paid' && !isReadOnlyAuditor && (
                 <InspectorQuickActions
                   actions={[
                     {
@@ -1041,15 +1048,15 @@ export const TradingFinanceView: React.FC = () => {
               )}
               <InspectorSection index={0} title="Synthèse Facture">
                 <InspectorBigStat
-                  value={formatMoney(doc.netToPay)}
+                  value={formatMoney(doc.netToPay, businessCurrency)}
                   tone={doc.status === 'Paid' ? 'ok' : 'accent'}
                   caption={`Net TTC · Émise le ${doc.date}`}
                 />
                 <InspectorCard>
                   <InspectorKeyValue label="Client B2B" value={doc.clientName} />
                   <InspectorKeyValue label="Date d'émission" value={doc.date} mono />
-                  <InspectorKeyValue label="Total HT" value={formatMoney(doc.totalHtFinal || 0)} mono />
-                  <InspectorKeyValue label="TVA" value={formatMoney(doc.totalTva || 0)} mono />
+                  <InspectorKeyValue label="Total HT" value={formatMoney(doc.totalHtFinal || 0, businessCurrency)} mono />
+                  <InspectorKeyValue label="TVA" value={formatMoney(doc.totalTva || 0, businessCurrency)} mono />
                   <InspectorKeyValue label="Mode règlement" value={doc.paymentMethod || 'Virement bancaire'} isLast />
                 </InspectorCard>
               </InspectorSection>
@@ -1059,7 +1066,7 @@ export const TradingFinanceView: React.FC = () => {
       />
 
       <KineticModalShell
-        isOpen={Boolean(settlementDoc)}
+        isOpen={!isReadOnlyAuditor && Boolean(settlementDoc)}
         onClose={() => setSettlementDoc(null)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
@@ -1094,7 +1101,7 @@ export const TradingFinanceView: React.FC = () => {
               </div>
               <div className="flex justify-between text-emerald-600 font-semibold t-label pt-2 border-t border-[var(--atr-divider)]">
                 <span className="font-sans">Montant Net :</span>
-                <span>{formatMoney(retainedSettlementDoc.netToPay)}</span>
+                <span>{formatMoney(retainedSettlementDoc.netToPay, businessCurrency)}</span>
               </div>
             </div>
             <form onSubmit={handleConfirmSettlement} className="space-y-3 t-cap">
@@ -1137,7 +1144,7 @@ export const TradingFinanceView: React.FC = () => {
       </KineticModalShell>
 
       <KineticModalShell
-        isOpen={Boolean(guaranteeDoc)}
+        isOpen={!isReadOnlyAuditor && Boolean(guaranteeDoc)}
         onClose={() => setGuaranteeDoc(null)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
@@ -1166,7 +1173,7 @@ export const TradingFinanceView: React.FC = () => {
               <div className="flex justify-between">
                 <span className="text-[var(--muted)]">Solde retenu :</span>
                 <span className="font-semibold text-blue-600 dark:text-blue-400">
-                  {formatMoney(Math.max(0, (guaranteeDoc.guaranteeRetentionAmount || 0) - (guaranteeDoc.guaranteeReleasedAmount || 0)))}
+                  {formatMoney(Math.max(0, (guaranteeDoc.guaranteeRetentionAmount || 0) - (guaranteeDoc.guaranteeReleasedAmount || 0)), businessCurrency)}
                 </span>
               </div>
             </div>
@@ -1214,7 +1221,7 @@ export const TradingFinanceView: React.FC = () => {
         )}
       </KineticModalShell>
 
-      {isPhase2_5Enabled() && (
+      {isPhase2_5Enabled() && !isReadOnlyAuditor && (
       <UnifiedPaymentModal
         isOpen={unifiedPaymentOpen}
         onClose={() => setUnifiedPaymentOpen(false)}

@@ -352,7 +352,7 @@ export const InspectorListItem: React.FC<InspectorListItemProps> = ({
 
 export const InspectorNotesField: React.FC<{
   value: string;
-  onSave: (next: string) => void;
+  onSave?: (next: string) => void;
   placeholder?: string;
   ariaLabel?: string;
 }> = ({ value, onSave, placeholder = 'Ajouter une note…', ariaLabel = 'Notes' }) => {
@@ -364,6 +364,8 @@ export const InspectorNotesField: React.FC<{
     lastSavedRef.current = value;
   }, [value]);
 
+  const readOnly = !onSave;
+
   return (
     <div
       data-sq="card"
@@ -373,8 +375,12 @@ export const InspectorNotesField: React.FC<{
       <textarea
         aria-label={ariaLabel}
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        readOnly={readOnly}
+        onChange={(e) => {
+          if (!readOnly) setDraft(e.target.value);
+        }}
         onBlur={() => {
+          if (!onSave) return;
           const trimmed = draft.trim();
           if (trimmed !== (lastSavedRef.current || '').trim()) {
             lastSavedRef.current = trimmed;

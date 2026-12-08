@@ -20,6 +20,7 @@ import {
 } from '../../../services/store';
 import { INITIAL_SALON_WORKSTATIONS } from '../../../services/seedData';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
 import { SkeletonDashboardSalon } from '../../ui/skeleton/StructuralSkeletons';
@@ -45,13 +46,10 @@ import { selectAppointmentDashboard } from '../../../utils/dashboardSelectors/co
 import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboardHelpText';
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 
-export interface AppointmentDashboardViewProps {
-  onAddMember?: () => void;
-  onOpenVoucherModal?: () => void;
-}
-
-export const AppointmentDashboardView: React.FC<AppointmentDashboardViewProps> = () => {
+export const AppointmentDashboardView: React.FC = () => {
   const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -108,11 +106,11 @@ export const AppointmentDashboardView: React.FC<AppointmentDashboardViewProps> =
   );
   const criteria = useMemo(
     () => [
-      { id: 'revenue', label: localizeText(language, 'CA', 'Revenue', 'الإيرادات'), format: 'currency' as const, currency: 'DZD' },
+      { id: 'revenue', label: localizeText(language, 'CA', 'Revenue', 'الإيرادات'), format: 'currency' as const, currency: businessCurrency },
       { id: 'bookings', label: localizeText(language, 'RDV', 'Bookings', 'المواعيد'), format: 'number' as const },
-      { id: 'tips', label: localizeText(language, 'Pourboires', 'Tips', 'إكراميات'), format: 'currency' as const, currency: 'DZD' },
+      { id: 'tips', label: localizeText(language, 'Pourboires', 'Tips', 'إكراميات'), format: 'currency' as const, currency: businessCurrency },
     ],
-    [language]
+    [language, businessCurrency]
   );
   const toneLabels = useMemo(
     () => ({
@@ -166,14 +164,16 @@ export const AppointmentDashboardView: React.FC<AppointmentDashboardViewProps> =
     >
       <DashboardHeader
         extraActions={
-          <AtriumButton
-            variant="primary"
-            size="md"
-            icon={<CalendarPlus size={15} />}
-            onClick={() => setIsNewAptModalOpen(true)}
-          >
-            {localizeText(language, 'Nouveau RDV', 'New Booking', 'موعد جديد')}
-          </AtriumButton>
+          !isReadOnlyAuditor ? (
+            <AtriumButton
+              variant="primary"
+              size="md"
+              icon={<CalendarPlus size={15} />}
+              onClick={() => setIsNewAptModalOpen(true)}
+            >
+              {localizeText(language, 'Nouveau RDV', 'New Booking', 'موعد جديد')}
+            </AtriumButton>
+          ) : undefined
         }
       />
 
@@ -195,7 +195,7 @@ export const AppointmentDashboardView: React.FC<AppointmentDashboardViewProps> =
             value={data.totalRevenue}
             deltaPercent={data.revenueDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.revenueSpark}
             filter={makeFilter('revenue', fullTf)}
             emptyMessage={localizeText(
@@ -252,7 +252,7 @@ export const AppointmentDashboardView: React.FC<AppointmentDashboardViewProps> =
             series={mixSeries}
             buckets={data.stackedBuckets}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('mix', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -277,7 +277,7 @@ export const AppointmentDashboardView: React.FC<AppointmentDashboardViewProps> =
             state={resolveChartState(data.donutSegments.length > 0)}
             segments={data.donutSegments}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('donut', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -370,10 +370,12 @@ export const AppointmentDashboardView: React.FC<AppointmentDashboardViewProps> =
         </DashboardPodGrid>
       </DashboardPod>
 
-      <AppointmentModal
-        isOpen={isNewAptModalOpen}
-        onClose={() => setIsNewAptModalOpen(false)}
-      />
+      {!isReadOnlyAuditor && (
+        <AppointmentModal
+          isOpen={isNewAptModalOpen}
+          onClose={() => setIsNewAptModalOpen(false)}
+        />
+      )}
     </DashboardBentoFrame>
   );
 };

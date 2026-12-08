@@ -288,14 +288,19 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
     },
   ];
 
-  // STAFF ROLE HOME (4-Row without executive Row 4)
-  if (role === 'staff') {
+  // STAFF / FRONT DESK / COACH ROLE HOME
+  if (role === 'staff' || role === 'front_desk' || role === 'coach') {
+    const isCoachRole = role === 'coach';
     return (
       <HomeShell
-        roleKey="staff"
+        roleKey={role}
         quickActions={quickActions.slice(0, 2)}
-        dashboardTarget="dashboard"
-        dashboardLabel={l3(language, 'Poste Accueil', 'Front Desk Kiosk', 'مكتب الاستقبال')}
+        dashboardTarget={isCoachRole ? 'scheduler' : 'dashboard'}
+        dashboardLabel={
+          isCoachRole
+            ? l3(language, 'Planning Séances', 'Class Schedule', 'جدول الحصص')
+            : l3(language, 'Poste Accueil', 'Front Desk Kiosk', 'مكتب الاستقبال')
+        }
         testId="home-membership-staff"
       >
         <HomeHeroRow
@@ -439,10 +444,10 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
     );
   }
 
-  // OWNER ROLE HOME (4-Row Bento Home)
+  // OWNER / MANAGER / AUDITOR ROLE HOME (4-Row Bento Home)
   return (
     <HomeShell
-      roleKey="owner"
+      roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
       testId="home-membership-owner"
@@ -738,10 +743,10 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
     },
   ];
 
-  if (role === 'staff') {
+  if (role === 'staff' || role === 'stylist') {
     return (
       <HomeShell
-        roleKey="staff"
+        roleKey={role}
         quickActions={quickActions.slice(0, 2)}
         dashboardTarget="dashboard"
         dashboardLabel={l3(language, 'Poste Fauteuils', 'Chair Station', 'محطة الفوتوي')}
@@ -866,7 +871,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
 
   return (
     <HomeShell
-      roleKey="owner"
+      roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
       testId="home-appointment-owner"
@@ -1130,13 +1135,20 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
     },
   ];
 
-  if (role === 'staff') {
+  if (role === 'staff' || role === 'waiter' || role === 'kitchen' || role === 'cashier') {
+    const isFloorOrKitchen = role === 'waiter' || role === 'kitchen';
     return (
       <HomeShell
-        roleKey="staff"
+        roleKey={role}
         quickActions={quickActions}
-        dashboardTarget="shop"
-        dashboardLabel={l3(language, 'Ouvrir la Caisse', 'Open Register', 'فتح الصندوق')}
+        dashboardTarget={role === 'kitchen' ? 'registrations' : 'shop'}
+        dashboardLabel={
+          role === 'kitchen'
+            ? l3(language, 'Écran Cuisine', 'Kitchen Display', 'شاشة التحضير')
+            : role === 'waiter'
+            ? l3(language, 'Prise de Commande', 'Table Orders', 'طلبات الطاولة')
+            : l3(language, 'Ouvrir la Caisse', 'Open Register', 'فتح الصندوق')
+        }
         testId="home-pos-staff"
       >
         <HomeHeroRow
@@ -1177,6 +1189,13 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
                       `${parkedOrders.length} parked order(s) at register and ${lowStockProducts.length} low-stock SKU(s).`,
                       `${parkedOrders.length} سلال معلقة في الصندوق و${lowStockProducts.length} أصناف منخفضة المخزون.`
                     )
+                  : isFloorOrKitchen
+                  ? l3(
+                      language,
+                      `${products.length} articles disponibles et ${sales.length} commande(s) traitée(s) ce jour.`,
+                      `${products.length} menu SKUs active and ${sales.length} order(s) handled today.`,
+                      `${products.length} أصناف متوفرة و${sales.length} طلبات معالجة اليوم.`
+                    )
                   : l3(
                       language,
                       `Rayons approvisionnés (${products.length} articles) et ${formatMoney(totalSalesAmount, currency)} encaissés sur ${sales.length} ticket(s).`,
@@ -1189,7 +1208,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
                 { value: sales.length, label: l3(language, 'Tickets', 'Tickets', 'الفواتير') },
                 { value: lowStockProducts.length, label: l3(language, 'Stock bas', 'Low stock', 'نقص مخزون') },
               ]}
-              targetScreen="shop"
+              targetScreen={role === 'kitchen' ? 'registrations' : 'shop'}
             />
           }
           priorityChildren={
@@ -1201,7 +1220,9 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
                 subtitle: l3(language, 'Ventes du jour', 'Latest completed sales', 'مبيعات اليوم'),
                 icon: <Receipt size={18} />,
                 count: sales.length,
-                countLabel: formatMoney(totalSalesAmount, currency),
+                countLabel: isFloorOrKitchen
+                  ? `${sales.length} ${l3(language, 'tickets', 'tickets', 'فواتير')}`
+                  : formatMoney(totalSalesAmount, currency),
                 items: saleRows,
                 targetScreen: 'registrations',
                 emptyTitle: l3(language, 'Aucune vente enregistrée.', 'No sales recorded yet.', 'لا توجد مبيعات بعد.'),
@@ -1272,7 +1293,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
 
   return (
     <HomeShell
-      roleKey="owner"
+      roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
       testId="home-pos-owner"
@@ -1549,10 +1570,10 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
     },
   ];
 
-  if (role === 'staff') {
+  if (role === 'staff' || role === 'instructor') {
     return (
       <HomeShell
-        roleKey="staff"
+        roleKey={role}
         quickActions={quickActions}
         dashboardTarget="analytics"
         dashboardLabel={l3(language, 'Kiosque Appel', 'Roll Call Kiosk', 'نداء الحضور')}

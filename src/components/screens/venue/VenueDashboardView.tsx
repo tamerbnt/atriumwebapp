@@ -20,6 +20,7 @@ import {
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardVenue } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { BookingModal } from './BookingModal';
@@ -45,6 +46,8 @@ import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboar
 
 export const VenueDashboardView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -149,14 +152,16 @@ export const VenueDashboardView: React.FC = () => {
     >
       <DashboardHeader
         extraActions={
-          <AtriumButton
-            variant="primary"
-            size="md"
-            icon={<CalendarPlus size={15} />}
-            onClick={() => setIsBookingModalOpen(true)}
-          >
-            {localizeText(language, 'Nouvelle réservation', 'New Booking', 'حجز جديد')}
-          </AtriumButton>
+          !isReadOnlyAuditor ? (
+            <AtriumButton
+              variant="primary"
+              size="md"
+              icon={<CalendarPlus size={15} />}
+              onClick={() => setIsBookingModalOpen(true)}
+            >
+              {localizeText(language, 'Nouvelle réservation', 'New Booking', 'حجز جديد')}
+            </AtriumButton>
+          ) : undefined
         }
       />
 
@@ -168,9 +173,9 @@ export const VenueDashboardView: React.FC = () => {
             helpText={getDashboardHelpText('venue', 'revenue', language)}
             subtitle={localizeText(
               language,
-              `Cautions retenues : ${data.heldDepositsTotal.toLocaleString()} DZD`,
-              `Held deposits: ${data.heldDepositsTotal.toLocaleString()} DZD`,
-              `الودائع المحتجزة: ${data.heldDepositsTotal.toLocaleString()} دج`
+              `Cautions retenues : ${data.heldDepositsTotal.toLocaleString()} ${businessCurrency}`,
+              `Held deposits: ${data.heldDepositsTotal.toLocaleString()} ${businessCurrency}`,
+              `الودائع المحتجزة: ${data.heldDepositsTotal.toLocaleString()} ${businessCurrency}`
             )}
             locale={locale}
             {...standardSurface}
@@ -178,7 +183,7 @@ export const VenueDashboardView: React.FC = () => {
             value={data.bookingRevenue}
             deltaPercent={data.revenueDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.revenueSpark}
             filter={makeFilter('revenue', fullTf)}
             emptyMessage={localizeText(
@@ -204,7 +209,7 @@ export const VenueDashboardView: React.FC = () => {
             state={resolveChartState(rentalBookings.length > 0)}
             value={data.outstandingBalance}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={[]}
             filter={makeFilter('balance', balanceOptions)}
             emptyMessage={localizeText(
@@ -234,7 +239,7 @@ export const VenueDashboardView: React.FC = () => {
             state={resolveChartState(rentalBookings.length > 0)}
             points={data.areaPoints}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('trend', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -348,7 +353,7 @@ export const VenueDashboardView: React.FC = () => {
             state={resolveChartState(data.donutSegments.length > 0)}
             segments={data.donutSegments}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('donut', compactTf)}
             emptyMessage={localizeText(
               language,

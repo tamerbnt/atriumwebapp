@@ -883,6 +883,13 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
                       `${properties.length} properties listed, ${visits.length} visit slip(s), and ${mandates.length} mandate(s).`,
                       `${properties.length} عقارات، ${visits.length} وصولات زيارة و${mandates.length} وكالات.`
                     )
+                  : isNegociateur
+                  ? l3(
+                      language,
+                      `${properties.length} bien(s) en vitrine, ${mandates.length} mandat(s) et ${visits.length} visite(s) terrain.`,
+                      `${properties.length} property listing(s), ${mandates.length} mandate(s), and ${visits.length} field visit(s).`,
+                      `${properties.length} عقارات، ${mandates.length} وكالات و${visits.length} زيارات ميدانية.`
+                    )
                   : l3(
                       language,
                       `${formatMoney(totalRentRoll, currency)} de loyers mensuels sur ${leases.length} bail(aux) et ${quittances.length} quittance(s).`,

@@ -8,6 +8,7 @@ import {
 } from '../../../services/store';
 import { useManufacturingData } from './manufacturingData';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -50,6 +51,8 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
   const { orders, qcRecords, vouchers } = useManufacturingData();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenScheduler = useCanAccessScreen('scheduler');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -184,7 +187,7 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => (
           <div className="tabular-nums">
             <span className="t-label font-semibold text-[var(--ink)] block">
-              {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
+              {it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'}
             </span>
             <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
@@ -196,18 +199,22 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => <span className="t-small font-semibold text-[var(--facility-accent,var(--brand-text))]">{it.status}</span>,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   return (
     <VerticalHistoryScaffold<MfgLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل التصنيع والجودة', 'Historique Usine & Production', 'Manufacturing History')}
-      primaryAction={{
-        label: l3('أوامر التصنيع', 'Ordres OF', 'Production Orders'),
-        icon: <Factory size={16} />,
-        onClick: () => setScreen('scheduler'),
-      }}
+      primaryAction={
+        canOpenScheduler
+          ? {
+              label: l3('أوامر التصنيع', 'Ordres OF', 'Production Orders'),
+              icon: <Factory size={16} />,
+              onClick: () => setScreen('scheduler'),
+            }
+          : undefined
+      }
       kpiHeading={l3('تدقيق أوامر التصنيع والجودة والمواد', 'Audit Ordres OF, Contrôle QC & Matières', 'Production & QC Audit')}
       primaryCard={{
         label: l3('أوامر التصنيع OF', 'Ordres de Fabrication', 'Production Orders'),
@@ -232,7 +239,7 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('سجلات', 'mouvements', 'entries'),
         valuePrefix: '',
         valueCount: stats.totalCostDzd,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Usine'} · Traçabilité Lots`,
       }}
       podTitle={l3('أرشيف الإنتاج والجودة', 'Registre OF, QC & Bons Matières', 'Manufacturing & QC Ledger')}
@@ -279,11 +286,11 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
         categoryLabel: it.kindLabel,
         statusLabel: it.status,
         statusVariant: it.group === 'orders_of' ? 'active' : 'warning',
-        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd) : it.status,
+        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : it.status,
         metricSecondary: new Date(it.dateStr).toLocaleDateString(),
         detailCol1: { heading: l3('الوثيقة', 'Pièce', 'Doc'), primaryText: it.docNumber, secondaryText: it.kindLabel },
         detailCol2: { heading: l3('المنتج والدفعة', 'Produit / Lot', 'Product / Lot'), primaryText: it.productOrActor, secondaryText: it.detailText },
-        detailCol3: { heading: l3('التكلفة', 'Coût', 'Cost'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—', secondaryText: it.status },
+        detailCol3: { heading: l3('التكلفة', 'Coût', 'Cost'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
@@ -333,7 +340,7 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
               <InspectorKeyValue label={l3('الرقم', 'Référence', 'Number')} value={it.docNumber} mono />
               <InspectorKeyValue label={l3('المنتج / المعني', 'Produit / Opérateur', 'Product / Staff')} value={it.productOrActor} />
               <InspectorKeyValue label={l3('التفاصيل', 'Lot & Quantités', 'Lot & Metrics')} value={it.detailText} />
-              <InspectorKeyValue label={l3('التكلفة', 'Valorisation', 'Value')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'} mono />
+              <InspectorKeyValue label={l3('التكلفة', 'Valorisation', 'Value')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'} mono />
               <InspectorKeyValue label={l3('الحالة', 'Statut', 'Status')} value={it.status} />
             </InspectorCard>
           </InspectorSection>

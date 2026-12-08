@@ -28,6 +28,7 @@ import { centimesToDzd } from '../../../utils/money';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardGym, SkeletonDashboardLowerPod } from '../../ui/skeleton/StructuralSkeletons';
 import {
   DashboardBentoFrame,
@@ -56,6 +57,8 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
   onAddMember,
 }) => {
   const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -211,7 +214,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
     >
       <DashboardHeader
         extraActions={
-          onAddMember ? (
+          !isReadOnlyAuditor && onAddMember ? (
             <AtriumButton
               variant="primary"
               size="md"
@@ -243,7 +246,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
             value={data.revenueTotal}
             deltaPercent={data.revenueDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.revenueSpark}
             filter={makeFilter('revenue', compactTf)}
             emptyMessage={localizeText(
@@ -299,7 +302,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
             series={mixSeries}
             buckets={data.stackedBuckets}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('mix', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -452,8 +455,8 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
               value: String(retentionSummary.familyLinkedCount),
             },
             {
-              label: localizeText(language, 'Commissions dues', 'Pending Coach DZD', 'عمولات معلقة'),
-              value: `${centimesToDzd(retentionSummary.pendingCommissionCentimes).toLocaleString()} DZD`,
+              label: localizeText(language, 'Commissions dues', `Pending Coach ${businessCurrency}`, 'عمولات معلقة'),
+              value: `${centimesToDzd(retentionSummary.pendingCommissionCentimes).toLocaleString()} ${businessCurrency}`,
             },
             {
               label: localizeText(language, 'Créneaux terrains', 'Court Bookings', 'حجوزات الملاعب'),

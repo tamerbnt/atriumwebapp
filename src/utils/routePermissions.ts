@@ -70,13 +70,6 @@ const EXECUTIVE_ROLES = new Set([
   'medecin_chef',
 ]);
 
-export const PREFERENCES_ONLY_SETTINGS_ROLES = new Set([
-  'secretaire_caisse',
-  'dispatcher',
-  'metreur',
-  'daf_metreur',
-]);
-
 export const LAW_18_07_SETTINGS_ROLES = new Set([
   'dpo_compliance_officer',
   'compliance_dpo',

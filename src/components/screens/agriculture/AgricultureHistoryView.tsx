@@ -8,6 +8,7 @@ import {
 } from '../../../services/store';
 import { useAgricultureData } from './agricultureData';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -50,6 +51,8 @@ export const AgricultureHistoryView: React.FC = React.memo(() => {
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
   const { pointages, weighbridgeTickets, milkingRecords, cropCycles } = useAgricultureData();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenFinance = useCanAccessScreen('finance');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -198,7 +201,7 @@ export const AgricultureHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => (
           <div className="tabular-nums">
             <span className="t-label font-semibold text-[var(--ink)] block">
-              {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
+              {it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'}
             </span>
             <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
@@ -210,18 +213,22 @@ export const AgricultureHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => <span className="t-small font-semibold text-[var(--facility-accent,var(--brand-text))]">{it.status}</span>,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   return (
     <VerticalHistoryScaffold<AgriLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل المزرعة والحصاد', 'Historique Ferme & Bascule', 'Agriculture History')}
-      primaryAction={{
-        label: l3('الميزان والتسويق', 'Bascule & Gros', 'Weighbridge'),
-        icon: <Sprout size={16} />,
-        onClick: () => setScreen('finance'),
-      }}
+      primaryAction={
+        canOpenFinance
+          ? {
+              label: l3('الميزان والتسويق', 'Bascule & Gros', 'Weighbridge'),
+              icon: <Sprout size={16} />,
+              onClick: () => setScreen('finance'),
+            }
+          : undefined
+      }
       kpiHeading={l3('تدقيق الحصاد والميزان والحليب والمحاصيل', 'Audit Récoltes, Pont-Bascule, Lait & Cultures', 'Harvest, Dairy & Crops Audit')}
       primaryCard={{
         label: l3('الحصاد والميزان', 'Récoltes & Bascule', 'Harvest & Scale'),
@@ -246,7 +253,7 @@ export const AgricultureHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('سجلات', 'opérations', 'entries'),
         valuePrefix: '',
         valueCount: stats.totalSalesDzd,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Exploitation'} · Loi 10-03 & ONIL`,
       }}
       podTitle={l3('سجل الاستغلال الفلاحي', 'Registre Récoltes, Lait & Cultures', 'Farm & Weighbridge Ledger')}
@@ -293,11 +300,11 @@ export const AgricultureHistoryView: React.FC = React.memo(() => {
         categoryLabel: it.kindLabel,
         statusLabel: it.status,
         statusVariant: it.group === 'harvest_scale' ? 'active' : 'warning',
-        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd) : it.metricText,
+        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : it.metricText,
         metricSecondary: new Date(it.dateStr).toLocaleDateString(),
         detailCol1: { heading: l3('النوع', 'Type', 'Type'), primaryText: it.kindLabel, secondaryText: it.title },
         detailCol2: { heading: l3('القطعة / المشتري', 'Parcelle / Tiers', 'Parcel / Buyer'), primaryText: it.actorOrParcel, secondaryText: it.metricText },
-        detailCol3: { heading: l3('القيمة', 'Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—', secondaryText: it.status },
+        detailCol3: { heading: l3('القيمة', 'Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
@@ -347,7 +354,7 @@ export const AgricultureHistoryView: React.FC = React.memo(() => {
               <InspectorKeyValue label={l3('العنوان', 'Référence', 'Title')} value={it.title} />
               <InspectorKeyValue label={l3('التفاصيل', 'Parcelle / Tiers', 'Parcel / Buyer')} value={it.actorOrParcel} />
               <InspectorKeyValue label={l3('المقياس', 'Poids / Volume', 'Metric')} value={it.metricText} mono />
-              <InspectorKeyValue label={l3('القيمة', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'} mono />
+              <InspectorKeyValue label={l3('القيمة', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'} mono />
               <InspectorKeyValue label={l3('الحالة', 'Statut', 'Status')} value={it.status} />
             </InspectorCard>
           </InspectorSection>

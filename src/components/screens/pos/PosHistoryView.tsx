@@ -9,6 +9,7 @@ import {
 } from '../../../services/store';
 import { StockMovement } from '../../../types/index';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -54,6 +55,7 @@ const MEMBER_PILL_DANGER =
 
 export const PosHistoryView: React.FC = () => {
   const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { isSyncing, networkMode, retryCloudSync, lastSyncedAt, isSyncTimeout } =
@@ -610,8 +612,8 @@ export const PosHistoryView: React.FC = () => {
               onClick: () => window.print(),
             },
           ]}
-          selectedIds={selectedMovementIds}
-          onSelectionChange={setSelectedMovementIds}
+          selectedIds={isReadOnlyAuditor ? undefined : selectedMovementIds}
+          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedMovementIds}
           pinnedIds={pinnedMovementIds}
           onPinToggle={(idOrItem) => {
             const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;

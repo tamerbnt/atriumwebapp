@@ -2184,7 +2184,18 @@ export default function App() {
 
     const isPOS = canonicalCategory === 'pos_inventory';
     if (isPOS) {
-      if (activePosRole === 'staff' || activePosRole === 'waiter' || activePosRole === 'kitchen') {
+      if (activePosRole === 'kitchen') {
+        switch (resolvedScreen) {
+          case 'dashboard':
+          case 'registrations':
+          case 'members':
+            return <PosOrdersView />;
+          default:
+            return renderRestrictedFallback();
+        }
+      }
+
+      if (activePosRole === 'staff' || activePosRole === 'waiter') {
         switch (resolvedScreen) {
           case 'dashboard':
           case 'shop':

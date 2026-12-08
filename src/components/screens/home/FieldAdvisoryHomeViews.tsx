@@ -686,12 +686,21 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
                   )
                 : l3(language, 'HUB DISPONIBLE', 'HUB READY', 'المركز جاهز')
             }
-            summary={l3(
-              language,
-              `${formatMoney(totalPendingCod, currency)} de COD en transit sur ${shipments.length} colis, ${discharges.length} décharge(s) et ${remittances.length} lot(s) CCP.`,
-              `${formatMoney(totalPendingCod, currency)} COD in transit across ${shipments.length} parcel(s), ${discharges.length} discharge(s), and ${remittances.length} CCP batch(es).`,
-              `${formatMoney(totalPendingCod, currency)} قيد التحصيل عبر ${shipments.length} طرود، ${discharges.length} تسويات و${remittances.length} دفعات CCP.`
-            )}
+            summary={
+              canOpenCod || role === 'hq_cod_treasurer'
+                ? l3(
+                    language,
+                    `${formatMoney(totalPendingCod, currency)} de COD en transit sur ${shipments.length} colis, ${discharges.length} décharge(s) et ${remittances.length} lot(s) CCP.`,
+                    `${formatMoney(totalPendingCod, currency)} COD in transit across ${shipments.length} parcel(s), ${discharges.length} discharge(s), and ${remittances.length} CCP batch(es).`,
+                    `${formatMoney(totalPendingCod, currency)} قيد التحصيل عبر ${shipments.length} طرود، ${discharges.length} تسويات و${remittances.length} دفعات CCP.`
+                  )
+                : l3(
+                    language,
+                    `${shipments.length} colis au hub, ${manifests.length} tournée(s) et ${bags.length} sac(s) navette en suivi.`,
+                    `${shipments.length} hub parcel(s), ${manifests.length} driver manifest(s), and ${bags.length} shuttle bag(s) tracked.`,
+                    `${shipments.length} طرود بالمركز، ${manifests.length} مسارات و${bags.length} أكياس فرز.`
+                  )
+            }
             stats={[
               { value: shipments.length, label: l3(language, 'Colis', 'Parcels', 'الطرود') },
               { value: outForDeliveryCount, label: l3(language, 'En tournée', 'Out now', 'قيد التوصيل') },
@@ -933,12 +942,12 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
                   : l3(language, 'CHANTIERS PRÊTS', 'SITES READY', 'الورشات جاهزة')
               }
               summary={
-                isForeman
+                isForeman || role === 'hse_qualite' || role === 'magasinier_chantier'
                   ? l3(
                       language,
-                      `${formatMoney(totalContractValue, currency)} engagés sur ${projects.length} chantier(s), ${concretePours.length} coulage(s) béton et ${dailyLogs.length} rapport(s).`,
-                      `${formatMoney(totalContractValue, currency)} active volume across ${projects.length} site(s), ${concretePours.length} concrete pour(s), and ${dailyLogs.length} daily log(s).`,
-                      `${formatMoney(totalContractValue, currency)} حجم المشاريع عبر ${projects.length} ورشات، ${concretePours.length} عمليات صب و${dailyLogs.length} تقارير.`
+                      `${projects.length} chantier(s) actif(s), ${concretePours.length} coulage(s) béton et ${dailyLogs.length} rapport(s) journalier(s).`,
+                      `${projects.length} active site(s), ${concretePours.length} concrete pour(s), and ${dailyLogs.length} daily site log(s).`,
+                      `${projects.length} ورشات نشطة، ${concretePours.length} عمليات صب خرسانة و${dailyLogs.length} تقارير يومية.`
                     )
                   : l3(
                       language,

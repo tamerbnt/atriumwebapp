@@ -18,6 +18,7 @@ import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { calculateNotaryDecret08243 } from '../../utils/legalRules';
 import { formatMoney } from '../../utils/rules';
+import { useBusinessCurrency } from '../../hooks/useIsReadOnlyAuditor';
 import { NotaryDeed } from '../../types';
 
 interface NotaryDeedModalProps {
@@ -37,6 +38,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
     (s) => ({ language: s.language, networkMode: s.networkMode || 'online' }),
     shallowEqualObjects
   );
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { allocateDocumentNumber } = useAtriumActions();
@@ -187,7 +189,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
           />
 
           <LabelInput
-            label={isAr ? 'قيمة المعاملة' : isEn ? 'Deal Value' : 'Montant (DZD)'}
+            label={isAr ? `قيمة المعاملة (${businessCurrency})` : isEn ? `Deal Value (${businessCurrency})` : `Montant (${businessCurrency})`}
             type="number"
             value={String(transactionValueDzd)}
             onChange={(val) => setTransactionValueDzd(Number(val) || 0)}
@@ -288,7 +290,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
                 </span>
               </div>
               <span className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
-                {isAr ? 'الإجمالي' : isEn ? 'Total' : 'Total'}: {formatMoney(tariff.totalProvisionClientDzd, language)}
+                {isAr ? 'الإجمالي' : isEn ? 'Total' : 'Total'}: {formatMoney(tariff.totalProvisionClientDzd, businessCurrency)}
               </span>
             </div>
 

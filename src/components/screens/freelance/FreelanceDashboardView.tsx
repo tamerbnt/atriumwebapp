@@ -28,6 +28,7 @@ import {
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardFreelance } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { InvoicePreviewModal } from './InvoicePreviewModal';
@@ -52,6 +53,9 @@ import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboar
 
 export const FreelanceDashboardView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessFinance = useCanAccessScreen('finance');
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -201,16 +205,18 @@ export const FreelanceDashboardView: React.FC = () => {
                 {localizeText(language, 'Dernière facture', 'Latest Invoice', 'آخر فاتورة')}
               </AtriumButton>
             )}
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={timerActive ? <Pause size={15} /> : <Play size={15} />}
-              onClick={handleTimerToggle}
-            >
-              {timerActive
-                ? localizeText(language, 'Pause Chrono', 'Pause Timer', 'إيقاف المؤقت')
-                : localizeText(language, 'Démarrer Chrono', 'Start Timer', 'بدء المؤقت')}
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton
+                variant="primary"
+                size="md"
+                icon={timerActive ? <Pause size={15} /> : <Play size={15} />}
+                onClick={handleTimerToggle}
+              >
+                {timerActive
+                  ? localizeText(language, 'Pause Chrono', 'Pause Timer', 'إيقاف المؤقت')
+                  : localizeText(language, 'Démarrer Chrono', 'Start Timer', 'بدء المؤقت')}
+              </AtriumButton>
+            )}
           </div>
         }
       />
@@ -223,9 +229,9 @@ export const FreelanceDashboardView: React.FC = () => {
             helpText={getDashboardHelpText('freelance', 'revenue', language)}
             subtitle={localizeText(
               language,
-              `${data.totalClients} clients · frais ${data.expenseTotal.toLocaleString()} DZD`,
-              `${data.totalClients} clients · expenses ${data.expenseTotal.toLocaleString()} DZD`,
-              `${data.totalClients} عملاء · مصاريف ${data.expenseTotal.toLocaleString()} دج`
+              `${data.totalClients} clients · frais ${data.expenseTotal.toLocaleString()} ${businessCurrency}`,
+              `${data.totalClients} clients · expenses ${data.expenseTotal.toLocaleString()} ${businessCurrency}`,
+              `${data.totalClients} عملاء · مصاريف ${data.expenseTotal.toLocaleString()} ${businessCurrency}`
             )}
             locale={locale}
             {...standardSurface}
@@ -233,7 +239,7 @@ export const FreelanceDashboardView: React.FC = () => {
             value={data.collectedRevenue}
             deltaPercent={data.revenueDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.revenueSpark}
             filter={makeFilter('revenue', fullTf)}
             emptyMessage={localizeText(
@@ -259,7 +265,7 @@ export const FreelanceDashboardView: React.FC = () => {
             state={resolveChartState(freelanceInvoices.length > 0)}
             value={data.unpaidAmount}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={[]}
             filter={makeFilter('unpaid', unpaidOptions)}
             emptyMessage={localizeText(
@@ -313,13 +319,15 @@ export const FreelanceDashboardView: React.FC = () => {
                 </span>
               ) : null}
             </div>
-            <AtriumButton
-              variant="outline"
-              size="sm"
-              onClick={() => setScreen('finance')}
-            >
-              {t('free_depth_ae_config_btn', language)}
-            </AtriumButton>
+            {canAccessFinance && (
+              <AtriumButton
+                variant="outline"
+                size="sm"
+                onClick={() => setScreen('finance')}
+              >
+                {t('free_depth_ae_config_btn', language)}
+              </AtriumButton>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -399,7 +407,7 @@ export const FreelanceDashboardView: React.FC = () => {
             state={resolveChartState(freelanceInvoices.length > 0)}
             points={data.areaPoints}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('trend', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -478,7 +486,7 @@ export const FreelanceDashboardView: React.FC = () => {
             state={resolveChartState(data.donutSegments.length > 0)}
             segments={data.donutSegments}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('donut', compactTf)}
             emptyMessage={localizeText(
               language,

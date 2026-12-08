@@ -10,6 +10,7 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -53,6 +54,8 @@ export const EducationHistoryView: React.FC = React.memo(() => {
     shallowEqualObjects
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenScheduler = useCanAccessScreen('scheduler');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -89,7 +92,7 @@ export const EducationHistoryView: React.FC = React.memo(() => {
         group: 'admissions_fees',
         kindLabel: l3('تسجيل ورسوم', 'Inscription & Frais', 'Enrollment Fee'),
         primaryTitle: e.studentName,
-        secondaryText: `${e.cohortName} · ${l3('المدفوع', 'Payé', 'Paid')}: ${formatMoney(e.paidAmount)}`,
+        secondaryText: `${e.cohortName} · ${l3('المدفوع', 'Payé', 'Paid')}: ${formatMoney(e.paidAmount, businessCurrency)}`,
         amountDzd: e.paidAmount,
         status: e.paymentStatus,
         dateStr: e.enrolledAt,
@@ -110,7 +113,7 @@ export const EducationHistoryView: React.FC = React.memo(() => {
       });
     });
     return out;
-  }, [eduSessions, eduEnrollments, eduAdmissions, isAr, isEn]);
+  }, [eduSessions, eduEnrollments, eduAdmissions, isAr, isEn, businessCurrency]);
 
   const stats = useMemo(() => {
     const sessionsCount = allItems.filter((i) => i.group === 'sessions').length;
@@ -179,7 +182,7 @@ export const EducationHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => (
           <div className="tabular-nums">
             <span className="t-label font-semibold text-[var(--ink)] block">
-              {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
+              {it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'}
             </span>
             <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
@@ -191,18 +194,22 @@ export const EducationHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => <span className="t-small font-semibold text-[var(--facility-accent,var(--brand-text))]">{it.status}</span>,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   return (
     <VerticalHistoryScaffold<EducationLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل الأكاديمية والتعليم', 'Historique École & Académie', 'Academy History')}
-      primaryAction={{
-        label: l3('الجدول الدراسي', 'Emploi du temps', 'Timetable'),
-        icon: <GraduationCap size={16} />,
-        onClick: () => setScreen('scheduler'),
-      }}
+      primaryAction={
+        canOpenScheduler
+          ? {
+              label: l3('الجدول الدراسي', 'Emploi du temps', 'Timetable'),
+              icon: <GraduationCap size={16} />,
+              onClick: () => setScreen('scheduler'),
+            }
+          : undefined
+      }
       kpiHeading={l3('سجل الحصص والتسجيلات', 'Audit Séances, Admissions & Frais', 'Sessions & Tuition Audit')}
       primaryCard={{
         label: l3('الحصص المنجزة', 'Séances & Cours', 'Class Sessions'),
@@ -227,7 +234,7 @@ export const EducationHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('سجلات', 'opérations', 'records'),
         valuePrefix: '',
         valueCount: stats.tuitionCollected,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Académie'} · School Ledger`,
       }}
       podTitle={l3('سجل الأكاديمية الكامل', 'Journal Académique & Scolarité', 'Academy Operations Log')}
@@ -274,11 +281,11 @@ export const EducationHistoryView: React.FC = React.memo(() => {
         categoryLabel: it.kindLabel,
         statusLabel: it.status,
         statusVariant: it.group === 'sessions' ? 'active' : 'warning',
-        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd) : it.status,
+        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : it.status,
         metricSecondary: new Date(it.dateStr).toLocaleDateString(),
         detailCol1: { heading: l3('النوع', 'Type', 'Kind'), primaryText: it.kindLabel, secondaryText: it.primaryTitle },
         detailCol2: { heading: l3('التفاصيل', 'Détails', 'Details'), primaryText: it.secondaryText, secondaryText: new Date(it.dateStr).toLocaleDateString() },
-        detailCol3: { heading: l3('الرسوم', 'Scolarité', 'Tuition'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—', secondaryText: it.status },
+        detailCol3: { heading: l3('الرسوم', 'Scolarité', 'Tuition'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
@@ -327,7 +334,7 @@ export const EducationHistoryView: React.FC = React.memo(() => {
               <InspectorKeyValue label={l3('النوع', 'Catégorie', 'Category')} value={it.kindLabel} />
               <InspectorKeyValue label={l3('العنوان', 'Objet', 'Subject')} value={it.primaryTitle} />
               <InspectorKeyValue label={l3('التفاصيل', 'Détails', 'Details')} value={it.secondaryText} />
-              <InspectorKeyValue label={l3('المبلغ', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'} mono />
+              <InspectorKeyValue label={l3('المبلغ', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'} mono />
               <InspectorKeyValue label={l3('الحالة', 'Statut', 'Status')} value={it.status} />
             </InspectorCard>
           </InspectorSection>

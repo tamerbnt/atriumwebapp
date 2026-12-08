@@ -34,6 +34,7 @@ import {
 import { formatMoney } from '../../../utils/rules';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { showToast } from '../../../services/store';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface LogisticsOperationsPanelProps {
   language: string;
@@ -82,6 +83,8 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
 }) => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const [section, setSection] = useState<OpSection>('fleet');
 
   // Fleet Log state
@@ -300,10 +303,12 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                 <input type="text" value={providerName} onChange={(e) => setProviderName(e.target.value)} className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               </label>
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm">
-              <Plus className="w-3.5 h-3.5" />
-              <span>{isAr ? 'إضافة للسجل' : isEn ? 'Save Vehicle Log' : 'Enregistrer Frais Flotte'}</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton type="submit" variant="primary" size="sm">
+                <Plus className="w-3.5 h-3.5" />
+                <span>{isAr ? 'إضافة للسجل' : isEn ? 'Save Vehicle Log' : 'Enregistrer Frais Flotte'}</span>
+              </AtriumButton>
+            )}
           </form>
 
           <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
@@ -315,7 +320,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                     <div className="font-semibold text-[var(--text-1)] dark:text-white">{v.vehiclePlate} · {v.logKind}</div>
                     <div className="text-[var(--text-3)]">{v.odometerKm.toLocaleString()} km · {v.liters > 0 ? `${v.liters} L · ` : ''}{v.providerName || '—'}</div>
                   </div>
-                  <div className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(v.costDzd, language)}</div>
+                  <div className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(v.costDzd, businessCurrency)}</div>
                 </div>
               ))}
             </div>
@@ -351,9 +356,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               </label>
             </div>
             <div className="p-3 rounded-[var(--rad-ctl)] bg-[var(--pod)] space-y-1.5 t-cap">
-              <div className="flex justify-between"><span>COD Brut ({invoicePreview.deliveredCount} livrés)</span><span className="font-semibold tabular-nums">{formatMoney(invoicePreview.grossCodDzd, language)}</span></div>
-              <div className="flex justify-between"><span>Frais Livraison + Retours HT + TVA 19%</span><span className="font-semibold tabular-nums text-red-600">-{formatMoney(invoicePreview.totalFeesTtcDzd, language)}</span></div>
-              <div className="flex justify-between font-semibold border-t border-[var(--atr-divider)] pt-1.5"><span>Net à Payer Marchand</span><span className="tabular-nums text-emerald-600">{formatMoney(invoicePreview.netMerchantPayableDzd, language)}</span></div>
+              <div className="flex justify-between"><span>COD Brut ({invoicePreview.deliveredCount} livrés)</span><span className="font-semibold tabular-nums">{formatMoney(invoicePreview.grossCodDzd, businessCurrency)}</span></div>
+              <div className="flex justify-between"><span>Frais Livraison + Retours HT + TVA 19%</span><span className="font-semibold tabular-nums text-red-600">-{formatMoney(invoicePreview.totalFeesTtcDzd, businessCurrency)}</span></div>
+              <div className="flex justify-between font-semibold border-t border-[var(--atr-divider)] pt-1.5"><span>Net à Payer Marchand</span><span className="tabular-nums text-emerald-600">{formatMoney(invoicePreview.netMerchantPayableDzd, businessCurrency)}</span></div>
               <div className="pt-1 space-y-0.5 text-[11px] font-mono text-[var(--text-3)]">
                 {invoicePreview.scfLines.map((ln) => (
                   <div key={ln.accountCode} className="flex justify-between">
@@ -363,24 +368,26 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                 ))}
               </div>
             </div>
-            <AtriumButton
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                onIssueMerchantInvoice({ merchantName: selectedMerchant || merchantNames[0] || '', periodLabel });
-                showToast(isAr ? 'تم إصدار فاتورة التاجر' : 'Facture frais marchand générée', 'success');
-              }}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{isAr ? 'إصدار وحفظ الفاتورة' : isEn ? 'Issue SCF Fee Invoice' : 'Émettre Facture Marchand'}</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  onIssueMerchantInvoice({ merchantName: selectedMerchant || merchantNames[0] || '', periodLabel });
+                  showToast(isAr ? 'تم إصدار فاتورة التاجر' : 'Facture frais marchand générée', 'success');
+                }}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{isAr ? 'إصدار وحفظ الفاتورة' : isEn ? 'Issue SCF Fee Invoice' : 'Émettre Facture Marchand'}</span>
+              </AtriumButton>
+            )}
             {merchantFeeInvoices.length > 0 && (
               <div className="space-y-1.5 pt-2">
                 {merchantFeeInvoices.slice(0, 3).map((inv) => (
                   <div key={inv.id} className="p-2 rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] flex justify-between t-cap">
                     <span><strong>{inv.invoiceNumber}</strong> · {inv.merchantName} ({inv.periodLabel})</span>
-                    <span className="tabular-nums font-semibold">{formatMoney(inv.totalFeesTtcDzd, language)} TTC</span>
+                    <span className="tabular-nums font-semibold">{formatMoney(inv.totalFeesTtcDzd, businessCurrency)} TTC</span>
                   </div>
                 ))}
               </div>
@@ -392,35 +399,37 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               <Webhook className="w-4 h-4 text-[var(--brand-text)]" />
               <span>{isAr ? 'ربط متاجر التجارة الإلكترونية (Webhook)' : isEn ? 'E-Commerce Store Webhooks' : 'Webhooks E-Commerce (Shopify / WooCommerce / YouCan)'}</span>
             </h3>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!storeName.trim() || !webhookUrl.trim()) return;
-                onAddIntegration({
-                  storeName: storeName.trim(),
-                  platform,
-                  webhookUrl: webhookUrl.trim(),
-                  isActive: true,
-                });
-                setStoreName('');
-                setWebhookUrl('');
-                showToast(isAr ? 'تمت إضافة رابط Webhook' : 'Webhook boutique configuré', 'success');
-              }}
-              className="grid grid-cols-1 sm:grid-cols-3 gap-2"
-            >
-              <input type="text" placeholder="Boutique" value={storeName} onChange={(e) => setStoreName(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
-              <select value={platform} onChange={(e) => setPlatform(e.target.value as LogisticsCarrierIntegration['platform'])} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-[var(--card)] text-[var(--ink)]">
-                <option value="WooCommerce">WooCommerce</option>
-                <option value="Shopify">Shopify</option>
-                <option value="YouCan">YouCan</option>
-                <option value="CustomAPI">Custom REST API</option>
-              </select>
-              <input type="url" placeholder="https://..." value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
-              <AtriumButton type="submit" variant="secondary" size="sm" className="sm:col-span-3">
-                <Plus className="w-3.5 h-3.5" />
-                <span>{isAr ? 'ربط متجر جديد' : isEn ? 'Add Webhook Bridge' : 'Connecter Boutique Webhook'}</span>
-              </AtriumButton>
-            </form>
+            {!isReadOnlyAuditor && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!storeName.trim() || !webhookUrl.trim()) return;
+                  onAddIntegration({
+                    storeName: storeName.trim(),
+                    platform,
+                    webhookUrl: webhookUrl.trim(),
+                    isActive: true,
+                  });
+                  setStoreName('');
+                  setWebhookUrl('');
+                  showToast(isAr ? 'تمت إضافة رابط Webhook' : 'Webhook boutique configuré', 'success');
+                }}
+                className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+              >
+                <input type="text" placeholder="Boutique" value={storeName} onChange={(e) => setStoreName(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
+                <select value={platform} onChange={(e) => setPlatform(e.target.value as LogisticsCarrierIntegration['platform'])} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-[var(--card)] text-[var(--ink)]">
+                  <option value="WooCommerce">WooCommerce</option>
+                  <option value="Shopify">Shopify</option>
+                  <option value="YouCan">YouCan</option>
+                  <option value="CustomAPI">Custom REST API</option>
+                </select>
+                <input type="url" placeholder="https://..." value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
+                <AtriumButton type="submit" variant="secondary" size="sm" className="sm:col-span-3">
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'ربط متجر جديد' : isEn ? 'Add Webhook Bridge' : 'Connecter Boutique Webhook'}</span>
+                </AtriumButton>
+              </form>
+            )}
             <div className="space-y-2 max-h-56 overflow-y-auto">
               {carrierIntegrations.map((c) => (
                 <div key={c.id} className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex items-center justify-between gap-2 t-cap">
@@ -430,8 +439,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                   </div>
                   <button
                     type="button"
-                    onClick={() => onToggleIntegration(c.id)}
-                    className={`px-2.5 py-1 rounded-[var(--rad-ctl)] text-xs font-semibold shrink-0 ${
+                    disabled={isReadOnlyAuditor}
+                    onClick={() => !isReadOnlyAuditor && onToggleIntegration(c.id)}
+                    className={`px-2.5 py-1 rounded-[var(--rad-ctl)] text-xs font-semibold shrink-0 disabled:opacity-60 ${
                       c.isActive ? 'bg-emerald-600 text-white' : 'bg-zinc-300 dark:bg-zinc-700 text-zinc-800 dark:text-zinc-200'
                     }`}
                   >
@@ -485,12 +495,14 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </div>
             <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">
               <span>Total TTC (incl. gasoil 8% + TVA 19%)</span>
-              <span className="font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(freightPreview.totalTtcDzd, language)}</span>
+              <span className="font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(freightPreview.totalTtcDzd, businessCurrency)}</span>
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm">
-              <Plus className="w-3.5 h-3.5" />
-              <span>Émettre Lettre de Voiture FRT</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton type="submit" variant="primary" size="sm">
+                <Plus className="w-3.5 h-3.5" />
+                <span>Émettre Lettre de Voiture FRT</span>
+              </AtriumButton>
+            )}
           </form>
 
           <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
@@ -501,7 +513,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                   <div className="font-semibold">{wb.waybillNumber} · {wb.shipperName} → {wb.consigneeName}</div>
                   <div className="text-[var(--text-3)]">{wb.originWilaya} → {wb.destinationWilaya} · {wb.weightTons}T · {wb.distanceKm} km</div>
                 </div>
-                <div className="font-semibold tabular-nums">{formatMoney(wb.totalTtcDzd, language)}</div>
+                <div className="font-semibold tabular-nums">{formatMoney(wb.totalTtcDzd, businessCurrency)}</div>
               </div>
             ))}
           </div>
@@ -550,13 +562,15 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               </label>
             </div>
             <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">
-              <span>Devis TTC (Portage +{formatMoney(movingPreview.stairSurchargeDzd, language)})</span>
-              <span className="font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(movingPreview.totalTtcDzd, language)}</span>
+              <span>Devis TTC (Portage +{formatMoney(movingPreview.stairSurchargeDzd, businessCurrency)})</span>
+              <span className="font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(movingPreview.totalTtcDzd, businessCurrency)}</span>
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm">
-              <Plus className="w-3.5 h-3.5" />
-              <span>Créer Devis Déménagement</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton type="submit" variant="primary" size="sm">
+                <Plus className="w-3.5 h-3.5" />
+                <span>Créer Devis Déménagement</span>
+              </AtriumButton>
+            )}
           </form>
 
           <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
@@ -567,7 +581,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                   <div className="font-semibold">{q.quoteNumber} · {q.clientName}</div>
                   <div className="text-[var(--text-3)]">{q.volumeM3} m³ · {q.distanceKm} km · {q.originAddress} → {q.destinationAddress}</div>
                 </div>
-                <div className="font-semibold tabular-nums">{formatMoney(q.totalTtcDzd, language)}</div>
+                <div className="font-semibold tabular-nums">{formatMoney(q.totalTtcDzd, businessCurrency)}</div>
               </div>
             ))}
           </div>
@@ -610,10 +624,12 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               {coldPreview.requiresQuarantine ? <AlertTriangle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
               <span>Statut : {coldPreview.status} {coldPreview.requiresQuarantine ? '— QUARANTAINE REQUISE' : ''}</span>
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm">
-              <Plus className="w-3.5 h-3.5" />
-              <span>Enregistrer Relevé Thermique</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton type="submit" variant="primary" size="sm">
+                <Plus className="w-3.5 h-3.5" />
+                <span>Enregistrer Relevé Thermique</span>
+              </AtriumButton>
+            )}
           </form>
 
           <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
@@ -668,16 +684,18 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </div>
             <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">
               <span>Total Droits + TVA + Honoraires Transit</span>
-              <span className="font-semibold tabular-nums">{formatMoney(customsPreview.totalPayableDzd, language)}</span>
+              <span className="font-semibold tabular-nums">{formatMoney(customsPreview.totalPayableDzd, businessCurrency)}</span>
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm">
-              <Plus className="w-3.5 h-3.5" />
-              <span>Ouvrir Dossier D10</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton type="submit" variant="primary" size="sm">
+                <Plus className="w-3.5 h-3.5" />
+                <span>Ouvrir Dossier D10</span>
+              </AtriumButton>
+            )}
             {customsDossiers.slice(0, 2).map((d) => (
               <div key={d.id} className="p-2 rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] flex justify-between t-cap">
                 <span><strong>{d.dossierNumber}</strong> · {d.importerName} ({d.hsCode})</span>
-                <span className="tabular-nums font-semibold">{formatMoney(d.totalPayableDzd, language)}</span>
+                <span className="tabular-nums font-semibold">{formatMoney(d.totalPayableDzd, businessCurrency)}</span>
               </div>
             ))}
           </form>
@@ -720,16 +738,18 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </div>
             <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">
               <span>Tarif Intervention</span>
-              <span className="font-semibold tabular-nums">{formatMoney(towingPreview.totalDzd, language)}</span>
+              <span className="font-semibold tabular-nums">{formatMoney(towingPreview.totalDzd, businessCurrency)}</span>
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm">
-              <Plus className="w-3.5 h-3.5" />
-              <span>Envoyer Dépanneuse TOW</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton type="submit" variant="primary" size="sm">
+                <Plus className="w-3.5 h-3.5" />
+                <span>Envoyer Dépanneuse TOW</span>
+              </AtriumButton>
+            )}
             {towingDispatches.slice(0, 2).map((t) => (
               <div key={t.id} className="p-2 rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] flex justify-between t-cap">
                 <span><strong>{t.dispatchNumber}</strong> · {t.callerName} ({t.vehicleClass})</span>
-                <span className="tabular-nums font-semibold">{formatMoney(t.totalDzd, language)}</span>
+                <span className="tabular-nums font-semibold">{formatMoney(t.totalDzd, businessCurrency)}</span>
               </div>
             ))}
           </form>

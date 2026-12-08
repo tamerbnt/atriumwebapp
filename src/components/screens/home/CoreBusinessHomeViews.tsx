@@ -1164,12 +1164,21 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
               }
               return l3(language, 'ESPACES PRÊTS', 'SPACES READY', 'القاعات جاهزة');
             })()}
-            summary={l3(
-              language,
-              `${units.filter((u) => u.status === 'Available').length}/${units.length} espace(s) libre(s), ${bookings.length} réservation(s) · ${formatMoney(heldDepositsTotal, currency)} de cautions.`,
-              `${units.filter((u) => u.status === 'Available').length}/${units.length} free space(s), ${bookings.length} booking(s) · ${formatMoney(heldDepositsTotal, currency)} in deposits.`,
-              `${units.filter((u) => u.status === 'Available').length}/${units.length} قاعات متاحة، ${bookings.length} حجوزات · ${formatMoney(heldDepositsTotal, currency)} ضمانات.`
-            )}
+            summary={
+              ['owner', 'branch_manager', 'caisse_compta', 'booking_manager', 'fleet_auditor'].includes(role)
+                ? l3(
+                    language,
+                    `${units.filter((u) => u.status === 'Available').length}/${units.length} espace(s) libre(s), ${bookings.length} réservation(s) · ${formatMoney(heldDepositsTotal, currency)} de cautions.`,
+                    `${units.filter((u) => u.status === 'Available').length}/${units.length} free space(s), ${bookings.length} booking(s) · ${formatMoney(heldDepositsTotal, currency)} in deposits.`,
+                    `${units.filter((u) => u.status === 'Available').length}/${units.length} قاعات متاحة، ${bookings.length} حجوزات · ${formatMoney(heldDepositsTotal, currency)} ضمانات.`
+                  )
+                : l3(
+                    language,
+                    `${units.filter((u) => u.status === 'Available').length}/${units.length} espace(s) libre(s) et ${bookings.length} réservation(s) au planning.`,
+                    `${units.filter((u) => u.status === 'Available').length}/${units.length} free space(s) and ${bookings.length} scheduled booking(s).`,
+                    `${units.filter((u) => u.status === 'Available').length}/${units.length} قاعات متاحة و${bookings.length} حجوزات مبرمجة.`
+                  )
+            }
             stats={[
               { value: bookings.length, label: l3(language, 'Réservations', 'Bookings', 'الحجوزات') },
               { value: units.filter((u) => u.status === 'Available').length, label: l3(language, 'Libres', 'Available', 'المتاحة') },
@@ -1454,21 +1463,38 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
               }
               return l3(language, 'STUDIO DISPONIBLE', 'STUDIO READY', 'المكتب جاهز');
             })()}
-            summary={
-              timerPreview.isRunning
+            summary={(() => {
+              const canSeeFinance = role !== 'subcontractor';
+              const unbilledCount = timeLogs.filter((t) => !t.isInvoiced).length;
+              if (timerPreview.isRunning) {
+                return canSeeFinance
+                  ? l3(
+                      language,
+                      `Chronomètre actif sur « ${timerPreview.projectTitle} ». ${formatMoney(unpaidTotal, currency)} à encaisser.`,
+                      `Active timer running on "${timerPreview.projectTitle}". ${formatMoney(unpaidTotal, currency)} awaiting settlement.`,
+                      `المؤقت يعمل على "${timerPreview.projectTitle}". ${formatMoney(unpaidTotal, currency)} قيد التحصيل.`
+                    )
+                  : l3(
+                      language,
+                      `Chronomètre actif sur « ${timerPreview.projectTitle} » · ${projects.length} projet(s) et ${unbilledCount} session(s) enregistrée(s).`,
+                      `Active timer running on "${timerPreview.projectTitle}" · ${projects.length} project(s) and ${unbilledCount} logged session(s).`,
+                      `المؤقت يعمل على "${timerPreview.projectTitle}" · ${projects.length} مشاريع و${unbilledCount} ساعات مسجلة.`
+                    );
+              }
+              return canSeeFinance
                 ? l3(
                     language,
-                    `Chronomètre actif sur « ${timerPreview.projectTitle} ». ${formatMoney(unpaidTotal, currency)} à encaisser.`,
-                    `Active timer running on "${timerPreview.projectTitle}". ${formatMoney(unpaidTotal, currency)} awaiting settlement.`,
-                    `المؤقت يعمل على "${timerPreview.projectTitle}". ${formatMoney(unpaidTotal, currency)} قيد التحصيل.`
+                    `${formatMoney(unpaidTotal, currency)} à encaisser · ${projects.length} projet(s) et ${unbilledCount} session(s) non facturée(s).`,
+                    `${formatMoney(unpaidTotal, currency)} awaiting settlement · ${projects.length} project(s) and ${unbilledCount} unbilled log(s).`,
+                    `${formatMoney(unpaidTotal, currency)} قيد التحصيل · ${projects.length} مشاريع و${unbilledCount} ساعات غير مفوترة.`
                   )
                 : l3(
                     language,
-                    `${formatMoney(unpaidTotal, currency)} à encaisser · ${projects.length} projet(s) et ${timeLogs.filter((t) => !t.isInvoiced).length} session(s) non facturée(s).`,
-                    `${formatMoney(unpaidTotal, currency)} awaiting settlement · ${projects.length} project(s) and ${timeLogs.filter((t) => !t.isInvoiced).length} unbilled log(s).`,
-                    `${formatMoney(unpaidTotal, currency)} قيد التحصيل · ${projects.length} مشاريع و${timeLogs.filter((t) => !t.isInvoiced).length} ساعات غير مفوترة.`
-                  )
-            }
+                    `${projects.length} projet(s) actif(s) et ${unbilledCount} session(s) de suivi de temps enregistrée(s).`,
+                    `${projects.length} active project(s) and ${unbilledCount} logged time session(s).`,
+                    `${projects.length} مشاريع نشطة و${unbilledCount} ساعات عمل مسجلة.`
+                  );
+            })()}
             stats={[
               { value: invoices.filter((i) => i.status !== 'Paid').length, label: l3(language, 'À encaisser', 'Unpaid', 'غير محصلة') },
               { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
@@ -1734,12 +1760,21 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
               }
               return l3(language, 'NÉGOCE PRÊT', 'TRADING READY', 'التجارة جاهزة');
             })()}
-            summary={l3(
-              language,
-              `${formatMoney(receivablesTotal, currency)} d’encours clients B2B sur ${salesDocs.length} pièce(s) de vente et ${warehouses.length} dépôt(x).`,
-              `${formatMoney(receivablesTotal, currency)} in open B2B receivables across ${salesDocs.length} sales document(s) and ${warehouses.length} depot(s).`,
-              `${formatMoney(receivablesTotal, currency)} مستحقات عملاء عبر ${salesDocs.length} وثائق بيع و${warehouses.length} مستودعات.`
-            )}
+            summary={
+              ['gerant', 'directeur_commercial', 'branch_manager', 'comptable', 'credit_controller'].includes(role)
+                ? l3(
+                    language,
+                    `${formatMoney(receivablesTotal, currency)} d’encours clients B2B sur ${salesDocs.length} pièce(s) de vente et ${warehouses.length} dépôt(x).`,
+                    `${formatMoney(receivablesTotal, currency)} in open B2B receivables across ${salesDocs.length} sales document(s) and ${warehouses.length} depot(s).`,
+                    `${formatMoney(receivablesTotal, currency)} مستحقات عملاء عبر ${salesDocs.length} وثائق بيع و${warehouses.length} مستودعات.`
+                  )
+                : l3(
+                    language,
+                    `${salesDocs.length} pièce(s) de vente B2B, ${purchaseDocs.length} achat(s) et ${warehouses.length} dépôt(x) actif(s).`,
+                    `${salesDocs.length} B2B sales document(s), ${purchaseDocs.length} purchase order(s), and ${warehouses.length} active depot(s).`,
+                    `${salesDocs.length} وثائق بيع، ${purchaseDocs.length} مشتريات و${warehouses.length} مستودعات نشطة.`
+                  )
+            }
             stats={[
               { value: salesDocs.length, label: l3(language, 'Ventes B2B', 'Sales docs', 'المبيعات') },
               { value: purchaseDocs.length, label: l3(language, 'Achats', 'Purchases', 'المشتريات') },

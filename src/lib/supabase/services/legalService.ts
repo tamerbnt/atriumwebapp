@@ -1190,6 +1190,75 @@ export const legalService = {
     return res.success;
   },
 
+  async fetchSignedVaultDocuments(
+    branchId: string,
+    updatedAfter?: string | null
+  ): Promise<LegalSignedDocument[]> {
+    const client = getSupabaseClient();
+    if (!client) return [];
+
+    try {
+      const data = await fetchAllPages<any>((from, to) => {
+        let query = (client as any)
+          .from('legal_documents')
+          .select(
+            'id, account_id, business_id, branch_id, staff_id, matter_id, matter_reference, vault_code, title, doc_category, role_scope, vault_status, confidentiality_level, file_url, storage_bucket, storage_path, sha256_hash, file_size_bytes, mime_type, official_seal_number, cadastral_volume, cadastral_number, template_id, rendered_body, signature_svg, signed_by_name, signed_at, is_portal_shared, deposit_date, version, created_at'
+          )
+          .eq('branch_id', toValidUuid(branchId))
+          .is('deleted_at', null)
+          .not('doc_category', 'in', '("NotaryDeed","EscrowAccount")')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to);
+
+        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+        return query;
+      });
+
+      return data.map((row: any): LegalSignedDocument => ({
+        id: row.id,
+        accountId: row.account_id,
+        businessId: row.business_id,
+        branchId: row.branch_id,
+        staffId: row.staff_id || undefined,
+        matterId: row.matter_id || undefined,
+        matterReference: row.matter_reference || undefined,
+        vaultCode: row.vault_code || undefined,
+        title: row.title,
+        docCategory: row.doc_category || 'Contrats',
+        roleScope: (row.role_scope || 'avocat') as LegalSignedDocument['roleScope'],
+        vaultStatus: (row.vault_status || 'OriginalScanned') as LegalSignedDocument['vaultStatus'],
+        confidentialityLevel: (row.confidentiality_level || 'Confidential') as LegalSignedDocument['confidentialityLevel'],
+        fileUrl: row.file_url || undefined,
+        storageBucket: row.storage_bucket || undefined,
+        storagePath: row.storage_path || undefined,
+        sha256Hash: row.sha256_hash || undefined,
+        fileSizeBytes: row.file_size_bytes != null ? Number(row.file_size_bytes) : undefined,
+        mimeType: row.mime_type || undefined,
+        officialSealNumber: row.official_seal_number || undefined,
+        cadastralVolume: row.cadastral_volume || undefined,
+        cadastralNumber: row.cadastral_number || undefined,
+        templateId: row.template_id || undefined,
+        renderedBody: row.rendered_body || undefined,
+        signatureSvg: row.signature_svg || undefined,
+        signedByName: row.signed_by_name || undefined,
+        signedAt: row.signed_at || undefined,
+        isPortalShared: Boolean(row.is_portal_shared),
+        depositDate: row.deposit_date || undefined,
+        version: row.version != null ? Number(row.version) : undefined,
+        createdAt: row.created_at,
+      }));
+    } catch (err) {
+      console.warn('[legalService] fetchSignedVaultDocuments failed:', err);
+      return [];
+    }
+  },
+
+  async deleteSignedVaultDocument(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('legal_documents', id, deletedByStaffId);
+    return res.success;
+  },
+
   async fetchBailiffActs(branchId: string): Promise<LegalBailiffAct[]> {
     const client = getSupabaseClient();
     if (!client) return [];

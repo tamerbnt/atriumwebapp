@@ -8,6 +8,7 @@ import {
 } from '../../../services/store';
 import { useGarageData } from './garageData';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -51,6 +52,8 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
   const { orders, invoices } = useGarageData();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenScheduler = useCanAccessScreen('scheduler');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -177,7 +180,7 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="tabular-nums">
-            <span className="t-label font-semibold text-[var(--ink)] block">{formatMoney(it.amountDzd)}</span>
+            <span className="t-label font-semibold text-[var(--ink)] block">{formatMoney(it.amountDzd, businessCurrency)}</span>
             <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
         ),
@@ -188,18 +191,22 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => <span className="t-small font-semibold text-[var(--facility-accent,var(--brand-text))]">{it.status}</span>,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   return (
     <VerticalHistoryScaffold<GarageLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل الورشة والمركبات', 'Historique Garage & Atelier', 'Auto Garage History')}
-      primaryAction={{
-        label: l3('أوامر الإصلاح', 'Ordres OR', 'Repair Orders'),
-        icon: <Wrench size={16} />,
-        onClick: () => setScreen('scheduler'),
-      }}
+      primaryAction={
+        canOpenScheduler
+          ? {
+              label: l3('أوامر الإصلاح', 'Ordres OR', 'Repair Orders'),
+              icon: <Wrench size={16} />,
+              onClick: () => setScreen('scheduler'),
+            }
+          : undefined
+      }
       kpiHeading={l3('تدقيق أوامر الإصلاح والفوترة', 'Audit OR, Pièces & Facturation DGI', 'Workshop & Billing Audit')}
       primaryCard={{
         label: l3('أوامر الإصلاح OR', 'Ordres de Réparation', 'Repair Orders'),
@@ -224,7 +231,7 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('سجلات', 'pièces', 'records'),
         valuePrefix: '',
         valueCount: stats.billedDzd,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Atelier'} · DGI & OR Trail`,
       }}
       podTitle={l3('سجل أوامر الإصلاح والفواتير', 'Registre Ordres OR & Facturation', 'Repair Orders & Invoices Log')}
@@ -271,11 +278,11 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
         categoryLabel: it.kindLabel,
         statusLabel: it.status,
         statusVariant: it.group === 'repair_orders' ? 'warning' : 'active',
-        metricPrimary: formatMoney(it.amountDzd),
+        metricPrimary: formatMoney(it.amountDzd, businessCurrency),
         metricSecondary: it.subtitleText,
         detailCol1: { heading: l3('المرجع', 'N° Pièce', 'Ref'), primaryText: it.docNumber, secondaryText: it.vehiclePlate },
         detailCol2: { heading: l3('الزبون والفني', 'Client & Technicien', 'Client & Tech'), primaryText: it.clientName, secondaryText: it.subtitleText },
-        detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: formatMoney(it.amountDzd), secondaryText: it.status },
+        detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: formatMoney(it.amountDzd, businessCurrency), secondaryText: it.status },
       })}
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
@@ -326,7 +333,7 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
               <InspectorKeyValue label={l3('المركبة', 'Véhicule', 'Vehicle')} value={it.vehiclePlate} />
               <InspectorKeyValue label={l3('الزبون', 'Client', 'Client')} value={it.clientName} />
               <InspectorKeyValue label={l3('التفاصيل', 'Détails', 'Details')} value={it.subtitleText} />
-              <InspectorKeyValue label={l3('المبلغ', 'Montant TTC', 'Amount TTC')} value={formatMoney(it.amountDzd)} mono />
+              <InspectorKeyValue label={l3('المبلغ', 'Montant TTC', 'Amount TTC')} value={formatMoney(it.amountDzd, businessCurrency)} mono />
               <InspectorKeyValue label={l3('الحالة', 'Statut', 'Status')} value={it.status} />
             </InspectorCard>
           </InspectorSection>

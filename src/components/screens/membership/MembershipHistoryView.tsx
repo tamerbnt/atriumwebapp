@@ -57,6 +57,11 @@ import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabT
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import {
+  useBusinessCurrency,
+  useCanAccessScreen,
+  useIsReadOnlyAuditor,
+} from '../../../hooks/useIsReadOnlyAuditor';
 
 export const MembershipHistoryView: React.FC = React.memo(() => {
   const {
@@ -87,6 +92,9 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
   );
 
   const { setScreen, refundSale, retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canOpenShop = useCanAccessScreen('shop');
+  const businessCurrency = useBusinessCurrency();
   const { entries: undoEntries } = useUndoHistory(currentBusinessId, currentBranchId);
   const membershipUndoCount = useMemo(
     () =>
@@ -221,7 +229,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       'Items Count',
       'Payment Method',
       language === 'ar' ? 'الفرع' : language === 'fr' ? 'Branche' : 'Branch',
-      'Total (DA)',
+      `Total (${businessCurrency})`,
     ];
     const rows = sortedSales.map((s) => [
       s.id,
@@ -320,7 +328,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
               sale.status === 'Refunded' ? 'line-through text-[var(--muted)]' : 'text-[var(--ink)]'
             }`}
           >
-            {formatMoney(sale.totalAmount)}
+            {formatMoney(sale.totalAmount, businessCurrency)}
           </span>
           <span className="t-cap text-[var(--muted)] block">
             {new Date(sale.createdAt).toLocaleDateString()}
@@ -338,7 +346,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         </span>
       ),
     },
-  ], [language, getLocalizedPaymentMethod, branchesById, currentBranch]);
+  ], [language, getLocalizedPaymentMethod, branchesById, currentBranch, businessCurrency]);
 
   const statusOptions = useMemo(() => [
     { value: 'All', label: language === 'ar' ? 'الكل' : language === 'fr' ? 'Tous' : 'All', count: statusCounts.all },
@@ -407,7 +415,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
           ? language === 'ar' ? 'مسترجع' : language === 'fr' ? 'Remboursé' : 'Refunded'
           : language === 'ar' ? 'مسدد' : language === 'fr' ? 'Encaissé' : 'Settled',
         statusVariant: isRefunded ? 'blocked' : 'active',
-        metricPrimary: formatMoney(sale.totalAmount),
+        metricPrimary: formatMoney(sale.totalAmount, businessCurrency),
         metricSecondary: `${sale.items.length} ${language === 'ar' ? 'أصناف' : language === 'fr' ? 'articles' : 'items'}`,
         detailCol1: {
           heading: language === 'ar' ? 'العميل والتذكرة' : language === 'fr' ? 'Client & Ticket' : 'Customer & Ticket',
@@ -417,7 +425,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         },
         detailCol2: {
           heading: language === 'ar' ? 'الأصناف والمبلغ' : language === 'fr' ? 'Panier & Total' : 'Basket & Total',
-          primaryText: formatMoney(sale.totalAmount),
+          primaryText: formatMoney(sale.totalAmount, businessCurrency),
           secondaryText: `${sale.items.length} ${language === 'ar' ? 'منتجات' : language === 'fr' ? 'lignes' : 'items'}`,
           tertiaryText: getLocalizedPaymentMethod(sale.paymentMethod),
         },
@@ -428,7 +436,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         },
       };
     },
-    [language, getLocalizedPaymentMethod, branchesById, currentBranch]
+    [language, getLocalizedPaymentMethod, branchesById, currentBranch, businessCurrency]
   );
 
   const getFanActions = useCallback(
@@ -439,7 +447,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         icon: <Printer className="w-[15px] h-[15px]" />,
         onClick: () => window.print(),
       },
-      ...(sale.status !== 'Refunded'
+      ...(!isReadOnlyAuditor && sale.status !== 'Refunded'
         ? [
             {
               id: 'refund',
@@ -454,7 +462,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
           ]
         : []),
     ],
-    [language]
+    [language, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
@@ -471,7 +479,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         icon: <Printer className="w-3.5 h-3.5" />,
         onClick: () => window.print(),
       },
-      ...(sale.status !== 'Refunded'
+      ...(!isReadOnlyAuditor && sale.status !== 'Refunded'
         ? [
             {
               id: 'refund',
@@ -485,7 +493,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
           ]
         : []),
     ],
-    [language]
+    [language, isReadOnlyAuditor]
   );
 
   const retainedRefundSale = useRetainedModalValue(selectedSale);
@@ -537,12 +545,16 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       <ScreenHeaderBar
         icon={<History size={22} />}
         title={t('history_sales_ledger', language)}
-        primaryAction={{
-          label: t('shop_title', language),
-          onClick: () => setScreen('shop'),
-          icon: <Receipt size={16} strokeWidth={2.2} />,
-          dataAction: 'open-shop',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor && canOpenShop
+            ? {
+                label: t('shop_title', language),
+                onClick: () => setScreen('shop'),
+                icon: <Receipt size={16} strokeWidth={2.2} />,
+                dataAction: 'open-shop',
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -563,7 +575,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
               : 'Total Reconciled Volume',
           badgeText: `↗ 100% ${language === 'ar' ? 'مدقق' : language === 'fr' ? 'Audité' : 'Audited'}`,
           count: totalSettledAmount,
-          formatValue: (n) => formatMoney(n),
+          formatValue: (n) => formatMoney(n, businessCurrency),
           tone: 'emerald',
           isActive: statusFilter === 'Settled',
           onToggle: () => setStatusFilter((p) => (p === 'Settled' ? 'All' : 'Settled')),
@@ -761,8 +773,8 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                       <InspectorListItem
                         key={idx}
                         title={item.productName}
-                        subtitle={`${item.quantity} × ${formatMoney(item.unitPrice)}`}
-                        metaRight={formatMoney(item.totalPrice)}
+                        subtitle={`${item.quantity} × ${formatMoney(item.unitPrice, businessCurrency)}`}
+                        metaRight={formatMoney(item.totalPrice, businessCurrency)}
                         isLast={idx === sale.items.length - 1}
                       />
                     ))}
@@ -770,7 +782,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                 </InspectorSection>
                 <InspectorSection index={1}>
                   <InspectorBigStat
-                    value={formatMoney(sale.totalAmount)}
+                    value={formatMoney(sale.totalAmount, businessCurrency)}
                     tone={isRefunded ? 'danger' : 'ok'}
                     caption={`${sale.items.length} ${language === 'ar' ? 'أصناف' : language === 'fr' ? 'articles' : 'items'} · ${methodName}`}
                   />
@@ -800,7 +812,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                     )}
                   </InspectorCard>
                 </InspectorSection>
-                {!isRefunded && (
+                {!isRefunded && !isReadOnlyAuditor && (
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={
@@ -832,13 +844,17 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                       primary: true,
                       onClick: () => window.print(),
                     },
-                    {
-                      id: 'shop',
-                      label: language === 'ar' ? 'نقطة البيع' : language === 'fr' ? 'Nouvelle vente' : 'Open Shop',
-                      icon: <Receipt className="w-[18px] h-[18px]" />,
-                      onClick: () => setScreen('shop'),
-                    },
-                    ...(!isRefunded
+                    ...(canOpenShop && !isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'shop',
+                            label: language === 'ar' ? 'نقطة البيع' : language === 'fr' ? 'Nouvelle vente' : 'Open Shop',
+                            icon: <Receipt className="w-[18px] h-[18px]" />,
+                            onClick: () => setScreen('shop'),
+                          },
+                        ]
+                      : []),
+                    ...(!isRefunded && !isReadOnlyAuditor
                       ? [
                           {
                             id: 'refund',
@@ -854,7 +870,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
 
               <InspectorSection index={1}>
                 <InspectorBigStat
-                  value={formatMoney(sale.totalAmount)}
+                  value={formatMoney(sale.totalAmount, businessCurrency)}
                   tone={isRefunded ? 'danger' : 'accent'}
                   caption={`${methodName} · ${new Date(sale.createdAt).toLocaleDateString()}`}
                 />
@@ -888,7 +904,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       />
 
       <KineticModalShell
-        isOpen={isRefundModalOpen && Boolean(selectedSale)}
+        isOpen={!isReadOnlyAuditor && isRefundModalOpen && Boolean(selectedSale)}
         onClose={() => setIsRefundModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-[70]"
@@ -914,7 +930,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                   {language === 'ar' ? 'تأكيد استرجاع المعاملة' : language === 'fr' ? 'Confirmer le remboursement' : 'Confirm Transaction Refund'}
                 </h3>
                 <p className="t-cap text-[var(--muted)] tabular-nums">
-                  #{retainedRefundSale.id} • {formatMoney(retainedRefundSale.totalAmount)}
+                  #{retainedRefundSale.id} • {formatMoney(retainedRefundSale.totalAmount, businessCurrency)}
                 </p>
               </div>
             </div>

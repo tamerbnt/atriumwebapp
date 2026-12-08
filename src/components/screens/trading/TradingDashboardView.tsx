@@ -22,6 +22,7 @@ import {
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardTrading } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { CommercialDocComposerModal } from './CommercialDocComposerModal';
@@ -45,7 +46,9 @@ import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboar
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 
 export const TradingDashboardView: React.FC = () => {
-  const { t, language, isRtl } = useTranslation();
+  const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -162,14 +165,16 @@ export const TradingDashboardView: React.FC = () => {
     >
       <DashboardHeader
         extraActions={
-          <AtriumButton
-            variant="primary"
-            size="md"
-            icon={<FilePlus2 size={15} />}
-            onClick={() => setIsComposerOpen(true)}
-          >
-            {localizeText(language, 'Nouveau document B2B', 'New B2B Doc', 'وثيقة تجارية جديدة')}
-          </AtriumButton>
+          !isReadOnlyAuditor ? (
+            <AtriumButton
+              variant="primary"
+              size="md"
+              icon={<FilePlus2 size={15} />}
+              onClick={() => setIsComposerOpen(true)}
+            >
+              {localizeText(language, 'Nouveau document B2B', 'New B2B Doc', 'وثيقة تجارية جديدة')}
+            </AtriumButton>
+          ) : undefined
         }
       />
 
@@ -191,7 +196,7 @@ export const TradingDashboardView: React.FC = () => {
             value={data.b2bTurnover}
             deltaPercent={data.turnoverDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.turnoverSpark}
             filter={makeFilter('turnover', fullTf)}
             emptyMessage={localizeText(
@@ -364,10 +369,12 @@ export const TradingDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <CommercialDocComposerModal
-        isOpen={isComposerOpen}
-        onClose={() => setIsComposerOpen(false)}
-      />
+      {!isReadOnlyAuditor && (
+        <CommercialDocComposerModal
+          isOpen={isComposerOpen}
+          onClose={() => setIsComposerOpen(false)}
+        />
+      )}
     </DashboardBentoFrame>
   );
 };

@@ -20,6 +20,7 @@ import {
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardPos } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import {
@@ -48,6 +49,9 @@ export interface PosDashboardViewProps {
 
 export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
   const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canOpenShop = useCanAccessScreen('shop');
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -100,10 +104,10 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
   );
   const skuCriteria = useMemo(
     () => [
-      { id: 'revenue', label: localizeText(language, 'CA', 'Revenue', 'المبيعات'), format: 'currency' as const, currency: 'DZD' },
+      { id: 'revenue', label: localizeText(language, 'CA', 'Revenue', 'المبيعات'), format: 'currency' as const, currency: businessCurrency },
       { id: 'units', label: localizeText(language, 'Unités', 'Units', 'الوحدات'), format: 'number' as const },
     ],
-    [language]
+    [language, businessCurrency]
   );
 
   const data = useMemo(
@@ -142,14 +146,16 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
     >
       <DashboardHeader
         extraActions={
-          <AtriumButton
-            variant="primary"
-            size="md"
-            icon={<ShoppingCart size={15} />}
-            onClick={() => setScreen('shop')}
-          >
-            {localizeText(language, 'Ouvrir Caisse', 'Open Register', 'فتح الصندوق')}
-          </AtriumButton>
+          !isReadOnlyAuditor && canOpenShop ? (
+            <AtriumButton
+              variant="primary"
+              size="md"
+              icon={<ShoppingCart size={15} />}
+              onClick={() => setScreen('shop')}
+            >
+              {localizeText(language, 'Ouvrir Caisse', 'Open Register', 'فتح الصندوق')}
+            </AtriumButton>
+          ) : undefined
         }
       />
 
@@ -160,9 +166,9 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
             title={localizeText(language, 'Chiffre d’affaires caisse', 'Register Revenue', 'مبيعات الصندوق')}
             subtitle={localizeText(
               language,
-              `${data.ticketsCount} tickets · panier moyen ${data.avgTicket.toLocaleString()} DZD`,
-              `${data.ticketsCount} tickets · avg ${data.avgTicket.toLocaleString()} DZD`,
-              `${data.ticketsCount} تذاكر · متوسط ${data.avgTicket.toLocaleString()} دج`
+              `${data.ticketsCount} tickets · panier moyen ${data.avgTicket.toLocaleString()} ${businessCurrency}`,
+              `${data.ticketsCount} tickets · avg ${data.avgTicket.toLocaleString()} ${businessCurrency}`,
+              `${data.ticketsCount} تذاكر · متوسط ${data.avgTicket.toLocaleString()} ${businessCurrency}`
             )}
             helpText={getDashboardHelpText('pos', 'revenue', language)}
             locale={locale}
@@ -171,7 +177,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
             value={data.grossRevenue}
             deltaPercent={data.revenueDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.revenueSpark}
             filter={makeFilter('revenue', fullTf)}
             emptyMessage={localizeText(
@@ -227,7 +233,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
             state={resolveChartState(sales.length > 0)}
             points={data.areaPoints}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('trend', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -252,7 +258,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
             state={resolveChartState(data.waterfallSteps.length > 0)}
             steps={data.waterfallSteps}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('waterfall', fullTf)}
             emptyMessage={localizeText(
               language,
@@ -306,7 +312,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
             state={resolveChartState(data.treemapItems.length > 0)}
             items={data.treemapItems}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('treemap', treemapOptions)}
             emptyMessage={localizeText(
               language,

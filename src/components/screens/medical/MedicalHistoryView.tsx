@@ -8,6 +8,7 @@ import {
 } from '../../../services/store';
 import { useMedicalData } from './medicalData';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -50,6 +51,8 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
   const { consultations, prescriptions, chifaClaims } = useMedicalData();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenScheduler = useCanAccessScreen('scheduler');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -183,7 +186,7 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => (
           <div className="tabular-nums">
             <span className="t-label font-semibold text-[var(--ink)] block">
-              {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
+              {it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'}
             </span>
             <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
@@ -195,18 +198,22 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => <span className="t-small font-semibold text-[var(--facility-accent,var(--brand-text))]">{it.status}</span>,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   return (
     <VerticalHistoryScaffold<MedicalLedgerItem>
       icon={<History size={22} />}
       title={l3('السجل الطبي والعيادة', 'Historique Clinique Médicale', 'Medical Clinic History')}
-      primaryAction={{
-        label: l3('الانتظار الطبي', 'Salle d’Attente', 'Queue'),
-        icon: <Stethoscope size={16} />,
-        onClick: () => setScreen('scheduler'),
-      }}
+      primaryAction={
+        canOpenScheduler
+          ? {
+              label: l3('الانتظار الطبي', 'Salle d’Attente', 'Queue'),
+              icon: <Stethoscope size={16} />,
+              onClick: () => setScreen('scheduler'),
+            }
+          : undefined
+      }
       kpiHeading={l3('تدقيق الفحوصات والوصفات والشفاء', 'Audit Consultations, Ordonnances & Chifa', 'Clinical & Chifa Audit')}
       primaryCard={{
         label: l3('الفحوصات الطبية', 'Consultations NGAP', 'Consultations'),
@@ -231,7 +238,7 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('سجلات', 'actes', 'records'),
         valuePrefix: '',
         valueCount: stats.revenueDzd,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Clinique'} · NGAP & CNAS`,
       }}
       podTitle={l3('السجل السريري للعيادة', 'Registre des Actes Cliniques', 'Clinical Activity Ledger')}
@@ -278,11 +285,11 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
         categoryLabel: it.kindLabel,
         statusLabel: it.status,
         statusVariant: it.group === 'consultations' ? 'active' : 'warning',
-        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd) : it.codeText,
+        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : it.codeText,
         metricSecondary: new Date(it.dateStr).toLocaleDateString(),
         detailCol1: { heading: l3('المريض', 'Patient', 'Patient'), primaryText: it.patientName, secondaryText: it.kindLabel },
         detailCol2: { heading: l3('الطبيب / الشفاء', 'Praticien / Chifa', 'Doctor / Ref'), primaryText: it.doctorOrRef, secondaryText: it.codeText },
-        detailCol3: { heading: l3('الأتعاب', 'Tarif', 'Fee'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—', secondaryText: it.status },
+        detailCol3: { heading: l3('الأتعاب', 'Tarif', 'Fee'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
@@ -332,7 +339,7 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
               <InspectorKeyValue label={l3('المريض', 'Patient', 'Patient')} value={it.patientName} />
               <InspectorKeyValue label={l3('الطبيب / الرقم', 'Praticien / N° Chifa', 'Practitioner / Chifa')} value={it.doctorOrRef} />
               <InspectorKeyValue label={l3('الرمز', 'Code NGAP / Réf', 'Code / Ref')} value={it.codeText} mono />
-              <InspectorKeyValue label={l3('المبلغ', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'} mono />
+              <InspectorKeyValue label={l3('المبلغ', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'} mono />
               <InspectorKeyValue label={l3('الحالة', 'Statut', 'Status')} value={it.status} />
             </InspectorCard>
           </InspectorSection>

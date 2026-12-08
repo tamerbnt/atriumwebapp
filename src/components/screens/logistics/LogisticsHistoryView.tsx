@@ -8,6 +8,7 @@ import {
 } from '../../../services/store';
 import { useLogisticsData } from './logisticsData';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -50,6 +51,8 @@ export const LogisticsHistoryView: React.FC = React.memo(() => {
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
   const { shipments, manifests, bags, remittances } = useLogisticsData();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenMembers = useCanAccessScreen('members');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -198,7 +201,7 @@ export const LogisticsHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => (
           <div className="tabular-nums">
             <span className="t-label font-semibold text-[var(--ink)] block">
-              {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
+              {it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'}
             </span>
             <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
@@ -210,18 +213,22 @@ export const LogisticsHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => <span className="t-small font-semibold text-[var(--facility-accent,var(--brand-text))]">{it.status}</span>,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   return (
     <VerticalHistoryScaffold<LogisticsLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل الطرود والتوصيل', 'Historique Logistique & COD', 'Logistics & Delivery History')}
-      primaryAction={{
-        label: l3('الطرود', 'Colis', 'Shipments'),
-        icon: <Truck size={16} />,
-        onClick: () => setScreen('members'),
-      }}
+      primaryAction={
+        canOpenMembers
+          ? {
+              label: l3('الطرود', 'Colis', 'Shipments'),
+              icon: <Truck size={16} />,
+              onClick: () => setScreen('members'),
+            }
+          : undefined
+      }
       kpiHeading={l3('تدقيق الطرود والرحلات والتحصيل COD', 'Audit Colis, Tournées LVR & Virements COD', 'Parcels, Runs & COD Audit')}
       primaryCard={{
         label: l3('الطرود والرحلات', 'Colis & Tournées', 'Parcels & Runs'),
@@ -246,7 +253,7 @@ export const LogisticsHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('حركات', 'mouvements', 'movements'),
         valuePrefix: '',
         valueCount: stats.codTotalDzd,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Hub'} · ${l3('تغطية الولايات', 'Réseau Wilayas', 'Wilaya Network')}`,
       }}
       podTitle={l3('سجل الطرود والتحصيل', 'Registre Expéditions, Sacs & COD', 'Logistics Audit Ledger')}
@@ -293,11 +300,11 @@ export const LogisticsHistoryView: React.FC = React.memo(() => {
         categoryLabel: it.kindLabel,
         statusLabel: it.status,
         statusVariant: it.group === 'parcels_runs' ? 'active' : 'warning',
-        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd) : it.status,
+        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : it.status,
         metricSecondary: new Date(it.dateStr).toLocaleDateString(),
         detailCol1: { heading: l3('المرجع', 'Code', 'Code'), primaryText: it.code, secondaryText: it.kindLabel },
         detailCol2: { heading: l3('المسار', 'Trajet & Tiers', 'Route & Party'), primaryText: it.primaryTitle, secondaryText: it.routeOrDetail },
-        detailCol3: { heading: 'COD', primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—', secondaryText: it.status },
+        detailCol3: { heading: 'COD', primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
@@ -347,7 +354,7 @@ export const LogisticsHistoryView: React.FC = React.memo(() => {
               <InspectorKeyValue label={l3('الرمز', 'Tracking / Lot', 'Code')} value={it.code} mono />
               <InspectorKeyValue label={l3('المعني', 'Destinataire / Chauffeur', 'Recipient / Driver')} value={it.primaryTitle} />
               <InspectorKeyValue label={l3('المسار', 'Itinéraire / Canal', 'Route / Channel')} value={it.routeOrDetail} />
-              <InspectorKeyValue label="COD" value={it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'} mono />
+              <InspectorKeyValue label="COD" value={it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'} mono />
               <InspectorKeyValue label={l3('الحالة', 'Statut', 'Status')} value={it.status} />
             </InspectorCard>
           </InspectorSection>

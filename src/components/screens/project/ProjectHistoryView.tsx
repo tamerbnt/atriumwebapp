@@ -7,10 +7,15 @@ import {
   selectCurrentPmBatDeliverablesFromState,
   selectCurrentPmExpensesFromState,
   selectCurrentPmMissionsFromState,
+  selectCurrentPmCcpSlipsFromState,
+  selectCurrentPmTimesheetsFromState,
+  selectCurrentPmPrintOrdersFromState,
+  selectCurrentPmEquipmentStockFromState,
   selectCurrentBranchFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -38,12 +43,34 @@ interface ProjectLedgerItem {
 }
 
 export const ProjectHistoryView: React.FC = React.memo(() => {
-  const { pmProjects, pmBatDeliverables, pmExpenses, pmMissions, branches, currentBusinessId, currentBranchId, currentBranch, language, isSyncing, networkMode, isSyncTimeout, lastSyncedAt } = useAtriumSelector(
+  const {
+    pmProjects,
+    pmBatDeliverables,
+    pmExpenses,
+    pmMissions,
+    pmCcpSlips,
+    pmTimesheets,
+    pmPrintOrders,
+    pmEquipmentStock,
+    branches,
+    currentBusinessId,
+    currentBranchId,
+    currentBranch,
+    language,
+    isSyncing,
+    networkMode,
+    isSyncTimeout,
+    lastSyncedAt,
+  } = useAtriumSelector(
     (s) => ({
       pmProjects: selectCurrentPmProjectsFromState(s),
       pmBatDeliverables: selectCurrentPmBatDeliverablesFromState(s),
       pmExpenses: selectCurrentPmExpensesFromState(s),
       pmMissions: selectCurrentPmMissionsFromState(s),
+      pmCcpSlips: selectCurrentPmCcpSlipsFromState(s),
+      pmTimesheets: selectCurrentPmTimesheetsFromState(s),
+      pmPrintOrders: selectCurrentPmPrintOrdersFromState(s),
+      pmEquipmentStock: selectCurrentPmEquipmentStockFromState(s),
       branches: s.branches,
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
@@ -57,6 +84,8 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
     shallowEqualObjects
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenScheduler = useCanAccessScreen('scheduler');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -134,8 +163,68 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         branchId: m.branchId,
       });
     });
+    (pmCcpSlips || []).forEach((s) => {
+      out.push({
+        id: `ccp_${s.id}`,
+        group: 'field_exp',
+        kindLabel: l3('حوالة CCP', 'Bordereau CCP', 'CCP Slip'),
+        code: `${s.ccpNumber}/${s.ccpKey}`,
+        title: s.beneficiaryName,
+        subtitle: `${s.transactionReference} · ${s.wilayaName}`,
+        actorOrClient: s.beneficiaryName,
+        amountDzd: s.amountDzd || 0,
+        status: s.isPrinted ? l3('مطبوع', 'Imprimé', 'Printed') : l3('صادر', 'Émis', 'Issued'),
+        dateStr: s.createdAt,
+        branchId: s.branchId,
+      });
+    });
+    (pmTimesheets || []).forEach((ts) => {
+      out.push({
+        id: `ts_${ts.id}`,
+        group: 'field_exp',
+        kindLabel: l3('ساعات عمل', 'Feuille de Temps', 'Timesheet'),
+        code: `${ts.hoursLogged}h`,
+        title: ts.taskTitle || ts.projectTitle,
+        subtitle: ts.projectTitle,
+        actorOrClient: ts.staffName,
+        amountDzd: Math.round((ts.hoursLogged || 0) * (ts.hourlyRateDzd || 0)),
+        status: ts.status || (ts.isBillable ? 'Facturable' : 'Interne'),
+        dateStr: ts.date || ts.createdAt,
+        branchId: ts.branchId,
+      });
+    });
+    (pmPrintOrders || []).forEach((po) => {
+      out.push({
+        id: `po_${po.id}`,
+        group: 'proj_bat',
+        kindLabel: l3('أمر طباعة', 'Impression CMJN', 'Print Order'),
+        code: po.orderNumber || po.paperFormat,
+        title: po.title,
+        subtitle: `${po.projectTitle} · ${po.quantity} ex.`,
+        actorOrClient: po.supplierName || 'Atelier',
+        amountDzd: po.totalCostDzd || 0,
+        status: po.status,
+        dateStr: po.createdAt,
+        branchId: po.branchId,
+      });
+    });
+    (pmEquipmentStock || []).forEach((eq) => {
+      out.push({
+        id: `eq_${eq.id}`,
+        group: 'field_exp',
+        kindLabel: l3('عتاد ومخزون', 'Stock & Matériel', 'Equipment Stock'),
+        code: eq.sku || eq.category,
+        title: eq.name,
+        subtitle: `${eq.quantityAvailable}/${eq.quantityTotal} ${eq.unit}`,
+        actorOrClient: eq.locationName || 'Dépôt',
+        amountDzd: eq.unitCostDzd ? eq.unitCostDzd * eq.quantityTotal : 0,
+        status: eq.status,
+        dateStr: eq.updatedAt || eq.createdAt || new Date().toISOString(),
+        branchId: eq.branchId,
+      });
+    });
     return out;
-  }, [pmProjects, pmBatDeliverables, pmExpenses, pmMissions, isAr, isEn]);
+  }, [pmProjects, pmBatDeliverables, pmExpenses, pmMissions, pmCcpSlips, pmTimesheets, pmPrintOrders, pmEquipmentStock, isAr, isEn]);
 
   const stats = useMemo(() => {
     const projBatCount = allItems.filter((i) => i.group === 'proj_bat').length;
@@ -214,7 +303,7 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => (
           <div className="tabular-nums">
             <span className="t-label font-semibold text-[var(--ink)] block">
-              {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
+              {it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'}
             </span>
             <span className="t-cap text-[var(--muted)] block">
               {new Date(it.dateStr).toLocaleDateString()}
@@ -230,18 +319,22 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         ),
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   return (
     <VerticalHistoryScaffold<ProjectLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل المشاريع والوكالة', 'Historique Projets & Agence', 'Project & Agency History')}
-      primaryAction={{
-        label: l3('لوحة المشاريع', 'Vue Projets', 'Projects Hub'),
-        icon: <FolderKanban size={16} />,
-        onClick: () => setScreen('scheduler'),
-      }}
+      primaryAction={
+        canOpenScheduler
+          ? {
+              label: l3('لوحة المشاريع', 'Vue Projets', 'Projects Hub'),
+              icon: <FolderKanban size={16} />,
+              onClick: () => setScreen('scheduler'),
+            }
+          : undefined
+      }
       kpiHeading={l3('ملخص الأنشطة والميزانيات', 'Audit Activations, BAT & Frais', 'Projects, BAT & Field Audit')}
       primaryCard={{
         label: l3('المشاريع والملفات BAT', 'Projets & Livrables BAT', 'Projects & BAT'),
@@ -266,7 +359,7 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('سجلات', 'opérations', 'entries'),
         valuePrefix: '',
         valueCount: stats.totalVolume,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Agence'} · NCH Audit Trail`,
       }}
       podTitle={l3('السجل الموحد للمشاريع', 'Registre des Opérations Agence', 'Agency Activity Ledger')}
@@ -313,11 +406,11 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         categoryLabel: it.kindLabel,
         statusLabel: it.status,
         statusVariant: it.group === 'proj_bat' ? 'active' : 'warning',
-        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd) : it.code,
+        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : it.code,
         metricSecondary: it.actorOrClient,
         detailCol1: { heading: l3('التصنيف', 'Type', 'Type'), primaryText: it.kindLabel, secondaryText: it.code },
         detailCol2: { heading: l3('المسؤول', 'Intervenant', 'Owner'), primaryText: it.actorOrClient, secondaryText: it.subtitle },
-        detailCol3: { heading: l3('المبلغ', 'Budget / Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—', secondaryText: it.status },
+        detailCol3: { heading: l3('المبلغ', 'Budget / Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
@@ -367,7 +460,7 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
               <InspectorKeyValue label={l3('المرجع', 'Référence', 'Reference')} value={it.code} mono />
               <InspectorKeyValue label={l3('المعني', 'Client / Intervenant', 'Client / Owner')} value={it.actorOrClient} />
               <InspectorKeyValue label={l3('التفاصيل', 'Contexte', 'Context')} value={it.subtitle || '—'} />
-              <InspectorKeyValue label={l3('المبلغ', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'} mono />
+              <InspectorKeyValue label={l3('المبلغ', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'} mono />
               <InspectorKeyValue label={l3('التاريخ', 'Date', 'Date')} value={new Date(it.dateStr).toLocaleString()} mono />
             </InspectorCard>
           </InspectorSection>

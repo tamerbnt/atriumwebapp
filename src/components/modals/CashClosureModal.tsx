@@ -15,6 +15,7 @@ import { Button, LiquidButton } from '@/atrium/core';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelTextarea } from '../ui/LabelTextarea';
 import { formatMoney } from '../../utils/rules';
+import { useBusinessCurrency } from '../../hooks/useIsReadOnlyAuditor';
 import { DailyCashClosure, CashReceipt } from '../../types';
 
 interface CashClosureModalProps {
@@ -36,6 +37,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
     (s) => ({ language: s.language, networkMode: s.networkMode || 'online' }),
     shallowEqualObjects
   );
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -113,7 +115,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
               className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
             >
               <span className="t-cap text-[var(--muted)]">{isAr ? 'الافتتاح' : isEn ? 'Opening' : 'Fond Initial'}</span>
-              <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(closure.openingFloatDzd || 0, language)}</span>
+              <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(closure.openingFloatDzd || 0, businessCurrency)}</span>
             </div>
             <div
               data-sq="card"

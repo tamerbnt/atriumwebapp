@@ -8,9 +8,12 @@ import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, 
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { Button } from '@/atrium/core';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const LogisticsClientsView: React.FC = () => {
   const { shipments, remittances } = useLogisticsData();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
 
   const safeShipments: LogisticsShipment[] = Array.isArray(shipments) ? shipments : [];
   const safeRemittances: MerchantRemittanceBatch[] = Array.isArray(remittances) ? remittances : [];
@@ -92,13 +95,13 @@ export const LogisticsClientsView: React.FC = () => {
               s.merchantName?.trim().toLowerCase() === nameLower
           );
           const totalCod = delivered.reduce((sum, s) => sum + Number(s.codAmountDzd || 0), 0);
-          if (totalCod > 0 && (client.balanceCentimes || 0) === 0) {
+          if (!isReadOnlyAuditor && totalCod > 0 && (client.balanceCentimes || 0) === 0) {
             void upsertClient({ ...client, balanceCentimes: Math.round(totalCod * 100) });
           }
           showToast({
             type: 'info',
             title: 'Synthèse COD Expéditeur',
-            message: `${client.fullName}: ${delivered.length} colis livré(s) (${formatMoney(totalCod)})`,
+            message: `${client.fullName}: ${delivered.length} colis livré(s) (${formatMoney(totalCod, businessCurrency)})`,
           });
         },
       }}
@@ -142,11 +145,11 @@ export const LogisticsClientsView: React.FC = () => {
           <>
             <InspectorSection index={0} title="Balance COD & Reversement">
               <InspectorBigStat
-                value={formatMoney(codHeldDzd)}
+                value={formatMoney(codHeldDzd, businessCurrency)}
                 tone={codHeldDzd > 0 ? 'accent' : 'ok'}
                 caption={`${linkedParcels.length} colis suivis · ${safeRemittances.length} bordereau(x) hub`}
               />
-              {codHeldDzd > 0 && (
+              {!isReadOnlyAuditor && codHeldDzd > 0 && (
                 <Button
                   type="button"
                   tone="accent"
@@ -157,11 +160,11 @@ export const LogisticsClientsView: React.FC = () => {
                     showToast({
                       type: 'success',
                       title: 'Reversement COD soldé',
-                      message: `${client.fullName}: ${formatMoney(codHeldDzd)} validé`,
+                      message: `${client.fullName}: ${formatMoney(codHeldDzd, businessCurrency)} validé`,
                     });
                   }}
                 >
-                  Valider reversement COD ({formatMoney(codHeldDzd)})
+                  Valider reversement COD ({formatMoney(codHeldDzd, businessCurrency)})
                 </Button>
               )}
             </InspectorSection>

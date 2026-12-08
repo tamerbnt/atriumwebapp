@@ -15,6 +15,31 @@ export const REGULAR_TOAST_DURATION_MS = 3000;
 export const UNDO_EXIT_ANIMATION_MS = 220;
 export const UNDO_HOVER_GRACE_MS = 2000;
 export const MAX_UNDO_HISTORY_PER_BRANCH = 50;
+const UNDO_STORAGE_KEY_PREFIX = 'atrium_undo_';
+
+interface PersistedUndoMetadata {
+  id: string;
+  vertical: UndoVerticalKey;
+  businessId: string;
+  branchId: string;
+  operationType: UndoOperationType;
+  summary: string;
+  entityLabel?: string;
+  affectedCount?: number;
+  status: UndoHistoryEntry['status'];
+  createdAt: number;
+  undoneAt?: number;
+  lastError?: string;
+  canRedo?: boolean;
+}
+
+function buildBranchUndoStorageKey(businessId: string, branchId: string): string {
+  return `${UNDO_STORAGE_KEY_PREFIX}${businessId || 'global'}_${branchId || 'global'}`;
+}
+
+function buildScopeKey(businessId: string, branchId: string): string {
+  return `${businessId || 'global'}::${branchId || 'global'}`;
+}
 
 export interface FacilityAccentPalette {
   light: string;
@@ -280,9 +305,102 @@ export function emitLiveSyncPillToast(opts: {
 let undoHistoryEntries: UndoHistoryEntry[] = [];
 const historyListeners = new Set<() => void>();
 const inFlightUndoIds = new Set<string>();
+const hydratedScopeKeys = new Set<string>();
 let applyingUndoDepth = 0;
 let activeBatchCollector: RegisterUndoParams[] | null = null;
 let activeBatchDepth = 0;
+
+function getUndoStorage(): Storage | null {
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!ls || typeof ls.getItem !== 'function' || typeof ls.setItem !== 'function') {
+      return null;
+    }
+    return ls;
+  } catch {
+    return null;
+  }
+}
+
+function persistBranchUndoHistory(businessId: string, branchId: string): void {
+  const storage = getUndoStorage();
+  if (!storage) return;
+  const scoped = undoHistoryEntries
+    .filter((entry) => entry.businessId === businessId && entry.branchId === branchId)
+    .slice(0, MAX_UNDO_HISTORY_PER_BRANCH);
+  const serializable: PersistedUndoMetadata[] = scoped.map((entry) => ({
+    id: entry.id,
+    vertical: entry.vertical,
+    businessId: entry.businessId,
+    branchId: entry.branchId,
+    operationType: entry.operationType,
+    summary: entry.summary,
+    entityLabel: entry.entityLabel,
+    affectedCount: entry.affectedCount,
+    status: entry.status,
+    createdAt: entry.createdAt,
+    undoneAt: entry.undoneAt,
+    lastError: entry.lastError,
+    canRedo: entry.canRedo,
+  }));
+  const key = buildBranchUndoStorageKey(businessId, branchId);
+  try {
+    if (serializable.length === 0) {
+      storage.removeItem?.(key);
+    } else {
+      storage.setItem(key, JSON.stringify(serializable));
+    }
+  } catch (err) {
+    console.warn('[undoEngine] Failed to persist branch undo history:', err);
+  }
+}
+
+export function hydrateUndoHistoryForBranch(businessId?: string, branchId?: string): void {
+  if (!businessId || !branchId) return;
+  const scopeKey = buildScopeKey(businessId, branchId);
+  if (hydratedScopeKeys.has(scopeKey)) return;
+  hydratedScopeKeys.add(scopeKey);
+
+  const storage = getUndoStorage();
+  if (!storage) return;
+  try {
+    const raw = storage.getItem(buildBranchUndoStorageKey(businessId, branchId));
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return;
+
+    const existingIds = new Set(undoHistoryEntries.map((e) => e.id));
+    const restored: UndoHistoryEntry[] = [];
+    for (const item of parsed as PersistedUndoMetadata[]) {
+      if (!item || typeof item.id !== 'string' || existingIds.has(item.id)) continue;
+      restored.push({
+        id: item.id,
+        vertical: item.vertical,
+        businessId: item.businessId || businessId,
+        branchId: item.branchId || branchId,
+        operationType: item.operationType,
+        summary: item.summary,
+        entityLabel: item.entityLabel,
+        affectedCount: item.affectedCount,
+        status: item.status,
+        createdAt: item.createdAt,
+        undoneAt: item.undoneAt,
+        lastError: item.lastError,
+        canRedo: false,
+        undo: () => {
+          throw new Error('Reloaded audit entry cannot replay in-memory state');
+        },
+      });
+    }
+    if (restored.length > 0) {
+      undoHistoryEntries = [...undoHistoryEntries, ...restored].sort(
+        (a, b) => b.createdAt - a.createdAt
+      );
+    }
+  } catch (err) {
+    console.warn('[undoEngine] Failed to hydrate branch undo history:', err);
+  }
+}
 
 function notifyHistoryListeners(): void {
   historyListeners.forEach((fn) => {
@@ -318,6 +436,9 @@ export function getUndoHistoryEntries(filters?: {
   businessId?: string;
   branchId?: string;
 }): UndoHistoryEntry[] {
+  if (filters?.businessId && filters?.branchId) {
+    hydrateUndoHistoryForBranch(filters.businessId, filters.branchId);
+  }
   if (!filters?.businessId && !filters?.branchId) {
     return undoHistoryEntries;
   }
@@ -349,14 +470,24 @@ export interface RegisterUndoParams {
 
 export function invalidateUndoEntry(entryId: string, errorMessage?: string): void {
   let changed = false;
+  let affectedScope: { businessId: string; branchId: string } | null = null;
   undoHistoryEntries = undoHistoryEntries.map((item) => {
     if (item.id === entryId && item.status === 'available') {
       changed = true;
+      affectedScope = { businessId: item.businessId, branchId: item.branchId };
       return { ...item, status: 'error', lastError: errorMessage || 'Save rejected' };
     }
     return item;
   });
-  if (changed) notifyHistoryListeners();
+  if (changed) {
+    if (affectedScope) {
+      persistBranchUndoHistory(
+        (affectedScope as { businessId: string; branchId: string }).businessId,
+        (affectedScope as { businessId: string; branchId: string }).branchId
+      );
+    }
+    notifyHistoryListeners();
+  }
 }
 
 export function registerUndoEntry(params: RegisterUndoParams): UndoHistoryEntry | null {
@@ -409,6 +540,8 @@ export function registerUndoEntry(params: RegisterUndoParams): UndoHistoryEntry 
   undoHistoryEntries = [...sameBranchEntries, ...otherBranchEntries].sort(
     (a, b) => b.createdAt - a.createdAt
   );
+  hydratedScopeKeys.add(buildScopeKey(businessId, branchId));
+  persistBranchUndoHistory(businessId, branchId);
   notifyHistoryListeners();
 
   if (params.showToast !== false && toastBridge) {
@@ -555,6 +688,7 @@ export async function triggerUndoById(entryId: string): Promise<boolean> {
         ? { ...item, status: 'undone', undoneAt: Date.now(), lastError: undefined }
         : item
     );
+    persistBranchUndoHistory(entry.businessId, entry.branchId);
     notifyHistoryListeners();
 
     if (toastBridge) {
@@ -578,6 +712,7 @@ export async function triggerUndoById(entryId: string): Promise<boolean> {
     undoHistoryEntries = undoHistoryEntries.map((item) =>
       item.id === entryId ? { ...item, status: 'error', lastError: errMsg } : item
     );
+    persistBranchUndoHistory(entry.businessId, entry.branchId);
     notifyHistoryListeners();
 
     if (toastBridge) {
@@ -620,6 +755,7 @@ export async function triggerRedoById(entryId: string): Promise<boolean> {
         ? { ...item, status: 'available', undoneAt: undefined, lastError: undefined }
         : item
     );
+    persistBranchUndoHistory(entry.businessId, entry.branchId);
     notifyHistoryListeners();
 
     if (toastBridge) {
@@ -688,6 +824,18 @@ export async function redoLatestForBranch(
 }
 
 export function clearUndoHistory(businessId?: string, branchId?: string): void {
+  const scopesToPersist = new Set<string>();
+  undoHistoryEntries.forEach((e) => {
+    const match =
+      (!businessId || e.businessId === businessId) && (!branchId || e.branchId === branchId);
+    if (match) {
+      scopesToPersist.add(`${e.businessId}::${e.branchId}`);
+    }
+  });
+  if (businessId && branchId) {
+    scopesToPersist.add(buildScopeKey(businessId, branchId));
+  }
+
   if (!businessId && !branchId) {
     undoHistoryEntries = [];
   } else {
@@ -697,15 +845,33 @@ export function clearUndoHistory(businessId?: string, branchId?: string): void {
       return false;
     });
   }
+  scopesToPersist.forEach((key) => {
+    const [bId, brId] = key.split('::');
+    persistBranchUndoHistory(bId, brId);
+  });
   notifyHistoryListeners();
 }
 
 export function resetUndoEngineForTests(): void {
+  const scopesToClear = new Set<string>(hydratedScopeKeys);
+  undoHistoryEntries.forEach((e) => scopesToClear.add(buildScopeKey(e.businessId, e.branchId)));
   undoHistoryEntries = [];
   inFlightUndoIds.clear();
+  hydratedScopeKeys.clear();
   applyingUndoDepth = 0;
   activeBatchCollector = null;
   activeBatchDepth = 0;
+  const storage = getUndoStorage();
+  if (storage && typeof storage.removeItem === 'function') {
+    scopesToClear.forEach((key) => {
+      const [bId, brId] = key.split('::');
+      try {
+        storage.removeItem(buildBranchUndoStorageKey(bId, brId));
+      } catch {
+        // ignore storage cleanup errors in test teardown
+      }
+    });
+  }
   notifyHistoryListeners();
 }
 

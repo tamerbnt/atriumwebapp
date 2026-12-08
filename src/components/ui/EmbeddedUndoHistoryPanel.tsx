@@ -13,6 +13,7 @@ import {
   UndoVerticalKey,
 } from '../../types/index';
 import { EmptyState } from '../../atrium/components/EmptyState';
+import { useIsReadOnlyAuditor } from '../../hooks/useIsReadOnlyAuditor';
 
 export interface EmbeddedUndoHistoryPanelProps {
   businessId: string;
@@ -56,6 +57,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
     businessId,
     branchId
   );
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const [scopeMode, setScopeMode] = useState<'vertical' | 'facility'>('vertical');
   const [opFilter, setOpFilter] = useState<'all' | UndoOperationType>('all');
@@ -185,7 +187,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
               </div>
             )}
 
-            {entries.length > 0 && (
+            {!isReadOnlyAuditor && entries.length > 0 && (
               <button
                 type="button"
                 onClick={() => clearHistory()}
@@ -378,47 +380,49 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                   </p>
                 </div>
 
-                <div className="shrink-0">
-                  {entry.status !== 'undone' ? (
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={async () => {
-                        setBusyId(entry.id);
-                        try {
-                          await undoById(entry.id);
-                        } finally {
-                          setBusyId(null);
-                        }
-                      }}
-                      className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-semibold cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
-                      style={{
-                        color: 'var(--facility-accent, var(--brand-text))',
-                        background: 'var(--facility-accent-dim, var(--atr-hl))',
-                      }}
-                    >
-                      <Undo2 size={13} strokeWidth={2} />
-                      <span>{getUndoButtonLabel(language)}</span>
-                    </button>
-                  ) : entry.canRedo && entry.redo ? (
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={async () => {
-                        setBusyId(entry.id);
-                        try {
-                          await redoById(entry.id);
-                        } finally {
-                          setBusyId(null);
-                        }
-                      }}
-                      className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
-                    >
-                      <Redo2 size={13} strokeWidth={1.8} />
-                      <span>{getRedoButtonLabel(language)}</span>
-                    </button>
-                  ) : null}
-                </div>
+                {!isReadOnlyAuditor && (
+                  <div className="shrink-0">
+                    {entry.status !== 'undone' ? (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={async () => {
+                          setBusyId(entry.id);
+                          try {
+                            await undoById(entry.id);
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                        className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-semibold cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
+                        style={{
+                          color: 'var(--facility-accent, var(--brand-text))',
+                          background: 'var(--facility-accent-dim, var(--atr-hl))',
+                        }}
+                      >
+                        <Undo2 size={13} strokeWidth={2} />
+                        <span>{getUndoButtonLabel(language)}</span>
+                      </button>
+                    ) : entry.canRedo && entry.redo ? (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={async () => {
+                          setBusyId(entry.id);
+                          try {
+                            await redoById(entry.id);
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                        className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
+                      >
+                        <Redo2 size={13} strokeWidth={1.8} />
+                        <span>{getRedoButtonLabel(language)}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                )}
               </div>
             );
           })}

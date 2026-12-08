@@ -11,6 +11,7 @@ import {
   selectCurrentBranchFromState,
 } from '../../../services/store';
 import { formatDuration, formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -63,6 +64,8 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
   const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
     useDashboardShellState();
   const { setScreen } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenShop = useCanAccessScreen('shop');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -91,7 +94,7 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
         clientName: log.clientName,
         metricText: formatDuration(log.durationSeconds),
         amountValue: estimatedVal,
-        currency: log.currency || 'DZD',
+        currency: log.currency || businessCurrency,
         status: log.isInvoiced ? l3('مفوتر', 'Facturé', 'Invoiced') : log.isBillable ? l3('قابل للفوترة', 'Facturable', 'Billable') : l3('داخلي', 'Interne', 'Internal'),
         dateStr: log.date || log.createdAt,
         branchId: log.branchId,
@@ -106,7 +109,7 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
         clientName: inv.clientName,
         metricText: `${inv.items.length} ${l3('بنود', 'lignes', 'items')}`,
         amountValue: inv.totalAmount,
-        currency: inv.currency || 'DZD',
+        currency: inv.currency || businessCurrency,
         status: inv.status,
         dateStr: inv.issueDate || inv.createdAt,
         branchId: inv.branchId,
@@ -121,14 +124,14 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
         clientName: prop.clientName,
         metricText: `${prop.estimatedTimelineWeeks}w`,
         amountValue: prop.proposedBudget,
-        currency: prop.currency || 'DZD',
+        currency: prop.currency || businessCurrency,
         status: prop.status,
         dateStr: prop.createdAt,
         branchId: prop.branchId,
       });
     });
     return out;
-  }, [timeLogs, freelanceInvoices, freelanceProposals, isAr, isEn]);
+  }, [timeLogs, freelanceInvoices, freelanceProposals, isAr, isEn, businessCurrency]);
 
   const stats = useMemo(() => {
     const timeCount = allItems.filter((i) => i.group === 'time').length;
@@ -221,11 +224,15 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
     <VerticalHistoryScaffold<FreelanceLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل النشاط المستقل', 'Historique Solo & Facturation', 'Freelance Activity History')}
-      primaryAction={{
-        label: l3('الفواتير', 'Factures', 'Invoices'),
-        icon: <FileText size={16} />,
-        onClick: () => setScreen('shop'),
-      }}
+      primaryAction={
+        canOpenShop
+          ? {
+              label: l3('الفواتير', 'Factures', 'Invoices'),
+              icon: <FileText size={16} />,
+              onClick: () => setScreen('shop'),
+            }
+          : undefined
+      }
       kpiHeading={l3('سجل الساعات والفواتير', 'Suivi Temps, Factures & Devis', 'Time & Billing Ledger')}
       primaryCard={{
         label: l3('ساعات العمل', 'Sessions de Temps', 'Time Logs'),
@@ -250,7 +257,7 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('عمليات', 'entrées', 'records'),
         valuePrefix: '',
         valueCount: stats.totalBilled,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Solo Studio'} · Audit Timeline`,
       }}
       podTitle={l3('السجل الزمني للعمليات', 'Journal Solo & Transactions', 'Activity & Billing Ledger')}

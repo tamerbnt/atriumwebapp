@@ -34,6 +34,7 @@ import {
   renderCardOrLabelPngBlob,
 } from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
@@ -84,6 +85,11 @@ export const RealEstateFinanceView: React.FC<any> = () => {
   } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const managementFeePct = businessConfig.categorySettings?.defaultAgencyManagementFeePercent ?? 10;
+  const managementFeeRate = managementFeePct / 100;
+  const netOwnerRate = Math.max(0, 1 - managementFeeRate);
 
   const { leases, ownerLedger, recordOwnerPayout } = useRealEstateData();
 
@@ -181,7 +187,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
     list.sort((a, b) => {
       let cmp = 0;
       if (sortBy === 'rent') cmp = a.monthlyRentDzd - b.monthlyRentDzd;
-      else if (sortBy === 'netOwner') cmp = a.monthlyRentDzd * 0.9 - b.monthlyRentDzd * 0.9;
+      else if (sortBy === 'netOwner') cmp = a.monthlyRentDzd * netOwnerRate - b.monthlyRentDzd * netOwnerRate;
       else if (sortBy === 'property') cmp = a.propertyTitle.localeCompare(b.propertyTitle);
       else if (sortBy === 'branch') {
         const ba = resolveRecordBranch(a, branchesById, currentBranch, language).name;
@@ -191,15 +197,15 @@ export const RealEstateFinanceView: React.FC<any> = () => {
       return sortDir === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [filteredFinanceLeases, sortBy, sortDir, branchesById, currentBranch, language]);
+  }, [filteredFinanceLeases, sortBy, sortDir, branchesById, currentBranch, language, netOwnerRate]);
 
   const totalMonthlyRents = useMemo(() => leases.reduce((acc, l) => acc + l.monthlyRentDzd, 0), [leases]);
-  const totalCommissions = useMemo(() => leases.reduce((acc, l) => acc + l.monthlyRentDzd * 0.1, 0), [leases]);
+  const totalCommissions = useMemo(() => leases.reduce((acc, l) => acc + l.monthlyRentDzd * managementFeeRate, 0), [leases, managementFeeRate]);
   const netOwnerDisbursal = totalMonthlyRents - totalCommissions;
 
   const buildReceiptPrintPage = useCallback(
     (lease: RealEstateLease): PrintSheetPage => {
-      const fee = Math.round(lease.monthlyRentDzd * 0.1);
+      const fee = Math.round(lease.monthlyRentDzd * managementFeeRate);
       const net = lease.monthlyRentDzd - fee;
       const isSettled = settledBailleurIds.includes(lease.id);
       const token = `ATRIUM:INV:QTC:${lease.id}:${lease.leaseNumber || lease.id.slice(0, 8)}`;
@@ -213,10 +219,10 @@ export const RealEstateFinanceView: React.FC<any> = () => {
             rows: [
               { label: isAr ? 'المستأجر' : 'Locataire', value: lease.tenantName },
               { label: isAr ? 'المالك / المؤجر' : 'Bailleur', value: lease.ownerName || 'Propriétaire' },
-              { label: isAr ? 'الإيجار الشهري' : 'Loyer Quittancé', value: formatMoney(lease.monthlyRentDzd, language) },
-              { label: isAr ? 'أتعاب الوكالة (10%)' : 'Honoraires Agence (10%)', value: formatMoney(fee, language) },
-              { label: isAr ? 'صافي مستحق المالك' : 'Net Bailleur', value: formatMoney(net, language) },
-              { label: isAr ? 'الضمان المودع' : 'Caution Séquestrée', value: formatMoney(lease.securityDepositDzd, language) },
+              { label: isAr ? 'الإيجار الشهري' : 'Loyer Quittancé', value: formatMoney(lease.monthlyRentDzd, businessCurrency) },
+              { label: isAr ? `أتعاب الوكالة (${managementFeePct}%)` : `Honoraires Agence (${managementFeePct}%)`, value: formatMoney(fee, businessCurrency) },
+              { label: isAr ? 'صافي مستحق المالك' : 'Net Bailleur', value: formatMoney(net, businessCurrency) },
+              { label: isAr ? 'الضمان المودع' : 'Caution Séquestrée', value: formatMoney(lease.securityDepositDzd, businessCurrency) },
             ],
           },
         ],
@@ -228,7 +234,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         barcodeFormat: 'code128',
       };
     },
-    [settledBailleurIds, isAr, language]
+    [settledBailleurIds, isAr, businessCurrency, managementFeeRate, managementFeePct]
   );
 
   const handlePrintQuittance = useCallback(
@@ -249,16 +255,16 @@ export const RealEstateFinanceView: React.FC<any> = () => {
 
   const handleOpenShareReceipt = useCallback(
     (lease: RealEstateLease) => {
-      const fee = Math.round(lease.monthlyRentDzd * 0.1);
+      const fee = Math.round(lease.monthlyRentDzd * managementFeeRate);
       const net = lease.monthlyRentDzd - fee;
       const page = buildReceiptPrintPage(lease);
       const shareText = [
         `Atrium Immobilier — ${page.title}`,
         `Bien : ${lease.propertyTitle}`,
         `Locataire : ${lease.tenantName}`,
-        `Loyer : ${formatMoney(lease.monthlyRentDzd, language)}`,
-        `Honoraires gestion (10%) : ${formatMoney(fee, language)}`,
-        `Net Bailleur : ${formatMoney(net, language)}`,
+        `Loyer : ${formatMoney(lease.monthlyRentDzd, businessCurrency)}`,
+        `Honoraires gestion (${managementFeePct}%) : ${formatMoney(fee, businessCurrency)}`,
+        `Net Bailleur : ${formatMoney(net, businessCurrency)}`,
       ].join('\n');
       setSharePayload({
         title: `Quittance · ${lease.tenantName}`,
@@ -267,14 +273,14 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         printPage: page,
       });
     },
-    [buildReceiptPrintPage, language]
+    [buildReceiptPrintPage, businessCurrency, managementFeeRate, managementFeePct]
   );
 
   const handleDisburseToOwner = useCallback(
     (lease: RealEstateLease) => {
-      if (settledBailleurIds.includes(lease.id)) return;
+      if (isReadOnlyAuditor || settledBailleurIds.includes(lease.id)) return;
       const tvaRate = businessConfig.defaultTvaRate ?? 19;
-      const feeHt = Math.round(lease.monthlyRentDzd * 0.1);
+      const feeHt = Math.round(lease.monthlyRentDzd * managementFeeRate);
       const feeTva = Math.round(feeHt * (tvaRate / 100));
       const net = Math.max(0, lease.monthlyRentDzd - feeHt - feeTva);
       const refCode = formatRealEstateSequentialCode('QTC', ownerLedger.map((e) => e.reference));
@@ -379,20 +385,22 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         reference: refCode,
         unifiedPaymentId: paymentId,
         journalEntryId: journalId,
-        notes: `Reversement net bailleur après honoraires (${formatMoney(feeHt + feeTva, language)})`,
+        notes: `Reversement net bailleur après honoraires (${formatMoney(feeHt + feeTva, businessCurrency)})`,
       });
       showToast(
         isAr
-          ? `تم تحويل صافي الإيجار للمالك (${formatMoney(net, language)})`
+          ? `تم تحويل صافي الإيجار للمالك (${formatMoney(net, businessCurrency)})`
           : isEn
-          ? `Owner disbursement persisted (${formatMoney(net, language)})`
-          : `Reversement bailleur enregistré (${formatMoney(net, language)})`,
+          ? `Owner disbursement persisted (${formatMoney(net, businessCurrency)})`
+          : `Reversement bailleur enregistré (${formatMoney(net, businessCurrency)})`,
         'success'
       );
     },
     [
+      isReadOnlyAuditor,
       settledBailleurIds,
       businessConfig.defaultTvaRate,
+      managementFeeRate,
       ownerLedger,
       ensurePartyForEntity,
       createUnifiedDocument,
@@ -401,7 +409,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
       recordOwnerPayout,
       isAr,
       isEn,
-      language,
+      businessCurrency,
     ]
   );
 
@@ -421,9 +429,9 @@ export const RealEstateFinanceView: React.FC<any> = () => {
       'Locataire',
       'Téléphone',
       'Agence / Branche',
-      'Loyer Quittancé (DZD)',
-      'Commission Agence 10% (DZD)',
-      'Net Bailleur (DZD)',
+      `Loyer Quittancé (${businessCurrency})`,
+      `Commission Agence ${managementFeePct}% (${businessCurrency})`,
+      `Net Bailleur (${businessCurrency})`,
       'Statut Reversement',
     ];
     const rows = sortedFinanceLeases.map((l) => {
@@ -436,14 +444,14 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         l.tenantPhone,
         b.name,
         l.monthlyRentDzd,
-        Math.round(l.monthlyRentDzd * 0.1),
-        Math.round(l.monthlyRentDzd * 0.9),
+        Math.round(l.monthlyRentDzd * managementFeeRate),
+        Math.round(l.monthlyRentDzd * netOwnerRate),
         isSettled ? 'Reversé' : 'À reverser',
       ];
     });
     downloadCsvSafe(`quittances_bailleurs_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(isAr ? 'تم تصدير كشف التحويلات' : 'Export CSV des règlements bailleurs généré', 'info');
-  }, [sortedFinanceLeases, branchesById, currentBranch, language, settledBailleurIds, isAr]);
+  }, [sortedFinanceLeases, branchesById, currentBranch, language, settledBailleurIds, isAr, businessCurrency, managementFeePct, managementFeeRate, netOwnerRate]);
 
   const activeFiltersCount = branchFilter !== 'All' ? 1 : 0;
   const hasAnyFilters = settlementFilter !== 'all' || branchFilter !== 'All' || searchQuery.trim().length > 0;
@@ -528,15 +536,15 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         header: isAr ? 'مبلغ الإيجار' : 'Loyer Quittancé',
         width: '1.5*',
         sortable: true,
-        renderCell: (l) => <span className="tabular-nums t-small font-semibold text-[var(--ink)]">{formatMoney(l.monthlyRentDzd, language)}</span>,
+        renderCell: (l) => <span className="tabular-nums t-small font-semibold text-[var(--ink)]">{formatMoney(l.monthlyRentDzd, businessCurrency)}</span>,
       },
       {
         key: 'commission',
-        header: isAr ? 'عمولة الوكالة' : 'Com. (10%)',
+        header: isAr ? 'عمولة الوكالة' : `Com. (${managementFeePct}%)`,
         width: '1.3*',
         renderCell: (l) => (
           <span className="tabular-nums t-small text-blue-600 dark:text-blue-400 font-semibold">
-            {formatMoney(l.monthlyRentDzd * 0.1, language)}
+            {formatMoney(l.monthlyRentDzd * managementFeeRate, businessCurrency)}
           </span>
         ),
       },
@@ -547,7 +555,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         sortable: true,
         renderCell: (l) => (
           <span className="tabular-nums t-small font-semibold text-emerald-600 dark:text-emerald-400">
-            {formatMoney(l.monthlyRentDzd * 0.9, language)}
+            {formatMoney(l.monthlyRentDzd * netOwnerRate, businessCurrency)}
           </span>
         ),
       },
@@ -572,7 +580,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         },
       },
     ],
-    [branchesById, currentBranch, language, settledBailleurIds, isAr, isEn]
+    [branchesById, currentBranch, language, settledBailleurIds, isAr, isEn, businessCurrency, managementFeePct, managementFeeRate, netOwnerRate]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -641,16 +649,16 @@ export const RealEstateFinanceView: React.FC<any> = () => {
           label: isAr ? 'إجمالي الإيجارات المحصلة' : 'Masse des Loyers Appelée',
           badgeText: isAr ? `${leases.length} وصل سارٍ` : `${leases.length} baux quittancés`,
           count: totalMonthlyRents,
-          formatValue: (v) => formatMoney(v, language),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           tone: 'emerald',
           isActive: settlementFilter === 'loyers',
           onToggle: () => setSettlementFilter((prev) => (prev === 'loyers' ? 'all' : 'loyers')),
         }}
         secondaryCard={{
-          label: isAr ? 'عمولة التسيير (10%)' : 'Honoraires Gestion Agence',
-          badgeText: isAr ? 'إيراد الوكالة' : 'Revenu agence 10%',
+          label: isAr ? `عمولة التسيير (${managementFeePct}%)` : 'Honoraires Gestion Agence',
+          badgeText: isAr ? 'إيراد الوكالة' : `Revenu agence ${managementFeePct}%`,
           count: totalCommissions,
-          formatValue: (v) => formatMoney(v, language),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           tone: 'terracotta',
           isActive: settlementFilter === 'commissions',
           onToggle: () => setSettlementFilter((prev) => (prev === 'commissions' ? 'all' : 'commissions')),
@@ -662,8 +670,8 @@ export const RealEstateFinanceView: React.FC<any> = () => {
           badgeSuffix: isAr ? ' مسوى' : ' réglés',
           valueCount: netOwnerDisbursal,
           valuePrefix: '',
-          formatValue: (v) => formatMoney(v, language),
-          caption: isAr ? 'صافي التحويل البنكي بعد خصم العمولة' : 'Net propriétaire après prélèvement 10%',
+          formatValue: (v) => formatMoney(v, businessCurrency),
+          caption: isAr ? 'صافي التحويل البنكي بعد خصم العمولة' : `Net propriétaire après prélèvement ${managementFeePct}%`,
         }}
       />
 
@@ -743,17 +751,17 @@ export const RealEstateFinanceView: React.FC<any> = () => {
               isPinned: pinnedIds.has(l.id),
               statusLabel: isSettled ? (isAr ? 'تم التحويل' : 'Reversé') : isAr ? 'بانتظار التحويل' : 'À reverser',
               statusVariant: isSettled ? 'active' : 'warning',
-              metricPrimary: formatMoney(l.monthlyRentDzd, language),
-              metricSecondary: `Net: ${formatMoney(l.monthlyRentDzd * 0.9, language)}`,
+              metricPrimary: formatMoney(l.monthlyRentDzd, businessCurrency),
+              metricSecondary: `Net: ${formatMoney(l.monthlyRentDzd * netOwnerRate, businessCurrency)}`,
               detailCol1: { heading: isAr ? 'المستأجر' : 'Locataire', primaryText: l.tenantName },
-              detailCol2: { heading: 'Com. 10%', primaryText: formatMoney(l.monthlyRentDzd * 0.1, language) },
-              detailCol3: { heading: 'Net Bailleur', primaryText: formatMoney(l.monthlyRentDzd * 0.9, language) },
+              detailCol2: { heading: `Com. ${managementFeePct}%`, primaryText: formatMoney(l.monthlyRentDzd * managementFeeRate, businessCurrency) },
+              detailCol3: { heading: 'Net Bailleur', primaryText: formatMoney(l.monthlyRentDzd * netOwnerRate, businessCurrency) },
             };
           }}
           getFanActions={(l): KineticRowFanAction[] => {
             const isSettled = settledBailleurIds.includes(l.id);
             const list: KineticRowFanAction[] = [];
-            if (!isSettled) {
+            if (!isSettled && !isReadOnlyAuditor) {
               list.push({
                 id: 'disburse',
                 label: isAr ? 'تحويل للمالك' : 'Reverser',
@@ -791,7 +799,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
           getDetailActions={(l): KineticDetailAction[] => {
             const isSettled = settledBailleurIds.includes(l.id);
             return [
-              ...(!isSettled
+              ...(!isSettled && !isReadOnlyAuditor
                 ? [
                     {
                       id: 'disburse',
@@ -880,13 +888,17 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                       primary: true,
                       onClick: () => handlePrintQuittance(lease),
                     },
-                    {
-                      id: 'disburse',
-                      label: isSettled ? 'Reversé ✓' : 'Reverser Net',
-                      icon: <Send size={16} />,
-                      disabled: isSettled,
-                      onClick: () => handleDisburseToOwner(lease),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'disburse',
+                            label: isSettled ? 'Reversé ✓' : 'Reverser Net',
+                            icon: <Send size={16} />,
+                            disabled: isSettled,
+                            onClick: () => handleDisburseToOwner(lease),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'share',
                       label: isAr ? 'مشاركة' : 'Partager',
@@ -901,7 +913,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                 <>
                   <InspectorSection index={1} title={isAr ? 'مبلغ الإيجار المحصل' : 'Loyer Mensuel Quittancé'}>
                     <InspectorBigStat
-                      value={formatMoney(lease.monthlyRentDzd, language)}
+                      value={formatMoney(lease.monthlyRentDzd, businessCurrency)}
                       tone="ok"
                       caption="Quittance de loyer délivrée au locataire valant décharge intégrale."
                     />
@@ -910,8 +922,8 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                     <InspectorCard>
                       <InspectorKeyValue label="Bien loué" value={lease.propertyTitle} mono={false} />
                       <InspectorKeyValue label="Locataire" value={lease.tenantName} mono={false} />
-                      <InspectorKeyValue label="Honoraires Agence (10%)" value={`-${formatMoney(lease.monthlyRentDzd * 0.1, language)}`} tone="warn" />
-                      <InspectorKeyValue label="Solde Net Bailleur" value={formatMoney(lease.monthlyRentDzd * 0.9, language)} tone="ok" isLast />
+                      <InspectorKeyValue label={`Honoraires Agence (${managementFeePct}%)`} value={`-${formatMoney(lease.monthlyRentDzd * managementFeeRate, businessCurrency)}`} tone="warn" />
+                      <InspectorKeyValue label="Solde Net Bailleur" value={formatMoney(lease.monthlyRentDzd * netOwnerRate, businessCurrency)} tone="ok" isLast />
                     </InspectorCard>
                   </InspectorSection>
                 </>
@@ -921,7 +933,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                 <>
                   <InspectorSection index={1} title={isAr ? 'الضمان المالي' : 'Dépôt de Garantie Séquestré'}>
                     <InspectorBigStat
-                      value={formatMoney(lease.securityDepositDzd, language)}
+                      value={formatMoney(lease.securityDepositDzd, businessCurrency)}
                       tone="default"
                       caption={`${lease.paymentFrequency || lease.paymentCycle} · Échéance ${lease.endDate}`}
                     />
@@ -940,20 +952,22 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                   <InspectorSection index={1} title={isAr ? 'أمر التحويل للمالك' : 'Ordre de Virement Propriétaire'}>
                     <InspectorCard>
                       <InspectorKeyValue label="Bénéficiaire" value={lease.ownerName || 'Propriétaire du bien'} mono={false} />
-                      <InspectorKeyValue label="Montant Net" value={formatMoney(lease.monthlyRentDzd * 0.9, language)} tone="ok" />
+                      <InspectorKeyValue label="Montant Net" value={formatMoney(lease.monthlyRentDzd * netOwnerRate, businessCurrency)} tone="ok" />
                       <InspectorKeyValue label="Statut" value={isSettled ? 'Virement exécuté' : 'En attente de virement'} mono={false} tone={isSettled ? 'ok' : 'warn'} isLast />
                     </InspectorCard>
                   </InspectorSection>
-                  <InspectorSection index={2}>
-                    <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact className="mb-3" />
-                    <InspectorWideButton
-                      label={isSettled ? 'Virement Exécuté ✓' : 'Reverser le Net Bailleur'}
-                      icon={<Send size={15} />}
-                      tone="accent"
-                      disabled={isSettled}
-                      onClick={() => handleDisburseToOwner(lease)}
-                    />
-                  </InspectorSection>
+                  {!isReadOnlyAuditor && (
+                    <InspectorSection index={2}>
+                      <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact className="mb-3" />
+                      <InspectorWideButton
+                        label={isSettled ? 'Virement Exécuté ✓' : 'Reverser le Net Bailleur'}
+                        icon={<Send size={15} />}
+                        tone="accent"
+                        disabled={isSettled}
+                        onClick={() => handleDisburseToOwner(lease)}
+                      />
+                    </InspectorSection>
+                  )}
                 </>
               )}
 
@@ -999,7 +1013,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                       <td className="py-2 px-3 text-[var(--muted)]">{entry.entryDate}</td>
                       <td className={`py-2 px-3 text-right font-semibold ${entry.entryType === 'MaintenanceDebit' ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
                         {entry.entryType === 'MaintenanceDebit' ? '-' : ''}
-                        {formatMoney(entry.amountDzd, language)}
+                        {formatMoney(entry.amountDzd, businessCurrency)}
                       </td>
                     </tr>
                   ))}

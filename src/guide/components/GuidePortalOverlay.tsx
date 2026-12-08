@@ -85,6 +85,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     activeRentalRole,
     activeFreelanceRole,
     activeScreen,
+    businessConfig,
   } = useAtriumSelector(
     (s) => ({
       accountId: s.account?.id || null,

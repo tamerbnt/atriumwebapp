@@ -11,6 +11,7 @@ import {
 } from '@/atrium';
 import { useDashboardShellState } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useLogisticsData } from './logisticsData';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
@@ -38,7 +39,9 @@ import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboar
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 
 export const LogisticsDashboardView: React.FC = () => {
-  const { t, language, isRtl } = useTranslation();
+  const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -47,7 +50,7 @@ export const LogisticsDashboardView: React.FC = () => {
     lastSyncedAt,
   } = useDashboardShellState();
 
-  const { shipments, discharges, remittances, addShipment, resetLogisticsDemoData } =
+  const { shipments, discharges, remittances, addShipment } =
     useLogisticsData();
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
@@ -82,10 +85,10 @@ export const LogisticsDashboardView: React.FC = () => {
   );
   const wilayaCriteria = useMemo(
     () => [
-      { id: 'cod', label: 'COD', format: 'currency' as const, currency: 'DZD' },
+      { id: 'cod', label: 'COD', format: 'currency' as const, currency: businessCurrency },
       { id: 'parcels', label: localizeText(language, 'Colis', 'Parcels', 'طرود'), format: 'number' as const },
     ],
-    [language]
+    [language, businessCurrency]
   );
 
   const data = useMemo(
@@ -125,24 +128,26 @@ export const LogisticsDashboardView: React.FC = () => {
     >
       <DashboardHeader
         extraActions={
-          <div className="flex items-center gap-2 flex-wrap max-w-full">
-            <AtriumButton
-              variant="outline"
-              size="md"
-              icon={<MapPin size={15} />}
-              onClick={() => setIsTariffModalOpen(true)}
-            >
-              {localizeText(language, 'Tarifs Wilaya', 'Wilaya Rates', 'تعريفات الولايات')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<Plus size={15} />}
-              onClick={() => setIsShipModalOpen(true)}
-            >
-              {localizeText(language, 'Nouvel envoi', 'New Parcel', 'طرد جديد')}
-            </AtriumButton>
-          </div>
+          !isReadOnlyAuditor ? (
+            <div className="flex items-center gap-2 flex-wrap max-w-full">
+              <AtriumButton
+                variant="outline"
+                size="md"
+                icon={<MapPin size={15} />}
+                onClick={() => setIsTariffModalOpen(true)}
+              >
+                {localizeText(language, 'Tarifs Wilaya', 'Wilaya Rates', 'تعريفات الولايات')}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="md"
+                icon={<Plus size={15} />}
+                onClick={() => setIsShipModalOpen(true)}
+              >
+                {localizeText(language, 'Nouvel envoi', 'New Parcel', 'طرد جديد')}
+              </AtriumButton>
+            </div>
+          ) : undefined
         }
       />
 
@@ -164,7 +169,7 @@ export const LogisticsDashboardView: React.FC = () => {
             value={data.codCollected}
             deltaPercent={data.codDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.codSpark}
             filter={makeFilter('cod', fullTf)}
             emptyMessage={localizeText(
@@ -244,7 +249,7 @@ export const LogisticsDashboardView: React.FC = () => {
             state={resolveChartState(data.waterfallSteps.length > 0)}
             steps={data.waterfallSteps}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('waterfall', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -332,15 +337,19 @@ export const LogisticsDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <LogisticsShipmentModal
-        isOpen={isShipModalOpen}
-        onClose={() => setIsShipModalOpen(false)}
-        onSave={addShipment}
-      />
-      <WilayaTariffModal
-        isOpen={isTariffModalOpen}
-        onClose={() => setIsTariffModalOpen(false)}
-      />
+      {!isReadOnlyAuditor && (
+        <>
+          <LogisticsShipmentModal
+            isOpen={isShipModalOpen}
+            onClose={() => setIsShipModalOpen(false)}
+            onSave={addShipment}
+          />
+          <WilayaTariffModal
+            isOpen={isTariffModalOpen}
+            onClose={() => setIsTariffModalOpen(false)}
+          />
+        </>
+      )}
     </DashboardBentoFrame>
   );
 };

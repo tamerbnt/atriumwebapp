@@ -86,6 +86,9 @@ function hhmm(isoOrTime?: string): string {
   return isoOrTime.slice(0, 10);
 }
 
+const todayIsoDate = (): string => new Date().toISOString().slice(0, 10);
+const FALLBACK_SORT_DATE = '1970-01-01';
+
 function sortRecent(events: HomeDailyEvent[]): HomeDailyEvent[] {
   return [...events].sort((a, b) => b.sortKey.localeCompare(a.sortKey));
 }
@@ -126,7 +129,7 @@ export function buildMembershipHistorique(params: {
       metricPrimary: ci.planName || 'RFID',
       metricSecondary: hhmm(ci.timestamp),
       timeLabel: hhmm(ci.timestamp),
-      sortKey: ci.timestamp || '2026-01-01',
+      sortKey: ci.timestamp || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'history',
       detailCols: [
@@ -154,14 +157,15 @@ export function buildMembershipHistorique(params: {
       metricPrimary: l.preferredPlanName || l.source || '—',
       metricSecondary: l.phoneNumber || '',
       timeLabel: hhmm(l.createdAt),
-      sortKey: l.createdAt || '2026-01-01',
+      sortKey: l.createdAt || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'website',
       onNavigate: () => openWebsiteInboxAction('inquiries'),
     });
   }
 
-  if (role !== 'staff') {
+  const isMembershipOpsOnly = ['staff', 'front_desk', 'coach'].includes(role);
+  if (!isMembershipOpsOnly) {
     for (const s of sales.slice(0, 6)) {
       events.push({
         id: `m-sale-${s.id}`,
@@ -174,7 +178,7 @@ export function buildMembershipHistorique(params: {
         metricPrimary: formatMoney(s.totalAmount, currency),
         metricSecondary: s.paymentMethod,
         timeLabel: hhmm(s.createdAt),
-        sortKey: s.createdAt || '2026-01-01',
+        sortKey: s.createdAt || FALLBACK_SORT_DATE,
         actorOrBranch: branchName,
         targetScreen: 'shop',
       });
@@ -193,7 +197,7 @@ export function buildMembershipHistorique(params: {
       metricPrimary: `${ev.enrolledCount}/${ev.capacity}`,
       metricSecondary: ev.startTime,
       timeLabel: ev.startTime,
-      sortKey: `2026-${ev.startTime}`,
+      sortKey: `${todayIsoDate()}-${ev.startTime}`,
       actorOrBranch: ev.roomOrArea || branchName,
       targetScreen: 'scheduler',
     });
@@ -210,7 +214,7 @@ export function buildMembershipHistorique(params: {
       statusTone: 'danger',
       metricPrimary: m.expirationDate?.slice(0, 10) || '—',
       timeLabel: m.expirationDate?.slice(0, 10) || '—',
-      sortKey: m.expirationDate || '2026-01-01',
+      sortKey: m.expirationDate || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'members',
     });
@@ -221,7 +225,7 @@ export function buildMembershipHistorique(params: {
     filters: [
       { id: 'checkin', label: l3(language, 'Passages', 'Check-ins', 'الدخول') },
       { id: 'lead', label: l3(language, 'Inscriptions', 'Inquiries', 'التسجيلات') },
-      ...(role !== 'staff' ? [{ id: 'sale', label: l3(language, 'Ventes', 'Sales', 'المبيعات') }] : []),
+      ...(!isMembershipOpsOnly ? [{ id: 'sale', label: l3(language, 'Ventes', 'Sales', 'المبيعات') }] : []),
       { id: 'class', label: l3(language, 'Séances', 'Classes', 'الحصص') },
       { id: 'renewal', label: l3(language, 'Échéances', 'Renewals', 'التجديدات') },
     ],
@@ -261,7 +265,7 @@ export function buildAppointmentHistorique(params: {
     timeLabel: a.startTime,
     sortKey: `${a.date || ''} ${a.startTime || ''}`,
     actorOrBranch: a.staffName || branchName,
-    targetScreen: role === 'staff' ? 'scheduler' : a.isPaid ? 'finance' : 'scheduler',
+    targetScreen: role === 'staff' || role === 'stylist' ? 'scheduler' : a.isPaid ? 'finance' : 'scheduler',
     detailCols: [
       { label: l3(language, 'Client', 'Client', 'الزبون'), value: a.clientName },
       { label: l3(language, 'Praticien', 'Specialist', 'المختص'), value: a.staffName || '—' },
@@ -307,7 +311,7 @@ export function buildPosHistorique(params: {
       metricPrimary: formatMoney(s.totalAmount, currency),
       metricSecondary: s.paymentMethod,
       timeLabel: hhmm(s.createdAt),
-      sortKey: s.createdAt || '2026-01-01',
+      sortKey: s.createdAt || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'registrations',
     });
@@ -324,7 +328,7 @@ export function buildPosHistorique(params: {
       statusTone: 'warning',
       metricPrimary: formatMoney(po.totalAmount, currency),
       timeLabel: l3(language, 'En caisse', 'Active', 'بالصندوق'),
-      sortKey: '2026-99-parked',
+      sortKey: po.parkedAt || `${todayIsoDate()}-99-parked`,
       actorOrBranch: branchName,
       targetScreen: 'shop',
     });
@@ -345,7 +349,7 @@ export function buildPosHistorique(params: {
       metricPrimary: `${p.stockQuantity} ${p.unit || 'u'}`,
       metricSecondary: `Min ${p.reorderLevel}`,
       timeLabel: l3(language, 'Stock', 'Stock', 'المخزون'),
-      sortKey: '2026-00-stock',
+      sortKey: `${todayIsoDate()}-00-stock`,
       actorOrBranch: branchName,
       targetScreen: 'scheduler',
     });
@@ -407,14 +411,15 @@ export function buildEducationHistorique(params: {
       statusTone: ad.stage === 'Admitted' || ad.stage === 'Enrolled' ? 'positive' : ad.stage === 'Declined' ? 'danger' : 'warning',
       metricPrimary: ad.desiredCourseTitle || '—',
       timeLabel: l3(language, 'Candidat', 'Applicant', 'مترشح'),
-      sortKey: '2026-01-adm',
+      sortKey: ad.submittedAt || `${todayIsoDate()}-01-adm`,
       actorOrBranch: branchName,
       targetScreen: 'website',
       onNavigate: () => openWebsiteInboxAction('admissions'),
     });
   }
 
-  if (role !== 'staff') {
+  const isEduInstructor = role === 'staff' || role === 'instructor';
+  if (!isEduInstructor) {
     for (const en of enrollments.filter((x) => x.balanceDue > 0 || x.paymentStatus === 'Paid').slice(0, 5)) {
       events.push({
         id: `edu-enr-${en.id}`,
@@ -426,7 +431,7 @@ export function buildEducationHistorique(params: {
         statusTone: en.paymentStatus === 'Paid' ? 'positive' : en.paymentStatus === 'Overdue' ? 'danger' : 'warning',
         metricPrimary: formatMoney(en.balanceDue, currency),
         timeLabel: l3(language, 'Échéance', 'Billing', 'القسط'),
-        sortKey: '2026-02-enr',
+        sortKey: en.enrollmentDate || `${todayIsoDate()}-02-enr`,
         actorOrBranch: branchName,
         targetScreen: 'finance',
       });
@@ -438,7 +443,7 @@ export function buildEducationHistorique(params: {
     filters: [
       { id: 'session', label: l3(language, 'Séances', 'Classes', 'الحصص') },
       { id: 'admission', label: l3(language, 'Admissions', 'Admissions', 'القبول') },
-      ...(role !== 'staff' ? [{ id: 'tuition', label: l3(language, 'Scolarité', 'Tuition', 'الأقساط') }] : []),
+      ...(!isEduInstructor ? [{ id: 'tuition', label: l3(language, 'Scolarité', 'Tuition', 'الأقساط') }] : []),
     ],
   };
 }
@@ -471,7 +476,7 @@ export function buildProjectMilestoneHistorique(params: {
         statusTone: p.status === 'closed' || p.status === 'completed' ? 'neutral' : 'positive',
         metricPrimary: formatMoney(p.budgetCapDzd, currency),
         timeLabel: p.endDate?.slice(0, 10) || '—',
-        sortKey: p.endDate || '2026-01-01',
+        sortKey: p.endDate || FALLBACK_SORT_DATE,
         actorOrBranch: p.projectManagerName || branchName,
         targetScreen: role === 'direction' ? 'pm_dir_projects' : 'pm_cp_projects',
         targetPmSubScreen: role === 'direction' ? 'dashboard' : 'portfolio',
@@ -496,7 +501,7 @@ export function buildProjectMilestoneHistorique(params: {
         statusTone: b.approvalStatus === 'approved' ? 'positive' : b.approvalStatus === 'revision_requested' ? 'danger' : 'warning',
         metricPrimary: `${b.resolutionDpi} DPI`,
         timeLabel: b.versionCode || 'V1',
-        sortKey: '2026-05-bat',
+        sortKey: b.uploadedAt || `${todayIsoDate()}-05-bat`,
         actorOrBranch: branchName,
         targetScreen: role === 'crea' ? 'pm_crea_kanban' : 'pm_cp_files',
         targetPmSubScreen: role === 'crea' ? 'demandes' : 'bat',
@@ -513,7 +518,7 @@ export function buildProjectMilestoneHistorique(params: {
         statusTone: po.status === 'delivered' ? 'positive' : 'warning',
         metricPrimary: formatMoney(po.totalCostDzd, currency),
         timeLabel: po.orderNumber,
-        sortKey: '2026-04-po',
+        sortKey: po.createdAt || `${todayIsoDate()}-04-po`,
         actorOrBranch: branchName,
         targetScreen: 'pm_cp_orders',
         targetPmSubScreen: 'orders',
@@ -575,7 +580,7 @@ export function buildProjectMilestoneHistorique(params: {
             : 'warning',
         metricPrimary: formatMoney(e.amountDzd, currency),
         timeLabel: e.createdAt?.slice(0, 10) || '—',
-        sortKey: e.createdAt || '2026-01-01',
+        sortKey: e.createdAt || FALLBACK_SORT_DATE,
         actorOrBranch: e.declaredByUserName || branchName,
         targetScreen: role === 'compta' ? 'pm_compta_expenses' : 'pm_dir_approvals',
         targetPmSubScreen: role === 'compta' ? 'expenses' : 'approvals',
@@ -595,7 +600,7 @@ export function buildProjectMilestoneHistorique(params: {
         statusTone: b.status === 'disbursed' ? 'positive' : 'warning',
         metricPrimary: formatMoney(b.totalAmountDzd, currency),
         timeLabel: b.batchNumber,
-        sortKey: '2026-03-pay',
+        sortKey: b.periodLabel || `${todayIsoDate()}-03-pay`,
         actorOrBranch: branchName,
         targetScreen: 'pm_compta_payroll',
         targetPmSubScreen: 'payroll',
@@ -638,7 +643,7 @@ export function buildVenueHistorique(params: {
       statusTone: b.status === 'CheckedIn' || b.status === 'Confirmed' ? 'positive' : b.status === 'Cancelled' ? 'danger' : 'warning',
       metricPrimary: formatMoney(b.totalAmount, currency),
       timeLabel: hhmm(b.startDateTime),
-      sortKey: b.startDateTime || '2026-01-01',
+      sortKey: b.startDateTime || FALLBACK_SORT_DATE,
       actorOrBranch: b.unitName || branchName,
       targetScreen: 'scheduler',
     });
@@ -655,7 +660,7 @@ export function buildVenueHistorique(params: {
       statusTone: d.status === 'Held' ? 'warning' : d.status === 'Released' ? 'positive' : 'danger',
       metricPrimary: formatMoney(d.amount, currency),
       timeLabel: d.paymentMethod,
-      sortKey: '2026-02-dep',
+      sortKey: d.heldAt || `${todayIsoDate()}-02-dep`,
       actorOrBranch: d.unitName || branchName,
       targetScreen: 'finance',
     });
@@ -693,7 +698,7 @@ export function buildFreelanceHistorique(params: {
       statusTone: tl.isInvoiced ? 'positive' : 'warning',
       metricPrimary: `${(tl.durationSeconds / 3600).toFixed(1)}h`,
       timeLabel: tl.date,
-      sortKey: tl.date || '2026-01-01',
+      sortKey: tl.date || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'analytics',
     });
@@ -710,7 +715,7 @@ export function buildFreelanceHistorique(params: {
       statusTone: inv.status === 'Paid' ? 'positive' : inv.status === 'Overdue' ? 'danger' : 'warning',
       metricPrimary: formatMoney(inv.totalAmount, inv.currency || currency),
       timeLabel: inv.dueDate,
-      sortKey: inv.dueDate || '2026-01-01',
+      sortKey: inv.dueDate || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'shop',
     });
@@ -727,7 +732,7 @@ export function buildFreelanceHistorique(params: {
       statusTone: pr.status === 'Accepted' ? 'positive' : pr.status === 'Declined' ? 'danger' : 'warning',
       metricPrimary: formatMoney(pr.proposedBudget, pr.currency || currency),
       timeLabel: pr.validUntil,
-      sortKey: pr.validUntil || '2026-01-01',
+      sortKey: pr.validUntil || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'registrations',
     });
@@ -744,7 +749,7 @@ export function buildFreelanceHistorique(params: {
       statusTone: pj.stage === 'Approved' || pj.stage === 'Billed' ? 'positive' : 'info',
       metricPrimary: formatMoney(pj.budget, pj.currency || currency),
       timeLabel: pj.deadline,
-      sortKey: pj.deadline || '2026-01-01',
+      sortKey: pj.deadline || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'scheduler',
     });
@@ -783,7 +788,7 @@ export function buildTradingHistorique(params: {
       statusTone: d.status === 'Paid' ? 'positive' : d.status === 'Canceled' ? 'danger' : 'warning',
       metricPrimary: formatMoney(d.netToPay, d.currency || currency),
       timeLabel: d.date,
-      sortKey: d.date || '2026-01-01',
+      sortKey: d.date || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'trading_sales',
     });
@@ -800,7 +805,7 @@ export function buildTradingHistorique(params: {
       statusTone: p.status === 'Paid' || p.status === 'Received' ? 'positive' : 'warning',
       metricPrimary: formatMoney(p.totalTtc, p.currency || currency),
       timeLabel: p.orderDate,
-      sortKey: p.orderDate || '2026-01-01',
+      sortKey: p.orderDate || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'trading_purchases',
     });
@@ -817,7 +822,7 @@ export function buildTradingHistorique(params: {
       statusTone: 'info',
       metricPrimary: formatMoney(w.totalValuationDzd, currency),
       timeLabel: w.code,
-      sortKey: '2026-00-depot',
+      sortKey: `${todayIsoDate()}-00-depot`,
       actorOrBranch: w.city || branchName,
       targetScreen: 'trading_inventory',
     });
@@ -856,7 +861,7 @@ export function buildMedicalHistorique(params: {
       statusTone: c.urgencyLevel === 'Urgence' ? 'danger' : c.status === 'InConsultation' ? 'positive' : 'warning',
       metricPrimary: formatMoney(c.consultationFeeDzd, currency),
       timeLabel: c.ticketNumber || '—',
-      sortKey: `2026-05-${c.id}`,
+      sortKey: c.checkInTime || `${todayIsoDate()}-05-${c.id}`,
       actorOrBranch: c.doctorName || branchName,
       targetScreen: 'scheduler',
     });
@@ -873,7 +878,7 @@ export function buildMedicalHistorique(params: {
       statusTone: a.status === 'InRoom' || a.status === 'Arrived' ? 'positive' : 'info',
       metricPrimary: a.startTime,
       timeLabel: a.startTime,
-      sortKey: `2026-04-${a.startTime}`,
+      sortKey: `${a.date || todayIsoDate()}-${a.startTime}`,
       actorOrBranch: a.doctorName || branchName,
       targetScreen: 'agenda',
     });
@@ -890,7 +895,7 @@ export function buildMedicalHistorique(params: {
       statusTone: rx.isSigned ? 'positive' : 'warning',
       metricPrimary: `${rx.items?.length || 0} méd.`,
       timeLabel: rx.prescriptionDate,
-      sortKey: rx.prescriptionDate || '2026-01-01',
+      sortKey: rx.prescriptionDate || FALLBACK_SORT_DATE,
       actorOrBranch: rx.doctorName || branchName,
       targetScreen: 'shop',
     });
@@ -907,7 +912,7 @@ export function buildMedicalHistorique(params: {
       statusTone: cl.status === 'Reimbursed' ? 'positive' : cl.status === 'Rejected' ? 'danger' : 'warning',
       metricPrimary: formatMoney(cl.totalAmountDzd, currency),
       timeLabel: cl.ngapCode,
-      sortKey: '2026-02-chifa',
+      sortKey: cl.submissionDate || `${todayIsoDate()}-02-chifa`,
       actorOrBranch: branchName,
       targetScreen: 'finance',
     });
@@ -947,7 +952,7 @@ export function buildGarageHistorique(params: {
       statusTone: o.status === 'ReadyForPickup' || o.status === 'Delivered' ? 'positive' : o.status === 'WaitingParts' ? 'danger' : 'warning',
       metricPrimary: formatMoney(o.finalCostDzd || o.estimatedCostDzd, currency),
       timeLabel: o.orderNumber,
-      sortKey: `2026-05-${o.orderNumber}`,
+      sortKey: o.openedDate || `${todayIsoDate()}-05-${o.orderNumber}`,
       actorOrBranch: o.technicianName || branchName,
       targetScreen: 'scheduler',
     });
@@ -965,7 +970,7 @@ export function buildGarageHistorique(params: {
         statusTone: inv.isPaid ? 'positive' : 'warning',
         metricPrimary: formatMoney(inv.netToPayDzd || inv.totalTtc, currency),
         timeLabel: inv.invoiceNumber,
-        sortKey: `2026-04-${inv.invoiceNumber}`,
+        sortKey: inv.issuedDate || `${todayIsoDate()}-04-${inv.invoiceNumber}`,
         actorOrBranch: branchName,
         targetScreen: 'finance',
       });
@@ -983,7 +988,7 @@ export function buildGarageHistorique(params: {
       statusTone: 'danger',
       metricPrimary: `${p.stockQuantity} ${p.unit || 'u'}`,
       timeLabel: p.locationBin || 'Magasin',
-      sortKey: '2026-01-parts',
+      sortKey: `${todayIsoDate()}-01-parts`,
       actorOrBranch: branchName,
       targetScreen: 'shop',
     });
@@ -1023,7 +1028,7 @@ export function buildRealEstateHistorique(params: {
       statusTone: v.clientImpression === 'OfferSubmitted' || v.clientImpression === 'Interested' ? 'positive' : 'neutral',
       metricPrimary: v.negotiatorName || 'Agent',
       timeLabel: hhmm(v.visitTimestamp),
-      sortKey: v.visitTimestamp || '2026-01-01',
+      sortKey: v.visitTimestamp || FALLBACK_SORT_DATE,
       actorOrBranch: v.negotiatorName || branchName,
       targetScreen: 'registrations',
     });
@@ -1041,7 +1046,7 @@ export function buildRealEstateHistorique(params: {
         statusTone: q.isDisbursedToOwner ? 'positive' : 'warning',
         metricPrimary: formatMoney(q.totalCollectedDzd, currency),
         timeLabel: `${q.periodMonth}/${q.periodYear}`,
-        sortKey: `2026-04-${q.periodYear}${q.periodMonth}`,
+        sortKey: `${q.periodYear || todayIsoDate().slice(0, 4)}-${String(q.periodMonth || 1).padStart(2, '0')}`,
         actorOrBranch: branchName,
         targetScreen: 'finance',
       });
@@ -1060,7 +1065,7 @@ export function buildRealEstateHistorique(params: {
         statusTone: m.status === 'Active' ? 'positive' : 'warning',
         metricPrimary: formatMoney(m.askingPriceDzd, currency),
         timeLabel: m.mandateNumber,
-        sortKey: '2026-03-mandate',
+        sortKey: m.signedDate || `${todayIsoDate()}-03-mandate`,
         actorOrBranch: branchName,
         targetScreen: 'realestate_mandates',
       });
@@ -1078,7 +1083,7 @@ export function buildRealEstateHistorique(params: {
       statusTone: ins.isSigned ? 'positive' : 'warning',
       metricPrimary: ins.generalCondition,
       timeLabel: ins.inspectionDate,
-      sortKey: ins.inspectionDate || '2026-01-01',
+      sortKey: ins.inspectionDate || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'registrations',
     });
@@ -1118,7 +1123,7 @@ export function buildManufacturingHistorique(params: {
         statusTone: o.status === 'Completed' ? 'positive' : o.status === 'QC' || o.status === 'QC_Pending' ? 'warning' : 'info',
         metricPrimary: `${o.actualQuantityProduced || 0}/${o.targetQuantity}`,
         timeLabel: o.dueDate,
-        sortKey: o.dueDate || '2026-01-01',
+        sortKey: o.dueDate || FALLBACK_SORT_DATE,
         actorOrBranch: branchName,
         targetScreen: 'scheduler',
       });
@@ -1137,7 +1142,7 @@ export function buildManufacturingHistorique(params: {
         statusTone: q.verdict === 'Accepted' ? 'positive' : q.verdict === 'Quarantined' || q.verdict === 'Scrapped' ? 'danger' : 'warning',
         metricPrimary: `${q.acceptedQuantity}/${q.inspectedQuantity}`,
         timeLabel: q.batchLotNumber,
-        sortKey: '2026-03-qc',
+        sortKey: q.inspectionDate || `${todayIsoDate()}-03-qc`,
         actorOrBranch: branchName,
         targetScreen: 'finance',
       });
@@ -1156,7 +1161,7 @@ export function buildManufacturingHistorique(params: {
         statusTone: 'danger',
         metricPrimary: `${m.availableStock} ${m.unit}`,
         timeLabel: m.warehouseLocation || 'Magasin',
-        sortKey: '2026-01-mat',
+        sortKey: `${todayIsoDate()}-01-mat`,
         actorOrBranch: branchName,
         targetScreen: 'members',
       });
@@ -1200,7 +1205,7 @@ export function buildLegalHistorique(params: {
         statusTone: d.status === 'publie_conservation' ? 'positive' : 'warning',
         metricPrimary: formatMoney(d.transactionValueDzd, currency),
         timeLabel: d.repertoireNumber,
-        sortKey: '2026-05-deed',
+        sortKey: d.signingDate || `${todayIsoDate()}-05-deed`,
         actorOrBranch: branchName,
         targetScreen: 'members',
       });
@@ -1217,7 +1222,7 @@ export function buildLegalHistorique(params: {
         statusTone: s.status === 'validated' ? 'positive' : 'warning',
         metricPrimary: formatMoney(s.totalDebitDzd, currency),
         timeLabel: s.date,
-        sortKey: s.date || '2026-01-01',
+        sortKey: s.date || FALLBACK_SORT_DATE,
         actorOrBranch: branchName,
         targetScreen: 'finance',
       });
@@ -1250,7 +1255,7 @@ export function buildLegalHistorique(params: {
         statusTone: dl.status === 'critical' ? 'danger' : dl.status === 'approaching' ? 'warning' : 'positive',
         metricPrimary: dl.terminalExpiryDate,
         timeLabel: dl.terminalExpiryDate,
-        sortKey: dl.terminalExpiryDate || '2026-01-01',
+        sortKey: dl.terminalExpiryDate || FALLBACK_SORT_DATE,
         actorOrBranch: dl.courtJurisdiction || branchName,
         targetScreen: 'scheduler',
       });
@@ -1266,7 +1271,7 @@ export function buildLegalHistorique(params: {
         statusTone: m.status === 'Closed' ? 'neutral' : 'positive',
         metricPrimary: formatMoney(m.retainerAmountDzd, currency),
         timeLabel: m.matterNumber,
-        sortKey: '2026-02-matter',
+        sortKey: m.openedDate || `${todayIsoDate()}-02-matter`,
         actorOrBranch: branchName,
         targetScreen: 'members',
       });
@@ -1284,7 +1289,7 @@ export function buildLegalHistorique(params: {
       statusTone: 'positive',
       metricPrimary: formatMoney(r.netCollectedDzd, currency),
       timeLabel: r.receiptNumber,
-      sortKey: '2026-04-rec',
+      sortKey: r.date || `${todayIsoDate()}-04-rec`,
       actorOrBranch: branchName,
       targetScreen: 'finance',
     });
@@ -1335,7 +1340,7 @@ export function buildLogisticsHistorique(params: {
           : 'warning',
       metricPrimary: formatMoney(s.codAmountDzd, currency),
       timeLabel: s.destinationWilaya,
-      sortKey: `2026-05-${s.trackingCode}`,
+      sortKey: s.createdAt || `${todayIsoDate()}-05-${s.trackingCode}`,
       actorOrBranch: s.destinationWilaya || branchName,
       targetScreen: 'members',
     });
@@ -1352,7 +1357,7 @@ export function buildLogisticsHistorique(params: {
       statusTone: m.status === 'Reconciled' ? 'positive' : 'warning',
       metricPrimary: formatMoney(m.totalCodExpectedDzd, currency),
       timeLabel: m.zoneWilaya,
-      sortKey: `2026-04-${m.manifestNumber}`,
+      sortKey: m.dispatchDate || `${todayIsoDate()}-04-${m.manifestNumber}`,
       actorOrBranch: m.driverName || branchName,
       targetScreen: 'scheduler',
     });
@@ -1369,7 +1374,7 @@ export function buildLogisticsHistorique(params: {
       statusTone: b.status === 'Discrepancy' ? 'danger' : b.status === 'Received' ? 'positive' : 'warning',
       metricPrimary: `${b.totalWeightKg} kg`,
       timeLabel: `W${b.destinationHubWilaya}`,
-      sortKey: `2026-03-${b.bagCode}`,
+      sortKey: b.dispatchedAt || `${todayIsoDate()}-03-${b.bagCode}`,
       actorOrBranch: branchName,
       targetScreen: 'registrations',
     });
@@ -1386,7 +1391,7 @@ export function buildLogisticsHistorique(params: {
       statusTone: r.status === 'Executed' ? 'positive' : 'warning',
       metricPrimary: formatMoney(r.netPayoutDzd, currency),
       timeLabel: r.paymentChannel,
-      sortKey: '2026-02-cod',
+      sortKey: r.createdAt || `${todayIsoDate()}-02-cod`,
       actorOrBranch: branchName,
       targetScreen: 'finance',
     });
@@ -1426,7 +1431,7 @@ export function buildContractorHistorique(params: {
       statusTone: dl.hasWorkStoppage ? 'danger' : 'positive',
       metricPrimary: `${dl.headcountWorkers} ouv.`,
       timeLabel: dl.date,
-      sortKey: dl.date || '2026-01-01',
+      sortKey: dl.date || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'scheduler',
     });
@@ -1443,7 +1448,7 @@ export function buildContractorHistorique(params: {
       statusTone: d.status === 'Paid' ? 'positive' : 'warning',
       metricPrimary: formatMoney(d.netPayableDzd, currency),
       timeLabel: d.issuedDate,
-      sortKey: d.issuedDate || '2026-01-01',
+      sortKey: d.issuedDate || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'finance',
     });
@@ -1460,7 +1465,7 @@ export function buildContractorHistorique(params: {
       statusTone: os.status === 'Executed' ? 'positive' : 'warning',
       metricPrimary: os.osType,
       timeLabel: os.effectiveDate,
-      sortKey: os.effectiveDate || '2026-01-01',
+      sortKey: os.effectiveDate || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'members',
     });
@@ -1477,7 +1482,7 @@ export function buildContractorHistorique(params: {
       statusTone: cp.status === 'NonConforming' ? 'danger' : cp.status === 'CastPending7D' ? 'warning' : 'positive',
       metricPrimary: `${cp.volumePouredM3 || 0} m³`,
       timeLabel: cp.pourDate || '—',
-      sortKey: cp.pourDate || '2026-01-01',
+      sortKey: cp.pourDate || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
       targetScreen: 'scheduler',
     });
@@ -1520,7 +1525,7 @@ export function buildAgricultureHistorique(params: {
         statusTone: pt.isPaid ? 'positive' : 'warning',
         metricPrimary: formatMoney(pt.netDueDzd, currency),
         timeLabel: pt.date,
-        sortKey: pt.date || '2026-01-01',
+        sortKey: pt.date || FALLBACK_SORT_DATE,
         actorOrBranch: pt.parcelName || branchName,
         targetScreen: 'shop',
       });
@@ -1540,7 +1545,7 @@ export function buildAgricultureHistorique(params: {
         metricPrimary: formatMoney(m.onilTotalSubsidyDzd, currency),
         metricSecondary: `${m.conformingLiters} L`,
         timeLabel: m.sessionDate,
-        sortKey: m.sessionDate || '2026-01-01',
+        sortKey: m.sessionDate || FALLBACK_SORT_DATE,
         actorOrBranch: m.destinationDairy || branchName,
         targetScreen: 'registrations',
       });
@@ -1559,7 +1564,7 @@ export function buildAgricultureHistorique(params: {
         statusTone: w.remainingDueDzd > 0 ? 'warning' : 'positive',
         metricPrimary: formatMoney(w.totalAmountDzd, currency),
         timeLabel: w.ticketNumber,
-        sortKey: '2026-04-wb',
+        sortKey: w.date || `${todayIsoDate()}-04-wb`,
         actorOrBranch: w.buyerName || branchName,
         targetScreen: 'finance',
       });
@@ -1578,7 +1583,7 @@ export function buildAgricultureHistorique(params: {
         statusTone: c.currentPhase === 'treatment_locked' ? 'danger' : 'positive',
         metricPrimary: `${c.projectedYieldQtx} Qx`,
         timeLabel: c.projectedHarvestDate,
-        sortKey: c.projectedHarvestDate || '2026-01-01',
+        sortKey: c.projectedHarvestDate || FALLBACK_SORT_DATE,
         actorOrBranch: branchName,
         targetScreen: 'scheduler',
       });

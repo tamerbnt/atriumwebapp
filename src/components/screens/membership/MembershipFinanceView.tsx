@@ -63,6 +63,7 @@ import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons'
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface MembershipTransaction {
   id: string;
@@ -108,6 +109,8 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
   );
 
   const { retryCloudSync, updateMember, runReminderEngineScan } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const [financeMode, setFinanceMode] = useState<'transactions' | 'scf'>('transactions');
   const financeModeTransition = useTabTransition(financeMode, { kind: 'bead' });
   const displayFinanceMode = financeModeTransition.settledTab;
@@ -340,7 +343,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
 
   const getFanActions = useCallback(
     (tx: MembershipTransaction): KineticRowFanAction[] => [
-      ...(isPhase2_5Enabled() && tx.status === 'Pending'
+      ...(!isReadOnlyAuditor && isPhase2_5Enabled() && tx.status === 'Pending'
         ? [
             {
               id: 'settle',
@@ -366,7 +369,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         },
       },
     ],
-    [handleSettleTx, isAr, isEn]
+    [handleSettleTx, isAr, isEn, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
@@ -377,7 +380,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         icon: <Receipt className="w-3.5 h-3.5" />,
         onClick: () => setSelectedTx(tx),
       },
-      ...(tx.status === 'Pending'
+      ...(!isReadOnlyAuditor && tx.status === 'Pending'
         ? [
             {
               id: 'settle',
@@ -394,7 +397,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         onClick: () => window.print(),
       },
     ],
-    [handleSettleTx, isAr, isEn]
+    [handleSettleTx, isAr, isEn, isReadOnlyAuditor]
   );
 
   const handleBulkSettle = useCallback(
@@ -680,7 +683,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         icon={<DollarSign size={22} />}
         title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
         secondaryActions={
-          isPhase2_5Enabled() ? (
+          !isReadOnlyAuditor && isPhase2_5Enabled() ? (
             <div className="flex items-center gap-2">
               <AtriumButton
                 variant="secondary"
@@ -710,17 +713,21 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
             </div>
           ) : undefined
         }
-        primaryAction={{
-          label: isAr ? 'تذكير بالمتأخرات' : isEn ? 'Send Reminders' : 'Relancer impayés',
-          icon: <Send size={15} />,
-          disabled: !isPhase2_5Enabled(),
-          tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
-          dataAction: 'finance-reminders',
-          onClick: () => {
-            if (!isPhase2_5Enabled()) return;
-            runReminderEngineScan({ showSummaryToast: true });
-          },
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'تذكير بالمتأخرات' : isEn ? 'Send Reminders' : 'Relancer impayés',
+                icon: <Send size={15} />,
+                disabled: !isPhase2_5Enabled(),
+                tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
+                dataAction: 'finance-reminders',
+                onClick: () => {
+                  if (!isPhase2_5Enabled()) return;
+                  runReminderEngineScan({ showSummaryToast: true });
+                },
+              }
+            : undefined
+        }
       />
 
       {isPhase2_5Enabled() && (
@@ -809,7 +816,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           badgeSuffix: isAr ? 'اشتراك' : isEn ? 'active' : 'abonnés',
           valuePrefix: '',
           valueCount: financialMetrics.totalCollected,
-          formatValue: (n) => formatMoney(n),
+          formatValue: (n) => formatMoney(n, businessCurrency),
           caption: `${currentBranch?.name || 'Club Principal'} · ${
             isAr ? 'صندوق مفتوح' : isEn ? 'Register Open' : 'Caisse Ouverte'
           }`,
@@ -896,12 +903,16 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           getRowMeta={getRowMeta}
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
-          bulkSecondaryAction={{
-            label: isAr ? 'تحصيل المحدد' : isEn ? 'Settle Selected' : 'Encaisser sélection',
-            icon: <CheckCircle2 size={14} />,
-            onClick: handleBulkSettle,
-            variant: 'primary',
-          }}
+          bulkSecondaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'تحصيل المحدد' : isEn ? 'Settle Selected' : 'Encaisser sélection',
+                  icon: <CheckCircle2 size={14} />,
+                  onClick: handleBulkSettle,
+                  variant: 'primary',
+                }
+              : undefined
+          }
           emptyTitle={isAr ? 'لا توجد معاملات' : isEn ? 'No transactions found' : 'Aucun règlement trouvé'}
           emptyDescription={
             isAr
@@ -995,7 +1006,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'ملخص الدفع' : isEn ? 'Settlement Summary' : 'Montant réglé'}>
                   <InspectorBigStat
-                    value={formatMoney(tx.amount)}
+                    value={formatMoney(tx.amount, businessCurrency)}
                     tone={tx.status === 'Settled' ? 'ok' : 'accent'}
                     caption={`${tx.branchName || ''} · ${methodLabel}`}
                   />
@@ -1011,7 +1022,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                   <InspectorListItem
                     title={tx.status === 'Settled' ? (isAr ? 'تأكيد التحصيل' : 'Encaissement validé') : (isAr ? 'إصدار المستحق' : 'Échéance émise')}
                     subtitle={`${tx.date} · ${methodLabel}`}
-                    metaRight={formatMoney(tx.amount)}
+                    metaRight={formatMoney(tx.amount, businessCurrency)}
                     badge={{
                       label: tx.status === 'Settled' ? (isAr ? 'مسدد' : 'Encaissé') : (isAr ? 'معلق' : 'En attente'),
                       tone: tx.status === 'Settled' ? 'ok' : 'warn',
@@ -1033,7 +1044,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isEn ? 'Quick Actions' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    ...(tx.status === 'Pending'
+                    ...(!isReadOnlyAuditor && tx.status === 'Pending'
                       ? [
                           {
                             id: 'settle',
@@ -1061,28 +1072,32 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                       icon: <Receipt className="w-[18px] h-[18px]" />,
                       onClick: () => window.print(),
                     },
-                    {
-                      id: 'remind',
-                      label: isAr ? 'تذكير' : isEn ? 'Remind' : 'Relancer',
-                      icon: <Send className="w-[18px] h-[18px]" />,
-                      disabled: !isPhase2_5Enabled(),
-                      tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
-                      onClick: () => {
-                        if (!isPhase2_5Enabled()) return;
-                        runReminderEngineScan({ showSummaryToast: true });
-                      },
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'remind',
+                            label: isAr ? 'تذكير' : isEn ? 'Remind' : 'Relancer',
+                            icon: <Send className="w-[18px] h-[18px]" />,
+                            disabled: !isPhase2_5Enabled(),
+                            tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
+                            onClick: () => {
+                              if (!isPhase2_5Enabled()) return;
+                              runReminderEngineScan({ showSummaryToast: true });
+                            },
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </InspectorSection>
 
               <InspectorSection index={1}>
                 <InspectorBigStat
-                  value={formatMoney(tx.amount)}
+                  value={formatMoney(tx.amount, businessCurrency)}
                   tone={tx.status === 'Settled' ? 'ok' : 'accent'}
                   caption={`${methodLabel} · ${tx.date}`}
                   action={
-                    tx.status === 'Pending'
+                    !isReadOnlyAuditor && tx.status === 'Pending'
                       ? {
                           label: isAr ? 'تأكيد التحصيل' : isEn ? 'Mark as Settled' : 'Encaisser le solde',
                           onClick: () => {
@@ -1137,33 +1152,37 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
 
       {isPhase2_5Enabled() && (
         <>
-          <UnifiedPaymentModal
-            isOpen={paymentModalOpen}
-            onClose={() => setPaymentModalOpen(false)}
-            sourceVertical="membership_session"
-            partyId={paymentTarget?.partyId}
-            partyName={paymentTarget?.partyName || 'Adhérent'}
-            defaultAmountDzd={paymentTarget?.amountDzd || 0}
-            onRecorded={(payment) => {
-              showToast?.({
-                type: 'success',
-                title: isAr ? 'تم التحصيل' : isEn ? 'Payment Recorded' : 'Règlement Enregistré',
-                message: `${payment.paymentNumber} · ${payment.partyName}`,
-              });
-            }}
-          />
+          {!isReadOnlyAuditor && (
+            <>
+              <UnifiedPaymentModal
+                isOpen={paymentModalOpen}
+                onClose={() => setPaymentModalOpen(false)}
+                sourceVertical="membership_session"
+                partyId={paymentTarget?.partyId}
+                partyName={paymentTarget?.partyName || 'Adhérent'}
+                defaultAmountDzd={paymentTarget?.amountDzd || 0}
+                onRecorded={(payment) => {
+                  showToast?.({
+                    type: 'success',
+                    title: isAr ? 'تم التحصيل' : isEn ? 'Payment Recorded' : 'Règlement Enregistré',
+                    message: `${payment.paymentNumber} · ${payment.partyName}`,
+                  });
+                }}
+              />
 
-          <UnifiedInvoiceComposerModal
-            isOpen={invoiceComposerOpen}
-            onClose={() => setInvoiceComposerOpen(false)}
-            prefill={{
-              docType: 'facture',
-              sourceVertical: 'membership_session',
-              partyId: members[0]?.id,
-              partyName: members[0]?.fullName || '',
-            }}
-            onSaved={(doc) => setPrintUnifiedDoc(doc)}
-          />
+              <UnifiedInvoiceComposerModal
+                isOpen={invoiceComposerOpen}
+                onClose={() => setInvoiceComposerOpen(false)}
+                prefill={{
+                  docType: 'facture',
+                  sourceVertical: 'membership_session',
+                  partyId: members[0]?.id,
+                  partyName: members[0]?.fullName || '',
+                }}
+                onSaved={(doc) => setPrintUnifiedDoc(doc)}
+              />
+            </>
+          )}
 
           <UnifiedInvoicePrintModal
             isOpen={Boolean(printUnifiedDoc)}

@@ -15,6 +15,7 @@ import { useManufacturingData } from './manufacturingData';
 import { evaluateMachineMaintenanceStatus } from '../../../utils/manufacturingDepth';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardManufacturing } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { ManufacturingOrderModal } from './ManufacturingOrderModal';
@@ -38,7 +39,9 @@ import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboar
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 
 export const ManufacturingDashboardView: React.FC = () => {
-  const { t, language, isRtl } = useTranslation();
+  const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -175,14 +178,16 @@ export const ManufacturingDashboardView: React.FC = () => {
                 {releasedFgCount} {localizeText(language, 'Lots PF libérés', 'Released FG', 'منتج نهائي محرر')}
               </span>
             </span>
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<Plus size={15} />}
-              onClick={() => setIsOrderModalOpen(true)}
-            >
-              {localizeText(language, 'Nouvel OF', 'New Order', 'أمر تصنيع')}
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton
+                variant="primary"
+                size="md"
+                icon={<Plus size={15} />}
+                onClick={() => setIsOrderModalOpen(true)}
+              >
+                {localizeText(language, 'Nouvel OF', 'New Order', 'أمر تصنيع')}
+              </AtriumButton>
+            )}
           </div>
         }
       />
@@ -227,27 +232,29 @@ export const ManufacturingDashboardView: React.FC = () => {
                   </div>
                   <p className="t-cap text-[var(--atr-ink-2)] truncate">{al.message}</p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {al.status === 'Open' && (
+                {!isReadOnlyAuditor && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    {al.status === 'Open' && (
+                      <AtriumButton
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => resolveAndonAlert(al.id, 'acknowledge', actorName)}
+                      >
+                        {localizeText(language, 'Accuser réception', 'Acknowledge', 'تأكيد الاستلام')}
+                      </AtriumButton>
+                    )}
                     <AtriumButton
                       type="button"
-                      variant="outline"
+                      variant="primary"
                       size="sm"
-                      onClick={() => resolveAndonAlert(al.id, 'acknowledge', actorName)}
+                      icon={<CheckCircle2 size={13} />}
+                      onClick={() => resolveAndonAlert(al.id, 'resolve', actorName)}
                     >
-                      {localizeText(language, 'Accuser réception', 'Acknowledge', 'تأكيد الاستلام')}
+                      {localizeText(language, 'Résoudre', 'Resolve', 'حل التنبيه')}
                     </AtriumButton>
-                  )}
-                  <AtriumButton
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    icon={<CheckCircle2 size={13} />}
-                    onClick={() => resolveAndonAlert(al.id, 'resolve', actorName)}
-                  >
-                    {localizeText(language, 'Résoudre', 'Resolve', 'حل التنبيه')}
-                  </AtriumButton>
-                </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -373,7 +380,7 @@ export const ManufacturingDashboardView: React.FC = () => {
             state={resolveChartState(data.waterfallSteps.length > 0)}
             steps={data.waterfallSteps}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('waterfall', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -437,12 +444,14 @@ export const ManufacturingDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <ManufacturingOrderModal
-        isOpen={isOrderModalOpen}
-        onClose={() => setIsOrderModalOpen(false)}
-        boms={boms}
-        onSave={addOrder}
-      />
+      {!isReadOnlyAuditor && (
+        <ManufacturingOrderModal
+          isOpen={isOrderModalOpen}
+          onClose={() => setIsOrderModalOpen(false)}
+          boms={boms}
+          onSave={addOrder}
+        />
+      )}
     </DashboardBentoFrame>
   );
 };

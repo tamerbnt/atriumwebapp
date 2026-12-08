@@ -10,6 +10,7 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -55,6 +56,8 @@ export const TradingHistoryView: React.FC = React.memo(() => {
     shallowEqualObjects
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenTradingSales = useCanAccessScreen('trading_sales');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -81,7 +84,7 @@ export const TradingHistoryView: React.FC = React.memo(() => {
         partnerName: d.clientName,
         depotName: d.depotName || 'Dépôt Central',
         amount: d.netToPay,
-        currency: d.currency || 'DZD',
+        currency: d.currency || businessCurrency,
         status: d.status,
         dateStr: d.date || d.createdAt,
         branchId: d.branchId,
@@ -96,7 +99,7 @@ export const TradingHistoryView: React.FC = React.memo(() => {
         partnerName: p.supplierName,
         depotName: p.depotName || 'Dépôt Central',
         amount: p.totalTtc,
-        currency: p.currency || 'DZD',
+        currency: p.currency || businessCurrency,
         status: p.status,
         dateStr: p.orderDate || p.createdAt,
         branchId: p.branchId,
@@ -111,14 +114,14 @@ export const TradingHistoryView: React.FC = React.memo(() => {
         partnerName: v.operatorName,
         depotName: v.depotTargetName ? `${v.depotSourceName} → ${v.depotTargetName}` : v.depotSourceName,
         amount: v.totalValuationDzd,
-        currency: 'DZD',
+        currency: businessCurrency,
         status: v.reason,
         dateStr: v.date || v.createdAt,
         branchId: v.branchId,
       });
     });
     return out;
-  }, [commercialDocs, purchaseDocs, stockVouchers]);
+  }, [commercialDocs, purchaseDocs, stockVouchers, businessCurrency]);
 
   const stats = useMemo(() => {
     const salesCount = allItems.filter((i) => i.group === 'sales_b2b').length;
@@ -209,11 +212,15 @@ export const TradingHistoryView: React.FC = React.memo(() => {
     <VerticalHistoryScaffold<TradingLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل التجارة والجملة', 'Historique Négoce & Dépôts', 'B2B Trading History')}
-      primaryAction={{
-        label: l3('المبيعات B2B', 'Ventes B2B', 'B2B Sales'),
-        icon: <FileText size={16} />,
-        onClick: () => setScreen('trading_sales'),
-      }}
+      primaryAction={
+        canOpenTradingSales
+          ? {
+              label: l3('المبيعات B2B', 'Ventes B2B', 'B2B Sales'),
+              icon: <FileText size={16} />,
+              onClick: () => setScreen('trading_sales'),
+            }
+          : undefined
+      }
       kpiHeading={l3('تدقيق الفواتير والمشتريات والمستودعات', 'Audit Ventes B2B, Achats & Dépôts', 'Sales, Purchases & Depots Audit')}
       primaryCard={{
         label: l3('وثائق البيع B2B', 'Ventes & Factures B2B', 'B2B Sales Docs'),
@@ -238,7 +245,7 @@ export const TradingHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('وثائق', 'pièces', 'docs'),
         valuePrefix: '',
         valueCount: stats.salesVol,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Centrale'} · Trading Audit`,
       }}
       podTitle={l3('أرشيف المعاملات والمستودعات', 'Registre Commercial & Mouvements', 'Commercial & Depot Ledger')}

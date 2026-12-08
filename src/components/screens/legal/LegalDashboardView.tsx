@@ -14,6 +14,7 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { useLegalData } from './legalData';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardLegal } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LegalMatterModal } from './LegalMatterModal';
@@ -39,6 +40,8 @@ import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboar
 
 export const LegalDashboardView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -108,9 +111,9 @@ export const LegalDashboardView: React.FC = () => {
   const lawyerCriteria = useMemo(
     () => [
       { id: 'matters', label: localizeText(language, 'Dossiers', 'Matters', 'القضايا'), format: 'number' as const },
-      { id: 'retainer', label: localizeText(language, 'Provisions', 'Retainer', 'الأتعاب'), format: 'currency' as const, currency: 'DZD' },
+      { id: 'retainer', label: localizeText(language, 'Provisions', 'Retainer', 'الأتعاب'), format: 'currency' as const, currency: businessCurrency },
     ],
-    [language]
+    [language, businessCurrency]
   );
 
   const data = useMemo(
@@ -154,24 +157,26 @@ export const LegalDashboardView: React.FC = () => {
     >
       <DashboardHeader
         extraActions={
-          <div className="flex items-center gap-2 flex-wrap max-w-full">
-            <AtriumButton
-              variant="outline"
-              size="md"
-              icon={<CalendarClock size={15} />}
-              onClick={() => setIsDeadlineModalOpen(true)}
-            >
-              {localizeText(language, 'Délai CPCA', 'Deadline', 'أجل قضائي')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<Plus size={15} />}
-              onClick={() => setIsMatterModalOpen(true)}
-            >
-              {localizeText(language, 'Nouveau dossier', 'New Matter', 'ملف جديد')}
-            </AtriumButton>
-          </div>
+          !isReadOnlyAuditor ? (
+            <div className="flex items-center gap-2 flex-wrap max-w-full">
+              <AtriumButton
+                variant="outline"
+                size="md"
+                icon={<CalendarClock size={15} />}
+                onClick={() => setIsDeadlineModalOpen(true)}
+              >
+                {localizeText(language, 'Délai CPCA', 'Deadline', 'أجل قضائي')}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="md"
+                icon={<Plus size={15} />}
+                onClick={() => setIsMatterModalOpen(true)}
+              >
+                {localizeText(language, 'Nouveau dossier', 'New Matter', 'ملف جديد')}
+              </AtriumButton>
+            </div>
+          ) : undefined
         }
       />
 
@@ -193,7 +198,7 @@ export const LegalDashboardView: React.FC = () => {
             value={data.collectedHonoraires}
             deltaPercent={data.receiptDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.receiptSpark}
             filter={makeFilter('honoraires', fullTf)}
             emptyMessage={localizeText(
@@ -210,9 +215,9 @@ export const LegalDashboardView: React.FC = () => {
             helpText={getDashboardHelpText('legal', 'deadlines', language)}
             subtitle={localizeText(
               language,
-              `CARPA : ${data.escrowTotal.toLocaleString()} DZD séquestrés`,
-              `Escrow balance: ${data.escrowTotal.toLocaleString()} DZD`,
-              `رصيد الودائع: ${data.escrowTotal.toLocaleString()} دج`
+              `CARPA : ${data.escrowTotal.toLocaleString()} ${businessCurrency} séquestrés`,
+              `Escrow balance: ${data.escrowTotal.toLocaleString()} ${businessCurrency}`,
+              `رصيد الودائع: ${data.escrowTotal.toLocaleString()} ${businessCurrency}`
             )}
             locale={locale}
             {...featuredSurface}
@@ -248,7 +253,7 @@ export const LegalDashboardView: React.FC = () => {
             state={resolveChartState(cashReceipts.length > 0)}
             points={data.areaPoints}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('trend', compactTf)}
             emptyMessage={localizeText(
               language,
@@ -273,7 +278,7 @@ export const LegalDashboardView: React.FC = () => {
             state={resolveChartState(data.escrowBullets.length > 0)}
             items={data.escrowBullets}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             actualLegendLabel={localizeText(language, 'Solde', 'Balance', 'الرصيد')}
             targetLegendLabel={localizeText(language, 'Déposé', 'Deposited', 'المودع')}
             filter={makeFilter('bullets', bulletsOptions)}
@@ -354,7 +359,7 @@ export const LegalDashboardView: React.FC = () => {
             prevLabel={localizeText(language, 'Provision', 'Retainer', 'المتفق عليه')}
             currentLabel={localizeText(language, 'Encaissé', 'Collected', 'المحصل')}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('dumbbell', dumbbellOptions)}
             emptyMessage={localizeText(
               language,

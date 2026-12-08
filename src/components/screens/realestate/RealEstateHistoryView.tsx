@@ -8,6 +8,7 @@ import {
 } from '../../../services/store';
 import { useRealEstateData } from './realEstateData';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -50,6 +51,8 @@ export const RealEstateHistoryView: React.FC = React.memo(() => {
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
   const { mandates, visits, quittances, inspections } = useRealEstateData();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenMembers = useCanAccessScreen('members');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -198,7 +201,7 @@ export const RealEstateHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => (
           <div className="tabular-nums">
             <span className="t-label font-semibold text-[var(--ink)] block">
-              {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
+              {it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'}
             </span>
             <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
@@ -210,18 +213,22 @@ export const RealEstateHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => <span className="t-small font-semibold text-[var(--facility-accent,var(--brand-text))]">{it.status}</span>,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   return (
     <VerticalHistoryScaffold<RealEstateLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل العقارات والوكالات', 'Historique Immobilier & Gestion', 'Real Estate History')}
-      primaryAction={{
-        label: l3('العقارات', 'Biens', 'Properties'),
-        icon: <Building2 size={16} />,
-        onClick: () => setScreen('members'),
-      }}
+      primaryAction={
+        canOpenMembers
+          ? {
+              label: l3('العقارات', 'Biens', 'Properties'),
+              icon: <Building2 size={16} />,
+              onClick: () => setScreen('members'),
+            }
+          : undefined
+      }
       kpiHeading={l3('تدقيق الوكالات والزيارات والإيجارات', 'Audit Mandats 09-18, Visites & Quittances', 'Brokerage & Rental Audit')}
       primaryCard={{
         label: l3('الوكالات والزيارات', 'Mandats & Visites', 'Mandates & Visits'),
@@ -246,7 +253,7 @@ export const RealEstateHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('سجلات', 'actes', 'records'),
         valuePrefix: '',
         valueCount: stats.rentCollected,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Agence'} · Décret 09-18`,
       }}
       podTitle={l3('أرشيف العقارات والإدارة', 'Registre Transactions & Gestion Locative', 'Property & Rental Ledger')}
@@ -293,11 +300,11 @@ export const RealEstateHistoryView: React.FC = React.memo(() => {
         categoryLabel: it.kindLabel,
         statusLabel: it.status,
         statusVariant: it.group === 'quittances_inspections' ? 'active' : 'warning',
-        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd) : it.status,
+        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : it.status,
         metricSecondary: new Date(it.dateStr).toLocaleDateString(),
         detailCol1: { heading: l3('المرجع', 'Pièce', 'Ref'), primaryText: it.title, secondaryText: it.kindLabel },
         detailCol2: { heading: l3('الطرف والعقار', 'Client & Bien', 'Party & Property'), primaryText: it.partyName, secondaryText: it.subtitleText },
-        detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—', secondaryText: it.status },
+        detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
@@ -347,7 +354,7 @@ export const RealEstateHistoryView: React.FC = React.memo(() => {
               <InspectorKeyValue label={l3('المرجع', 'Référence', 'Ref')} value={it.title} mono />
               <InspectorKeyValue label={l3('المعني', 'Tiers', 'Party')} value={it.partyName} />
               <InspectorKeyValue label={l3('العقار', 'Bien', 'Property')} value={it.subtitleText} />
-              <InspectorKeyValue label={l3('القيمة', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'} mono />
+              <InspectorKeyValue label={l3('القيمة', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'} mono />
               <InspectorKeyValue label={l3('الحالة', 'Statut', 'Status')} value={it.status} />
             </InspectorCard>
           </InspectorSection>

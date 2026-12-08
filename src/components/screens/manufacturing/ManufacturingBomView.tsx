@@ -29,6 +29,7 @@ import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   isBomLockedByOrders,
   optimizeLinearBarCutting1D,
@@ -88,6 +89,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -578,7 +581,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
         width: '1.6*',
         sortable: true,
         renderCell: (b) => (
-          <div className="tabular-nums font-semibold t-small text-[var(--ink)]">{formatMoney(b.estimatedCostDzd, language)}</div>
+          <div className="tabular-nums font-semibold t-small text-[var(--ink)]">{formatMoney(b.estimatedCostDzd, businessCurrency)}</div>
         ),
       },
       {
@@ -598,7 +601,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
         ),
       },
     ],
-    [pinnedIds, branchesById, currentBranch, language, isAr, isEn]
+    [pinnedIds, branchesById, currentBranch, language, isAr, isEn, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -640,12 +643,16 @@ export const ManufacturingBomView: React.FC<any> = () => {
             ? `${boms.length} تركيبة BOM · ${totalComponents} مكون صناعي`
             : `${boms.length} nomenclatures BOM · ${totalComponents} composants intégrés`
         }
-        primaryAction={{
-          label: isAr ? 'تركيبة جديدة' : 'Nouvelle BOM',
-          onClick: openCreateModal,
-          icon: <Plus size={16} strokeWidth={2.2} />,
-          dataAction: 'mfg-bom',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: isAr ? 'تركيبة جديدة' : 'Nouvelle BOM',
+                onClick: openCreateModal,
+                icon: <Plus size={16} strokeWidth={2.2} />,
+                dataAction: 'mfg-bom',
+              }
+        }
       />
 
       <BeadTabs
@@ -693,16 +700,18 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     : 'Algorithme First-Fit Decreasing avec trait de scie (kerf), chutes réutilisables et génération Devis 6.1.'}
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <AtriumButton type="button" variant="outline" size="sm" icon={<Save size={14} />} onClick={handleSaveCutPlan}>
-                  {isAr ? 'حفظ مخطط التقطيع' : 'Enregistrer Plan'}
-                </AtriumButton>
-                {isPhase2_5Enabled() && (
-                  <AtriumButton type="button" variant="primary" size="sm" icon={<FileText size={14} />} onClick={handleLaunchDimensionQuote}>
-                    {isAr ? 'إنشاء عرض سعر 6.1' : 'Créer Devis m²/ml (6.1)'}
+              {!isReadOnlyAuditor && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <AtriumButton type="button" variant="outline" size="sm" icon={<Save size={14} />} onClick={handleSaveCutPlan}>
+                    {isAr ? 'حفظ مخطط التقطيع' : 'Enregistrer Plan'}
                   </AtriumButton>
-                )}
-              </div>
+                  {isPhase2_5Enabled() && (
+                    <AtriumButton type="button" variant="primary" size="sm" icon={<FileText size={14} />} onClick={handleLaunchDimensionQuote}>
+                      {isAr ? 'إنشاء عرض سعر 6.1' : 'Créer Devis m²/ml (6.1)'}
+                    </AtriumButton>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -808,44 +817,50 @@ export const ManufacturingBomView: React.FC<any> = () => {
                             {part.lengthMm}mm{cutMode === '2d_sheet' ? ` × ${part.widthMm || 500}mm` : ''} × {part.quantity} pcs
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          aria-label={`Supprimer ${part.label}`}
-                          onClick={() => setCutParts((prev) => prev.filter((p) => p.id !== part.id))}
-                          className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded cursor-pointer"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {!isReadOnlyAuditor && (
+                          <button
+                            type="button"
+                            aria-label={`Supprimer ${part.label}`}
+                            onClick={() => setCutParts((prev) => prev.filter((p) => p.id !== part.id))}
+                            className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded cursor-pointer"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                    <LabelInput field="newCutLabel" label="Repère" value={newPartLabel} onChange={setNewPartLabel} placeholder="Traverse" width="100%" height={36} corner={10} />
-                    <LabelInput field="newCutLen" label="L (mm)" type="number" value={newPartLength} onChange={setNewPartLength} width="100%" height={36} corner={10} />
-                    {cutMode === '2d_sheet' && (
-                      <LabelInput field="newCutWid" label="l (mm)" type="number" value={newPartWidth} onChange={setNewPartWidth} width="100%" height={36} corner={10} />
-                    )}
-                    <LabelInput field="newCutQty" label="Qté" type="number" value={newPartQty} onChange={setNewPartQty} width="100%" height={36} corner={10} />
-                  </div>
-                  <AtriumButton
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    icon={<Plus size={13} />}
-                    onClick={() => {
-                      const len = parseFloat(newPartLength) || 0;
-                      const wid = parseFloat(newPartWidth) || 500;
-                      const qty = parseInt(newPartQty, 10) || 1;
-                      if (!newPartLabel.trim() || len <= 0) return;
-                      setCutParts((prev) => [
-                        ...prev,
-                        { id: `cp_${Date.now()}`, label: newPartLabel.trim(), lengthMm: len, widthMm: wid, quantity: qty, allowRotation: true },
-                      ]);
-                      setNewPartLabel('');
-                    }}
-                  >
-                    {isAr ? 'إضافة قطعة' : 'Ajouter Repère'}
-                  </AtriumButton>
+                  {!isReadOnlyAuditor && (
+                    <>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--atr-divider)]">
+                        <LabelInput field="newCutLabel" label="Repère" value={newPartLabel} onChange={setNewPartLabel} placeholder="Traverse" width="100%" height={36} corner={10} />
+                        <LabelInput field="newCutLen" label="L (mm)" type="number" value={newPartLength} onChange={setNewPartLength} width="100%" height={36} corner={10} />
+                        {cutMode === '2d_sheet' && (
+                          <LabelInput field="newCutWid" label="l (mm)" type="number" value={newPartWidth} onChange={setNewPartWidth} width="100%" height={36} corner={10} />
+                        )}
+                        <LabelInput field="newCutQty" label="Qté" type="number" value={newPartQty} onChange={setNewPartQty} width="100%" height={36} corner={10} />
+                      </div>
+                      <AtriumButton
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        icon={<Plus size={13} />}
+                        onClick={() => {
+                          const len = parseFloat(newPartLength) || 0;
+                          const wid = parseFloat(newPartWidth) || 500;
+                          const qty = parseInt(newPartQty, 10) || 1;
+                          if (!newPartLabel.trim() || len <= 0) return;
+                          setCutParts((prev) => [
+                            ...prev,
+                            { id: `cp_${Date.now()}`, label: newPartLabel.trim(), lengthMm: len, widthMm: wid, quantity: qty, allowRotation: true },
+                          ]);
+                          setNewPartLabel('');
+                        }}
+                      >
+                        {isAr ? 'إضافة قطعة' : 'Ajouter Repère'}
+                      </AtriumButton>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -957,8 +972,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
           badgeSuffix: isAr ? 'مكون' : 'composants',
           valueCount: avgCost,
           valuePrefix: '',
-          valueSuffix: ' DA',
-          formatValue: (v) => formatMoney(v, language),
+          valueSuffix: ` ${businessCurrency}`,
+          formatValue: (v) => formatMoney(v, businessCurrency),
           caption: isAr ? 'تقدير معياري شامل للمواد وساعات التشغيل' : 'Matériaux & gammes opératoires',
         }}
       />
@@ -1013,16 +1028,16 @@ export const ManufacturingBomView: React.FC<any> = () => {
             setSortBy(field);
             setSortDir(dir);
           }}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
-          onBulkDelete={handleBulkDelete}
+          selectedIds={isReadOnlyAuditor ? undefined : selectedIds}
+          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedIds}
+          onBulkDelete={isReadOnlyAuditor ? undefined : handleBulkDelete}
           isPinned={(b) => pinnedIds.has(b.id)}
           onTogglePin={handlePin}
           openItemId={activeBom?.id}
           onItemClick={handleSelectBom}
           onViewDetails={handleSelectBom}
-          onEdit={openEditModal}
-          onDelete={handleDelete}
+          onEdit={isReadOnlyAuditor ? undefined : openEditModal}
+          onDelete={isReadOnlyAuditor ? undefined : handleDelete}
           getRowMeta={(b): Partial<KineticRowData> => {
             const bInfo = resolveRecordBranch(b, branchesById, currentBranch, language);
             const compCount = b.components?.length || 0;
@@ -1034,7 +1049,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
               categoryLabel: `${compCount} ${isAr ? 'مكون' : 'matières'}`,
               statusLabel: b.isActive ? (isAr ? 'سارية' : isEn ? 'Active' : 'Active') : isAr ? 'معطلة' : isEn ? 'Inactive' : 'Inactif',
               statusVariant: b.isActive ? 'active' : 'blocked',
-              metricPrimary: formatMoney(b.estimatedCostDzd, language),
+              metricPrimary: formatMoney(b.estimatedCostDzd, businessCurrency),
               metricSecondary: `${b.standardLaborHours}h MO`,
               branchName: bInfo.name,
               branchCode: bInfo.code,
@@ -1052,7 +1067,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
               },
               detailCol3: {
                 heading: isAr ? 'التكلفة المعيارية' : isEn ? 'Standard Cost' : 'Coût Revient Est.',
-                primaryText: formatMoney(b.estimatedCostDzd, language),
+                primaryText: formatMoney(b.estimatedCostDzd, businessCurrency),
                 secondaryText: b.isActive ? (isAr ? 'جاهزة للإنتاج' : 'Prête pour OF') : isAr ? 'أرشيف' : 'Suspendue',
               },
             };
@@ -1067,25 +1082,29 @@ export const ManufacturingBomView: React.FC<any> = () => {
                 handleSelectBom(b, e.currentTarget);
               },
             },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-              icon: <Edit className="w-[15px] h-[15px]" />,
-              onClick: (e) => {
-                e.stopPropagation();
-                openEditModal(b);
-              },
-            },
-            {
-              id: 'del',
-              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-              icon: <Trash2 className="w-[15px] h-[15px]" />,
-              isDanger: true,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleDelete(b);
-              },
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                    icon: <Edit className="w-[15px] h-[15px]" />,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      openEditModal(b);
+                    },
+                  },
+                  {
+                    id: 'del',
+                    label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+                    icon: <Trash2 className="w-[15px] h-[15px]" />,
+                    isDanger: true,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      handleDelete(b);
+                    },
+                  },
+                ]
+              : []),
           ]}
           getDetailActions={(b): KineticDetailAction[] => [
             {
@@ -1094,33 +1113,41 @@ export const ManufacturingBomView: React.FC<any> = () => {
               icon: <Eye className="w-3.5 h-3.5" />,
               onClick: () => handleSelectBom(b),
             },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-              icon: <Edit className="w-3.5 h-3.5" />,
-              onClick: () => openEditModal(b),
-            },
-            {
-              id: 'toggleActive',
-              label: isAr ? 'تبديل الحالة' : b.isActive ? 'Suspendre' : 'Activer',
-              icon: <ShieldCheck className="w-3.5 h-3.5" />,
-              onClick: () => handleToggleActive(b),
-            },
-            {
-              id: 'del',
-              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
-              onClick: () => handleDelete(b),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                    icon: <Edit className="w-3.5 h-3.5" />,
+                    onClick: () => openEditModal(b),
+                  },
+                  {
+                    id: 'toggleActive',
+                    label: isAr ? 'تبديل الحالة' : b.isActive ? 'Suspendre' : 'Activer',
+                    icon: <ShieldCheck className="w-3.5 h-3.5" />,
+                    onClick: () => handleToggleActive(b),
+                  },
+                  {
+                    id: 'del',
+                    label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+                    icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+                    onClick: () => handleDelete(b),
+                  },
+                ]
+              : []),
           ]}
-          customActions={(b) => [
-            {
-              id: 'toggleActive',
-              label: isAr ? 'تبديل الحالة' : b.isActive ? 'Suspendre' : 'Activer',
-              icon: <ShieldCheck size={14} />,
-              onClick: () => handleToggleActive(b),
-            },
-          ]}
+          customActions={
+            isReadOnlyAuditor
+              ? undefined
+              : (b) => [
+                  {
+                    id: 'toggleActive',
+                    label: isAr ? 'تبديل الحالة' : b.isActive ? 'Suspendre' : 'Activer',
+                    icon: <ShieldCheck size={14} />,
+                    onClick: () => handleToggleActive(b),
+                  },
+                ]
+          }
           renderCard={(b) => (
             <div className="space-y-3 w-full">
               <div className="flex items-center justify-between">
@@ -1146,7 +1173,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
               <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap">
                 <div>
                   <div className="t-cap text-[var(--muted)]">Coût Estimé</div>
-                  <div className="tabular-nums font-semibold text-[var(--ink)] mt-0.5">{formatMoney(b.estimatedCostDzd, language)}</div>
+                  <div className="tabular-nums font-semibold text-[var(--ink)] mt-0.5">{formatMoney(b.estimatedCostDzd, businessCurrency)}</div>
                 </div>
                 <div className="text-right">
                   <div className="t-cap text-[var(--muted)]">Gamme MO</div>
@@ -1161,8 +1188,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
               ? isAr ? 'لا توجد نتائج مطابقة لبحثك' : 'Aucune nomenclature ne correspond à votre recherche'
               : isAr ? 'قم بإنشاء أول جدول مكونات لمنتجاتك' : 'Créez votre première BOM produit'
           }
-          primaryActionLabel={isAr ? 'تركيبة جديدة' : 'Nouvelle BOM'}
-          onAddFirstItem={openCreateModal}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : isAr ? 'تركيبة جديدة' : 'Nouvelle BOM'}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : openCreateModal}
           onResetFilters={resetAllFilters}
           hasActiveFilters={hasAnyFilters}
         />
@@ -1214,41 +1241,45 @@ export const ManufacturingBomView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(b) => handleSelectBom(b)}
         onClose={() => setSelectedBom(null)}
-        onDelete={handleDelete}
+        onDelete={isReadOnlyAuditor ? undefined : handleDelete}
         holdToDelete
         renderBody={(bom, tab) => (
           <div className="space-y-4">
             <div className="flex items-center gap-2 flex-wrap">
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={<GitBranch size={13} />}
-                onClick={() => {
-                  const next = forkBom(bom, {});
-                  if (next) setSelectedBom(next);
-                }}
-              >
-                {isAr ? `نسخة جديدة v${(bom.version || 1) + 1}` : `Nouvelle Version v${(bom.version || 1) + 1}`}
-              </AtriumButton>
-              <AtriumButton
-                type="button"
-                variant="outline"
-                size="sm"
-                icon={<ShieldCheck size={13} />}
-                onClick={() => handleToggleActive(bom)}
-              >
-                {bom.isActive ? (isAr ? 'تعطيل' : 'Désactiver') : isAr ? 'تفعيل' : 'Activer'}
-              </AtriumButton>
-              <AtriumButton
-                type="button"
-                variant="outline"
-                size="sm"
-                icon={<Edit size={13} />}
-                onClick={() => openEditModal(bom)}
-              >
-                {isAr ? 'تعديل' : 'Modifier'}
-              </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <>
+                  <AtriumButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<GitBranch size={13} />}
+                    onClick={() => {
+                      const next = forkBom(bom, {});
+                      if (next) setSelectedBom(next);
+                    }}
+                  >
+                    {isAr ? `نسخة جديدة v${(bom.version || 1) + 1}` : `Nouvelle Version v${(bom.version || 1) + 1}`}
+                  </AtriumButton>
+                  <AtriumButton
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    icon={<ShieldCheck size={13} />}
+                    onClick={() => handleToggleActive(bom)}
+                  >
+                    {bom.isActive ? (isAr ? 'تعطيل' : 'Désactiver') : isAr ? 'تفعيل' : 'Activer'}
+                  </AtriumButton>
+                  <AtriumButton
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    icon={<Edit size={13} />}
+                    onClick={() => openEditModal(bom)}
+                  >
+                    {isAr ? 'تعديل' : 'Modifier'}
+                  </AtriumButton>
+                </>
+              )}
               <AtriumButton
                 type="button"
                 variant="ghost"
@@ -1285,7 +1316,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                 <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--atr-hl)]">
                   <div className="flex justify-between items-center">
                     <span className="text-[var(--atr-ink-2)]">Coût Standard Unitaire:</span>
-                    <span className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(bom.estimatedCostDzd, language)}</span>
+                    <span className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(bom.estimatedCostDzd, businessCurrency)}</span>
                   </div>
                 </div>
               </div>
@@ -1303,14 +1334,14 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-[var(--ink)] t-small">{c.rawProductName}</span>
                       <span className="tabular-nums font-semibold text-[var(--ink)]">
-                        {formatMoney(c.quantity * c.unitCostDzd, language)}
+                        {formatMoney(c.quantity * c.unitCostDzd, businessCurrency)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between t-cap text-[var(--muted)]">
                       <span>
                         Dose: {c.quantity} {c.unit}
                       </span>
-                      <span>PU: {formatMoney(c.unitCostDzd, language)}</span>
+                      <span>PU: {formatMoney(c.unitCostDzd, businessCurrency)}</span>
                     </div>
                   </div>
                 ))}
@@ -1325,14 +1356,14 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     <span className="tabular-nums font-semibold text-[var(--ink)]">
                       {formatMoney(
                         (bom.components || []).reduce((acc, c) => acc + c.quantity * c.unitCostDzd, 0),
-                        language
+                        businessCurrency
                       )}
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-1">
                     <span className="text-[var(--muted)]">Main d'oeuvre estimée:</span>
                     <span className="tabular-nums text-[var(--ink)]">
-                      {formatMoney(bom.standardLaborHours * 1500, language)}
+                      {formatMoney(bom.standardLaborHours * 1500, businessCurrency)}
                     </span>
                   </div>
                 </div>
@@ -1346,21 +1377,23 @@ export const ManufacturingBomView: React.FC<any> = () => {
                   label={isAr ? 'توجيهات التصنيع والتجميع' : "Directives techniques d'usinage"}
                   rows={6}
                   value={inspectorNotes}
-                  onChange={setInspectorNotes}
+                  onChange={isReadOnlyAuditor ? () => {} : setInspectorNotes}
                   placeholder="Noter les étapes opératoires, réglages de coupe, temps de séchage..."
                   width="100%"
                   corner={12}
                 />
-                <Button
-                  type="button"
-                  tone="accent"
-                  size={36}
-                  className="w-full justify-center"
-                  leading={noteSaved ? <Check size={14} /> : <Save size={14} />}
-                  onClick={handleSaveNotes}
-                >
-                  {noteSaved ? (isAr ? 'تم الحفظ' : 'Consignes enregistrées') : isAr ? 'حفظ' : 'Enregistrer'}
-                </Button>
+                {!isReadOnlyAuditor && (
+                  <Button
+                    type="button"
+                    tone="accent"
+                    size={36}
+                    className="w-full justify-center"
+                    leading={noteSaved ? <Check size={14} /> : <Save size={14} />}
+                    onClick={handleSaveNotes}
+                  >
+                    {noteSaved ? (isAr ? 'تم الحفظ' : 'Consignes enregistrées') : isAr ? 'حفظ' : 'Enregistrer'}
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -1368,7 +1401,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
       />
 
       <KineticModalShell
-        isOpen={isModalOpen}
+        isOpen={!isReadOnlyAuditor && isModalOpen}
         onClose={() => setIsModalOpen(false)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
@@ -1478,7 +1511,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
         </div>
       </KineticModalShell>
 
-      {isPhase2_5Enabled() && (
+      {!isReadOnlyAuditor && isPhase2_5Enabled() && (
         <UnifiedInvoiceComposerModal
           isOpen={Boolean(cutQuotePrefill)}
           onClose={() => setCutQuotePrefill(null)}

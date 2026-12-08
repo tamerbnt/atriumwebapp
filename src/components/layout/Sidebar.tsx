@@ -673,7 +673,22 @@ const SidebarInner: React.FC<SidebarProps> = ({
       },
     ];
   } else if (category === 'pos_inventory') {
-    if (activePosRole === 'staff') {
+    if (activePosRole === 'kitchen') {
+      items = [
+        {
+          id: 'registrations',
+          icon: <ClipboardList size={19} />,
+          title: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes KDS' : 'Kitchen Orders',
+          label: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes KDS' : 'Kitchen Orders',
+        },
+        {
+          id: 'dashboard',
+          icon: <LayoutDashboard size={19} />,
+          title: language === 'ar' ? 'شاشة التحضير' : language === 'fr' ? 'Écran Cuisine' : 'Kitchen Display',
+          label: language === 'ar' ? 'شاشة التحضير' : language === 'fr' ? 'Écran Cuisine' : 'Kitchen Display',
+        },
+      ];
+    } else if (activePosRole === 'staff') {
       items = [
         {
           id: 'shop',
@@ -753,7 +768,28 @@ const SidebarInner: React.FC<SidebarProps> = ({
       ];
     }
   } else if (category === 'appointment_service') {
-    if (activeAppointmentRole === 'staff') {
+    if (activeAppointmentRole === 'stylist') {
+      items = [
+        {
+          id: 'dashboard',
+          icon: <Sparkles size={19} />,
+          title: language === 'ar' ? 'المحطات' : language === 'fr' ? 'Fauteuils' : 'Stations',
+          label: language === 'ar' ? 'المحطات' : language === 'fr' ? 'Fauteuils' : 'Stations',
+        },
+        {
+          id: 'scheduler',
+          icon: <Calendar size={19} />,
+          title: terminology.scheduler,
+          label: terminology.scheduler,
+        },
+        {
+          id: 'members',
+          icon: <Users size={19} />,
+          title: terminology.members,
+          label: terminology.members,
+        },
+      ];
+    } else if (activeAppointmentRole === 'staff') {
       items = [
         {
           id: 'dashboard',
@@ -872,7 +908,34 @@ const SidebarInner: React.FC<SidebarProps> = ({
       },
     ];
   } else if (category === 'education_cohort') {
-    if (activeEducationRole === 'staff') {
+    if (activeEducationRole === 'instructor') {
+      items = [
+        {
+          id: 'analytics',
+          icon: <Award size={19} />,
+          title: language === 'ar' ? 'الحضور' : language === 'fr' ? 'Appel' : 'Roll Call',
+          label: language === 'ar' ? 'الحضور' : language === 'fr' ? 'Appel' : 'Roll Call',
+        },
+        {
+          id: 'scheduler',
+          icon: <Calendar size={19} />,
+          title: terminology.scheduler,
+          label: terminology.scheduler,
+        },
+        {
+          id: 'members',
+          icon: <Users size={19} />,
+          title: terminology.members,
+          label: terminology.members,
+        },
+        {
+          id: 'shop',
+          icon: <GraduationCap size={19} />,
+          title: terminology.plan,
+          label: terminology.plan,
+        },
+      ];
+    } else if (activeEducationRole === 'staff') {
       items = [
         {
           id: 'analytics',
@@ -1711,7 +1774,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Cashier',
         },
         {
-          id: 'settings',
+          id: 'preferences',
           icon: <Settings size={19} />,
           title: t('nav_preferences', language),
           label: t('nav_preferences', language),
@@ -1803,7 +1866,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: dashboardLabel,
         },
         {
-          id: 'settings',
+          id: 'preferences',
           icon: <Settings size={19} />,
           title: t('nav_preferences', language),
           label: t('nav_preferences', language),
@@ -2072,7 +2135,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
         },
         {
-          id: 'settings',
+          id: 'preferences',
           icon: <Settings size={19} />,
           title: t('nav_preferences', language),
           label: t('nav_preferences', language),
@@ -2112,12 +2175,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
         },
         {
           id: 'members',
-          icon: <Receipt size={19} />,
-          title: language === 'ar' ? 'صندوق الورشة' : language === 'fr' ? 'Caisse Chantier' : 'Site Petty Cash',
-          label: language === 'ar' ? 'صندوق الورشة' : language === 'fr' ? 'Caisse Chantier' : 'Site Petty Cash',
-        },
-        {
-          id: 'registrations',
           icon: <HardHat size={19} />,
           title: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
           label: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
@@ -2298,7 +2355,34 @@ const SidebarInner: React.FC<SidebarProps> = ({
       ];
     }
   } else {
-    if (activeMembershipRole === 'staff') {
+    if (activeMembershipRole === 'front_desk') {
+      items = [
+        {
+          id: 'dashboard',
+          icon: <DoorOpen size={19} />,
+          title: language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Accueil' : 'Front Desk',
+          label: language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Accueil' : 'Front Desk',
+        },
+        {
+          id: 'members',
+          icon: <Users size={19} />,
+          title: terminology.members,
+          label: terminology.members,
+        },
+        {
+          id: 'scheduler',
+          icon: <Calendar size={19} />,
+          title: terminology.scheduler,
+          label: terminology.scheduler,
+        },
+        {
+          id: 'shop',
+          icon: <ShoppingBag size={19} />,
+          title: terminology.shop,
+          label: terminology.shop,
+        },
+      ];
+    } else if (activeMembershipRole === 'staff') {
       items = [
         {
           id: 'dashboard',
@@ -2491,6 +2575,20 @@ const SidebarInner: React.FC<SidebarProps> = ({
     } else {
       items.push(biNavItem);
     }
+  }
+
+  // Unified Preferences Injection for non-executive roles without Settings access
+  if (
+    !items.some((item) => item.id === 'preferences') &&
+    !canAccessRoute(category, permState, 'settings') &&
+    canAccessRoute(category, permState, 'preferences')
+  ) {
+    items.push({
+      id: 'preferences',
+      icon: <Settings size={19} />,
+      title: t('nav_preferences', language),
+      label: t('nav_preferences', language),
+    });
   }
 
   const visibleItems = items.filter((item) => canAccessRoute(category, permState, item.id));

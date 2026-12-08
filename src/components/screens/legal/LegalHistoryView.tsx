@@ -8,6 +8,7 @@ import {
 } from '../../../services/store';
 import { useLegalData } from './legalData';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
 import {
@@ -50,6 +51,8 @@ export const LegalHistoryView: React.FC = React.memo(() => {
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
   const { matters, notaryDeeds, hearings, cashReceipts, scfEntries } = useLegalData();
+  const businessCurrency = useBusinessCurrency();
+  const canOpenMembers = useCanAccessScreen('members');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -212,7 +215,7 @@ export const LegalHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => (
           <div className="tabular-nums">
             <span className="t-label font-semibold text-[var(--ink)] block">
-              {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
+              {it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'}
             </span>
             <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
@@ -224,18 +227,22 @@ export const LegalHistoryView: React.FC = React.memo(() => {
         renderCell: (it) => <span className="t-small font-semibold text-[var(--facility-accent,var(--brand-text))]">{it.status}</span>,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   return (
     <VerticalHistoryScaffold<LegalLedgerItem>
       icon={<History size={22} />}
       title={l3('سجل المكتب والعمليات القانونية', 'Historique Cabinet & Étude', 'Legal & Accounting History')}
-      primaryAction={{
-        label: l3('القضايا والعقود', 'Dossiers & Actes', 'Matters & Deeds'),
-        icon: <Scale size={16} />,
-        onClick: () => setScreen('members'),
-      }}
+      primaryAction={
+        canOpenMembers
+          ? {
+              label: l3('القضايا والعقود', 'Dossiers & Actes', 'Matters & Deeds'),
+              icon: <Scale size={16} />,
+              onClick: () => setScreen('members'),
+            }
+          : undefined
+      }
       kpiHeading={l3('تدقيق القضايا والعقود والجلسات والمالية', 'Audit Dossiers, Répertoire, Audiences & Caisse', 'Matters, Deeds & Ledger Audit')}
       primaryCard={{
         label: l3('القضايا والعقود', 'Dossiers & Actes', 'Matters & Deeds'),
@@ -260,7 +267,7 @@ export const LegalHistoryView: React.FC = React.memo(() => {
         badgeSuffix: l3('قيود', 'actes', 'entries'),
         valuePrefix: '',
         valueCount: stats.totalCollected,
-        formatValue: (n) => formatMoney(n),
+        formatValue: (n) => formatMoney(n, businessCurrency),
         caption: `${currentBranch?.name || 'Cabinet'} · CPCA & SCF`,
       }}
       podTitle={l3('سجل النشاط القانوني والمحاسبي', 'Registre Juridique, Notarial & SCF', 'Legal & Accounting Audit Log')}
@@ -307,11 +314,11 @@ export const LegalHistoryView: React.FC = React.memo(() => {
         categoryLabel: it.kindLabel,
         statusLabel: it.status,
         statusVariant: it.group === 'matters_deeds' ? 'active' : 'warning',
-        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd) : it.refNumber,
+        metricPrimary: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : it.refNumber,
         metricSecondary: new Date(it.dateStr).toLocaleDateString(),
         detailCol1: { heading: l3('المرجع', 'N° Réf', 'Ref'), primaryText: it.refNumber, secondaryText: it.kindLabel },
         detailCol2: { heading: l3('الموكل / الجهة', 'Client / Juridiction', 'Party / Court'), primaryText: it.partyOrCourt, secondaryText: it.title },
-        detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—', secondaryText: it.status },
+        detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
@@ -361,7 +368,7 @@ export const LegalHistoryView: React.FC = React.memo(() => {
               <InspectorKeyValue label={l3('المرجع', 'Numéro', 'Number')} value={it.refNumber} mono />
               <InspectorKeyValue label={l3('الموضوع', 'Objet', 'Subject')} value={it.title} />
               <InspectorKeyValue label={l3('المعني', 'Parties / Juridiction', 'Party / Court')} value={it.partyOrCourt} />
-              <InspectorKeyValue label={l3('المبلغ', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'} mono />
+              <InspectorKeyValue label={l3('المبلغ', 'Montant', 'Amount')} value={it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—'} mono />
               <InspectorKeyValue label={l3('الحالة', 'Statut', 'Status')} value={it.status} />
             </InspectorCard>
           </InspectorSection>

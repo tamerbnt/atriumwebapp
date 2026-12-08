@@ -1317,8 +1317,8 @@ export const FreelanceInvoicesView: React.FC = () => {
             },
           ]}
           pinnedIds={pinnedInvoiceIds}
-          selectedIds={selectedInvoiceIds}
-          onSelectionChange={setSelectedInvoiceIds}
+          selectedIds={isReadOnlyAuditor ? undefined : selectedInvoiceIds}
+          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedInvoiceIds}
           emptyTitle={t('free_inv_empty_title', language)}
           emptyDescription={t('free_inv_empty_desc', language)}
           primaryActionLabel={isReadOnlyAuditor ? undefined : t('free_inv_btn_new', language)}
@@ -1551,7 +1551,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           },
                         ]
                       : []),
-                    ...(inv.status === 'Overdue' || inv.status === 'Sent'
+                    ...(!isReadOnlyAuditor && (inv.status === 'Overdue' || inv.status === 'Sent')
                       ? [
                           {
                             id: 'remind',
@@ -1561,7 +1561,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           },
                         ]
                       : []),
-                    ...(!inv.unifiedDocumentId
+                    ...(!isReadOnlyAuditor && !inv.unifiedDocumentId
                       ? [
                           {
                             id: 'sync_61',
@@ -1982,12 +1982,16 @@ export const FreelanceInvoicesView: React.FC = () => {
         isOpen={Boolean(previewInvoice)}
         onClose={() => setPreviewInvoice(null)}
         invoice={previewInvoice}
-        onMarkPaid={(id) => {
-          updateInvoiceStatus(id, 'Paid');
-          if (previewInvoice) {
-            setPreviewInvoice({ ...previewInvoice, status: 'Paid' });
-          }
-        }}
+        onMarkPaid={
+          isReadOnlyAuditor
+            ? undefined
+            : (id) => {
+                updateInvoiceStatus(id, 'Paid');
+                if (previewInvoice) {
+                  setPreviewInvoice({ ...previewInvoice, status: 'Paid' });
+                }
+              }
+        }
       />
 
       {/* Edit Invoice Modal (Currency/FX locked once non-Draft) */}

@@ -14,6 +14,7 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { useMedicalData } from './medicalData';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardMedical } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { MedicalPatientModal } from './MedicalPatientModal';
@@ -40,7 +41,9 @@ import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboar
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 
 export const MedicalDashboardView: React.FC = () => {
-  const { t, language, isRtl } = useTranslation();
+  const { language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const {
     theme,
     isSyncing,
@@ -59,7 +62,6 @@ export const MedicalDashboardView: React.FC = () => {
     labRecords,
     addPatient,
     addConsultation,
-    resetToDemoData,
   } = useMedicalData();
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
@@ -154,23 +156,27 @@ export const MedicalDashboardView: React.FC = () => {
             >
               {localizeText(language, 'Écran TV', 'Waiting TV', 'شاشة الانتظار')}
             </AtriumButton>
-            <AtriumButton
-              id="dash-header-member-btn"
-              variant="outline"
-              size="md"
-              icon={<UserPlus size={15} />}
-              onClick={() => setIsPatientModalOpen(true)}
-            >
-              {localizeText(language, 'Patient', 'Patient', 'مريض')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<Stethoscope size={15} />}
-              onClick={() => setIsConsultationModalOpen(true)}
-            >
-              {localizeText(language, 'Consultation', 'Consultation', 'استشارة')}
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <>
+                <AtriumButton
+                  id="dash-header-member-btn"
+                  variant="outline"
+                  size="md"
+                  icon={<UserPlus size={15} />}
+                  onClick={() => setIsPatientModalOpen(true)}
+                >
+                  {localizeText(language, 'Patient', 'Patient', 'مريض')}
+                </AtriumButton>
+                <AtriumButton
+                  variant="primary"
+                  size="md"
+                  icon={<Stethoscope size={15} />}
+                  onClick={() => setIsConsultationModalOpen(true)}
+                >
+                  {localizeText(language, 'Consultation', 'Consultation', 'استشارة')}
+                </AtriumButton>
+              </>
+            )}
           </div>
         }
       />
@@ -193,7 +199,7 @@ export const MedicalDashboardView: React.FC = () => {
             value={data.consultationRevenue}
             deltaPercent={data.revenueDelta}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={data.revenueSpark}
             filter={makeFilter('revenue', fullTf)}
             emptyMessage={localizeText(
@@ -372,16 +378,20 @@ export const MedicalDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <MedicalPatientModal
-        isOpen={isPatientModalOpen}
-        onClose={() => setIsPatientModalOpen(false)}
-        onSave={addPatient}
-      />
-      <MedicalConsultationModal
-        isOpen={isConsultationModalOpen}
-        onClose={() => setIsConsultationModalOpen(false)}
-        onSave={addConsultation}
-      />
+      {!isReadOnlyAuditor && (
+        <>
+          <MedicalPatientModal
+            isOpen={isPatientModalOpen}
+            onClose={() => setIsPatientModalOpen(false)}
+            onSave={addPatient}
+          />
+          <MedicalConsultationModal
+            isOpen={isConsultationModalOpen}
+            onClose={() => setIsConsultationModalOpen(false)}
+            onSave={addConsultation}
+          />
+        </>
+      )}
       <MedicalWaitingRoomTvModal
         isOpen={isTvModalOpen}
         onClose={() => setIsTvModalOpen(false)}
