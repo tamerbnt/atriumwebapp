@@ -3230,67 +3230,6 @@ div[tabindex],
   .r:focus-visible, .r[aria-selected=true] { outline: 2px solid Highlight; }
 }
 
-/* Liquid Switch */
-.o {
-  --tube: calc(var(--atr-h, 34px) * .82);
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  appearance: none;
-  -webkit-appearance: none;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  border-radius: var(--tube);
-  cursor: pointer;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.o:focus-visible {
-  outline: 2px solid var(--atr-acc-text);
-  outline-offset: 3px;
-}
-.o:disabled { opacity: .45; cursor: not-allowed; }
-.p {
-  position: relative;
-  width: calc(var(--tube) * 2);
-  height: var(--tube);
-  overflow: hidden;
-  border-radius: var(--tube);
-  background: var(--atr-sw-body);
-  pointer-events: none;
-}
-.c {
-  position: absolute;
-  inset: 0;
-  background: var(--atr-sw-liquid);
-  clip-path: inset(0 50% 0 0 round 999px);
-}
-.o[aria-checked=true] .c {
-  clip-path: inset(0 0 0 50% round 999px);
-}
-.l {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: calc(var(--tube) / 3);
-  height: calc(var(--tube) / 3);
-  margin-top: calc(var(--tube) / -6);
-  border-radius: 50%;
-  background: var(--atr-sw-knob);
-  transform: translate(calc(var(--tube) * .5 - var(--tube) / 6));
-}
-.o[aria-checked=true] .l {
-  transform: translate(calc(var(--tube) * 1.5 - var(--tube) / 6));
-}
-@media (forced-colors: active) {
-  .p { border: 1px solid CanvasText; background: Canvas; }
-  .c { background: Highlight; forced-color-adjust: none; }
-  .l { background: HighlightText; forced-color-adjust: none; }
-}
-
 /* ============================================================
    Universal Atrium Pod Container Architecture
    Apple-Calibrated Translucent Hairlines (Light) &

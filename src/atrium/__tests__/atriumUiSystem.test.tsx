@@ -115,6 +115,8 @@ for (const [name, v] of themes) {
     it('switch parts are distinguishable (≥ 3:1)', () => {
       expect(ratio(c('atr-sw-liquid'), c('atr-sw-body'))).toBeGreaterThanOrEqual(3);
       expect(ratio(c('atr-sw-knob'), c('atr-sw-liquid'))).toBeGreaterThanOrEqual(3);
+      expect(ratio(c('atr-sw-off-knob'), c('atr-sw-off-bg'))).toBeGreaterThanOrEqual(3);
+      expect(ratio(c('atr-sw-on-knob'), c('atr-sw-on-bg'))).toBeGreaterThanOrEqual(4.5);
     });
   });
 }
@@ -151,6 +153,12 @@ const paletteBlocks: Array<[string, Record<string, string>]> = [
   ['color / dark', { ...block("[data-pal='color'],"), ...block("[data-theme='dark'] [data-pal='color']:not([data-theme='light'])") }],
   ['pro / light', block("[data-pal='pro'],")],
   ['pro / dark', { ...block("[data-pal='pro'],"), ...block("[data-theme='dark'] [data-pal='pro']:not([data-theme='light'])") }],
+  ['dune / light', block("[data-pal='dune'],")],
+  ['dune / dark', { ...block("[data-pal='dune'],"), ...block("[data-theme='dark'] [data-pal='dune']:not([data-theme='light'])") }],
+  ['orchid / light', block("[data-pal='orchid'],")],
+  ['orchid / dark', { ...block("[data-pal='orchid'],"), ...block("[data-theme='dark'] [data-pal='orchid']:not([data-theme='light'])") }],
+  ['cobalt / light', block("[data-pal='cobalt'],")],
+  ['cobalt / dark', { ...block("[data-pal='cobalt'],"), ...block("[data-theme='dark'] [data-pal='cobalt']:not([data-theme='light'])") }],
 ];
 
 for (const [palName, v] of paletteBlocks) {
@@ -202,6 +210,8 @@ for (const [palName, v] of paletteBlocks) {
       ['atr-warn on card', c('atr-warn'), cardBg, 4.5],
       ['atr-danger on card', c('atr-danger'), cardBg, 4.5],
       ['atr-ok on card', c('atr-ok'), cardBg, 4.5],
+      ['atr-sw-off-knob on atr-sw-off-bg', c('atr-sw-off-knob'), c('atr-sw-off-bg'), 3],
+      ['atr-sw-on-knob on atr-sw-on-bg', c('atr-sw-on-knob'), c('atr-sw-on-bg'), 4.5],
     ];
 
     it.each(pairs)('%s ≥ %f', (_label, fg, bg, min) => {
@@ -299,6 +309,12 @@ function createMockEnvironment(initialSystemDark = false) {
         'color:dark': '#FF6A4D',
         'pro:light': '#1E4AB8',
         'pro:dark': '#5B8CFF',
+        'dune:light': '#B8501F',
+        'dune:dark': '#E8884F',
+        'orchid:light': '#C21AA5',
+        'orchid:dark': '#F062D6',
+        'cobalt:light': '#FFC21A',
+        'cobalt:dark': '#FFC21A',
       };
       return map[`${pal}:${theme}`] || '#C9461F';
     },
@@ -378,9 +394,12 @@ describe('Multi-palette & light/dark/auto theme system', () => {
       calm: '#33695A',
       color: '#D2331F',
       pro: '#1E4AB8',
+      dune: '#B8501F',
+      orchid: '#C21AA5',
+      cobalt: '#FFC21A',
     };
 
-    for (const pal of ['calm', 'color', 'pro', 'default'] as const) {
+    for (const pal of ['calm', 'color', 'pro', 'dune', 'orchid', 'cobalt', 'default'] as const) {
       setPaletteAction(pal);
       expect(getGlobalState().palette).toBe(pal);
       expect(env.mockStorage.getItem('atrium_palette')).toBe(pal);
@@ -431,7 +450,7 @@ describe('Multi-palette & light/dark/auto theme system', () => {
     expect(env.styleProps.get('--facility-accent')).toBe('#059669');
     expect(env.styleProps.get('--facility-accent-dim')).toBe('rgba(5, 150, 105, 0.12)');
 
-    for (const pal of ['calm', 'color', 'pro'] as const) {
+    for (const pal of ['calm', 'color', 'pro', 'dune', 'orchid', 'cobalt'] as const) {
       applyFacilityAccentCssVars('medical_clinic', 'light', pal);
       expect(env.styleProps.has('--facility-accent')).toBe(false);
       expect(env.styleProps.has('--facility-accent-dim')).toBe(false);
@@ -458,7 +477,7 @@ describe('Multi-palette & light/dark/auto theme system', () => {
     expect(html.indexOf('atrium_palette')).toBeLessThan(html.indexOf('/src/main.tsx'));
   });
 
-  it('defines all 8 palette x theme blocks cleanly in tokens.css and keeps shared UI files free of hardcoded Atrium hexes', () => {
+  it('defines all 14 palette x theme blocks cleanly in tokens.css and keeps shared UI files free of hardcoded Atrium hexes', () => {
     const tokensCss = readFileSync(join(process.cwd(), 'src/atrium/styles/tokens.css'), 'utf8');
     const requiredSelectors = [
       "[data-pal='default'],",
@@ -469,6 +488,12 @@ describe('Multi-palette & light/dark/auto theme system', () => {
       "[data-pal='color'][data-theme='dark']",
       "[data-pal='pro'],",
       "[data-pal='pro'][data-theme='dark']",
+      "[data-pal='dune'],",
+      "[data-pal='dune'][data-theme='dark']",
+      "[data-pal='orchid'],",
+      "[data-pal='orchid'][data-theme='dark']",
+      "[data-pal='cobalt'],",
+      "[data-pal='cobalt'][data-theme='dark']",
     ];
     for (const sel of requiredSelectors) {
       expect(tokensCss).toContain(sel);

@@ -446,7 +446,13 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
         items: Array.isArray(payload.items) ? (payload.items as SiteSubmissionLineItem[]) : [],
         payload: {
           notes: typeof payload.notes === 'string' ? payload.notes : '',
+          formVariant: typeof payload.formVariant === 'string' ? payload.formVariant : undefined,
           preferredDate: typeof payload.preferredDate === 'string' ? payload.preferredDate : undefined,
+          preferredTime: typeof payload.preferredTime === 'string' ? payload.preferredTime : undefined,
+          preferredStaffName: typeof payload.preferredStaffName === 'string' ? payload.preferredStaffName : undefined,
+          selectedCatalogItemId: typeof payload.selectedCatalogItemId === 'string' ? payload.selectedCatalogItemId : undefined,
+          selectedCatalogTitle: typeof payload.selectedCatalogTitle === 'string' ? payload.selectedCatalogTitle : undefined,
+          extra: payload.extra && typeof payload.extra === 'object' ? (payload.extra as Record<string, string>) : undefined,
           regulatedLightMode: Boolean(payload.regulatedLightMode),
           signupType: payload.signupType === 'client_brief' || payload.signupType === 'talent' ? payload.signupType : undefined,
           voucherId: typeof payload.voucherId === 'string' ? payload.voucherId : undefined,
@@ -633,6 +639,7 @@ export function recordSiteBeaconEvent(
 }
 
 export interface PublicSubmissionInput {
+  kind?: string;
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
@@ -643,6 +650,11 @@ export interface PublicSubmissionInput {
   items?: Array<{ catalogItemId?: string; quantity?: number }>;
   notes?: string;
   preferredDate?: string;
+  preferredTime?: string;
+  preferredStaffName?: string;
+  selectedCatalogItemId?: string;
+  selectedCatalogTitle?: string;
+  extra?: Record<string, string>;
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
@@ -652,6 +664,23 @@ export interface PublicSubmissionInput {
   signupType?: 'client_brief' | 'talent';
   voucherCode?: string;
 }
+
+const ALLOWED_SUBMISSION_EXTRA_KEYS = new Set([
+  'plateNumber',
+  'company',
+  'budgetEstimate',
+  'timeline',
+  'quantity',
+  'propertyAddress',
+  'propertyType',
+  'propertyArea',
+  'blueprintRef',
+  'fulfillment',
+  'dateFrom',
+  'dateTo',
+  'branchId',
+  'branchName',
+]);
 
 export function createPublicSiteSubmission(
   slug: string,
@@ -678,7 +707,7 @@ export function createPublicSiteSubmission(
 
   const name = (input.customerName || '').trim();
   const phone = (input.customerPhone || '').trim();
-  if (!name || name.length < 2 || !phone || phone.length < 8) {
+  if (!name || name.length < 2 || !phone || phone.length < 6) {
     return { ok: false, statusCode: 400, error: 'INVALID_CONTACT_FIELDS' };
   }
   if (input.consentGiven === false) {
@@ -776,6 +805,20 @@ export function createPublicSiteSubmission(
   const referenceCode = `WEB-${year}-${String(seq).padStart(4, '0')}`;
   const nowIso = new Date().toISOString();
 
+  const cleanField = (val?: string, maxLen = 160): string | undefined => {
+    if (typeof val !== 'string') return undefined;
+    const trimmed = val.trim();
+    return trimmed ? trimmed.slice(0, maxLen) : undefined;
+  };
+  const sanitizedExtra: Record<string, string> = {};
+  if (input.extra && typeof input.extra === 'object') {
+    for (const [key, rawVal] of Object.entries(input.extra)) {
+      if (!ALLOWED_SUBMISSION_EXTRA_KEYS.has(key) || typeof rawVal !== 'string') continue;
+      const cleaned = rawVal.trim().slice(0, 240);
+      if (cleaned) sanitizedExtra[key] = cleaned;
+    }
+  }
+
   const submission: SiteSubmissionRecord = {
     id: `sub_${crypto.randomUUID()}`,
     accountId: site.accountId,
@@ -796,7 +839,13 @@ export function createPublicSiteSubmission(
     items: verifiedItems,
     payload: {
       notes: tpl.isRegulatedLight ? '' : (input.notes || '').trim().slice(0, 600),
-      preferredDate: input.preferredDate || undefined,
+      formVariant: cleanField(input.kind, 60),
+      preferredDate: cleanField(input.preferredDate, 40),
+      preferredTime: cleanField(input.preferredTime, 40),
+      preferredStaffName: cleanField(input.preferredStaffName, 120),
+      selectedCatalogItemId: cleanField(input.selectedCatalogItemId, 120),
+      selectedCatalogTitle: cleanField(input.selectedCatalogTitle, 160),
+      extra: Object.keys(sanitizedExtra).length > 0 ? sanitizedExtra : undefined,
       regulatedLightMode: tpl.isRegulatedLight,
       signupType: input.signupType || undefined,
       voucherId,

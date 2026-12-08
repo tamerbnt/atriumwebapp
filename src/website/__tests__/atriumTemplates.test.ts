@@ -192,8 +192,11 @@ describe('Atrium 16-category template & motion system', () => {
         for (const mode of moduleModes) {
           const surface = resolveModuleSurface(bgKey, mode, accent);
           expect(getContrastRatio(surface.bg, surface.fg)).toBeGreaterThanOrEqual(4.5);
+          expect(getContrastRatio(surface.muted, surface.bg)).toBeGreaterThanOrEqual(4.5);
+          expect(getContrastRatio(surface.muted, surface.cardBg)).toBeGreaterThanOrEqual(4.5);
           expect(getContrastRatio(surface.accent, ensureAccessibleInk(surface.accent))).toBeGreaterThanOrEqual(4.5);
-          expect(getContrastRatio(surface.accent, surface.bg)).toBeGreaterThanOrEqual(3.1);
+          expect(getContrastRatio(surface.accent, surface.bg)).toBeGreaterThanOrEqual(4.5);
+          expect(getContrastRatio(surface.accent, surface.cardBg)).toBeGreaterThanOrEqual(4.5);
         }
       }
     }
@@ -860,6 +863,318 @@ describe('Atrium 16-category template & motion system', () => {
       }
     }
   });
+
+  it('verifies full 360 parity: FR/AR/EN SSR+React tokens, property_search 4-filter bar, auto_garage 5-field form, wilaya centimes, SSR JS VM execution, and extra payload persistence', async () => {
+    // 1. Structural tokens, self-hosted fonts, Plans square bullets, Steps outline numerals, Schedule pills across FR/AR/EN
+    for (const lang of ['fr', 'ar', 'en'] as const) {
+      const { business, site } = buildSiteRecordFromFixture('membership_session');
+      const studioHtml = renderToStaticMarkup(
+        React.createElement(SiteRenderer, {
+          site,
+          businessName: business.displayName || business.name,
+          lang,
+        })
+      );
+      const ssrHtml = renderPublishedPublicSiteHtml({ site, lang });
+      expect(ssrHtml).toContain(`dir="${lang === 'ar' ? 'rtl' : 'ltr'}"`);
+      expect(ssrHtml).toContain("url('/fonts/Inter-latin.woff2')");
+      expect(ssrHtml).toContain("url('/fonts/Cairo-arabic.woff2')");
+      expect(ssrHtml).toContain('h2.atr-sec-title{font-size:42px;line-height:1}');
+      expect(ssrHtml).toContain('class="atr-sched-pill"');
+      expect(ssrHtml).toContain('border-radius:1.5px;background:');
+      expect(ssrHtml).not.toContain('aria-hidden="true">✓<');
+      expect(studioHtml).not.toContain('✓');
+
+      const { business: consultBiz, site: consultSite } = buildSiteRecordFromFixture('freelance_solo');
+      const consultSsr = renderPublishedPublicSiteHtml({ site: consultSite, lang });
+      const consultStudio = renderToStaticMarkup(
+        React.createElement(SiteRenderer, {
+          site: consultSite,
+          businessName: consultBiz.displayName || consultBiz.name,
+          lang,
+        })
+      );
+      expect(consultSsr).toContain('class="atr-step-num"');
+      expect(consultStudio).toContain('class="atr-step-num');
+    }
+
+    // 2. Real estate 4-filter property_search bar + Auto garage 5-field form + Wilaya centimes
+    const { business: reBiz, site: reSite } = buildSiteRecordFromFixture('real_estate');
+    const reStudio = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: reSite,
+        businessName: reBiz.displayName || reBiz.name,
+        lang: 'fr',
+      })
+    );
+    const reSsr = renderPublishedPublicSiteHtml({ site: reSite, lang: 'fr' });
+    expect(reStudio).toContain('name="propSearchBudget"');
+    expect(reStudio).toContain('name="propSearchRooms"');
+    expect(reSsr).toContain('id="atr-prop-search-budget"');
+    expect(reSsr).toContain('id="atr-prop-search-rooms"');
+    expect(reSsr).toContain('data-rooms="');
+    expect(reSsr).toContain('data-open-form-modal="true"');
+
+    const { business: autoBiz, site: autoSite } = buildSiteRecordFromFixture('auto_garage');
+    const autoSsr = renderPublishedPublicSiteHtml({ site: autoSite, lang: 'fr' });
+    expect(autoSsr).toContain('id="atr-form-plate"');
+    expect(autoSsr).not.toContain('id="atr-form-notes"');
+
+    const { business: posBiz, site: posSite } = buildSiteRecordFromFixture('pos_inventory');
+    expect(posSite.settings.wilayaDeliveryFees['16']).toBe(40000);
+    expect(posSite.settings.wilayaDeliveryFees['31']).toBe(60000);
+    const posSsr = renderPublishedPublicSiteHtml({ site: posSite, lang: 'fr' });
+    expect(posSsr).toMatch(/400(?:\s|\u00a0)+(?:DZD|€)/);
+
+    const posWithFormSite = {
+      ...posSite,
+      draftContent: {
+        ...posSite.draftContent,
+        modules: [
+          ...resolveOrderedModules('pos_inventory', posSite.draftContent.modules || []),
+          createDefaultModuleForKind('form', posSite.draftContent.modules || []),
+        ],
+      },
+    };
+    const posStudioWithForm = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: posWithFormSite,
+        businessName: posBiz.displayName || posBiz.name,
+        lang: 'fr',
+      })
+    );
+    const posSsrWithForm = renderPublishedPublicSiteHtml({ site: posWithFormSite, lang: 'fr' });
+    expect(posStudioWithForm).toMatch(/400(?:\s|\u00a0)+(?:DZD|€)/);
+    expect(posSsrWithForm).toMatch(/400(?:\s|\u00a0)+(?:DZD|€)/);
+
+    // 3. SSR client script syntax + interactive harness verification (data-select prefill + property_search + cart/voucher math)
+    const { site: salonSite } = buildSiteRecordFromFixture('appointment_service');
+    const salonSsr = renderPublishedPublicSiteHtml({ site: salonSite, lang: 'fr' });
+    const scriptMatches = Array.from(salonSsr.matchAll(/<script>([\s\S]*?)<\/script>/g));
+    expect(scriptMatches.length).toBeGreaterThan(0);
+    const salonScript = scriptMatches[scriptMatches.length - 1][1];
+    expect(() => new Function(salonScript)).not.toThrow();
+
+    // Minimal DOM stub verifying SSR handler wiring for data-select-* prefill & prop search filtering
+    interface StubEl {
+      id: string;
+      tagName: string;
+      value: string;
+      textContent: string;
+      innerHTML: string;
+      hidden: boolean;
+      disabled: boolean;
+      options: Array<Record<string, unknown>>;
+      style: Record<string, string>;
+      children: Array<unknown>;
+      parentElement: { style: Record<string, string> };
+      classList: {
+        add: (c: string) => void;
+        remove: (c: string) => void;
+        toggle: (c: string, force?: boolean) => boolean;
+        contains: (c: string) => boolean;
+      };
+      setAttribute: (k: string, v: string) => void;
+      getAttribute: (k: string) => string | null;
+      removeAttribute: (k: string) => void;
+      addEventListener: (type: string, fn: (ev: unknown) => void) => void;
+      dispatch: (type: string, ev?: Record<string, unknown>) => void;
+      querySelector: () => null;
+      querySelectorAll: () => Array<StubEl>;
+      appendChild: (child: Record<string, unknown>) => Record<string, unknown>;
+      scrollIntoView: () => void;
+      focus: () => void;
+      getBoundingClientRect: () => { width: number; height: number; top: number; left: number; bottom: number; right: number };
+      reset: () => void;
+    }
+
+    const makeEl = (id: string, tag = 'div', attrs: Record<string, string> = {}): StubEl => {
+      const listeners: Record<string, Array<(ev: unknown) => void>> = {};
+      const classSet = new Set<string>();
+      const el: StubEl = {
+        id,
+        tagName: tag.toUpperCase(),
+        value: attrs.value || '',
+        textContent: '',
+        innerHTML: '',
+        hidden: true,
+        disabled: false,
+        options: [{ value: '', text: 'Select' }],
+        style: {},
+        children: [],
+        parentElement: { style: {} },
+        classList: {
+          add: (c: string) => { classSet.add(c); },
+          remove: (c: string) => { classSet.delete(c); },
+          toggle: (c: string, force?: boolean) => {
+            if (force === undefined) {
+              if (classSet.has(c)) { classSet.delete(c); return false; }
+              classSet.add(c); return true;
+            }
+            if (force) classSet.add(c); else classSet.delete(c);
+            return force;
+          },
+          contains: (c: string) => classSet.has(c),
+        },
+        setAttribute: (k: string, v: string) => { attrs[k] = v; },
+        getAttribute: (k: string) => (k in attrs ? attrs[k] : null),
+        removeAttribute: (k: string) => { delete attrs[k]; },
+        addEventListener: (type: string, fn: (ev: unknown) => void) => {
+          listeners[type] = listeners[type] || [];
+          listeners[type].push(fn);
+        },
+        dispatch: (type: string, ev: Record<string, unknown> = {}) => {
+          (listeners[type] || []).forEach((fn) => fn({ preventDefault: () => {}, stopPropagation: () => {}, target: el, ...ev }));
+        },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        appendChild: (child: Record<string, unknown>) => {
+          if (el.tagName === 'SELECT' && child.value !== undefined) {
+            el.options.push(child);
+          }
+          el.children.push(child);
+          return child;
+        },
+        scrollIntoView: () => {},
+        focus: () => {},
+        getBoundingClientRect: () => ({ width: 100, height: 40, top: 0, left: 0, bottom: 40, right: 100 }),
+        reset: () => {},
+      };
+      return el;
+    };
+
+    const runSsrScriptWithStubs = (html: string, extraEls: Record<string, StubEl>, queryMap: Record<string, Array<StubEl>>) => {
+      const m = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g));
+      const code = m[m.length - 1][1];
+      const byId: Record<string, ReturnType<typeof makeEl>> = {
+        'atrium-site-root': makeEl('atrium-site-root'),
+        'atr-preselect-banner': makeEl('atr-preselect-banner'),
+        'atr-form-item': makeEl('atr-form-item', 'select'),
+        'atr-summary-sub': makeEl('atr-summary-sub'),
+        'atr-summary-del': makeEl('atr-summary-del'),
+        'atr-summary-tot': makeEl('atr-summary-tot'),
+        'atr-cart-count': makeEl('atr-cart-count'),
+        'atr-cart-subtotal': makeEl('atr-cart-subtotal'),
+        ...extraEls,
+      };
+      const docStub = {
+        documentElement: { scrollHeight: 1200, clientHeight: 800 },
+        contains: () => true,
+        getElementById: (id: string) => byId[id] || null,
+        querySelector: (sel: string) => (queryMap[sel] && queryMap[sel][0]) || (sel.startsWith('#') ? byId[sel.slice(1)] || null : null),
+        querySelectorAll: (sel: string) => queryMap[sel] || [],
+        createElement: (tag: string) => makeEl(`dyn-${Math.random()}`, tag),
+        addEventListener: () => {},
+      };
+      const winStub = {
+        matchMedia: () => ({ matches: true }),
+        addEventListener: () => {},
+        getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+        scrollY: 0,
+        innerHeight: 800,
+        location: { href: 'https://atrium.example/s/test', search: '' },
+        crypto: { randomUUID: () => 'uuid-test-1' },
+        navigator: {},
+      };
+      const fn = new Function('window', 'document', 'requestAnimationFrame', 'fetch', 'URLSearchParams', 'URL', 'navigator', code);
+      fn(
+        winStub,
+        docStub,
+        (cb: (ts: number) => void) => cb(0),
+        async () => ({ ok: true, json: async () => ({ ok: true, discountCentimes: 50000 }) }),
+        URLSearchParams,
+        URL,
+        {}
+      );
+      return { byId, queryMap };
+    };
+
+    const planBtn = makeEl('plan-btn', 'button', {
+      'data-scroll-target': '#form',
+      'data-select-id': 'svc-keratine',
+      'data-select-title': 'Soin Kératine',
+    });
+    const salonRun = runSsrScriptWithStubs(salonSsr, { form: makeEl('form') }, { '[data-scroll-target]': [planBtn] });
+    planBtn.dispatch('click');
+    expect(salonRun.byId['atr-form-item'].value).toBe('svc-keratine');
+    expect(salonRun.byId['atr-preselect-banner'].textContent).toBe('Soin Kératine');
+    expect(salonRun.byId['atr-preselect-banner'].hidden).toBe(false);
+
+    // 4. Verify POS SSR voucher + cart math updates totals dynamically
+    const addBtn = makeEl('pos-add', 'button', {
+      'data-add-cart-id': 'item-1',
+      'data-add-cart-name': 'Pack Café',
+      'data-add-cart-price': '2000',
+    });
+    const voucherIn = makeEl('atr-voucher-input', 'input', { value: 'PROMO500' });
+    const voucherBtn = makeEl('atr-voucher-btn', 'button');
+    const voucherMsg = makeEl('atr-voucher-msg', 'p');
+    const posRun = runSsrScriptWithStubs(
+      posSsr,
+      { 'atr-voucher-input': voucherIn, 'atr-voucher-btn': voucherBtn, 'atr-voucher-msg': voucherMsg },
+      { '[data-add-cart-id]': [addBtn] }
+    );
+    addBtn.dispatch('click');
+    expect(String(posRun.byId['atr-summary-sub'].textContent)).toContain('2');
+    expect(String(posRun.byId['atr-summary-tot'].textContent)).toContain('400');
+    voucherBtn.dispatch('click');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(posRun.byId['atr-voucher-msg'].hidden).toBe(false);
+    expect(String(posRun.byId['atr-summary-tot'].textContent)).toContain('900');
+
+    // 5. Backend submission validation (6-char phone accepted) & extra metadata persistence
+    const syncedAuto = syncPublicSiteSnapshotToServer({ ...autoSite, status: 'published' });
+    const autoSub = createPublicSiteSubmission(syncedAuto.slug, {
+      kind: 'auto_garage',
+      customerName: 'Amine Bensaid',
+      customerPhone: '055012',
+      preferredDate: '2026-12-15',
+      preferredTime: '10:30',
+      preferredStaffName: 'Chef Atelier Karim',
+      selectedCatalogItemId: 'vidange-full',
+      selectedCatalogTitle: 'Vidange Complète',
+      extra: {
+        plateNumber: '00123-116-16',
+        disallowedSecret: 'should-be-stripped',
+      },
+      notes: 'Bruit frein avant',
+      consentGiven: true,
+      idempotencyKey: 'auto-360-check-1',
+    });
+    expect(autoSub.ok).toBe(true);
+    if (autoSub.ok) {
+      expect(autoSub.submission.payload.formVariant).toBe('auto_garage');
+      expect(autoSub.submission.payload.preferredTime).toBe('10:30');
+      expect(autoSub.submission.payload.preferredStaffName).toBe('Chef Atelier Karim');
+      expect(autoSub.submission.payload.selectedCatalogItemId).toBe('vidange-full');
+      expect(autoSub.submission.payload.selectedCatalogTitle).toBe('Vidange Complète');
+      expect((autoSub.submission.payload.extra as Record<string, string>)?.plateNumber).toBe('00123-116-16');
+      expect((autoSub.submission.payload.extra as Record<string, string>)?.disallowedSecret).toBeUndefined();
+      expect(autoSub.submission.payload.notes).toBe('Bruit frein avant');
+    }
+
+    // Regulated light mode still strips free-text clinical/legal notes while preserving selected area metadata
+    const { site: medSite } = buildSiteRecordFromFixture('medical_clinic');
+    const syncedMed = syncPublicSiteSnapshotToServer({ ...medSite, status: 'published' });
+    const medSub = createPublicSiteSubmission(syncedMed.slug, {
+      customerName: 'Meriem Kaci',
+      customerPhone: '05501234',
+      selectedCatalogItemId: 'consult-1',
+      selectedCatalogTitle: 'Consultation Générale',
+      preferredTime: '14:00',
+      notes: 'Sensitive clinical details',
+      consentGiven: true,
+      idempotencyKey: 'med-360-check-1',
+    });
+    expect(medSub.ok).toBe(true);
+    if (medSub.ok) {
+      expect(medSub.submission.payload.regulatedLightMode).toBe(true);
+      expect(medSub.submission.payload.notes).toBe('');
+      expect(medSub.submission.payload.preferredTime).toBe('14:00');
+      expect(medSub.submission.payload.selectedCatalogTitle).toBe('Consultation Générale');
+    }
+  });
 });
+
 
 

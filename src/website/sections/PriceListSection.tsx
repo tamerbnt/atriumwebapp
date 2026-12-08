@@ -123,7 +123,7 @@ export const PriceListSection: React.FC<PriceListSectionProps> = ({
                   {row.meta && (
                     <div
                       className="text-xs mt-1 leading-relaxed"
-                      style={{ color: 'var(--mod-muted, #524B45)' }}
+                      style={{ color: 'var(--mod-muted, #4A443E)' }}
                     >
                       {row.meta}
                     </div>
@@ -131,8 +131,8 @@ export const PriceListSection: React.FC<PriceListSectionProps> = ({
                   {isVolumeB2B && (
                     <div className="flex flex-wrap items-center gap-3 mt-2 text-xs font-semibold tabular-nums">
                       <span>1–9: {tier1}</span>
-                      <span style={{ color: ctx.accentHex }}>10–49: {tier2}</span>
-                      <span style={{ color: ctx.accentHex }}>50+: {tier3}</span>
+                      <span style={{ color: 'var(--a)' }}>10–49: {tier2}</span>
+                      <span style={{ color: 'var(--a)' }}>50+: {tier3}</span>
                     </div>
                   )}
                 </div>
@@ -144,7 +144,7 @@ export const PriceListSection: React.FC<PriceListSectionProps> = ({
                       fontFamily: ctx.isRtl
                         ? "'Cairo', sans-serif"
                         : "'Barlow Condensed', sans-serif",
-                      color: ctx.accentHex,
+                      color: 'var(--a)',
                     }}
                   >
                     {tier1}

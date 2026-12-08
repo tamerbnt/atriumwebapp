@@ -1219,6 +1219,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 ? 'Colorful'
                 : palette === 'pro'
                 ? 'Professional'
+                : palette === 'dune'
+                ? 'Dune'
+                : palette === 'orchid'
+                ? 'Orchid'
+                : palette === 'cobalt'
+                ? 'Cobalt'
                 : 'Atrium Default'
             } · ${
               themeMode === 'auto'
@@ -1385,7 +1391,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </div>
 
               {/* Colour Palette Selector with Live Scoped Preview */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--card-gap,12px)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-[var(--card-gap,12px)]">
                 {(
                   [
                     {
@@ -1427,6 +1433,36 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           : language === 'fr'
                           ? 'Marine et ardoise sobre'
                           : 'Navy & cool slate',
+                    },
+                    {
+                      id: 'dune' as AppPalette,
+                      name: 'Dune',
+                      desc:
+                        language === 'ar'
+                          ? 'رمال وزيتوني وتيراكوتا'
+                          : language === 'fr'
+                          ? 'Sable, olive et terre cuite'
+                          : 'Sand, olive & terracotta',
+                    },
+                    {
+                      id: 'orchid' as AppPalette,
+                      name: 'Orchid',
+                      desc:
+                        language === 'ar'
+                          ? 'ليلكي وباذنجاني وفوشيا'
+                          : language === 'fr'
+                          ? 'Lilas, aubergine et fuchsia'
+                          : 'Lilac, eggplant & fuchsia',
+                    },
+                    {
+                      id: 'cobalt' as AppPalette,
+                      name: 'Cobalt',
+                      desc:
+                        language === 'ar'
+                          ? 'كوبالت عميق وأصفر مشرق'
+                          : language === 'fr'
+                          ? 'Cobalt profond et jaune soleil'
+                          : 'Deep cobalt & sunflower yellow',
                     },
                   ] as const
                 ).map((pal) => {

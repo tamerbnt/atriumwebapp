@@ -195,8 +195,9 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
                 className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
                   pinFilter === 'all'
                     ? 'border-[var(--a)] text-[var(--a)]'
-                    : 'border-[var(--mod-line,#E4DCD5)] opacity-75'
+                    : 'border-[var(--mod-line,#E4DCD5)]'
                 }`}
+                style={pinFilter === 'all' ? undefined : { color: 'var(--mod-muted, #4A443E)' }}
               >
                 {s.filterAll}
               </button>
@@ -208,8 +209,9 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
                   className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
                     pinFilter === kind
                       ? 'border-[var(--a)] text-[var(--a)]'
-                      : 'border-[var(--mod-line,#E4DCD5)] opacity-75'
+                      : 'border-[var(--mod-line,#E4DCD5)]'
                   }`}
+                  style={pinFilter === kind ? undefined : { color: 'var(--mod-muted, #4A443E)' }}
                 >
                   {pinKindLabel(kind)}
                 </button>
@@ -227,8 +229,11 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
                   className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
                     pin.id === activePin?.id
                       ? 'border-[var(--a)] text-[var(--a)]'
-                      : 'border-[var(--mod-line,#E4DCD5)] opacity-75'
+                      : 'border-[var(--mod-line,#E4DCD5)]'
                   }`}
+                  style={
+                    pin.id === activePin?.id ? undefined : { color: 'var(--mod-muted, #4A443E)' }
+                  }
                 >
                   {pin.label}
                 </button>
@@ -241,7 +246,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
               <MapPin
                 size={16}
                 className="shrink-0 mt-0.5"
-                style={{ color: ctx.accentHex }}
+                style={{ color: 'var(--a)' }}
               />
               <span>{addressText}</span>
             </div>
@@ -251,7 +256,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
                 className="inline-flex items-center gap-2 text-sm hover:underline"
                 style={{ color: 'inherit' }}
               >
-                <Phone size={14} className="shrink-0 opacity-75" />
+                <Phone size={14} className="shrink-0" style={{ color: 'var(--mod-muted, #4A443E)' }} />
                 <span>{phone}</span>
               </a>
             )}
@@ -262,7 +267,10 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
               className="pt-3 border-t"
               style={{ borderColor: 'var(--mod-line, #E4DCD5)' }}
             >
-              <div className="text-[11.5px] font-bold uppercase tracking-[0.08em] opacity-75 mb-2">
+              <div
+                className="text-[11.5px] font-bold uppercase tracking-[0.08em] mb-2"
+                style={{ color: 'var(--mod-muted, #4A443E)' }}
+              >
                 {s.hoursTitle}
               </div>
               <dl className="text-sm">
@@ -298,11 +306,12 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
             <Suspense
               fallback={
                 <div
-                  className="w-full rounded-[14px] border p-5 flex items-center justify-center text-xs opacity-70"
+                  className="w-full rounded-[14px] border p-5 flex items-center justify-center text-xs font-medium"
                   style={{
                     height: '360px',
                     borderColor: 'var(--mod-line, #E4DCD5)',
                     background: 'var(--mod-card-bg, #FFFFFF)',
+                    color: 'var(--mod-muted, #4A443E)',
                   }}
                 >
                   {s.addressLabel}...
@@ -337,7 +346,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
                 <circle cx="160" cy="110" r="34" fill="none" stroke="rgba(255,255,255,0.28)" strokeDasharray="4 4" />
                 <circle cx="160" cy="110" r="68" fill="none" stroke="rgba(255,255,255,0.18)" strokeDasharray="4 4" />
                 <circle cx="160" cy="110" r="102" fill="none" stroke="rgba(255,255,255,0.1)" />
-                <circle cx="160" cy="110" r="8" fill={ctx.accentHex} />
+                <circle cx="160" cy="110" r="8" fill="var(--a-dark, #FBF8F5)" />
               </svg>
               <div className="space-y-2 text-start relative z-10">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">

@@ -56,7 +56,7 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({
               </p>
               <footer
                 className="text-xs font-bold uppercase tracking-wider"
-                style={{ color: ctx.accentHex }}
+                style={{ color: 'var(--a)' }}
               >
                 — {item.author}
               </footer>

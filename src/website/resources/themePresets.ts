@@ -237,33 +237,44 @@ export function ensureAccessibleInk(backgroundHex: string): string {
   return cLight >= cDark ? lightInk : darkInk;
 }
 
-/**
- * Ensures accent color on a given surface meets >= 4.5:1 WCAG AA text/accent contrast,
- * blending smoothly toward ink or cream if contrast is below 4.5:1.
- */
 export function ensureAccessibleAccent(accentHex: string, surfaceHex: string): string {
+  return ensureAccessibleAccentForSurfaces(accentHex, [surfaceHex]);
+}
+
+/**
+ * Ensures accent color achieves >= 4.5:1 WCAG AA contrast against every
+ * surface it appears on (e.g., both section bg and cardBg) AND against its
+ * computed foreground ink.
+ */
+export function ensureAccessibleAccentForSurfaces(
+  accentHex: string,
+  surfaceHexes: string[]
+): string {
   const cleanAccent = /^#[0-9a-f]{6}$/i.test(accentHex) ? accentHex : '#E8643F';
-  const passesBoth = (hex: string) =>
-    getContrastRatio(hex, surfaceHex) >= 4.5 &&
+  const surfaces = surfaceHexes.length > 0 ? surfaceHexes : ['#FBF8F5'];
+  const passesAll = (hex: string) =>
+    surfaces.every((s) => getContrastRatio(hex, s) >= 4.5) &&
     getContrastRatio(hex, ensureAccessibleInk(hex)) >= 4.5;
 
-  if (passesBoth(cleanAccent)) {
+  if (passesAll(cleanAccent)) {
     return cleanAccent;
   }
   const [ar, ag, ab] = parseHexRgb(cleanAccent);
-  const surfaceLum = relativeLuminance(surfaceHex);
-  const target: [number, number, number] = surfaceLum > 0.5 ? [20, 17, 15] : [251, 248, 245];
-  for (let step = 1; step <= 32; step++) {
-    const t = step / 32;
+  const avgLum =
+    surfaces.reduce((sum, s) => sum + relativeLuminance(s), 0) / surfaces.length;
+  const target: [number, number, number] =
+    avgLum > 0.5 ? [20, 17, 15] : [251, 248, 245];
+  for (let step = 1; step <= 40; step++) {
+    const t = step / 40;
     const r = Math.round(ar + (target[0] - ar) * t);
     const g = Math.round(ag + (target[1] - ag) * t);
     const b = Math.round(ab + (target[2] - ab) * t);
     const hex = `#${[r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
-    if (passesBoth(hex)) {
+    if (passesAll(hex)) {
       return hex;
     }
   }
-  return surfaceLum > 0.5 ? '#14110F' : '#FBF8F5';
+  return avgLum > 0.5 ? '#14110F' : '#FBF8F5';
 }
 
 export function mixHex(hexA: string, hexB: string, ratioB: number): string {
@@ -300,10 +311,11 @@ export function resolveModuleSurface(
 
   if (mode === 'surface_dark') {
     const bg = PDF_DARK_ANCHOR_BG;
-    const accent = ensureAccessibleAccent(rawAccent, bg);
+    const cardBg = '#171310';
+    const accent = ensureAccessibleAccentForSurfaces(rawAccent, [bg, cardBg]);
     return {
       bg,
-      cardBg: '#171310',
+      cardBg,
       fg: '#FBF8F5',
       muted: '#CFC4B9',
       line: '#2E2723',
@@ -315,12 +327,13 @@ export function resolveModuleSurface(
 
   if (mode === 'surface_light') {
     const bg = '#FFFFFF';
-    const accent = ensureAccessibleAccent(rawAccent, bg);
+    const cardBg = '#FBF8F5';
+    const accent = ensureAccessibleAccentForSurfaces(rawAccent, [bg, cardBg]);
     return {
       bg,
-      cardBg: '#FBF8F5',
+      cardBg,
       fg: '#14110F',
-      muted: '#524B45',
+      muted: '#4A443E',
       line: '#E4DCD5',
       accent,
       accentFg: ensureAccessibleInk(accent),
@@ -330,10 +343,11 @@ export function resolveModuleSurface(
 
   if (mode === 'surface_alt') {
     const bg = globalPreset.surfaceAlt;
-    const accent = ensureAccessibleAccent(rawAccent, bg);
+    const cardBg = globalPreset.isDark ? '#1E1A17' : '#FFFFFF';
+    const accent = ensureAccessibleAccentForSurfaces(rawAccent, [bg, cardBg]);
     return {
       bg,
-      cardBg: globalPreset.isDark ? '#1E1A17' : '#FFFFFF',
+      cardBg,
       fg: globalPreset.inkPrimary,
       muted: globalPreset.inkSecondary,
       line: globalPreset.lineColor,
@@ -349,10 +363,11 @@ export function resolveModuleSurface(
       rawAccent,
       globalPreset.isDark ? 0.16 : 0.08
     );
-    const accent = ensureAccessibleAccent(rawAccent, bg);
+    const cardBg = globalPreset.cardBg;
+    const accent = ensureAccessibleAccentForSurfaces(rawAccent, [bg, cardBg]);
     return {
       bg,
-      cardBg: globalPreset.cardBg,
+      cardBg,
       fg: globalPreset.inkPrimary,
       muted: globalPreset.inkSecondary,
       line: mixHex(globalPreset.lineColor, rawAccent, 0.2),
@@ -364,10 +379,11 @@ export function resolveModuleSurface(
 
   if (mode === 'hairline_card') {
     const bg = globalPreset.surfaceBg;
-    const accent = ensureAccessibleAccent(rawAccent, bg);
+    const cardBg = globalPreset.cardBg;
+    const accent = ensureAccessibleAccentForSurfaces(rawAccent, [bg, cardBg]);
     return {
       bg,
-      cardBg: globalPreset.cardBg,
+      cardBg,
       fg: globalPreset.inkPrimary,
       muted: globalPreset.inkSecondary,
       line: globalPreset.inkPrimary,
@@ -378,7 +394,10 @@ export function resolveModuleSurface(
   }
 
   // inherit global surface
-  const accent = ensureAccessibleAccent(rawAccent, globalPreset.surfaceBg);
+  const accent = ensureAccessibleAccentForSurfaces(rawAccent, [
+    globalPreset.surfaceBg,
+    globalPreset.cardBg,
+  ]);
   return {
     bg: globalPreset.surfaceBg,
     backgroundCss: globalPreset.backgroundCss,

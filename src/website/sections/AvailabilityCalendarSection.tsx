@@ -55,7 +55,7 @@ export const AvailabilityCalendarSection: React.FC<
       <div className="k4 flex flex-col gap-5 text-start">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <label className="flex flex-col gap-1 text-xs font-semibold">
-            <span style={{ color: 'var(--mod-muted, #524B45)' }}>{s.fromDate}</span>
+            <span style={{ color: 'var(--mod-muted, #4A443E)' }}>{s.fromDate}</span>
             <input
               type="date"
               value={dateFrom}
@@ -64,7 +64,7 @@ export const AvailabilityCalendarSection: React.FC<
             />
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold">
-            <span style={{ color: 'var(--mod-muted, #524B45)' }}>{s.toDate}</span>
+            <span style={{ color: 'var(--mod-muted, #4A443E)' }}>{s.toDate}</span>
             <input
               type="date"
               value={dateTo}
@@ -73,7 +73,7 @@ export const AvailabilityCalendarSection: React.FC<
             />
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold">
-            <span style={{ color: 'var(--mod-muted, #524B45)' }}>{s.categoryLabel}</span>
+            <span style={{ color: 'var(--mod-muted, #4A443E)' }}>{s.categoryLabel}</span>
             <select
               value={selectedItemTitle}
               onChange={(e) => setSelectedItemTitle(e.target.value)}
@@ -127,9 +127,9 @@ export const AvailabilityCalendarSection: React.FC<
                   isAvail
                     ? {
                         border: `1.5px solid ${
-                          isSelected ? ctx.accentHex : 'var(--mod-line, #D6CCC2)'
+                          isSelected ? 'var(--a)' : 'var(--mod-line, #D6CCC2)'
                         }`,
-                        background: isSelected ? ctx.accentHex : '#FFFFFF',
+                        background: isSelected ? 'var(--a)' : '#FFFFFF',
                         color: isSelected ? 'var(--a-fg, #FFFFFF)' : '#14110F',
                       }
                     : undefined
@@ -140,7 +140,7 @@ export const AvailabilityCalendarSection: React.FC<
             );
           })}
         </div>
-        <p className="text-xs" style={{ color: 'var(--mod-muted, #524B45)' }}>
+        <p className="text-xs" style={{ color: 'var(--mod-muted, #4A443E)' }}>
           {s.availableDaysNote}
         </p>
       </div>

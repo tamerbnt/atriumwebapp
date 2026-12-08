@@ -1,6 +1,10 @@
 .root {
-  /* the tube is a little shorter than a button of the same --atr-h */
-  --tube: calc(var(--atr-h, 34px) * 0.82);
+  --tube: calc(var(--atr-h, 34px) * var(--sw-h-ratio, 0.78));
+  --w-ratio: var(--sw-w-ratio, 1.9);
+  --knob-ratio: var(--sw-knob-ratio, 0.72);
+  --pad-ratio: calc((1 - var(--knob-ratio)) * 0.5);
+  --off-x: calc(var(--tube) * var(--pad-ratio));
+  --on-x: calc(var(--tube) * (var(--w-ratio) - var(--pad-ratio) - var(--knob-ratio)));
   --r: 9999px;
 
   position: relative;
@@ -15,12 +19,12 @@
   background: transparent;
   border-radius: var(--r);
   cursor: pointer;
-  touch-action: none; /* we handle horizontal drags ourselves */
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
 
 .root:focus-visible {
-  outline: 2px solid var(--atr-acc-text);
+  outline: 2px solid var(--focus-ring, var(--atr-acc-text));
   outline-offset: 3px;
 }
 
@@ -31,53 +35,84 @@
 
 .track {
   position: relative;
-  width: calc(var(--tube) * 2);
+  width: calc(var(--tube) * var(--w-ratio));
   height: var(--tube);
   overflow: hidden;
   border-radius: var(--r);
-  background: var(--atr-sw-body);
+  background: var(--atr-sw-off-bg);
   box-shadow:
-    inset 0 1.5px 3px rgba(0, 0, 0, 0.22),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.08),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.16);
-  transition: filter 160ms ease, box-shadow 160ms ease;
+    var(--atr-sw-track-shadow),
+    inset 0 0 0 1px var(--atr-sw-off-border);
+  transition: filter var(--sw-transition-ms, 180ms) ease, box-shadow var(--sw-transition-ms, 180ms) ease;
   pointer-events: none;
 }
 
 .root:hover:not(:disabled) .track {
-  filter: brightness(1.05);
+  filter: brightness(1.04);
 }
 
-.pool {
+.fill {
   position: absolute;
   inset: 0;
-  background: var(--atr-sw-liquid);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    inset 0 -1.5px 3px rgba(23, 19, 15, 0.08);
-  /* server render / no JS: inset pill slug rests concentrically on the active side */
-  clip-path: inset(8% 47% 8% 4% round 999px);
+  border-radius: inherit;
+  background: var(--atr-sw-on-bg);
+  box-shadow: inset 0 0 0 1px var(--atr-sw-on-border);
+  transform-origin: left center;
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale3d(calc((var(--pad-ratio) + var(--knob-ratio) * 0.65) / var(--w-ratio)), 1, 1);
+  pointer-events: none;
 }
-.root[aria-checked='true'] .pool {
-  clip-path: inset(8% 4% 8% 47% round 999px);
+
+:global([dir='rtl']) .fill {
+  transform-origin: right center;
+}
+
+.root[aria-checked='true'] .fill {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
 }
 
 .knob {
   position: absolute;
   top: 50%;
   left: 0;
-  width: calc(var(--tube) * 0.42);
-  height: calc(var(--tube) * 0.42);
-  margin-top: calc(var(--tube) * -0.21);
-  border-radius: 9999px;
-  background: var(--atr-sw-knob);
-  box-shadow:
-    0 1.5px 4px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  transform: translateX(calc(var(--tube) * 0.29));
+  width: calc(var(--tube) * var(--knob-ratio));
+  height: calc(var(--tube) * var(--knob-ratio));
+  margin-top: calc(var(--tube) * var(--knob-ratio) * -0.5);
+  border-radius: var(--r);
+  background: var(--atr-sw-off-knob);
+  box-shadow: var(--atr-sw-knob-shadow);
+  transform: translate3d(var(--off-x), 0, 0);
+  pointer-events: none;
 }
+
 .root[aria-checked='true'] .knob {
-  transform: translateX(calc(var(--tube) * 1.29));
+  transform: translate3d(var(--on-x), 0, 0);
+}
+
+:global([dir='rtl']) .root .knob {
+  transform: translate3d(var(--on-x), 0, 0);
+}
+
+:global([dir='rtl']) .root[aria-checked='true'] .knob {
+  transform: translate3d(var(--off-x), 0, 0);
+}
+
+.knobOn {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--atr-sw-on-knob);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.root[aria-checked='true'] .knobOn {
+  opacity: 1;
+}
+
+:global(html[data-atr-motion='off']) .root:active:not(:disabled) .track {
+  transform: scale3d(var(--sw-press-scale, 0.96), var(--sw-press-scale, 0.96), 1);
 }
 
 @media (forced-colors: active) {
@@ -86,14 +121,18 @@
     background: Canvas;
     box-shadow: none;
   }
-  .pool {
+  .fill {
     background: Highlight;
     box-shadow: none;
     forced-color-adjust: none;
   }
   .knob {
-    background: HighlightText;
+    background: ButtonText;
     box-shadow: none;
+    forced-color-adjust: none;
+  }
+  .knobOn {
+    background: HighlightText;
     forced-color-adjust: none;
   }
 }

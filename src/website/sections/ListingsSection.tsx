@@ -54,6 +54,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
 
   const [searchQuery, setSearchQuery] = useState(initialUrl.q);
   const [selectedBadge, setSelectedBadge] = useState<string>(initialUrl.cat);
+  const [maxBudgetFilter, setMaxBudgetFilter] = useState<number | undefined>(undefined);
+  const [roomsFilter, setRoomsFilter] = useState<number | undefined>(undefined);
   const [sortBy, setSortBy] = useState<ListingsSortKey>(initialUrl.sort);
   const [visibleLimit, setVisibleLimit] = useState<number>(INITIAL_WINDOW_MEDIUM);
   const [currentPage, setCurrentPage] = useState<number>(initialUrl.page);
@@ -133,6 +135,12 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
     if (ctx.listingsFilter.category !== undefined) {
       setSelectedBadge(ctx.listingsFilter.category);
     }
+    if ('maxBudget' in ctx.listingsFilter) {
+      setMaxBudgetFilter(ctx.listingsFilter.maxBudget);
+    }
+    if ('rooms' in ctx.listingsFilter) {
+      setRoomsFilter(ctx.listingsFilter.rooms);
+    }
     if (ctx.listingsFilter.sort !== undefined) {
       setSortBy(ctx.listingsFilter.sort);
     }
@@ -160,6 +168,20 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
       if (selectedBadge !== 'ALL' && filterCat !== selectedBadge) {
         return false;
       }
+      if (maxBudgetFilter && maxBudgetFilter > 0) {
+        const displayPrice = Math.round(item.priceCentimes / 100);
+        if (item.priceOnRequest || displayPrice > maxBudgetFilter) {
+          return false;
+        }
+      }
+      if (roomsFilter && roomsFilter > 0) {
+        const text = `${title} ${desc}`;
+        const roomMatch = text.match(/(?:\b[FT](\d+)\b|(\d+)\s*(?:pi[èe]ces?|chambres?|rooms?|غرف))/i);
+        const extractedRooms = roomMatch ? Number(roomMatch[1] || roomMatch[2]) : NaN;
+        if (!Number.isFinite(extractedRooms) || extractedRooms < roomsFilter) {
+          return false;
+        }
+      }
       if (!q) return true;
       return (
         title.toLowerCase().includes(q) ||
@@ -175,7 +197,16 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
       const pb = b.priceOnRequest ? Number.MAX_SAFE_INTEGER : b.priceCentimes;
       return sortBy === 'price_asc' ? pa - pb : pb - pa;
     });
-  }, [visibleItems, searchQuery, selectedBadge, sortBy, ctx.lang, resolveItemFilterCat]);
+  }, [
+    visibleItems,
+    searchQuery,
+    selectedBadge,
+    maxBudgetFilter,
+    roomsFilter,
+    sortBy,
+    ctx.lang,
+    resolveItemFilterCat,
+  ]);
 
   const totalCount = visibleItems.length;
   const isMediumCatalog = totalCount >= 9 && totalCount <= 24;
@@ -329,7 +360,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
               {desc && (
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: 'var(--mod-muted, #524B45)' }}
+                  style={{ color: 'var(--mod-muted, #4A443E)' }}
                 >
                   {desc}
                 </p>
@@ -339,7 +370,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--mod-line,#E4DCD5)]">
               <span
                 className="text-xl font-bold tabular-nums"
-                style={{ color: ctx.accentHex }}
+                style={{ color: 'var(--a)' }}
               >
                 {priceLabel}
               </span>
@@ -411,7 +442,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 <div className="relative atr-cq-search shrink-0">
                   <Search
                     size={15}
-                    className="absolute start-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"
+                    className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ color: 'var(--mod-muted, #4A443E)' }}
                   />
                   <input
                     type="search"
@@ -430,7 +462,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           </div>
         )}
 
-        <SwapContainer swapKey={`${selectedBadge}-${safePage}-${sortBy}-${searchQuery}`}>
+        <SwapContainer swapKey={`${selectedBadge}-${safePage}-${sortBy}-${searchQuery}-${maxBudgetFilter || ''}-${roomsFilter || ''}`}>
           {filteredItems.length === 0 ? (
             renderEmptyNotice(
               ctx.lang,
@@ -551,7 +583,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                           {desc && (
                             <p
                               className="text-sm line-clamp-2 leading-relaxed"
-                              style={{ color: 'var(--mod-muted, #524B45)' }}
+                              style={{ color: 'var(--mod-muted, #4A443E)' }}
                             >
                               {desc}
                             </p>
@@ -562,7 +594,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                       <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--mod-line,#E4DCD5)]">
                         <span
                           className="text-base font-bold tabular-nums"
-                          style={{ color: ctx.accentHex }}
+                          style={{ color: 'var(--a)' }}
                         >
                           {priceLabel}
                         </span>
@@ -607,7 +639,10 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
 
         {isLargeCatalog && totalPages > 1 && (
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--mod-line,#E4DCD5)] text-sm">
-            <span className="opacity-75 tabular-nums">
+            <span
+              className="tabular-nums font-medium"
+              style={{ color: 'var(--mod-muted, #4A443E)' }}
+            >
               {s.showingCount}: {(safePage - 1) * PAGE_SIZE_LARGE + 1}–
               {Math.min(safePage * PAGE_SIZE_LARGE, filteredItems.length)} /{' '}
               {filteredItems.length}
@@ -617,7 +652,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 type="button"
                 disabled={safePage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="btn sm gh disabled:opacity-40"
+                className="btn sm gh disabled:cursor-not-allowed"
               >
                 <ChevronLeft size={14} />
                 <span>{s.previous}</span>
@@ -626,7 +661,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 type="button"
                 disabled={safePage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="btn sm gh disabled:opacity-40"
+                className="btn sm gh disabled:cursor-not-allowed"
               >
                 <span>{s.next}</span>
                 <ChevronRight size={14} />

@@ -266,7 +266,7 @@ const FR_STRINGS: WebsiteUiStrings = {
   fromDate: 'Du',
   toDate: 'Au',
   categoryLabel: 'Catégorie',
-  availableDaysNote: 'Jours verts disponibles · Cliquez pour présélectionner',
+  availableDaysNote: 'Jours disponibles · Cliquez pour présélectionner · Hachures indisponibles',
 
   hoursTitle: 'Horaires & Accès',
   directionsCta: 'Ouvrir l’itinéraire Google Maps',
@@ -455,7 +455,7 @@ const EN_STRINGS: WebsiteUiStrings = {
   fromDate: 'From',
   toDate: 'To',
   categoryLabel: 'Category',
-  availableDaysNote: 'Green days available · Click a day to select dates',
+  availableDaysNote: 'Available dates · Click a day to select dates · Hatched dates unavailable',
 
   hoursTitle: 'Hours & Location',
   directionsCta: 'Open Google Maps directions',
@@ -644,7 +644,7 @@ const AR_STRINGS: WebsiteUiStrings = {
   fromDate: 'من',
   toDate: 'إلى',
   categoryLabel: 'الفئة',
-  availableDaysNote: 'الأيام الخضراء متاحة · انقر لاختيار الفترة',
+  availableDaysNote: 'الأيام المتاحة · انقر لاختيار الفترة · المظلل غير متاح',
 
   hoursTitle: 'أوقات العمل والموقع',
   directionsCta: 'فتح الاتجاهات في خرائط جوجل',

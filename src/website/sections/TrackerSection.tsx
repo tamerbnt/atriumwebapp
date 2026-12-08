@@ -99,11 +99,11 @@ export const TrackerSection: React.FC<TrackerSectionProps> = ({
                 <div
                   className="w-10 h-10 rounded-full flex items-center justify-center border-2 transition-colors"
                   style={{
-                    borderColor: active ? ctx.accentHex : 'var(--mod-line, #E4DCD5)',
+                    borderColor: active ? 'var(--a)' : 'var(--mod-line, #E4DCD5)',
                     backgroundColor: active
-                      ? ctx.accentHex
+                      ? 'var(--a)'
                       : 'var(--mod-card-bg, #FFFFFF)',
-                    color: active ? 'var(--a-fg, #FFFFFF)' : 'var(--mod-muted, #524B45)',
+                    color: active ? 'var(--a-fg, #FFFFFF)' : 'var(--mod-muted, #4A443E)',
                   }}
                 >
                   {idx === s.trackStatuses.length - 1 ? (
@@ -115,7 +115,7 @@ export const TrackerSection: React.FC<TrackerSectionProps> = ({
                 <span
                   className="text-xs font-bold uppercase tracking-wider"
                   style={{
-                    color: active ? 'var(--mod-fg, #14110F)' : 'var(--mod-muted, #524B45)',
+                    color: active ? 'var(--mod-fg, #14110F)' : 'var(--mod-muted, #4A443E)',
                   }}
                 >
                   {stepLabel}
@@ -132,12 +132,16 @@ export const TrackerSection: React.FC<TrackerSectionProps> = ({
           <div className="text-sm flex flex-wrap items-center gap-4 pt-1">
             <span className="font-semibold">
               {s.trackResultStatus}:{' '}
-              <strong style={{ color: ctx.accentHex }}>
+              <strong style={{ color: 'var(--a)' }}>
                 {result.statusLabel || s.trackStatuses[result.stageIndex]}
               </strong>
             </span>
             {result.destination && <span>{result.destination}</span>}
-            {result.updatedAt && <span className="opacity-75">{result.updatedAt}</span>}
+            {result.updatedAt && (
+              <span style={{ color: 'var(--mod-muted, #4A443E)' }}>
+                {result.updatedAt}
+              </span>
+            )}
           </div>
         )}
       </div>

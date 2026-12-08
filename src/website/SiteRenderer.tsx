@@ -200,6 +200,8 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
     const [listingsFilter, setListingsFilter] = useState<{
       query?: string;
       category?: string;
+      maxBudget?: number;
+      rooms?: number;
       sort?: 'featured' | 'price_asc' | 'price_desc';
       seq?: number;
     }>({});

@@ -15,6 +15,7 @@ import { BinderTabsController, BINDER_PY, BINDER_TOP0 } from '../../components/u
 import { ROW_H, ROW_H_COMPACT, ROW_H_DEFAULT, ROW_H_COMFORTABLE, getRowHeightForDensity, ROW_G, ROW_DH, ROW_B, CARD_H, WINDOW_OVERSCAN_PX, computeRowTargets, computeRowVisualGeometry, doesRowOverlapWindow, computePanelMetrics, computeBulkBarMetrics } from '../../components/screens/membership/motion/adherentsMath';
 import { computeMemberModalMetrics, computeModalTransformOrigin } from '../../components/modals/memberModalMotion';
 import { SidebarBody, BarBody, SidebarHoverBody, SidebarActiveBody, SIDEBAR_SPRING_K, SIDEBAR_SPRING_Z, SHELL_SPRING_K, SHELL_SPRING_Z } from '../components/Shell/shellBodies';
+import { ToggleBody } from '../components/Toggle/toggleBody';
 
 // --- Source: spring.test.ts ---
 describe("spring.test.ts", () => {
@@ -1688,6 +1689,120 @@ describe('shellBodies', () => {
       expect(parseFloat(upMatch![1])).toBeGreaterThan(1.1);
 
       active.dispose();
+    });
+  });
+
+  describe('ToggleBody', () => {
+    const mockSwitchNode = (extra: Record<string, any> = {}) =>
+      ({
+        isConnected: true,
+        offsetHeight: 28,
+        style: {
+          transform: '',
+          opacity: '',
+          willChange: '',
+          clipPath: '',
+        },
+        ...extra,
+      }) as unknown as HTMLElement;
+
+    it('separates neutral OFF and accent ON visuals, overshoots inside margins without clipping, and cleans up willChange on sleep', () => {
+      const root = mockSwitchNode();
+      const track = mockSwitchNode({ offsetHeight: 28 });
+      const fill = mockSwitchNode();
+      const knob = mockSwitchNode();
+      const knobOn = mockSwitchNode();
+
+      const body = new ToggleBody(root, track, fill, knob, knobOn, false);
+      body.snap();
+      body.render();
+
+      // OFF state: neutral track (fill hidden), knob at start edge, knobOn opacity 0
+      expect(fill.style.opacity).toBe('0');
+      expect(knobOn.style.opacity).toBe('0');
+      expect(knob.style.transform).toContain(`translate3d(${((0.5 - 0.36) * 28).toFixed(2).replace(/\.?0+$/, '')}px`);
+
+      body.onWake();
+      expect(track.style.willChange).toBe('transform');
+      expect(fill.style.willChange).toBe('transform, opacity');
+      expect(knob.style.willChange).toBe('transform');
+      expect(knobOn.style.willChange).toBe('opacity');
+
+      // Flip ON: track gets tilt kick, drop stretches mid-flight, knob overshoots past 1.0 yet stays inside track wall
+      body.setOn(true);
+      let maxK = 0;
+      let maxStretch = 1;
+      for (let i = 0; i < 60; i++) {
+        body.step(1 / 120);
+        body.render();
+        maxK = Math.max(maxK, body.K.x);
+        const match = knob.style.transform.match(/scale3d\(([\d.]+),/);
+        if (match) maxStretch = Math.max(maxStretch, parseFloat(match[1]));
+      }
+      expect(maxK).toBeGreaterThan(1.04);
+      expect(maxK).toBeLessThan(1.12);
+      // Max outer knob edge strictly < track width (wRatio=1.9)
+      const maxOuterRight = body.offCenter + maxK * body.travel + body.knobR;
+      expect(maxOuterRight).toBeLessThan(body.wRatio);
+      expect(maxStretch).toBeGreaterThan(1.05);
+
+      for (let i = 0; i < 120 && !body.settled(); i++) {
+        body.step(1 / 120);
+      }
+      expect(body.settled()).toBe(true);
+      body.snap();
+      body.render();
+      body.onSleep();
+
+      expect(fill.style.opacity).toBe('1');
+      expect(fill.style.transform).toBe('translate3d(0,0,0) scale3d(1,1,1)');
+      expect(knobOn.style.opacity).toBe('1');
+      expect(track.style.willChange).toBe('');
+      expect(track.style.transform).toBe('');
+
+      // Flip OFF: knob overshoots slightly below 0 without crossing left wall (0)
+      body.setOn(false);
+      let minK = 1;
+      for (let i = 0; i < 60; i++) {
+        body.step(1 / 120);
+        minK = Math.min(minK, body.K.x);
+      }
+      expect(minK).toBeLessThan(-0.04);
+      const minOuterLeft = body.offCenter + minK * body.travel - body.knobR;
+      expect(minOuterLeft).toBeGreaterThan(0);
+
+      body.dispose();
+    });
+
+    it('mirrors knob travel and clears inline styles in instant motion tier', () => {
+      const prevGetCS = (globalThis as any).getComputedStyle;
+      (globalThis as any).getComputedStyle = () => ({
+        direction: 'rtl',
+        getPropertyValue: () => '',
+      });
+      try {
+        const root = mockSwitchNode();
+        const track = mockSwitchNode({ offsetHeight: 28 });
+        const fill = mockSwitchNode();
+        const knob = mockSwitchNode();
+        const knobOn = mockSwitchNode();
+
+        const body = new ToggleBody(root, track, fill, knob, knobOn, false);
+        body.snap();
+        body.render();
+        // In RTL, OFF rests on the right (onCenter)
+        expect(knob.style.transform).toContain('translate3d(29.12px,0,0)');
+
+        configureMotion({ tier: 'off' });
+        body.render();
+        expect(fill.style.opacity).toBe('');
+        expect(fill.style.transform).toBe('');
+        expect(knob.style.transform).toBe('');
+        expect(knobOn.style.opacity).toBe('');
+        body.dispose();
+      } finally {
+        (globalThis as any).getComputedStyle = prevGetCS;
+      }
     });
   });
 });

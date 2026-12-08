@@ -221,7 +221,7 @@ html,body{margin:0;padding:0;min-height:100%}
 @media(max-width:1023px){#atr-nav-bar,.atr-hdr-cta-desk{display:none !important}.atr-mob-menu-btn{display:inline-flex}}
 #hero{overflow:hidden}
 .atr-hero-grid{max-width:1440px;margin:0 auto;padding:44px clamp(20px,4.44vw,64px);min-height:580px;display:grid;grid-template-columns:1fr;gap:40px;align-items:center}
-@media(min-width:1024px){.atr-hero-grid{grid-template-columns:1fr 1fr}h1.atr-hero-title{font-size:68px;line-height:.95}h2.atr-sec-title{font-size:42px}}
+@media(min-width:1024px){.atr-hero-grid{grid-template-columns:1fr 1fr}h1.atr-hero-title{font-size:68px;line-height:.95}h2.atr-sec-title{font-size:42px;line-height:1}}
 @media(min-width:640px) and (max-width:1023px){h1.atr-hero-title{font-size:52px;line-height:.98}h2.atr-sec-title{font-size:36px}}
 .atr-hero-copy{display:flex;flex-direction:column;align-items:flex-start;gap:20px;text-align:start;min-width:0}
 .atr-hero-sub{max-width:560px;font-size:16px;line-height:1.65;color:#CFC4B9}
@@ -235,10 +235,13 @@ html,body{margin:0;padding:0;min-height:100%}
 .atr-split1{display:grid;grid-template-columns:1fr;gap:24px;align-items:center}
 @media(min-width:768px){.atr-split1{grid-template-columns:5fr 7fr}}
 .atr-sec-head{margin-bottom:32px;display:flex;flex-direction:column;gap:8px;text-align:start}
-.atr-sec-sub{max-width:640px;font-size:15px;line-height:1.6;color:var(--mod-muted,#524B45)}
+.atr-sec-sub{max-width:640px;font-size:15px;line-height:1.6;color:var(--mod-muted,#4A443E)}
 .atr-g2,.atr-g3,.atr-g4{display:grid;grid-template-columns:1fr;gap:20px}
 @media(min-width:640px){.atr-g2,.atr-g3,.atr-g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1024px){.atr-g3{grid-template-columns:repeat(3,minmax(0,1fr))}.atr-g4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.atr-prop-grid{display:grid;grid-template-columns:1fr;gap:12px;align-items:end}
+@media(min-width:640px){.atr-prop-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1024px){.atr-prop-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .atr-form-grid{display:grid;grid-template-columns:1fr;gap:32px;align-items:start}
 @media(min-width:1024px){.atr-form-grid{grid-template-columns:8fr 4fr}}
 .atr-visit-grid{display:grid;grid-template-columns:1fr;gap:24px;align-items:start}
@@ -257,7 +260,7 @@ html,body{margin:0;padding:0;min-height:100%}
 .atr-footer{width:100%;background:#0A0807;color:#FFFFFF;border-top:1px solid rgba(255,255,255,.1)}
 .atr-footer-grid{display:grid;grid-template-columns:1fr;gap:32px;padding-bottom:32px;border-bottom:1px solid rgba(255,255,255,.1)}
 @media(min-width:1024px){.atr-footer-grid{grid-template-columns:4fr 2fr 3fr 3fr;gap:36px}}
-.atr-empty{border:1px dashed var(--mod-line,#E4DCD5);border-radius:12px;padding:28px 20px;text-align:center;font-size:14px;color:var(--mod-muted,#524B45)}
+.atr-empty{border:1px dashed var(--mod-line,#E4DCD5);border-radius:12px;padding:28px 20px;text-align:center;font-size:14px;color:var(--mod-muted,#4A443E)}
 .atr-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .atr-search{width:100%;max-width:280px;height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff);color:var(--mod-fg,#14110F);font:400 14px 'Inter',sans-serif}
 .atr-dtl-wrap{display:flex;flex-direction:column;max-height:85vh;overflow:hidden;width:100%}
@@ -646,7 +649,7 @@ export function renderModularPublicSiteHtml(params: {
             return `<article class="k4 rv" data-stagger="${idx % 6}" ${clickAttrs(card.title)} style="cursor:pointer;display:flex;flex-direction:column;gap:12px">
               <div class="art" style="width:48px;height:48px;border-radius:10px;overflow:hidden;background:#0E0B0A;flex-shrink:0">${svg}</div>
               <h3 class="atr-card-title">${escapeHtml(card.title)}</h3>
-              ${card.desc ? `<p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#524B45)">${escapeHtml(card.desc)}</p>` : ''}
+              ${card.desc ? `<p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#4A443E)">${escapeHtml(card.desc)}</p>` : ''}
             </article>`;
           })
           .join('');
@@ -733,11 +736,14 @@ export function renderModularPublicSiteHtml(params: {
             const cardBg = isFeat ? PDF_DARK_ANCHOR_BG : 'var(--mod-card-bg,#FFFFFF)';
             const cardFg = isFeat ? '#FFFFFF' : 'var(--mod-fg,#14110F)';
             const cardBorder = isFeat ? PDF_DARK_ANCHOR_BG : 'var(--mod-line,#E4DCD5)';
-            const cardPriceColor = isFeat ? accentDark : accentHex;
+            const cardPriceColor = isFeat ? accentDark : 'var(--a)';
             const cardLineColor = isFeat ? 'rgba(255,255,255,0.14)' : 'var(--mod-line,#E4DCD5)';
-            const perkInk = isFeat ? 'rgba(255,255,255,0.86)' : 'var(--mod-muted,#524B45)';
+            const perkInk = isFeat ? '#D6CEC6' : 'var(--mod-muted,#4A443E)';
+            const featVars = isFeat
+              ? `--a:${escapeHtml(accentDark)};--a-fg:${escapeHtml(accentDarkFg)};--mod-fg:#FFFFFF;--mod-muted:#D6CEC6;`
+              : '';
 
-            return `<article class="k4 rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:20px;background:${cardBg};color:${cardFg};border-color:${cardBorder};border-width:1.5px">
+            return `<article class="k4 rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="${featVars}cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:20px;background:${cardBg};color:${cardFg};border-color:${cardBorder};border-width:1.5px">
               <div style="display:flex;flex-direction:column;gap:14px">
                 <h3 style="font:700 24px/1.1 ${headingFont};text-transform:uppercase;color:${cardFg}">${escapeHtml(plan.title)}</h3>
                 ${
@@ -748,7 +754,7 @@ export function renderModularPublicSiteHtml(params: {
                 ${
                   plan.perks && plan.perks.length > 0
                     ? `<ul style="display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid ${cardLineColor};font-size:14px;color:${perkInk}">${plan.perks
-                        .map((pk) => `<li style="display:flex;align-items:flex-start;gap:8px"><span style="color:${escapeHtml(cardPriceColor)};font-weight:700" aria-hidden="true">✓</span><span>${escapeHtml(pk)}</span></li>`)
+                        .map((pk) => `<li style="display:flex;align-items:flex-start;gap:10px"><span style="width:6px;height:6px;border-radius:1.5px;background:${escapeHtml(cardPriceColor)};margin-top:7px;flex-shrink:0" aria-hidden="true"></span><span>${escapeHtml(pk)}</span></li>`)
                         .join('')}</ul>`
                     : ''
                 }
@@ -817,7 +823,7 @@ export function renderModularPublicSiteHtml(params: {
               .map((day) => {
                 const matches = cellMap.get(`${tm}__${day}`) || [];
                 if (matches.length === 0) {
-                  return `<td><span style="font-size:12px;opacity:.45">—</span></td>`;
+                  return `<td><span style="font-size:12px;color:var(--mod-muted,#4A443E)">—</span></td>`;
                 }
                 const btns = matches
                   .map((slot, sIdx) => {
@@ -831,9 +837,9 @@ export function renderModularPublicSiteHtml(params: {
                         motifIdx: (rIdx + sIdx) % 6,
                       })
                     );
-                    return `<button type="button" data-detail-trigger="true" data-detail-payload="${detailJson}" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--mod-line,#E4DCD5);background:var(--site-alt,#F4EDE5);text-align:start;cursor:pointer">
+                    return `<button type="button" class="atr-sched-pill" data-detail-trigger="true" data-detail-payload="${detailJson}" style="width:100%;text-align:start;cursor:pointer">
                       <div style="font-size:12px;font-weight:700;line-height:1.25;color:var(--mod-fg,#14110F)">${escapeHtml(slot.activity)}</div>
-                      ${slot.coach ? `<div style="font-size:11px;color:var(--mod-muted,#524B45);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(slot.coach)}</div>` : ''}
+                      ${slot.coach ? `<div style="font-size:11px;color:var(--mod-muted,#4A443E);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(slot.coach)}</div>` : ''}
                     </button>`;
                   })
                   .join('');
@@ -909,16 +915,16 @@ export function renderModularPublicSiteHtml(params: {
             return `<button type="button" class="k4 rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:start;cursor:pointer">
               <div style="min-width:0;flex:1">
                 <h3 class="atr-card-title">${escapeHtml(row.title)}</h3>
-                ${row.meta ? `<div style="font-size:12.5px;color:var(--mod-muted,#524B45);margin-top:4px;line-height:1.5">${escapeHtml(row.meta)}</div>` : ''}
+                ${row.meta ? `<div style="font-size:12.5px;color:var(--mod-muted,#4A443E);margin-top:4px;line-height:1.5">${escapeHtml(row.meta)}</div>` : ''}
                 ${
                   isVolumeB2B
-                    ? `<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums"><span>1–9: ${escapeHtml(t1)}</span><span style="color:${escapeHtml(accentHex)}">10–49: ${escapeHtml(t2)}</span><span style="color:${escapeHtml(accentHex)}">50+: ${escapeHtml(t3)}</span></div>`
+                    ? `<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums"><span>1–9: ${escapeHtml(t1)}</span><span style="color:var(--a)">10–49: ${escapeHtml(t2)}</span><span style="color:var(--a)">50+: ${escapeHtml(t3)}</span></div>`
                     : ''
                 }
               </div>
               ${
                 !isVolumeB2B
-                  ? `<div style="font:700 20px/1 ${headingFont};font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)};flex-shrink:0">${escapeHtml(t1)}</div>`
+                  ? `<div style="font:700 20px/1 ${headingFont};font-variant-numeric:tabular-nums;color:var(--a);flex-shrink:0">${escapeHtml(t1)}</div>`
                   : ''
               }
             </button>`;
@@ -1026,10 +1032,10 @@ export function renderModularPublicSiteHtml(params: {
                 <div style="display:flex;flex-direction:column;justify-content:space-between;gap:18px">
                   <div>
                     <h3 class="atr-card-title">${escapeHtml(title)}</h3>
-                    ${desc ? `<p style="font-size:15px;line-height:1.6;color:var(--mod-muted,#524B45);margin-top:8px">${escapeHtml(desc)}</p>` : ''}
+                    ${desc ? `<p style="font-size:15px;line-height:1.6;color:var(--mod-muted,#4A443E);margin-top:8px">${escapeHtml(desc)}</p>` : ''}
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid var(--mod-line,#E4DCD5)">
-                    <span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)}">${escapeHtml(priceLabel)}</span>
+                    <span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--a)">${escapeHtml(priceLabel)}</span>
                     ${
                       canAddCart && !item.priceOnRequest && item.available
                         ? `<button type="button" class="btn b1 sm" data-detail-stop="true" data-add-cart-id="${escapeHtml(item.id)}" data-add-cart-name="${escapeHtml(title)}" data-add-cart-price="${unitPriceNum}">+ ${escapeHtml(s.addToCart)}</button>`
@@ -1101,6 +1107,8 @@ export function renderModularPublicSiteHtml(params: {
               ? `<picture style="display:block;width:100%;height:100%"><img src="${escapeHtml(sanitizePublicHref(item.photoUrl))}" alt="${escapeHtml(title)}" style="width:100%;height:100%;object-fit:cover" referrerpolicy="no-referrer" /></picture>`
               : `<div class="art" style="width:100%;height:100%">${generateCardMotifSvg(idx % 6, accentHex)}</div>`;
             const searchHay = `${item.titleFr} ${item.titleAr || ''} ${desc} ${badge}`.toLowerCase();
+            const roomMatch = `${title} ${desc}`.match(/(?:\b[FT](\d+)\b|(\d+)\s*(?:pi[èe]ces?|chambres?|rooms?|غرف))/i);
+            const extractedRooms = roomMatch ? String(Number(roomMatch[1] || roomMatch[2])) : '';
             const cardDetailJson = escapeHtml(
               JSON.stringify({
                 kind: 'listing',
@@ -1120,7 +1128,7 @@ export function renderModularPublicSiteHtml(params: {
               })
             );
 
-            return `<article class="k4 rv" data-stagger="${idx % 6}" data-listing-card="true" data-cat="${escapeHtml(filterCat)}" data-price="${unitPriceNum}" data-order="${idx}" data-hay="${escapeHtml(searchHay)}" data-detail-trigger="true" data-detail-payload="${cardDetailJson}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+            return `<article class="k4 rv" data-stagger="${idx % 6}" data-listing-card="true" data-cat="${escapeHtml(filterCat)}" data-price="${unitPriceNum}" data-price-req="${item.priceOnRequest ? '1' : '0'}" data-rooms="${escapeHtml(extractedRooms)}" data-order="${idx}" data-hay="${escapeHtml(searchHay)}" data-detail-trigger="true" data-detail-payload="${cardDetailJson}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:14px">
               <div style="display:flex;flex-direction:column;gap:12px">
                 <div style="position:relative;height:160px;border-radius:10px;overflow:hidden;background:#0E0B0A">
                   ${mediaHtml}
@@ -1132,11 +1140,11 @@ export function renderModularPublicSiteHtml(params: {
                 </div>
                 <div>
                   <h3 class="atr-card-title">${escapeHtml(title)}</h3>
-                  ${desc ? `<p style="font-size:13.5px;line-height:1.5;color:var(--mod-muted,#524B45);margin-top:4px">${escapeHtml(desc)}</p>` : ''}
+                  ${desc ? `<p style="font-size:13.5px;line-height:1.5;color:var(--mod-muted,#4A443E);margin-top:4px">${escapeHtml(desc)}</p>` : ''}
                 </div>
               </div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--mod-line,#E4DCD5)">
-                <span style="font-weight:700;font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)}">${escapeHtml(priceLabel)}</span>
+                <span style="font-weight:700;font-variant-numeric:tabular-nums;color:var(--a)">${escapeHtml(priceLabel)}</span>
                 ${
                   canAddCart && !item.priceOnRequest && item.available
                     ? `<button type="button" class="btn b1 sm" data-detail-stop="true" data-add-cart-id="${escapeHtml(item.id)}" data-add-cart-name="${escapeHtml(title)}" data-add-cart-price="${unitPriceNum}">+ ${escapeHtml(s.addToCart)}</button>`
@@ -1170,9 +1178,9 @@ export function renderModularPublicSiteHtml(params: {
           .slice(0, 4)
           .map(
             (st, idx) => `<article class="rv" data-stagger="${idx % 6}" style="display:flex;flex-direction:column;gap:10px;text-align:start">
-              <div style="font:700 32px/1 ${headingFont};font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)}">${escapeHtml(st.code || String(idx + 1).padStart(2, '0'))}</div>
+              <div class="atr-step-num" style="font-variant-numeric:tabular-nums">${escapeHtml(st.code || String(idx + 1).padStart(2, '0'))}</div>
               <h3 class="atr-card-title">${escapeHtml(st.title)}</h3>
-              <p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#524B45)">${escapeHtml(st.desc)}</p>
+              <p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#4A443E)">${escapeHtml(st.desc)}</p>
             </article>`
           )
           .join('');
@@ -1191,10 +1199,10 @@ export function renderModularPublicSiteHtml(params: {
           .slice(0, 5)
           .map(
             (m, idx) => `<div class="rv" data-stagger="${idx % 6}" style="position:relative;z-index:10;display:flex;flex-direction:column;gap:12px;text-align:start">
-              <div style="width:40px;height:40px;border-radius:999px;background:${escapeHtml(accentHex)};color:var(--a-fg,#FFFFFF);border:2px solid var(--mod-bg,var(--site-bg,#FBF8F5));display:flex;align-items:center;justify-content:center;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.06em;font-variant-numeric:tabular-nums">${escapeHtml(m.code || String(idx + 1).padStart(2, '0'))}</div>
+              <div style="width:40px;height:40px;border-radius:999px;background:var(--a);color:var(--a-fg,#FFFFFF);border:2px solid var(--mod-bg,var(--site-bg,#FBF8F5));display:flex;align-items:center;justify-content:center;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.06em;font-variant-numeric:tabular-nums">${escapeHtml(m.code || String(idx + 1).padStart(2, '0'))}</div>
               <div>
                 <h3 class="atr-card-title">${escapeHtml(m.title)}</h3>
-                <p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#524B45);margin-top:4px">${escapeHtml(m.desc)}</p>
+                <p style="font-size:14px;line-height:1.55;color:var(--mod-muted,#4A443E);margin-top:4px">${escapeHtml(m.desc)}</p>
               </div>
             </div>`
           )
@@ -1241,7 +1249,7 @@ export function renderModularPublicSiteHtml(params: {
           .map(
             (item, idx) => `<blockquote class="rv" data-stagger="${idx % 6}" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:16px;text-align:start">
               <p style="font-size:15.5px;line-height:1.6;font-weight:400">“${escapeHtml(item.quote)}”</p>
-              <footer style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:${escapeHtml(accentHex)}">— ${escapeHtml(item.author)}</footer>
+              <footer style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--a)">— ${escapeHtml(item.author)}</footer>
             </blockquote>`
           )
           .join('');
@@ -1281,12 +1289,12 @@ export function renderModularPublicSiteHtml(params: {
             return `<article class="k4 rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="cursor:pointer;display:flex;flex-direction:column;gap:12px">
               ${
                 member.avatarUrl || member.photoUrl
-                  ? `<img src="${escapeHtml(sanitizePublicHref(member.avatarUrl || member.photoUrl))}" alt="${escapeHtml(member.name)}" style="width:64px;height:64px;border-radius:999px;object-fit:cover;border:2px solid ${escapeHtml(accentHex)}" referrerpolicy="no-referrer" />`
-                  : `<div style="width:64px;height:64px;border-radius:999px;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)};display:flex;align-items:center;justify-content:center;font:700 20px 'Barlow Condensed',sans-serif">${escapeHtml(initials)}</div>`
+                  ? `<img src="${escapeHtml(sanitizePublicHref(member.avatarUrl || member.photoUrl))}" alt="${escapeHtml(member.name)}" style="width:64px;height:64px;border-radius:999px;object-fit:cover;border:2px solid var(--a)" referrerpolicy="no-referrer" />`
+                  : `<div style="width:64px;height:64px;border-radius:999px;background:var(--a);color:var(--a-fg,#FFFFFF);display:flex;align-items:center;justify-content:center;font:700 20px 'Barlow Condensed',sans-serif">${escapeHtml(initials)}</div>`
               }
               <div>
                 <h3 class="atr-card-title">${escapeHtml(member.name)}</h3>
-                ${role ? `<p style="font-size:14px;color:var(--mod-muted,#524B45);margin-top:2px">${escapeHtml(role)}</p>` : ''}
+                ${role ? `<p style="font-size:14px;color:var(--mod-muted,#4A443E);margin-top:2px">${escapeHtml(role)}</p>` : ''}
               </div>
             </article>`;
           })
@@ -1309,11 +1317,7 @@ export function renderModularPublicSiteHtml(params: {
             .join('');
           return sectionWrapper(
             mod,
-            `<form id="atr-prop-search-form" class="k4" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
-              <label class="fl">
-                <input type="search" id="atr-prop-search-q" placeholder=" " />
-                <span class="atr-fl-label">${escapeHtml(s.propertyCityLabel)}</span>
-              </label>
+            `<form id="atr-prop-search-form" class="k4 atr-prop-grid">
               ${
                 propBadges.length > 1
                   ? `<label class="fl">
@@ -1321,7 +1325,7 @@ export function renderModularPublicSiteHtml(params: {
                         <option value="ALL">${escapeHtml(s.filterAll)}</option>
                         ${propCatOpts}
                       </select>
-                      <span class="atr-fl-label">${escapeHtml(s.categoryLabel)}</span>
+                      <span class="atr-fl-label">${escapeHtml(s.propertyTypeLabel)}</span>
                     </label>`
                   : `<label class="fl">
                       <input type="text" id="atr-prop-search-cat-text" placeholder=" " />
@@ -1329,12 +1333,16 @@ export function renderModularPublicSiteHtml(params: {
                     </label>`
               }
               <label class="fl">
-                <select id="atr-prop-search-sort" data-filled="true">
-                  <option value="featured">${escapeHtml(s.sortFeatured)}</option>
-                  <option value="price_asc">${escapeHtml(s.sortPriceAsc)}</option>
-                  <option value="price_desc">${escapeHtml(s.sortPriceDesc)}</option>
-                </select>
+                <input type="search" id="atr-prop-search-q" placeholder=" " />
+                <span class="atr-fl-label">${escapeHtml(s.propertyCityLabel)}</span>
+              </label>
+              <label class="fl">
+                <input type="number" id="atr-prop-search-budget" min="0" placeholder=" " />
                 <span class="atr-fl-label">${escapeHtml(s.maxBudgetLabel)}</span>
+              </label>
+              <label class="fl">
+                <input type="number" id="atr-prop-search-rooms" min="1" placeholder=" " />
+                <span class="atr-fl-label">${escapeHtml(s.roomsLabel)}</span>
               </label>
               <button type="submit" class="btn b1" style="height:50px">${escapeHtml(s.searchPropertiesCta)}</button>
             </form>`
@@ -1458,20 +1466,14 @@ export function renderModularPublicSiteHtml(params: {
                   <span class="atr-fl-label">${escapeHtml(s.stepDate)}</span>
                 </label>
                 <label class="fl">
-                  <input type="text" name="customerName" id="atr-form-name" placeholder=" " required autocomplete="name" />
-                  <span class="atr-fl-label">${escapeHtml(s.fullNameLabel)} *</span>
-                </label>
-              </div>
-              <div class="atr-g2">
-                <label class="fl">
                   <input type="tel" name="customerPhone" id="atr-form-phone" placeholder=" " required autocomplete="tel" />
                   <span class="atr-fl-label">${escapeHtml(s.phoneInputLabel)} *</span>
                 </label>
-                <label class="fl">
-                  <input type="text" name="notes" id="atr-form-notes" placeholder=" " />
-                  <span class="atr-fl-label">${escapeHtml(s.notesLabel)}</span>
-                </label>
-              </div>`;
+              </div>
+              <label class="fl">
+                <input type="text" name="customerName" id="atr-form-name" placeholder=" " required autocomplete="name" />
+                <span class="atr-fl-label">${escapeHtml(s.fullNameLabel)} *</span>
+              </label>`;
             break;
 
           case 'project_milestone':
@@ -1648,7 +1650,7 @@ export function renderModularPublicSiteHtml(params: {
               ${singleScreenFieldsHtml}
               <p id="atr-form-error" class="er" hidden></p>
               <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px">
-                <p style="font-size:12px;color:var(--mod-muted,#524B45);max-width:420px;line-height:1.5">${escapeHtml(getNeutralPrivacyNotice(lang))}</p>
+                <p style="font-size:12px;color:var(--mod-muted,#4A443E);max-width:420px;line-height:1.5">${escapeHtml(getNeutralPrivacyNotice(lang))}</p>
                 <button type="submit" id="atr-form-submit" class="btn b1 ldb">
                   <span class="spn" aria-hidden="true"></span>
                   <svg class="cks" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>
@@ -1657,15 +1659,15 @@ export function renderModularPublicSiteHtml(params: {
               </div>
             </form>
             <aside class="k4" style="display:flex;flex-direction:column;gap:14px">
-              <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:${escapeHtml(accentHex)}">${escapeHtml(isOrderVariant ? s.cartTitle : s.contact)}</div>
+              <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--a)">${escapeHtml(isOrderVariant ? s.cartTitle : s.contact)}</div>
               <div id="atr-preselect-banner" style="padding:10px 12px;border-radius:10px;background:var(--site-alt,rgba(128,120,112,.12));border:1px solid var(--mod-line,var(--site-line,#E4DCD5));color:var(--mod-fg,var(--site-fg,#14110F));font-size:13px;font-weight:600" hidden></div>
               ${
                 isOrderVariant
                   ? `<div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
-                      <div style="display:flex;justify-content:space-between"><span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.subtotal)}</span><strong id="atr-summary-sub">0</strong></div>
-                      <div style="display:flex;justify-content:space-between"><span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.deliveryFee)}</span><strong id="atr-summary-del">${defaultDeliveryFeeDisplay > 0 ? escapeHtml(formatMoney(defaultDeliveryFeeDisplay, defaultCurrency, lang)) : escapeHtml(s.freeDelivery)}</strong></div>
-                      <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid var(--mod-line,#E4DCD5);font-size:16px"><strong>${escapeHtml(s.total)}</strong><strong id="atr-summary-tot" style="color:${escapeHtml(accentHex)}">0</strong></div>
-                      <p style="font-size:12px;color:var(--mod-muted,#524B45)">${escapeHtml(s.codNote)}</p>
+                      <div style="display:flex;justify-content:space-between"><span style="color:var(--mod-muted,#4A443E)">${escapeHtml(s.subtotal)}</span><strong id="atr-summary-sub">${escapeHtml(formatMoney(0, defaultCurrency, lang))}</strong></div>
+                      <div style="display:flex;justify-content:space-between"><span style="color:var(--mod-muted,#4A443E)">${escapeHtml(s.deliveryFee)}</span><strong id="atr-summary-del">${defaultDeliveryFeeDisplay > 0 ? escapeHtml(formatMoney(defaultDeliveryFeeDisplay, defaultCurrency, lang)) : escapeHtml(s.freeDelivery)}</strong></div>
+                      <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid var(--mod-line,#E4DCD5);font-size:16px"><strong>${escapeHtml(s.total)}</strong><strong id="atr-summary-tot" style="color:var(--a)">${escapeHtml(formatMoney(defaultDeliveryFeeDisplay, defaultCurrency, lang))}</strong></div>
+                      <p style="font-size:12px;color:var(--mod-muted,#4A443E)">${escapeHtml(s.codNote)}</p>
                     </div>`
                   : `<div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
                       ${settings.phone ? `<div>${escapeHtml(settings.phone)}</div>` : ''}
@@ -1682,8 +1684,8 @@ export function renderModularPublicSiteHtml(params: {
         const stagesHtml = s.trackStatuses
           .map(
             (st, idx) => `<div data-track-stage="${idx}" style="position:relative;z-index:10;display:flex;flex-direction:column;gap:8px;text-align:start">
-              <div data-track-dot style="width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;border:2px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#FFFFFF);color:var(--mod-muted,#524B45);font:700 13px 'Barlow Condensed',sans-serif">${idx + 1}</div>
-              <span data-track-lbl style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mod-muted,#524B45)">${escapeHtml(st)}</span>
+              <div data-track-dot style="width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;border:2px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#FFFFFF);color:var(--mod-muted,#4A443E);font:700 13px 'Barlow Condensed',sans-serif">${idx + 1}</div>
+              <span data-track-lbl style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mod-muted,#4A443E)">${escapeHtml(st)}</span>
             </div>`
           )
           .join('');
@@ -1832,7 +1834,7 @@ export function renderModularPublicSiteHtml(params: {
                     Number.isFinite(loc.lat) && Number.isFinite(loc.lng)
                       ? `${loc.lat},${loc.lng}`
                       : loc.address || 'Algiers Algeria';
-                  return `<button type="button" data-visit-pin="${escapeHtml(loc.id)}" data-pin-addr="${escapeHtml(loc.formattedAddress || loc.address || loc.addressFr || '')}" data-pin-href="${escapeHtml(buildDirectionsHref(loc))}" data-pin-q="${escapeHtml(q)}" style="padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;border:1px solid ${lIdx === 0 ? escapeHtml(accentHex) : 'var(--mod-line,#E4DCD5)'};color:${lIdx === 0 ? escapeHtml(accentHex) : 'inherit'}">${escapeHtml(loc.name || loc.labelFr || s.branchLabel)}</button>`;
+                  return `<button type="button" data-visit-pin="${escapeHtml(loc.id)}" data-pin-addr="${escapeHtml(loc.formattedAddress || loc.address || loc.addressFr || '')}" data-pin-href="${escapeHtml(buildDirectionsHref(loc))}" data-pin-q="${escapeHtml(q)}" style="padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;border:1px solid ${lIdx === 0 ? 'var(--a)' : 'var(--mod-line,#E4DCD5)'};color:${lIdx === 0 ? 'var(--a)' : 'inherit'}">${escapeHtml(loc.name || loc.labelFr || s.branchLabel)}</button>`;
                 })
                 .join('')}</div>`
             : '';
@@ -1873,7 +1875,7 @@ export function renderModularPublicSiteHtml(params: {
               ${
                 hoursRows.length > 0
                   ? `<div style="padding-top:12px;border-top:1px solid var(--mod-line,#E4DCD5)">
-                      <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--mod-muted,#524B45);margin-bottom:8px">${escapeHtml(s.hoursTitle)}</div>
+                      <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--mod-muted,#4A443E);margin-bottom:8px">${escapeHtml(s.hoursTitle)}</div>
                       <dl style="font-size:14px">${hoursRows
                         .map(
                           (r) =>
@@ -1929,15 +1931,15 @@ export function renderModularPublicSiteHtml(params: {
           `<div class="k4" style="display:flex;flex-direction:column;gap:18px;text-align:start">
             <div class="atr-cal-filters">
               <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
-                <span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.fromDate)}</span>
+                <span style="color:var(--mod-muted,#4A443E)">${escapeHtml(s.fromDate)}</span>
                 <input type="date" id="atr-cal-from" value="${escapeHtml(yearMonth)}-06" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Inter',sans-serif" />
               </label>
               <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
-                <span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.toDate)}</span>
+                <span style="color:var(--mod-muted,#4A443E)">${escapeHtml(s.toDate)}</span>
                 <input type="date" id="atr-cal-to" value="${escapeHtml(yearMonth)}-09" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Inter',sans-serif" />
               </label>
               <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
-                <span style="color:var(--mod-muted,#524B45)">${escapeHtml(s.categoryLabel)}</span>
+                <span style="color:var(--mod-muted,#4A443E)">${escapeHtml(s.categoryLabel)}</span>
                 <select id="atr-cal-cat" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Inter',sans-serif">
                   <option value="">${escapeHtml(s.filterAll)}</option>
                   ${calCatOpts}
@@ -1946,7 +1948,7 @@ export function renderModularPublicSiteHtml(params: {
               <button type="button" id="atr-cal-verify" class="btn b1 sm" style="height:40px;width:100%">${escapeHtml(s.verifyAvailabilityBtn)}</button>
             </div>
             <div class="atr-cal-grid">${daysHtml}</div>
-            <p style="font-size:12px;color:var(--mod-muted,#524B45)">${escapeHtml(s.availableDaysNote)}</p>
+            <p style="font-size:12px;color:var(--mod-muted,#4A443E)">${escapeHtml(s.availableDaysNote)}</p>
           </div>`
         );
       }
@@ -2063,6 +2065,22 @@ export function renderModularPublicSiteHtml(params: {
     var primaryFormId = ${JSON.stringify(primaryFormId || '')};
     var bizNameStr = ${JSON.stringify(bizName)};
     var defaultCurrencyStr = ${JSON.stringify(defaultCurrency)};
+    var siteLocaleStr = ${JSON.stringify(lang === 'ar' ? 'ar-DZ' : lang === 'en' ? 'en-US' : 'fr-FR')};
+    var wilayaFeesMap = ${JSON.stringify(settings.wilayaDeliveryFees || {})};
+    var activeDeliveryFee = ${defaultDeliveryFeeDisplay};
+    var freeDeliveryStr = ${JSON.stringify(s.freeDelivery)};
+    var activeVoucherDiscount = 0;
+    function fmtMoney(n){
+      var v = Math.max(0, Math.round(Number(n) || 0));
+      try {
+        if (defaultCurrencyStr === 'EUR' || defaultCurrencyStr === '€') {
+          return new Intl.NumberFormat(siteLocaleStr, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v);
+        }
+        return new Intl.NumberFormat(siteLocaleStr, { maximumFractionDigits: 0 }).format(v) + ' ' + defaultCurrencyStr;
+      } catch (e) {
+        return String(v) + ' ' + defaultCurrencyStr;
+      }
+    }
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var header = document.getElementById('header');
     var pbar = document.getElementById('pbar');
@@ -2333,6 +2351,8 @@ export function renderModularPublicSiteHtml(params: {
     var activeListCat = (listSp && listSp.get('cat')) || 'ALL';
     var searchTerm = ((listSp && listSp.get('q')) || '').toLowerCase();
     var sortOrder = (listSp && listSp.get('sort')) || 'featured';
+    var maxBudgetFilter = 0;
+    var roomsFilter = 0;
     var visibleLimitMed = 12;
     var currentPage = Math.max(1, Number((listSp && listSp.get('page')) || 1) || 1);
     var listSearch = document.getElementById('siteSearchInput');
@@ -2374,7 +2394,14 @@ export function renderModularPublicSiteHtml(params: {
       var matches = listingCards.filter(function(card){
         var cat = card.getAttribute('data-cat') || '';
         var hay = card.getAttribute('data-hay') || '';
-        return (activeListCat === 'ALL' || cat === activeListCat) && (!searchTerm || hay.indexOf(searchTerm) >= 0);
+        var price = Number(card.getAttribute('data-price') || 0);
+        var priceReq = card.getAttribute('data-price-req') === '1';
+        var rooms = Number(card.getAttribute('data-rooms') || 0);
+        if (activeListCat !== 'ALL' && cat !== activeListCat) return false;
+        if (maxBudgetFilter > 0 && (priceReq || price > maxBudgetFilter)) return false;
+        if (roomsFilter > 0 && (!rooms || rooms < roomsFilter)) return false;
+        if (searchTerm && hay.indexOf(searchTerm) < 0) return false;
+        return true;
       });
       matches.sort(function(a, b){
         if (sortOrder === 'price_asc') return Number(a.getAttribute('data-price') || 0) - Number(b.getAttribute('data-price') || 0);
@@ -2412,16 +2439,23 @@ export function renderModularPublicSiteHtml(params: {
         ev.preventDefault();
         var pq = document.getElementById('atr-prop-search-q');
         var pcat = document.getElementById('atr-prop-search-cat');
-        var psort = document.getElementById('atr-prop-search-sort');
-        if (pq) {
-          searchTerm = (pq.value || '').toLowerCase();
-          if (listSearch) listSearch.value = pq.value || '';
+        var pcatText = document.getElementById('atr-prop-search-cat-text');
+        var pbudget = document.getElementById('atr-prop-search-budget');
+        var prooms = document.getElementById('atr-prop-search-rooms');
+        var combinedQuery = pq ? (pq.value || '').trim().toLowerCase() : '';
+        if (pcat) {
+          activeListCat = pcat.value || 'ALL';
+        } else if (pcatText && (pcatText.value || '').trim()) {
+          combinedQuery = ((pcatText.value || '').trim() + ' ' + combinedQuery).trim().toLowerCase();
         }
-        if (pcat) activeListCat = pcat.value || 'ALL';
-        if (psort) {
-          sortOrder = psort.value || 'featured';
-          if (listSort) listSort.value = sortOrder;
-        }
+        searchTerm = combinedQuery;
+        if (listSearch) listSearch.value = combinedQuery;
+        var parsedBudget = pbudget ? Number(String(pbudget.value || '').replace(/[^\\d.]/g, '')) : 0;
+        var parsedRooms = prooms ? Number(String(prooms.value || '').replace(/[^\\d]/g, '')) : 0;
+        maxBudgetFilter = (parsedBudget > 0 && isFinite(parsedBudget)) ? parsedBudget : 0;
+        roomsFilter = (parsedRooms > 0 && isFinite(parsedRooms)) ? parsedRooms : 0;
+        sortOrder = 'featured';
+        if (listSort) listSort.value = sortOrder;
         visibleLimitMed = 12;
         currentPage = 1;
         refreshListings();
@@ -2481,6 +2515,8 @@ export function renderModularPublicSiteHtml(params: {
     function syncCartUi(){
       var qtyTotal = cart.reduce(function(s, i){ return s + i.qty; }, 0);
       var subTotal = cart.reduce(function(s, i){ return s + i.unitPrice * i.qty; }, 0);
+      if (!cart.length) activeVoucherDiscount = 0;
+      var netTotal = Math.max(0, subTotal - activeVoucherDiscount) + activeDeliveryFee;
       if (cartBadge) {
         cartBadge.textContent = String(qtyTotal);
         cartBadge.hidden = qtyTotal === 0;
@@ -2489,15 +2525,17 @@ export function renderModularPublicSiteHtml(params: {
         cartBadge.classList.add('bump');
       }
       var sumSub = document.getElementById('atr-summary-sub');
+      var sumDel = document.getElementById('atr-summary-del');
       var sumTot = document.getElementById('atr-summary-tot');
-      if (sumSub) sumSub.textContent = String(subTotal);
-      if (sumTot) sumTot.textContent = String(subTotal + ${defaultDeliveryFeeDisplay});
-      if (cartSubEl) cartSubEl.textContent = String(subTotal);
+      if (sumSub) sumSub.textContent = fmtMoney(subTotal);
+      if (sumDel) sumDel.textContent = activeDeliveryFee > 0 ? fmtMoney(activeDeliveryFee) : freeDeliveryStr;
+      if (sumTot) sumTot.textContent = fmtMoney(netTotal);
+      if (cartSubEl) cartSubEl.textContent = fmtMoney(subTotal);
       if (cartList) {
         cartList.innerHTML = '';
         if (!cart.length) {
           var emp = document.createElement('p');
-          emp.style.cssText = 'font-size:13.5px;opacity:.68;padding:36px 0;text-align:center;margin:0';
+          emp.style.cssText = 'font-size:13.5px;color:var(--mod-muted,#4A443E);padding:36px 0;text-align:center;margin:0';
           emp.textContent = ${JSON.stringify(s.cartEmpty)};
           cartList.appendChild(emp);
         }
@@ -2686,8 +2724,8 @@ export function renderModularPublicSiteHtml(params: {
     function applyFormSelectionAndScroll(opts){
       opts = opts || {};
       var banner = document.getElementById('atr-preselect-banner');
-      if ((opts.itemTitle || opts.staffName || opts.dateFrom) && banner) {
-        banner.textContent = opts.itemTitle || opts.staffName || (opts.dateFrom ? (opts.dateFrom + (opts.dateTo ? ' → ' + opts.dateTo : '')) : '');
+      if ((opts.itemTitle || opts.staffName || opts.dateFrom || opts.notes) && banner) {
+        banner.textContent = opts.itemTitle || opts.staffName || (opts.dateFrom ? (opts.dateFrom + (opts.dateTo ? ' → ' + opts.dateTo : '')) : opts.notes);
         banner.hidden = false;
       }
       var itemSel = document.getElementById('atr-form-item');
@@ -2702,16 +2740,20 @@ export function renderModularPublicSiteHtml(params: {
         }
         itemSel.value = selVal;
       }
+      var itemTxt = document.getElementById('atr-form-item-text');
+      if ((opts.itemTitle || opts.notes) && itemTxt) {
+        itemTxt.value = opts.itemTitle || opts.notes;
+      }
       var staffSel = document.getElementById('atr-form-staff');
       if (opts.staffName && staffSel) staffSel.value = opts.staffName;
       var dateEl = document.getElementById('atr-form-date');
       if (opts.dateFrom && dateEl) dateEl.value = opts.dateFrom;
       var notesEl = document.getElementById('atr-form-notes');
       if (opts.notes && notesEl) notesEl.value = opts.notes;
-      if (primaryFormId) {
-        var target = document.getElementById(primaryFormId);
-        if (target) target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
-      }
+      var scrollTargetNode = opts.scrollTargetSel
+        ? document.querySelector(opts.scrollTargetSel)
+        : (primaryFormId ? document.getElementById(primaryFormId) : null);
+      if (scrollTargetNode) scrollTargetNode.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
     }
 
     var siteCategory = ${JSON.stringify(category)};
@@ -2750,11 +2792,12 @@ export function renderModularPublicSiteHtml(params: {
         var sel = el.getAttribute('data-scroll-target') || '';
         if (!sel) return;
         if (el.tagName === 'A') ev.preventDefault();
-        var itemId = el.getAttribute('data-item-id') || '';
-        var itemTitle = el.getAttribute('data-item-title') || '';
+        var itemId = el.getAttribute('data-select-id') || el.getAttribute('data-item-id') || '';
+        var itemTitle = el.getAttribute('data-select-title') || el.getAttribute('data-item-title') || '';
         var staffName = el.getAttribute('data-staff-name') || '';
-        if (itemId || itemTitle || staffName) {
-          applyFormSelectionAndScroll({ itemId: itemId, itemTitle: itemTitle, staffName: staffName });
+        var notesVal = el.getAttribute('data-select-notes') || el.getAttribute('data-notes') || '';
+        if (itemId || itemTitle || staffName || notesVal) {
+          applyFormSelectionAndScroll({ itemId: itemId, itemTitle: itemTitle, staffName: staffName, notes: notesVal, scrollTargetSel: sel });
         } else {
           var node = document.querySelector(sel);
           if (node) node.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
@@ -2767,9 +2810,10 @@ export function renderModularPublicSiteHtml(params: {
         if (el.tagName === 'A') ev.preventDefault();
         triggerConversion({
           modalTitle: el.getAttribute('data-modal-title') || '',
-          itemId: el.getAttribute('data-item-id') || '',
-          itemTitle: el.getAttribute('data-item-title') || '',
-          staffName: el.getAttribute('data-staff-name') || ''
+          itemId: el.getAttribute('data-select-id') || el.getAttribute('data-item-id') || '',
+          itemTitle: el.getAttribute('data-select-title') || el.getAttribute('data-item-title') || '',
+          staffName: el.getAttribute('data-staff-name') || '',
+          notes: el.getAttribute('data-select-notes') || el.getAttribute('data-notes') || ''
         });
       });
     });
@@ -2967,7 +3011,14 @@ export function renderModularPublicSiteHtml(params: {
             ul.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--site-line,#E4DCD5);font-size:14px;margin:0;list-style:none';
             payload.perks.forEach(function(pk){
               var li = document.createElement('li');
-              li.textContent = '✓ ' + pk;
+              li.style.cssText = 'display:flex;align-items:flex-start;gap:10px';
+              var sq = document.createElement('span');
+              sq.style.cssText = 'width:6px;height:6px;border-radius:1.5px;background:var(--a);margin-top:7px;flex-shrink:0';
+              sq.setAttribute('aria-hidden', 'true');
+              var sp = document.createElement('span');
+              sp.textContent = pk;
+              li.appendChild(sq);
+              li.appendChild(sp);
               ul.appendChild(li);
             });
             dtlBody.appendChild(ul);
@@ -3234,7 +3285,7 @@ export function renderModularPublicSiteHtml(params: {
         var start = new Date(now.getTime() + 86400000);
         start.setHours(10, 0, 0, 0);
         var end = new Date(start.getTime() + 3600000);
-        function fmtIcs(d){ return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z'); }
+        function fmtIcs(d){ return d.toISOString().replace(/[-:]/g, '').replace(/\\.\\d{3}Z$/, 'Z'); }
         var desc = (lastConfirmPayload.summaryRows || []).map(function(r){ return r.label + ': ' + r.value; }).join('\\n');
         var refC = lastConfirmPayload.referenceCode || String(Date.now());
         var ics = [
@@ -3250,7 +3301,7 @@ export function renderModularPublicSiteHtml(params: {
           'DESCRIPTION:' + desc,
           'END:VEVENT',
           'END:VCALENDAR'
-        ].join('\r\n');
+        ].join('\\r\\n');
         var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
@@ -3386,6 +3437,16 @@ export function renderModularPublicSiteHtml(params: {
       });
     }
 
+    /* Wilaya delivery fee live calculation */
+    var formWilayaSel = document.getElementById('atr-form-wilaya');
+    if (formWilayaSel) {
+      formWilayaSel.addEventListener('change', function(){
+        var rawFee = wilayaFeesMap[String(formWilayaSel.value || '')];
+        activeDeliveryFee = rawFee !== undefined ? Math.round(Number(rawFee) / 100) : 0;
+        syncCartUi();
+      });
+    }
+
     /* Voucher verification */
     var voucherBtn = document.getElementById('atr-voucher-btn');
     var voucherIn = document.getElementById('atr-voucher-input');
@@ -3404,13 +3465,19 @@ export function renderModularPublicSiteHtml(params: {
           voucherMsg.hidden = false;
           if (d && d.ok) {
             var discDzd = d.discountCentimes ? Math.round(d.discountCentimes / 100) : 0;
+            activeVoucherDiscount = discDzd;
+            syncCartUi();
             voucherMsg.style.color = '#15803D';
-            voucherMsg.textContent = (discDzd > 0 ? '-' + discDzd + ' DZD' : 'OK');
+            voucherMsg.textContent = (discDzd > 0 ? '-' + fmtMoney(discDzd) : 'OK');
           } else {
+            activeVoucherDiscount = 0;
+            syncCartUi();
             voucherMsg.style.color = '#C23B3B';
             voucherMsg.textContent = (d && d.error) ? d.error : 'Invalid code';
           }
         }).catch(function(err){
+          activeVoucherDiscount = 0;
+          syncCartUi();
           if (voucherMsg) {
             voucherMsg.hidden = false;
             voucherMsg.style.color = '#C23B3B';
@@ -3555,10 +3622,10 @@ export function renderModularPublicSiteHtml(params: {
           if (dot) {
             dot.style.background = reached ? 'var(--a)' : 'var(--mod-card-bg,#FFFFFF)';
             dot.style.borderColor = reached ? 'var(--a)' : 'var(--mod-line,#E4DCD5)';
-            dot.style.color = reached ? 'var(--a-fg,#FFFFFF)' : 'var(--mod-muted,#524B45)';
+            dot.style.color = reached ? 'var(--a-fg,#FFFFFF)' : 'var(--mod-muted,#4A443E)';
           }
           if (lbl) {
-            lbl.style.color = reached ? 'var(--mod-fg,#14110F)' : 'var(--mod-muted,#524B45)';
+            lbl.style.color = reached ? 'var(--mod-fg,#14110F)' : 'var(--mod-muted,#4A443E)';
           }
         });
       }

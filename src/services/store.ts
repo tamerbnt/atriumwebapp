@@ -1338,7 +1338,15 @@ const DEFAULT_USER: CurrentUser = {
 };
 
 const normalizeAppPalette = (value: unknown): AppPalette => {
-  if (value === 'calm' || value === 'color' || value === 'pro' || value === 'default') {
+  if (
+    value === 'calm' ||
+    value === 'color' ||
+    value === 'pro' ||
+    value === 'dune' ||
+    value === 'orchid' ||
+    value === 'cobalt' ||
+    value === 'default'
+  ) {
     return value;
   }
   return 'default';

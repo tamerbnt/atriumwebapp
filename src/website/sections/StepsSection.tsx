@@ -49,21 +49,13 @@ export const StepsSection: React.FC<StepsSectionProps> = ({ ctx, module }) => {
         {rawSteps.map((step, idx) => (
           <RevealItem key={`${step.code}-${idx}`} staggerIndex={idx}>
             <article className="h-full flex flex-col gap-2.5 text-start">
-              <div
-                className="text-4xl font-bold tabular-nums leading-none"
-                style={{
-                  color: ctx.accentHex,
-                  fontFamily: ctx.isRtl
-                    ? "'Cairo', sans-serif"
-                    : "'Barlow Condensed', sans-serif",
-                }}
-              >
+              <div className="atr-step-num tabular-nums">
                 {step.code || String(idx + 1).padStart(2, '0')}
               </div>
               <h3 className="atr-card-title">{step.title}</h3>
               <p
                 className="text-sm leading-relaxed"
-                style={{ color: 'var(--mod-muted, #524B45)' }}
+                style={{ color: 'var(--mod-muted, #4A443E)' }}
               >
                 {step.desc}
               </p>

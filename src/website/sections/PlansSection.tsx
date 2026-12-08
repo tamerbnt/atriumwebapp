@@ -1,10 +1,13 @@
 import React from 'react';
-import { Check } from 'lucide-react';
 import type { SiteModuleConfig } from '../../types';
 import { generateCardMotifSvg } from '../illustrations/generator';
 import { RevealItem } from '../motion/RevealObserver';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
-import { ensureAccessibleAccent, PDF_DARK_ANCHOR_BG } from '../resources/themePresets';
+import {
+  ensureAccessibleAccent,
+  ensureAccessibleInk,
+  PDF_DARK_ANCHOR_BG,
+} from '../resources/themePresets';
 import { renderEmptyNotice, SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
 
@@ -98,6 +101,7 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
           : 'atr-cq-g3';
 
   const darkAccent = ensureAccessibleAccent(ctx.accentHex, PDF_DARK_ANCHOR_BG);
+  const darkAccentFg = ensureAccessibleInk(darkAccent);
 
   return (
     <SectionShell ctx={ctx} module={module}>
@@ -117,8 +121,23 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
               priceLabel: displayPrice,
               perks: plan.perks || [],
               featured: isFeatured,
-              svgHtml: generateCardMotifSvg(idx % 6, ctx.accentHex),
+              svgHtml: generateCardMotifSvg(idx % 6, isFeatured ? darkAccent : ctx.accentHex),
             });
+          };
+
+          const cardStyle: React.CSSProperties = {
+            backgroundColor: isFeatured ? PDF_DARK_ANCHOR_BG : undefined,
+            color: isFeatured ? '#FFFFFF' : undefined,
+            borderColor: isFeatured ? PDF_DARK_ANCHOR_BG : 'var(--mod-line, #E4DCD5)',
+            borderWidth: '1.5px',
+            ...(isFeatured
+              ? ({
+                  '--a': darkAccent,
+                  '--a-fg': darkAccentFg,
+                  '--mod-fg': '#FFFFFF',
+                  '--mod-muted': '#D6CEC6',
+                } as React.CSSProperties)
+              : {}),
           };
 
           return (
@@ -126,12 +145,7 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
               <article
                 onClick={openDetail}
                 className="k4 h-full flex flex-col justify-between gap-6 text-start cursor-pointer"
-                style={{
-                  backgroundColor: isFeatured ? PDF_DARK_ANCHOR_BG : undefined,
-                  color: isFeatured ? '#FFFFFF' : undefined,
-                  borderColor: isFeatured ? PDF_DARK_ANCHOR_BG : 'var(--mod-line, #E4DCD5)',
-                  borderWidth: '1.5px',
-                }}
+                style={cardStyle}
               >
                 <div className="space-y-4">
                   <h3
@@ -153,7 +167,7 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
                         fontFamily: ctx.isRtl
                           ? "'Cairo', sans-serif"
                           : "'Barlow Condensed', sans-serif",
-                        color: isFeatured ? darkAccent : ctx.accentHex,
+                        color: 'var(--a)',
                       }}
                     >
                       {displayPrice}
@@ -175,14 +189,14 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
                           className="flex items-start gap-2.5 text-sm"
                           style={{
                             color: isFeatured
-                              ? 'rgba(255, 255, 255, 0.86)'
-                              : 'var(--mod-muted, #524B45)',
+                              ? 'rgba(255, 255, 255, 0.88)'
+                              : 'var(--mod-muted, #4A443E)',
                           }}
                         >
-                          <Check
-                            size={16}
-                            className="shrink-0 mt-0.5"
-                            style={{ color: isFeatured ? darkAccent : ctx.accentHex }}
+                          <span
+                            aria-hidden="true"
+                            className="w-1.5 h-1.5 rounded-[1.5px] shrink-0 mt-1.5"
+                            style={{ backgroundColor: 'var(--a)' }}
                           />
                           <span>{perk}</span>
                         </li>

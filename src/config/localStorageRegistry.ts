@@ -101,7 +101,7 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     key: 'atrium_palette',
     scope: 'ui_preference',
     preserveOnCacheReset: true,
-    notes: 'Selected UI colour palette (default|calm|color|pro)',
+    notes: 'Selected UI colour palette (default|calm|color|pro|dune|orchid|cobalt)',
   },
   {
     key: 'atrium_theme',

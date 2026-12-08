@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Clock, Minus, Plus, ShoppingBag, UserCheck } from 'lucide-react';
+import { Clock, Minus, Plus, ShoppingBag, UserCheck } from 'lucide-react';
 import type { SiteCatalogItem, WebsiteLanguage } from '../../types';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
-import { ensureAccessibleInk } from '../resources/themePresets';
 import { useDialogFocusTrap } from './useDialogFocusTrap';
 
 export type ItemDetailPayload =
@@ -75,7 +74,6 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   open,
   item,
   lang,
-  accentHex,
   onClose,
   onAddCatalogQty,
   onSelectAndScroll,
@@ -85,8 +83,6 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   const [qty, setQty] = useState(1);
   const panelRef = useRef<HTMLDivElement | null>(null);
   useDialogFocusTrap(open, panelRef, onClose);
-
-  const accentFg = ensureAccessibleInk(accentHex);
 
   useEffect(() => {
     setQty(1);
@@ -112,12 +108,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 src={item.imageUrl}
                 alt={item.name}
                 className="w-20 h-20 rounded-full object-cover border-2 shrink-0"
-                style={{ borderColor: accentHex }}
+                style={{ borderColor: 'var(--a)' }}
               />
             ) : (
               <div
                 className="w-20 h-20 rounded-full flex items-center justify-center font-bold text-2xl shrink-0"
-                style={{ backgroundColor: accentHex, color: accentFg, fontFamily: headingFont }}
+                style={{ backgroundColor: 'var(--a)', color: 'var(--a-fg, #FFFFFF)', fontFamily: headingFont }}
               >
                 {item.initials}
               </div>
@@ -251,19 +247,19 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 </h3>
                 <span
                   className="text-xl font-bold tabular-nums shrink-0"
-                  style={{ color: accentHex }}
+                  style={{ color: 'var(--a)' }}
                 >
                   {item.priceLabel}
                 </span>
               </div>
-              <div className="text-xs font-semibold opacity-80">
+              <div className="text-xs font-semibold" style={{ color: 'var(--mod-muted, #4A443E)' }}>
                 {item.available ? s.availableNow : s.unavailableNow}
                 {item.catalogItem.stockQty != null && item.catalogItem.stockQty > 0 && item.available
                   ? ` · ${item.catalogItem.stockQty}`
                   : ''}
               </div>
               {item.description && (
-                <p className="text-sm leading-relaxed opacity-85 whitespace-pre-line">
+                <p className="text-sm leading-relaxed whitespace-pre-line">
                   {item.description}
                 </p>
               )}
@@ -283,12 +279,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   <div className="text-end shrink-0">
                     <span
                       className="text-2xl font-bold tabular-nums"
-                      style={{ color: accentHex }}
+                      style={{ color: 'var(--a)' }}
                     >
                       {item.priceLabel}
                     </span>
                     {item.billingCycleLabel && (
-                      <div className="text-xs opacity-75">{item.billingCycleLabel}</div>
+                      <div className="text-xs" style={{ color: 'var(--mod-muted, #4A443E)' }}>
+                        {item.billingCycleLabel}
+                      </div>
                     )}
                   </div>
                 )}
@@ -299,8 +297,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
                 >
                   {item.perks.map((perk, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5 text-sm opacity-90">
-                      <Check size={16} className="shrink-0 mt-0.5" style={{ color: accentHex }} />
+                    <li key={idx} className="flex items-start gap-2.5 text-sm">
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-[1.5px] shrink-0 mt-1.5"
+                        style={{ backgroundColor: 'var(--a)' }}
+                      />
                       <span>{perk}</span>
                     </li>
                   ))}
@@ -320,20 +322,23 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 </h3>
                 <span
                   className="text-xl font-bold tabular-nums shrink-0"
-                  style={{ color: accentHex }}
+                  style={{ color: 'var(--a)' }}
                 >
                   {item.priceLabel}
                 </span>
               </div>
               {item.description && (
-                <p className="text-sm leading-relaxed opacity-85">{item.description}</p>
+                <p className="text-sm leading-relaxed">{item.description}</p>
               )}
               {item.tiers && item.tiers.length > 0 && (
                 <div
                   className="pt-3 border-t space-y-2"
                   style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
                 >
-                  <div className="text-xs font-bold uppercase tracking-wider opacity-75">
+                  <div
+                    className="text-xs font-bold uppercase tracking-wider"
+                    style={{ color: 'var(--mod-muted, #4A443E)' }}
+                  >
                     {s.volumeTiersTitle}
                   </div>
                   <div className="grid grid-cols-3 gap-2">
@@ -346,10 +351,10 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                           backgroundColor: 'var(--site-alt, #F4EDE5)',
                         }}
                       >
-                        <div className="text-xs font-bold opacity-80">{tier.label}</div>
+                        <div className="text-xs font-bold">{tier.label}</div>
                         <div
                           className="text-sm font-bold tabular-nums mt-1"
-                          style={{ color: accentHex }}
+                          style={{ color: 'var(--a)' }}
                         >
                           {tier.price}
                         </div>
@@ -364,8 +369,8 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           {item.kind === 'slot' && (
             <>
               <div className="flex items-center justify-between gap-3 text-xs font-bold uppercase tracking-wider">
-                <span style={{ color: accentHex }}>{item.day}</span>
-                <span className="inline-flex items-center gap-1.5 font-mono opacity-85">
+                <span style={{ color: 'var(--a)' }}>{item.day}</span>
+                <span className="inline-flex items-center gap-1.5 font-mono">
                   <Clock size={13} />
                   {item.time}
                 </span>
@@ -444,7 +449,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               type="button"
               disabled={item.kind === 'listing' && !item.available}
               onClick={handlePrimaryAction}
-              className="btn b1 sm inline-flex items-center gap-1.5 disabled:opacity-45"
+              className="btn b1 sm inline-flex items-center gap-1.5 disabled:cursor-not-allowed"
             >
               {showQtyStepper ? (
                 <>

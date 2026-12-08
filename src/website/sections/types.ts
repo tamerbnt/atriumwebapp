@@ -134,12 +134,16 @@ export interface SiteRenderContext {
   listingsFilter?: {
     query?: string;
     category?: string;
+    maxBudget?: number;
+    rooms?: number;
     sort?: 'featured' | 'price_asc' | 'price_desc';
     seq?: number;
   };
   onApplyListingsFilter?: (patch: {
     query?: string;
     category?: string;
+    maxBudget?: number;
+    rooms?: number;
     sort?: 'featured' | 'price_asc' | 'price_desc';
   }) => void;
   isEditorPreview?: boolean;

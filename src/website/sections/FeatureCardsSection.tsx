@@ -165,7 +165,7 @@ export const FeatureCardsSection: React.FC<FeatureCardsSectionProps> = ({
                     {card.desc && (
                       <p
                         className="text-sm leading-relaxed"
-                        style={{ color: 'var(--mod-muted, #524B45)' }}
+                        style={{ color: 'var(--mod-muted, #4A443E)' }}
                       >
                         {card.desc}
                       </p>

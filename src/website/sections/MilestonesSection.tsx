@@ -57,7 +57,7 @@ export const MilestonesSection: React.FC<MilestonesSectionProps> = ({
               <div
                 className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm tracking-wider tabular-nums border-2"
                 style={{
-                  backgroundColor: ctx.accentHex,
+                  backgroundColor: 'var(--a)',
                   color: 'var(--a-fg, #FFFFFF)',
                   borderColor: 'var(--mod-bg, var(--site-bg, #FBF8F5))',
                   fontFamily: "'Barlow Condensed', sans-serif",
@@ -69,7 +69,7 @@ export const MilestonesSection: React.FC<MilestonesSectionProps> = ({
                 <h3 className="atr-card-title">{item.title}</h3>
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: 'var(--mod-muted, #524B45)' }}
+                  style={{ color: 'var(--mod-muted, #4A443E)' }}
                 >
                   {item.desc}
                 </p>

@@ -127,7 +127,12 @@ export const ScheduleSection: React.FC<ScheduleSectionProps> = ({
                   return (
                     <td key={`${time}-${day}`}>
                       {matches.length === 0 ? (
-                        <span className="text-xs opacity-35">—</span>
+                        <span
+                          className="text-xs font-medium"
+                          style={{ color: 'var(--mod-muted, #4A443E)' }}
+                        >
+                          —
+                        </span>
                       ) : (
                         <div className="flex flex-col gap-1.5 items-stretch">
                           {matches.map((slot, sIdx) => (
@@ -147,11 +152,7 @@ export const ScheduleSection: React.FC<ScheduleSectionProps> = ({
                                   ),
                                 });
                               }}
-                              className="w-full px-2.5 py-2 rounded-[8px] border text-start transition-colors hover:border-[var(--a)]"
-                              style={{
-                                borderColor: 'var(--mod-line, #E4DCD5)',
-                                background: 'var(--site-alt, #F4EDE5)',
-                              }}
+                              className="atr-sched-pill w-full text-start"
                             >
                               <div
                                 className="text-xs font-bold leading-tight"
@@ -162,7 +163,7 @@ export const ScheduleSection: React.FC<ScheduleSectionProps> = ({
                               {slot.coach && (
                                 <div
                                   className="text-[11px] mt-0.5 truncate"
-                                  style={{ color: 'var(--mod-muted, #524B45)' }}
+                                  style={{ color: 'var(--mod-muted, #4A443E)' }}
                                 >
                                   {slot.coach}
                                 </div>

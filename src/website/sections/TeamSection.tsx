@@ -72,13 +72,13 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ ctx, module }) => {
                     src={member.avatarUrl || member.photoUrl}
                     alt={member.name}
                     className="w-16 h-16 rounded-full object-cover border-2"
-                    style={{ borderColor: ctx.accentHex }}
+                    style={{ borderColor: 'var(--a)' }}
                   />
                 ) : (
                   <div
                     className="w-16 h-16 rounded-full flex items-center justify-center font-bold text-xl"
                     style={{
-                      backgroundColor: ctx.accentHex,
+                      backgroundColor: 'var(--a)',
                       color: 'var(--a-fg, #FFFFFF)',
                       fontFamily: "'Barlow Condensed', sans-serif",
                     }}
@@ -91,7 +91,7 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ ctx, module }) => {
                   {role && (
                     <p
                       className="text-sm mt-1"
-                      style={{ color: 'var(--mod-muted, #524B45)' }}
+                      style={{ color: 'var(--mod-muted, #4A443E)' }}
                     >
                       {role}
                     </p>

@@ -21,7 +21,16 @@
       (function () {
         try {
           var p = localStorage.getItem('atrium_palette');
-          var pal = p === 'calm' || p === 'color' || p === 'pro' || p === 'default' ? p : 'default';
+          var pal =
+            p === 'calm' ||
+            p === 'color' ||
+            p === 'pro' ||
+            p === 'dune' ||
+            p === 'orchid' ||
+            p === 'cobalt' ||
+            p === 'default'
+              ? p
+              : 'default';
           var m = localStorage.getItem('atrium_theme_mode');
           var mode = m === 'light' || m === 'dark' || m === 'auto' ? m : 'auto';
           var sysDark =

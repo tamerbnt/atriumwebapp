@@ -61,6 +61,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
   const [propQuery, setPropQuery] = useState('');
   const [propCategory, setPropCategory] = useState('ALL');
   const [propMaxBudget, setPropMaxBudget] = useState('');
+  const [propRooms, setPropRooms] = useState('');
 
   useEffect(() => {
     const pre = ctx.preselectedFormState;
@@ -129,7 +130,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
   );
   const defaultCurrency = ctx.catalogItems[0]?.currency || 'DZD';
 
-  // Real-estate Property Search bar variant (redirects cleanly to #listings)
+  // Real-estate Property Search bar variant (filters #listings + scrolls cleanly)
   if (module.variant === 'property_search') {
     const propBadges = Array.from(
       new Set(
@@ -146,27 +147,30 @@ export const FormSection: React.FC<FormSectionProps> = ({
           id="atr-prop-search-form"
           onSubmit={(e) => {
             e.preventDefault();
+            const parsedBudget = Number(propMaxBudget.replace(/[^\d.]/g, ''));
+            const parsedRooms = Number(propRooms.replace(/[^\d]/g, ''));
             ctx.onApplyListingsFilter?.({
               query: propQuery,
               category: propCategory,
+              maxBudget:
+                Number.isFinite(parsedBudget) && parsedBudget > 0
+                  ? parsedBudget
+                  : undefined,
+              rooms:
+                Number.isFinite(parsedRooms) && parsedRooms > 0
+                  ? parsedRooms
+                  : undefined,
               sort: 'featured',
             });
             const listingsId =
               ctx.modules.find((m) => m.kind === 'listings')?.id || 'listings';
             ctx.onScrollToSection(`#${listingsId}`);
           }}
-          className="k4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end text-start"
+          className="k4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end text-start"
         >
-          <FloatingField
-            label={s.propertyCityLabel}
-            name="propSearchQuery"
-            type="search"
-            value={propQuery}
-            onChange={setPropQuery}
-          />
           {propBadges.length > 1 ? (
             <FloatingField
-              label={s.categoryLabel}
+              label={s.propertyTypeLabel}
               name="propSearchCategory"
               value={propCategory}
               onChange={setPropCategory}
@@ -179,15 +183,30 @@ export const FormSection: React.FC<FormSectionProps> = ({
             <FloatingField
               label={s.propertyTypeLabel}
               name="propSearchType"
-              value={propCategory}
-              onChange={setPropCategory}
+              value={propCategory === 'ALL' ? '' : propCategory}
+              onChange={(v) => setPropCategory(v.trim() ? v : 'ALL')}
             />
           )}
           <FloatingField
+            label={s.propertyCityLabel}
+            name="propSearchQuery"
+            type="search"
+            value={propQuery}
+            onChange={setPropQuery}
+          />
+          <FloatingField
             label={s.maxBudgetLabel}
             name="propSearchBudget"
+            type="number"
             value={propMaxBudget}
             onChange={setPropMaxBudget}
+          />
+          <FloatingField
+            label={s.roomsLabel}
+            name="propSearchRooms"
+            type="number"
+            value={propRooms}
+            onChange={setPropRooms}
           />
           <button type="submit" className="btn b1 h-[50px]">
             {s.searchPropertiesCta}
@@ -414,19 +433,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 onChange={setPreferredDate}
               />
               <FloatingField
-                label={s.fullName}
-                name="name"
-                value={customerName}
-                onChange={setCustomerName}
-                shaking={shakeField === 'name'}
-                invalid={shakeField === 'name'}
-                required
-                autoComplete="name"
-              />
-            </div>
-            <div className="atr-cq-g2" style={{ gap: '16px' }}>
-              <FloatingField
-                label={s.phone}
+                label={s.phoneInputLabel}
                 name="phone"
                 type="tel"
                 value={customerPhone}
@@ -436,13 +443,17 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 required
                 autoComplete="tel"
               />
-              <FloatingField
-                label={s.notesLabel}
-                name="notes"
-                value={notes}
-                onChange={setNotes}
-              />
             </div>
+            <FloatingField
+              label={s.fullNameLabel}
+              name="name"
+              value={customerName}
+              onChange={setCustomerName}
+              shaking={shakeField === 'name'}
+              invalid={shakeField === 'name'}
+              required
+              autoComplete="name"
+            />
           </>
         );
 
@@ -466,7 +477,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
             </div>
             <div className="atr-cq-g2" style={{ gap: '16px' }}>
               <FloatingField
-                label={s.fullName}
+                label={s.fullNameLabel}
                 name="name"
                 value={customerName}
                 onChange={setCustomerName}
@@ -476,7 +487,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 autoComplete="name"
               />
               <FloatingField
-                label={s.phone}
+                label={s.phoneInputLabel}
                 name="phone"
                 type="tel"
                 value={customerPhone}
@@ -496,7 +507,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
               autoComplete="email"
             />
             <FloatingField
-              label={s.notes}
+              label={s.notesLabel}
               name="notes"
               value={notes}
               onChange={setNotes}
@@ -525,7 +536,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
             </div>
             <div className="atr-cq-g2" style={{ gap: '16px' }}>
               <FloatingField
-                label={s.fullName}
+                label={s.fullNameLabel}
                 name="name"
                 value={customerName}
                 onChange={setCustomerName}
@@ -535,7 +546,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 autoComplete="name"
               />
               <FloatingField
-                label={s.phone}
+                label={s.phoneInputLabel}
                 name="phone"
                 type="tel"
                 value={customerPhone}
@@ -547,7 +558,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
               />
             </div>
             <FloatingField
-              label={s.email}
+              label={s.emailInputLabel}
               name="email"
               type="email"
               value={customerEmail}
@@ -555,7 +566,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
               autoComplete="email"
             />
             <FloatingField
-              label={s.notes}
+              label={s.notesLabel}
               name="notes"
               value={notes}
               onChange={setNotes}
@@ -604,7 +615,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
             </div>
             <div className="atr-cq-g2" style={{ gap: '16px' }}>
               <FloatingField
-                label={s.fullName}
+                label={s.fullNameLabel}
                 name="name"
                 value={customerName}
                 onChange={setCustomerName}
@@ -614,7 +625,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 autoComplete="name"
               />
               <FloatingField
-                label={s.phone}
+                label={s.phoneInputLabel}
                 name="phone"
                 type="tel"
                 value={customerPhone}
@@ -640,7 +651,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 options={serviceOptions.length > 0 ? serviceOptions : undefined}
               />
               <FloatingField
-                label={s.email}
+                label={s.emailInputLabel}
                 name="email"
                 type="email"
                 value={customerEmail}
@@ -650,7 +661,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
             </div>
             <div className="atr-cq-g2" style={{ gap: '16px' }}>
               <FloatingField
-                label={s.fullName}
+                label={s.fullNameLabel}
                 name="name"
                 value={customerName}
                 onChange={setCustomerName}
@@ -660,7 +671,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 autoComplete="name"
               />
               <FloatingField
-                label={s.phone}
+                label={s.phoneInputLabel}
                 name="phone"
                 type="tel"
                 value={customerPhone}
@@ -706,7 +717,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
             </div>
             <div className="atr-cq-g2" style={{ gap: '16px' }}>
               <FloatingField
-                label={s.fullName}
+                label={s.fullNameLabel}
                 name="name"
                 value={customerName}
                 onChange={setCustomerName}
@@ -716,7 +727,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 autoComplete="name"
               />
               <FloatingField
-                label={s.phone}
+                label={s.phoneInputLabel}
                 name="phone"
                 type="tel"
                 value={customerPhone}
@@ -763,7 +774,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
             </div>
             <div className="atr-cq-g2" style={{ gap: '16px' }}>
               <FloatingField
-                label={s.fullName}
+                label={s.fullNameLabel}
                 name="name"
                 value={customerName}
                 onChange={setCustomerName}
@@ -773,7 +784,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 autoComplete="name"
               />
               <FloatingField
-                label={s.phone}
+                label={s.phoneInputLabel}
                 name="phone"
                 type="tel"
                 value={customerPhone}
@@ -808,7 +819,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
             </div>
             <div className="atr-cq-g2" style={{ gap: '16px' }}>
               <FloatingField
-                label={s.fullName}
+                label={s.fullNameLabel}
                 name="name"
                 value={customerName}
                 onChange={setCustomerName}
@@ -818,7 +829,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 autoComplete="name"
               />
               <FloatingField
-                label={s.phone}
+                label={s.phoneInputLabel}
                 name="phone"
                 type="tel"
                 value={customerPhone}
@@ -830,7 +841,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
               />
             </div>
             <FloatingField
-              label={s.email}
+              label={s.emailInputLabel}
               name="email"
               type="email"
               value={customerEmail}
@@ -838,7 +849,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
               autoComplete="email"
             />
             <FloatingField
-              label={s.notes}
+              label={s.notesLabel}
               name="notes"
               value={notes}
               onChange={setNotes}
@@ -877,7 +888,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-            <p className="text-xs max-w-md leading-relaxed" style={{ color: 'var(--mod-muted, #524B45)' }}>
+            <p className="text-xs max-w-md leading-relaxed" style={{ color: 'var(--mod-muted, #4A443E)' }}>
               {getNeutralPrivacyNotice(ctx.lang)}
             </p>
             <LoadingMorphButton status={status} label={ctaLabel} />
@@ -887,7 +898,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
         <aside className="k4 space-y-4 text-start">
           <div
             className="text-sm font-bold uppercase tracking-wider"
-            style={{ color: ctx.accentHex }}
+            style={{ color: 'var(--a)' }}
           >
             {isOrderVariant ? s.cartTitle : s.contact}
           </div>
@@ -895,13 +906,13 @@ export const FormSection: React.FC<FormSectionProps> = ({
           {isOrderVariant ? (
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
-                <span style={{ color: 'var(--mod-muted, #524B45)' }}>{s.subtotal}</span>
+                <span style={{ color: 'var(--mod-muted, #4A443E)' }}>{s.subtotal}</span>
                 <span className="font-semibold tabular-nums">
                   {formatMoney(cartSubtotal, defaultCurrency, ctx.lang)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span style={{ color: 'var(--mod-muted, #524B45)' }}>{s.deliveryFee}</span>
+                <span style={{ color: 'var(--mod-muted, #4A443E)' }}>{s.deliveryFee}</span>
                 <span className="font-semibold tabular-nums">
                   {deliveryFeeDisplay > 0
                     ? formatMoney(deliveryFeeDisplay, defaultCurrency, ctx.lang)
@@ -910,7 +921,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
               </div>
               <div className="flex justify-between pt-2 border-t border-[var(--mod-line,#E4DCD5)] text-base font-bold">
                 <span>{s.total}</span>
-                <span className="tabular-nums" style={{ color: ctx.accentHex }}>
+                <span className="tabular-nums" style={{ color: 'var(--a)' }}>
                   {formatMoney(
                     cartSubtotal + deliveryFeeDisplay,
                     defaultCurrency,
@@ -918,7 +929,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                   )}
                 </span>
               </div>
-              <p className="text-xs pt-1" style={{ color: 'var(--mod-muted, #524B45)' }}>
+              <p className="text-xs pt-1" style={{ color: 'var(--mod-muted, #4A443E)' }}>
                 {s.codNote}
               </p>
             </div>

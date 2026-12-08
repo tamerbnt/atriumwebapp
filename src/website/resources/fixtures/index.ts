@@ -812,7 +812,7 @@ export function buildSiteRecordFromFixture(category: BusinessCategory): {
       wilayaCode: 16,
       paymentOptions: { cod: true, pickupCash: true, ccpBaridimobInfo: false },
       shippingOptions: { pickup: true, localDelivery: true, wilayaCourier: true },
-      wilayaDeliveryFees: { '16': 400, '31': 600 },
+      wilayaDeliveryFees: { '16': 40000, '31': 60000 },
       hours: Object.fromEntries(
         (f.hoursLines || []).map((h, i) => [
           `slot_${i}_${h.day}`,

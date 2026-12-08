@@ -56,7 +56,7 @@ import { BinderTabs } from '../../ui/live/BinderTabs';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { BinderTabSkeleton } from '../../ui/skeleton/TabSkeletons';
-import { Button } from '@/atrium/core';
+import { Button, Toggle } from '@/atrium/core';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedInvoiceComposerModal } from '../../common/invoicing/UnifiedInvoiceComposerModal';
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
@@ -1050,12 +1050,12 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                           <RefreshCw className="w-4 h-4 text-[var(--brand-text)]" />
                           <span>{L('Auto-renew subscription', 'Renouvellement auto', 'تجديد تلقائي')}</span>
                         </span>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={Boolean(activeMember.autoRenew)}
+                        <Toggle
+                          size="sm"
+                          checked={Boolean(activeMember.autoRenew)}
+                          aria-label={L('Auto-renew subscription', 'Renouvellement auto', 'تجديد تلقائي')}
                           data-testid="member-autorenew-toggle"
-                          onClick={() => {
+                          onCheckedChange={() => {
                             const nextVal = toggleMemberAutoRenew(activeMember.id);
                             showToast(
                               nextVal
@@ -1063,14 +1063,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                 : L('Auto-renew disabled', 'Renouvellement auto désactivé', 'تم إيقاف التجديد التلقائي')
                             );
                           }}
-                          className={`px-3 py-1 rounded-full t-small font-semibold cursor-pointer transition-colors ${
-                            activeMember.autoRenew
-                              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                              : 'bg-[var(--chip)] text-[var(--muted)]'
-                          }`}
-                        >
-                          {activeMember.autoRenew ? L('ON', 'ACTIF', 'مفعل') : L('OFF', 'INACTIF', 'معطل')}
-                        </button>
+                        />
                       </div>
 
                       <div className="pt-2 border-t border-[var(--atr-divider)] space-y-2">
