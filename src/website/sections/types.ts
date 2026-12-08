@@ -12,6 +12,7 @@ import type {
 import type { CategoryBlueprint } from '../resources/categoryBlueprints';
 import type { SiteCartItem } from '../motion/CartDrawer';
 import type { LightboxItem } from '../motion/LightboxModal';
+import type { ItemDetailPayload } from '../motion/ItemDetailModal';
 
 export interface SiteSubmissionPayload {
   kind: string;
@@ -84,6 +85,7 @@ export interface SiteRenderContext {
     updatedAt?: string;
   }>;
   onOpenLightbox: (items: LightboxItem[], startIndex: number) => void;
+  onOpenItemDetail: (item: ItemDetailPayload) => void;
   onNotifyToast: (message: string) => void;
   customSections: Record<string, unknown>;
   isEditorPreview?: boolean;

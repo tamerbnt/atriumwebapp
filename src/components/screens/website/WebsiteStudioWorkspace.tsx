@@ -38,8 +38,13 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { Button, Toggle } from '@/atrium/core';
+import { Button, Segmented, Toggle } from '@/atrium/core';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import {
+  SettingsAccordionRow,
+  useSettingsExpandGroup,
+} from '../settings/SettingsAccordionRow';
+import { getWebsiteStrings } from '../../../website/resources/i18n';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
   ActiveFilterChip,
@@ -105,6 +110,7 @@ import { isWebsiteScopedToInboxOnly } from '../../../utils/routePermissions';
 import { centimesToDzd } from '../../../utils/money';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
+import { LabelTextarea } from '../../ui/LabelTextarea';
 const loadWebsitePreviewStudio = () => import('./WebsitePreviewStudio');
 const loadWebsiteMembershipInscriptionsPanel = () => import('./WebsiteMembershipInscriptionsPanel');
 const loadWebsiteEducationAdmissionsPanel = () => import('./WebsiteEducationAdmissionsPanel');
@@ -141,6 +147,7 @@ import type {
   BusinessSiteRecord,
   SiteCatalogItem,
   SiteSubmissionRecord,
+  WebsiteLanguage,
   WebsiteSubmissionStatus,
 } from '../../../types/index';
 
@@ -359,6 +366,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const [inspectedSubmissionId, setInspectedSubmissionId] = useState<string | null>(null);
   const [inspectedCatalogId, setInspectedCatalogId] = useState<string | null>(null);
   const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(false);
+
+  // Design tab organization
+  const [designSubTab, setDesignSubTab] = useState<'brand' | 'theme' | 'modules' | 'content'>('brand');
+  const [copyLang, setCopyLang] = useState<WebsiteLanguage>('fr');
+  const brandAccordion = useSettingsExpandGroup({ allowMultiple: true });
+  const wsStrings = useMemo(
+    () => getWebsiteStrings(isAr ? 'ar' : language === 'en' ? 'en' : 'fr'),
+    [isAr, language]
+  );
 
   // Refs & Two-phase stage mount
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -2075,7 +2091,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                         </div>
                       </div>
                       {site.publishedVersionId === ver.id ? (
-                        <span className="px-2 py-0.5 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] font-semibold shrink-0">
+                        <span className="px-2 py-0.5 rounded-[6px] bg-[var(--ok-bg)] text-[var(--ok-fg)] font-semibold shrink-0">
                           {L('Live', 'En ligne', 'الحالية')}
                         </span>
                       ) : (
@@ -2101,10 +2117,10 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       {displayTab === 'design' && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
           <ScreenPod className="gap-4">
-            <div className="flex items-center justify-between px-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div>
                 <h2 className="t-pod text-[var(--ink)]">
-                  {L('Brand Identity & Bilingual Content', 'Identité & Contenu FR/AR', 'الهوية والمحتوى ثنائي اللغة')}
+                  {L('Website Design Studio', 'Studio Design du Site', 'استوديو تصميم الموقع')}
                 </h2>
                 <p className="t-cap text-[var(--muted)]">
                   {L('Changes autosave to draft and reflect immediately in the live preview.', 'Sauvegarde brouillon instantanée avec aperçu en direct.', 'تحفظ التعديلات تلقائياً وتظهر مباشرة في المعاينة.')}
@@ -2112,11 +2128,26 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               </div>
             </div>
 
+            <BeadTabs
+              aria-label={L('Design sub-sections', 'Sous-sections Design', 'أقسام التصميم')}
+              variant="compact"
+              value={designSubTab}
+              onValueChange={(v) =>
+                setDesignSubTab(v as 'brand' | 'theme' | 'modules' | 'content')
+              }
+              options={[
+                { value: 'brand', label: wsStrings.studioSubTabBrand },
+                { value: 'theme', label: wsStrings.studioSubTabTheme },
+                { value: 'modules', label: wsStrings.studioSubTabModules },
+                { value: 'content', label: wsStrings.studioSubTabContent },
+              ]}
+            />
+
             {template.isRegulatedLight && (
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-3 bg-teal-50 dark:bg-teal-950/30 text-teal-900 dark:text-teal-200 t-cap"
+                className="p-3 bg-teal-500/10 text-teal-800 dark:text-teal-200 t-cap"
               >
                 {L(
                   'Regulated Profession Mode: Kept informational and light (hours, specialty/practice areas, appointment/callback contact only).',
@@ -2126,213 +2157,283 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               </div>
             )}
 
-            <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)] space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabelInput
-                  label={L('URL Slug', 'Identifiant URL (slug)', 'معرف الرابط')}
-                  value={site.slug}
-                  onChange={(val) => handleDraftPatch({ slug: val })}
-                />
-                <LabelSelect
-                  label={L('Default Language', 'Langue par défaut', 'اللغة الافتراضية')}
-                  value={site.defaultLang}
-                  onChange={(val) => handleDraftPatch({ defaultLang: val as 'fr' | 'ar' | 'en' })}
-                  options={[
-                    { value: 'fr', label: 'Français' },
-                    { value: 'ar', label: 'العربية' },
-                    { value: 'en', label: 'English' },
-                  ]}
-                />
-              </div>
+            {designSubTab === 'brand' && (
+              <div className="space-y-4">
+                <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)] space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <LabelInput
+                      label={L('URL Slug', 'Identifiant URL (slug)', 'معرف الرابط')}
+                      value={site.slug}
+                      onChange={(val) => handleDraftPatch({ slug: val })}
+                    />
+                    <LabelSelect
+                      label={L('Default Language', 'Langue par défaut', 'اللغة الافتراضية')}
+                      value={site.defaultLang}
+                      onChange={(val) => handleDraftPatch({ defaultLang: val as 'fr' | 'ar' | 'en' })}
+                      options={[
+                        { value: 'fr', label: 'Français' },
+                        { value: 'ar', label: 'العربية' },
+                        { value: 'en', label: 'English' },
+                      ]}
+                    />
+                  </div>
 
-              {template.supportsVariantSwitch && (
-                <LabelSelect
-                  label={L('Business Trade Variant', 'Variante métier', 'نمط العرض التجاري')}
-                  value={site.tradeVariant || ''}
-                  onChange={(val) => handleDraftPatch({ tradeVariant: val })}
-                  options={
-                    category === 'pos_inventory'
-                      ? [
-                          { value: 'retail_shop', label: L('Retail Store / Catalogue COD', 'Boutique Commerce / Catalogue COD', 'متجر تجزئة') },
-                          { value: 'restaurant_menu', label: L('Restaurant & Café Menu', 'Restaurant & Menu du jour', 'قائمة مطعم ومقهى') },
-                        ]
-                      : [
-                          { value: 'visible_prices', label: L('Visible Wholesale Prices', 'Prix affichés B2B', 'عرض أسعار الجملة') },
-                          { value: 'price_on_request', label: L('Prices on Proforma Request', 'Prix sur devis proforma', 'الأسعار عند الطلب') },
-                        ]
+                  {template.supportsVariantSwitch && (
+                    <LabelSelect
+                      label={L('Business Trade Variant', 'Variante métier', 'نمط العرض التجاري')}
+                      value={site.tradeVariant || ''}
+                      onChange={(val) => handleDraftPatch({ tradeVariant: val })}
+                      options={
+                        category === 'pos_inventory'
+                          ? [
+                              { value: 'retail_shop', label: L('Retail Store / Catalogue COD', 'Boutique Commerce / Catalogue COD', 'متجر تجزئة') },
+                              { value: 'restaurant_menu', label: L('Restaurant & Café Menu', 'Restaurant & Menu du jour', 'قائمة مطعم ومقهى') },
+                            ]
+                          : [
+                              { value: 'visible_prices', label: L('Visible Wholesale Prices', 'Prix affichés B2B', 'عرض أسعار الجملة') },
+                              { value: 'price_on_request', label: L('Prices on Proforma Request', 'Prix sur devis proforma', 'الأسعار عند الطلب') },
+                            ]
+                      }
+                    />
+                  )}
+
+                  {/* FR / AR / EN Copy Switcher */}
+                  <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="t-small font-semibold text-[var(--ink)]">
+                        {L('Hero & About Copy', 'Textes Hero & À propos', 'نصوص الواجهة والتعريف')}
+                      </span>
+                      <Segmented
+                        aria-label={L('Copy Language', 'Langue rédaction', 'لغة التحرير')}
+                        size="sm"
+                        value={copyLang}
+                        onValueChange={(v) => setCopyLang(v as WebsiteLanguage)}
+                        options={[
+                          { value: 'fr', label: 'FR' },
+                          { value: 'ar', label: 'AR' },
+                          { value: 'en', label: 'EN' },
+                        ]}
+                      />
+                    </div>
+
+                    {copyLang === 'fr' && (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <LabelInput
+                            label="Titre Hero (FR)"
+                            value={site.draftContent.heroTitleFr}
+                            onChange={(val) => handleDraftPatch({ draftContent: { heroTitleFr: val } })}
+                          />
+                          <LabelInput
+                            label="Bouton Action (FR)"
+                            value={site.draftContent.ctaLabelFr}
+                            onChange={(val) => handleDraftPatch({ draftContent: { ctaLabelFr: val } })}
+                          />
+                        </div>
+                        <LabelInput
+                          label="Sous-titre (FR)"
+                          value={site.draftContent.heroSubtitleFr}
+                          onChange={(val) => handleDraftPatch({ draftContent: { heroSubtitleFr: val } })}
+                        />
+                        <LabelTextarea
+                          label="Présentation / À propos (FR)"
+                          rows={3}
+                          value={site.draftContent.aboutFr || ''}
+                          onChange={(val) => handleDraftPatch({ draftContent: { aboutFr: val } })}
+                        />
+                      </div>
+                    )}
+
+                    {copyLang === 'ar' && (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <LabelInput
+                            label="العنوان الرئيسي (AR)"
+                            value={site.draftContent.heroTitleAr}
+                            onChange={(val) => handleDraftPatch({ draftContent: { heroTitleAr: val } })}
+                          />
+                          <LabelInput
+                            label="زر الطلب (AR)"
+                            value={site.draftContent.ctaLabelAr}
+                            onChange={(val) => handleDraftPatch({ draftContent: { ctaLabelAr: val } })}
+                          />
+                        </div>
+                        <LabelInput
+                          label="الوصف المختصر (AR)"
+                          value={site.draftContent.heroSubtitleAr}
+                          onChange={(val) => handleDraftPatch({ draftContent: { heroSubtitleAr: val } })}
+                        />
+                        <LabelTextarea
+                          label="نبذة عن النشاط (AR)"
+                          rows={3}
+                          value={site.draftContent.aboutAr || ''}
+                          onChange={(val) => handleDraftPatch({ draftContent: { aboutAr: val } })}
+                        />
+                      </div>
+                    )}
+
+                    {copyLang === 'en' && (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <LabelInput
+                            label="Hero Title (EN)"
+                            value={site.draftContent.heroTitleEn || ''}
+                            onChange={(val) => handleDraftPatch({ draftContent: { heroTitleEn: val } })}
+                          />
+                          <LabelInput
+                            label="CTA Label (EN)"
+                            value={site.draftContent.ctaLabelEn || ''}
+                            onChange={(val) => handleDraftPatch({ draftContent: { ctaLabelEn: val } })}
+                          />
+                        </div>
+                        <LabelInput
+                          label="Hero Subtitle (EN)"
+                          value={site.draftContent.heroSubtitleEn || ''}
+                          onChange={(val) => handleDraftPatch({ draftContent: { heroSubtitleEn: val } })}
+                        />
+                        <LabelTextarea
+                          label="About / Description (EN)"
+                          rows={3}
+                          value={site.draftContent.aboutEn || ''}
+                          onChange={(val) => handleDraftPatch({ draftContent: { aboutEn: val } })}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Branded Accent Color Swatches + Logo Upload */}
+                  <div className="pt-3 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="t-cap text-[var(--muted)] me-1">
+                        {L('Accent', 'Couleur thème', 'اللون')}:
+                      </span>
+                      {ACCENT_PRESETS.map((hex) => {
+                        const active = site.draftContent.accentHex.toLowerCase() === hex.toLowerCase();
+                        return (
+                          <button
+                            key={hex}
+                            type="button"
+                            aria-label={`Select accent ${hex}`}
+                            onClick={() => handleDraftPatch({ draftContent: { accentHex: hex } })}
+                            className={`w-7 h-7 rounded-full cursor-pointer transition-transform ${
+                              active ? 'scale-110 ring-2 ring-offset-2 ring-[var(--ink)]' : 'hover:scale-105'
+                            }`}
+                            style={{ backgroundColor: hex }}
+                          />
+                        );
+                      })}
+                      <label
+                        data-sq="ctl-sm"
+                        data-sq-border="solid"
+                        className="h-7 px-2 inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--chip)] cursor-pointer t-cap"
+                      >
+                        <input
+                          type="color"
+                          value={site.draftContent.accentHex}
+                          onChange={(e) => handleDraftPatch({ draftContent: { accentHex: e.target.value } })}
+                          className="w-4 h-4 border-0 bg-transparent p-0 cursor-pointer"
+                        />
+                        <span className="tabular-nums text-[var(--ink)]">{site.draftContent.accentHex}</span>
+                      </label>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        ref={logoInputRef}
+                        type="file"
+                        accept="image/*,.heic,.heif"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleLogoUpload(file);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        tone="soft"
+                        size="sm"
+                        leading={<Upload size={14} />}
+                        onClick={() => logoInputRef.current?.click()}
+                      >
+                        {L('Upload Logo', 'Charger logo', 'رفع الشعار')}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <SettingsAccordionRow
+                  id="contact_social"
+                  icon={<PhoneCall size={16} />}
+                  title={wsStrings.studioContactLinksTitle}
+                  summary={site.settings.phone || site.settings.addressFr || '/s/' + site.slug}
+                  isExpanded={brandAccordion.isExpanded('contact_social')}
+                  onToggle={brandAccordion.toggle}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <LabelInput
+                      label={L('Phone', 'Téléphone', 'رقم الهاتف')}
+                      value={site.settings.phone || ''}
+                      onChange={(val) => handleDraftPatch({ settings: { phone: val } })}
+                    />
+                    <LabelInput
+                      label="WhatsApp"
+                      value={site.settings.whatsapp || ''}
+                      onChange={(val) => handleDraftPatch({ settings: { whatsapp: val } })}
+                    />
+                    <LabelInput
+                      label={L('Address (FR)', 'Adresse (FR)', 'العنوان (FR)')}
+                      value={site.settings.addressFr || ''}
+                      onChange={(val) => handleDraftPatch({ settings: { addressFr: val } })}
+                    />
+                    <LabelInput
+                      label={L('Address (AR)', 'Adresse (AR)', 'العنوان (AR)')}
+                      value={site.settings.addressAr || ''}
+                      onChange={(val) => handleDraftPatch({ settings: { addressAr: val } })}
+                    />
+                    {SOCIAL_PLATFORM_REGISTRY.map((platform) => (
+                      <LabelInput
+                        key={platform.key}
+                        label={platform.label}
+                        placeholder={platform.placeholder}
+                        value={site.settings.socialLinks?.[platform.key] || ''}
+                        onChange={(val) =>
+                          handleDraftPatch({
+                            settings: {
+                              socialLinks: {
+                                [platform.key]: val,
+                              },
+                            },
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                </SettingsAccordionRow>
+              </div>
+            )}
+
+            {(designSubTab === 'theme' || designSubTab === 'modules' || designSubTab === 'content') && (
+              <React.Suspense fallback={<WebsiteStudioTabSkeleton tab="design" />}>
+                <ModularDesignControls
+                  site={site}
+                  businessName={currentBusiness.displayName || currentBusiness.name}
+                  accountId={currentBusiness.accountId}
+                  branchId={mainBranch?.id}
+                  category={category}
+                  language={language}
+                  erpStaff={staffList}
+                  sectionMode={designSubTab}
+                  onPatchDraft={handleDraftPatch}
+                  onNotifyToast={(opts) =>
+                    showToast({
+                      type: opts.type,
+                      title: opts.title,
+                      message: opts.message || '',
+                    })
                   }
                 />
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabelInput
-                  label="Titre Hero (FR)"
-                  value={site.draftContent.heroTitleFr}
-                  onChange={(val) => handleDraftPatch({ draftContent: { heroTitleFr: val } })}
-                />
-                <LabelInput
-                  label="العنوان الرئيسي (AR)"
-                  value={site.draftContent.heroTitleAr}
-                  onChange={(val) => handleDraftPatch({ draftContent: { heroTitleAr: val } })}
-                />
-                <LabelInput
-                  label="Sous-titre (FR)"
-                  value={site.draftContent.heroSubtitleFr}
-                  onChange={(val) => handleDraftPatch({ draftContent: { heroSubtitleFr: val } })}
-                />
-                <LabelInput
-                  label="الوصف المختصر (AR)"
-                  value={site.draftContent.heroSubtitleAr}
-                  onChange={(val) => handleDraftPatch({ draftContent: { heroSubtitleAr: val } })}
-                />
-                <LabelInput
-                  label="Bouton Action (FR)"
-                  value={site.draftContent.ctaLabelFr}
-                  onChange={(val) => handleDraftPatch({ draftContent: { ctaLabelFr: val } })}
-                />
-                <LabelInput
-                  label="زر الطلب (AR)"
-                  value={site.draftContent.ctaLabelAr}
-                  onChange={(val) => handleDraftPatch({ draftContent: { ctaLabelAr: val } })}
-                />
-              </div>
-
-              {/* Branded Accent Color Swatches + Logo Upload */}
-              <div className="pt-3 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="t-cap text-[var(--muted)] me-1">
-                    {L('Accent', 'Couleur thème', 'اللون')}:
-                  </span>
-                  {ACCENT_PRESETS.map((hex) => {
-                    const active = site.draftContent.accentHex.toLowerCase() === hex.toLowerCase();
-                    return (
-                      <button
-                        key={hex}
-                        type="button"
-                        aria-label={`Select accent ${hex}`}
-                        onClick={() => handleDraftPatch({ draftContent: { accentHex: hex } })}
-                        className={`w-7 h-7 rounded-full cursor-pointer transition-transform ${
-                          active ? 'scale-110 ring-2 ring-offset-2 ring-[var(--ink)]' : 'hover:scale-105'
-                        }`}
-                        style={{ backgroundColor: hex }}
-                      />
-                    );
-                  })}
-                  <label
-                    data-sq="ctl-sm"
-                    data-sq-border="solid"
-                    className="h-7 px-2 inline-flex items-center gap-1.5 bg-[var(--chip)] cursor-pointer t-cap"
-                  >
-                    <input
-                      type="color"
-                      value={site.draftContent.accentHex}
-                      onChange={(e) => handleDraftPatch({ draftContent: { accentHex: e.target.value } })}
-                      className="w-4 h-4 border-0 bg-transparent p-0 cursor-pointer"
-                    />
-                    <span className="tabular-nums">{site.draftContent.accentHex}</span>
-                  </label>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={logoInputRef}
-                    type="file"
-                    accept="image/*,.heic,.heif"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) void handleLogoUpload(file);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    tone="soft"
-                    size="sm"
-                    leading={<Upload size={14} />}
-                    onClick={() => logoInputRef.current?.click()}
-                  >
-                    {L('Upload Logo', 'Charger logo', 'رفع الشعار')}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)] space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="t-small font-semibold text-[var(--ink)]">
-                    {L('Social Media & Contact Links', 'Réseaux sociaux & Coordonnées', 'حسابات التواصل الاجتماعي')}
-                  </h3>
-                  <p className="t-cap text-[var(--muted)]">
-                    {L(
-                      'Displayed in your website header bar and footer contact block.',
-                      'Affichés dans l’en-tête et le pied de page de votre site.',
-                      'تظهر في أعلى الموقع وفي أسفل الصفحة.'
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabelInput
-                  label={L('Phone', 'Téléphone', 'رقم الهاتف')}
-                  value={site.settings.phone || ''}
-                  onChange={(val) => handleDraftPatch({ settings: { phone: val } })}
-                />
-                <LabelInput
-                  label="WhatsApp"
-                  value={site.settings.whatsapp || ''}
-                  onChange={(val) => handleDraftPatch({ settings: { whatsapp: val } })}
-                />
-                <LabelInput
-                  label={L('Address (FR)', 'Adresse (FR)', 'العنوان (FR)')}
-                  value={site.settings.addressFr || ''}
-                  onChange={(val) => handleDraftPatch({ settings: { addressFr: val } })}
-                />
-                <LabelInput
-                  label={L('Address (AR)', 'Adresse (AR)', 'العنوان (AR)')}
-                  value={site.settings.addressAr || ''}
-                  onChange={(val) => handleDraftPatch({ settings: { addressAr: val } })}
-                />
-                {SOCIAL_PLATFORM_REGISTRY.map((platform) => (
-                  <LabelInput
-                    key={platform.key}
-                    label={platform.label}
-                    placeholder={platform.placeholder}
-                    value={site.settings.socialLinks?.[platform.key] || ''}
-                    onChange={(val) =>
-                      handleDraftPatch({
-                        settings: {
-                          socialLinks: {
-                            [platform.key]: val,
-                          },
-                        },
-                      })
-                    }
-                  />
-                ))}
-              </div>
-            </div>
-
-            <React.Suspense fallback={<WebsiteStudioTabSkeleton tab="design" />}>
-              <ModularDesignControls
-                site={site}
-                businessName={currentBusiness.displayName || currentBusiness.name}
-                accountId={currentBusiness.accountId}
-                branchId={mainBranch?.id}
-                category={category}
-                language={language}
-                erpStaff={staffList}
-                onPatchDraft={handleDraftPatch}
-                onNotifyToast={(opts) =>
-                  showToast({
-                    type: opts.type,
-                    title: opts.title,
-                    message: opts.message || '',
-                  })
-                }
-              />
-            </React.Suspense>
+              </React.Suspense>
+            )}
           </ScreenPod>
 
           <WebsitePreviewStudio

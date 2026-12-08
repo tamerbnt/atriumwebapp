@@ -53,14 +53,7 @@ export const SectionShell: React.FC<SectionShellProps> = ({
         borderTop: `1px solid ${surface.line}`,
       }}
     >
-      <div
-        className="mx-auto w-full max-w-[1440px]"
-        style={{
-          padding: isCompact
-            ? '36px clamp(20px, 4.5vw, 64px)'
-            : '56px clamp(20px, 4.5vw, 64px)',
-        }}
-      >
+      <div className={`atr-pad ${isCompact ? 'compact' : ''}`}>
         {!hideHeader && (hdr.eyebrow || hdr.heading) && (
           <header className="mb-8 flex flex-col gap-2 text-start">
             {hdr.eyebrow && <span className="atr-cap">{hdr.eyebrow}</span>}

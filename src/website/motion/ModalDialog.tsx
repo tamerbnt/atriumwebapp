@@ -65,13 +65,14 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
         >
           {title}
         </h3>
-        <p style={{ fontSize: '14.5px', color: '#5A534C', lineHeight: 1.5 }}>{body}</p>
+        <p style={{ fontSize: '14.5px', opacity: 0.78, lineHeight: 1.5 }}>{body}</p>
         {referenceCode && (
           <div
             style={{
               padding: '8px 14px',
               borderRadius: '8px',
-              background: '#F1ECE6',
+              background: 'var(--site-alt, #F1ECE6)',
+              border: '1px solid var(--site-line, #E4DCD5)',
               fontFamily: 'monospace',
               fontSize: '13px',
               fontWeight: 600,

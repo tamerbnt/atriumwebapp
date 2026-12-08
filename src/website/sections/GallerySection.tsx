@@ -63,7 +63,7 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+      <div className="atr-cq-gal">
         {galleryEntries.map((entry, idx) => {
           const isLead = galleryEntries.length >= 5 && idx === 0;
           return (
@@ -71,10 +71,10 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
               key={entry.id}
               className={
                 isLead
-                  ? 'md:col-span-6 md:row-span-2 min-h-[300px]'
+                  ? 'atr-cq-gal-lead'
                   : galleryEntries.length >= 5
-                    ? 'md:col-span-3 min-h-[160px]'
-                    : 'md:col-span-4 min-h-[200px]'
+                    ? 'atr-cq-gal-cell'
+                    : 'atr-cq-gal-tri'
               }
             >
               <RevealItem staggerIndex={idx} className="h-full">

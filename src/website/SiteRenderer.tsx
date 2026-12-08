@@ -13,6 +13,8 @@ import { ensureAccessibleAccent, GLOBAL_BACKGROUND_PRESETS } from './resources/t
 import { getWebsiteStrings } from './resources/i18n';
 import {
   CartDrawer,
+  type ItemDetailPayload,
+  ItemDetailModal,
   type LenisScrollState,
   LenisScrollController,
   type LightboxItem,
@@ -183,6 +185,9 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
     const [lightboxIdx, setLightboxIdx] = useState(0);
     const [lightboxOpen, setLightboxOpen] = useState(false);
 
+    const [detailItem, setDetailItem] = useState<ItemDetailPayload | null>(null);
+    const [detailOpen, setDetailOpen] = useState(false);
+
     const [modalState, setModalState] = useState<{
       open: boolean;
       refCode?: string;
@@ -219,23 +224,29 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
       if (id) setActiveSectionId(id);
     }, []);
 
-    const handleAddToCart = useCallback(
-      (item: SiteCatalogItem) => {
+    const handleAddToCartQty = useCallback(
+      (item: SiteCatalogItem, qty = 1) => {
+        const count = Math.max(1, Math.floor(qty));
         const title = lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr;
         const unitPrice = Math.round(item.priceCentimes / 100);
         setCart((prev) => {
           const existing = prev.find((c) => c.id === item.id);
           if (existing) {
             return prev.map((c) =>
-              c.id === item.id ? { ...c, qty: c.qty + 1 } : c
+              c.id === item.id ? { ...c, qty: c.qty + count } : c
             );
           }
-          return [...prev, { id: item.id, name: title, unitPrice, qty: 1 }];
+          return [...prev, { id: item.id, name: title, unitPrice, qty: count }];
         });
         setBadgeBumpTick((n) => n + 1);
-        pushToast(`${title} +1`);
+        pushToast(`${title} +${count}`);
       },
       [lang, pushToast]
+    );
+
+    const handleAddToCart = useCallback(
+      (item: SiteCatalogItem) => handleAddToCartQty(item, 1),
+      [handleAddToCartQty]
     );
 
     const locations = useMemo(() => extractLocationsFromSite(site), [site]);
@@ -293,6 +304,10 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
           setLightboxItems(items);
           setLightboxIdx(idx);
           setLightboxOpen(true);
+        },
+        onOpenItemDetail: (item) => {
+          setDetailItem(item);
+          setDetailOpen(true);
         },
         onNotifyToast: pushToast,
         customSections,
@@ -478,6 +493,25 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
           lang={lang}
           onClose={() => setLightboxOpen(false)}
           onNavigate={setLightboxIdx}
+        />
+
+        <ItemDetailModal
+          open={detailOpen}
+          item={detailItem}
+          lang={lang}
+          accentHex={accentHex}
+          onClose={() => setDetailOpen(false)}
+          onAddCatalogQty={handleAddToCartQty}
+          onSelectAndScroll={(patch) => {
+            setPreselectedFormState((prev) => ({
+              ...prev,
+              ...patch,
+              seq: (prev.seq || 0) + 1,
+            }));
+            const formId =
+              orderedModules.find((m) => m.kind === 'form')?.id || 'final_cta';
+            scrollToSection(`#${formId}`);
+          }}
         />
 
         <ModalDialog

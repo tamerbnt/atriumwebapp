@@ -135,6 +135,26 @@ export interface WebsiteUiStrings {
   heroFocalPointLabel: string;
   branchLabel: string;
   bookingStepLabel: string;
+
+  // Quick-view item modal & redesigned Studio labels
+  viewDetails: string;
+  availableNow: string;
+  unavailableNow: string;
+  quantityLabel: string;
+  volumeTiersTitle: string;
+  bookWithSpecialist: string;
+  selectAndContinue: string;
+  studioExpandPreview: string;
+  studioCollapsePreview: string;
+  studioDensityLabel: string;
+  studioDensityComfortable: string;
+  studioDensityCompact: string;
+  studioAddMember: string;
+  studioSubTabBrand: string;
+  studioSubTabTheme: string;
+  studioSubTabModules: string;
+  studioSubTabContent: string;
+  studioContactLinksTitle: string;
 }
 
 const FR_STRINGS: WebsiteUiStrings = {
@@ -263,6 +283,24 @@ const FR_STRINGS: WebsiteUiStrings = {
   heroFocalPointLabel: 'Point focal de recadrage',
   branchLabel: 'Agence / Site',
   bookingStepLabel: 'Étape',
+  viewDetails: 'Voir détails',
+  availableNow: 'Disponible',
+  unavailableNow: 'Indisponible',
+  quantityLabel: 'Quantité',
+  volumeTiersTitle: 'Tarifs dégressifs B2B',
+  bookWithSpecialist: 'Réserver avec ce spécialiste',
+  selectAndContinue: 'Choisir et continuer',
+  studioExpandPreview: 'Agrandir',
+  studioCollapsePreview: 'Réduire',
+  studioDensityLabel: 'Densité',
+  studioDensityComfortable: 'Confortable',
+  studioDensityCompact: 'Compacte',
+  studioAddMember: 'Ajouter',
+  studioSubTabBrand: 'Marque & Textes',
+  studioSubTabTheme: 'Thème & Hero',
+  studioSubTabModules: 'Sections & Nav',
+  studioSubTabContent: 'Lieux, Équipe & Contenu',
+  studioContactLinksTitle: 'Coordonnées & réseaux sociaux',
 };
 
 const EN_STRINGS: WebsiteUiStrings = {
@@ -391,6 +429,24 @@ const EN_STRINGS: WebsiteUiStrings = {
   heroFocalPointLabel: 'Focal point crop',
   branchLabel: 'Branch / Location',
   bookingStepLabel: 'Step',
+  viewDetails: 'View details',
+  availableNow: 'Available',
+  unavailableNow: 'Unavailable',
+  quantityLabel: 'Quantity',
+  volumeTiersTitle: 'B2B Volume Pricing',
+  bookWithSpecialist: 'Book with this specialist',
+  selectAndContinue: 'Select & continue',
+  studioExpandPreview: 'Expand',
+  studioCollapsePreview: 'Collapse',
+  studioDensityLabel: 'Density',
+  studioDensityComfortable: 'Comfortable',
+  studioDensityCompact: 'Compact',
+  studioAddMember: 'Add',
+  studioSubTabBrand: 'Brand & Copy',
+  studioSubTabTheme: 'Theme & Hero',
+  studioSubTabModules: 'Sections & Nav',
+  studioSubTabContent: 'Locations & Content',
+  studioContactLinksTitle: 'Contact & social links',
 };
 
 const AR_STRINGS: WebsiteUiStrings = {
@@ -519,6 +575,24 @@ const AR_STRINGS: WebsiteUiStrings = {
   heroFocalPointLabel: 'نقطة التركيز للقص',
   branchLabel: 'الفرع / الموقع',
   bookingStepLabel: 'الخطوة',
+  viewDetails: 'عرض التفاصيل',
+  availableNow: 'متوفر',
+  unavailableNow: 'غير متوفر',
+  quantityLabel: 'الكمية',
+  volumeTiersTitle: 'أسعار الجملة B2B',
+  bookWithSpecialist: 'احجز مع هذا المختص',
+  selectAndContinue: 'اختر وتابع',
+  studioExpandPreview: 'توسيع',
+  studioCollapsePreview: 'تصغير',
+  studioDensityLabel: 'الكثافة',
+  studioDensityComfortable: 'مريحة',
+  studioDensityCompact: 'مضغوطة',
+  studioAddMember: 'إضافة',
+  studioSubTabBrand: 'العلامة والنصوص',
+  studioSubTabTheme: 'المظهر والواجهة',
+  studioSubTabModules: 'الأقسام والتنقل',
+  studioSubTabContent: 'الفروع والمحتوى',
+  studioContactLinksTitle: 'بيانات الاتصال والشبكات',
 };
 
 export const WEBSITE_I18N: Record<WebsiteLanguage, WebsiteUiStrings> = {

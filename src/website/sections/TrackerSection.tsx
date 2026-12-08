@@ -70,7 +70,8 @@ export const TrackerSection: React.FC<TrackerSectionProps> = ({
       <div className="k4 space-y-6 text-start">
         <form
           onSubmit={handleTrack}
-          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+          className="atr-cq-row"
+          style={{ gap: '12px' }}
         >
           <div className="flex-1">
             <FloatingField
@@ -84,7 +85,7 @@ export const TrackerSection: React.FC<TrackerSectionProps> = ({
           <LoadingMorphButton status={status} label={s.trackButton} />
         </form>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="atr-cq-g4" style={{ gap: '12px' }}>
           {s.trackStatuses.map((stepLabel, idx) => {
             const active = Boolean(result?.found && idx <= result.stageIndex);
             return (

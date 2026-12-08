@@ -60,7 +60,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
           type="button"
           aria-label={s.close}
           onClick={onClose}
-          className="absolute top-3 end-3 z-10 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25"
+          className="absolute top-3 end-3 z-10 w-9 h-9 rounded-[10px] bg-[#0E0B0A]/80 border border-white/25 text-white flex items-center justify-center hover:bg-[#0E0B0A]"
         >
           <X size={18} />
         </button>
@@ -71,17 +71,17 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               type="button"
               aria-label={s.previous}
               onClick={() => onNavigate((activeIndex - 1 + items.length) % items.length)}
-              className="absolute start-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75"
+              className="absolute start-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-[10px] bg-[#0E0B0A]/80 border border-white/25 text-white flex items-center justify-center hover:bg-[#0E0B0A]"
             >
-              <ChevronLeft size={20} />
+              {lang === 'ar' ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
             </button>
             <button
               type="button"
               aria-label={s.next}
               onClick={() => onNavigate((activeIndex + 1) % items.length)}
-              className="absolute end-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75"
+              className="absolute end-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-[10px] bg-[#0E0B0A]/80 border border-white/25 text-white flex items-center justify-center hover:bg-[#0E0B0A]"
             >
-              <ChevronRight size={20} />
+              {lang === 'ar' ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
             </button>
           </>
         )}

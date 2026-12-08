@@ -177,8 +177,8 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 k4 flex flex-col gap-4 text-start">
+      <div className="atr-cq-visit">
+        <div className="k4 flex flex-col gap-4 text-start">
           {availablePinKinds.length > 1 && (
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -285,7 +285,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
           </a>
         </div>
 
-        <div className="lg:col-span-7">
+        <div>
           {isClient ? (
             <Suspense
               fallback={

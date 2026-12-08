@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Clock } from 'lucide-react';
 import type { SiteModuleConfig } from '../../types';
+import { generateCardMotifSvg } from '../illustrations/generator';
 import { TabUnderlineBar } from '../motion/TabUnderlineBar';
 import { RevealItem } from '../motion/RevealObserver';
 import { getWebsiteStrings } from '../resources/i18n';
@@ -75,7 +76,7 @@ export const ScheduleSection: React.FC<ScheduleSectionProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="atr-cq-g4" style={{ gap: '14px' }}>
           {visibleSlots.map((slot, idx) => (
             <RevealItem
               key={`${slot.day}-${slot.time}-${slot.activity}-${idx}`}
@@ -84,12 +85,14 @@ export const ScheduleSection: React.FC<ScheduleSectionProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  ctx.onSelectForForm({
-                    notes: `${slot.day} · ${slot.time} — ${slot.activity}`,
+                  ctx.onOpenItemDetail({
+                    kind: 'slot',
+                    day: slot.day,
+                    time: slot.time,
+                    activity: slot.activity,
+                    coach: slot.coach,
+                    svgHtml: generateCardMotifSvg(idx % 6, ctx.accentHex),
                   });
-                  const formId =
-                    ctx.modules.find((m) => m.kind === 'form')?.id || 'final_cta';
-                  ctx.onScrollToSection(`#${formId}`);
                 }}
                 className="k4 w-full text-start flex flex-col gap-2 cursor-pointer"
               >

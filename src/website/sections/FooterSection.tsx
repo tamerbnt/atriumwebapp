@@ -37,12 +37,9 @@ export const FooterSection: React.FC<FooterSectionProps> = ({ ctx }) => {
         borderTop: '1px solid #2E2723',
       }}
     >
-      <div
-        className="mx-auto w-full max-w-[1440px]"
-        style={{ padding: '56px clamp(20px, 4.5vw, 64px) 36px' }}
-      >
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#2E2723] text-start">
-          <div className="md:col-span-5 space-y-3">
+      <div className="atr-footer-pad">
+        <div className="atr-cq-footer pb-10 border-b border-[#2E2723] text-start">
+          <div className="space-y-3">
             <div
               className="text-2xl font-bold tracking-wide"
               style={{
@@ -60,7 +57,7 @@ export const FooterSection: React.FC<FooterSectionProps> = ({ ctx }) => {
             )}
           </div>
 
-          <div className="md:col-span-3 space-y-2.5">
+          <div className="space-y-2.5">
             <div className="text-xs font-bold tracking-widest uppercase text-[#CFC4B9]">
               {s.nav}
             </div>
@@ -86,7 +83,7 @@ export const FooterSection: React.FC<FooterSectionProps> = ({ ctx }) => {
             </ul>
           </div>
 
-          <div className="md:col-span-4 space-y-2.5">
+          <div className="space-y-2.5">
             <div className="text-xs font-bold tracking-widest uppercase text-[#CFC4B9]">
               {s.contact}
             </div>
@@ -128,7 +125,7 @@ export const FooterSection: React.FC<FooterSectionProps> = ({ ctx }) => {
                     href={lnk.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1 rounded-full text-xs border border-white/20 text-white/90 hover:border-white no-underline"
+                    className="px-2.5 py-1 rounded-[8px] text-xs border border-white/20 text-white/90 hover:border-white no-underline"
                   >
                     {lnk.label}
                   </a>
@@ -142,7 +139,7 @@ export const FooterSection: React.FC<FooterSectionProps> = ({ ctx }) => {
         {showByAtrium && (
           <div
             data-by-atrium-signature="true"
-            className="py-8 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-[#2E2723]"
+            className="atr-cq-by-band"
           >
             <span
               className="text-xs font-bold uppercase tracking-[0.22em]"
@@ -150,10 +147,10 @@ export const FooterSection: React.FC<FooterSectionProps> = ({ ctx }) => {
             >
               by
             </span>
-            <div className="hidden sm:block" style={{ color: ctx.accentHex || '#E8643F' }}>
+            <div className="atr-cq-by-desk" style={{ color: ctx.accentHex || '#E8643F' }}>
               <AtriumLogo variant="full" height={64} title="by Atrium" />
             </div>
-            <div className="block sm:hidden" style={{ color: ctx.accentHex || '#E8643F' }}>
+            <div className="atr-cq-by-mob" style={{ color: ctx.accentHex || '#E8643F' }}>
               <AtriumLogo variant="full" height={48} title="by Atrium" />
             </div>
           </div>

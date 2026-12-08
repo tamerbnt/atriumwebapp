@@ -44,7 +44,7 @@ export const MilestonesSection: React.FC<MilestonesSectionProps> = ({
       <div className="relative space-y-4">
         {raw.map((item, idx) => (
           <RevealItem key={`${item.code}-${idx}`} staggerIndex={idx}>
-            <div className="k4 flex flex-col sm:flex-row sm:items-center gap-4 text-start">
+            <div className="k4 atr-cq-row text-start" style={{ gap: '16px' }}>
               <div
                 className="w-14 h-10 rounded-lg flex items-center justify-center font-bold text-sm tracking-widest shrink-0 text-white"
                 style={{

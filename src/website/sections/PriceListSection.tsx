@@ -1,5 +1,6 @@
 import React from 'react';
 import type { SiteModuleConfig } from '../../types';
+import { generateCardMotifSvg } from '../illustrations/generator';
 import { RevealItem } from '../motion/RevealObserver';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
 import { renderEmptyNotice, SectionShell } from './SectionShell';
@@ -92,12 +93,23 @@ export const PriceListSection: React.FC<PriceListSectionProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  ctx.onSelectForForm({ itemId: row.id, itemTitle: row.title });
-                  const formId =
-                    ctx.modules.find((m) => m.kind === 'form')?.id || 'final_cta';
-                  ctx.onScrollToSection(`#${formId}`);
+                  ctx.onOpenItemDetail({
+                    kind: 'price_row',
+                    id: row.id || row.title,
+                    title: row.title,
+                    description: row.meta,
+                    priceLabel: tier1,
+                    tiers: isVolumeB2B
+                      ? [
+                          { label: '1–9', price: tier1 },
+                          { label: '10–49', price: tier2 },
+                          { label: '50+', price: tier3 },
+                        ]
+                      : undefined,
+                    svgHtml: generateCardMotifSvg(idx % 6, ctx.accentHex),
+                  });
                 }}
-                className="w-full py-4 px-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-start hover:bg-black/[0.02] transition-colors cursor-pointer"
+                className="w-full py-4 px-2 atr-cq-row justify-between text-start hover:bg-[var(--mod-line,#E4DCD5)]/20 transition-colors cursor-pointer"
               >
                 <div className="min-w-0">
                   <div

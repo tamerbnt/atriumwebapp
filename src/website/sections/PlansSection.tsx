@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
 import type { SiteModuleConfig } from '../../types';
+import { generateCardMotifSvg } from '../illustrations/generator';
 import { MagneticButton } from '../motion/MagneticButton';
 import { RevealItem } from '../motion/RevealObserver';
 import { SwapContainer } from '../motion/SwapContainer';
@@ -80,12 +81,12 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
 
   const colsCls =
     catalogPlans.length === 1
-      ? 'grid-cols-1 max-w-md'
+      ? 'grid grid-cols-1 max-w-md gap-6'
       : catalogPlans.length === 2
-        ? 'grid-cols-1 md:grid-cols-2'
+        ? 'atr-cq-g2'
         : catalogPlans.length === 4
-          ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
-          : 'grid-cols-1 md:grid-cols-3';
+          ? 'atr-cq-g4'
+          : 'atr-cq-g3';
 
   return (
     <SectionShell ctx={ctx} module={module}>
@@ -96,14 +97,14 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
               role="tablist"
               aria-label="Billing cycle"
               data-plan-billing-toggle="true"
-              className="inline-flex items-center gap-1 p-1 rounded-full border border-[var(--mod-line,#E4DCD5)] bg-[var(--mod-card-bg,#fff)]"
+              className="inline-flex items-center gap-1 p-1 rounded-[10px] border border-[var(--mod-line,#E4DCD5)] bg-[var(--mod-card-bg,#fff)]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={billingCycle === 'monthly'}
                 onClick={() => setBillingCycle('monthly')}
-                className="px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider transition-colors"
+                className="px-3.5 py-1.5 rounded-[8px] text-xs font-bold uppercase tracking-wider transition-colors"
                 style={{
                   backgroundColor:
                     billingCycle === 'monthly' ? ctx.accentHex : 'transparent',
@@ -120,7 +121,7 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
                 role="tab"
                 aria-selected={billingCycle === 'yearly'}
                 onClick={() => setBillingCycle('yearly')}
-                className="px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors"
+                className="px-3.5 py-1.5 rounded-[8px] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors"
                 style={{
                   backgroundColor:
                     billingCycle === 'yearly' ? ctx.accentHex : 'transparent',
@@ -131,7 +132,7 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
                 }}
               >
                 <span>{s.yearlyLabel}</span>
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/15">
+                <span className="text-[10px] opacity-80 font-mono">
                   {s.yearlySaveLabel}
                 </span>
               </button>
@@ -140,7 +141,7 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
         )}
 
         <SwapContainer swapKey={billingCycle}>
-          <div className={`grid ${colsCls} gap-6`}>
+          <div className={colsCls}>
             {catalogPlans.map((plan, idx) => {
               const isFeatured = Boolean(plan.highlighted ?? idx === 1);
               const effectivePrice =
@@ -151,11 +152,26 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
                 !ctx.site.draftContent.showPrices || effectivePrice <= 0
                   ? null
                   : formatMoney(effectivePrice, plan.currency || 'DZD', ctx.lang);
+              const cycleLabel = billingCycle === 'yearly' ? s.yearlyLabel : s.monthlyLabel;
+
+              const openDetail = () => {
+                ctx.onOpenItemDetail({
+                  kind: 'plan',
+                  id: plan.id || plan.title,
+                  title: plan.title,
+                  priceLabel: displayPrice,
+                  billingCycleLabel: cycleLabel,
+                  perks: plan.perks || [],
+                  featured: isFeatured,
+                  svgHtml: generateCardMotifSvg(idx % 6, ctx.accentHex),
+                });
+              };
 
               return (
                 <RevealItem key={plan.id || `${plan.title}-${idx}`} staggerIndex={idx}>
                   <article
-                    className="k4 h-full flex flex-col justify-between gap-6 text-start"
+                    onClick={openDetail}
+                    className="k4 h-full flex flex-col justify-between gap-6 text-start cursor-pointer"
                     style={{
                       borderColor: isFeatured
                         ? ctx.accentHex
@@ -177,10 +193,10 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
                         </h3>
                         {isFeatured && (
                           <span
-                            className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase"
+                            className="px-2 py-0.5 rounded-[6px] text-[11px] font-bold uppercase"
                             style={{
                               backgroundColor: ctx.accentHex,
-                              color: '#FFFFFF',
+                              color: 'var(--a-fg, #FFFFFF)',
                             }}
                           >
                             ★
@@ -230,12 +246,11 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
                     <MagneticButton
                       variant={isFeatured ? 'accent' : 'ghost'}
                       className="w-full"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         ctx.onSelectForForm({
                           itemId: plan.id || plan.title,
-                          itemTitle: `${plan.title} (${
-                            billingCycle === 'yearly' ? s.yearlyLabel : s.monthlyLabel
-                          })`,
+                          itemTitle: `${plan.title} (${cycleLabel})`,
                           targetStep: 1,
                         });
                         const formId =

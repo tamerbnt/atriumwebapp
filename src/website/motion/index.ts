@@ -10,6 +10,7 @@ export { MarqueeStrip } from './MarqueeStrip';
 export { ModalDialog } from './ModalDialog';
 export { CartDrawer, type SiteCartItem } from './CartDrawer';
 export { LightboxModal, type LightboxItem } from './LightboxModal';
+export { ItemDetailModal, type ItemDetailPayload } from './ItemDetailModal';
 export { ToastBanner, type SiteToastItem } from './ToastBanner';
 export { LoadingMorphButton } from './LoadingMorphButton';
 export { SwapContainer } from './SwapContainer';

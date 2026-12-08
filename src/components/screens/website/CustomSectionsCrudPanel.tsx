@@ -5,8 +5,13 @@ import {
   Calendar,
   ListChecks,
   Plus,
+  Star,
   Trash2,
+  X,
 } from 'lucide-react';
+import { Button, Segmented } from '@/atrium/core';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
 import type { BusinessCategory, WebsiteLanguage } from '../../../types';
 import { getWebsiteStrings } from '../../../website/resources/i18n';
 
@@ -214,10 +219,10 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+            className={`px-2.5 py-1.5 rounded-[8px] border text-[11px] font-semibold transition-colors ${
               activeTab === tab.id
-                ? 'border-[var(--pri,#E8643F)] bg-[var(--pri,#E8643F)]/10 text-[var(--ink)]'
-                : 'border-black/10 opacity-75 hover:opacity-100'
+                ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
+                : 'border-[var(--atr-divider)] bg-[var(--chip)] text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
             {tab.label}
@@ -232,18 +237,22 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
             {plans.map((p, idx) => (
               <div
                 key={p.id || idx}
-                className="flex items-center justify-between gap-2 p-2 rounded-lg border border-black/10 bg-white text-[#14110F]/90 text-[#14110F]"
+                className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
               >
                 <div className="min-w-0">
                   <div className="font-semibold truncate">{p.title}</div>
-                  <div className="text-[11px] opacity-70 tabular-nums">
+                  <div className="text-[11px] text-[var(--muted)] tabular-nums">
                     {p.price} {p.currency || 'DZD'} / {s.monthlyLabel} ·{' '}
                     {p.yearlyPrice ?? Math.round(p.price * 0.8)} / {s.yearlyLabel}
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
+                  <Button
                     type="button"
+                    tone={p.highlighted ? 'accent' : 'soft'}
+                    size="sm"
+                    shape="squircle"
+                    iconOnly
                     aria-label="Highlight"
                     onClick={() =>
                       patchKey(
@@ -254,80 +263,93 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                         }))
                       )
                     }
-                    className={`px-2 py-1 rounded border text-[10px] font-bold ${
-                      p.highlighted ? 'bg-amber-100 border-amber-400 text-[#14110F]' : 'bg-white text-[#14110F] border-black/10'
-                    }`}
                   >
-                    ★
-                  </button>
-                  <button
+                    <Star size={12} />
+                  </Button>
+                  <Button
                     type="button"
+                    tone="soft"
+                    size="sm"
+                    shape="squircle"
+                    iconOnly
                     disabled={idx === 0}
+                    aria-label={s.studioMoveUp}
                     onClick={() => patchKey('plans', reorderList(plans, idx, -1))}
-                    className="w-7 h-7 rounded border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30"
                   >
                     <ArrowUp size={12} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    tone="soft"
+                    size="sm"
+                    shape="squircle"
+                    iconOnly
                     disabled={idx >= plans.length - 1}
+                    aria-label={s.studioMoveDown}
                     onClick={() => patchKey('plans', reorderList(plans, idx, 1))}
-                    className="w-7 h-7 rounded border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30"
                   >
                     <ArrowDown size={12} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    tone="soft"
+                    size="sm"
+                    shape="squircle"
+                    iconOnly
+                    aria-label={s.studioRemoveAvatar}
                     onClick={() =>
                       patchKey(
                         'plans',
                         plans.filter((_, i) => i !== idx)
                       )
                     }
-                    className="w-7 h-7 rounded border border-red-200 bg-red-50 text-red-600 flex items-center justify-center"
+                    className="text-rose-600 dark:text-rose-400"
                   >
                     <Trash2 size={12} />
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
           </div>
 
           {plans.length < 4 && (
-            <div className="p-2.5 rounded-xl border border-black/10 bg-black/[0.02] space-y-2">
+            <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] space-y-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input
-                  type="text"
+                <LabelInput
+                  label="Plan title"
                   value={newPlanTitle}
-                  onChange={(e) => setNewPlanTitle(e.target.value)}
-                  placeholder="Plan title"
-                  className="h-8 px-2.5 rounded-lg border border-black/15 bg-white text-[#14110F]"
+                  onChange={setNewPlanTitle}
+                  height={36}
                 />
-                <input
+                <LabelInput
+                  label={s.monthlyLabel}
                   type="number"
                   value={newPlanPrice}
-                  onChange={(e) => setNewPlanPrice(e.target.value)}
-                  placeholder={s.monthlyLabel}
-                  className="h-8 px-2.5 rounded-lg border border-black/15 bg-white"
+                  onChange={setNewPlanPrice}
+                  height={36}
                 />
-                <input
+                <LabelInput
+                  label={s.yearlyLabel}
                   type="number"
                   value={newPlanYearly}
-                  onChange={(e) => setNewPlanYearly(e.target.value)}
-                  placeholder={s.yearlyLabel}
-                  className="h-8 px-2.5 rounded-lg border border-black/15 bg-white"
+                  onChange={setNewPlanYearly}
+                  height={36}
                 />
               </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newPlanPerks}
-                  onChange={(e) => setNewPlanPerks(e.target.value)}
-                  placeholder="Perks separated by commas"
-                  className="flex-1 h-8 px-2.5 rounded-lg border border-black/15 bg-white"
-                />
-                <button
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="flex-1 min-w-[180px]">
+                  <LabelInput
+                    label="Perks (comma-separated)"
+                    value={newPlanPerks}
+                    onChange={setNewPlanPerks}
+                    height={36}
+                  />
+                </div>
+                <Button
                   type="button"
+                  tone="accent"
+                  size="sm"
+                  leading={<Plus size={12} />}
                   onClick={() => {
                     if (!newPlanTitle.trim()) return;
                     const priceNum = Number(newPlanPrice) || 0;
@@ -350,11 +372,9 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                     setNewPlanTitle('');
                     setNewPlanPerks('');
                   }}
-                  className="px-3 h-8 rounded-lg bg-[#14110F] text-white font-semibold inline-flex items-center gap-1"
                 >
-                  <Plus size={12} />
-                  <span>Add</span>
-                </button>
+                  Add
+                </Button>
               </div>
             </div>
           )}
@@ -364,103 +384,111 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
       {/* Feature Cards Primary / Secondary CRUD */}
       {activeTab === 'featureCards' && (
         <div className="space-y-2.5 text-xs">
-          <div className="flex gap-2">
-            {(
-              [
-                { k: 'featureCards' as const, label: 'Primary Cards' },
-                { k: 'featureCardsSecondary' as const, label: 'Secondary / Zones' },
-              ]
-            ).map((opt) => (
-              <button
-                key={opt.k}
-                type="button"
-                onClick={() => setFeatureTargetKey(opt.k)}
-                className={`px-2.5 py-1 rounded border text-[11px] font-semibold ${
-                  featureTargetKey === opt.k
-                    ? 'border-[#14110F] bg-[#14110F] text-white'
-                    : 'border-black/15 bg-white text-[#14110F]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            aria-label="Feature cards target"
+            size="sm"
+            value={featureTargetKey}
+            onValueChange={(v) =>
+              setFeatureTargetKey(v as 'featureCards' | 'featureCardsSecondary')
+            }
+            options={[
+              { value: 'featureCards', label: 'Primary Cards' },
+              { value: 'featureCardsSecondary', label: 'Secondary / Zones' },
+            ]}
+          />
 
           <div className="space-y-1.5">
             {featureCards.map((c, idx) => (
               <div
                 key={c.id || idx}
-                className="flex items-center justify-between gap-2 p-2 rounded-lg border border-black/10 bg-white/80"
+                className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
               >
                 <div className="min-w-0">
                   <div className="font-semibold truncate">
                     {c.title} {c.tag ? `· [${c.tag}]` : ''}
                   </div>
-                  <div className="text-[11px] opacity-70 truncate">{c.desc}</div>
+                  <div className="text-[11px] text-[var(--muted)] truncate">{c.desc}</div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
+                  <Button
                     type="button"
+                    tone="soft"
+                    size="sm"
+                    shape="squircle"
+                    iconOnly
                     disabled={idx === 0}
+                    aria-label={s.studioMoveUp}
                     onClick={() =>
                       patchKey(featureTargetKey, reorderList(featureCards, idx, -1))
                     }
-                    className="w-7 h-7 rounded border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30"
                   >
                     <ArrowUp size={12} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    tone="soft"
+                    size="sm"
+                    shape="squircle"
+                    iconOnly
                     disabled={idx >= featureCards.length - 1}
+                    aria-label={s.studioMoveDown}
                     onClick={() =>
                       patchKey(featureTargetKey, reorderList(featureCards, idx, 1))
                     }
-                    className="w-7 h-7 rounded border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30"
                   >
                     <ArrowDown size={12} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    tone="soft"
+                    size="sm"
+                    shape="squircle"
+                    iconOnly
+                    aria-label={s.studioRemoveAvatar}
                     onClick={() =>
                       patchKey(
                         featureTargetKey,
                         featureCards.filter((_, i) => i !== idx)
                       )
                     }
-                    className="w-7 h-7 rounded border border-red-200 bg-red-50 text-red-600 flex items-center justify-center"
+                    className="text-rose-600 dark:text-rose-400"
                   >
                     <Trash2 size={12} />
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="p-2.5 rounded-xl border border-black/10 bg-black/[0.02] grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input
-              type="text"
-              value={newCardTitle}
-              onChange={(e) => setNewCardTitle(e.target.value)}
-              placeholder="Card title"
-              className="h-8 px-2.5 rounded-lg border border-black/15 bg-white"
-            />
-            <input
-              type="text"
-              value={newCardTag}
-              onChange={(e) => setNewCardTag(e.target.value)}
-              placeholder="Badge / Tag"
-              className="h-8 px-2.5 rounded-lg border border-black/15 bg-white"
-            />
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                value={newCardDesc}
-                onChange={(e) => setNewCardDesc(e.target.value)}
-                placeholder="Description"
-                className="flex-1 h-8 px-2.5 rounded-lg border border-black/15 bg-white"
+          <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <LabelInput
+                label="Card title"
+                value={newCardTitle}
+                onChange={setNewCardTitle}
+                height={36}
               />
-              <button
+              <LabelInput
+                label="Badge / Tag"
+                value={newCardTag}
+                onChange={setNewCardTag}
+                height={36}
+              />
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex-1 min-w-[180px]">
+                <LabelInput
+                  label="Description"
+                  value={newCardDesc}
+                  onChange={setNewCardDesc}
+                  height={36}
+                />
+              </div>
+              <Button
                 type="button"
+                tone="accent"
+                size="sm"
+                leading={<Plus size={12} />}
                 onClick={() => {
                   if (!newCardTitle.trim()) return;
                   patchKey(featureTargetKey, [
@@ -476,10 +504,9 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   setNewCardDesc('');
                   setNewCardTag('');
                 }}
-                className="px-3 h-8 rounded-lg bg-[#14110F] text-white font-semibold"
               >
-                <Plus size={12} />
-              </button>
+                Add
+              </Button>
             </div>
           </div>
         </div>
@@ -491,57 +518,65 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
           {scheduleSlots.map((sl, idx) => (
             <div
               key={`${sl.day}-${idx}`}
-              className="flex items-center justify-between gap-2 p-2 rounded-lg border border-black/10 bg-white/80"
+              className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
             >
               <span className="truncate font-medium">
                 {sl.day} · {sl.time} — {sl.activity} {sl.coach ? `(${sl.coach})` : ''}
               </span>
-              <button
+              <Button
                 type="button"
+                tone="soft"
+                size="sm"
+                shape="squircle"
+                iconOnly
+                aria-label={s.studioRemoveAvatar}
                 onClick={() =>
                   patchKey(
                     'scheduleSlots',
                     scheduleSlots.filter((_, i) => i !== idx)
                   )
                 }
-                className="w-7 h-7 rounded border border-red-200 bg-red-50 text-red-600 flex items-center justify-center shrink-0"
+                className="text-rose-600 dark:text-rose-400 shrink-0"
               >
                 <Trash2 size={12} />
-              </button>
+              </Button>
             </div>
           ))}
-          <div className="p-2.5 rounded-xl border border-black/10 bg-black/[0.02] grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <input
-              type="text"
-              value={newSlotDay}
-              onChange={(e) => setNewSlotDay(e.target.value)}
-              placeholder="Day (LUN)"
-              className="h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <input
-              type="text"
-              value={newSlotTime}
-              onChange={(e) => setNewSlotTime(e.target.value)}
-              placeholder="09:00"
-              className="h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <input
-              type="text"
-              value={newSlotActivity}
-              onChange={(e) => setNewSlotActivity(e.target.value)}
-              placeholder="Activity"
-              className="h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                value={newSlotCoach}
-                onChange={(e) => setNewSlotCoach(e.target.value)}
-                placeholder="Coach"
-                className="flex-1 h-8 px-2 rounded-lg border border-black/15 bg-white"
+          <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] space-y-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <LabelInput
+                label="Day (LUN)"
+                value={newSlotDay}
+                onChange={setNewSlotDay}
+                height={36}
               />
-              <button
+              <LabelInput
+                label="Time (09:00)"
+                value={newSlotTime}
+                onChange={setNewSlotTime}
+                height={36}
+              />
+              <LabelInput
+                label="Coach"
+                value={newSlotCoach}
+                onChange={setNewSlotCoach}
+                height={36}
+              />
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex-1 min-w-[160px]">
+                <LabelInput
+                  label="Activity"
+                  value={newSlotActivity}
+                  onChange={setNewSlotActivity}
+                  height={36}
+                />
+              </div>
+              <Button
                 type="button"
+                tone="accent"
+                size="sm"
+                leading={<Plus size={12} />}
                 onClick={() => {
                   if (!newSlotActivity.trim()) return;
                   patchKey('scheduleSlots', [
@@ -556,10 +591,9 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   setNewSlotActivity('');
                   setNewSlotCoach('');
                 }}
-                className="px-2.5 h-8 rounded-lg bg-[#14110F] text-white font-semibold"
               >
-                <Plus size={12} />
-              </button>
+                Add
+              </Button>
             </div>
           </div>
         </div>
@@ -571,56 +605,67 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
           {milestones.map((m, idx) => (
             <div
               key={`${m.title}-${idx}`}
-              className="flex items-center justify-between gap-2 p-2 rounded-lg border border-black/10 bg-white/80"
+              className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
             >
               <span className="truncate font-medium">
                 [{m.code || idx + 1}] {m.title} — {m.desc}
               </span>
-              <button
+              <Button
                 type="button"
+                tone="soft"
+                size="sm"
+                shape="squircle"
+                iconOnly
+                aria-label={s.studioRemoveAvatar}
                 onClick={() =>
                   patchKey(
                     'milestones',
                     milestones.filter((_, i) => i !== idx)
                   )
                 }
-                className="w-7 h-7 rounded border border-red-200 bg-red-50 text-red-600 flex items-center justify-center shrink-0"
+                className="text-rose-600 dark:text-rose-400 shrink-0"
               >
                 <Trash2 size={12} />
-              </button>
+              </Button>
             </div>
           ))}
-          <div className="p-2.5 rounded-xl border border-black/10 bg-black/[0.02] grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input
-              type="text"
-              value={newMileCode}
-              onChange={(e) => setNewMileCode(e.target.value)}
-              placeholder="Code (01)"
-              className="h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <input
-              type="text"
-              value={newMileTitle}
-              onChange={(e) => setNewMileTitle(e.target.value)}
-              placeholder="Title"
-              className="h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                value={newMileDesc}
-                onChange={(e) => setNewMileDesc(e.target.value)}
-                placeholder="Description"
-                className="flex-1 h-8 px-2 rounded-lg border border-black/15 bg-white"
+          <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <LabelInput
+                label="Code (01)"
+                value={newMileCode}
+                onChange={setNewMileCode}
+                height={36}
               />
-              <button
+              <LabelInput
+                label="Title"
+                value={newMileTitle}
+                onChange={setNewMileTitle}
+                height={36}
+              />
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex-1 min-w-[160px]">
+                <LabelInput
+                  label="Description"
+                  value={newMileDesc}
+                  onChange={setNewMileDesc}
+                  height={36}
+                />
+              </div>
+              <Button
                 type="button"
+                tone="accent"
+                size="sm"
+                leading={<Plus size={12} />}
                 onClick={() => {
                   if (!newMileTitle.trim()) return;
                   patchKey('milestones', [
                     ...milestones,
                     {
-                      code: newMileCode.trim() || String(milestones.length + 1).padStart(2, '0'),
+                      code:
+                        newMileCode.trim() ||
+                        String(milestones.length + 1).padStart(2, '0'),
                       title: newMileTitle.trim(),
                       desc: newMileDesc.trim(),
                     },
@@ -628,10 +673,9 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   setNewMileTitle('');
                   setNewMileDesc('');
                 }}
-                className="px-2.5 h-8 rounded-lg bg-[#14110F] text-white font-semibold"
               >
-                <Plus size={12} />
-              </button>
+                Add
+              </Button>
             </div>
           </div>
         </div>
@@ -643,55 +687,67 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
           {testimonials.map((t, idx) => (
             <div
               key={idx}
-              className="flex items-center justify-between gap-2 p-2 rounded-lg border border-black/10 bg-white/80"
+              className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
             >
               <span className="truncate">
                 “{t.quote}” — <strong>{t.author}</strong>
               </span>
-              <button
+              <Button
                 type="button"
+                tone="soft"
+                size="sm"
+                shape="squircle"
+                iconOnly
+                aria-label={s.studioRemoveAvatar}
                 onClick={() =>
                   patchKey(
                     'testimonials',
                     testimonials.filter((_, i) => i !== idx)
                   )
                 }
-                className="w-7 h-7 rounded border border-red-200 bg-red-50 text-red-600 flex items-center justify-center shrink-0"
+                className="text-rose-600 dark:text-rose-400 shrink-0"
               >
                 <Trash2 size={12} />
-              </button>
+              </Button>
             </div>
           ))}
-          <div className="p-2.5 rounded-xl border border-black/10 bg-black/[0.02] flex flex-wrap gap-2">
-            <input
-              type="text"
-              value={newTestiQuote}
-              onChange={(e) => setNewTestiQuote(e.target.value)}
-              placeholder="Client quote"
-              className="flex-1 min-w-[160px] h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <input
-              type="text"
-              value={newTestiAuthor}
-              onChange={(e) => setNewTestiAuthor(e.target.value)}
-              placeholder="Author"
-              className="w-36 h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <button
+          <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] flex flex-wrap items-end gap-2">
+            <div className="flex-1 min-w-[160px]">
+              <LabelInput
+                label="Client quote"
+                value={newTestiQuote}
+                onChange={setNewTestiQuote}
+                height={36}
+              />
+            </div>
+            <div className="w-36">
+              <LabelInput
+                label="Author"
+                value={newTestiAuthor}
+                onChange={setNewTestiAuthor}
+                height={36}
+              />
+            </div>
+            <Button
               type="button"
+              tone="accent"
+              size="sm"
+              leading={<Plus size={12} />}
               onClick={() => {
                 if (!newTestiQuote.trim()) return;
                 patchKey('testimonials', [
                   ...testimonials,
-                  { quote: newTestiQuote.trim(), author: newTestiAuthor.trim() || 'Client' },
+                  {
+                    quote: newTestiQuote.trim(),
+                    author: newTestiAuthor.trim() || 'Client',
+                  },
                 ]);
                 setNewTestiQuote('');
                 setNewTestiAuthor('');
               }}
-              className="px-3 h-8 rounded-lg bg-[#14110F] text-white font-semibold"
             >
-              <Plus size={12} />
-            </button>
+              Add
+            </Button>
           </div>
         </div>
       )}
@@ -702,52 +758,61 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
           {faqs.map((f, idx) => (
             <div
               key={idx}
-              className="flex items-center justify-between gap-2 p-2 rounded-lg border border-black/10 bg-white/80"
+              className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
             >
               <span className="truncate font-medium">
                 Q: {f.q} — A: {f.a}
               </span>
-              <button
+              <Button
                 type="button"
+                tone="soft"
+                size="sm"
+                shape="squircle"
+                iconOnly
+                aria-label={s.studioRemoveAvatar}
                 onClick={() =>
                   patchKey(
                     'faqs',
                     faqs.filter((_, i) => i !== idx)
                   )
                 }
-                className="w-7 h-7 rounded border border-red-200 bg-red-50 text-red-600 flex items-center justify-center shrink-0"
+                className="text-rose-600 dark:text-rose-400 shrink-0"
               >
                 <Trash2 size={12} />
-              </button>
+              </Button>
             </div>
           ))}
-          <div className="p-2.5 rounded-xl border border-black/10 bg-black/[0.02] flex flex-wrap gap-2">
-            <input
-              type="text"
-              value={newFaqQ}
-              onChange={(e) => setNewFaqQ(e.target.value)}
-              placeholder="Question"
-              className="flex-1 min-w-[140px] h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <input
-              type="text"
-              value={newFaqA}
-              onChange={(e) => setNewFaqA(e.target.value)}
-              placeholder="Answer"
-              className="flex-1 min-w-[140px] h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <button
+          <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] flex flex-wrap items-end gap-2">
+            <div className="flex-1 min-w-[140px]">
+              <LabelInput
+                label="Question"
+                value={newFaqQ}
+                onChange={setNewFaqQ}
+                height={36}
+              />
+            </div>
+            <div className="flex-1 min-w-[140px]">
+              <LabelInput
+                label="Answer"
+                value={newFaqA}
+                onChange={setNewFaqA}
+                height={36}
+              />
+            </div>
+            <Button
               type="button"
+              tone="accent"
+              size="sm"
+              leading={<Plus size={12} />}
               onClick={() => {
                 if (!newFaqQ.trim() || !newFaqA.trim()) return;
                 patchKey('faqs', [...faqs, { q: newFaqQ.trim(), a: newFaqA.trim() }]);
                 setNewFaqQ('');
                 setNewFaqA('');
               }}
-              className="px-3 h-8 rounded-lg bg-[#14110F] text-white font-semibold"
             >
-              <Plus size={12} />
-            </button>
+              Add
+            </Button>
           </div>
         </div>
       )}
@@ -759,7 +824,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
             {logoStrip.map((lbl, idx) => (
               <span
                 key={`${lbl}-${idx}`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-black/15 bg-white text-[#14110F] font-medium"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] font-medium"
               >
                 <span>{lbl}</span>
                 <button
@@ -770,32 +835,36 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                       logoStrip.filter((_, i) => i !== idx)
                     )
                   }
-                  className="text-red-600"
+                  aria-label={s.studioRemoveAvatar}
+                  className="text-rose-600 dark:text-rose-400 hover:opacity-80"
                 >
-                  ×
+                  <X size={12} />
                 </button>
               </span>
             ))}
           </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newLogoName}
-              onChange={(e) => setNewLogoName(e.target.value)}
-              placeholder="Partner / Brand label"
-              className="flex-1 h-8 px-2.5 rounded-lg border border-black/15 bg-white"
-            />
-            <button
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex-1 min-w-[180px]">
+              <LabelInput
+                label="Partner / Brand label"
+                value={newLogoName}
+                onChange={setNewLogoName}
+                height={36}
+              />
+            </div>
+            <Button
               type="button"
+              tone="accent"
+              size="sm"
+              leading={<Plus size={12} />}
               onClick={() => {
                 if (!newLogoName.trim()) return;
                 patchKey('logoStrip', [...logoStrip, newLogoName.trim()]);
                 setNewLogoName('');
               }}
-              className="px-3 h-8 rounded-lg bg-[#14110F] text-white font-semibold"
             >
-              <Plus size={12} />
-            </button>
+              Add
+            </Button>
           </div>
         </div>
       )}
@@ -803,7 +872,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
       {/* Blocked Calendar Days Toggle Grid */}
       {activeTab === 'blockedDays' && (
         <div className="space-y-2 text-xs">
-          <div className="flex items-center gap-1.5 opacity-75">
+          <div className="flex items-center gap-1.5 text-[var(--muted)]">
             <Calendar size={13} />
             <span>Click days to block/unblock availability</span>
           </div>
@@ -823,10 +892,10 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                       Array.from(next).sort((a, b) => a - b)
                     );
                   }}
-                  className={`h-8 rounded-md font-bold border text-[11px] ${
+                  className={`h-8 rounded-[8px] font-bold border text-[11px] tabular-nums transition-colors ${
                     isBlocked
-                      ? 'bg-red-50 border-red-300 text-red-700 line-through'
-                      : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                      ? 'bg-rose-500/15 border-rose-500/40 text-rose-600 dark:text-rose-300 line-through'
+                      : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
                   }`}
                 >
                   {day}
@@ -843,103 +912,120 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
           {mapPins.map((pin, idx) => (
             <div
               key={pin.id || idx}
-              className="flex items-center justify-between gap-2 p-2 rounded-lg border border-black/10 bg-white/80"
+              className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)]"
             >
               <div className="min-w-0">
                 <div className="font-semibold truncate">
                   [{pin.pinKind}] {pin.label}
                 </div>
-                <div className="text-[11px] font-mono opacity-70">
+                <div className="text-[11px] font-mono text-[var(--muted)]">
                   {pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}{' '}
                   {pin.address ? `· ${pin.address}` : ''}
                 </div>
               </div>
-              <button
+              <Button
                 type="button"
+                tone="soft"
+                size="sm"
+                shape="squircle"
+                iconOnly
+                aria-label={s.studioRemoveAvatar}
                 onClick={() =>
                   patchKey(
                     'mapPins',
                     mapPins.filter((_, i) => i !== idx)
                   )
                 }
-                className="w-7 h-7 rounded border border-red-200 bg-red-50 text-red-600 flex items-center justify-center shrink-0"
+                className="text-rose-600 dark:text-rose-400 shrink-0"
               >
                 <Trash2 size={12} />
-              </button>
+              </Button>
             </div>
           ))}
-          <div className="p-2.5 rounded-xl border border-black/10 bg-black/[0.02] grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <select
-              value={newPinKind}
-              onChange={(e) =>
-                setNewPinKind(e.target.value as MapPinEntry['pinKind'])
-              }
-              className="h-8 px-2 rounded-lg border border-black/15 bg-white"
-            >
-              <option value="property">Property</option>
-              <option value="neighborhood">Neighborhood</option>
-              <option value="hub">Hub</option>
-              <option value="relay">Relay Zone</option>
-              <option value="emergency">Emergency</option>
-              <option value="branch">Branch</option>
-            </select>
-            <input
-              type="text"
-              value={newPinLabel}
-              onChange={(e) => setNewPinLabel(e.target.value)}
-              placeholder="Pin label"
-              className="h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <input
-              type="text"
-              value={newPinAddr}
-              onChange={(e) => setNewPinAddr(e.target.value)}
-              placeholder="Address / Details"
-              className="h-8 px-2 rounded-lg border border-black/15 bg-white"
-            />
-            <div className="flex gap-1.5">
-              <input
+          <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <LabelSelect
+                label="Pin Kind"
+                value={newPinKind}
+                onChange={(val) => setNewPinKind(val as MapPinEntry['pinKind'])}
+                height={36}
+                options={[
+                  { value: 'property', label: 'Property' },
+                  { value: 'neighborhood', label: 'Neighborhood' },
+                  { value: 'hub', label: 'Hub' },
+                  { value: 'relay', label: 'Relay Zone' },
+                  { value: 'emergency', label: 'Emergency' },
+                  { value: 'branch', label: 'Branch' },
+                ]}
+              />
+              <LabelInput
+                label="Pin label"
+                value={newPinLabel}
+                onChange={setNewPinLabel}
+                height={36}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+              <LabelInput
+                label="Address / Details"
+                value={newPinAddr}
+                onChange={setNewPinAddr}
+                height={36}
+              />
+              <LabelInput
+                label="Lat"
                 type="number"
                 step="0.0001"
                 value={newPinLat}
-                onChange={(e) => setNewPinLat(e.target.value)}
-                placeholder="Lat"
-                className="w-24 h-8 px-2 rounded-lg border border-black/15 bg-white text-[#14110F] font-mono"
+                onChange={setNewPinLat}
+                height={36}
               />
-              <input
-                type="number"
-                step="0.0001"
-                value={newPinLng}
-                onChange={(e) => setNewPinLng(e.target.value)}
-                placeholder="Lng"
-                className="w-24 h-8 px-2 rounded-lg border border-black/15 bg-white text-[#14110F] font-mono"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  const lat = Number(newPinLat);
-                  const lng = Number(newPinLng);
-                  if (!newPinLabel.trim() || !Number.isFinite(lat) || !Number.isFinite(lng)) {
-                    return;
-                  }
-                  patchKey('mapPins', [
-                    ...mapPins,
-                    {
-                      id: `pin-${Date.now()}`,
-                      label: newPinLabel.trim(),
-                      address: newPinAddr.trim() || undefined,
-                      lat,
-                      lng,
-                      pinKind: newPinKind,
-                    },
-                  ]);
-                  setNewPinLabel('');
-                  setNewPinAddr('');
-                }}
-                className="px-2.5 h-8 rounded-lg bg-[#14110F] text-white font-semibold"
-              >
-                <Plus size={12} />
-              </button>
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <LabelInput
+                    label="Lng"
+                    type="number"
+                    step="0.0001"
+                    value={newPinLng}
+                    onChange={setNewPinLng}
+                    height={36}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  tone="accent"
+                  size="sm"
+                  iconOnly
+                  shape="squircle"
+                  aria-label="Add pin"
+                  onClick={() => {
+                    const lat = Number(newPinLat);
+                    const lng = Number(newPinLng);
+                    if (
+                      !newPinLabel.trim() ||
+                      !Number.isFinite(lat) ||
+                      !Number.isFinite(lng)
+                    ) {
+                      return;
+                    }
+                    patchKey('mapPins', [
+                      ...mapPins,
+                      {
+                        id: `pin-${Date.now()}`,
+                        label: newPinLabel.trim(),
+                        address: newPinAddr.trim() || undefined,
+                        lat,
+                        lng,
+                        pinKind: newPinKind,
+                      },
+                    ]);
+                    setNewPinLabel('');
+                    setNewPinAddr('');
+                  }}
+                >
+                  <Plus size={12} />
+                </Button>
+              </div>
             </div>
           </div>
         </div>

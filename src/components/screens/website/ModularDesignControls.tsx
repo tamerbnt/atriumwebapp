@@ -3,8 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Image as ImageIcon,
   Layers,
   Lock,
@@ -16,6 +14,14 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
+import { Button, Segmented, Toggle } from '@/atrium/core';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
+import { LabelTextarea } from '../../ui/LabelTextarea';
+import {
+  SettingsAccordionRow,
+  useSettingsExpandGroup,
+} from '../settings/SettingsAccordionRow';
 import type {
   BusinessCategory,
   BusinessSiteRecord,
@@ -29,7 +35,10 @@ import type {
   StaffMember,
   WebsiteLanguage,
 } from '../../../types';
-import { getCategoryBlueprint, resolveOrderedModules } from '../../../website/resources/categoryBlueprints';
+import {
+  getCategoryBlueprint,
+  resolveOrderedModules,
+} from '../../../website/resources/categoryBlueprints';
 import { sanitizeSvgMarkup } from '../../../website/illustrations/generator';
 import { getWebsiteStrings } from '../../../website/resources/i18n';
 import {
@@ -41,10 +50,13 @@ import type { MotifId } from '../../../website/resources/svgRecipes';
 import { StudioLocationPicker } from '../../../website/maps';
 import { processImageForSiteUpload } from '../../../utils/imageProcessor';
 import { storageService } from '../../../lib/supabase/services/storageService';
-import { extractLocationsFromSite, extractTeamFromSite } from '../../../website/sections/types';
+import {
+  extractLocationsFromSite,
+  extractTeamFromSite,
+} from '../../../website/sections/types';
 import { CustomSectionsCrudPanel } from './CustomSectionsCrudPanel';
 
-interface ModularDesignControlsProps {
+export interface ModularDesignControlsProps {
   site: BusinessSiteRecord;
   businessName: string;
   accountId?: string | null;
@@ -52,16 +64,24 @@ interface ModularDesignControlsProps {
   category: BusinessCategory;
   language: string;
   erpStaff: StaffMember[];
+  sectionMode?: 'all' | 'theme' | 'modules' | 'content';
   onPatchDraft: (patch: {
     draftContent?: Partial<BusinessSiteRecord['draftContent']>;
     settings?: Partial<BusinessSiteRecord['settings']>;
   }) => void;
-  onNotifyToast: (opts: { type: 'success' | 'error'; title: string; message?: string }) => void;
+  onNotifyToast: (opts: {
+    type: 'success' | 'error';
+    title: string;
+    message?: string;
+  }) => void;
 }
 
 const BG_LIST = Object.values(GLOBAL_BACKGROUND_PRESETS);
 
-const MODULE_BG_OPTIONS: Array<{ value: SiteModuleBackgroundStyle; labelKey: keyof ReturnType<typeof getWebsiteStrings> }> = [
+const MODULE_BG_OPTIONS: Array<{
+  value: SiteModuleBackgroundStyle;
+  labelKey: keyof ReturnType<typeof getWebsiteStrings>;
+}> = [
   { value: 'inherit', labelKey: 'studioModuleBgInherit' },
   { value: 'surface_light', labelKey: 'studioModuleBgLight' },
   { value: 'surface_alt', labelKey: 'studioModuleBgAlt' },
@@ -80,6 +100,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
   category,
   language,
   erpStaff,
+  sectionMode = 'all',
   onPatchDraft,
   onNotifyToast,
 }) => {
@@ -88,7 +109,16 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
   const s = getWebsiteStrings(uiLang);
   const blueprint = useMemo(() => getCategoryBlueprint(category), [category]);
 
-  const [expandedModId, setExpandedModId] = useState<string | null>(null);
+  const showTheme = sectionMode === 'all' || sectionMode === 'theme';
+  const showModules = sectionMode === 'all' || sectionMode === 'modules';
+  const showContent = sectionMode === 'all' || sectionMode === 'content';
+
+  const modulesExpandGroup = useSettingsExpandGroup({ allowMultiple: false });
+  const contentExpandGroup = useSettingsExpandGroup({
+    defaultExpandedId: 'locations',
+    allowMultiple: true,
+  });
+
   const [svgError, setSvgError] = useState<string>('');
   const [newTeamName, setNewTeamName] = useState('');
   const [newTeamRole, setNewTeamRole] = useState('');
@@ -157,11 +187,12 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
 
   // Hero Visual & Illustration Config
   const heroMode = site.draftContent.heroVisualMode || 'generated_svg';
-  const heroCfg: SiteHeroIllustrationConfig = site.draftContent.heroIllustrationConfig || {
-    motif: blueprint.defaultMotif,
-    seed: 1,
-    hueShift: 0,
-  };
+  const heroCfg: SiteHeroIllustrationConfig =
+    site.draftContent.heroIllustrationConfig || {
+      motif: blueprint.defaultMotif,
+      seed: 1,
+      hueShift: 0,
+    };
 
   const patchHeroConfig = (patch: Partial<SiteHeroIllustrationConfig>) => {
     onPatchDraft({
@@ -182,7 +213,11 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
       maxHeight: 1600,
     });
     if (!processed.ok) {
-      onNotifyToast({ type: 'error', title: s.studioHeroUploadPhoto, message: processed.error });
+      onNotifyToast({
+        type: 'error',
+        title: s.studioHeroUploadPhoto,
+        message: processed.error,
+      });
       return;
     }
 
@@ -309,7 +344,11 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
       maxHeight: 640,
     });
     if (!processed.ok) {
-      onNotifyToast({ type: 'error', title: s.studioUploadAvatar, message: processed.error });
+      onNotifyToast({
+        type: 'error',
+        title: s.studioUploadAvatar,
+        message: processed.error,
+      });
       return;
     }
     const existingMember = mergedTeamMembers.find((m) => m.id === memberId);
@@ -323,7 +362,11 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
       prefix: `staff-avatar_${memberId}`,
     });
     if (!uploaded.success) {
-      onNotifyToast({ type: 'error', title: s.studioUploadAvatar, message: uploaded.error });
+      onNotifyToast({
+        type: 'error',
+        title: s.studioUploadAvatar,
+        message: uploaded.error,
+      });
       return;
     }
     const avatarUrl =
@@ -352,724 +395,791 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* 1. Global Background Treatment & Footer Attribution */}
-      <div
-        data-sq="card"
-        data-sq-border="solid"
-        className="p-4 bg-[var(--card)] space-y-3"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Palette size={15} className="text-[var(--brand-text)]" />
-            <h3 className="t-small font-semibold text-[var(--ink)]">
-              {s.studioBackgroundTitle}
-            </h3>
-          </div>
-          <label className="inline-flex items-center gap-2 text-xs cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={site.draftContent.showByAtriumBadge !== false}
-              onChange={(e) =>
-                onPatchDraft({
-                  draftContent: { showByAtriumBadge: e.target.checked },
-                })
-              }
-            />
-            <span>{s.studioShowByAtrium}</span>
-          </label>
-        </div>
+      {showTheme && (
+        <>
+          {/* 1. Global Background Treatment & Footer Attribution */}
+          <div
+            data-sq="card"
+            data-sq-border="solid"
+            className="p-4 bg-[var(--card)] space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Palette size={15} className="text-[var(--brand-text)]" />
+                <h3 className="t-small font-semibold text-[var(--ink)]">
+                  {s.studioBackgroundTitle}
+                </h3>
+              </div>
+              <div className="inline-flex items-center gap-2.5 text-xs text-[var(--ink)]">
+                <span className="t-cap text-[var(--muted)]">
+                  {s.studioShowByAtrium}
+                </span>
+                <Toggle
+                  size="sm"
+                  aria-label={s.studioShowByAtrium}
+                  checked={site.draftContent.showByAtriumBadge !== false}
+                  onCheckedChange={(checked) =>
+                    onPatchDraft({
+                      draftContent: { showByAtriumBadge: checked },
+                    })
+                  }
+                />
+              </div>
+            </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {BG_LIST.map((preset) => {
-            const active = currentBgId === preset.id;
-            const contrast = getContrastRatio(preset.inkPrimary, preset.surfaceBg);
-            return (
-              <button
-                key={preset.id}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {BG_LIST.map((preset) => {
+                const active = currentBgId === preset.id;
+                const contrast = getContrastRatio(preset.inkPrimary, preset.surfaceBg);
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      onPatchDraft({
+                        draftContent: { backgroundTreatment: preset.id },
+                      })
+                    }
+                    className={`p-2.5 rounded-xl border text-start transition-all ${
+                      active
+                        ? 'ring-2 ring-[var(--pri)] border-[var(--pri)]'
+                        : 'border-[var(--atr-divider)] hover:opacity-90'
+                    }`}
+                    style={{
+                      backgroundColor: preset.surfaceBg,
+                      color: preset.inkPrimary,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-1 text-xs font-semibold">
+                      <span className="truncate">
+                        {s[preset.labelKey as keyof typeof s] as string}
+                      </span>
+                      {active && <CheckCircle2 size={13} />}
+                    </div>
+                    <div className="text-[10px] opacity-75 mt-1 font-mono tabular-nums">
+                      AA {contrast.toFixed(1)}:1
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3. Hero Artwork / Photo Override */}
+          <div
+            data-sq="card"
+            data-sq-border="solid"
+            className="p-4 bg-[var(--card)] space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ImageIcon size={15} className="text-[var(--brand-text)]" />
+                <h3 className="t-small font-semibold text-[var(--ink)]">
+                  Hero Artwork & Media
+                </h3>
+              </div>
+              <Button
                 type="button"
-                onClick={() =>
+                tone="soft"
+                size="sm"
+                leading={<RefreshCw size={12} />}
+                onClick={() => {
                   onPatchDraft({
-                    draftContent: { backgroundTreatment: preset.id },
-                  })
-                }
-                className={`p-2.5 rounded-xl border text-start transition-all ${
-                  active
-                    ? 'ring-2 ring-[var(--pri,#E8643F)] border-[var(--pri,#E8643F)]'
-                    : 'border-black/10 hover:border-black/25'
-                }`}
-                style={{
-                  backgroundColor: preset.surfaceBg,
-                  color: preset.inkPrimary,
+                    draftContent: {
+                      heroVisualMode: 'generated_svg',
+                      heroIllustrationConfig: {
+                        motif: blueprint.defaultMotif,
+                        seed: 1,
+                        hueShift: 0,
+                      },
+                    },
+                  });
+                  setSvgError('');
                 }}
               >
-                <div className="flex items-center justify-between gap-1 text-xs font-semibold">
-                  <span className="truncate">{s[preset.labelKey as keyof typeof s] as string}</span>
-                  {active && <CheckCircle2 size={13} />}
+                {s.studioHeroResetArt}
+              </Button>
+            </div>
+
+            <Segmented
+              aria-label="Hero artwork mode"
+              size="sm"
+              value={heroMode}
+              onValueChange={(v) =>
+                onPatchDraft({
+                  draftContent: {
+                    heroVisualMode: v as 'generated_svg' | 'custom_photo' | 'custom_svg',
+                  },
+                })
+              }
+              options={[
+                { value: 'generated_svg', label: s.studioHeroArtModeSvg },
+                { value: 'custom_photo', label: s.studioHeroArtModePhoto },
+                { value: 'custom_svg', label: s.studioHeroArtModeCustomSvg },
+              ]}
+            />
+
+            {heroMode === 'generated_svg' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1 items-end">
+                <LabelSelect
+                  label={s.studioHeroMotifLabel}
+                  value={heroCfg.motif}
+                  onChange={(val) =>
+                    patchHeroConfig({ motif: val as MotifId })
+                  }
+                  height={36}
+                  options={MOTIF_IDS.map((m) => ({
+                    value: m,
+                    label: `Symbol ${m.toUpperCase()}`,
+                  }))}
+                />
+
+                <label className="flex flex-col gap-1 text-[var(--ink)]">
+                  <span className="text-[11px] font-medium text-[var(--muted)]">
+                    {s.studioHeroSeedLabel} ({heroCfg.seed})
+                  </span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={99}
+                    value={heroCfg.seed}
+                    onChange={(e) =>
+                      patchHeroConfig({ seed: Number(e.target.value) })
+                    }
+                    className="mt-1 accent-[var(--pri)]"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-[var(--ink)]">
+                  <span className="text-[11px] font-medium text-[var(--muted)]">
+                    Hue (
+                    {heroCfg.hueShift >= 0
+                      ? `+${heroCfg.hueShift}`
+                      : heroCfg.hueShift}
+                    °)
+                  </span>
+                  <input
+                    type="range"
+                    min={-35}
+                    max={35}
+                    value={heroCfg.hueShift}
+                    onChange={(e) =>
+                      patchHeroConfig({ hueShift: Number(e.target.value) })
+                    }
+                    className="mt-1 accent-[var(--pri)]"
+                  />
+                </label>
+              </div>
+            )}
+
+            {heroMode === 'custom_photo' && (
+              <div className="space-y-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    ref={heroPhotoInputRef}
+                    type="file"
+                    accept="image/*,.heic,.heif,.avif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void handleHeroPhotoUpload(file);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size="sm"
+                    leading={<Upload size={13} />}
+                    onClick={() => heroPhotoInputRef.current?.click()}
+                  >
+                    {s.studioHeroUploadPhoto}
+                  </Button>
+                  {site.draftContent.coverUrl && (
+                    <Button
+                      type="button"
+                      tone="soft"
+                      size="sm"
+                      leading={<Trash2 size={12} />}
+                      onClick={() => {
+                        const oldPath = site.draftContent.heroPhotoPath;
+                        onPatchDraft({
+                          draftContent: {
+                            heroVisualMode: 'generated_svg',
+                            coverUrl: undefined,
+                            heroPhotoPath: undefined,
+                            heroFocalPoint: undefined,
+                          },
+                        });
+                        if (oldPath) {
+                          void storageService.deleteScopedFiles('site-assets', [
+                            oldPath,
+                          ]);
+                        }
+                      }}
+                      className="text-rose-600 dark:text-rose-400"
+                    >
+                      {s.studioRemoveAvatar}
+                    </Button>
+                  )}
                 </div>
-                <div className="text-[10px] opacity-75 mt-1 font-mono tabular-nums">
-                  AA {contrast.toFixed(1)}:1
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
-      {/* 2. Modular Page Builder (Enable/Disable, Reorder, Inline Props & Per-Module Background) */}
-      <div
-        data-sq="card"
-        data-sq-border="solid"
-        className="p-4 bg-[var(--card)] space-y-3"
-      >
-        <div className="flex items-center gap-2">
-          <Layers size={15} className="text-[var(--brand-text)]" />
-          <div>
-            <h3 className="t-small font-semibold text-[var(--ink)]">
-              {s.studioModulesTitle}
-            </h3>
-            <p className="t-cap text-[var(--muted)]">{s.studioModulesHint}</p>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          {orderedModules.map((mod, idx) => {
-            const isExpanded = expandedModId === mod.id;
-            const middleModules = orderedModules.filter((m) => !m.locked);
-            const middleIdx = middleModules.findIndex((m) => m.id === mod.id);
-            const resolvedSurf = resolveModuleSurface(
-              currentBgId,
-              mod.backgroundStyle,
-              site.draftContent.accentHex
-            );
-            const fgRatio = getContrastRatio(resolvedSurf.fg, resolvedSurf.bg);
-            const accentWasAdjusted =
-              resolvedSurf.accent.toLowerCase() !==
-              (site.draftContent.accentHex || '').toLowerCase();
-
-            return (
-              <div
-                key={mod.id}
-                className="rounded-xl border border-black/10 bg-[var(--chip,#F8F6F3)]/60 overflow-hidden"
-              >
-                <div className="px-3 py-2 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {mod.locked ? (
-                      <Lock size={14} className="opacity-50 shrink-0" aria-label={s.studioLockedAnchor} />
-                    ) : (
-                      <input
-                        type="checkbox"
-                        checked={mod.enabled}
-                        onChange={() => toggleModuleEnabled(mod.id)}
-                        className="w-4 h-4 accent-[var(--pri,#E8643F)] shrink-0 cursor-pointer"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate flex items-center gap-1.5">
-                        <span>
-                          {mod.headingFr || mod.eyebrowFr || mod.kind.toUpperCase()}
-                        </span>
-                        <span className="text-[10px] font-mono opacity-55">
-                          #{idx + 1} · {mod.kind}
-                        </span>
-                      </div>
-                      <div className="text-[10px] opacity-65 flex items-center gap-2">
-                        <span>{mod.backgroundStyle || 'inherit'}</span>
-                        <span>· AA {fgRatio.toFixed(1)}:1</span>
-                        {accentWasAdjusted && (
-                          <span className="text-amber-700 font-medium">
-                            ({s.studioContrastAdjusted})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    {!mod.locked && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={middleIdx <= 0}
-                          aria-label={s.studioMoveUp}
-                          onClick={() => moveMiddleModule(mod.id, -1)}
-                          className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30 hover:bg-black/5"
-                        >
-                          <ArrowUp size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={middleIdx < 0 || middleIdx >= middleModules.length - 1}
-                          aria-label={s.studioMoveDown}
-                          onClick={() => moveMiddleModule(mod.id, 1)}
-                          className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30 hover:bg-black/5"
-                        >
-                          <ArrowDown size={13} />
-                        </button>
-                      </>
-                    )}
+                {site.draftContent.coverUrl && (
+                  <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--panel)] grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                     <button
                       type="button"
-                      onClick={() =>
-                        setExpandedModId(isExpanded ? null : mod.id)
-                      }
-                      className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center hover:bg-black/5"
-                      aria-expanded={isExpanded}
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const x = Math.round(
+                          Math.max(
+                            0,
+                            Math.min(
+                              100,
+                              ((e.clientX - rect.left) / rect.width) * 100
+                            )
+                          )
+                        );
+                        const y = Math.round(
+                          Math.max(
+                            0,
+                            Math.min(
+                              100,
+                              ((e.clientY - rect.top) / rect.height) * 100
+                            )
+                          )
+                        );
+                        onPatchDraft({
+                          draftContent: { heroFocalPoint: { x, y } },
+                        });
+                      }}
+                      aria-label={s.heroFocalPointLabel}
+                      className="relative h-28 w-full rounded-lg overflow-hidden border border-[var(--atr-divider)] cursor-crosshair bg-[#0E0B0A]"
                     >
-                      {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      <img
+                        src={site.draftContent.coverUrl}
+                        alt={s.heroFocalPointLabel}
+                        className="w-full h-full object-cover"
+                        style={{
+                          objectPosition: `${site.draftContent.heroFocalPoint?.x ?? 50}% ${site.draftContent.heroFocalPoint?.y ?? 50}%`,
+                        }}
+                      />
+                      <span
+                        className="w-3.5 h-3.5 rounded-full border-2 border-white bg-[var(--pri)] shadow -translate-x-1/2 -translate-y-1/2 pointer-events-none absolute"
+                        style={{
+                          left: `${site.draftContent.heroFocalPoint?.x ?? 50}%`,
+                          top: `${site.draftContent.heroFocalPoint?.y ?? 50}%`,
+                        }}
+                      />
                     </button>
-                  </div>
-                </div>
-
-                {isExpanded && (
-                  <div className="px-3 pb-3 pt-2 border-t border-black/10 space-y-2.5 bg-white/90 text-[#14110F] text-xs">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[11px] font-medium opacity-75">
-                          {s.studioBackgroundTitle}
+                    <div className="space-y-2 text-[11px] text-[var(--ink)]">
+                      <div className="font-semibold">
+                        {s.heroFocalPointLabel} (
+                        {site.draftContent.heroFocalPoint?.x ?? 50}% /{' '}
+                        {site.draftContent.heroFocalPoint?.y ?? 50}%)
+                      </div>
+                      <label className="flex flex-col gap-0.5">
+                        <span className="text-[var(--muted)]">
+                          X ({site.draftContent.heroFocalPoint?.x ?? 50}%)
                         </span>
-                        <select
-                          value={mod.backgroundStyle || 'inherit'}
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={site.draftContent.heroFocalPoint?.x ?? 50}
                           onChange={(e) =>
-                            patchModule(mod.id, {
-                              backgroundStyle: e.target.value as SiteModuleBackgroundStyle,
+                            onPatchDraft({
+                              draftContent: {
+                                heroFocalPoint: {
+                                  x: Number(e.target.value),
+                                  y: site.draftContent.heroFocalPoint?.y ?? 50,
+                                },
+                              },
                             })
                           }
-                          className="h-8 px-2 rounded-lg border border-black/15 bg-white text-[#14110F]"
-                        >
-                          {MODULE_BG_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {s[opt.labelKey] as string}
-                            </option>
-                          ))}
-                        </select>
+                          className="accent-[var(--pri)]"
+                        />
                       </label>
-
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[11px] font-medium opacity-75">
-                          Density
+                      <label className="flex flex-col gap-0.5">
+                        <span className="text-[var(--muted)]">
+                          Y ({site.draftContent.heroFocalPoint?.y ?? 50}%)
                         </span>
-                        <select
-                          value={mod.density || 'comfortable'}
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={site.draftContent.heroFocalPoint?.y ?? 50}
                           onChange={(e) =>
-                            patchModule(mod.id, {
-                              density: e.target.value as SiteModuleDensity,
+                            onPatchDraft({
+                              draftContent: {
+                                heroFocalPoint: {
+                                  x: site.draftContent.heroFocalPoint?.x ?? 50,
+                                  y: Number(e.target.value),
+                                },
+                              },
                             })
                           }
-                          className="h-8 px-2 rounded-lg border border-black/15 bg-white text-[#14110F]"
-                        >
-                          <option value="comfortable">Comfortable (56px)</option>
-                          <option value="compact">Compact (36px)</option>
-                        </select>
+                          className="accent-[var(--pri)]"
+                        />
                       </label>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <input
-                        type="text"
-                        value={mod.headingFr || ''}
-                        onChange={(e) =>
-                          patchModule(mod.id, { headingFr: e.target.value })
-                        }
-                        placeholder="Heading FR"
-                        className="h-8 px-2.5 rounded-lg border border-black/15 bg-white text-[#14110F]"
-                      />
-                      <input
-                        type="text"
-                        dir="rtl"
-                        value={mod.headingAr || ''}
-                        onChange={(e) =>
-                          patchModule(mod.id, { headingAr: e.target.value })
-                        }
-                        placeholder="العنوان AR"
-                        className="h-8 px-2.5 rounded-lg border border-black/15 bg-white text-[#14110F]"
-                      />
-                      <input
-                        type="text"
-                        value={mod.headingEn || ''}
-                        onChange={(e) =>
-                          patchModule(mod.id, { headingEn: e.target.value })
-                        }
-                        placeholder="Heading EN"
-                        className="h-8 px-2.5 rounded-lg border border-black/15 bg-white text-[#14110F]"
-                      />
                     </div>
                   </div>
                 )}
               </div>
-            );
-          })}
-        </div>
-      </div>
+            )}
 
-      {/* 3. Hero Artwork / Photo Override (SVG Preview Mode -> User Customizable Anytime) */}
-      <div
-        data-sq="card"
-        data-sq-border="solid"
-        className="p-4 bg-[var(--card)] space-y-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ImageIcon size={15} className="text-[var(--brand-text)]" />
-            <h3 className="t-small font-semibold text-[var(--ink)]">
-              Hero Artwork & Media
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              onPatchDraft({
-                draftContent: {
-                  heroVisualMode: 'generated_svg',
-                  heroIllustrationConfig: {
-                    motif: blueprint.defaultMotif,
-                    seed: 1,
-                    hueShift: 0,
-                  },
-                },
-              });
-              setSvgError('');
-            }}
-            className="text-xs font-medium text-[var(--brand-text)] hover:underline inline-flex items-center gap-1"
-          >
-            <RefreshCw size={12} />
-            <span>{s.studioHeroResetArt}</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {(
-            [
-              { id: 'generated_svg', label: s.studioHeroArtModeSvg },
-              { id: 'custom_photo', label: s.studioHeroArtModePhoto },
-              { id: 'custom_svg', label: s.studioHeroArtModeCustomSvg },
-            ] as const
-          ).map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              onClick={() =>
-                onPatchDraft({ draftContent: { heroVisualMode: mode.id } })
-              }
-              className={`px-3 py-2 rounded-xl border text-xs font-semibold text-start ${
-                heroMode === mode.id
-                  ? 'border-[var(--pri,#E8643F)] bg-[var(--pri,#E8643F)]/10'
-                  : 'border-black/10 opacity-75'
-              }`}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
-
-        {heroMode === 'generated_svg' && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
-            <label className="flex flex-col gap-1">
-              <span className="font-medium opacity-75">{s.studioHeroMotifLabel}</span>
-              <select
-                value={heroCfg.motif}
-                onChange={(e) =>
-                  patchHeroConfig({ motif: e.target.value as MotifId })
-                }
-                className="h-9 px-2.5 rounded-lg border border-black/15 bg-white text-[#14110F]"
-              >
-                {MOTIF_IDS.map((m) => (
-                  <option key={m} value={m}>
-                    Symbol {m.toUpperCase()}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-medium opacity-75">
-                {s.studioHeroSeedLabel} ({heroCfg.seed})
-              </span>
-              <input
-                type="range"
-                min={1}
-                max={99}
-                value={heroCfg.seed}
-                onChange={(e) => patchHeroConfig({ seed: Number(e.target.value) })}
-                className="mt-2 accent-[var(--pri,#E8643F)]"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-medium opacity-75">
-                Hue ({heroCfg.hueShift >= 0 ? `+${heroCfg.hueShift}` : heroCfg.hueShift}°)
-              </span>
-              <input
-                type="range"
-                min={-35}
-                max={35}
-                value={heroCfg.hueShift}
-                onChange={(e) =>
-                  patchHeroConfig({ hueShift: Number(e.target.value) })
-                }
-                className="mt-2 accent-[var(--pri,#E8643F)]"
-              />
-            </label>
-          </div>
-        )}
-
-        {heroMode === 'custom_photo' && (
-          <div className="space-y-3 pt-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                ref={heroPhotoInputRef}
-                type="file"
-                accept="image/*,.heic,.heif,.avif"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleHeroPhotoUpload(file);
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => heroPhotoInputRef.current?.click()}
-                className="px-3 py-2 rounded-xl border border-black/15 bg-white text-[#14110F] text-xs font-semibold inline-flex items-center gap-2 hover:bg-black/5"
-              >
-                <Upload size={13} />
-                <span>{s.studioHeroUploadPhoto}</span>
-              </button>
-              {site.draftContent.coverUrl && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const oldPath = site.draftContent.heroPhotoPath;
-                    onPatchDraft({
-                      draftContent: {
-                        heroVisualMode: 'generated_svg',
-                        coverUrl: undefined,
-                        heroPhotoPath: undefined,
-                        heroFocalPoint: undefined,
-                      },
-                    });
-                    if (oldPath) {
-                      void storageService.deleteScopedFiles('site-assets', [oldPath]);
+            {heroMode === 'custom_svg' && (
+              <div className="space-y-2 pt-1">
+                <LabelTextarea
+                  label={s.studioHeroArtModeCustomSvg}
+                  rows={3}
+                  value={heroCfg.customSvgMarkup || ''}
+                  onChange={(raw) => {
+                    if (!raw.trim()) {
+                      setSvgError('');
+                      patchHeroConfig({ customSvgMarkup: '' });
+                      return;
+                    }
+                    const result = sanitizeSvgMarkup(raw);
+                    if (!result.ok) {
+                      const errMsg =
+                        'error' in result ? result.error : 'Unsafe SVG markup.';
+                      setSvgError(errMsg);
+                    } else {
+                      setSvgError('');
+                      patchHeroConfig({ customSvgMarkup: result.svg });
                     }
                   }}
-                  className="text-xs text-red-600 hover:underline inline-flex items-center gap-1"
-                >
-                  <Trash2 size={12} />
-                  <span>{s.studioRemoveAvatar}</span>
-                </button>
-              )}
-            </div>
-
-            {site.draftContent.coverUrl && (
-              <div className="p-3 rounded-xl border border-black/10 bg-black/[0.02] grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const x = Math.round(
-                      Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100))
-                    );
-                    const y = Math.round(
-                      Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100))
-                    );
-                    onPatchDraft({ draftContent: { heroFocalPoint: { x, y } } });
-                  }}
-                  aria-label={s.heroFocalPointLabel}
-                  className="relative h-28 w-full rounded-lg overflow-hidden border border-black/15 cursor-crosshair bg-[#0E0B0A]"
-                >
-                  <img
-                    src={site.draftContent.coverUrl}
-                    alt={s.heroFocalPointLabel}
-                    className="w-full h-full object-cover"
-                    style={{
-                      objectPosition: `${site.draftContent.heroFocalPoint?.x ?? 50}% ${site.draftContent.heroFocalPoint?.y ?? 50}%`,
-                    }}
-                  />
-                  <span
-                    className="w-3.5 h-3.5 rounded-full border-2 border-white bg-[var(--pri,#E8643F)] shadow -translate-x-1/2 -translate-y-1/2 pointer-events-none absolute"
-                    style={{
-                      left: `${site.draftContent.heroFocalPoint?.x ?? 50}%`,
-                      top: `${site.draftContent.heroFocalPoint?.y ?? 50}%`,
-                    }}
-                  />
-                </button>
-                <div className="space-y-2 text-[11px]">
-                  <div className="font-semibold">
-                    {s.heroFocalPointLabel} (
-                    {site.draftContent.heroFocalPoint?.x ?? 50}% /{' '}
-                    {site.draftContent.heroFocalPoint?.y ?? 50}%)
-                  </div>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="opacity-70">X ({site.draftContent.heroFocalPoint?.x ?? 50}%)</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={site.draftContent.heroFocalPoint?.x ?? 50}
-                      onChange={(e) =>
-                        onPatchDraft({
-                          draftContent: {
-                            heroFocalPoint: {
-                              x: Number(e.target.value),
-                              y: site.draftContent.heroFocalPoint?.y ?? 50,
-                            },
-                          },
-                        })
-                      }
-                      className="accent-[var(--pri,#E8643F)]"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="opacity-70">Y ({site.draftContent.heroFocalPoint?.y ?? 50}%)</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={site.draftContent.heroFocalPoint?.y ?? 50}
-                      onChange={(e) =>
-                        onPatchDraft({
-                          draftContent: {
-                            heroFocalPoint: {
-                              x: site.draftContent.heroFocalPoint?.x ?? 50,
-                              y: Number(e.target.value),
-                            },
-                          },
-                        })
-                      }
-                      className="accent-[var(--pri,#E8643F)]"
-                    />
-                  </label>
-                </div>
+                  placeholder='<svg viewBox="0 0 560 440">...</svg>'
+                />
+                {svgError && (
+                  <p className="text-xs text-rose-600 dark:text-rose-400">
+                    {svgError}
+                  </p>
+                )}
               </div>
             )}
           </div>
-        )}
+        </>
+      )}
 
-        {heroMode === 'custom_svg' && (
-          <div className="space-y-2 pt-1">
-            <textarea
-              rows={3}
-              value={heroCfg.customSvgMarkup || ''}
-              onChange={(e) => {
-                const raw = e.target.value;
-                if (!raw.trim()) {
-                  setSvgError('');
-                  patchHeroConfig({ customSvgMarkup: '' });
-                  return;
-                }
-                const result = sanitizeSvgMarkup(raw);
-                if (!result.ok) {
-                  const errMsg = 'error' in result ? result.error : 'Unsafe SVG markup.';
-                  setSvgError(errMsg);
-                } else {
-                  setSvgError('');
-                  patchHeroConfig({ customSvgMarkup: result.svg });
-                }
-              }}
-              placeholder='<svg viewBox="0 0 560 440">...</svg>'
-              className="w-full p-2.5 rounded-xl border border-black/15 bg-white font-mono text-xs text-[#14110F]"
-            />
-            {svgError && <p className="text-xs text-red-600">{svgError}</p>}
+      {showModules && (
+        <div
+          data-sq="card"
+          data-sq-border="solid"
+          className="p-4 bg-[var(--card)] space-y-3"
+        >
+          <div className="flex items-center gap-2">
+            <Layers size={15} className="text-[var(--brand-text)]" />
+            <div>
+              <h3 className="t-small font-semibold text-[var(--ink)]">
+                {s.studioModulesTitle}
+              </h3>
+              <p className="t-cap text-[var(--muted)]">{s.studioModulesHint}</p>
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* 4. Google Maps Platform Locations & Pin Picker */}
-      <div
-        data-sq="card"
-        data-sq-border="solid"
-        className="p-4 bg-[var(--card)] space-y-3"
-      >
-        <div className="flex items-center gap-2">
-          <MapPin size={15} className="text-[var(--brand-text)]" />
-          <h3 className="t-small font-semibold text-[var(--ink)]">
-            {s.studioLocationSearch}
-          </h3>
-        </div>
-        <StudioLocationPicker
-          locations={locations}
-          onChange={handleLocationsChange}
-          lang={uiLang}
-          category={category}
-        />
-      </div>
-
-      {/* 5. Synchronized ERP & Custom Team Members */}
-      <div
-        data-sq="card"
-        data-sq-border="solid"
-        className="p-4 bg-[var(--card)] space-y-3"
-      >
-        <div className="flex items-center gap-2">
-          <Users size={15} className="text-[var(--brand-text)]" />
-          <h3 className="t-small font-semibold text-[var(--ink)]">
-            {s.studioStaffAvatarsTitle}
-          </h3>
-        </div>
-
-        {mergedTeamMembers.length > 0 && (
           <div className="space-y-2">
-            {mergedTeamMembers.map((member, mIdx) => (
-              <div
-                key={member.id}
-                className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-black/10 bg-white/90 text-[#14110F] text-xs"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <input
-                    type="checkbox"
-                    checked={member.isVisible !== false}
-                    onChange={(e) =>
-                      updateTeamMembers(
-                        mergedTeamMembers.map((m) =>
-                          m.id === member.id ? { ...m, isVisible: e.target.checked } : m
-                        )
-                      )
-                    }
-                    className="w-4 h-4 accent-[var(--pri,#E8643F)] shrink-0"
-                  />
-                  {member.avatarUrl ? (
-                    <img
-                      src={member.avatarUrl}
-                      alt={member.name}
-                      className="w-8 h-8 rounded-full object-cover shrink-0 border border-black/10"
-                    />
-                  ) : (
-                    <span className="w-8 h-8 rounded-full bg-black/10 flex items-center justify-center font-bold text-[11px] shrink-0">
-                      {member.name.slice(0, 2).toUpperCase()}
+            {orderedModules.map((mod, idx) => {
+              const middleModules = orderedModules.filter((m) => !m.locked);
+              const middleIdx = middleModules.findIndex((m) => m.id === mod.id);
+              const resolvedSurf = resolveModuleSurface(
+                currentBgId,
+                mod.backgroundStyle,
+                site.draftContent.accentHex
+              );
+              const fgRatio = getContrastRatio(resolvedSurf.fg, resolvedSurf.bg);
+              const accentWasAdjusted =
+                resolvedSurf.accent.toLowerCase() !==
+                (site.draftContent.accentHex || '').toLowerCase();
+
+              return (
+                <SettingsAccordionRow
+                  key={mod.id}
+                  id={mod.id}
+                  isExpanded={modulesExpandGroup.isExpanded(mod.id)}
+                  onToggle={modulesExpandGroup.toggle}
+                  title={
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <span className="truncate">
+                        {mod.headingFr ||
+                          mod.eyebrowFr ||
+                          mod.kind.toUpperCase()}
+                      </span>
+                      <span className="text-[10px] font-mono text-[var(--muted)] shrink-0">
+                        #{idx + 1} · {mod.kind}
+                      </span>
                     </span>
-                  )}
-                  <div className="min-w-0">
-                    <div className="font-semibold truncate">{member.name}</div>
-                    <div className="text-[11px] opacity-70 truncate">{member.roleFr}</div>
+                  }
+                  summary={
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <span>{mod.backgroundStyle || 'inherit'}</span>
+                      <span className="font-mono tabular-nums">
+                        · AA {fgRatio.toFixed(1)}:1
+                      </span>
+                      {accentWasAdjusted && (
+                        <span className="text-amber-600 dark:text-amber-300 font-medium">
+                          ({s.studioContrastAdjusted})
+                        </span>
+                      )}
+                    </span>
+                  }
+                  inlineControl={
+                    <div className="flex items-center gap-1.5">
+                      {!mod.locked && (
+                        <>
+                          <Button
+                            type="button"
+                            tone="soft"
+                            size="sm"
+                            shape="squircle"
+                            iconOnly
+                            disabled={middleIdx <= 0}
+                            aria-label={s.studioMoveUp}
+                            onClick={() => moveMiddleModule(mod.id, -1)}
+                          >
+                            <ArrowUp size={12} />
+                          </Button>
+                          <Button
+                            type="button"
+                            tone="soft"
+                            size="sm"
+                            shape="squircle"
+                            iconOnly
+                            disabled={
+                              middleIdx < 0 ||
+                              middleIdx >= middleModules.length - 1
+                            }
+                            aria-label={s.studioMoveDown}
+                            onClick={() => moveMiddleModule(mod.id, 1)}
+                          >
+                            <ArrowDown size={12} />
+                          </Button>
+                        </>
+                      )}
+                      {mod.locked ? (
+                        <Lock
+                          size={14}
+                          className="text-[var(--muted)] mx-1 shrink-0"
+                          aria-label={s.studioLockedAnchor}
+                        />
+                      ) : (
+                        <Toggle
+                          size="sm"
+                          checked={mod.enabled}
+                          onCheckedChange={() => toggleModuleEnabled(mod.id)}
+                          aria-label={
+                            mod.headingFr || mod.eyebrowFr || mod.kind
+                          }
+                        />
+                      )}
+                    </div>
+                  }
+                >
+                  <div className="space-y-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <LabelSelect
+                        label={s.studioBackgroundTitle}
+                        value={mod.backgroundStyle || 'inherit'}
+                        onChange={(val) =>
+                          patchModule(mod.id, {
+                            backgroundStyle: val as SiteModuleBackgroundStyle,
+                          })
+                        }
+                        height={36}
+                        options={MODULE_BG_OPTIONS.map((opt) => ({
+                          value: opt.value,
+                          label: s[opt.labelKey] as string,
+                        }))}
+                      />
+
+                      <LabelSelect
+                        label={s.studioDensityLabel}
+                        value={mod.density || 'comfortable'}
+                        onChange={(val) =>
+                          patchModule(mod.id, {
+                            density: val as SiteModuleDensity,
+                          })
+                        }
+                        height={36}
+                        options={[
+                          {
+                            value: 'comfortable',
+                            label: s.studioDensityComfortable,
+                          },
+                          { value: 'compact', label: s.studioDensityCompact },
+                        ]}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <LabelInput
+                        label="Heading (FR)"
+                        value={mod.headingFr || ''}
+                        onChange={(val) =>
+                          patchModule(mod.id, { headingFr: val })
+                        }
+                        height={36}
+                      />
+                      <LabelInput
+                        label="العنوان (AR)"
+                        value={mod.headingAr || ''}
+                        onChange={(val) =>
+                          patchModule(mod.id, { headingAr: val })
+                        }
+                        height={36}
+                      />
+                      <LabelInput
+                        label="Heading (EN)"
+                        value={mod.headingEn || ''}
+                        onChange={(val) =>
+                          patchModule(mod.id, { headingEn: val })
+                        }
+                        height={36}
+                      />
+                    </div>
                   </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={mIdx === 0}
-                    aria-label={s.studioMoveUp}
-                    onClick={() => moveTeamMember(member.id, -1)}
-                    className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30"
-                  >
-                    <ArrowUp size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={mIdx >= mergedTeamMembers.length - 1}
-                    aria-label={s.studioMoveDown}
-                    onClick={() => moveTeamMember(member.id, 1)}
-                    className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30"
-                  >
-                    <ArrowDown size={12} />
-                  </button>
-                  <label className="px-2.5 py-1 rounded-lg border border-black/15 bg-white text-[#14110F] hover:bg-black/5 cursor-pointer font-medium inline-flex items-center gap-1">
-                    <Upload size={11} />
-                    <span>{s.studioUploadAvatar}</span>
-                    <input
-                      type="file"
-                      accept="image/*,.heic,.heif,.avif"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void handleStaffAvatarUpload(member.id, file);
-                      }}
-                    />
-                  </label>
-                  {member.avatarUrl && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const oldAvatarPath = member.avatarPath;
-                        updateTeamMembers(
-                          mergedTeamMembers.map((m) =>
-                            m.id === member.id
-                              ? { ...m, avatarUrl: undefined, avatarPath: undefined }
-                              : m
-                          )
-                        );
-                        if (oldAvatarPath) {
-                          void storageService.deleteScopedFiles('site-assets', [oldAvatarPath]);
-                        }
-                      }}
-                      className="text-red-600 hover:underline"
-                    >
-                      {s.studioRemoveAvatar}
-                    </button>
-                  )}
-                  {!member.staffId && (
-                    <button
-                      type="button"
-                      aria-label={s.studioRemoveAvatar}
-                      onClick={() => {
-                        if (member.avatarPath) {
-                          void storageService.deleteScopedFiles('site-assets', [member.avatarPath]);
-                        }
-                        updateTeamMembers(
-                          mergedTeamMembers.filter((m) => m.id !== member.id)
-                        );
-                      }}
-                      className="w-7 h-7 rounded-lg border border-red-200 bg-red-50 text-red-600 flex items-center justify-center"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
+                </SettingsAccordionRow>
+              );
+            })}
           </div>
-        )}
-
-        <div className="p-2.5 rounded-xl border border-black/10 bg-black/[0.02] flex flex-wrap gap-2 text-xs">
-          <input
-            type="text"
-            value={newTeamName}
-            onChange={(e) => setNewTeamName(e.target.value)}
-            placeholder={s.fullNameLabel}
-            className="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-black/15 bg-white text-[#14110F]"
-          />
-          <input
-            type="text"
-            value={newTeamRole}
-            onChange={(e) => setNewTeamRole(e.target.value)}
-            placeholder="Role / Specialty"
-            className="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-black/15 bg-white text-[#14110F]"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              if (!newTeamName.trim()) return;
-              const entry: SiteTeamMemberRecord = {
-                id: `custom-tm-${Date.now()}`,
-                name: newTeamName.trim(),
-                roleFr: newTeamRole.trim() || 'Team',
-                roleAr: newTeamRole.trim() || 'فريق',
-                roleEn: newTeamRole.trim() || 'Team',
-                isVisible: true,
-              };
-              updateTeamMembers([...mergedTeamMembers, entry]);
-              setNewTeamName('');
-              setNewTeamRole('');
-            }}
-            className="px-3 h-8 rounded-lg bg-[#14110F] text-white font-semibold inline-flex items-center gap-1"
-          >
-            <Plus size={12} />
-            <span>Add</span>
-          </button>
         </div>
-      </div>
+      )}
 
-      {/* 6. Custom Section Collections CRUD */}
-      <CustomSectionsCrudPanel
-        customSections={(site.draftContent.customSectionsData || {}) as Record<string, unknown>}
-        category={category}
-        lang={uiLang}
-        onUpdateCustomSections={(nextCustom) =>
-          onPatchDraft({
-            draftContent: {
-              customSectionsData: nextCustom,
-            },
-          })
-        }
-      />
+      {showContent && (
+        <div className="space-y-3">
+          {/* Locations Accordion */}
+          <SettingsAccordionRow
+            id="locations"
+            icon={<MapPin size={16} />}
+            title={s.studioLocationSearch}
+            summary={`${locations.length} ${s.branchSwitcher}`}
+            isExpanded={contentExpandGroup.isExpanded('locations')}
+            onToggle={contentExpandGroup.toggle}
+          >
+            <StudioLocationPicker
+              locations={locations}
+              onChange={handleLocationsChange}
+              lang={uiLang}
+              category={category}
+            />
+          </SettingsAccordionRow>
+
+          {/* Team Members Accordion */}
+          <SettingsAccordionRow
+            id="team"
+            icon={<Users size={16} />}
+            title={s.studioStaffAvatarsTitle}
+            summary={`${mergedTeamMembers.filter((m) => m.isVisible !== false).length} / ${mergedTeamMembers.length}`}
+            isExpanded={contentExpandGroup.isExpanded('team')}
+            onToggle={contentExpandGroup.toggle}
+          >
+            <div className="space-y-3">
+              {mergedTeamMembers.length > 0 && (
+                <div className="space-y-2">
+                  {mergedTeamMembers.map((member, mIdx) => (
+                    <div
+                      key={member.id}
+                      className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[10px] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Toggle
+                          size="sm"
+                          checked={member.isVisible !== false}
+                          onCheckedChange={(checked) =>
+                            updateTeamMembers(
+                              mergedTeamMembers.map((m) =>
+                                m.id === member.id
+                                  ? { ...m, isVisible: checked }
+                                  : m
+                              )
+                            )
+                          }
+                          aria-label={member.name}
+                        />
+                        {member.avatarUrl ? (
+                          <img
+                            src={member.avatarUrl}
+                            alt={member.name}
+                            className="w-8 h-8 rounded-full object-cover shrink-0 border border-[var(--atr-divider)]"
+                          />
+                        ) : (
+                          <span className="w-8 h-8 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-bold text-[11px] shrink-0">
+                            {member.name.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-semibold truncate">
+                            {member.name}
+                          </div>
+                          <div className="text-[11px] text-[var(--muted)] truncate">
+                            {member.roleFr}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size="sm"
+                          shape="squircle"
+                          iconOnly
+                          disabled={mIdx === 0}
+                          aria-label={s.studioMoveUp}
+                          onClick={() => moveTeamMember(member.id, -1)}
+                        >
+                          <ArrowUp size={12} />
+                        </Button>
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size="sm"
+                          shape="squircle"
+                          iconOnly
+                          disabled={mIdx >= mergedTeamMembers.length - 1}
+                          aria-label={s.studioMoveDown}
+                          onClick={() => moveTeamMember(member.id, 1)}
+                        >
+                          <ArrowDown size={12} />
+                        </Button>
+                        <label className="px-2.5 py-1.5 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer font-medium inline-flex items-center gap-1 transition-colors">
+                          <Upload size={11} />
+                          <span>{s.studioUploadAvatar}</span>
+                          <input
+                            type="file"
+                            accept="image/*,.heic,.heif,.avif"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file)
+                                void handleStaffAvatarUpload(member.id, file);
+                            }}
+                          />
+                        </label>
+                        {member.avatarUrl && (
+                          <Button
+                            type="button"
+                            tone="soft"
+                            size="sm"
+                            onClick={() => {
+                              const oldAvatarPath = member.avatarPath;
+                              updateTeamMembers(
+                                mergedTeamMembers.map((m) =>
+                                  m.id === member.id
+                                    ? {
+                                        ...m,
+                                        avatarUrl: undefined,
+                                        avatarPath: undefined,
+                                      }
+                                    : m
+                                )
+                              );
+                              if (oldAvatarPath) {
+                                void storageService.deleteScopedFiles(
+                                  'site-assets',
+                                  [oldAvatarPath]
+                                );
+                              }
+                            }}
+                            className="text-rose-600 dark:text-rose-400"
+                          >
+                            {s.studioRemoveAvatar}
+                          </Button>
+                        )}
+                        {!member.staffId && (
+                          <Button
+                            type="button"
+                            tone="soft"
+                            size="sm"
+                            shape="squircle"
+                            iconOnly
+                            aria-label={s.studioRemoveAvatar}
+                            onClick={() => {
+                              if (member.avatarPath) {
+                                void storageService.deleteScopedFiles(
+                                  'site-assets',
+                                  [member.avatarPath]
+                                );
+                              }
+                              updateTeamMembers(
+                                mergedTeamMembers.filter(
+                                  (m) => m.id !== member.id
+                                )
+                              );
+                            }}
+                            className="text-rose-600 dark:text-rose-400"
+                          >
+                            <Trash2 size={12} />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--chip)] flex flex-wrap items-end gap-2 text-xs">
+                <div className="flex-1 min-w-[130px]">
+                  <LabelInput
+                    label={s.fullNameLabel}
+                    value={newTeamName}
+                    onChange={setNewTeamName}
+                    height={36}
+                  />
+                </div>
+                <div className="flex-1 min-w-[130px]">
+                  <LabelInput
+                    label="Role / Specialty"
+                    value={newTeamRole}
+                    onChange={setNewTeamRole}
+                    height={36}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  tone="accent"
+                  size="sm"
+                  leading={<Plus size={12} />}
+                  onClick={() => {
+                    if (!newTeamName.trim()) return;
+                    const entry: SiteTeamMemberRecord = {
+                      id: `custom-tm-${Date.now()}`,
+                      name: newTeamName.trim(),
+                      roleFr: newTeamRole.trim() || 'Team',
+                      roleAr: newTeamRole.trim() || 'فريق',
+                      roleEn: newTeamRole.trim() || 'Team',
+                      isVisible: true,
+                    };
+                    updateTeamMembers([...mergedTeamMembers, entry]);
+                    setNewTeamName('');
+                    setNewTeamRole('');
+                  }}
+                >
+                  {s.studioAddMember}
+                </Button>
+              </div>
+            </div>
+          </SettingsAccordionRow>
+
+          {/* Custom Section Collections CRUD */}
+          <CustomSectionsCrudPanel
+            customSections={
+              (site.draftContent.customSectionsData || {}) as Record<
+                string,
+                unknown
+              >
+            }
+            category={category}
+            lang={uiLang}
+            onUpdateCustomSections={(nextCustom) =>
+              onPatchDraft({
+                draftContent: {
+                  customSectionsData: nextCustom,
+                },
+              })
+            }
+          />
+        </div>
+      )}
     </div>
   );
 };

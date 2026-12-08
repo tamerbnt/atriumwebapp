@@ -38,8 +38,14 @@ export const RevealItem: React.FC<RevealItemProps> = ({
 
     const rootEl = scrollContainerRef?.current ?? null;
     const rootHeight = rootEl ? rootEl.clientHeight : window.innerHeight || 720;
-    const elHeight = el.getBoundingClientRect().height;
-    const threshold = elHeight > rootHeight * 0.7 ? 0.05 : MOTION_BEHAVIOR.revealThreshold;
+    const rect = el.getBoundingClientRect();
+    const rootBottom = rootEl ? rootEl.getBoundingClientRect().bottom : window.innerHeight || 720;
+    if (rect.top < rootBottom - 20) {
+      setVisible(true);
+      return;
+    }
+
+    const threshold = rect.height > rootHeight * 0.7 ? 0.05 : MOTION_BEHAVIOR.revealThreshold;
 
     const observer = new IntersectionObserver(
       (entries) => {

@@ -200,13 +200,30 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
       : formatMoney(Math.round(item.priceCentimes / 100), item.currency || 'DZD', ctx.lang);
     const fallbackMotif = generateCardMotifSvg(0, ctx.accentHex);
 
+    const openQuickView = () => {
+      ctx.onOpenItemDetail({
+        kind: 'listing',
+        id: item.id,
+        title,
+        description: desc,
+        badge,
+        priceLabel,
+        imageUrl: item.photoUrl || undefined,
+        svgHtml: !item.photoUrl ? fallbackMotif : undefined,
+        available: item.available,
+        canAddCart,
+        catalogItem: item,
+      });
+    };
+
     return (
       <RevealItem key={item.id} staggerIndex={0}>
         <article
           data-listings-layout="single_split"
-          className="k4 grid grid-cols-1 md:grid-cols-12 gap-6 items-center text-start"
+          onClick={openQuickView}
+          className="k4 atr-cq-split1 text-start cursor-pointer"
         >
-          <div className="md:col-span-5 relative aspect-[4/3] w-full rounded-[12px] overflow-hidden bg-[#0E0B0A]">
+          <div className="relative aspect-[4/3] w-full rounded-[12px] overflow-hidden bg-[#0E0B0A]">
             {item.photoUrl ? (
               <picture className="w-full h-full block">
                 <img
@@ -223,7 +240,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
             )}
             {badge && (
               <span
-                className="absolute top-3 start-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide text-white"
+                className="absolute top-3 start-3 px-2.5 py-1 rounded-[6px] text-[11px] font-bold uppercase tracking-wide text-white"
                 style={{ backgroundColor: ctx.accentHex }}
               >
                 {badge}
@@ -231,10 +248,10 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
             )}
           </div>
 
-          <div className="md:col-span-7 flex flex-col justify-between gap-5">
+          <div className="flex flex-col justify-between gap-5">
             <div className="space-y-2.5">
               <h3
-                className="text-2xl sm:text-3xl font-bold uppercase tracking-wide"
+                className="text-2xl font-bold uppercase tracking-wide"
                 style={{
                   fontFamily: ctx.isRtl
                     ? "'Cairo', sans-serif"
@@ -245,7 +262,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
               </h3>
               {desc && (
                 <p
-                  className="text-sm sm:text-base leading-relaxed"
+                  className="text-sm leading-relaxed"
                   style={{ color: 'var(--mod-muted, #5A534C)' }}
                 >
                   {desc}
@@ -264,7 +281,10 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 size="sm"
                 variant={canAddCart && !item.priceOnRequest ? 'accent' : 'ghost'}
                 disabled={!item.available}
-                onClick={() => handleAction(item)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleAction(item);
+                }}
               >
                 {canAddCart && !item.priceOnRequest ? (
                   <>
@@ -286,7 +306,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
     <SectionShell ctx={ctx} module={module}>
       <div className="space-y-6">
         {(totalCount >= 4 || categories.length > 1) && (
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="atr-cq-toolbar">
             {categories.length > 1 && (
               <div className="overflow-x-auto pb-1">
                 <TabUnderlineBar
@@ -322,7 +342,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   <option value="price_asc">{s.sortPriceAsc}</option>
                   <option value="price_desc">{s.sortPriceDesc}</option>
                 </select>
-                <div className="relative w-full sm:w-64 shrink-0">
+                <div className="relative atr-cq-search shrink-0">
                   <Search
                     size={15}
                     className="absolute start-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"
@@ -371,15 +391,13 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                     : 'standard'
               }
               data-virtualized-window={isHugeVirtualized ? 'true' : undefined}
-              className={`grid gap-5 ${
+              className={
                 displayedItems.length === 1
-                  ? 'grid-cols-1 max-w-xl'
-                  : displayedItems.length === 2
-                    ? 'grid-cols-1 md:grid-cols-2'
-                    : isRestaurantVariant
-                      ? 'grid-cols-1 md:grid-cols-2'
-                      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-              }`}
+                  ? 'grid grid-cols-1 max-w-xl gap-5'
+                  : displayedItems.length === 2 || isRestaurantVariant
+                    ? 'atr-cq-g2'
+                    : 'atr-cq-g3'
+              }
             >
               {displayedItems.map((item, idx) => {
                 const title =
@@ -409,9 +427,28 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
 
                 const fallbackMotif = generateCardMotifSvg(idx % 6, ctx.accentHex);
 
+                const openQuickView = () => {
+                  ctx.onOpenItemDetail({
+                    kind: 'listing',
+                    id: item.id,
+                    title,
+                    description: desc,
+                    badge,
+                    priceLabel,
+                    imageUrl: item.photoUrl || undefined,
+                    svgHtml: !item.photoUrl ? fallbackMotif : undefined,
+                    available: item.available,
+                    canAddCart,
+                    catalogItem: item,
+                  });
+                };
+
                 return (
                   <RevealItem key={item.id} staggerIndex={idx}>
-                    <article className="k4 h-full flex flex-col justify-between gap-4 text-start">
+                    <article
+                      onClick={openQuickView}
+                      className="k4 h-full flex flex-col justify-between gap-4 text-start cursor-pointer"
+                    >
                       <div className="space-y-3">
                         <div className="relative h-40 w-full rounded-[10px] overflow-hidden bg-[#0E0B0A]">
                           {item.photoUrl ? (
@@ -430,7 +467,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                           )}
                           {badge && (
                             <span
-                              className="absolute top-2.5 start-2.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide text-white"
+                              className="absolute top-2.5 start-2.5 px-2.5 py-1 rounded-[6px] text-[11px] font-bold uppercase tracking-wide text-white"
                               style={{ backgroundColor: ctx.accentHex }}
                             >
                               {badge}
@@ -471,7 +508,10 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                           size="sm"
                           variant={canAddCart && !item.priceOnRequest ? 'accent' : 'ghost'}
                           disabled={!item.available}
-                          onClick={() => handleAction(item)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleAction(item);
+                          }}
                         >
                           {canAddCart && !item.priceOnRequest ? (
                             <>

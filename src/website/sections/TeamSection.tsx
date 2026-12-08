@@ -31,7 +31,7 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ ctx, module }) => {
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="atr-cq-g4">
         {members.map((member, idx) => {
           const role = pickLocalized(ctx.lang, {
             fr: member.roleFr,
@@ -50,10 +50,14 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ ctx, module }) => {
               <article
                 className="k4 flex flex-col items-start gap-3 text-start cursor-pointer"
                 onClick={() => {
-                  ctx.onSelectForForm({ staffName: member.name, targetStep: 2 });
-                  const formId =
-                    ctx.modules.find((m) => m.kind === 'form')?.id || 'final_cta';
-                  ctx.onScrollToSection(`#${formId}`);
+                  ctx.onOpenItemDetail({
+                    kind: 'team',
+                    id: member.id || member.name,
+                    name: member.name,
+                    role,
+                    imageUrl: member.avatarUrl || member.photoUrl,
+                    initials,
+                  });
                 }}
               >
                 {member.avatarUrl || member.photoUrl ? (

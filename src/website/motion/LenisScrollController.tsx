@@ -58,7 +58,7 @@ export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
         headerRef.current.classList.toggle('cp', isCompactHeader);
       }
       if (parallaxTargetRef?.current && !reducedMotion) {
-        const pxY = Math.min(120, Math.max(0, Math.round(y * MOTION_BEHAVIOR.parallaxFactor * 10) / 10));
+        const pxY = Math.min(28, Math.max(0, Math.round(y * MOTION_BEHAVIOR.parallaxFactor * 10) / 10));
         parallaxTargetRef.current.style.transform = `translate3d(0, ${pxY}px, 0)`;
       } else if (parallaxTargetRef?.current && reducedMotion) {
         parallaxTargetRef.current.style.transform = 'none';

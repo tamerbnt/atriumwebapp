@@ -38,10 +38,7 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({
         ['--a-fg' as string]: accentFg,
       }}
     >
-      <div
-        className="mx-auto w-full max-w-[1440px] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6"
-        style={{ padding: '64px clamp(20px, 4.5vw, 64px)' }}
-      >
+      <div className="atr-fcta-pad">
         <div className="space-y-2 max-w-2xl text-start">
           {hdr.eyebrow && <span className="atr-cap">{hdr.eyebrow}</span>}
           <h2 className="atr-sec-title" style={{ color: fg }}>

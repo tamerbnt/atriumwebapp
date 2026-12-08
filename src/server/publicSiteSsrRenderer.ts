@@ -208,13 +208,13 @@ html,body{margin:0;padding:0;min-height:100%}
 .atr-sec{width:100%;border-top:1px solid var(--mod-line,#E4DCD5);background:var(--mod-bg);color:var(--mod-fg);transition:background-color .24s,color .24s}
 .atr-hdr-row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;max-width:1440px;margin:0 auto}
 .atr-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;min-width:0}
-.atr-brand-mark{width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex-shrink:0;overflow:hidden;border:1px solid rgba(0,0,0,.1)}
+.atr-brand-mark{width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex-shrink:0;overflow:hidden;border:1px solid rgba(128,120,112,.2)}
 .atr-brand-name{font-weight:700;font-size:18px;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .atr-langs{display:inline-flex;align-items:center;border-radius:8px;border:1px solid rgba(128,120,112,.25);padding:2px;gap:2px}
 .atr-lang-btn{padding:4px 8px;border-radius:6px;font-size:12px;font-weight:600;text-decoration:none;color:inherit}
-.atr-lang-btn.act{background:var(--a);color:#fff}
-.atr-cart-btn{position:relative;width:40px;height:40px;border-radius:999px;border:1px solid rgba(128,120,112,.3);display:inline-flex;align-items:center;justify-content:center;color:inherit}
-.atr-cart-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--a);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.atr-lang-btn.act{background:var(--a);color:var(--a-fg,#fff)}
+.atr-cart-btn{position:relative;width:40px;height:40px;border-radius:10px;border:1px solid rgba(128,120,112,.3);display:inline-flex;align-items:center;justify-content:center;color:inherit}
+.atr-cart-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--a);color:var(--a-fg,#fff);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .atr-mob-menu-btn{display:none;width:38px;height:38px;border-radius:10px;border:1px solid rgba(128,120,112,.3);align-items:center;justify-content:center;color:inherit;flex-shrink:0}
 .atr-mob-drawer{position:absolute;top:100%;inset-inline:0;z-index:45;background:var(--site-header-bg,rgba(251,248,245,0.98));backdrop-filter:blur(10px);border-bottom:1px solid var(--site-line,#E4DCD5);padding:14px 20px 18px;display:none;flex-direction:column;gap:8px;box-shadow:0 18px 40px -18px rgba(0,0,0,.28)}
 .atr-mob-drawer.open{display:flex}
@@ -236,25 +236,22 @@ html,body{margin:0;padding:0;min-height:100%}
 @media(min-width:768px){.atr-split1{grid-template-columns:5fr 7fr}}
 .atr-sec-head{margin-bottom:32px;display:flex;flex-direction:column;gap:8px;text-align:start}
 .atr-sec-sub{max-width:640px;font-size:15px;line-height:1.6;color:var(--mod-muted,#5A534C)}
-.atr-g2{display:grid;grid-template-columns:1fr;gap:20px}
-@media(min-width:768px){.atr-g2{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.atr-g3{display:grid;grid-template-columns:1fr;gap:20px}
-@media(min-width:768px){.atr-g3{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.atr-g4{display:grid;grid-template-columns:1fr;gap:20px}
-@media(min-width:640px){.atr-g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:1024px){.atr-g4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.atr-g2,.atr-g3,.atr-g4{display:grid;grid-template-columns:1fr;gap:20px}
+@media(min-width:640px){.atr-g2,.atr-g3,.atr-g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1024px){.atr-g3{grid-template-columns:repeat(3,minmax(0,1fr))}.atr-g4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .atr-form-grid{display:grid;grid-template-columns:1fr;gap:28px;align-items:start}
 @media(min-width:1024px){.atr-form-grid{grid-template-columns:8fr 4fr}}
 .atr-visit-grid{display:grid;grid-template-columns:1fr;gap:24px;align-items:start}
 @media(min-width:1024px){.atr-visit-grid{grid-template-columns:5fr 7fr}}
 .atr-gal-grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:768px){.atr-gal-grid{grid-template-columns:repeat(12,minmax(0,1fr))}}
 .atr-gal-lead{min-height:280px}
 .atr-gal-cell{min-height:170px}
-@media(min-width:768px){.atr-gal-lead{grid-column:span 6;grid-row:span 2}.atr-gal-cell{grid-column:span 3}.atr-gal-tri{grid-column:span 4}}
+@media(min-width:640px){.atr-gal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.atr-gal-lead{grid-column:span 2}.atr-gal-cell,.atr-gal-tri{grid-column:span 1}}
+@media(min-width:1024px){.atr-gal-grid{grid-template-columns:repeat(12,minmax(0,1fr))}.atr-gal-lead{grid-column:span 6;grid-row:span 2}.atr-gal-cell{grid-column:span 3}.atr-gal-tri{grid-column:span 4}}
 .atr-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .atr-price-list{border-block:1px solid var(--mod-line,#E4DCD5)}
-.atr-price-row{width:100%;padding:16px 8px;border-bottom:1px solid var(--mod-line,#E4DCD5);display:flex;flex-direction:column;gap:8px;justify-content:space-between;text-align:start}
+.atr-price-row{width:100%;padding:16px 10px;border-bottom:1px solid var(--mod-line,#E4DCD5);display:flex;flex-direction:column;gap:8px;justify-content:space-between;text-align:start;cursor:pointer;transition:background-color .16s}
+.atr-price-row:hover{background:color-mix(in srgb,var(--mod-line,#E4DCD5) 22%,transparent)}
 .atr-price-row:last-child{border-bottom:0}
 @media(min-width:640px){.atr-price-row{flex-direction:row;align-items:center}}
 .atr-fcta-wrap{max-width:1440px;margin:0 auto;padding:64px clamp(20px,4.5vw,64px);display:flex;flex-direction:column;gap:24px;align-items:flex-start;justify-content:space-between}
@@ -267,8 +264,17 @@ html,body{margin:0;padding:0;min-height:100%}
 .atr-by-mob{display:block}
 @media(min-width:640px){.atr-by-desk{display:block}.atr-by-mob{display:none}}
 .atr-empty{border:1px dashed var(--mod-line,#E4DCD5);border-radius:12px;padding:28px 20px;text-align:center;font-size:14px;opacity:.75}
-.atr-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.atr-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .atr-search{width:100%;max-width:280px;height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff);color:var(--mod-fg,#14110F);font:400 14px 'Inter',sans-serif}
+.atr-dtl-wrap{display:flex;flex-direction:column;max-height:85vh;overflow:hidden;width:100%}
+.atr-dtl-vis{position:relative;height:192px;width:100%;background:#0E0B0A;overflow:hidden;flex-shrink:0}
+.atr-dtl-vis img{width:100%;height:100%;object-fit:cover;display:block}
+.atr-dtl-vis svg{width:100%;height:100%;display:block}
+.atr-dtl-body{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:14px}
+.atr-dtl-foot{padding:16px 24px;border-top:1px solid var(--site-line,#E4DCD5);background:var(--site-alt,#F4EDE5);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0}
+.atr-qty-box{display:inline-flex;align-items:center;border-radius:10px;border:1px solid var(--site-line,#E4DCD5);background:var(--site-card,#FFFFFF);overflow:hidden}
+.atr-qty-btn{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer}
+.atr-tiers-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:8px}
 `;
 
 export function renderModularPublicSiteHtml(params: {
@@ -685,9 +691,9 @@ export function renderModularPublicSiteHtml(params: {
 
         const hasPrices = content.showPrices && plans.some((p) => p.price > 0);
         const toggleBar = hasPrices
-          ? `<div style="margin-bottom:20px"><div data-plan-billing-toggle="true" role="tablist" style="display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:999px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff)">
-              <button type="button" role="tab" data-plan-billing="monthly" aria-selected="true" style="padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;text-transform:uppercase;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">${escapeHtml(s.monthlyLabel)}</button>
-              <button type="button" role="tab" data-plan-billing="yearly" aria-selected="false" style="padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;text-transform:uppercase;background:transparent;color:var(--mod-fg,#14110F)">${escapeHtml(s.yearlyLabel)} <span style="font-size:10px;opacity:.85">${escapeHtml(s.yearlySaveLabel)}</span></button>
+          ? `<div style="margin-bottom:20px"><div data-plan-billing-toggle="true" role="tablist" style="display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff)">
+              <button type="button" role="tab" data-plan-billing="monthly" aria-selected="true" style="padding:6px 14px;border-radius:7px;font-size:12px;font-weight:700;text-transform:uppercase;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">${escapeHtml(s.monthlyLabel)}</button>
+              <button type="button" role="tab" data-plan-billing="yearly" aria-selected="false" style="padding:6px 14px;border-radius:7px;font-size:12px;font-weight:700;text-transform:uppercase;background:transparent;color:var(--mod-fg,#14110F)">${escapeHtml(s.yearlyLabel)} <span style="font-size:10px;opacity:.85">${escapeHtml(s.yearlySaveLabel)}</span></button>
             </div></div>`
           : '';
 
@@ -705,11 +711,23 @@ export function renderModularPublicSiteHtml(params: {
               !content.showPrices || yearlyNum <= 0
                 ? ''
                 : formatMoney(yearlyNum, cur, lang);
-            return `<article class="k4 rv" data-stagger="${idx % 6}" style="display:flex;flex-direction:column;justify-content:space-between;gap:20px;border-color:${isFeat ? escapeHtml(accentHex) : 'var(--mod-line,#E4DCD5)'};border-width:${isFeat ? '2px' : '1.5px'}">
+            const detailJson = escapeHtml(
+              JSON.stringify({
+                kind: 'plan',
+                id: plan.id || plan.title,
+                title: plan.title,
+                priceMonthly: monthlyStr || null,
+                priceYearly: yearlyStr || null,
+                perks: plan.perks || [],
+                featured: isFeat,
+                motifIdx: (idx + 2) % 6,
+              })
+            );
+            return `<article class="k4 rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:20px;border-color:${isFeat ? escapeHtml(accentHex) : 'var(--mod-line,#E4DCD5)'};border-width:${isFeat ? '2px' : '1.5px'}">
               <div style="display:flex;flex-direction:column;gap:12px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                   <h3 style="font:700 24px/1.1 ${headingFont};text-transform:uppercase">${escapeHtml(plan.title)}</h3>
-                  ${isFeat ? `<span class="atr-badge" style="background:${escapeHtml(accentHex)};color:#fff">★</span>` : ''}
+                  ${isFeat ? `<span class="atr-badge" style="background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">★</span>` : ''}
                 </div>
                 ${
                   monthlyStr
@@ -724,7 +742,7 @@ export function renderModularPublicSiteHtml(params: {
                     : ''
                 }
               </div>
-              <button type="button" class="btn b1 mag${isFeat ? '' : ' gh'}" style="width:100%" data-select-id="${escapeHtml(plan.id || plan.title)}" data-select-title="${escapeHtml(plan.title)}" data-select-step="1" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(s.choose)}</button>
+              <button type="button" class="btn b1 mag${isFeat ? '' : ' gh'}" style="width:100%" data-detail-stop="true" data-select-id="${escapeHtml(plan.id || plan.title)}" data-select-title="${escapeHtml(plan.title)}" data-select-step="1" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(s.choose)}</button>
             </article>`;
           })
           .join('');
@@ -752,16 +770,26 @@ export function renderModularPublicSiteHtml(params: {
         </div>`;
 
         const slotsHtml = rawSlots
-          .map(
-            (slot, idx) => `<button type="button" class="k4 rv" data-stagger="${idx % 6}" data-schedule-day="${escapeHtml(slot.day)}" data-select-notes="${escapeHtml(`${slot.day} · ${slot.time} — ${slot.activity}`)}" data-scroll-target="#${escapeHtml(targetFormId)}" style="display:flex;flex-direction:column;gap:8px;text-align:start">
-              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700">
+          .map((slot, idx) => {
+            const detailJson = escapeHtml(
+              JSON.stringify({
+                kind: 'slot',
+                day: slot.day,
+                time: slot.time,
+                activity: slot.activity,
+                coach: slot.coach || '',
+                motifIdx: (idx + 1) % 6,
+              })
+            );
+            return `<button type="button" class="k4 rv" data-stagger="${idx % 6}" data-schedule-day="${escapeHtml(slot.day)}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="display:flex;flex-direction:column;gap:8px;text-align:start;cursor:pointer">
+              <div style="display:flex;justify-content:space-between;width:100%;font-size:12px;font-weight:700">
                 <span style="color:${escapeHtml(accentHex)}">${escapeHtml(slot.day)}</span>
                 <span style="font-variant-numeric:tabular-nums;opacity:.75">${escapeHtml(slot.time)}</span>
               </div>
               <div style="font:700 18px/1.2 ${headingFont}">${escapeHtml(slot.activity)}</div>
               ${slot.coach ? `<div style="font-size:12px;color:var(--mod-muted,#5A534C)">${escapeHtml(slot.coach)}</div>` : ''}
-            </button>`
-          )
+            </button>`;
+          })
           .join('');
 
         return sectionWrapper(mod, `${tabsHtml}<div class="atr-g4" id="atr-schedule-grid" style="margin-top:20px">${slotsHtml}</div>`);
@@ -801,7 +829,24 @@ export function renderModularPublicSiteHtml(params: {
             const t1 = hidePrices ? s.requestQuote : row.priceLabel || formatMoney(baseNum, cur, lang);
             const t2 = hidePrices || baseNum <= 0 ? s.requestQuote : formatMoney(Math.round(baseNum * 0.9), cur, lang);
             const t3 = hidePrices || baseNum <= 0 ? s.requestQuote : formatMoney(Math.round(baseNum * 0.8), cur, lang);
-            return `<button type="button" class="atr-price-row rv" data-stagger="${idx % 6}" data-select-id="${escapeHtml(row.id || row.title)}" data-select-title="${escapeHtml(row.title)}" data-select-step="1" data-scroll-target="#${escapeHtml(targetFormId)}">
+            const detailJson = escapeHtml(
+              JSON.stringify({
+                kind: 'price_row',
+                id: row.id || row.title,
+                title: row.title,
+                description: row.meta || '',
+                priceLabel: t1,
+                tiers: isVolumeB2B
+                  ? [
+                      { label: '1–9', price: t1 },
+                      { label: '10–49', price: t2 },
+                      { label: '50+', price: t3 },
+                    ]
+                  : [],
+                motifIdx: idx % 6,
+              })
+            );
+            return `<button type="button" class="atr-price-row rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}">
               <div>
                 <div style="font:700 18px/1.2 ${headingFont};text-transform:uppercase">${escapeHtml(row.title)}</div>
                 ${row.meta ? `<div style="font-size:12.5px;color:var(--mod-muted,#5A534C);margin-top:2px">${escapeHtml(row.meta)}</div>` : ''}
@@ -852,16 +897,34 @@ export function renderModularPublicSiteHtml(params: {
           const mediaHtml = item.photoUrl
             ? `<picture style="display:block;width:100%;height:100%"><img src="${escapeHtml(sanitizePublicHref(item.photoUrl))}" alt="${escapeHtml(title)}" style="width:100%;height:100%;object-fit:cover" referrerpolicy="no-referrer" /></picture>`
             : `<div class="art" style="width:100%;height:100%">${generateCardMotifSvg(0, accentHex)}</div>`;
+          const singleDetailJson = escapeHtml(
+            JSON.stringify({
+              kind: 'listing',
+              id: item.id,
+              title,
+              description: desc,
+              badge,
+              priceLabel,
+              unitPriceNum,
+              currency: item.currency || defaultCurrency,
+              imageUrl: item.photoUrl ? sanitizePublicHref(item.photoUrl) : '',
+              motifIdx: 0,
+              available: item.available,
+              stockQty: item.stockQty ?? 0,
+              priceOnRequest: Boolean(item.priceOnRequest),
+              canAddCart: Boolean(canAddCart && !item.priceOnRequest && item.available),
+            })
+          );
 
           return sectionWrapper(
             mod,
             `<div data-listings-mode="single">
-              <article class="k4 atr-split1" data-listings-layout="single_split">
+              <article class="k4 atr-split1" data-listings-layout="single_split" data-detail-trigger="true" data-detail-payload="${singleDetailJson}" style="cursor:pointer">
                 <div style="position:relative;aspect-ratio:4/3;width:100%;border-radius:12px;overflow:hidden;background:#0E0B0A">
                   ${mediaHtml}
                   ${
                     badge
-                      ? `<span class="atr-badge" style="position:absolute;top:12px;inset-inline-start:12px;background:${escapeHtml(accentHex)};color:#fff">${escapeHtml(badge)}</span>`
+                      ? `<span class="atr-badge" style="position:absolute;top:12px;inset-inline-start:12px;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">${escapeHtml(badge)}</span>`
                       : ''
                   }
                 </div>
@@ -874,8 +937,8 @@ export function renderModularPublicSiteHtml(params: {
                     <span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)}">${escapeHtml(priceLabel)}</span>
                     ${
                       canAddCart && !item.priceOnRequest && item.available
-                        ? `<button type="button" class="btn b1 sm" data-add-cart-id="${escapeHtml(item.id)}" data-add-cart-name="${escapeHtml(title)}" data-add-cart-price="${unitPriceNum}">+ ${escapeHtml(s.addToCart)}</button>`
-                        : `<button type="button" class="btn b1 sm gh" ${item.available ? '' : 'disabled'} data-select-id="${escapeHtml(item.id)}" data-select-title="${escapeHtml(title)}" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(s.choose)}</button>`
+                        ? `<button type="button" class="btn b1 sm" data-detail-stop="true" data-add-cart-id="${escapeHtml(item.id)}" data-add-cart-name="${escapeHtml(title)}" data-add-cart-price="${unitPriceNum}">+ ${escapeHtml(s.addToCart)}</button>`
+                        : `<button type="button" class="btn b1 sm gh" data-detail-stop="true" ${item.available ? '' : 'disabled'} data-select-id="${escapeHtml(item.id)}" data-select-title="${escapeHtml(title)}" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(s.choose)}</button>`
                     }
                   </div>
                 </div>
@@ -940,14 +1003,32 @@ export function renderModularPublicSiteHtml(params: {
               ? `<picture style="display:block;width:100%;height:100%"><img src="${escapeHtml(sanitizePublicHref(item.photoUrl))}" alt="${escapeHtml(title)}" style="width:100%;height:100%;object-fit:cover" referrerpolicy="no-referrer" /></picture>`
               : `<div class="art" style="width:100%;height:100%">${generateCardMotifSvg(idx % 6, accentHex)}</div>`;
             const searchHay = `${item.titleFr} ${item.titleAr || ''} ${desc} ${badge}`.toLowerCase();
+            const cardDetailJson = escapeHtml(
+              JSON.stringify({
+                kind: 'listing',
+                id: item.id,
+                title,
+                description: desc,
+                badge,
+                priceLabel,
+                unitPriceNum,
+                currency: item.currency || defaultCurrency,
+                imageUrl: item.photoUrl ? sanitizePublicHref(item.photoUrl) : '',
+                motifIdx: idx % 6,
+                available: item.available,
+                stockQty: item.stockQty ?? 0,
+                priceOnRequest: Boolean(item.priceOnRequest),
+                canAddCart: Boolean(canAddCart && !item.priceOnRequest && item.available),
+              })
+            );
 
-            return `<article class="k4 rv" data-stagger="${idx % 6}" data-listing-card="true" data-cat="${escapeHtml(badge.trim())}" data-price="${unitPriceNum}" data-order="${idx}" data-hay="${escapeHtml(searchHay)}" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+            return `<article class="k4 rv" data-stagger="${idx % 6}" data-listing-card="true" data-cat="${escapeHtml(badge.trim())}" data-price="${unitPriceNum}" data-order="${idx}" data-hay="${escapeHtml(searchHay)}" data-detail-trigger="true" data-detail-payload="${cardDetailJson}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:14px">
               <div style="display:flex;flex-direction:column;gap:12px">
                 <div style="position:relative;height:160px;border-radius:10px;overflow:hidden;background:#0E0B0A">
                   ${mediaHtml}
                   ${
                     badge
-                      ? `<span class="atr-badge" style="position:absolute;top:10px;inset-inline-start:10px;background:${escapeHtml(accentHex)};color:#fff">${escapeHtml(badge)}</span>`
+                      ? `<span class="atr-badge" style="position:absolute;top:10px;inset-inline-start:10px;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">${escapeHtml(badge)}</span>`
                       : ''
                   }
                 </div>
@@ -960,8 +1041,8 @@ export function renderModularPublicSiteHtml(params: {
                 <span style="font-weight:700;font-variant-numeric:tabular-nums;color:${escapeHtml(accentHex)}">${escapeHtml(priceLabel)}</span>
                 ${
                   canAddCart && !item.priceOnRequest && item.available
-                    ? `<button type="button" class="btn b1 sm" data-add-cart-id="${escapeHtml(item.id)}" data-add-cart-name="${escapeHtml(title)}" data-add-cart-price="${unitPriceNum}">+ ${escapeHtml(s.addToCart)}</button>`
-                    : `<button type="button" class="btn b1 sm gh" ${item.available ? '' : 'disabled'} data-select-id="${escapeHtml(item.id)}" data-select-title="${escapeHtml(title)}" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(s.choose)}</button>`
+                    ? `<button type="button" class="btn b1 sm" data-detail-stop="true" data-add-cart-id="${escapeHtml(item.id)}" data-add-cart-name="${escapeHtml(title)}" data-add-cart-price="${unitPriceNum}">+ ${escapeHtml(s.addToCart)}</button>`
+                    : `<button type="button" class="btn b1 sm gh" data-detail-stop="true" ${item.available ? '' : 'disabled'} data-select-id="${escapeHtml(item.id)}" data-select-title="${escapeHtml(title)}" data-scroll-target="#${escapeHtml(targetFormId)}">${escapeHtml(s.choose)}</button>`
                 }
               </div>
             </article>`;
@@ -1085,11 +1166,24 @@ export function renderModularPublicSiteHtml(params: {
               .map((p) => p[0] || '')
               .join('')
               .toUpperCase();
-            return `<article class="k4 rv" data-stagger="${idx % 6}" data-select-staff="${escapeHtml(member.name)}" data-scroll-target="#${escapeHtml(targetFormId)}" style="cursor:pointer;display:flex;flex-direction:column;gap:12px">
+            const detailJson = escapeHtml(
+              JSON.stringify({
+                kind: 'team',
+                id: member.id,
+                name: member.name,
+                role: role || '',
+                imageUrl:
+                  member.avatarUrl || member.photoUrl
+                    ? sanitizePublicHref(member.avatarUrl || member.photoUrl)
+                    : '',
+                initials,
+              })
+            );
+            return `<article class="k4 rv" data-stagger="${idx % 6}" data-detail-trigger="true" data-detail-payload="${detailJson}" style="cursor:pointer;display:flex;flex-direction:column;gap:12px">
               ${
                 member.avatarUrl || member.photoUrl
                   ? `<img src="${escapeHtml(sanitizePublicHref(member.avatarUrl || member.photoUrl))}" alt="${escapeHtml(member.name)}" style="width:64px;height:64px;border-radius:999px;object-fit:cover;border:2px solid ${escapeHtml(accentHex)}" referrerpolicy="no-referrer" />`
-                  : `<div style="width:64px;height:64px;border-radius:999px;background:${escapeHtml(accentHex)};color:#fff;display:flex;align-items:center;justify-content:center;font:700 20px 'Barlow Condensed',sans-serif">${escapeHtml(initials)}</div>`
+                  : `<div style="width:64px;height:64px;border-radius:999px;background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)};display:flex;align-items:center;justify-content:center;font:700 20px 'Barlow Condensed',sans-serif">${escapeHtml(initials)}</div>`
               }
               <div>
                 <h3 style="font:700 20px/1.15 ${headingFont};text-transform:uppercase">${escapeHtml(member.name)}</h3>
@@ -1161,9 +1255,9 @@ export function renderModularPublicSiteHtml(params: {
 
         const bookingStepHeader = isBookingVariant
           ? `<div style="display:flex;flex-wrap:wrap;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--mod-line,#E4DCD5)" role="tablist" aria-label="${escapeHtml(s.bookingStepLabel)}">
-              <button type="button" role="tab" data-step-btn="1" aria-selected="true" style="padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;text-transform:uppercase;border:1px solid ${escapeHtml(accentHex)};background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">1 · ${escapeHtml(s.stepService)}</button>
-              <button type="button" role="tab" data-step-btn="2" aria-selected="false" style="padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;text-transform:uppercase;border:1px solid var(--mod-line,#E4DCD5);background:transparent;color:var(--mod-fg,#14110F)">2 · ${escapeHtml(s.stepDate)}</button>
-              <button type="button" role="tab" data-step-btn="3" aria-selected="false" style="padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;text-transform:uppercase;border:1px solid var(--mod-line,#E4DCD5);background:transparent;color:var(--mod-fg,#14110F)">3 · ${escapeHtml(s.contact)}</button>
+              <button type="button" role="tab" data-step-btn="1" aria-selected="true" style="padding:6px 12px;border-radius:10px;font-size:12px;font-weight:700;text-transform:uppercase;border:1px solid ${escapeHtml(accentHex)};background:${escapeHtml(accentHex)};color:${escapeHtml(accentFg)}">1 · ${escapeHtml(s.stepService)}</button>
+              <button type="button" role="tab" data-step-btn="2" aria-selected="false" style="padding:6px 12px;border-radius:10px;font-size:12px;font-weight:700;text-transform:uppercase;border:1px solid var(--mod-line,#E4DCD5);background:transparent;color:var(--mod-fg,#14110F)">2 · ${escapeHtml(s.stepDate)}</button>
+              <button type="button" role="tab" data-step-btn="3" aria-selected="false" style="padding:6px 12px;border-radius:10px;font-size:12px;font-weight:700;text-transform:uppercase;border:1px solid var(--mod-line,#E4DCD5);background:transparent;color:var(--mod-fg,#14110F)">3 · ${escapeHtml(s.contact)}</button>
             </div>`
           : '';
 
@@ -1300,7 +1394,7 @@ export function renderModularPublicSiteHtml(params: {
             </form>
             <aside class="k4" style="display:flex;flex-direction:column;gap:14px">
               <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:${escapeHtml(accentHex)}">${escapeHtml(isOrderVariant ? s.cartTitle : s.contact)}</div>
-              <div id="atr-preselect-banner" style="padding:10px;border-radius:8px;background:rgba(128,120,112,.1);font-size:13px;font-weight:600" hidden></div>
+              <div id="atr-preselect-banner" style="padding:10px 12px;border-radius:10px;background:var(--site-alt,rgba(128,120,112,.12));border:1px solid var(--mod-line,var(--site-line,#E4DCD5));color:var(--mod-fg,var(--site-fg,#14110F));font-size:13px;font-weight:600" hidden></div>
               ${
                 isOrderVariant
                   ? `<div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
@@ -1613,7 +1707,7 @@ export function renderModularPublicSiteHtml(params: {
                     ? `<div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:6px">${configuredSocials
                         .map(
                           (soc) =>
-                            `<a href="${escapeHtml(soc.url)}" target="_blank" rel="noopener noreferrer" style="padding:4px 12px;border-radius:999px;font-size:12px;border:1px solid rgba(255,255,255,.22);color:#FBF8F5;text-decoration:none">${escapeHtml(soc.label)}</a>`
+                            `<a href="${escapeHtml(soc.url)}" target="_blank" rel="noopener noreferrer" style="padding:4px 12px;border-radius:8px;font-size:12px;border:1px solid rgba(255,255,255,.22);color:#FBF8F5;text-decoration:none">${escapeHtml(soc.label)}</a>`
                         )
                         .join('')}</div>`
                     : ''
@@ -1669,7 +1763,7 @@ export function renderModularPublicSiteHtml(params: {
         if (y > 40) header.classList.add('cp'); else header.classList.remove('cp');
       }
       if (px && !reduced) {
-        var pOffset = Math.min(120, Math.max(0, y * 0.25));
+        var pOffset = Math.min(28, Math.max(0, y * 0.25));
         px.style.transform = 'translate3d(0,' + pOffset.toFixed(2) + 'px,0)';
       }
     }
@@ -2028,17 +2122,23 @@ export function renderModularPublicSiteHtml(params: {
       if (cartSubEl) cartSubEl.textContent = String(subTotal);
       if (cartList) {
         cartList.innerHTML = '';
+        if (!cart.length) {
+          var emp = document.createElement('p');
+          emp.style.cssText = 'font-size:13.5px;opacity:.68;padding:36px 0;text-align:center;margin:0';
+          emp.textContent = ${JSON.stringify(s.cartEmpty)};
+          cartList.appendChild(emp);
+        }
         cart.forEach(function(item){
           var row = document.createElement('div');
-          row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #E4DCD5;font-size:13.5px';
+          row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--site-line,#E4DCD5);font-size:13.5px';
           var leftCol = document.createElement('div');
           leftCol.style.cssText = 'min-width:0;flex:1';
           var nameDiv = document.createElement('div');
           nameDiv.style.cssText = 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
           nameDiv.textContent = item.name;
           var priceDiv = document.createElement('div');
-          priceDiv.style.cssText = 'font-size:12px;opacity:.7;font-variant-numeric:tabular-nums';
-          priceDiv.textContent = String(item.unitPrice * item.qty);
+          priceDiv.style.cssText = 'font-size:12px;opacity:.75;font-variant-numeric:tabular-nums';
+          priceDiv.textContent = String(item.unitPrice * item.qty) + ' ' + ${JSON.stringify(defaultCurrency)};
           leftCol.appendChild(nameDiv);
           leftCol.appendChild(priceDiv);
           var ctrlWrap = document.createElement('div');
@@ -2046,7 +2146,7 @@ export function renderModularPublicSiteHtml(params: {
           var btnMinus = document.createElement('button');
           btnMinus.type = 'button';
           btnMinus.textContent = '−';
-          btnMinus.style.cssText = 'width:28px;height:28px;border-radius:6px;border:1px solid #D6CCC2;font-weight:700';
+          btnMinus.style.cssText = 'width:28px;height:28px;border-radius:6px;border:1px solid var(--site-line,#D6CCC2);font-weight:700;color:var(--site-fg,#14110F);background:transparent';
           btnMinus.onclick = function(){
             item.qty -= 1;
             if (item.qty <= 0) cart = cart.filter(function(x){ return x.id !== item.id; });
@@ -2058,12 +2158,12 @@ export function renderModularPublicSiteHtml(params: {
           var btnPlus = document.createElement('button');
           btnPlus.type = 'button';
           btnPlus.textContent = '+';
-          btnPlus.style.cssText = 'width:28px;height:28px;border-radius:6px;border:1px solid #D6CCC2;font-weight:700';
+          btnPlus.style.cssText = 'width:28px;height:28px;border-radius:6px;border:1px solid var(--site-line,#D6CCC2);font-weight:700;color:var(--site-fg,#14110F);background:transparent';
           btnPlus.onclick = function(){ item.qty += 1; syncCartUi(); };
           var btnDel = document.createElement('button');
           btnDel.type = 'button';
           btnDel.textContent = '×';
-          btnDel.style.cssText = 'width:26px;height:26px;border-radius:6px;color:#C23B3B;font-weight:700';
+          btnDel.style.cssText = 'width:26px;height:26px;border-radius:6px;color:#C23B3B;font-weight:700;background:transparent';
           btnDel.onclick = function(){ cart = cart.filter(function(x){ return x.id !== item.id; }); syncCartUi(); };
           ctrlWrap.appendChild(btnMinus);
           ctrlWrap.appendChild(qtySpan);
@@ -2075,15 +2175,21 @@ export function renderModularPublicSiteHtml(params: {
         });
       }
     }
+    syncCartUi();
+    function addCatalogQtyToCart(id, name, unitPrice, qty){
+      var addQ = Math.max(1, Number(qty) || 1);
+      var found = cart.find(function(c){ return c.id === id; });
+      if (found) found.qty += addQ; else cart.push({ id: id, name: name, unitPrice: unitPrice, qty: addQ });
+      syncCartUi();
+      showToast(name + ' ×' + addQ);
+    }
     document.querySelectorAll('[data-add-cart-id]').forEach(function(btn){
-      btn.addEventListener('click', function(){
+      btn.addEventListener('click', function(ev){
+        ev.stopPropagation();
         var id = btn.getAttribute('data-add-cart-id');
         var name = btn.getAttribute('data-add-cart-name') || '';
         var price = Number(btn.getAttribute('data-add-cart-price') || 0);
-        var found = cart.find(function(c){ return c.id === id; });
-        if (found) found.qty += 1; else cart.push({ id: id, name: name, unitPrice: price, qty: 1 });
-        syncCartUi();
-        showToast(name + ' +1');
+        addCatalogQtyToCart(id, name, price, 1);
       });
     });
     var openCartBtn = document.getElementById('atr-open-cart');
@@ -2107,7 +2213,7 @@ export function renderModularPublicSiteHtml(params: {
 
     /* Gallery Lightbox */
     var galleryFigs = Array.prototype.slice.call(document.querySelectorAll('figure[data-lightbox-idx]'));
-    var lbOv = document.getElementById('itemDetailModal');
+    var lbOv = document.getElementById('atr-lb-ov');
     var lbDlg = document.getElementById('atr-lb-dialog');
     var lbStage = document.getElementById('atr-lb-stage');
     var lbCap = document.getElementById('atr-lb-cap');
@@ -2159,6 +2265,314 @@ export function renderModularPublicSiteHtml(params: {
     if (lbNext) lbNext.addEventListener('click', function(){ renderLightboxAt(lbIdx + 1); });
     if (lbOv) lbOv.addEventListener('click', function(ev){ if (ev.target === lbOv) closeLightbox(); });
 
+    /* Interactive Item / Plan / Slot / Price Row / Team Detail Modal (#itemDetailModal) */
+    var dtlOv = document.getElementById('itemDetailModalOverlay');
+    var dtlDlg = document.getElementById('itemDetailModal');
+    var dtlVis = document.getElementById('atr-dtl-vis');
+    var dtlBody = document.getElementById('atr-dtl-body');
+    var dtlFoot = document.getElementById('atr-dtl-foot');
+    var dtlClose = document.getElementById('atr-dtl-close');
+    function closeItemDetailModal(){
+      if (dtlOv) { dtlOv.classList.remove('open'); dtlOv.setAttribute('aria-hidden', 'true'); }
+      if (dtlDlg) dtlDlg.classList.remove('open');
+    }
+    function applyFormSelectionAndScroll(opts){
+      var banner = document.getElementById('atr-preselect-banner');
+      if ((opts.itemTitle || opts.staffName) && banner) {
+        banner.textContent = opts.itemTitle || opts.staffName || '';
+        banner.hidden = false;
+      }
+      var itemSel = document.getElementById('atr-form-item');
+      var selVal = opts.itemId || opts.itemTitle;
+      if (selVal && itemSel) {
+        var hasOpt = Array.prototype.some.call(itemSel.options, function(o){ return o.value === selVal; });
+        if (!hasOpt) {
+          var newOpt = document.createElement('option');
+          newOpt.value = selVal;
+          newOpt.textContent = opts.itemTitle || selVal;
+          itemSel.appendChild(newOpt);
+        }
+        itemSel.value = selVal;
+      }
+      var staffSel = document.getElementById('atr-form-staff');
+      if (opts.staffName && staffSel) staffSel.value = opts.staffName;
+      var notesEl = document.getElementById('atr-form-notes');
+      if (opts.notes && notesEl) notesEl.value = opts.notes;
+      if (setBookingStepFn && (opts.targetStep === 1 || opts.targetStep === 2 || opts.targetStep === 3)) {
+        setBookingStepFn(opts.targetStep);
+      }
+      var target = document.getElementById(${JSON.stringify(targetFormId)});
+      if (target) target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+    }
+    function openItemDetailModal(triggerEl){
+      if (!dtlOv || !dtlDlg || !dtlVis || !dtlBody || !dtlFoot) return;
+      var raw = triggerEl.getAttribute('data-detail-payload');
+      if (!raw) return;
+      var payload = null;
+      try { payload = JSON.parse(raw); } catch (err) { void err; return; }
+      if (!payload || !payload.kind) return;
+      var dtlQty = 1;
+      dtlVis.innerHTML = '';
+      dtlVis.style.display = 'block';
+      dtlBody.innerHTML = '';
+      dtlFoot.innerHTML = '';
+
+      if (payload.kind === 'team') {
+        dtlVis.style.display = 'none';
+        var teamHead = document.createElement('div');
+        teamHead.style.cssText = 'display:flex;align-items:center;gap:16px;padding-bottom:14px;border-bottom:1px solid var(--site-line,#E4DCD5)';
+        if (payload.imageUrl) {
+          var av = document.createElement('img');
+          av.src = payload.imageUrl;
+          av.alt = payload.name || '';
+          av.referrerPolicy = 'no-referrer';
+          av.style.cssText = 'width:76px;height:76px;border-radius:999px;object-fit:cover;border:2px solid var(--a);flex-shrink:0';
+          teamHead.appendChild(av);
+        } else {
+          var initBox = document.createElement('div');
+          initBox.style.cssText = 'width:76px;height:76px;border-radius:999px;background:var(--a);color:var(--a-fg,#fff);display:flex;align-items:center;justify-content:center;font:700 24px ${headingFont};flex-shrink:0';
+          initBox.textContent = payload.initials || '';
+          teamHead.appendChild(initBox);
+        }
+        var metaCol = document.createElement('div');
+        var roleEyebrow = document.createElement('div');
+        roleEyebrow.style.cssText = 'font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.7';
+        roleEyebrow.textContent = ${JSON.stringify(s.stepStaff)};
+        var nameEl = document.createElement('h3');
+        nameEl.style.cssText = 'font:700 24px/1.15 ${headingFont};text-transform:uppercase;margin:4px 0 0';
+        nameEl.textContent = payload.name || '';
+        metaCol.appendChild(roleEyebrow);
+        metaCol.appendChild(nameEl);
+        if (payload.role) {
+          var roleP = document.createElement('p');
+          roleP.style.cssText = 'font-size:14px;opacity:.78;margin:4px 0 0';
+          roleP.textContent = payload.role;
+          metaCol.appendChild(roleP);
+        }
+        teamHead.appendChild(metaCol);
+        dtlBody.appendChild(teamHead);
+        var bioP = document.createElement('p');
+        bioP.style.cssText = 'font-size:14px;opacity:.82;line-height:1.6;margin:0';
+        bioP.textContent = ${JSON.stringify(s.bookWithSpecialist)};
+        dtlBody.appendChild(bioP);
+      } else {
+        if (payload.imageUrl) {
+          dtlVis.style.height = '192px';
+          var heroImg = document.createElement('img');
+          heroImg.src = payload.imageUrl;
+          heroImg.alt = payload.title || payload.activity || '';
+          heroImg.referrerPolicy = 'no-referrer';
+          dtlVis.appendChild(heroImg);
+        } else {
+          var srcArt = triggerEl.querySelector('.art');
+          if (srcArt) {
+            dtlVis.style.height = '192px';
+            var artClone = srcArt.cloneNode(true);
+            artClone.style.cssText = 'width:100%;height:100%;display:block';
+            dtlVis.appendChild(artClone);
+          } else {
+            dtlVis.style.height = '72px';
+            dtlVis.style.background = 'linear-gradient(135deg, #17130F 0%, var(--a) 160%)';
+          }
+        }
+        var scrim = document.createElement('div');
+        scrim.style.cssText = 'pointer-events:none;position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,11,10,.45) 0%,rgba(14,11,10,.06) 55%,rgba(14,11,10,.55) 100%)';
+        dtlVis.appendChild(scrim);
+        if (payload.badge) {
+          var bdg = document.createElement('span');
+          bdg.className = 'atr-badge';
+          bdg.style.cssText = 'position:absolute;bottom:12px;inset-inline-start:16px;background:var(--a);color:var(--a-fg,#fff)';
+          bdg.textContent = payload.badge;
+          dtlVis.appendChild(bdg);
+        }
+
+        if (payload.kind === 'slot') {
+          var slotTop = document.createElement('div');
+          slotTop.style.cssText = 'display:flex;justify-content:space-between;font-size:12px;font-weight:700;text-transform:uppercase';
+          var dSpan = document.createElement('span');
+          dSpan.style.color = 'var(--a)';
+          dSpan.textContent = payload.day || '';
+          var tSpan = document.createElement('span');
+          tSpan.style.cssText = 'font-variant-numeric:tabular-nums;opacity:.8';
+          tSpan.textContent = payload.time || '';
+          slotTop.appendChild(dSpan);
+          slotTop.appendChild(tSpan);
+          dtlBody.appendChild(slotTop);
+          var actH = document.createElement('h3');
+          actH.style.cssText = 'font:700 24px/1.15 ${headingFont};text-transform:uppercase;margin:0';
+          actH.textContent = payload.activity || '';
+          dtlBody.appendChild(actH);
+          if (payload.coach) {
+            var coachP = document.createElement('p');
+            coachP.style.cssText = 'font-size:14px;opacity:.82;margin:0';
+            coachP.textContent = ${JSON.stringify(s.stepStaff)} + ': ' + payload.coach;
+            dtlBody.appendChild(coachP);
+          }
+        } else {
+          var headRow = document.createElement('div');
+          headRow.style.cssText = 'display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px';
+          var h3 = document.createElement('h3');
+          h3.style.cssText = 'font:700 24px/1.15 ${headingFont};text-transform:uppercase;margin:0';
+          h3.textContent = payload.title || '';
+          headRow.appendChild(h3);
+
+          var activePlanPrice = payload.priceLabel || '';
+          var activeCycleLabel = '';
+          if (payload.kind === 'plan') {
+            var yearlyBtn = document.querySelector('[data-plan-billing-toggle="true"] [data-plan-billing="yearly"]');
+            var isYearly = yearlyBtn && yearlyBtn.getAttribute('aria-selected') === 'true';
+            activePlanPrice = (isYearly ? payload.priceYearly : payload.priceMonthly) || '';
+            activeCycleLabel = isYearly ? ${JSON.stringify(s.yearlyLabel)} : ${JSON.stringify(s.monthlyLabel)};
+          }
+          if (activePlanPrice) {
+            var pEl = document.createElement('div');
+            pEl.style.cssText = 'font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--a);flex-shrink:0';
+            pEl.textContent = activePlanPrice;
+            headRow.appendChild(pEl);
+          }
+          dtlBody.appendChild(headRow);
+
+          if (payload.kind === 'listing') {
+            var availEl = document.createElement('div');
+            availEl.style.cssText = 'font-size:12px;font-weight:600;opacity:.78';
+            availEl.textContent = (payload.available ? ${JSON.stringify(s.availableNow)} : ${JSON.stringify(s.unavailableNow)}) + (payload.stockQty > 0 && payload.available ? ' · ' + payload.stockQty : '');
+            dtlBody.appendChild(availEl);
+          }
+          if (payload.description) {
+            var descP = document.createElement('p');
+            descP.style.cssText = 'font-size:14px;line-height:1.6;opacity:.86;margin:0;white-space:pre-line';
+            descP.textContent = payload.description;
+            dtlBody.appendChild(descP);
+          }
+          if (payload.kind === 'plan' && Array.isArray(payload.perks) && payload.perks.length) {
+            var ul = document.createElement('ul');
+            ul.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--site-line,#E4DCD5);font-size:14px;margin:0;list-style:none';
+            payload.perks.forEach(function(pk){
+              var li = document.createElement('li');
+              li.textContent = '✓ ' + pk;
+              ul.appendChild(li);
+            });
+            dtlBody.appendChild(ul);
+          }
+          if (payload.kind === 'price_row' && Array.isArray(payload.tiers) && payload.tiers.length) {
+            var tTitle = document.createElement('div');
+            tTitle.style.cssText = 'font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.7;padding-top:8px;border-top:1px solid var(--site-line,#E4DCD5)';
+            tTitle.textContent = ${JSON.stringify(s.volumeTiersTitle)};
+            dtlBody.appendChild(tTitle);
+            var tGrid = document.createElement('div');
+            tGrid.className = 'atr-tiers-grid';
+            payload.tiers.forEach(function(tier){
+              var card = document.createElement('div');
+              card.style.cssText = 'padding:10px;border-radius:10px;border:1px solid var(--site-line,#E4DCD5);background:var(--site-alt,#F4EDE5);text-align:center';
+              var tl = document.createElement('div');
+              tl.style.cssText = 'font-size:11.5px;font-weight:700;opacity:.75';
+              tl.textContent = tier.label;
+              var tp = document.createElement('div');
+              tp.style.cssText = 'font-size:13.5px;font-weight:700;color:var(--a);margin-top:4px;font-variant-numeric:tabular-nums';
+              tp.textContent = tier.price;
+              card.appendChild(tl);
+              card.appendChild(tp);
+              tGrid.appendChild(card);
+            });
+            dtlBody.appendChild(tGrid);
+          }
+          payload._activeCycleLabel = activeCycleLabel;
+        }
+      }
+
+      var showStepper = payload.kind === 'listing' && payload.canAddCart && payload.available && !payload.priceOnRequest;
+      if (showStepper) {
+        var stepWrap = document.createElement('div');
+        stepWrap.style.cssText = 'display:flex;align-items:center;gap:10px';
+        var qLbl = document.createElement('span');
+        qLbl.style.cssText = 'font-size:12px;font-weight:600;opacity:.75';
+        qLbl.textContent = ${JSON.stringify(s.quantityLabel)};
+        var qBox = document.createElement('div');
+        qBox.className = 'atr-qty-box';
+        var qMinus = document.createElement('button');
+        qMinus.type = 'button';
+        qMinus.className = 'atr-qty-btn';
+        qMinus.textContent = '−';
+        var qVal = document.createElement('span');
+        qVal.style.cssText = 'min-width:30px;text-align:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums';
+        qVal.textContent = '1';
+        var qPlus = document.createElement('button');
+        qPlus.type = 'button';
+        qPlus.className = 'atr-qty-btn';
+        qPlus.textContent = '+';
+        var qSum = document.createElement('span');
+        qSum.style.cssText = 'font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;opacity:.82';
+        function syncModalQty(){
+          qVal.textContent = String(dtlQty);
+          qSum.textContent = String((Number(payload.unitPriceNum) || 0) * dtlQty) + ' ' + (payload.currency || ${JSON.stringify(defaultCurrency)});
+        }
+        qMinus.onclick = function(){ dtlQty = Math.max(1, dtlQty - 1); syncModalQty(); };
+        qPlus.onclick = function(){ dtlQty = Math.min(99, dtlQty + 1); syncModalQty(); };
+        syncModalQty();
+        qBox.appendChild(qMinus);
+        qBox.appendChild(qVal);
+        qBox.appendChild(qPlus);
+        stepWrap.appendChild(qLbl);
+        stepWrap.appendChild(qBox);
+        stepWrap.appendChild(qSum);
+        dtlFoot.appendChild(stepWrap);
+      } else {
+        dtlFoot.appendChild(document.createElement('span'));
+      }
+
+      var actBtns = document.createElement('div');
+      actBtns.style.cssText = 'display:flex;align-items:center;gap:8px;margin-inline-start:auto';
+      var cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn sm gh';
+      cancelBtn.textContent = ${JSON.stringify(s.close)};
+      cancelBtn.onclick = closeItemDetailModal;
+      var okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'btn b1 sm';
+      if (payload.kind === 'listing' && !payload.available) okBtn.disabled = true;
+      okBtn.textContent = showStepper
+        ? ${JSON.stringify(s.addToCart)}
+        : (payload.kind === 'team' ? ${JSON.stringify(s.bookWithSpecialist)} : ${JSON.stringify(s.selectAndContinue)});
+      okBtn.onclick = function(){
+        if (showStepper) {
+          addCatalogQtyToCart(payload.id, payload.title || '', Number(payload.unitPriceNum) || 0, dtlQty);
+          closeItemDetailModal();
+          return;
+        }
+        closeItemDetailModal();
+        if (payload.kind === 'team') {
+          applyFormSelectionAndScroll({ staffName: payload.name, targetStep: 2 });
+        } else if (payload.kind === 'slot') {
+          applyFormSelectionAndScroll({
+            notes: (payload.day || '') + ' · ' + (payload.time || '') + ' — ' + (payload.activity || ''),
+            staffName: payload.coach || undefined,
+            targetStep: 2
+          });
+        } else if (payload.kind === 'plan') {
+          var cyc = payload._activeCycleLabel ? ' (' + payload._activeCycleLabel + ')' : '';
+          applyFormSelectionAndScroll({ itemId: payload.id, itemTitle: (payload.title || '') + cyc, targetStep: 1 });
+        } else {
+          applyFormSelectionAndScroll({ itemId: payload.id, itemTitle: payload.title, targetStep: 1 });
+        }
+      };
+      actBtns.appendChild(cancelBtn);
+      actBtns.appendChild(okBtn);
+      dtlFoot.appendChild(actBtns);
+
+      dtlOv.classList.add('open');
+      dtlOv.setAttribute('aria-hidden', 'false');
+      dtlDlg.classList.add('open');
+    }
+    document.querySelectorAll('[data-detail-trigger="true"]').forEach(function(el){
+      el.addEventListener('click', function(ev){
+        if (ev.target && ev.target.closest && ev.target.closest('[data-detail-stop="true"]')) return;
+        openItemDetailModal(el);
+      });
+    });
+    if (dtlClose) dtlClose.addEventListener('click', closeItemDetailModal);
+    if (dtlOv) dtlOv.addEventListener('click', function(ev){ if (ev.target === dtlOv) closeItemDetailModal(); });
+
     /* Confirmation modal & Public Form submit (+ 3-step booking flow) */
     var confOv = document.getElementById('atr-confirm-ov');
     var confMd = document.getElementById('atr-confirm-md');
@@ -2176,6 +2590,7 @@ export function renderModularPublicSiteHtml(params: {
         setMobMenuOpen(false);
         setCartOpen(false);
         closeLightbox();
+        closeItemDetailModal();
         closeConfirmModal();
       } else if (lbIdx >= 0 && ev.key === 'ArrowLeft') {
         renderLightboxAt(lbIdx - 1);
@@ -2378,20 +2793,23 @@ export function renderModularPublicSiteHtml(params: {
     ${modulesHtml}
     <div id="atr-cart-overlay" class="ov" aria-hidden="true">
       <div id="atr-cart-drawer" class="md2 dr" role="dialog" aria-label="${escapeHtml(s.cartTitle)}">
-        <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--site-line,#E4DCD5)">
           <strong style="font:700 20px ${headingFont}">${escapeHtml(s.cartTitle)}</strong>
-          <button type="button" id="atr-close-cart" class="btn sm gh">${escapeHtml(s.close)}</button>
+          <button type="button" id="atr-close-cart" class="btn sm gh" style="border-radius:8px">${escapeHtml(s.close)}</button>
         </div>
         <div id="atr-cart-items" style="flex:1;overflow-y:auto"></div>
-        <div style="display:flex;justify-content:space-between;font-weight:700"><span>${escapeHtml(s.subtotal)}</span><span id="atr-cart-subtotal">0</span></div>
-        <button type="button" id="atr-cart-checkout" class="btn b1">${escapeHtml(s.checkout)}</button>
+        <div style="display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--site-line,#E4DCD5)">
+          <div style="display:flex;justify-content:space-between;font-weight:700"><span>${escapeHtml(s.subtotal)}</span><span id="atr-cart-subtotal" style="font-variant-numeric:tabular-nums">0</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;opacity:.75"><span>${escapeHtml(s.deliveryFee)}</span><span>${defaultDeliveryFeeDisplay > 0 ? escapeHtml(formatMoney(defaultDeliveryFeeDisplay, defaultCurrency, lang)) : escapeHtml(s.freeDelivery)}</span></div>
+          <button type="button" id="atr-cart-checkout" class="btn b1" style="margin-top:4px">${escapeHtml(s.checkout)}</button>
+        </div>
       </div>
     </div>
-    <div id="itemDetailModal" class="ov" aria-hidden="true">
+    <div id="atr-lb-ov" class="ov" aria-hidden="true">
       <div id="atr-lb-dialog" class="md2 lbx" role="dialog" aria-modal="true" aria-label="${escapeHtml(s.close)}">
-        <button type="button" id="atr-lb-close" aria-label="${escapeHtml(s.close)}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:10;width:36px;height:36px;border-radius:999px;background:rgba(14,11,10,.72);border:1px solid rgba(255,255,255,.28);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:20px;line-height:1">×</button>
-        <button type="button" id="atr-lb-prev" aria-label="${escapeHtml(s.previous)}" style="position:absolute;top:50%;inset-inline-start:12px;transform:translateY(-50%);z-index:10;width:38px;height:38px;border-radius:999px;background:rgba(14,11,10,.72);border:1px solid rgba(255,255,255,.28);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1">‹</button>
-        <button type="button" id="atr-lb-next" aria-label="${escapeHtml(s.next)}" style="position:absolute;top:50%;inset-inline-end:12px;transform:translateY(-50%);z-index:10;width:38px;height:38px;border-radius:999px;background:rgba(14,11,10,.72);border:1px solid rgba(255,255,255,.28);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1">›</button>
+        <button type="button" id="atr-lb-close" aria-label="${escapeHtml(s.close)}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:10;width:36px;height:36px;border-radius:10px;background:rgba(14,11,10,.8);border:1px solid rgba(255,255,255,.25);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:20px;line-height:1">×</button>
+        <button type="button" id="atr-lb-prev" aria-label="${escapeHtml(s.previous)}" style="position:absolute;top:50%;inset-inline-start:12px;transform:translateY(-50%);z-index:10;width:38px;height:38px;border-radius:10px;background:rgba(14,11,10,.8);border:1px solid rgba(255,255,255,.25);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1">${isRtl ? '›' : '‹'}</button>
+        <button type="button" id="atr-lb-next" aria-label="${escapeHtml(s.next)}" style="position:absolute;top:50%;inset-inline-end:12px;transform:translateY(-50%);z-index:10;width:38px;height:38px;border-radius:10px;background:rgba(14,11,10,.8);border:1px solid rgba(255,255,255,.25);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1">${isRtl ? '‹' : '›'}</button>
         <div id="atr-lb-stage" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#0E0B0A"></div>
         <div id="atr-lb-bar" style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(to top,rgba(10,8,7,.88),transparent);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13.5px">
           <span id="atr-lb-cap" style="font-weight:500"></span>
@@ -2399,11 +2817,21 @@ export function renderModularPublicSiteHtml(params: {
         </div>
       </div>
     </div>
+    <div id="itemDetailModalOverlay" class="ov" role="dialog" aria-modal="true" aria-hidden="true">
+      <div id="itemDetailModal" class="md2 dtl relative">
+        <button type="button" id="atr-dtl-close" aria-label="${escapeHtml(s.close)}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:20;width:36px;height:36px;border-radius:10px;background:rgba(14,11,10,.8);border:1px solid rgba(255,255,255,.25);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:20px;line-height:1">×</button>
+        <div class="atr-dtl-wrap">
+          <div id="atr-dtl-vis" class="atr-dtl-vis"></div>
+          <div id="atr-dtl-body" class="atr-dtl-body"></div>
+          <div id="atr-dtl-foot" class="atr-dtl-foot"></div>
+        </div>
+      </div>
+    </div>
     <div id="atr-confirm-ov" class="ov">
       <div id="atr-confirm-md" class="md2" role="dialog" aria-modal="true" aria-label="${escapeHtml(s.submissionSuccessTitle)}">
         <svg class="okc" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" /><path d="M25 41 L36 52 L56 30" /></svg>
         <h3 style="font:700 28px ${headingFont};margin:0">${escapeHtml(s.submissionSuccessTitle)}</h3>
-        <p style="font-size:14px;color:#5A534C;margin:0">${escapeHtml(s.submissionSuccessBody)}</p>
+        <p style="font-size:14px;opacity:.78;margin:0">${escapeHtml(s.submissionSuccessBody)}</p>
         <div id="atr-confirm-ref" style="font-family:monospace;font-weight:700;color:${escapeHtml(accentHex)}"></div>
         <button type="button" id="atr-confirm-close" class="btn b1 sm">${escapeHtml(s.close)}</button>
       </div>

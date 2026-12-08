@@ -8,6 +8,8 @@ import {
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import { Crosshair, MapPin, Plus, RotateCw, Search, Trash2 } from 'lucide-react';
+import { Button } from '@/atrium/core';
+import { LabelInput } from '../../components/ui/LabelInput';
 import type {
   BusinessCategory,
   SiteLocationRecord,
@@ -156,7 +158,6 @@ function useAutocompleteSuggestions(
         })
         .catch((err: unknown) => {
           if (cancelled) return;
-          // Latch lastFetchedKeyRef on HTTP/quota failure; require new input or explicit retry().
           completed = true;
           setSuggestions([]);
           setIsLoading(false);
@@ -292,7 +293,7 @@ const PlacesAutocompleteField: React.FC<PlacesAutocompleteFieldProps> = ({
   return (
     <div ref={containerRef} className="relative space-y-1.5">
       <div className="relative flex items-center">
-        <Search size={14} className="absolute start-3 opacity-60 pointer-events-none" />
+        <Search size={14} className="absolute start-3 text-[var(--muted)] pointer-events-none" />
         <input
           type="text"
           value={query}
@@ -302,17 +303,17 @@ const PlacesAutocompleteField: React.FC<PlacesAutocompleteFieldProps> = ({
             if (e.key === 'Escape') setOpen(false);
           }}
           placeholder={placeholder}
-          className="w-full h-9 ps-8 pe-3 text-xs rounded-lg border border-[var(--sq-stroke-card,#E4DCD5)] bg-[var(--atr-card,#fff)] text-[var(--ink,#14110F)]"
+          className="w-full h-9 ps-8 pe-3 text-xs rounded-[8px] border border-[var(--atr-divider)] bg-[var(--card)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--pri)]"
         />
         {isLoading && (
-          <span className="absolute end-3 text-[10px] opacity-60">...</span>
+          <span className="absolute end-3 text-[10px] text-[var(--muted)]">...</span>
         )}
       </div>
 
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px]"
+          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] bg-amber-500/10 border border-amber-500/30 text-[var(--ink)] text-[11px]"
         >
           <span>Places suggestion unavailable.</span>
           <button
@@ -327,7 +328,7 @@ const PlacesAutocompleteField: React.FC<PlacesAutocompleteFieldProps> = ({
       )}
 
       {open && suggestions.length > 0 && (
-        <ul className="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-[var(--sq-stroke-card,#E4DCD5)] bg-[var(--atr-pop,#fff)] shadow-lg divide-y divide-black/5">
+        <ul className="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-[10px] border border-[var(--atr-divider)] bg-[var(--card)] shadow-lg divide-y divide-[var(--atr-divider)]">
           {suggestions.map((item) => {
             const pred = item.placePrediction;
             if (!pred) return null;
@@ -338,11 +339,11 @@ const PlacesAutocompleteField: React.FC<PlacesAutocompleteFieldProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleSelectSuggestion(item)}
-                  className="w-full text-start px-3 py-2 text-xs text-[var(--ink,#14110F)] hover:bg-black/5 flex flex-col"
+                  className="w-full text-start px-3 py-2 text-xs text-[var(--ink)] hover:bg-[var(--hover)] flex flex-col transition-colors"
                 >
                   <span className="font-semibold">{mainText}</span>
                   {secondaryText && (
-                    <span className="text-[11px] opacity-70">{secondaryText}</span>
+                    <span className="text-[11px] text-[var(--muted)]">{secondaryText}</span>
                   )}
                 </button>
               </li>
@@ -455,78 +456,83 @@ export const StudioLocationPicker: React.FC<StudioLocationPickerProps> = ({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          {locations.map((loc) => (
-            <button
-              key={loc.id}
-              type="button"
-              onClick={() => setSelectedId(loc.id)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium border flex items-center gap-1.5 ${
-                loc.id === activeLocation?.id
-                  ? 'border-[var(--pri,#E8643F)] bg-[var(--pri,#E8643F)]/10'
-                  : 'border-black/10 opacity-75'
-              }`}
-            >
-              <MapPin size={12} />
-              <span>{loc.name || loc.address || 'Site'}</span>
-            </button>
-          ))}
+          {locations.map((loc) => {
+            const isSel = loc.id === activeLocation?.id;
+            return (
+              <button
+                key={loc.id}
+                type="button"
+                onClick={() => setSelectedId(loc.id)}
+                className={`px-2.5 py-1.5 rounded-[8px] text-xs font-medium border flex items-center gap-1.5 transition-colors ${
+                  isSel
+                    ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
+                    : 'border-[var(--atr-divider)] bg-[var(--chip)] text-[var(--muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                <MapPin size={12} />
+                <span>{loc.name || loc.address || 'Site'}</span>
+              </button>
+            );
+          })}
         </div>
-        <button
+        <Button
           type="button"
+          tone="soft"
+          size="sm"
+          leading={<Plus size={12} />}
           onClick={addBranch}
-          className="px-2.5 py-1 rounded-md text-xs font-medium border border-black/15 hover:bg-black/5 flex items-center gap-1"
         >
-          <Plus size={12} />
-          <span>{s.branchSwitcher}</span>
-        </button>
+          {s.branchSwitcher}
+        </Button>
       </div>
 
       {activeLocation && (
-        <div className="space-y-2.5 p-3 rounded-xl border border-black/10 bg-black/[0.02]">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input
-              type="text"
+        <div className="space-y-3 p-3 rounded-xl border border-[var(--atr-divider)] bg-[var(--panel)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <LabelInput
+              label={s.addressLabel}
               value={activeLocation.name || ''}
-              onChange={(e) => patchLocation(activeLocation.id, { name: e.target.value })}
-              placeholder={s.addressLabel}
-              className="h-9 px-3 text-xs rounded-lg border border-black/15 bg-white text-[#14110F]"
+              onChange={(val) => patchLocation(activeLocation.id, { name: val })}
+              height={36}
             />
-            <input
-              type="text"
+            <LabelInput
+              label={s.phoneLabel}
               value={activeLocation.phone || ''}
-              onChange={(e) => patchLocation(activeLocation.id, { phone: e.target.value })}
-              placeholder={s.phoneLabel}
-              className="h-9 px-3 text-xs rounded-lg border border-black/15 bg-white text-[#14110F]"
+              onChange={(val) => patchLocation(activeLocation.id, { phone: val })}
+              height={36}
             />
           </div>
 
           {pinKindChoices.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {pinKindChoices.map((choice) => (
-                <button
-                  key={choice.id}
-                  type="button"
-                  onClick={() =>
-                    patchLocation(activeLocation.id, { pinKind: choice.id })
-                  }
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium border ${
-                    (activeLocation.pinKind || pinKindChoices[0].id) === choice.id
-                      ? 'border-[var(--pri,#E8643F)] bg-[var(--pri,#E8643F)]/15'
-                      : 'border-black/15 opacity-75'
-                  }`}
-                >
-                  {choice.label}
-                </button>
-              ))}
+              {pinKindChoices.map((choice) => {
+                const isActive =
+                  (activeLocation.pinKind || pinKindChoices[0].id) === choice.id;
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    onClick={() =>
+                      patchLocation(activeLocation.id, { pinKind: choice.id })
+                    }
+                    className={`px-2.5 py-1 rounded-[7px] text-[11px] font-medium border transition-colors ${
+                      isActive
+                        ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
+                        : 'border-[var(--atr-divider)] bg-[var(--chip)] text-[var(--muted)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {choice.label}
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          <input
-            type="text"
+          <LabelInput
+            label={s.studioLocationSearch}
             value={activeLocation.address || ''}
-            onChange={(e) => patchLocation(activeLocation.id, { address: e.target.value })}
-            placeholder={s.addressLabel}
-            className="w-full h-9 px-3 text-xs rounded-lg border border-black/15 bg-white text-[#14110F]"
+            onChange={(val) => patchLocation(activeLocation.id, { address: val })}
+            height={36}
           />
 
           {apiKey && !quotaBlocked ? (
@@ -551,7 +557,7 @@ export const StudioLocationPicker: React.FC<StudioLocationPickerProps> = ({
                 }}
               />
 
-              <div className="w-full h-[240px] rounded-xl overflow-hidden border border-black/15 mt-2">
+              <div className="w-full h-[240px] rounded-xl overflow-hidden border border-[var(--atr-divider)] mt-2">
                 <GoogleMap
                   style={{ width: '100%', height: '100%' }}
                   defaultCenter={center}
@@ -597,52 +603,50 @@ export const StudioLocationPicker: React.FC<StudioLocationPickerProps> = ({
               </div>
             </APIProvider>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="text-[11px] flex flex-col gap-1">
-                <span>Lat</span>
-                <input
-                  type="number"
-                  step="0.0001"
-                  value={activeLocation.lat}
-                  onChange={(e) =>
-                    patchLocation(activeLocation.id, {
-                      lat: Number(e.target.value) || DEFAULT_ALGIERS.lat,
-                    })
-                  }
-                  className="h-8 px-2 text-xs rounded border border-black/15 bg-white text-[#14110F]"
-                />
-              </label>
-              <label className="text-[11px] flex flex-col gap-1">
-                <span>Lng</span>
-                <input
-                  type="number"
-                  step="0.0001"
-                  value={activeLocation.lng}
-                  onChange={(e) =>
-                    patchLocation(activeLocation.id, {
-                      lng: Number(e.target.value) || DEFAULT_ALGIERS.lng,
-                    })
-                  }
-                  className="h-8 px-2 text-xs rounded border border-black/15 bg-white text-[#14110F]"
-                />
-              </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <LabelInput
+                label="Lat"
+                type="number"
+                step="0.0001"
+                value={String(activeLocation.lat)}
+                onChange={(val) =>
+                  patchLocation(activeLocation.id, {
+                    lat: Number(val) || DEFAULT_ALGIERS.lat,
+                  })
+                }
+                height={36}
+              />
+              <LabelInput
+                label="Lng"
+                type="number"
+                step="0.0001"
+                value={String(activeLocation.lng)}
+                onChange={(val) =>
+                  patchLocation(activeLocation.id, {
+                    lng: Number(val) || DEFAULT_ALGIERS.lng,
+                  })
+                }
+                height={36}
+              />
             </div>
           )}
 
-          <div className="flex items-center justify-between text-[11px] pt-1 opacity-80">
+          <div className="flex items-center justify-between text-[11px] pt-1 text-[var(--muted)]">
             <span className="flex items-center gap-1 font-mono tabular-nums">
               <Crosshair size={12} />
               {s.studioLocationCoords}: {center.lat.toFixed(5)}, {center.lng.toFixed(5)}
             </span>
             {locations.length > 1 && (
-              <button
+              <Button
                 type="button"
+                tone="soft"
+                size="sm"
+                leading={<Trash2 size={12} />}
                 onClick={() => removeBranch(activeLocation.id)}
-                className="text-red-600 hover:underline flex items-center gap-1"
+                className="text-rose-600 dark:text-rose-400"
               >
-                <Trash2 size={12} />
-                <span>{s.studioRemoveAvatar}</span>
-              </button>
+                {s.studioRemoveAvatar}
+              </Button>
             )}
           </div>
         </div>

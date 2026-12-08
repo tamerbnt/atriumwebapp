@@ -183,7 +183,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
 
   const renderContactFields = () => (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="atr-cq-g2" style={{ gap: '16px' }}>
         <FloatingField
           label={s.fullNameLabel}
           name="name"
@@ -207,7 +207,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="atr-cq-g2" style={{ gap: '16px' }}>
         <FloatingField
           label={s.emailInputLabel}
           name="email"
@@ -241,7 +241,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
       {!isBookingVariant && branchSelector}
 
       {isOrderVariant && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+        <div className="atr-cq-g2" style={{ gap: '16px', alignItems: 'end' }}>
           <FloatingField
             label={s.communeLabel}
             value={commune}
@@ -293,11 +293,11 @@ export const FormSection: React.FC<FormSectionProps> = ({
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="atr-cq-form">
         <form
           onSubmit={handleSubmit}
           data-booking-step={isBookingVariant ? String(bookingStep) : undefined}
-          className="lg:col-span-8 k4 space-y-5 text-start"
+          className="k4 space-y-5 text-start"
           noValidate
         >
           {isBookingVariant ? (
@@ -322,7 +322,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setBookingStep(item.step)}
-                      className="px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide border transition-colors"
+                      className="px-3.5 py-1.5 rounded-[10px] text-xs font-bold uppercase tracking-wide border transition-colors"
                       style={{
                         borderColor: active
                           ? ctx.accentHex
@@ -372,7 +372,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                   }
                   return (
                     <div className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="atr-cq-g2" style={{ gap: '16px' }}>
                         {allServiceOpts.length > 0 && (
                           <FloatingField
                             label={s.selectService}
@@ -410,7 +410,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                         ]}
                       />
                     )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="atr-cq-g2" style={{ gap: '16px' }}>
                       <FloatingField
                         label={s.stepDate}
                         type="date"
@@ -512,7 +512,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
           )}
         </form>
 
-        <aside className="lg:col-span-4 k4 space-y-4 text-start">
+        <aside className="k4 space-y-4 text-start">
           <div
             className="text-sm font-bold uppercase tracking-wider"
             style={{ color: ctx.accentHex }}
@@ -553,7 +553,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
           {!isOrderVariant && (
             <div className="space-y-2 text-sm opacity-85">
               {ctx.preselectedFormState.itemTitle && (
-                <div className="p-2.5 rounded-lg bg-black/[0.04] font-semibold">
+                <div className="p-2.5 rounded-lg bg-[var(--mod-line,#E4DCD5)]/25 border border-[var(--mod-line,#E4DCD5)] font-semibold">
                   {ctx.preselectedFormState.itemTitle}
                 </div>
               )}

@@ -45,8 +45,8 @@ export const StatsBandSection: React.FC<StatsBandSectionProps> = ({
   return (
     <SectionShell ctx={ctx} module={module} hideHeader>
       <div
-        className="sts2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8"
-        style={{ ['--a' as string]: statAccent }}
+        className="sts2 atr-cq-g4"
+        style={{ ['--a' as string]: statAccent, gap: '28px' }}
       >
         {raw.slice(0, 4).map((stat, idx) => (
           <CountUpStat

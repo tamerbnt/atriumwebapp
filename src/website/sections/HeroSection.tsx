@@ -117,14 +117,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         ['--a-fg' as string]: surface.accentFg,
       }}
     >
-      <div
-        className="mx-auto w-full max-w-[1440px] grid grid-cols-1 lg:grid-cols-12 items-center gap-10"
-        style={{
-          minHeight: `${PDF_EXACT_SURFACE_TOKENS.heroHeight}px`,
-          padding: '44px clamp(20px, 4.5vw, 64px)',
-        }}
-      >
-        <div className="lg:col-span-6 flex flex-col items-start gap-5 text-start">
+      <div className="atr-hero-pad">
+        <div className="flex flex-col items-start gap-5 text-start">
           <RevealItem staggerIndex={0}>
             <span className="atr-cap">{eyebrow}</span>
           </RevealItem>
@@ -189,7 +183,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </RevealItem>
         </div>
 
-        <div className="lg:col-span-6 flex justify-center lg:justify-end">
+        <div className="atr-hero-stage-wrap">
           <div
             ref={parallaxRef}
             id="px"

@@ -115,17 +115,17 @@ export const FeatureCardsSection: React.FC<FeatureCardsSectionProps> = ({
 
   const colsCls =
     fromCatalog.length === 1
-      ? 'grid-cols-1 max-w-2xl'
+      ? 'grid grid-cols-1 max-w-2xl gap-5'
       : fromCatalog.length === 2
-        ? 'grid-cols-1 md:grid-cols-2'
+        ? 'atr-cq-g2'
         : fromCatalog.length === 3
-          ? 'grid-cols-1 md:grid-cols-3'
-          : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
+          ? 'atr-cq-g3'
+          : 'atr-cq-g4';
 
   return (
     <SectionShell ctx={ctx} module={module}>
       <div className="space-y-6">
-        <div className={`grid ${colsCls} gap-5`}>
+        <div className={colsCls}>
           {fromCatalog.map((card, idx) => {
             const motifIdx = idx % 6;
             const cardSvg = generateCardMotifSvg(motifIdx, ctx.accentHex);

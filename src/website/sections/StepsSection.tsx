@@ -38,12 +38,12 @@ export const StepsSection: React.FC<StepsSectionProps> = ({ ctx, module }) => {
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="relative grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-5">
+      <div className="relative atr-cq-steps">
         {rawSteps.map((step, idx) => (
           <RevealItem key={`${step.code}-${idx}`} staggerIndex={idx}>
             <article className="k4 h-full flex flex-col gap-3 text-start relative">
               <div
-                className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-base tabular-nums text-white shrink-0"
+                className="w-10 h-10 rounded-[10px] flex items-center justify-center font-bold text-base tabular-nums text-white shrink-0"
                 style={{
                   backgroundColor: ctx.accentHex,
                   fontFamily: "'Barlow Condensed', sans-serif",

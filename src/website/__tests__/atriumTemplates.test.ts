@@ -553,4 +553,31 @@ describe('Atrium 16-category template & motion system', () => {
     expect(studioHuge).toContain('data-virtualized-window="true"');
     expect(ssrHuge).toContain('data-virtualized-window="true"');
   });
+
+  it('uses container queries, clamped parallax, SSR detail modals, and non-pill interactive tabs', () => {
+    const { business, site } = buildSiteRecordFromFixture('membership_session');
+    const studioHtml = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site,
+        businessName: business.name,
+        lang: 'fr',
+      })
+    );
+    const ssrHtml = renderPublishedPublicSiteHtml({ site, lang: 'fr' });
+
+    // Container query rules & layout classes on React SiteRenderer
+    expect(studioHtml).toContain('container-type: inline-size');
+    expect(studioHtml).toContain('atr-pad');
+    expect(studioHtml).toContain('atr-cq-g3');
+
+    // SSR responsive tablet rules, clamped parallax, and detail modal triggers
+    expect(ssrHtml).toContain('@media(min-width:640px)');
+    expect(ssrHtml).toContain('Math.min(28, Math.max(0, y * 0.25))');
+    expect(ssrHtml).toContain('id="itemDetailModalOverlay"');
+    expect(ssrHtml).toContain('id="itemDetailModal"');
+    expect(ssrHtml).toContain('data-detail-trigger="true"');
+    expect(ssrHtml).toContain('data-detail-stop="true"');
+    expect(ssrHtml).toContain('data-plan-billing-toggle="true" role="tablist" style="display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:10px');
+  });
 });
+

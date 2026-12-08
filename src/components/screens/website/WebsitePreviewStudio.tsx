@@ -1,8 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ExternalLink,
   Eye,
   Globe,
+  Maximize2,
+  Minimize2,
   Monitor,
   Palette,
   PanelRightOpen,
@@ -15,6 +17,7 @@ import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { WebsiteStudioTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { getCategoryWebsiteTemplate } from '../../../utils/categoryContextRegistry';
+import { getWebsiteStrings } from '../../../website/resources/i18n';
 import type {
   BusinessSiteRecord,
   SiteBackgroundTreatment,
@@ -47,10 +50,13 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
     onInspectPreviewDrawer,
     onJumpToCatalog,
   }) => {
-    const isAr = language === 'ar';
-    const isFr = language === 'fr';
+    const uiLang: WebsiteLanguage =
+      language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
+    const isAr = uiLang === 'ar';
+    const isFr = uiLang === 'fr';
     const L = (en: string, fr: string, ar: string) =>
       isAr ? ar : isFr ? fr : en;
+    const s = useMemo(() => getWebsiteStrings(uiLang), [uiLang]);
 
     const [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile'>(
       'desktop'
@@ -63,8 +69,18 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
       kind: 'segmented',
     });
     const [qaMode, setQaMode] = useState<'theme' | 'wireframe'>('theme');
+    const [isExpanded, setIsExpanded] = useState(false);
     const scrollViewportRef = useRef<HTMLDivElement | null>(null);
     const overlayContainerRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+      if (!isExpanded) return;
+      const handleKeyDown = (ev: KeyboardEvent) => {
+        if (ev.key === 'Escape') setIsExpanded(false);
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [isExpanded]);
 
     const tpl = useMemo(
       () => getCategoryWebsiteTemplate(site.context, site.tradeVariant),
@@ -81,238 +97,391 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
           ? 'max-w-[768px]'
           : 'max-w-full';
 
-    return (
-      <ScreenPod className="gap-4">
-        {/* Studio Preview Control Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              data-sq="tile"
-              data-sq-border="none"
-              className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0"
-            >
-              <Eye size={17} />
-            </div>
-            <div className="min-w-0">
-              <h2 className="t-pod text-[var(--ink)] truncate">
-                {L(
-                  'Live Template Studio',
-                  'Aperçu en direct du modèle',
-                  'معاينة القالب التفاعلية'
-                )}
-              </h2>
-              <p className="t-cap text-[var(--muted)] truncate">
-                {tpl.templateKey} ·{' '}
-                {hasUnpublishedChanges
-                  ? L('Draft live preview', 'Brouillon en direct', 'مسودة مباشرة')
-                  : L(
-                      'Synced with published version',
-                      'Synchronisé en ligne',
-                      'متزامن مع النسخة المنشورة'
-                    )}
-              </p>
-            </div>
+    const previewFrame = (
+      <div
+        data-sq="panel"
+        data-sq-border="solid"
+        className={`relative w-full ${frameMaxWidth} ${
+          isExpanded ? 'h-full flex flex-col' : ''
+        } transition-[max-width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden shadow-[0_20px_50px_rgba(23,19,15,0.14)] bg-[var(--card)] border border-[var(--atr-divider)]`}
+      >
+        {/* Browser Chrome */}
+        <div className="px-4 py-2.5 flex items-center justify-between gap-3 border-b bg-[var(--panel)] border-[var(--atr-divider)] shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+            <span className="w-2.5 h-2.5 rounded-[3px] bg-rose-400/80" />
+            <span className="w-2.5 h-2.5 rounded-[3px] bg-amber-400/80" />
+            <span className="w-2.5 h-2.5 rounded-[3px] bg-emerald-400/80" />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Segmented
-              aria-label={L('Preview Device', 'Format d’aperçu', 'حجم المعاينة')}
-              size="sm"
-              value={device}
-              onValueChange={(v) =>
-                setDevice(v as 'desktop' | 'tablet' | 'mobile')
-              }
-              onTransitionSettle={deviceTransition.notifySettled}
-              options={[
-                {
-                  value: 'desktop',
-                  icon: <Monitor size={14} />,
-                  label: L('Desktop', 'Bureau', 'حاسوب'),
-                },
-                {
-                  value: 'tablet',
-                  icon: <Tablet size={14} />,
-                  label: L('Tablet', 'Tablette', 'لوحي'),
-                },
-                {
-                  value: 'mobile',
-                  icon: <Smartphone size={14} />,
-                  label: L('Mobile', 'Mobile', 'هاتف'),
-                },
-              ]}
+          <div className="flex-1 max-w-md mx-auto px-3 py-1 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--chip)] text-[var(--ink)] text-[11px] font-medium flex items-center justify-center gap-1.5 truncate">
+            <Globe
+              size={11}
+              style={{ color: site.draftContent.accentHex }}
+              className="shrink-0"
             />
+            <span className="truncate">/s/{site.slug}</span>
+            <span className="opacity-50">·</span>
+            <span className="text-[10px] font-semibold opacity-75 uppercase shrink-0">
+              {site.status}
+            </span>
+          </div>
 
-            <Segmented
-              aria-label={L('Preview Language', 'Langue aperçu', 'لغة المعاينة')}
-              size="sm"
-              value={previewLang}
-              onValueChange={(v) => setPreviewLang(v as WebsiteLanguage)}
-              onTransitionSettle={previewLangTransition.notifySettled}
-              options={[
-                { value: 'fr', label: 'FR' },
-                { value: 'ar', label: 'AR' },
-                { value: 'en', label: 'EN' },
-              ]}
-            />
-
-            <Button
-              type="button"
-              tone={qaMode === 'wireframe' ? 'accent' : 'soft'}
-              size="sm"
-              leading={<Palette size={14} />}
-              onClick={() =>
-                setQaMode((prev) => (prev === 'theme' ? 'wireframe' : 'theme'))
-              }
-              title={L('Wireframe QA Mode', 'Mode Filaire QA', 'نمط المراجعة الهيكلية')}
-            >
-              {qaMode === 'wireframe' ? 'QA' : L('Theme', 'Thème', 'المظهر')}
-            </Button>
-
+          <div className="flex items-center gap-1.5 shrink-0">
             <Button
               type="button"
               tone="soft"
               size="sm"
-              leading={<PanelRightOpen size={14} />}
-              onClick={(e) => onInspectPreviewDrawer(e.currentTarget)}
-              data-testid="website-inspect-preview-btn"
+              shape="squircle"
+              iconOnly
+              aria-label={
+                isExpanded ? s.studioCollapsePreview : s.studioExpandPreview
+              }
+              title={
+                isExpanded ? s.studioCollapsePreview : s.studioExpandPreview
+              }
+              onClick={() => setIsExpanded((prev) => !prev)}
             >
-              {L('Details & Versions', 'Détails & Versions', 'التفاصيل والنسخ')}
+              {isExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             </Button>
+
+            <a
+              href={publicSiteUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="h-7 px-2 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--chip)] text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-[var(--hover)] shrink-0"
+              style={{ color: site.draftContent.accentHex }}
+              aria-label={publicSiteUrl}
+            >
+              <ExternalLink size={12} />
+            </a>
           </div>
         </div>
 
-        <TabTransitionPanel
-          isSwitching={
-            deviceTransition.isSwitching || previewLangTransition.isSwitching
-          }
-          revealKey={`${deviceTransition.revealKey}-${previewLangTransition.revealKey}`}
-          skeleton={<WebsiteStudioTabSkeleton tab="design" />}
+        {/* Embedded Contained Scroll Viewport with Lenis + Preview Overlay Portal */}
+        <div
+          className={`relative w-full ${
+            isExpanded ? 'flex-1 min-h-0' : 'h-[720px]'
+          }`}
         >
-          <div className="w-full flex justify-center py-1">
-            <div
-              data-sq="panel"
-              data-sq-border="solid"
-              className={`relative w-full ${frameMaxWidth} transition-[max-width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden shadow-[0_20px_50px_rgba(23,19,15,0.12)] bg-[#FBF8F5]`}
-            >
-              {/* Browser Chrome */}
-              <div className="px-4 py-2.5 flex items-center justify-between gap-3 border-b bg-[#EFE9E2] border-black/10">
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400/80" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
-                </div>
+          <div
+            ref={scrollViewportRef}
+            className="w-full h-full overflow-y-auto overflow-x-hidden relative"
+          >
+            <SiteRenderer
+              site={site}
+              businessName={businessName}
+              lang={previewLang}
+              onLangChange={setPreviewLang}
+              scrollContainerRef={scrollViewportRef}
+              overlayContainerRef={overlayContainerRef}
+              previewDevice={device}
+              forcedBackground={forcedBg}
+              isEditorPreview={true}
+              onJumpToCatalog={onJumpToCatalog}
+              onVerifyVoucher={async (code) => {
+                try {
+                  const res = await fetch(
+                    `/api/public/sites/${encodeURIComponent(site.slug)}/validate-voucher`,
+                    {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ code }),
+                    }
+                  );
+                  const data = (await res.json()) as {
+                    ok?: boolean;
+                    rewardKind?: string;
+                    rewardValue?: number;
+                    discountCentimes?: number;
+                  };
+                  if (!res.ok || !data?.ok) return { valid: false };
+                  const discountLabel =
+                    data.rewardKind === 'percent' && data.rewardValue
+                      ? `(-${data.rewardValue}%)`
+                      : data.discountCentimes
+                        ? `(-${Math.round(data.discountCentimes / 100)} DZD)`
+                        : '';
+                  return { valid: true, discountLabel };
+                } catch {
+                  return { valid: false };
+                }
+              }}
+              onTrackParcel={async (trackingCode) => {
+                try {
+                  const res = await fetch(
+                    `/api/public/sites/${encodeURIComponent(site.slug)}/track?ref=${encodeURIComponent(trackingCode)}`
+                  );
+                  const data = (await res.json()) as {
+                    found?: boolean;
+                    status?: string;
+                    wilayaName?: string;
+                    updatedAt?: string;
+                  };
+                  if (!res.ok || !data?.found) return { found: false };
+                  const st = (data.status || '').toLowerCase();
+                  const stageIndex =
+                    st.includes('deliver') || st.includes('livr')
+                      ? 3
+                      : st.includes('transit') ||
+                          st.includes('dispatch') ||
+                          st.includes('route')
+                        ? 2
+                        : st.includes('confirm') || st.includes('pack')
+                          ? 1
+                          : 0;
+                  return {
+                    found: true,
+                    stageIndex,
+                    statusLabel: data.status,
+                    destination: data.wilayaName,
+                    updatedAt: data.updatedAt,
+                  };
+                } catch {
+                  return { found: false };
+                }
+              }}
+            />
+          </div>
+          <div
+            ref={overlayContainerRef}
+            className="pointer-events-none absolute inset-0 z-30"
+          />
+        </div>
+      </div>
+    );
 
-                <div className="flex-1 max-w-md mx-auto px-3 py-1 rounded-full text-[11px] font-medium flex items-center justify-center gap-1.5 truncate bg-white text-black/75">
-                  <Globe
-                    size={11}
-                    style={{ color: site.draftContent.accentHex }}
-                    className="shrink-0"
-                  />
-                  <span className="truncate">/s/{site.slug}</span>
-                  <span className="opacity-50">·</span>
-                  <span className="text-[10px] font-semibold opacity-75 uppercase shrink-0">
-                    {site.status}
-                  </span>
-                </div>
-
-                <a
-                  href={publicSiteUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[11px] font-semibold inline-flex items-center gap-1 hover:underline shrink-0"
-                  style={{ color: site.draftContent.accentHex }}
-                >
-                  <ExternalLink size={12} />
-                </a>
+    return (
+      <>
+        <ScreenPod className="gap-4">
+          {/* Studio Preview Control Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                data-sq="tile"
+                data-sq-border="none"
+                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0"
+              >
+                <Eye size={17} />
               </div>
+              <div className="min-w-0">
+                <h2 className="t-pod text-[var(--ink)] truncate">
+                  {L(
+                    'Live Template Studio',
+                    'Aperçu en direct du modèle',
+                    'معاينة القالب التفاعلية'
+                  )}
+                </h2>
+                <p className="t-cap text-[var(--muted)] truncate">
+                  {tpl.templateKey} ·{' '}
+                  {hasUnpublishedChanges
+                    ? L(
+                        'Draft live preview',
+                        'Brouillon en direct',
+                        'مسودة مباشرة'
+                      )
+                    : L(
+                        'Synced with published version',
+                        'Synchronisé en ligne',
+                        'متزامن مع النسخة المنشورة'
+                      )}
+                </p>
+              </div>
+            </div>
 
-              {/* Embedded Contained Scroll Viewport with Lenis + Preview Overlay Portal */}
-              <div className="relative w-full h-[720px]">
-                <div
-                  ref={scrollViewportRef}
-                  className="w-full h-full overflow-y-auto overflow-x-hidden relative"
-                >
-                  <SiteRenderer
-                    site={site}
-                    businessName={businessName}
-                    lang={previewLang}
-                    onLangChange={setPreviewLang}
-                    scrollContainerRef={scrollViewportRef}
-                    overlayContainerRef={overlayContainerRef}
-                    previewDevice={device}
-                    forcedBackground={forcedBg}
-                    isEditorPreview={true}
-                    onJumpToCatalog={onJumpToCatalog}
-                    onVerifyVoucher={async (code) => {
-                      try {
-                        const res = await fetch(
-                          `/api/public/sites/${encodeURIComponent(site.slug)}/validate-voucher`,
-                          {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ code }),
-                          }
-                        );
-                        const data = (await res.json()) as {
-                          ok?: boolean;
-                          rewardKind?: string;
-                          rewardValue?: number;
-                          discountCentimes?: number;
-                        };
-                        if (!res.ok || !data?.ok) return { valid: false };
-                        const discountLabel =
-                          data.rewardKind === 'percent' && data.rewardValue
-                            ? `(-${data.rewardValue}%)`
-                            : data.discountCentimes
-                              ? `(-${Math.round(data.discountCentimes / 100)} DZD)`
-                              : '';
-                        return { valid: true, discountLabel };
-                      } catch {
-                        return { valid: false };
-                      }
-                    }}
-                    onTrackParcel={async (trackingCode) => {
-                      try {
-                        const res = await fetch(
-                          `/api/public/sites/${encodeURIComponent(site.slug)}/track?ref=${encodeURIComponent(trackingCode)}`
-                        );
-                        const data = (await res.json()) as {
-                          found?: boolean;
-                          status?: string;
-                          wilayaName?: string;
-                          updatedAt?: string;
-                        };
-                        if (!res.ok || !data?.found) return { found: false };
-                        const st = (data.status || '').toLowerCase();
-                        const stageIndex = st.includes('deliver') || st.includes('livr')
-                          ? 3
-                          : st.includes('transit') || st.includes('dispatch') || st.includes('route')
-                            ? 2
-                            : st.includes('confirm') || st.includes('pack')
-                              ? 1
-                              : 0;
-                        return {
-                          found: true,
-                          stageIndex,
-                          statusLabel: data.status,
-                          destination: data.wilayaName,
-                          updatedAt: data.updatedAt,
-                        };
-                      } catch {
-                        return { found: false };
-                      }
-                    }}
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented
+                aria-label={L(
+                  'Preview Device',
+                  'Format d’aperçu',
+                  'حجم المعاينة'
+                )}
+                size="sm"
+                value={device}
+                onValueChange={(v) =>
+                  setDevice(v as 'desktop' | 'tablet' | 'mobile')
+                }
+                onTransitionSettle={deviceTransition.notifySettled}
+                options={[
+                  {
+                    value: 'desktop',
+                    icon: <Monitor size={14} />,
+                    label: L('Desktop', 'Bureau', 'حاسوب'),
+                  },
+                  {
+                    value: 'tablet',
+                    icon: <Tablet size={14} />,
+                    label: L('Tablet', 'Tablette', 'لوحي'),
+                  },
+                  {
+                    value: 'mobile',
+                    icon: <Smartphone size={14} />,
+                    label: L('Mobile', 'Mobile', 'هاتف'),
+                  },
+                ]}
+              />
+
+              <Segmented
+                aria-label={L(
+                  'Preview Language',
+                  'Langue aperçu',
+                  'لغة المعاينة'
+                )}
+                size="sm"
+                value={previewLang}
+                onValueChange={(v) => setPreviewLang(v as WebsiteLanguage)}
+                onTransitionSettle={previewLangTransition.notifySettled}
+                options={[
+                  { value: 'fr', label: 'FR' },
+                  { value: 'ar', label: 'AR' },
+                  { value: 'en', label: 'EN' },
+                ]}
+              />
+
+              <Button
+                type="button"
+                tone={qaMode === 'wireframe' ? 'accent' : 'soft'}
+                size="sm"
+                leading={<Palette size={14} />}
+                onClick={() =>
+                  setQaMode((prev) =>
+                    prev === 'theme' ? 'wireframe' : 'theme'
+                  )
+                }
+                title={L(
+                  'Wireframe QA Mode',
+                  'Mode Filaire QA',
+                  'نمط المراجعة الهيكلية'
+                )}
+              >
+                {qaMode === 'wireframe' ? 'QA' : L('Theme', 'Thème', 'المظهر')}
+              </Button>
+
+              <Button
+                type="button"
+                tone="soft"
+                size="sm"
+                leading={
+                  isExpanded ? (
+                    <Minimize2 size={14} />
+                  ) : (
+                    <Maximize2 size={14} />
+                  )
+                }
+                onClick={() => setIsExpanded((prev) => !prev)}
+              >
+                {isExpanded ? s.studioCollapsePreview : s.studioExpandPreview}
+              </Button>
+
+              <Button
+                type="button"
+                tone="soft"
+                size="sm"
+                leading={<PanelRightOpen size={14} />}
+                onClick={(e) => onInspectPreviewDrawer(e.currentTarget)}
+                data-testid="website-inspect-preview-btn"
+              >
+                {L(
+                  'Details & Versions',
+                  'Détails & Versions',
+                  'التفاصيل والنسخ'
+                )}
+              </Button>
+            </div>
+          </div>
+
+          {!isExpanded && (
+            <TabTransitionPanel
+              isSwitching={
+                deviceTransition.isSwitching ||
+                previewLangTransition.isSwitching
+              }
+              revealKey={`${deviceTransition.revealKey}-${previewLangTransition.revealKey}`}
+              skeleton={<WebsiteStudioTabSkeleton tab="design" />}
+            >
+              <div className="w-full flex justify-center py-1">
+                {previewFrame}
+              </div>
+            </TabTransitionPanel>
+          )}
+        </ScreenPod>
+
+        {isExpanded && (
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs p-3 sm:p-5 flex flex-col items-center justify-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label={s.studioExpandPreview}
+            onClick={(ev) => {
+              if (ev.target === ev.currentTarget) setIsExpanded(false);
+            }}
+          >
+            <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 max-w-[1440px]">
+              <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)] shadow-lg">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Segmented
+                    aria-label={L(
+                      'Preview Device',
+                      'Format d’aperçu',
+                      'حجم المعاينة'
+                    )}
+                    size="sm"
+                    value={device}
+                    onValueChange={(v) =>
+                      setDevice(v as 'desktop' | 'tablet' | 'mobile')
+                    }
+                    options={[
+                      {
+                        value: 'desktop',
+                        icon: <Monitor size={14} />,
+                        label: L('Desktop', 'Bureau', 'حاسوب'),
+                      },
+                      {
+                        value: 'tablet',
+                        icon: <Tablet size={14} />,
+                        label: L('Tablet', 'Tablette', 'لوحي'),
+                      },
+                      {
+                        value: 'mobile',
+                        icon: <Smartphone size={14} />,
+                        label: L('Mobile', 'Mobile', 'هاتف'),
+                      },
+                    ]}
+                  />
+                  <Segmented
+                    aria-label={L(
+                      'Preview Language',
+                      'Langue aperçu',
+                      'لغة المعاينة'
+                    )}
+                    size="sm"
+                    value={previewLang}
+                    onValueChange={(v) =>
+                      setPreviewLang(v as WebsiteLanguage)
+                    }
+                    options={[
+                      { value: 'fr', label: 'FR' },
+                      { value: 'ar', label: 'AR' },
+                      { value: 'en', label: 'EN' },
+                    ]}
                   />
                 </div>
-                <div
-                  ref={overlayContainerRef}
-                  className="pointer-events-none absolute inset-0 z-30"
-                />
+                <Button
+                  type="button"
+                  tone="accent"
+                  size="sm"
+                  leading={<Minimize2 size={14} />}
+                  onClick={() => setIsExpanded(false)}
+                >
+                  {s.studioCollapsePreview}
+                </Button>
+              </div>
+              <div className="w-full flex-1 min-h-0 flex justify-center">
+                {previewFrame}
               </div>
             </div>
           </div>
-        </TabTransitionPanel>
-      </ScreenPod>
+        )}
+      </>
     );
   }
 );

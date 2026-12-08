@@ -42,7 +42,7 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="atr-cq-g3">
         {raw.slice(0, 6).map((item, idx) => (
           <RevealItem key={`${item.author}-${idx}`} staggerIndex={idx}>
             <blockquote className="k4 h-full flex flex-col justify-between gap-4 text-start">
