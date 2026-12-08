@@ -378,4 +378,179 @@ describe('Atrium 16-category template & motion system', () => {
       expect(listSubmissionsForSite(updatedSite.id)).toHaveLength(1);
     }
   });
+
+  it('verifies all 8 global backgrounds (+ wireframe_qa), hero focal-point scrim, volume rules (0/1/9-24/100+), max 4 plans toggle, and multi-step booking', () => {
+    expect(Object.keys(GLOBAL_BACKGROUND_PRESETS)).toHaveLength(9);
+
+    const { business, site } = buildSiteRecordFromFixture('appointment_service');
+    const customHeroSite = {
+      ...site,
+      draftContent: {
+        ...site.draftContent,
+        backgroundTreatment: 'radial_glow' as const,
+        heroVisualMode: 'custom_photo' as const,
+        coverUrl: 'https://cdn.example.com/salon-hero.webp',
+        heroFocalPoint: { x: 25, y: 75 },
+        locations: [
+          {
+            id: 'loc-1',
+            name: 'Hydra Branch',
+            address: '10 Rue Hydra, Alger',
+            lat: 36.745,
+            lng: 3.042,
+            pinKind: 'branch' as const,
+          },
+          {
+            id: 'loc-2',
+            name: 'Bab Ezzouar Branch',
+            address: '22 Bab Ezzouar, Alger',
+            lat: 36.722,
+            lng: 3.182,
+            pinKind: 'branch' as const,
+          },
+        ],
+        customSectionsData: {
+          ...(site.draftContent.customSectionsData || {}),
+          plans: [
+            { id: 'p1', title: 'Basic', price: 2000 },
+            { id: 'p2', title: 'Standard', price: 4000, highlighted: true },
+            { id: 'p3', title: 'Pro', price: 6000 },
+            { id: 'p4', title: 'VIP', price: 9000 },
+            { id: 'p5', title: 'Overflow Should Be Capped', price: 12000 },
+            { id: 'p6', title: 'Overflow 2', price: 15000 },
+          ],
+        },
+      },
+    };
+
+    const studioCustom = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: customHeroSite,
+        businessName: business.name,
+        lang: 'fr',
+      })
+    );
+    const ssrCustom = renderPublishedPublicSiteHtml({
+      site: customHeroSite,
+      lang: 'fr',
+    });
+
+    // Hero focal point & >= 55% edge scrim
+    expect(studioCustom).toContain('25% 75%');
+    expect(ssrCustom).toContain('25% 75%');
+    expect(studioCustom).toContain('data-hero-scrim="true"');
+    expect(ssrCustom).toContain('data-hero-scrim="true"');
+    expect(studioCustom).toContain('data-bg-treatment="radial_glow"');
+    expect(ssrCustom).toContain('data-bg-treatment="radial_glow"');
+
+    // Max 4 plans cap & billing toggle (membership_session blueprint includes plans module)
+    const { business: memBiz, site: memSite } = buildSiteRecordFromFixture('membership_session');
+    const plansTestSite = {
+      ...memSite,
+      draftContent: {
+        ...memSite.draftContent,
+        customSectionsData: {
+          ...(memSite.draftContent.customSectionsData || {}),
+          plans: [
+            { id: 'p1', title: 'Basic', price: 2000 },
+            { id: 'p2', title: 'Standard', price: 4000, highlighted: true },
+            { id: 'p3', title: 'Pro', price: 6000 },
+            { id: 'p4', title: 'VIP', price: 9000 },
+            { id: 'p5', title: 'Overflow Should Be Capped', price: 12000 },
+            { id: 'p6', title: 'Overflow 2', price: 15000 },
+          ],
+        },
+      },
+    };
+    const studioPlans = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: plansTestSite,
+        businessName: memBiz.name,
+        lang: 'fr',
+      })
+    );
+    const ssrPlans = renderPublishedPublicSiteHtml({ site: plansTestSite, lang: 'fr' });
+    expect(studioPlans).toContain('data-plan-billing-toggle="true"');
+    expect(ssrPlans).toContain('data-plan-billing-toggle="true"');
+    expect(studioPlans).not.toContain('Overflow Should Be Capped');
+    expect(ssrPlans).not.toContain('Overflow Should Be Capped');
+
+    // Multi-step booking + multi-branch switcher
+    expect(studioCustom).toContain('data-booking-step="1"');
+    expect(ssrCustom).toContain('data-booking-step="1"');
+    expect(studioCustom).toContain('Bab Ezzouar Branch');
+    expect(ssrCustom).toContain('atr-form-branch');
+
+    // Listings Volume Rules (on pos_inventory which includes listings): 0 items hidden in public/SSR vs CTA in Editor preview
+    const { business: posBiz, site: posSite } = buildSiteRecordFromFixture('pos_inventory');
+    const emptySite = { ...posSite, catalogItems: [] };
+    const publicEmpty = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: emptySite,
+        businessName: posBiz.name,
+        lang: 'fr',
+      })
+    );
+    const ssrEmpty = renderPublishedPublicSiteHtml({ site: emptySite, lang: 'fr' });
+    const editorEmpty = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: emptySite,
+        businessName: posBiz.name,
+        lang: 'fr',
+        isEditorPreview: true,
+        onJumpToCatalog: () => undefined,
+      })
+    );
+    expect(extractOrderedKinds(publicEmpty)).not.toContain('listings');
+    expect(extractOrderedKinds(ssrEmpty)).not.toContain('listings');
+    expect(extractOrderedKinds(editorEmpty)).toContain('listings');
+    expect(editorEmpty).toContain('Ajouter le premier élément');
+
+    // 1 item -> 4:3 horizontal split
+    const singleSite = {
+      ...posSite,
+      catalogItems: [posSite.catalogItems[0]],
+    };
+    const studioSingle = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: singleSite,
+        businessName: posBiz.name,
+        lang: 'fr',
+      })
+    );
+    const ssrSingle = renderPublishedPublicSiteHtml({ site: singleSite, lang: 'fr' });
+    expect(studioSingle).toContain('data-listings-layout="single_split"');
+    expect(ssrSingle).toContain('data-listings-layout="single_split"');
+
+    // > 100 items -> virtualized window marker
+    const hugeItems: SiteCatalogItem[] = Array.from({ length: 105 }, (_, i) => ({
+      id: `huge_${i}`,
+      siteId: posSite.id,
+      businessId: posSite.businessId,
+      sourceTable: 'products',
+      sourceId: `src_h_${i}`,
+      itemKind: 'product',
+      titleFr: `Produit ${i + 1}`,
+      titleAr: `منتج ${i + 1}`,
+      priceCentimes: (i + 1) * 5000,
+      priceOnRequest: false,
+      currency: 'DZD',
+      stockQty: 5,
+      available: true,
+      isVisible: true,
+      sortOrder: i,
+      updatedAt: '2026-12-08T10:00:00.000Z',
+    }));
+    const hugeSite = { ...posSite, catalogItems: hugeItems };
+    const studioHuge = renderToStaticMarkup(
+      React.createElement(SiteRenderer, {
+        site: hugeSite,
+        businessName: posBiz.name,
+        lang: 'fr',
+      })
+    );
+    const ssrHuge = renderPublishedPublicSiteHtml({ site: hugeSite, lang: 'fr' });
+    expect(studioHuge).toContain('data-virtualized-window="true"');
+    expect(ssrHuge).toContain('data-virtualized-window="true"');
+  });
 });

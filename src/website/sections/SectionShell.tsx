@@ -1,5 +1,7 @@
 import React from 'react';
-import type { SiteModuleConfig, WebsiteLanguage } from '../../types';
+import type { BusinessCategory, SiteModuleConfig, WebsiteLanguage } from '../../types';
+import { generateCardMotifSvg } from '../illustrations/generator';
+import { getWebsiteStrings } from '../resources/i18n';
 import { resolveModuleSurface } from '../resources/themePresets';
 import type { SiteRenderContext } from './types';
 import { pickModuleHeader } from './types';
@@ -46,7 +48,7 @@ export const SectionShell: React.FC<SectionShellProps> = ({
       className={`w-full transition-colors ${className}`}
       style={{
         ...cssVars,
-        backgroundColor: surface.bg,
+        background: surface.backgroundCss || surface.bg,
         color: surface.fg,
         borderTop: `1px solid ${surface.line}`,
       }}
@@ -79,15 +81,46 @@ export const SectionShell: React.FC<SectionShellProps> = ({
   );
 };
 
-export function renderEmptyNotice(lang: WebsiteLanguage, message: string) {
+export interface EmptyNoticeEditorOptions {
+  category?: BusinessCategory;
+  accentHex?: string;
+  onAddFirst?: () => void;
+}
+
+export function renderEmptyNotice(
+  lang: WebsiteLanguage,
+  message: string,
+  editorOpts?: EmptyNoticeEditorOptions
+) {
+  const s = getWebsiteStrings(lang);
+  const previewSvg = editorOpts
+    ? generateCardMotifSvg(0, editorOpts.accentHex || '#E8643F')
+    : '';
+
   return (
     <div
       data-empty-section="true"
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className="rounded-[12px] border border-dashed px-5 py-8 text-center text-sm opacity-75"
+      className="rounded-[12px] border border-dashed px-5 py-8 text-center text-sm flex flex-col items-center gap-3"
       style={{ borderColor: 'var(--mod-line, #E4DCD5)' }}
     >
-      {message}
+      {previewSvg && (
+        <div
+          className="art w-14 h-14 rounded-[12px] overflow-hidden bg-[#0E0B0A] opacity-90"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: previewSvg }}
+        />
+      )}
+      <p className="opacity-80 max-w-md">{message}</p>
+      {editorOpts?.onAddFirst && (
+        <button
+          type="button"
+          onClick={editorOpts.onAddFirst}
+          className="btn b1 sm"
+        >
+          {s.addFirstItem}
+        </button>
+      )}
     </div>
   );
 }

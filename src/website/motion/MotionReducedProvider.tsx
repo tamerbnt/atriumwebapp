@@ -4,6 +4,7 @@ interface MotionContextValue {
   reducedMotion: boolean;
   setReducedMotionOverride: (value: boolean | null) => void;
   toggleReducedMotion: () => void;
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
 }
 
 const MotionReducedContext = createContext<MotionContextValue>({
@@ -15,7 +16,8 @@ const MotionReducedContext = createContext<MotionContextValue>({
 export const MotionReducedProvider: React.FC<{
   children: React.ReactNode;
   forcedReduced?: boolean;
-}> = ({ children, forcedReduced }) => {
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
+}> = ({ children, forcedReduced, scrollContainerRef }) => {
   const [systemReduced, setSystemReduced] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,6 +41,7 @@ export const MotionReducedProvider: React.FC<{
         setReducedMotionOverride: setOverride,
         toggleReducedMotion: () =>
           setOverride((prev) => !(prev ?? systemReduced)),
+        scrollContainerRef,
       }}
     >
       {children}

@@ -119,7 +119,22 @@ export interface WebsiteUiStrings {
   ws_bg_mineral_sand: string;
   ws_bg_charcoal_night: string;
   ws_bg_slate_technical: string;
+  ws_bg_radial_glow: string;
+  ws_bg_architectural_grid: string;
+  ws_bg_gradient_wash: string;
   ws_bg_wireframe_qa: string;
+
+  // Plan billing, sorting, empty editor CTA, focal point & steps
+  monthlyLabel: string;
+  yearlyLabel: string;
+  yearlySaveLabel: string;
+  sortFeatured: string;
+  sortPriceAsc: string;
+  sortPriceDesc: string;
+  addFirstItem: string;
+  heroFocalPointLabel: string;
+  branchLabel: string;
+  bookingStepLabel: string;
 }
 
 const FR_STRINGS: WebsiteUiStrings = {
@@ -228,12 +243,26 @@ const FR_STRINGS: WebsiteUiStrings = {
   studioVariantOnRequest: 'Variante Prix sur devis (B2B)',
   studioShowByAtrium: 'Signature « by Atrium » en pied de page',
 
-  ws_bg_warm_paper: 'Papier chaud (#FBF8F5)',
+  ws_bg_warm_paper: 'Crème (#FBF8F5)',
   ws_bg_crisp_white: 'Blanc pur (#FFFFFF)',
   ws_bg_mineral_sand: 'Sable minéral (#F4EDE5)',
-  ws_bg_charcoal_night: 'Nuit charbon (#0E0B0A)',
-  ws_bg_slate_technical: 'Ardoise technique (#11161A)',
+  ws_bg_charcoal_night: 'Obsidienne (#0E0B0A)',
+  ws_bg_slate_technical: 'Minéral ardoise (#11161A)',
+  ws_bg_radial_glow: 'Halo radial',
+  ws_bg_architectural_grid: 'Grille architecturale',
+  ws_bg_gradient_wash: 'Dégradé doux',
   ws_bg_wireframe_qa: 'Filaire QA contrasté',
+
+  monthlyLabel: 'Mensuel',
+  yearlyLabel: 'Annuel',
+  yearlySaveLabel: '-20%',
+  sortFeatured: 'En vedette',
+  sortPriceAsc: 'Prix croissant',
+  sortPriceDesc: 'Prix décroissant',
+  addFirstItem: 'Ajouter le premier élément',
+  heroFocalPointLabel: 'Point focal de recadrage',
+  branchLabel: 'Agence / Site',
+  bookingStepLabel: 'Étape',
 };
 
 const EN_STRINGS: WebsiteUiStrings = {
@@ -342,12 +371,26 @@ const EN_STRINGS: WebsiteUiStrings = {
   studioVariantOnRequest: 'B2B Price-on-Request variant',
   studioShowByAtrium: 'Large "by Atrium" footer signature',
 
-  ws_bg_warm_paper: 'Warm Paper (#FBF8F5)',
-  ws_bg_crisp_white: 'Crisp White (#FFFFFF)',
-  ws_bg_mineral_sand: 'Mineral Sand (#F4EDE5)',
-  ws_bg_charcoal_night: 'Charcoal Night (#0E0B0A)',
-  ws_bg_slate_technical: 'Slate Technical (#11161A)',
+  ws_bg_warm_paper: 'Cream (#FBF8F5)',
+  ws_bg_crisp_white: 'White (#FFFFFF)',
+  ws_bg_mineral_sand: 'Sand (#F4EDE5)',
+  ws_bg_charcoal_night: 'Obsidian (#0E0B0A)',
+  ws_bg_slate_technical: 'Mineral (#11161A)',
+  ws_bg_radial_glow: 'Radial Glow',
+  ws_bg_architectural_grid: 'Architectural Grid',
+  ws_bg_gradient_wash: 'Gradient Wash',
   ws_bg_wireframe_qa: 'Wireframe QA Contrast',
+
+  monthlyLabel: 'Monthly',
+  yearlyLabel: 'Yearly',
+  yearlySaveLabel: '-20%',
+  sortFeatured: 'Featured',
+  sortPriceAsc: 'Price: Low to High',
+  sortPriceDesc: 'Price: High to Low',
+  addFirstItem: 'Add first item',
+  heroFocalPointLabel: 'Focal point crop',
+  branchLabel: 'Branch / Location',
+  bookingStepLabel: 'Step',
 };
 
 const AR_STRINGS: WebsiteUiStrings = {
@@ -456,12 +499,26 @@ const AR_STRINGS: WebsiteUiStrings = {
   studioVariantOnRequest: 'نسخة السعر عند الطلب',
   studioShowByAtrium: 'شعار "by Atrium" الكبير في التذييل',
 
-  ws_bg_warm_paper: 'ورق دافئ (#FBF8F5)',
+  ws_bg_warm_paper: 'كريمي دافئ (#FBF8F5)',
   ws_bg_crisp_white: 'أبيض ناصع (#FFFFFF)',
-  ws_bg_mineral_sand: 'رمل معدني (#F4EDE5)',
-  ws_bg_charcoal_night: 'ليلي فحمي (#0E0B0A)',
-  ws_bg_slate_technical: 'أردوازي تقني (#11161A)',
+  ws_bg_mineral_sand: 'رملي معدني (#F4EDE5)',
+  ws_bg_charcoal_night: 'أوبسيديان داكن (#0E0B0A)',
+  ws_bg_slate_technical: 'معدني أردوازي (#11161A)',
+  ws_bg_radial_glow: 'توهج شعاعي',
+  ws_bg_architectural_grid: 'شبكة معمارية',
+  ws_bg_gradient_wash: 'تدرج لوني ناعم',
   ws_bg_wireframe_qa: 'إطار تباين للمراجعة',
+
+  monthlyLabel: 'شهري',
+  yearlyLabel: 'سنوي',
+  yearlySaveLabel: '-20%',
+  sortFeatured: 'المميزة',
+  sortPriceAsc: 'السعر: من الأقل للأعلى',
+  sortPriceDesc: 'السعر: من الأعلى للأقل',
+  addFirstItem: 'أضف العنصر الأول',
+  heroFocalPointLabel: 'نقطة التركيز للقص',
+  branchLabel: 'الفرع / الموقع',
+  bookingStepLabel: 'الخطوة',
 };
 
 export const WEBSITE_I18N: Record<WebsiteLanguage, WebsiteUiStrings> = {

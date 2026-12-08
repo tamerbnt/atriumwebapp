@@ -2423,6 +2423,33 @@ export default function App() {
 
   return (
     <AppleOverscrollProvider>
+      {isGmpQuotaExceeded && (
+        <div
+          role="status"
+          className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm flex items-center justify-center gap-3"
+        >
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsGmpQuotaExceeded(false)}
+            className="px-2 py-0.5 rounded bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-semibold text-[11px] shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Self-contained 5-second Atrium Confluence Intro Overlay mounted once at app start above all other content */}
       {isIntroActive && (
         <React.Suspense fallback={null}>
@@ -2653,28 +2680,6 @@ export default function App() {
 
       {/* Kinetic Category-Dedicated ToastStack */}
       <ToastStack />
-
-      {isGmpQuotaExceeded && (
-        <div
-          role="status"
-          className="fixed top-2 left-1/2 -translate-x-1/2 z-[120] max-w-xl w-[calc(100%-24px)] px-4 py-2.5 rounded-xl bg-amber-100 border border-amber-400 text-amber-950 shadow-lg flex items-center justify-between gap-3 text-xs font-medium"
-        >
-          <span>
-            {language === 'ar'
-              ? 'تم بلوغ حد استخدام خرائط جوجل أو مفتاح الخدمة غير مفعل. يتم عرض العناوين وروابط الاتجاهات كبديل.'
-              : language === 'en'
-                ? 'Google Maps quota limit reached or key billing unavailable. Displaying address cards and Directions links.'
-                : 'Quota Google Maps atteint ou clé non activée. Affichage des fiches d’adresse et liens Itinéraire.'}
-          </span>
-          <button
-            type="button"
-            onClick={() => setIsGmpQuotaExceeded(false)}
-            className="px-2 py-1 rounded bg-amber-200 hover:bg-amber-300 text-amber-950 font-semibold shrink-0"
-          >
-            {language === 'ar' ? 'إغلاق' : language === 'en' ? 'Dismiss' : 'Fermer'}
-          </button>
-        </div>
-      )}
     </AppleOverscrollProvider>
   );
 }

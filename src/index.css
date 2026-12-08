@@ -2812,63 +2812,65 @@ div[tabindex],
   border-radius: inherit;
 }
 
-/* Universal Kinetic Liquid Controls Standard */
-[data-atr-liquid],
-[data-atr-btn],
-[data-atr-card],
-.interactive-card,
-button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]):not([disabled]),
-[role="button"]:not(.o):not(.e):not(.r):not([data-no-liquid]):not([disabled]) {
-  position: relative;
-  overflow: hidden;
-  --q: var(--atr-hl);
-  transition-property: color, background-color, border-color, opacity, box-shadow;
-}
+/* Universal Kinetic Liquid Controls Standard (layered so @layer utilities like absolute/overflow-visible always win) */
+@layer components {
+  [data-atr-liquid],
+  [data-atr-btn],
+  [data-atr-card],
+  .interactive-card,
+  button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]):not([disabled]):not(.absolute):not(.fixed):not(.sticky):not([data-atrium-site="true"] button),
+  [role="button"]:not(.o):not(.e):not(.r):not([data-no-liquid]):not([disabled]):not(.absolute):not(.fixed):not(.sticky):not([data-atrium-site="true"] [role="button"]) {
+    position: relative;
+    overflow: hidden;
+    --q: var(--atr-hl);
+    transition-property: color, background-color, border-color, opacity, box-shadow;
+  }
 
-[data-atr-liquid][data-sq]:not([data-sq="none"]),
-[data-atr-btn][data-sq]:not([data-sq="none"]),
-button[data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]),
-[role="button"][data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([data-no-liquid]) {
-  overflow: visible;
-}
+  [data-atr-liquid][data-sq]:not([data-sq="none"]),
+  [data-atr-btn][data-sq]:not([data-sq="none"]),
+  button[data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]),
+  [role="button"][data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([data-no-liquid]) {
+    overflow: visible;
+  }
 
-.border-0[data-sq]:not([data-sq="none"]),
-.border-none[data-sq]:not([data-sq="none"]) {
-  --sq-b-inset: 0px;
-}
+  .border-0[data-sq]:not([data-sq="none"]),
+  .border-none[data-sq]:not([data-sq="none"]) {
+    --sq-b-inset: 0px;
+  }
 
-/* Contextual tone mapping */
-[data-atr-tone="accent"],
-.btn-primary,
-button[class*="bg-[#d4522f]"],
-button[class*="bg-accent"] {
-  --q: var(--pri-h);
-}
+  /* Contextual tone mapping */
+  [data-atr-tone="accent"],
+  .btn-primary,
+  button[class*="bg-[#d4522f]"],
+  button[class*="bg-accent"] {
+    --q: var(--pri-h);
+  }
 
-[data-atr-tone="success"],
-button[class*="bg-emerald-"],
-button[class*="bg-green-"] {
-  --q: var(--atr-okq);
-}
+  [data-atr-tone="success"],
+  button[class*="bg-emerald-"],
+  button[class*="bg-green-"] {
+    --q: var(--atr-okq);
+  }
 
-[data-atr-tone="soft"],
-[data-atr-tone="secondary"],
-.btn-secondary {
-  --q: var(--atr-hl);
-}
+  [data-atr-tone="soft"],
+  [data-atr-tone="secondary"],
+  .btn-secondary {
+    --q: var(--atr-hl);
+  }
 
-[data-atr-tone="ghost"] {
-  --q: var(--atr-ghost-hover, rgba(23, 19, 15, 0.055));
-}
+  [data-atr-tone="ghost"] {
+    --q: var(--atr-ghost-hover, rgba(23, 19, 15, 0.055));
+  }
 
-[data-atr-liquid] > *:not([data-atr-lq]):not([data-sq-stroke]),
-[data-atr-btn] > *:not([data-atr-lq]):not([data-sq-stroke]),
-[data-atr-card] > *:not([data-atr-lq]):not([data-sq-stroke]),
-.interactive-card > *:not([data-atr-lq]):not([data-sq-stroke]),
-button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:not([data-atr-lq]):not([data-sq-stroke]),
-[role="button"]:not(.o):not(.e):not(.r):not([data-no-liquid]) > *:not([data-atr-lq]):not([data-sq-stroke]) {
-  position: relative;
-  z-index: 1;
+  [data-atr-liquid] > *:not([data-atr-lq]):not([data-sq-stroke]):not(.absolute):not(.fixed):not(.sticky),
+  [data-atr-btn] > *:not([data-atr-lq]):not([data-sq-stroke]):not(.absolute):not(.fixed):not(.sticky),
+  [data-atr-card] > *:not([data-atr-lq]):not([data-sq-stroke]):not(.absolute):not(.fixed):not(.sticky),
+  .interactive-card > *:not([data-atr-lq]):not([data-sq-stroke]):not(.absolute):not(.fixed):not(.sticky),
+  button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]):not([data-atrium-site="true"] button) > *:not([data-atr-lq]):not([data-sq-stroke]):not(.absolute):not(.fixed):not(.sticky),
+  [role="button"]:not(.o):not(.e):not(.r):not([data-no-liquid]):not([data-atrium-site="true"] [role="button"]) > *:not([data-atr-lq]):not([data-sq-stroke]):not(.absolute):not(.fixed):not(.sticky) {
+    position: relative;
+    z-index: 1;
+  }
 }
 .h {
   position: relative;

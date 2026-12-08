@@ -29,7 +29,13 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({
   if (raw.length === 0) {
     return (
       <SectionShell ctx={ctx} module={module}>
-        {renderEmptyNotice(ctx.lang, s.emptySection)}
+        {renderEmptyNotice(
+          ctx.lang,
+          s.emptySection,
+          ctx.isEditorPreview
+            ? { category: ctx.category, accentHex: ctx.accentHex, onAddFirst: ctx.onJumpToCatalog }
+            : undefined
+        )}
       </SectionShell>
     );
   }

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   BusinessSiteRecord,
   SiteBackgroundTreatment,
@@ -28,6 +29,7 @@ import {
   extractLocationsFromSite,
   extractTeamFromSite,
   FaqSection,
+  hasCollectionSectionContent,
   FeatureCardsSection,
   FinalCtaSection,
   FooterSection,
@@ -72,6 +74,10 @@ export interface SiteRendererProps {
     destination?: string;
     updatedAt?: string;
   }>;
+  isEditorPreview?: boolean;
+  previewDevice?: 'desktop' | 'tablet' | 'mobile';
+  overlayContainerRef?: React.RefObject<HTMLElement | null>;
+  onJumpToCatalog?: () => void;
 }
 
 const DEFAULT_PREFORM_STATE = {};
@@ -88,6 +94,10 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
     onSubmitForm,
     onVerifyVoucher,
     onTrackParcel,
+    isEditorPreview,
+    previewDevice,
+    overlayContainerRef,
+    onJumpToCatalog,
   }) => {
     const category = site.context;
     const blueprint = getCategoryBlueprint(category);
@@ -128,13 +138,10 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         resolveOrderedModules(category, site.draftContent.modules, {
           showHoursSection: site.draftContent.showHoursSection,
           showShowcaseSection: site.draftContent.showShowcaseSection,
-        }).filter((m) => m.enabled),
-      [
-        category,
-        site.draftContent.modules,
-        site.draftContent.showHoursSection,
-        site.draftContent.showShowcaseSection,
-      ]
+        }).filter(
+          (m) => m.enabled && (isEditorPreview || hasCollectionSectionContent(m, site))
+        ),
+      [category, site, isEditorPreview]
     );
 
     const navAnchors = useMemo(
@@ -168,6 +175,8 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
       dateFrom?: string;
       dateTo?: string;
       notes?: string;
+      targetStep?: 1 | 2 | 3;
+      seq?: number;
     }>(DEFAULT_PREFORM_STATE);
 
     const [lightboxItems, setLightboxItems] = useState<LightboxItem[]>([]);
@@ -271,7 +280,11 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         onChangeLang: handleChangeLang,
         onScrollToSection: scrollToSection,
         onSelectForForm: (patch) =>
-          setPreselectedFormState((prev) => ({ ...prev, ...patch })),
+          setPreselectedFormState((prev) => ({
+            ...prev,
+            ...patch,
+            seq: (prev.seq || 0) + 1,
+          })),
         preselectedFormState,
         onSubmitForm: handleSubmitWrapper,
         onVerifyVoucher,
@@ -283,6 +296,9 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         },
         onNotifyToast: pushToast,
         customSections,
+        isEditorPreview,
+        previewDevice,
+        onJumpToCatalog,
       }),
       [
         site,
@@ -306,6 +322,9 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         onTrackParcel,
         pushToast,
         customSections,
+        isEditorPreview,
+        previewDevice,
+        onJumpToCatalog,
       ]
     );
 
@@ -418,26 +437,87 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
 
     const currency = site.catalogItems[0]?.currency || 'DZD';
 
+    const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+    useEffect(() => {
+      setPortalHost(overlayContainerRef?.current ?? null);
+    }, [overlayContainerRef]);
+
+    const overlaysMarkup = (
+      <>
+        <CartDrawer
+          open={cartOpen}
+          onClose={() => setCartOpen(false)}
+          items={cart}
+          currency={currency}
+          lang={lang}
+          deliveryFee={deliveryFee}
+          onUpdateQty={(id, delta) => {
+            setCart((prev) =>
+              prev
+                .map((item) =>
+                  item.id === id ? { ...item, qty: item.qty + delta } : item
+                )
+                .filter((item) => item.qty > 0)
+            );
+          }}
+          onRemoveItem={(id) =>
+            setCart((prev) => prev.filter((item) => item.id !== id))
+          }
+          onCheckout={() => {
+            setCartOpen(false);
+            const formId =
+              orderedModules.find((m) => m.kind === 'form')?.id || 'final_cta';
+            scrollToSection(`#${formId}`);
+          }}
+        />
+
+        <LightboxModal
+          items={lightboxItems}
+          activeIndex={lightboxIdx}
+          open={lightboxOpen}
+          lang={lang}
+          onClose={() => setLightboxOpen(false)}
+          onNavigate={setLightboxIdx}
+        />
+
+        <ModalDialog
+          open={modalState.open}
+          onClose={() => setModalState({ open: false })}
+          title={s.submissionSuccessTitle}
+          body={s.submissionSuccessBody}
+          referenceCode={modalState.refCode}
+          lang={lang}
+        />
+
+        <ToastBanner toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+
+    const rootCssVars = {
+      '--a': accentHex,
+      '--site-bg': globalPreset.surfaceBg,
+      '--site-alt': globalPreset.surfaceAlt,
+      '--site-card': globalPreset.cardBg,
+      '--site-fg': globalPreset.inkPrimary,
+      '--site-line': globalPreset.lineColor,
+      '--site-header-bg': globalPreset.headerBg,
+      background: globalPreset.backgroundCss || globalPreset.surfaceBg,
+    } as React.CSSProperties;
+
     return (
-      <MotionReducedProvider forcedReduced={forcedReducedMotion}>
+      <MotionReducedProvider
+        forcedReduced={forcedReducedMotion}
+        scrollContainerRef={scrollContainerRef}
+      >
         <div
           ref={contentRef}
           data-atrium-site="true"
           data-category={category}
           data-bg-treatment={globalBackground}
+          data-preview-device={previewDevice}
           dir={lang === 'ar' ? 'rtl' : 'ltr'}
           className={`w-full min-h-full ${forcedReducedMotion ? 'rm' : ''}`}
-          style={
-            {
-              '--a': accentHex,
-              '--site-bg': globalPreset.surfaceBg,
-              '--site-alt': globalPreset.surfaceAlt,
-              '--site-card': globalPreset.cardBg,
-              '--site-fg': globalPreset.inkPrimary,
-              '--site-line': globalPreset.lineColor,
-              '--site-header-bg': globalPreset.headerBg,
-            } as React.CSSProperties
-          }
+          style={rootCssVars}
         >
           <style>{SITE_MOTION_CSS}</style>
           <div
@@ -462,52 +542,23 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
 
           {orderedModules.map((mod) => renderModule(mod))}
 
-          <CartDrawer
-            open={cartOpen}
-            onClose={() => setCartOpen(false)}
-            items={cart}
-            currency={currency}
-            lang={lang}
-            deliveryFee={deliveryFee}
-            onUpdateQty={(id, delta) => {
-              setCart((prev) =>
-                prev
-                  .map((item) =>
-                    item.id === id ? { ...item, qty: item.qty + delta } : item
-                  )
-                  .filter((item) => item.qty > 0)
-              );
-            }}
-            onRemoveItem={(id) =>
-              setCart((prev) => prev.filter((item) => item.id !== id))
-            }
-            onCheckout={() => {
-              setCartOpen(false);
-              const formId =
-                orderedModules.find((m) => m.kind === 'form')?.id || 'final_cta';
-              scrollToSection(`#${formId}`);
-            }}
-          />
-
-          <LightboxModal
-            items={lightboxItems}
-            activeIndex={lightboxIdx}
-            open={lightboxOpen}
-            lang={lang}
-            onClose={() => setLightboxOpen(false)}
-            onNavigate={setLightboxIdx}
-          />
-
-          <ModalDialog
-            open={modalState.open}
-            onClose={() => setModalState({ open: false })}
-            title={s.submissionSuccessTitle}
-            body={s.submissionSuccessBody}
-            referenceCode={modalState.refCode}
-            lang={lang}
-          />
-
-          <ToastBanner toasts={toasts} onDismiss={dismissToast} />
+          {portalHost
+            ? createPortal(
+                <div
+                  data-atrium-site="true"
+                  data-preview-overlay-root="true"
+                  dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                  className={forcedReducedMotion ? 'rm' : ''}
+                  style={{
+                    ...rootCssVars,
+                    background: 'transparent',
+                  }}
+                >
+                  {overlaysMarkup}
+                </div>,
+                portalHost
+              )
+            : overlaysMarkup}
         </div>
       </MotionReducedProvider>
     );

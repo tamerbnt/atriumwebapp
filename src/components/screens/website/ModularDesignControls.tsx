@@ -10,6 +10,7 @@ import {
   Lock,
   MapPin,
   Palette,
+  Plus,
   RefreshCw,
   Trash2,
   Upload,
@@ -41,6 +42,7 @@ import { StudioLocationPicker } from '../../../website/maps';
 import { processImageForSiteUpload } from '../../../utils/imageProcessor';
 import { storageService } from '../../../lib/supabase/services/storageService';
 import { extractLocationsFromSite, extractTeamFromSite } from '../../../website/sections/types';
+import { CustomSectionsCrudPanel } from './CustomSectionsCrudPanel';
 
 interface ModularDesignControlsProps {
   site: BusinessSiteRecord;
@@ -88,6 +90,8 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
 
   const [expandedModId, setExpandedModId] = useState<string | null>(null);
   const [svgError, setSvgError] = useState<string>('');
+  const [newTeamName, setNewTeamName] = useState('');
+  const [newTeamRole, setNewTeamRole] = useState('');
   const heroPhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   const orderedModules = useMemo(
@@ -173,6 +177,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
   const handleHeroPhotoUpload = async (file: File) => {
     const processed = await processImageForSiteUpload(file, {
       minWidth: 800,
+      minHeight: 800,
       maxWidth: 1920,
       maxHeight: 1600,
     });
@@ -307,6 +312,8 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
       onNotifyToast({ type: 'error', title: s.studioUploadAvatar, message: processed.error });
       return;
     }
+    const existingMember = mergedTeamMembers.find((m) => m.id === memberId);
+    const oldAvatarPath = existingMember?.avatarPath;
     const uploaded = await storageService.uploadScopedFile({
       bucket: 'site-assets',
       file: processed.result.file,
@@ -323,9 +330,24 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
       uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
     updateTeamMembers(
       mergedTeamMembers.map((m) =>
-        m.id === memberId ? { ...m, avatarUrl, isVisible: true } : m
+        m.id === memberId
+          ? { ...m, avatarUrl, avatarPath: uploaded.storagePath, isVisible: true }
+          : m
       )
     );
+    if (oldAvatarPath && oldAvatarPath !== uploaded.storagePath) {
+      void storageService.deleteScopedFiles('site-assets', [oldAvatarPath]);
+    }
+  };
+
+  const moveTeamMember = (memberId: string, delta: -1 | 1) => {
+    const idx = mergedTeamMembers.findIndex((m) => m.id === memberId);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= mergedTeamMembers.length) return;
+    const next = [...mergedTeamMembers];
+    const [picked] = next.splice(idx, 1);
+    next.splice(target, 0, picked);
+    updateTeamMembers(next);
   };
 
   return (
@@ -470,7 +492,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                           disabled={middleIdx <= 0}
                           aria-label={s.studioMoveUp}
                           onClick={() => moveMiddleModule(mod.id, -1)}
-                          className="w-7 h-7 rounded-lg border border-black/10 bg-white flex items-center justify-center disabled:opacity-30 hover:bg-black/5"
+                          className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30 hover:bg-black/5"
                         >
                           <ArrowUp size={13} />
                         </button>
@@ -479,7 +501,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                           disabled={middleIdx < 0 || middleIdx >= middleModules.length - 1}
                           aria-label={s.studioMoveDown}
                           onClick={() => moveMiddleModule(mod.id, 1)}
-                          className="w-7 h-7 rounded-lg border border-black/10 bg-white flex items-center justify-center disabled:opacity-30 hover:bg-black/5"
+                          className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30 hover:bg-black/5"
                         >
                           <ArrowDown size={13} />
                         </button>
@@ -490,7 +512,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                       onClick={() =>
                         setExpandedModId(isExpanded ? null : mod.id)
                       }
-                      className="w-7 h-7 rounded-lg border border-black/10 bg-white flex items-center justify-center hover:bg-black/5"
+                      className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center hover:bg-black/5"
                       aria-expanded={isExpanded}
                     >
                       {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
@@ -499,7 +521,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                 </div>
 
                 {isExpanded && (
-                  <div className="px-3 pb-3 pt-2 border-t border-black/10 space-y-2.5 bg-white/80 text-xs">
+                  <div className="px-3 pb-3 pt-2 border-t border-black/10 space-y-2.5 bg-white/90 text-[#14110F] text-xs">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1">
                         <span className="text-[11px] font-medium opacity-75">
@@ -691,46 +713,132 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
         )}
 
         {heroMode === 'custom_photo' && (
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <input
-              ref={heroPhotoInputRef}
-              type="file"
-              accept="image/*,.heic,.heif,.avif"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void handleHeroPhotoUpload(file);
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => heroPhotoInputRef.current?.click()}
-              className="px-3 py-2 rounded-xl border border-black/15 bg-white text-xs font-semibold inline-flex items-center gap-2 hover:bg-black/5"
-            >
-              <Upload size={13} />
-              <span>{s.studioHeroUploadPhoto}</span>
-            </button>
-            {site.draftContent.coverUrl && (
+          <div className="space-y-3 pt-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                ref={heroPhotoInputRef}
+                type="file"
+                accept="image/*,.heic,.heif,.avif"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleHeroPhotoUpload(file);
+                }}
+              />
               <button
                 type="button"
-                onClick={() => {
-                  const oldPath = site.draftContent.heroPhotoPath;
-                  onPatchDraft({
-                    draftContent: {
-                      heroVisualMode: 'generated_svg',
-                      coverUrl: undefined,
-                      heroPhotoPath: undefined,
-                    },
-                  });
-                  if (oldPath) {
-                    void storageService.deleteScopedFiles('site-assets', [oldPath]);
-                  }
-                }}
-                className="text-xs text-red-600 hover:underline inline-flex items-center gap-1"
+                onClick={() => heroPhotoInputRef.current?.click()}
+                className="px-3 py-2 rounded-xl border border-black/15 bg-white text-[#14110F] text-xs font-semibold inline-flex items-center gap-2 hover:bg-black/5"
               >
-                <Trash2 size={12} />
-                <span>{s.studioRemoveAvatar}</span>
+                <Upload size={13} />
+                <span>{s.studioHeroUploadPhoto}</span>
               </button>
+              {site.draftContent.coverUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const oldPath = site.draftContent.heroPhotoPath;
+                    onPatchDraft({
+                      draftContent: {
+                        heroVisualMode: 'generated_svg',
+                        coverUrl: undefined,
+                        heroPhotoPath: undefined,
+                        heroFocalPoint: undefined,
+                      },
+                    });
+                    if (oldPath) {
+                      void storageService.deleteScopedFiles('site-assets', [oldPath]);
+                    }
+                  }}
+                  className="text-xs text-red-600 hover:underline inline-flex items-center gap-1"
+                >
+                  <Trash2 size={12} />
+                  <span>{s.studioRemoveAvatar}</span>
+                </button>
+              )}
+            </div>
+
+            {site.draftContent.coverUrl && (
+              <div className="p-3 rounded-xl border border-black/10 bg-black/[0.02] grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = Math.round(
+                      Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100))
+                    );
+                    const y = Math.round(
+                      Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100))
+                    );
+                    onPatchDraft({ draftContent: { heroFocalPoint: { x, y } } });
+                  }}
+                  aria-label={s.heroFocalPointLabel}
+                  className="relative h-28 w-full rounded-lg overflow-hidden border border-black/15 cursor-crosshair bg-[#0E0B0A]"
+                >
+                  <img
+                    src={site.draftContent.coverUrl}
+                    alt={s.heroFocalPointLabel}
+                    className="w-full h-full object-cover"
+                    style={{
+                      objectPosition: `${site.draftContent.heroFocalPoint?.x ?? 50}% ${site.draftContent.heroFocalPoint?.y ?? 50}%`,
+                    }}
+                  />
+                  <span
+                    className="w-3.5 h-3.5 rounded-full border-2 border-white bg-[var(--pri,#E8643F)] shadow -translate-x-1/2 -translate-y-1/2 pointer-events-none absolute"
+                    style={{
+                      left: `${site.draftContent.heroFocalPoint?.x ?? 50}%`,
+                      top: `${site.draftContent.heroFocalPoint?.y ?? 50}%`,
+                    }}
+                  />
+                </button>
+                <div className="space-y-2 text-[11px]">
+                  <div className="font-semibold">
+                    {s.heroFocalPointLabel} (
+                    {site.draftContent.heroFocalPoint?.x ?? 50}% /{' '}
+                    {site.draftContent.heroFocalPoint?.y ?? 50}%)
+                  </div>
+                  <label className="flex flex-col gap-0.5">
+                    <span className="opacity-70">X ({site.draftContent.heroFocalPoint?.x ?? 50}%)</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={site.draftContent.heroFocalPoint?.x ?? 50}
+                      onChange={(e) =>
+                        onPatchDraft({
+                          draftContent: {
+                            heroFocalPoint: {
+                              x: Number(e.target.value),
+                              y: site.draftContent.heroFocalPoint?.y ?? 50,
+                            },
+                          },
+                        })
+                      }
+                      className="accent-[var(--pri,#E8643F)]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-0.5">
+                    <span className="opacity-70">Y ({site.draftContent.heroFocalPoint?.y ?? 50}%)</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={site.draftContent.heroFocalPoint?.y ?? 50}
+                      onChange={(e) =>
+                        onPatchDraft({
+                          draftContent: {
+                            heroFocalPoint: {
+                              x: site.draftContent.heroFocalPoint?.x ?? 50,
+                              y: Number(e.target.value),
+                            },
+                          },
+                        })
+                      }
+                      className="accent-[var(--pri,#E8643F)]"
+                    />
+                  </label>
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -780,28 +888,29 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
           locations={locations}
           onChange={handleLocationsChange}
           lang={uiLang}
+          category={category}
         />
       </div>
 
-      {/* 5. Synchronized ERP Team & Portraits */}
-      {mergedTeamMembers.length > 0 && (
-        <div
-          data-sq="card"
-          data-sq-border="solid"
-          className="p-4 bg-[var(--card)] space-y-3"
-        >
-          <div className="flex items-center gap-2">
-            <Users size={15} className="text-[var(--brand-text)]" />
-            <h3 className="t-small font-semibold text-[var(--ink)]">
-              {s.studioStaffAvatarsTitle}
-            </h3>
-          </div>
+      {/* 5. Synchronized ERP & Custom Team Members */}
+      <div
+        data-sq="card"
+        data-sq-border="solid"
+        className="p-4 bg-[var(--card)] space-y-3"
+      >
+        <div className="flex items-center gap-2">
+          <Users size={15} className="text-[var(--brand-text)]" />
+          <h3 className="t-small font-semibold text-[var(--ink)]">
+            {s.studioStaffAvatarsTitle}
+          </h3>
+        </div>
 
+        {mergedTeamMembers.length > 0 && (
           <div className="space-y-2">
-            {mergedTeamMembers.map((member) => (
+            {mergedTeamMembers.map((member, mIdx) => (
               <div
                 key={member.id}
-                className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-black/10 bg-white/70 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-black/10 bg-white/90 text-[#14110F] text-xs"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <input
@@ -833,8 +942,26 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <label className="px-2.5 py-1 rounded-lg border border-black/15 bg-white hover:bg-black/5 cursor-pointer font-medium inline-flex items-center gap-1">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={mIdx === 0}
+                    aria-label={s.studioMoveUp}
+                    onClick={() => moveTeamMember(member.id, -1)}
+                    className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30"
+                  >
+                    <ArrowUp size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={mIdx >= mergedTeamMembers.length - 1}
+                    aria-label={s.studioMoveDown}
+                    onClick={() => moveTeamMember(member.id, 1)}
+                    className="w-7 h-7 rounded-lg border border-black/10 bg-white text-[#14110F] flex items-center justify-center disabled:opacity-30"
+                  >
+                    <ArrowDown size={12} />
+                  </button>
+                  <label className="px-2.5 py-1 rounded-lg border border-black/15 bg-white text-[#14110F] hover:bg-black/5 cursor-pointer font-medium inline-flex items-center gap-1">
                     <Upload size={11} />
                     <span>{s.studioUploadAvatar}</span>
                     <input
@@ -850,24 +977,99 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                   {member.avatarUrl && (
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        const oldAvatarPath = member.avatarPath;
                         updateTeamMembers(
                           mergedTeamMembers.map((m) =>
-                            m.id === member.id ? { ...m, avatarUrl: undefined } : m
+                            m.id === member.id
+                              ? { ...m, avatarUrl: undefined, avatarPath: undefined }
+                              : m
                           )
-                        )
-                      }
+                        );
+                        if (oldAvatarPath) {
+                          void storageService.deleteScopedFiles('site-assets', [oldAvatarPath]);
+                        }
+                      }}
                       className="text-red-600 hover:underline"
                     >
                       {s.studioRemoveAvatar}
+                    </button>
+                  )}
+                  {!member.staffId && (
+                    <button
+                      type="button"
+                      aria-label={s.studioRemoveAvatar}
+                      onClick={() => {
+                        if (member.avatarPath) {
+                          void storageService.deleteScopedFiles('site-assets', [member.avatarPath]);
+                        }
+                        updateTeamMembers(
+                          mergedTeamMembers.filter((m) => m.id !== member.id)
+                        );
+                      }}
+                      className="w-7 h-7 rounded-lg border border-red-200 bg-red-50 text-red-600 flex items-center justify-center"
+                    >
+                      <Trash2 size={12} />
                     </button>
                   )}
                 </div>
               </div>
             ))}
           </div>
+        )}
+
+        <div className="p-2.5 rounded-xl border border-black/10 bg-black/[0.02] flex flex-wrap gap-2 text-xs">
+          <input
+            type="text"
+            value={newTeamName}
+            onChange={(e) => setNewTeamName(e.target.value)}
+            placeholder={s.fullNameLabel}
+            className="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-black/15 bg-white text-[#14110F]"
+          />
+          <input
+            type="text"
+            value={newTeamRole}
+            onChange={(e) => setNewTeamRole(e.target.value)}
+            placeholder="Role / Specialty"
+            className="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-black/15 bg-white text-[#14110F]"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (!newTeamName.trim()) return;
+              const entry: SiteTeamMemberRecord = {
+                id: `custom-tm-${Date.now()}`,
+                name: newTeamName.trim(),
+                roleFr: newTeamRole.trim() || 'Team',
+                roleAr: newTeamRole.trim() || 'فريق',
+                roleEn: newTeamRole.trim() || 'Team',
+                isVisible: true,
+              };
+              updateTeamMembers([...mergedTeamMembers, entry]);
+              setNewTeamName('');
+              setNewTeamRole('');
+            }}
+            className="px-3 h-8 rounded-lg bg-[#14110F] text-white font-semibold inline-flex items-center gap-1"
+          >
+            <Plus size={12} />
+            <span>Add</span>
+          </button>
         </div>
-      )}
+      </div>
+
+      {/* 6. Custom Section Collections CRUD */}
+      <CustomSectionsCrudPanel
+        customSections={(site.draftContent.customSectionsData || {}) as Record<string, unknown>}
+        category={category}
+        lang={uiLang}
+        onUpdateCustomSections={(nextCustom) =>
+          onPatchDraft({
+            draftContent: {
+              customSectionsData: nextCustom,
+            },
+          })
+        }
+      />
     </div>
   );
 };

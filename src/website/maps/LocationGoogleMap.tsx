@@ -4,31 +4,107 @@ import {
   APIProvider,
   InfoWindow,
   Map as GoogleMap,
+  Pin,
+  useAdvancedMarkerRef,
 } from '@vis.gl/react-google-maps';
 import { MapPin, Navigation } from 'lucide-react';
 import type { SiteLocationRecord, WebsiteLanguage } from '../../types';
 import { getWebsiteStrings } from '../resources/i18n';
 
-const GMP_ATTRIBUTION_ID = 'gmp_mcp_codeassist_v1_aistudio';
-const DEFAULT_ALGIERS_CENTER = { lat: 36.7538, lng: 3.0588 };
+import {
+  buildGoogleMapsDirectionsUrl,
+  DEFAULT_ALGIERS_CENTER,
+  getGoogleMapsApiKey,
+  GMP_ATTRIBUTION_ID,
+  type MapPinKind,
+  type MapPinMarker,
+} from './mapUtils';
 
-export function getGoogleMapsApiKey(): string {
-  const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  return (metaEnv?.VITE_GOOGLE_MAPS_API_KEY || '').trim();
-}
+export { buildGoogleMapsDirectionsUrl, getGoogleMapsApiKey, type MapPinKind, type MapPinMarker };
 
-export function buildGoogleMapsDirectionsUrl(loc?: Partial<SiteLocationRecord> | null): string {
-  if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
-    const query = encodeURIComponent(`${loc.lat},${loc.lng}`);
-    const pid = loc.placeId ? `&query_place_id=${encodeURIComponent(loc.placeId)}` : '';
-    return `https://www.google.com/maps/search/?api=1&query=${query}${pid}`;
+function resolvePinStyle(
+  pinKind: MapPinKind | undefined,
+  accentHex: string
+): { background: string; borderColor: string; glyphText: string } {
+  switch (pinKind) {
+    case 'emergency':
+      return { background: '#C23B3B', borderColor: '#7F1D1D', glyphText: '+' };
+    case 'property':
+      return { background: accentHex, borderColor: '#144D31', glyphText: 'P' };
+    case 'neighborhood':
+      return { background: '#D97706', borderColor: '#92400E', glyphText: 'Z' };
+    case 'hub':
+      return { background: '#0E9AA7', borderColor: '#0A5E66', glyphText: 'H' };
+    case 'relay':
+      return { background: '#5A5FD6', borderColor: '#3730A3', glyphText: 'R' };
+    default:
+      return { background: accentHex, borderColor: '#14110F', glyphText: '•' };
   }
-  const addressQuery = encodeURIComponent(loc?.address || loc?.name || 'Algiers Algeria');
-  return `https://www.google.com/maps/search/?api=1&query=${addressQuery}`;
 }
+
+interface MarkerWithInfoProps {
+  pin: MapPinMarker;
+  isSelected: boolean;
+  isInfoOpen: boolean;
+  accentHex: string;
+  directionsLabel: string;
+  onSelect: () => void;
+  onCloseInfo: () => void;
+}
+
+const MarkerWithInfo: React.FC<MarkerWithInfoProps> = ({
+  pin,
+  isSelected,
+  isInfoOpen,
+  accentHex,
+  directionsLabel,
+  onSelect,
+  onCloseInfo,
+}) => {
+  const [markerRef, marker] = useAdvancedMarkerRef();
+  const pinStyle = resolvePinStyle(pin.pinKind, accentHex);
+
+  return (
+    <>
+      <AdvancedMarker
+        ref={markerRef}
+        position={{ lat: pin.lat, lng: pin.lng }}
+        title={pin.label}
+        onClick={onSelect}
+      >
+        <Pin
+          background={pinStyle.background}
+          borderColor={pinStyle.borderColor}
+          glyphColor="#FFFFFF"
+          glyph={pinStyle.glyphText}
+          scale={isSelected ? 1.2 : 1}
+        />
+      </AdvancedMarker>
+      {isInfoOpen && marker && (
+        <InfoWindow anchor={marker} maxWidth={240} onCloseClick={onCloseInfo}>
+          <div className="text-xs text-[#14110F] max-w-[220px] space-y-1 p-1">
+            <div className="font-semibold">{pin.label}</div>
+            {pin.subLabel && <div className="opacity-75">{pin.subLabel}</div>}
+            {pin.address && <div>{pin.address}</div>}
+            <a
+              href={buildGoogleMapsDirectionsUrl(pin)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold underline"
+              style={{ color: accentHex }}
+            >
+              {directionsLabel}
+            </a>
+          </div>
+        </InfoWindow>
+      )}
+    </>
+  );
+};
 
 interface LocationGoogleMapProps {
   locations: SiteLocationRecord[];
+  pins?: MapPinMarker[];
   activeLocationId?: string;
   onSelectLocation?: (id: string) => void;
   lang: WebsiteLanguage;
@@ -38,6 +114,7 @@ interface LocationGoogleMapProps {
 
 export const LocationGoogleMap: React.FC<LocationGoogleMapProps> = ({
   locations,
+  pins: extraPins,
   activeLocationId,
   onSelectLocation,
   lang,
@@ -55,30 +132,63 @@ export const LocationGoogleMap: React.FC<LocationGoogleMapProps> = ({
     return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
   }, []);
 
-  const validLocations = useMemo(
-    () =>
-      locations.filter(
+  const validPins = useMemo<MapPinMarker[]>(() => {
+    const fromLocations: MapPinMarker[] = locations
+      .filter(
         (loc) =>
           Number.isFinite(loc.lat) &&
           Number.isFinite(loc.lng) &&
           Math.abs(loc.lat) <= 90 &&
           Math.abs(loc.lng) <= 180
-      ),
-    [locations]
-  );
+      )
+      .map((loc) => ({
+        id: loc.id,
+        label: loc.name || loc.labelFr || loc.addressFr || s.addressLabel,
+        subLabel: loc.pinKind ? loc.pinKind.toUpperCase() : undefined,
+        address: loc.formattedAddress || loc.address || loc.addressFr,
+        lat: loc.lat,
+        lng: loc.lng,
+        placeId: loc.placeId,
+        pinKind: loc.pinKind || 'branch',
+      }));
 
-  const primaryLocation =
-    validLocations.find((l) => l.id === activeLocationId) ||
-    validLocations[0] ||
-    locations[0];
+    const seen = new Set(fromLocations.map((p) => p.id));
+    for (const p of extraPins || []) {
+      if (
+        !seen.has(p.id) &&
+        Number.isFinite(p.lat) &&
+        Number.isFinite(p.lng) &&
+        Math.abs(p.lat) <= 90 &&
+        Math.abs(p.lng) <= 180
+      ) {
+        seen.add(p.id);
+        fromLocations.push(p);
+      }
+    }
+    return fromLocations;
+  }, [locations, extraPins, s.addressLabel]);
 
-  const center = primaryLocation && Number.isFinite(primaryLocation.lat)
-    ? { lat: primaryLocation.lat, lng: primaryLocation.lng }
+  const primaryPin =
+    validPins.find((p) => p.id === activeLocationId) ||
+    validPins[0];
+  const fallbackLoc = locations[0];
+
+  const center = primaryPin
+    ? { lat: primaryPin.lat, lng: primaryPin.lng }
     : DEFAULT_ALGIERS_CENTER;
 
-  const directionsHref = buildGoogleMapsDirectionsUrl(primaryLocation);
+  const directionsHref = buildGoogleMapsDirectionsUrl(primaryPin || fallbackLoc);
 
-  if (!apiKey || quotaBlocked || validLocations.length === 0) {
+  if (!apiKey || quotaBlocked || validPins.length === 0) {
+    const displayTitle = primaryPin?.label || fallbackLoc?.name || s.addressLabel;
+    const displayAddr =
+      primaryPin?.address ||
+      fallbackLoc?.formattedAddress ||
+      fallbackLoc?.address ||
+      s.mapFallbackNote;
+    const lat = primaryPin?.lat ?? fallbackLoc?.lat;
+    const lng = primaryPin?.lng ?? fallbackLoc?.lng;
+
     return (
       <div
         className="w-full rounded-[14px] border p-5 flex flex-col justify-between gap-4"
@@ -91,14 +201,14 @@ export const LocationGoogleMap: React.FC<LocationGoogleMapProps> = ({
         <div className="space-y-2 text-start">
           <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: accentHex }}>
             <MapPin size={16} />
-            <span>{primaryLocation?.name || s.addressLabel}</span>
+            <span>{displayTitle}</span>
           </div>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--mod-fg, #14110F)' }}>
-            {primaryLocation?.formattedAddress || primaryLocation?.address || s.mapFallbackNote}
+            {displayAddr}
           </p>
-          {primaryLocation && Number.isFinite(primaryLocation.lat) && Number.isFinite(primaryLocation.lng) && (
+          {typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng) && (
             <p className="text-xs font-mono opacity-75 tabular-nums">
-              {primaryLocation.lat.toFixed(5)}, {primaryLocation.lng.toFixed(5)}
+              {lat.toFixed(5)}, {lng.toFixed(5)}
             </p>
           )}
         </div>
@@ -126,49 +236,34 @@ export const LocationGoogleMap: React.FC<LocationGoogleMapProps> = ({
     >
       <APIProvider
         apiKey={apiKey}
-        internalUsageAttributionIds={[GMP_ATTRIBUTION_ID]}
+        libraries={['marker', 'places']}
         language={lang}
+        region="DZ"
       >
         <GoogleMap
           style={{ width: '100%', height: '100%' }}
           defaultCenter={center}
           center={center}
-          defaultZoom={14}
+          defaultZoom={validPins.length > 1 ? 12 : 14}
           mapId="DEMO_MAP_ID"
+          internalUsageAttributionIds={[GMP_ATTRIBUTION_ID]}
           gestureHandling="cooperative"
           disableDefaultUI={false}
         >
-          {validLocations.map((loc) => (
-            <React.Fragment key={loc.id}>
-              <AdvancedMarker
-                position={{ lat: loc.lat, lng: loc.lng }}
-                title={loc.name}
-                onClick={() => {
-                  setInfoOpenId(loc.id);
-                  onSelectLocation?.(loc.id);
-                }}
-              />
-              {infoOpenId === loc.id && (
-                <InfoWindow
-                  position={{ lat: loc.lat, lng: loc.lng }}
-                  onCloseClick={() => setInfoOpenId(null)}
-                >
-                  <div className="text-xs text-[#14110F] max-w-[220px] space-y-1 p-1">
-                    <div className="font-semibold">{loc.name}</div>
-                    <div>{loc.formattedAddress || loc.address}</div>
-                    <a
-                      href={buildGoogleMapsDirectionsUrl(loc)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold underline"
-                      style={{ color: accentHex }}
-                    >
-                      {s.directionsCta}
-                    </a>
-                  </div>
-                </InfoWindow>
-              )}
-            </React.Fragment>
+          {validPins.map((pin) => (
+            <MarkerWithInfo
+              key={pin.id}
+              pin={pin}
+              isSelected={pin.id === activeLocationId || pin.id === infoOpenId}
+              isInfoOpen={infoOpenId === pin.id}
+              accentHex={accentHex}
+              directionsLabel={s.directionsCta}
+              onSelect={() => {
+                setInfoOpenId(pin.id);
+                onSelectLocation?.(pin.id);
+              }}
+              onCloseInfo={() => setInfoOpenId(null)}
+            />
           ))}
         </GoogleMap>
       </APIProvider>

@@ -58,6 +58,7 @@ export interface SiteRenderContext {
     dateFrom?: string;
     dateTo?: string;
     notes?: string;
+    targetStep?: 1 | 2 | 3;
   }) => void;
   preselectedFormState: {
     itemId?: string;
@@ -66,6 +67,8 @@ export interface SiteRenderContext {
     dateFrom?: string;
     dateTo?: string;
     notes?: string;
+    targetStep?: 1 | 2 | 3;
+    seq?: number;
   };
   onSubmitForm: (payload: SiteSubmissionPayload) => Promise<{
     ok: boolean;
@@ -83,6 +86,9 @@ export interface SiteRenderContext {
   onOpenLightbox: (items: LightboxItem[], startIndex: number) => void;
   onNotifyToast: (message: string) => void;
   customSections: Record<string, unknown>;
+  isEditorPreview?: boolean;
+  previewDevice?: 'desktop' | 'tablet' | 'mobile';
+  onJumpToCatalog?: () => void;
 }
 
 export function pickLocalized(
@@ -175,4 +181,69 @@ export function extractTeamFromSite(site: BusinessSiteRecord): SiteTeamMemberRec
     }));
   }
   return [];
+}
+
+export function hasCollectionSectionContent(
+  mod: SiteModuleConfig,
+  site: BusinessSiteRecord
+): boolean {
+  const custom = (site.draftContent.customSectionsData || {}) as Record<string, unknown>;
+  const visibleCatalog = (site.catalogItems || []).filter((i) => i.isVisible);
+  const visibleShowcase = (site.showcaseItems || []).filter((i) => i.isVisible);
+
+  switch (mod.kind) {
+    case 'feature_cards': {
+      const customKey =
+        mod.id === 'feature_cards_2' ||
+        mod.variant === 'secondary' ||
+        mod.variant === 'patient_info_3' ||
+        mod.variant === 'zones_3'
+          ? 'featureCardsSecondary'
+          : 'featureCards';
+      const arr = Array.isArray(custom[customKey]) ? custom[customKey] : [];
+      return arr.length > 0 || visibleCatalog.length > 0;
+    }
+    case 'plans': {
+      const customPlans = Array.isArray(custom.plans) ? custom.plans : [];
+      if (customPlans.length > 0) return true;
+      return visibleCatalog.some(
+        (item) =>
+          item.itemKind === 'plan' ||
+          item.itemKind === 'pack' ||
+          item.itemKind === 'course' ||
+          site.context === 'membership_session' ||
+          site.context === 'freelance_solo'
+      );
+    }
+    case 'schedule':
+      return Array.isArray(custom.scheduleSlots) && custom.scheduleSlots.length > 0;
+    case 'steps':
+      return Array.isArray(custom.steps) && custom.steps.length > 0;
+    case 'listings':
+      return visibleCatalog.length > 0;
+    case 'milestones':
+      return Array.isArray(custom.milestones) && custom.milestones.length > 0;
+    case 'stats':
+      return Array.isArray(custom.stats) && custom.stats.length > 0;
+    case 'testimonials':
+      return Array.isArray(custom.testimonials) && custom.testimonials.length > 0;
+    case 'team':
+      return extractTeamFromSite(site).length > 0;
+    case 'price_list':
+      return (
+        (Array.isArray(custom.priceRows) && custom.priceRows.length > 0) ||
+        visibleCatalog.length > 0
+      );
+    case 'faq':
+      return Array.isArray(custom.faqs) && custom.faqs.length > 0;
+    case 'gallery':
+      return (
+        visibleShowcase.length > 0 ||
+        (Array.isArray(custom.galleryLabels) && custom.galleryLabels.length > 0)
+      );
+    case 'logo_strip':
+      return Array.isArray(custom.logoStrip) && custom.logoStrip.length > 0;
+    default:
+      return true;
+  }
 }

@@ -15,6 +15,7 @@ export interface BackgroundTreatmentTokens {
   headerBg: string;
   stageBg: string;
   isDark: boolean;
+  backgroundCss?: string;
 }
 
 export const GLOBAL_BACKGROUND_PRESETS: Record<
@@ -85,6 +86,51 @@ export const GLOBAL_BACKGROUND_PRESETS: Record<
     headerBg: 'rgba(17, 22, 26, 0.94)',
     stageBg: '#0B0F12',
     isDark: true,
+  },
+  radial_glow: {
+    id: 'radial_glow',
+    labelKey: 'ws_bg_radial_glow',
+    surfaceBg: '#0E0B0A',
+    surfaceAlt: '#161210',
+    cardBg: '#181411',
+    inkPrimary: '#FBF8F5',
+    inkSecondary: '#D4C8BD',
+    lineColor: '#2E2723',
+    headerBg: 'rgba(14, 11, 10, 0.94)',
+    stageBg: '#14110F',
+    isDark: true,
+    backgroundCss:
+      'radial-gradient(circle at 78% 18%, color-mix(in srgb, var(--a, #E8643F) 22%, #0E0B0A) 0%, #0E0B0A 64%)',
+  },
+  architectural_grid: {
+    id: 'architectural_grid',
+    labelKey: 'ws_bg_architectural_grid',
+    surfaceBg: '#F9F6F2',
+    surfaceAlt: '#EFE8DF',
+    cardBg: '#FFFFFF',
+    inkPrimary: '#14110F',
+    inkSecondary: '#4A443E',
+    lineColor: '#DDD3C8',
+    headerBg: 'rgba(249, 246, 242, 0.94)',
+    stageBg: '#0E0B0A',
+    isDark: false,
+    backgroundCss:
+      'linear-gradient(to right, rgba(20, 17, 15, 0.045) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(to bottom, rgba(20, 17, 15, 0.045) 1px, transparent 1px) 0 0 / 28px 28px, #F9F6F2',
+  },
+  gradient_wash: {
+    id: 'gradient_wash',
+    labelKey: 'ws_bg_gradient_wash',
+    surfaceBg: '#F6F1EB',
+    surfaceAlt: '#ECE4DA',
+    cardBg: '#FFFFFF',
+    inkPrimary: '#14110F',
+    inkSecondary: '#4A443E',
+    lineColor: '#DED4C8',
+    headerBg: 'rgba(246, 241, 235, 0.94)',
+    stageBg: '#0E0B0A',
+    isDark: false,
+    backgroundCss:
+      'linear-gradient(155deg, #FBF8F5 0%, #F1E9DF 55%, color-mix(in srgb, var(--a, #E8643F) 10%, #FBF8F5) 100%)',
   },
   wireframe_qa: {
     id: 'wireframe_qa',
@@ -226,6 +272,7 @@ export function mixHex(hexA: string, hexB: string, ratioB: number): string {
 
 export interface ResolvedModuleSurface {
   bg: string;
+  backgroundCss?: string;
   cardBg: string;
   fg: string;
   muted: string;
@@ -328,6 +375,7 @@ export function resolveModuleSurface(
   const accent = ensureAccessibleAccent(rawAccent, globalPreset.surfaceBg);
   return {
     bg: globalPreset.surfaceBg,
+    backgroundCss: globalPreset.backgroundCss,
     cardBg: globalPreset.cardBg,
     fg: globalPreset.inkPrimary,
     muted: globalPreset.inkSecondary,

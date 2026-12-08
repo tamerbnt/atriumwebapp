@@ -4,7 +4,7 @@ import type {
   BusinessSiteRecord,
   SiteCatalogItem,
   SiteShowcaseItem,
-} from '../../types';
+} from '../../../types';
 import { getCategoryBlueprint } from '../categoryBlueprints';
 
 /**

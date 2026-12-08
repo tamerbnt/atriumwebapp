@@ -9086,6 +9086,9 @@ export type SiteBackgroundTreatment =
   | 'mineral_sand'
   | 'charcoal_night'
   | 'slate_technical'
+  | 'radial_glow'
+  | 'architectural_grid'
+  | 'gradient_wash'
   | 'wireframe_qa';
 
 export type SiteModuleBackgroundStyle =
@@ -9128,13 +9131,18 @@ export interface SiteHeroIllustrationConfig {
   customSvgMarkup?: string;
 }
 
+export type WebsiteLanguage = 'fr' | 'ar' | 'en';
+
 export interface SiteLocationRecord {
   id: string;
   branchId?: string;
-  labelFr: string;
+  name?: string;
+  labelFr?: string;
   labelAr?: string;
   labelEn?: string;
-  addressFr: string;
+  address?: string;
+  formattedAddress?: string;
+  addressFr?: string;
   addressAr?: string;
   commune?: string;
   wilayaCode?: number;
@@ -9143,6 +9151,7 @@ export interface SiteLocationRecord {
   placeId?: string;
   phone?: string;
   isPrimary?: boolean;
+  pinKind?: 'branch' | 'property' | 'neighborhood' | 'hub' | 'relay' | 'emergency';
 }
 
 export interface SiteTeamMemberRecord {
@@ -9153,6 +9162,8 @@ export interface SiteTeamMemberRecord {
   roleAr?: string;
   roleEn?: string;
   avatarUrl?: string;
+  photoUrl?: string;
+  avatarPath?: string;
   isVisible?: boolean;
 }
 
@@ -9183,6 +9194,7 @@ export interface SiteDraftContent {
   heroVisualMode?: 'generated_svg' | 'custom_photo' | 'custom_svg';
   heroIllustrationConfig?: SiteHeroIllustrationConfig;
   heroPhotoPath?: string;
+  heroFocalPoint?: { x: number; y: number };
   logoPath?: string;
   modules?: SiteModuleConfig[];
   locations?: SiteLocationRecord[];

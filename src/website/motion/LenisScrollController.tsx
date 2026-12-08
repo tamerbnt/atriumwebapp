@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import Lenis from 'lenis';
+import type Lenis from 'lenis';
 import { MOTION_BEHAVIOR } from '../resources/motionTokens';
 import { useWebsiteMotion } from './MotionReducedProvider';
 
@@ -27,9 +27,9 @@ interface LenisScrollControllerProps {
 }
 
 /**
- * Attaches a Lenis smooth-scroll instance configured to match Interaction-library lerp (0.1),
+ * Attaches a dynamically imported Lenis smooth-scroll instance configured to match lerp (0.1),
  * compacting the header past 40px, updating #pbar scaleX, and driving 25% hero parallax.
- * Cleans up RAF & Lenis cleanly on unmount (zero leaks).
+ * Lazy-loading `lenis` inside useEffect keeps initial storefront JS <= 150 KB and keeps SSR synchronous.
  */
 export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
   scrollContainerRef,
@@ -58,7 +58,7 @@ export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
         headerRef.current.classList.toggle('cp', isCompactHeader);
       }
       if (parallaxTargetRef?.current && !reducedMotion) {
-        const pxY = Math.round(y * MOTION_BEHAVIOR.parallaxFactor * 10) / 10;
+        const pxY = Math.min(120, Math.max(0, Math.round(y * MOTION_BEHAVIOR.parallaxFactor * 10) / 10));
         parallaxTargetRef.current.style.transform = `translate3d(0, ${pxY}px, 0)`;
       } else if (parallaxTargetRef?.current && reducedMotion) {
         parallaxTargetRef.current.style.transform = 'none';
@@ -99,44 +99,64 @@ export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
       };
     }
 
-    const lenis = new Lenis({
-      wrapper: wrapper ?? window,
-      content: content ?? (wrapper ? (wrapper.firstElementChild as HTMLElement) : undefined),
-      lerp: MOTION_BEHAVIOR.lenisLerp,
-      smoothWheel: true,
-      autoRaf: false,
-    });
-    lenisRef.current = lenis;
-
-    const unsubscribe = lenis.on('scroll', (instance: Lenis) => {
-      const limit = instance.limit || 1;
-      applyVisualScroll(instance.scroll || 0, limit);
-    });
+    let disposed = false;
+    let rafId = 0;
+    let unsubscribe: (() => void) | null = null;
+    let lenisInstance: Lenis | null = null;
 
     if (scrollToRef) {
-      scrollToRef.current = (target: string | number) => {
-        if (typeof target === 'string') {
-          const el = (wrapper || document).querySelector(target);
-          if (el instanceof HTMLElement) {
-            lenis.scrollTo(el, { offset: -60 });
+      scrollToRef.current = (t: string | number) => {
+        if (lenisInstance) {
+          if (typeof t === 'string') {
+            const el = (wrapper || document).querySelector(t);
+            if (el instanceof HTMLElement) {
+              lenisInstance.scrollTo(el, { offset: -60 });
+            }
+          } else {
+            lenisInstance.scrollTo(t);
           }
-        } else {
-          lenis.scrollTo(target);
+          return;
+        }
+        if (typeof t === 'string') {
+          const el = (wrapper || document).querySelector(t);
+          if (el instanceof HTMLElement) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
         }
       };
     }
 
-    let rafId = 0;
-    const raf = (time: number) => {
-      lenis.raf(time);
+    void import('lenis').then(({ default: LenisCtor }) => {
+      if (disposed) return;
+
+      const lenis = new LenisCtor({
+        wrapper: wrapper ?? window,
+        content: content ?? (wrapper ? (wrapper.firstElementChild as HTMLElement) : undefined),
+        lerp: MOTION_BEHAVIOR.lenisLerp,
+        smoothWheel: true,
+        autoRaf: false,
+      });
+      lenisInstance = lenis;
+      lenisRef.current = lenis;
+
+      unsubscribe = lenis.on('scroll', (instance: Lenis) => {
+        const limit = instance.limit || 1;
+        applyVisualScroll(instance.scroll || 0, limit);
+      });
+
+      const raf = (time: number) => {
+        if (disposed) return;
+        lenis.raf(time);
+        rafId = window.requestAnimationFrame(raf);
+      };
       rafId = window.requestAnimationFrame(raf);
-    };
-    rafId = window.requestAnimationFrame(raf);
+    });
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      unsubscribe();
-      lenis.destroy();
+      disposed = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      unsubscribe?.();
+      lenisInstance?.destroy();
       lenisRef.current = null;
       if (scrollToRef) scrollToRef.current = null;
     };

@@ -1,5 +1,5 @@
-import React from 'react';
-import { ShoppingBag } from 'lucide-react';
+import React, { useState } from 'react';
+import { Menu, ShoppingBag, X } from 'lucide-react';
 import type { SiteModuleConfig, WebsiteLanguage } from '../../types';
 import { NavBlobBar } from '../motion/NavBlobBar';
 import { MagneticButton } from '../motion/MagneticButton';
@@ -24,6 +24,12 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   badgeBumpTick,
 }) => {
   const s = getWebsiteStrings(ctx.lang);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const isCompactPreview =
+    ctx.previewDevice === 'mobile' || ctx.previewDevice === 'tablet';
+  const isMobilePreview = ctx.previewDevice === 'mobile';
+
   const availableLangs: WebsiteLanguage[] =
     ctx.site.settings.languages && ctx.site.settings.languages.length > 0
       ? ctx.site.settings.languages
@@ -55,24 +61,25 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
 
   return (
     <header ref={headerRef} className="sh2" id="header" data-section-kind="header">
-      <div className="mx-auto w-full max-w-[1440px] flex items-center justify-between gap-4">
+      <div className="mx-auto w-full max-w-[1440px] flex items-center justify-between gap-2 sm:gap-4 min-w-0">
         <a
           href="#hero"
           onClick={(e) => {
             e.preventDefault();
+            setMobileMenuOpen(false);
             ctx.onScrollToSection('#hero');
           }}
-          className="flex items-center gap-3 min-w-0 no-underline text-inherit"
+          className="flex items-center gap-2.5 sm:gap-3 min-w-0 no-underline text-inherit"
         >
           {ctx.site.draftContent.logoUrl ? (
             <img
               src={ctx.site.draftContent.logoUrl}
               alt={ctx.businessName}
-              className="w-9 h-9 rounded-lg object-cover shrink-0 border border-black/10"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover shrink-0 border border-black/10"
             />
           ) : (
             <span
-              className="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-sm shrink-0"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center font-bold text-sm shrink-0"
               style={{
                 backgroundColor: ctx.accentHex,
                 color: '#FFFFFF',
@@ -83,7 +90,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             </span>
           )}
           <span
-            className="font-bold text-lg tracking-wide truncate"
+            className="font-bold text-base sm:text-lg tracking-wide truncate"
             style={{
               fontFamily: ctx.isRtl
                 ? "'Cairo', sans-serif"
@@ -94,7 +101,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           </span>
         </a>
 
-        <div className="hidden lg:flex items-center">
+        <div className={isCompactPreview ? 'hidden' : 'hidden lg:flex items-center'}>
           <NavBlobBar
             items={navItems}
             activeId={activeSectionId}
@@ -102,14 +109,14 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="inline-flex items-center rounded-lg border border-black/10 p-0.5 text-xs font-semibold">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="inline-flex items-center rounded-lg border border-black/10 p-0.5 text-[11px] sm:text-xs font-semibold">
             {availableLangs.map((langCode) => (
               <button
                 key={langCode}
                 type="button"
                 onClick={() => ctx.onChangeLang(langCode)}
-                className="px-2 py-1 rounded-md transition-colors"
+                className="px-1.5 sm:px-2 py-1 rounded-md transition-colors"
                 style={
                   ctx.lang === langCode
                     ? { backgroundColor: ctx.accentHex, color: '#FFFFFF' }
@@ -126,9 +133,9 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               type="button"
               onClick={ctx.onOpenCart}
               aria-label={s.cartTitle}
-              className="relative w-10 h-10 rounded-full border border-black/15 flex items-center justify-center hover:border-[var(--a)]"
+              className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-black/15 flex items-center justify-center hover:border-[var(--a)]"
             >
-              <ShoppingBag size={17} />
+              <ShoppingBag size={16} />
               {cartCount > 0 && (
                 <span
                   key={badgeBumpTick}
@@ -141,15 +148,76 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             </button>
           )}
 
-          <MagneticButton
-            size="sm"
-            onClick={() => ctx.onScrollToSection(`#${targetActionId}`)}
-            className="hidden sm:inline-flex"
-          >
-            {ctaText}
-          </MagneticButton>
+          {!isMobilePreview && (
+            <MagneticButton
+              size="sm"
+              onClick={() => ctx.onScrollToSection(`#${targetActionId}`)}
+              className="hidden sm:inline-flex"
+            >
+              {ctaText}
+            </MagneticButton>
+          )}
+
+          {navItems.length > 0 && (
+            <button
+              type="button"
+              aria-label={s.nav}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className={`w-9 h-9 rounded-lg border border-black/15 items-center justify-center hover:border-[var(--a)] ${
+                isCompactPreview ? 'inline-flex' : 'inline-flex lg:hidden'
+              }`}
+            >
+              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
+          )}
         </div>
       </div>
+
+      {mobileMenuOpen && (
+        <nav
+          aria-label={s.nav}
+          className={`absolute top-full inset-x-0 z-50 border-b border-[var(--site-line,#E4DCD5)] shadow-lg px-4 py-3 flex flex-col gap-1.5 ${
+            isCompactPreview ? 'flex' : 'lg:hidden'
+          }`}
+          style={{
+            background: 'var(--site-bg, #FBF8F5)',
+            color: 'var(--site-fg, #14110F)',
+          }}
+        >
+          {navItems.map((item) => {
+            const active = activeSectionId === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  ctx.onScrollToSection(`#${item.id}`);
+                }}
+                className="w-full text-start px-3 py-2 rounded-lg text-sm font-semibold transition-colors"
+                style={
+                  active
+                    ? { backgroundColor: ctx.accentHex, color: 'var(--a-fg, #FFFFFF)' }
+                    : undefined
+                }
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              ctx.onScrollToSection(`#${targetActionId}`);
+            }}
+            className="btn b1 sm w-full mt-1"
+          >
+            {ctaText}
+          </button>
+        </nav>
+      )}
 
       <div ref={progressBarRef} id="pbar" className="atr-pbar" aria-hidden="true" />
     </header>

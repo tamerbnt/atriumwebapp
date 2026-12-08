@@ -23,6 +23,7 @@ export { FooterSection } from './FooterSection';
 export {
   extractLocationsFromSite,
   extractTeamFromSite,
+  hasCollectionSectionContent,
   pickLocalized,
   pickModuleHeader,
   type SiteRenderContext,

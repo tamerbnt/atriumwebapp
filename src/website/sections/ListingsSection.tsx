@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import type { SiteCatalogItem, SiteModuleConfig } from '../../types';
 import { generateCardMotifSvg } from '../illustrations/generator';
@@ -15,18 +15,49 @@ interface ListingsSectionProps {
   module: SiteModuleConfig;
 }
 
+type ListingsSortKey = 'featured' | 'price_asc' | 'price_desc';
+
 const PAGE_SIZE_LARGE = 20;
 const INITIAL_WINDOW_MEDIUM = 12;
+const MEDIUM_STEP = 8;
+
+function readInitialUrlParams(isEditorPreview?: boolean): {
+  q: string;
+  cat: string;
+  page: number;
+  sort: ListingsSortKey;
+} {
+  if (isEditorPreview || typeof window === 'undefined') {
+    return { q: '', cat: 'ALL', page: 1, sort: 'featured' };
+  }
+  const sp = new URLSearchParams(window.location.search);
+  const rawSort = sp.get('sort');
+  const sort: ListingsSortKey =
+    rawSort === 'price_asc' || rawSort === 'price_desc' ? rawSort : 'featured';
+  const rawPage = Number(sp.get('page') || 1);
+  return {
+    q: sp.get('q') || '',
+    cat: sp.get('cat') || 'ALL',
+    page: Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1,
+    sort,
+  };
+}
 
 export const ListingsSection: React.FC<ListingsSectionProps> = ({
   ctx,
   module,
 }) => {
   const s = getWebsiteStrings(ctx.lang);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedBadge, setSelectedBadge] = useState<string>('ALL');
-  const [showAllMedium, setShowAllMedium] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
+  const initialUrl = useMemo(
+    () => readInitialUrlParams(ctx.isEditorPreview),
+    [ctx.isEditorPreview]
+  );
+
+  const [searchQuery, setSearchQuery] = useState(initialUrl.q);
+  const [selectedBadge, setSelectedBadge] = useState<string>(initialUrl.cat);
+  const [sortBy, setSortBy] = useState<ListingsSortKey>(initialUrl.sort);
+  const [visibleLimit, setVisibleLimit] = useState<number>(INITIAL_WINDOW_MEDIUM);
+  const [currentPage, setCurrentPage] = useState<number>(initialUrl.page);
 
   const visibleItems = useMemo(
     () =>
@@ -49,7 +80,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return visibleItems.filter((item) => {
+    const matched = visibleItems.filter((item) => {
       const title =
         (ctx.lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr) || '';
       const desc =
@@ -67,21 +98,60 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         badge.toLowerCase().includes(q)
       );
     });
-  }, [visibleItems, searchQuery, selectedBadge, ctx.lang]);
+
+    if (sortBy === 'featured') return matched;
+    return [...matched].sort((a, b) => {
+      const pa = a.priceOnRequest ? Number.MAX_SAFE_INTEGER : a.priceCentimes;
+      const pb = b.priceOnRequest ? Number.MAX_SAFE_INTEGER : b.priceCentimes;
+      return sortBy === 'price_asc' ? pa - pb : pb - pa;
+    });
+  }, [visibleItems, searchQuery, selectedBadge, sortBy, ctx.lang]);
 
   const totalCount = visibleItems.length;
+  const isMediumCatalog = totalCount >= 9 && totalCount <= 24;
+  const isLargeCatalog = totalCount >= 25;
+  const isHugeVirtualized = totalCount > 100;
 
-  // Data-volume rules (Section 3.4)
+  useEffect(() => {
+    if (!isLargeCatalog || ctx.isEditorPreview || typeof window === 'undefined') {
+      return;
+    }
+    const url = new URL(window.location.href);
+    if (searchQuery.trim()) url.searchParams.set('q', searchQuery.trim());
+    else url.searchParams.delete('q');
+    if (selectedBadge !== 'ALL') url.searchParams.set('cat', selectedBadge);
+    else url.searchParams.delete('cat');
+    if (currentPage > 1) url.searchParams.set('page', String(currentPage));
+    else url.searchParams.delete('page');
+    if (sortBy !== 'featured') url.searchParams.set('sort', sortBy);
+    else url.searchParams.delete('sort');
+
+    const nextRel = `${url.pathname}${url.search}${url.hash}`;
+    const curRel = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextRel !== curRel) {
+      window.history.replaceState(null, '', nextRel);
+    }
+  }, [isLargeCatalog, ctx.isEditorPreview, searchQuery, selectedBadge, currentPage, sortBy]);
+
+  // Data-volume rules
   if (totalCount === 0) {
     return (
       <SectionShell ctx={ctx} module={module}>
-        {renderEmptyNotice(ctx.lang, s.emptySection)}
+        {renderEmptyNotice(
+          ctx.lang,
+          s.emptySection,
+          ctx.isEditorPreview
+            ? {
+                onAddFirst: ctx.onJumpToCatalog,
+                category: ctx.category,
+                accentHex: ctx.accentHex,
+              }
+            : undefined
+        )}
       </SectionShell>
     );
   }
 
-  const isMediumCatalog = totalCount >= 9 && totalCount <= 24;
-  const isLargeCatalog = totalCount >= 25;
   const totalPages = isLargeCatalog
     ? Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE_LARGE))
     : 1;
@@ -92,8 +162,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         (safePage - 1) * PAGE_SIZE_LARGE,
         safePage * PAGE_SIZE_LARGE
       )
-    : isMediumCatalog && !showAllMedium
-      ? filteredItems.slice(0, INITIAL_WINDOW_MEDIUM)
+    : isMediumCatalog
+      ? filteredItems.slice(0, visibleLimit)
       : filteredItems;
 
   const isRestaurantVariant =
@@ -116,6 +186,102 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
     ctx.onScrollToSection(`#${formId}`);
   };
 
+  const renderSingleItemSplit = (item: SiteCatalogItem) => {
+    const title = ctx.lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr;
+    const desc = ctx.lang === 'ar' ? item.descAr || item.descFr : item.descFr;
+    const badge = ctx.lang === 'ar' ? item.badgeAr || item.badgeFr : item.badgeFr;
+    const hidePrice =
+      !ctx.site.draftContent.showPrices ||
+      item.priceOnRequest ||
+      (ctx.category === 'trading_commercial' &&
+        ctx.site.tradeVariant === 'price_on_request');
+    const priceLabel = hidePrice
+      ? s.requestQuote
+      : formatMoney(Math.round(item.priceCentimes / 100), item.currency || 'DZD', ctx.lang);
+    const fallbackMotif = generateCardMotifSvg(0, ctx.accentHex);
+
+    return (
+      <RevealItem key={item.id} staggerIndex={0}>
+        <article
+          data-listings-layout="single_split"
+          className="k4 grid grid-cols-1 md:grid-cols-12 gap-6 items-center text-start"
+        >
+          <div className="md:col-span-5 relative aspect-[4/3] w-full rounded-[12px] overflow-hidden bg-[#0E0B0A]">
+            {item.photoUrl ? (
+              <picture className="w-full h-full block">
+                <img
+                  src={item.photoUrl}
+                  alt={title}
+                  className="w-full h-full object-cover"
+                />
+              </picture>
+            ) : (
+              <div
+                className="art w-full h-full flex items-center justify-center"
+                dangerouslySetInnerHTML={{ __html: fallbackMotif }}
+              />
+            )}
+            {badge && (
+              <span
+                className="absolute top-3 start-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide text-white"
+                style={{ backgroundColor: ctx.accentHex }}
+              >
+                {badge}
+              </span>
+            )}
+          </div>
+
+          <div className="md:col-span-7 flex flex-col justify-between gap-5">
+            <div className="space-y-2.5">
+              <h3
+                className="text-2xl sm:text-3xl font-bold uppercase tracking-wide"
+                style={{
+                  fontFamily: ctx.isRtl
+                    ? "'Cairo', sans-serif"
+                    : "'Barlow Condensed', sans-serif",
+                }}
+              >
+                {title}
+              </h3>
+              {desc && (
+                <p
+                  className="text-sm sm:text-base leading-relaxed"
+                  style={{ color: 'var(--mod-muted, #5A534C)' }}
+                >
+                  {desc}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--mod-line,#E4DCD5)]">
+              <span
+                className="text-xl font-bold tabular-nums"
+                style={{ color: ctx.accentHex }}
+              >
+                {priceLabel}
+              </span>
+              <MagneticButton
+                size="sm"
+                variant={canAddCart && !item.priceOnRequest ? 'accent' : 'ghost'}
+                disabled={!item.available}
+                onClick={() => handleAction(item)}
+              >
+                {canAddCart && !item.priceOnRequest ? (
+                  <>
+                    <Plus size={14} />
+                    <span>{s.addToCart}</span>
+                  </>
+                ) : (
+                  <span>{s.choose}</span>
+                )}
+              </MagneticButton>
+            </div>
+          </div>
+        </article>
+      </RevealItem>
+    );
+  };
+
   return (
     <SectionShell ctx={ctx} module={module}>
       <div className="space-y-6">
@@ -134,6 +300,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   activeId={selectedBadge}
                   onSelect={(id) => {
                     setSelectedBadge(id);
+                    setVisibleLimit(INITIAL_WINDOW_MEDIUM);
                     setCurrentPage(1);
                   }}
                 />
@@ -141,29 +308,59 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
             )}
 
             {totalCount >= 9 && (
-              <div className="relative w-full md:w-72 shrink-0">
-                <Search
-                  size={15}
-                  className="absolute start-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <select
+                  aria-label={s.sortFeatured}
+                  value={sortBy}
                   onChange={(e) => {
-                    setSearchQuery(e.target.value);
+                    setSortBy(e.target.value as ListingsSortKey);
                     setCurrentPage(1);
                   }}
-                  placeholder={s.searchPlaceholder}
-                  className="w-full h-10 ps-9 pe-3 rounded-[10px] border border-[var(--mod-line,#E4DCD5)] bg-[var(--mod-card-bg,#fff)] text-sm"
-                />
+                  className="h-10 px-3 rounded-[10px] border border-[var(--mod-line,#E4DCD5)] bg-[var(--mod-card-bg,#fff)] text-xs font-semibold"
+                >
+                  <option value="featured">{s.sortFeatured}</option>
+                  <option value="price_asc">{s.sortPriceAsc}</option>
+                  <option value="price_desc">{s.sortPriceDesc}</option>
+                </select>
+                <div className="relative w-full sm:w-64 shrink-0">
+                  <Search
+                    size={15}
+                    className="absolute start-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setVisibleLimit(INITIAL_WINDOW_MEDIUM);
+                      setCurrentPage(1);
+                    }}
+                    placeholder={s.searchPlaceholder}
+                    className="w-full h-10 ps-9 pe-3 rounded-[10px] border border-[var(--mod-line,#E4DCD5)] bg-[var(--mod-card-bg,#fff)] text-sm"
+                  />
+                </div>
               </div>
             )}
           </div>
         )}
 
-        <SwapContainer swapKey={`${selectedBadge}-${safePage}-${searchQuery}`}>
+        <SwapContainer swapKey={`${selectedBadge}-${safePage}-${sortBy}-${searchQuery}`}>
           {filteredItems.length === 0 ? (
-            renderEmptyNotice(ctx.lang, s.emptySection)
+            renderEmptyNotice(
+              ctx.lang,
+              s.emptySection,
+              ctx.isEditorPreview
+                ? {
+                    onAddFirst: ctx.onJumpToCatalog,
+                    category: ctx.category,
+                    accentHex: ctx.accentHex,
+                  }
+                : undefined
+            )
+          ) : totalCount === 1 ? (
+            <div data-listings-mode="single">
+              {renderSingleItemSplit(displayedItems[0])}
+            </div>
           ) : (
             <div
               data-listings-mode={
@@ -173,6 +370,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                     ? 'expandable'
                     : 'standard'
               }
+              data-virtualized-window={isHugeVirtualized ? 'true' : undefined}
               className={`grid gap-5 ${
                 displayedItems.length === 1
                   ? 'grid-cols-1 max-w-xl'
@@ -293,14 +491,14 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           )}
         </SwapContainer>
 
-        {isMediumCatalog && filteredItems.length > INITIAL_WINDOW_MEDIUM && !showAllMedium && (
+        {isMediumCatalog && filteredItems.length > visibleLimit && (
           <div className="flex justify-center pt-2">
             <MagneticButton
               variant="ghost"
               size="sm"
-              onClick={() => setShowAllMedium(true)}
+              onClick={() => setVisibleLimit((prev) => prev + MEDIUM_STEP)}
             >
-              {s.showMore} ({filteredItems.length - INITIAL_WINDOW_MEDIUM})
+              {s.showMore} (+{Math.min(MEDIUM_STEP, filteredItems.length - visibleLimit)})
             </MagneticButton>
           </div>
         )}

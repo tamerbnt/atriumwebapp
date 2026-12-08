@@ -109,9 +109,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     <section
       id="hero"
       data-section-kind="hero"
-      className="w-full"
+      className="w-full overflow-hidden"
       style={{
-        backgroundColor: surface.bg,
+        background: surface.backgroundCss || surface.bg,
         color: surface.fg,
         ['--a' as string]: surface.accent,
         ['--a-fg' as string]: surface.accentFg,
@@ -193,7 +193,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <div
             ref={parallaxRef}
             id="px"
-            className="pxl w-full overflow-hidden shadow-2xl"
+            className="pxl w-full overflow-hidden shadow-2xl relative"
             style={{
               maxWidth: `${PDF_EXACT_SURFACE_TOKENS.heroStageWidth}px`,
               aspectRatio: '560 / 440',
@@ -202,13 +202,27 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             }}
           >
             {visualMode === 'custom_photo' && photoUrl ? (
-              <picture className="w-full h-full block">
-                <img
-                  src={photoUrl}
-                  alt={title}
-                  className="w-full h-full object-cover"
+              <>
+                <picture className="w-full h-full block">
+                  <img
+                    src={photoUrl}
+                    alt={title}
+                    className="w-full h-full object-cover"
+                    style={{
+                      objectPosition: `${ctx.site.draftContent.heroFocalPoint?.x ?? 50}% ${ctx.site.draftContent.heroFocalPoint?.y ?? 50}%`,
+                    }}
+                  />
+                </picture>
+                <div
+                  data-hero-scrim="true"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(14,11,10,0.58) 0%, rgba(14,11,10,0.18) 50%, rgba(14,11,10,0.62) 100%)',
+                  }}
                 />
-              </picture>
+              </>
             ) : customSvgClean ? (
               <div
                 className="w-full h-full flex items-center justify-center"

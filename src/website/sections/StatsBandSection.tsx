@@ -29,7 +29,13 @@ export const StatsBandSection: React.FC<StatsBandSectionProps> = ({
   if (raw.length === 0) {
     return (
       <SectionShell ctx={ctx} module={module} hideHeader>
-        {renderEmptyNotice(ctx.lang, s.emptySection)}
+        {renderEmptyNotice(
+          ctx.lang,
+          s.emptySection,
+          ctx.isEditorPreview
+            ? { category: ctx.category, accentHex: ctx.accentHex, onAddFirst: ctx.onJumpToCatalog }
+            : undefined
+        )}
       </SectionShell>
     );
   }

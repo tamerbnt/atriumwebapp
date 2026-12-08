@@ -2324,7 +2324,13 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 language={language}
                 erpStaff={staffList}
                 onPatchDraft={handleDraftPatch}
-                onNotifyToast={showToast}
+                onNotifyToast={(opts) =>
+                  showToast({
+                    type: opts.type,
+                    title: opts.title,
+                    message: opts.message || '',
+                  })
+                }
               />
             </React.Suspense>
           </ScreenPod>

@@ -18,7 +18,13 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ ctx, module }) => {
   if (members.length === 0) {
     return (
       <SectionShell ctx={ctx} module={module}>
-        {renderEmptyNotice(ctx.lang, s.emptySection)}
+        {renderEmptyNotice(
+          ctx.lang,
+          s.emptySection,
+          ctx.isEditorPreview
+            ? { category: ctx.category, accentHex: ctx.accentHex, onAddFirst: ctx.onJumpToCatalog }
+            : undefined
+        )}
       </SectionShell>
     );
   }
@@ -44,15 +50,15 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ ctx, module }) => {
               <article
                 className="k4 flex flex-col items-start gap-3 text-start cursor-pointer"
                 onClick={() => {
-                  ctx.onSelectForForm({ staffName: member.name });
+                  ctx.onSelectForForm({ staffName: member.name, targetStep: 2 });
                   const formId =
                     ctx.modules.find((m) => m.kind === 'form')?.id || 'final_cta';
                   ctx.onScrollToSection(`#${formId}`);
                 }}
               >
-                {member.avatarUrl ? (
+                {member.avatarUrl || member.photoUrl ? (
                   <img
-                    src={member.avatarUrl}
+                    src={member.avatarUrl || member.photoUrl}
                     alt={member.name}
                     className="w-16 h-16 rounded-full object-cover border-2"
                     style={{ borderColor: ctx.accentHex }}

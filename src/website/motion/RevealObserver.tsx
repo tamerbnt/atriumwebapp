@@ -21,7 +21,7 @@ export const RevealItem: React.FC<RevealItemProps> = ({
   staggerIndex = 0,
   className = '',
 }) => {
-  const { reducedMotion } = useWebsiteMotion();
+  const { reducedMotion, scrollContainerRef } = useWebsiteMotion();
   const ref = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(reducedMotion);
 
@@ -36,22 +36,27 @@ export const RevealItem: React.FC<RevealItemProps> = ({
       return;
     }
 
+    const rootEl = scrollContainerRef?.current ?? null;
+    const rootHeight = rootEl ? rootEl.clientHeight : window.innerHeight || 720;
+    const elHeight = el.getBoundingClientRect().height;
+    const threshold = elHeight > rootHeight * 0.7 ? 0.05 : MOTION_BEHAVIOR.revealThreshold;
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting || entry.intersectionRatio >= MOTION_BEHAVIOR.revealThreshold) {
+          if (entry.isIntersecting || entry.intersectionRatio >= threshold) {
             setVisible(true);
             observer.disconnect();
             break;
           }
         }
       },
-      { threshold: MOTION_BEHAVIOR.revealThreshold }
+      { root: rootEl, threshold }
     );
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [reducedMotion]);
+  }, [reducedMotion, scrollContainerRef]);
 
   const cappedIndex = Math.max(
     0,
@@ -84,7 +89,7 @@ export const CountUpStat: React.FC<CountUpStatProps> = ({
   suffix = '',
   label,
 }) => {
-  const { reducedMotion } = useWebsiteMotion();
+  const { reducedMotion, scrollContainerRef } = useWebsiteMotion();
   const ref = useRef<HTMLDivElement | null>(null);
   const [displayValue, setDisplayValue] = useState(reducedMotion ? target : 0);
   const startedRef = useRef(false);
@@ -119,6 +124,7 @@ export const CountUpStat: React.FC<CountUpStatProps> = ({
       rafId = window.requestAnimationFrame(step);
     };
 
+    const rootEl = scrollContainerRef?.current ?? null;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -129,7 +135,7 @@ export const CountUpStat: React.FC<CountUpStatProps> = ({
           }
         }
       },
-      { threshold: MOTION_BEHAVIOR.revealThreshold }
+      { root: rootEl, threshold: MOTION_BEHAVIOR.revealThreshold }
     );
 
     observer.observe(el);
@@ -137,7 +143,7 @@ export const CountUpStat: React.FC<CountUpStatProps> = ({
       observer.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [target, reducedMotion]);
+  }, [target, reducedMotion, scrollContainerRef]);
 
   return (
     <div ref={ref} className="text-start">

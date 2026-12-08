@@ -45,6 +45,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
     hasUnpublishedChanges,
     language,
     onInspectPreviewDrawer,
+    onJumpToCatalog,
   }) => {
     const isAr = language === 'ar';
     const isFr = language === 'fr';
@@ -63,6 +64,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
     });
     const [qaMode, setQaMode] = useState<'theme' | 'wireframe'>('theme');
     const scrollViewportRef = useRef<HTMLDivElement | null>(null);
+    const overlayContainerRef = useRef<HTMLDivElement | null>(null);
 
     const tpl = useMemo(
       () => getCategoryWebsiteTemplate(site.context, site.tradeVariant),
@@ -155,7 +157,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
 
             <Button
               type="button"
-              tone={qaMode === 'wireframe' ? 'primary' : 'soft'}
+              tone={qaMode === 'wireframe' ? 'accent' : 'soft'}
               size="sm"
               leading={<Palette size={14} />}
               onClick={() =>
@@ -224,18 +226,87 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                 </a>
               </div>
 
-              {/* Embedded Contained Scroll Viewport with Lenis */}
-              <div
-                ref={scrollViewportRef}
-                className="w-full h-[720px] overflow-y-auto overflow-x-hidden relative"
-              >
-                <SiteRenderer
-                  site={site}
-                  businessName={businessName}
-                  lang={previewLang}
-                  onLangChange={setPreviewLang}
-                  scrollContainerRef={scrollViewportRef}
-                  forcedBackground={forcedBg}
+              {/* Embedded Contained Scroll Viewport with Lenis + Preview Overlay Portal */}
+              <div className="relative w-full h-[720px]">
+                <div
+                  ref={scrollViewportRef}
+                  className="w-full h-full overflow-y-auto overflow-x-hidden relative"
+                >
+                  <SiteRenderer
+                    site={site}
+                    businessName={businessName}
+                    lang={previewLang}
+                    onLangChange={setPreviewLang}
+                    scrollContainerRef={scrollViewportRef}
+                    overlayContainerRef={overlayContainerRef}
+                    previewDevice={device}
+                    forcedBackground={forcedBg}
+                    isEditorPreview={true}
+                    onJumpToCatalog={onJumpToCatalog}
+                    onVerifyVoucher={async (code) => {
+                      try {
+                        const res = await fetch(
+                          `/api/public/sites/${encodeURIComponent(site.slug)}/validate-voucher`,
+                          {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ code }),
+                          }
+                        );
+                        const data = (await res.json()) as {
+                          ok?: boolean;
+                          rewardKind?: string;
+                          rewardValue?: number;
+                          discountCentimes?: number;
+                        };
+                        if (!res.ok || !data?.ok) return { valid: false };
+                        const discountLabel =
+                          data.rewardKind === 'percent' && data.rewardValue
+                            ? `(-${data.rewardValue}%)`
+                            : data.discountCentimes
+                              ? `(-${Math.round(data.discountCentimes / 100)} DZD)`
+                              : '';
+                        return { valid: true, discountLabel };
+                      } catch {
+                        return { valid: false };
+                      }
+                    }}
+                    onTrackParcel={async (trackingCode) => {
+                      try {
+                        const res = await fetch(
+                          `/api/public/sites/${encodeURIComponent(site.slug)}/track?ref=${encodeURIComponent(trackingCode)}`
+                        );
+                        const data = (await res.json()) as {
+                          found?: boolean;
+                          status?: string;
+                          wilayaName?: string;
+                          updatedAt?: string;
+                        };
+                        if (!res.ok || !data?.found) return { found: false };
+                        const st = (data.status || '').toLowerCase();
+                        const stageIndex = st.includes('deliver') || st.includes('livr')
+                          ? 3
+                          : st.includes('transit') || st.includes('dispatch') || st.includes('route')
+                            ? 2
+                            : st.includes('confirm') || st.includes('pack')
+                              ? 1
+                              : 0;
+                        return {
+                          found: true,
+                          stageIndex,
+                          statusLabel: data.status,
+                          destination: data.wilayaName,
+                          updatedAt: data.updatedAt,
+                        };
+                      } catch {
+                        return { found: false };
+                      }
+                    }}
+                  />
+                </div>
+                <div
+                  ref={overlayContainerRef}
+                  className="pointer-events-none absolute inset-0 z-30"
                 />
               </div>
             </div>

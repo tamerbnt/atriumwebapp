@@ -1,0 +1,348 @@
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { MapPin, Navigation, Phone } from 'lucide-react';
+import type { SiteModuleConfig } from '../../types';
+import {
+  buildGoogleMapsDirectionsUrl,
+  type MapPinKind,
+  type MapPinMarker,
+} from '../maps/mapUtils';
+import { getWebsiteStrings } from '../resources/i18n';
+import { SectionShell } from './SectionShell';
+import type { SiteRenderContext } from './types';
+
+const LazyLocationGoogleMap = React.lazy(() =>
+  import('../maps/LocationGoogleMap').then((m) => ({
+    default: m.LocationGoogleMap,
+  }))
+);
+
+interface VisitMapSectionProps {
+  ctx: SiteRenderContext;
+  module: SiteModuleConfig;
+}
+
+export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
+  ctx,
+  module,
+}) => {
+  const s = getWebsiteStrings(ctx.lang);
+  const locations = ctx.locations;
+  const [isClient, setIsClient] = useState(false);
+  const [pinFilter, setPinFilter] = useState<MapPinKind | 'all'>('all');
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  const extraPins = useMemo<MapPinMarker[]>(() => {
+    const raw = ctx.customSections.mapPins;
+    if (!Array.isArray(raw)) return [];
+    const out: MapPinMarker[] = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue;
+      const r = item as Record<string, unknown>;
+      const lat = Number(r.lat);
+      const lng = Number(r.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      out.push({
+        id: String(r.id || `pin-${out.length}`),
+        label: String(r.label || r.name || s.addressLabel),
+        subLabel: r.subLabel ? String(r.subLabel) : undefined,
+        address: r.address ? String(r.address) : undefined,
+        lat,
+        lng,
+        placeId: r.placeId ? String(r.placeId) : undefined,
+        pinKind: (r.pinKind as MapPinKind) || undefined,
+      });
+    }
+    return out;
+  }, [ctx.customSections.mapPins, s.addressLabel]);
+
+  const allPins = useMemo<MapPinMarker[]>(() => {
+    const list: MapPinMarker[] = locations.map((loc) => ({
+      id: loc.id,
+      label: loc.name || loc.labelFr || loc.addressFr || s.addressLabel,
+      subLabel:
+        module.variant === 'clinic_emergency' && !loc.pinKind
+          ? s.hoursTitle
+          : loc.pinKind?.toUpperCase(),
+      address: loc.formattedAddress || loc.address || loc.addressFr,
+      lat: loc.lat,
+      lng: loc.lng,
+      placeId: loc.placeId,
+      pinKind:
+        loc.pinKind ||
+        (module.variant === 'clinic_emergency' && loc.isPrimary === false
+          ? 'emergency'
+          : ctx.category === 'logistics_delivery'
+            ? 'hub'
+            : 'branch'),
+    }));
+    const seen = new Set(list.map((p) => p.id));
+    for (const p of extraPins) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        list.push(p);
+      }
+    }
+    return list;
+  }, [locations, extraPins, module.variant, ctx.category, s.addressLabel, s.hoursTitle]);
+
+  const availablePinKinds = useMemo(
+    () => Array.from(new Set(allPins.map((p) => p.pinKind || 'branch'))),
+    [allPins]
+  );
+
+  const visiblePins = useMemo(
+    () =>
+      pinFilter === 'all'
+        ? allPins
+        : allPins.filter((p) => (p.pinKind || 'branch') === pinFilter),
+    [allPins, pinFilter]
+  );
+
+  const [selectedLocId, setSelectedLocId] = useState<string>(
+    allPins[0]?.id || locations[0]?.id || ''
+  );
+
+  const activePin = useMemo(
+    () =>
+      visiblePins.find((p) => p.id === selectedLocId) ||
+      visiblePins[0] ||
+      allPins[0],
+    [visiblePins, allPins, selectedLocId]
+  );
+
+  const activeLoc = useMemo(
+    () =>
+      locations.find((l) => l.id === activePin?.id) ||
+      locations[0] ||
+      undefined,
+    [locations, activePin?.id]
+  );
+
+  const customHours = Array.isArray(ctx.customSections.hoursLines)
+    ? (ctx.customSections.hoursLines as Array<{ day: string; value: string }>)
+    : [];
+
+  const weekOrder = [
+    'saturday',
+    'sunday',
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+  ];
+
+  const hoursRows =
+    customHours.length > 0
+      ? customHours
+      : weekOrder
+          .filter((d) => ctx.site.settings.hours?.[d])
+          .map((d) => {
+            const sl = ctx.site.settings.hours[d];
+            return {
+              day: d.slice(0, 3).toUpperCase(),
+              value: sl.closed ? s.closedDay : `${sl.open}–${sl.close}`,
+            };
+          });
+
+  const directionsHref = buildGoogleMapsDirectionsUrl(activePin || activeLoc);
+  const phone = activeLoc?.phone || ctx.site.settings.phone;
+  const addressText =
+    activePin?.address ||
+    activeLoc?.formattedAddress ||
+    activeLoc?.address ||
+    activeLoc?.addressFr ||
+    ctx.site.settings.addressFr ||
+    s.mapFallbackNote;
+
+  const pinKindLabel = (k: MapPinKind): string => {
+    switch (k) {
+      case 'property':
+        return ctx.lang === 'ar' ? 'عقار' : ctx.lang === 'en' ? 'Property' : 'Biens';
+      case 'neighborhood':
+        return ctx.lang === 'ar' ? 'الحي' : ctx.lang === 'en' ? 'Neighborhood' : 'Quartiers';
+      case 'hub':
+        return ctx.lang === 'ar' ? 'مركز' : ctx.lang === 'en' ? 'Hub' : 'Hubs';
+      case 'relay':
+        return ctx.lang === 'ar' ? 'نقطة تسليم' : ctx.lang === 'en' ? 'Relay' : 'Relais';
+      case 'emergency':
+        return ctx.lang === 'ar' ? 'طوارئ' : ctx.lang === 'en' ? 'Emergency' : 'Urgences';
+      default:
+        return ctx.lang === 'ar' ? 'فرع' : ctx.lang === 'en' ? 'Branch' : 'Agence';
+    }
+  };
+
+  return (
+    <SectionShell ctx={ctx} module={module}>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-5 k4 flex flex-col gap-4 text-start">
+          {availablePinKinds.length > 1 && (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPinFilter('all')}
+                className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
+                  pinFilter === 'all'
+                    ? 'border-[var(--a)] text-[var(--a)]'
+                    : 'border-[var(--mod-line,#E4DCD5)] opacity-75'
+                }`}
+              >
+                {s.filterAll}
+              </button>
+              {availablePinKinds.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => setPinFilter(kind)}
+                  className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
+                    pinFilter === kind
+                      ? 'border-[var(--a)] text-[var(--a)]'
+                      : 'border-[var(--mod-line,#E4DCD5)] opacity-75'
+                  }`}
+                >
+                  {pinKindLabel(kind)}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visiblePins.length > 1 && (
+            <div className="flex flex-wrap gap-1.5">
+              {visiblePins.map((pin) => (
+                <button
+                  key={pin.id}
+                  type="button"
+                  onClick={() => setSelectedLocId(pin.id)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                    pin.id === activePin?.id
+                      ? 'border-[var(--a)] text-[var(--a)]'
+                      : 'border-[var(--mod-line,#E4DCD5)] opacity-75'
+                  }`}
+                >
+                  {pin.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2 text-sm">
+            <div className="flex items-start gap-2 font-semibold">
+              <MapPin
+                size={16}
+                className="shrink-0 mt-0.5"
+                style={{ color: ctx.accentHex }}
+              />
+              <span>{addressText}</span>
+            </div>
+            {phone && (
+              <a
+                href={`tel:${phone}`}
+                className="inline-flex items-center gap-2 text-sm hover:underline"
+                style={{ color: 'inherit' }}
+              >
+                <Phone size={14} className="shrink-0 opacity-75" />
+                <span>{phone}</span>
+              </a>
+            )}
+          </div>
+
+          {hoursRows.length > 0 && (
+            <div
+              className="pt-3 border-t"
+              style={{ borderColor: 'var(--mod-line, #E4DCD5)' }}
+            >
+              <div className="text-[11.5px] font-bold uppercase tracking-[0.08em] opacity-75 mb-2">
+                {s.hoursTitle}
+              </div>
+              <dl className="text-sm">
+                {hoursRows.map((row, idx) => (
+                  <div
+                    key={`${row.day}-${idx}`}
+                    className="flex justify-between py-2 border-b"
+                    style={{ borderColor: 'var(--mod-line, #E4DCD5)' }}
+                  >
+                    <dt>{row.day}</dt>
+                    <dd className="m-0 font-semibold tabular-nums">
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+
+          <a
+            href={directionsHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn b1 sm w-full inline-flex items-center justify-center gap-2 no-underline"
+          >
+            <Navigation size={14} />
+            <span>{s.directionsCta}</span>
+          </a>
+        </div>
+
+        <div className="lg:col-span-7">
+          {isClient ? (
+            <Suspense
+              fallback={
+                <div
+                  className="w-full rounded-[14px] border p-5 flex items-center justify-center text-xs opacity-70"
+                  style={{
+                    height: '360px',
+                    borderColor: 'var(--mod-line, #E4DCD5)',
+                    background: 'var(--mod-card-bg, #FFFFFF)',
+                  }}
+                >
+                  {s.addressLabel}...
+                </div>
+              }
+            >
+              <LazyLocationGoogleMap
+                locations={[]}
+                pins={visiblePins}
+                activeLocationId={activePin?.id}
+                onSelectLocation={setSelectedLocId}
+                lang={ctx.lang}
+                accentHex={ctx.accentHex}
+                heightPx={360}
+              />
+            </Suspense>
+          ) : (
+            <div
+              className="w-full rounded-[14px] border p-5 flex flex-col justify-between gap-4"
+              style={{
+                height: '360px',
+                borderColor: 'var(--mod-line, #E4DCD5)',
+                background: 'var(--mod-card-bg, #FFFFFF)',
+              }}
+            >
+              <div className="space-y-2 text-start">
+                <div
+                  className="flex items-center gap-2 text-sm font-semibold"
+                  style={{ color: ctx.accentHex }}
+                >
+                  <MapPin size={16} />
+                  <span>{activePin?.label || s.addressLabel}</span>
+                </div>
+                <p className="text-sm leading-relaxed">{addressText}</p>
+              </div>
+              <a
+                href={directionsHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn b1 sm inline-flex items-center gap-2 self-start no-underline"
+              >
+                <Navigation size={14} />
+                <span>{s.directionsCta}</span>
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+    </SectionShell>
+  );
+};
