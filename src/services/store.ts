@@ -19295,9 +19295,21 @@ function createAtriumActions() {
 
   const resolveSubRolesForUser = resolveSubRolesForUserGlobal;
 
-  const login = (identifier: string, _password?: string) => {
+  const login = (identifier: string, password?: string) => {
     const cleanInput = identifier.trim().toLowerCase();
     const norm = normalizePhone(identifier);
+    if (!isDemoModeEnabled() && (!password || !password.trim())) {
+      const lang = globalState.language || 'fr';
+      return {
+        success: false,
+        message:
+          lang === 'ar'
+            ? 'كلمة المرور مطلوبة لتسجيل الدخول.'
+            : lang === 'en'
+            ? 'Password is required to sign in.'
+            : 'Le mot de passe est requis pour vous connecter.',
+      };
+    }
     const staffMatch = globalState.staff.find((s) => {
       const matchEmail = (s.email || '').toLowerCase() === cleanInput;
       const matchPhone = norm.length >= 8 && normalizePhone(s.phoneNumber) === norm;

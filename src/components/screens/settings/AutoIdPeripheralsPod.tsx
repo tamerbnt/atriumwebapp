@@ -21,7 +21,15 @@ import {
   startWebNfcSession,
   type AutoIdHardwareProfile,
 } from '../../../services/scanBus';
-import { showToast } from '../../../services/store';
+import {
+  selectCurrentBusinessConfigFromState,
+  selectCurrentBusinessFromState,
+  shallowEqualObjects,
+  showToast,
+  useAtriumSelector,
+} from '../../../services/store';
+import { resolveCategoryCapabilities, type LabelSizeOption } from '../../../utils/categoryCapabilities';
+import { getEffectiveUserRole, normalizeBusinessCategory } from '../../../utils/staffRules';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 
 interface AutoIdPeripheralsPodProps {
@@ -38,6 +46,23 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+
+  const { currentBusiness, currentBusinessConfig, currentUser } = useAtriumSelector(
+    (s) => ({
+      currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentUser: s.currentUser,
+    }),
+    shallowEqualObjects
+  );
+  const canonicalCat = normalizeBusinessCategory(currentBusiness?.category);
+  const effectiveRole = getEffectiveUserRole(currentUser?.role);
+  const capabilities = resolveCategoryCapabilities(canonicalCat, effectiveRole, currentBusinessConfig);
+  const showUsbHid = capabilities.channels.usbHid;
+  const showWebNfc = capabilities.channels.webNfc;
+  const showSerialRfid = capabilities.channels.serialRfid;
+  const showAnyAutoIdChannel =
+    showUsbHid || showWebNfc || showSerialRfid || capabilities.allowedLabelSizes.length > 0;
 
   const [profile, setProfile] = useState<AutoIdHardwareProfile>(() => getAutoIdHardwareProfile());
   const [lastTestRead, setLastTestRead] = useState<string>('');
@@ -126,13 +151,33 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
   const configuredGatewayCount =
     Number(gatewayStatus.whatsapp) + Number(gatewayStatus.sms) + Number(gatewayStatus.email);
 
-  const hardwareSummary = [
-    profile.hidWedgeEnabled ? 'USB HID' : null,
-    profile.webNfcEnabled ? 'NFC' : null,
-    `${profile.defaultLabelSize}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const labelSizeCatalog: Array<{ value: LabelSizeOption; label: string }> = [
+    { value: '40x25', label: 'Thermal 40 × 25 mm' },
+    { value: '50x30', label: 'Thermal 50 × 30 mm' },
+    { value: '80mm', label: 'Thermal Receipt 80 mm' },
+    { value: '100x150', label: 'AWB Parcel 100 × 150 mm' },
+    { value: 'a4_24up', label: 'A4 Sheet (24-up)' },
+    { value: 'cr80', label: 'PVC Card CR80' },
+  ];
+  const filteredLabelSizeOptions = labelSizeCatalog.filter((opt) =>
+    capabilities.allowedLabelSizes.includes(opt.value)
+  );
+  const resolvedDefaultLabelSize = filteredLabelSizeOptions.some(
+    (opt) => opt.value === profile.defaultLabelSize
+  )
+    ? profile.defaultLabelSize
+    : filteredLabelSizeOptions[0]?.value || 'a4';
+
+  const hardwareSummary = !showAnyAutoIdChannel
+    ? L('Standard A4 Printing Only', 'Impression A4 standard uniquement', 'طباعة A4 القياسية فقط')
+    : [
+        showUsbHid && profile.hidWedgeEnabled ? 'USB HID' : null,
+        showWebNfc && profile.webNfcEnabled ? 'NFC' : null,
+        showSerialRfid ? 'RFID' : null,
+        String(resolvedDefaultLabelSize).toUpperCase(),
+      ]
+        .filter(Boolean)
+        .join(' · ');
 
   return (
     <div className="flex flex-col gap-[var(--card-gap,12px)]">
@@ -140,141 +185,178 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
       <SettingsAccordionRow
         id="hardware_autoid"
         icon={<ScanBarcode size={18} strokeWidth={1.6} />}
-        title={L(
-          'Auto-ID Hardware & Peripherals (QR · Barcode · NFC · RFID)',
-          'Périphériques Auto-ID (QR · Code-barres · NFC · RFID)',
-          'أجهزة المسح والبطاقات (QR · الباركود · NFC · RFID)'
-        )}
+        title={
+          showAnyAutoIdChannel
+            ? L(
+                'Auto-ID Hardware & Peripherals (QR · Barcode · NFC · RFID)',
+                'Périphériques Auto-ID (QR · Code-barres · NFC · RFID)',
+                'أجهزة المسح والبطاقات'
+              )
+            : L(
+                'Document Print Profile (A4 Standard)',
+                'Profil d’Impression Documentaire (A4 Standard)',
+                'إعدادات الطباعة القياسية (A4)'
+              )
+        }
         summary={hardwareSummary}
         isExpanded={isExpanded('hardware_autoid')}
         isHighlighted={highlightedId === 'hardware_autoid'}
         onToggle={toggle}
         inlineControl={
-          <div className="hidden sm:flex items-center gap-2">
-            <Button
-              type="button"
-              tone="soft"
-              size={32}
-              leading={<Nfc className="w-3.5 h-3.5" />}
-              disabled={!isWebNfcSupported() || nfcActive}
-              onClick={() => void handleTestNfc()}
-            >
-              {nfcActive ? L('Listening…', 'Écoute…', 'استماع…') : L('Test NFC', 'Tester NFC', 'تجربة NFC')}
-            </Button>
-            <Button
-              type="button"
-              tone="soft"
-              size={32}
-              leading={<Radio className="w-3.5 h-3.5" />}
-              disabled={!isWebSerialSupported() || serialActive}
-              onClick={() => void handleConnectSerialRfid()}
-            >
-              {serialActive ? L('RFID On', 'RFID actif', 'RFID متصل') : L('Pair RFID', 'RFID Série', 'ربط RFID')}
-            </Button>
-          </div>
+          (showWebNfc || showSerialRfid) ? (
+            <div className="hidden sm:flex items-center gap-2">
+              {showWebNfc && (
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={32}
+                  leading={<Nfc className="w-3.5 h-3.5" />}
+                  disabled={!isWebNfcSupported() || nfcActive}
+                  onClick={() => void handleTestNfc()}
+                >
+                  {nfcActive ? L('Listening…', 'Écoute…', 'استماع…') : L('Test NFC', 'Tester NFC', 'تجربة NFC')}
+                </Button>
+              )}
+              {showSerialRfid && (
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={32}
+                  leading={<Radio className="w-3.5 h-3.5" />}
+                  disabled={!isWebSerialSupported() || serialActive}
+                  onClick={() => void handleConnectSerialRfid()}
+                >
+                  {serialActive ? L('RFID On', 'RFID actif', 'RFID متصل') : L('Pair RFID', 'RFID Série', 'ربط RFID')}
+                </Button>
+              )}
+            </div>
+          ) : undefined
         }
       >
-        <div className="space-y-4">
-          <div className="flex sm:hidden items-center gap-2">
-            <Button
-              type="button"
-              tone="soft"
-              size={32}
-              leading={<Nfc className="w-3.5 h-3.5" />}
-              disabled={!isWebNfcSupported() || nfcActive}
-              onClick={() => void handleTestNfc()}
-            >
-              {nfcActive ? L('Listening…', 'Écoute…', 'استماع…') : L('Test NFC', 'Tester NFC', 'تجربة NFC')}
-            </Button>
-            <Button
-              type="button"
-              tone="soft"
-              size={32}
-              leading={<Radio className="w-3.5 h-3.5" />}
-              disabled={!isWebSerialSupported() || serialActive}
-              onClick={() => void handleConnectSerialRfid()}
-            >
-              {serialActive ? L('RFID On', 'RFID actif', 'RFID متصل') : L('Pair RFID', 'RFID Série', 'ربط RFID')}
-            </Button>
+        {!showAnyAutoIdChannel ? (
+          <div className="px-3 py-3 rounded-xl bg-[var(--card)] t-small text-[var(--muted)]">
+            {L(
+              'This category uses official A4 document templates. Hardware barcode, NFC, RFID, and thermal label peripherals are hidden and can be enabled per workspace in Modules & Captures if needed.',
+              'Cette activité utilise les documents A4 officiels. Les périphériques codes-barres, NFC, RFID et tickets sont masqués (activables dans Modules & Captures si besoin).',
+              'يعتمد هذا النشاط على مستندات A4 الرسمية، وتم إخفاء أجهزة المسح والملصقات غير المستخدمة.'
+            )}
           </div>
+        ) : (
+          <div className="space-y-4">
+            {(showWebNfc || showSerialRfid) && (
+              <div className="flex sm:hidden items-center gap-2">
+                {showWebNfc && (
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size={32}
+                    leading={<Nfc className="w-3.5 h-3.5" />}
+                    disabled={!isWebNfcSupported() || nfcActive}
+                    onClick={() => void handleTestNfc()}
+                  >
+                    {nfcActive ? L('Listening…', 'Écoute…', 'استماع…') : L('Test NFC', 'Tester NFC', 'تجربة NFC')}
+                  </Button>
+                )}
+                {showSerialRfid && (
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size={32}
+                    leading={<Radio className="w-3.5 h-3.5" />}
+                    disabled={!isWebSerialSupported() || serialActive}
+                    onClick={() => void handleConnectSerialRfid()}
+                  >
+                    {serialActive ? L('RFID On', 'RFID actif', 'RFID متصل') : L('Pair RFID', 'RFID Série', 'ربط RFID')}
+                  </Button>
+                )}
+              </div>
+            )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
-              <span className="t-small font-medium">{L('USB HID Wedge Scanner', 'Douchette USB HID', 'قارئ الباركود USB')}</span>
-              <LiveSwitch
-                checked={profile.hidWedgeEnabled}
-                onCheckedChange={(v) => updateProfile({ hidWedgeEnabled: v })}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {showUsbHid && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
+                  <span className="t-small font-medium">{L('USB HID Wedge Scanner', 'Douchette USB HID', 'قارئ الباركود USB')}</span>
+                  <LiveSwitch
+                    checked={profile.hidWedgeEnabled}
+                    onCheckedChange={(v) => updateProfile({ hidWedgeEnabled: v })}
+                  />
+                </div>
+              )}
+              {(showUsbHid || showWebNfc || showSerialRfid || capabilities.channels.cameraQr) && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
+                  <span className="t-small font-medium inline-flex items-center gap-1.5">
+                    <Volume2 className="w-3.5 h-3.5" />
+                    {L('Scan Beep Tone', 'Bip sonore scan', 'صوت عند المسح')}
+                  </span>
+                  <LiveSwitch
+                    checked={profile.audioFeedbackEnabled}
+                    onCheckedChange={(v) => updateProfile({ audioFeedbackEnabled: v })}
+                  />
+                </div>
+              )}
+              {showWebNfc && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
+                  <span className="t-small font-medium">{L('Auto WebNFC Listener', 'Écoute WebNFC', 'تشغيل NFC التلقائي')}</span>
+                  <LiveSwitch
+                    checked={profile.webNfcEnabled}
+                    onCheckedChange={(v) => updateProfile({ webNfcEnabled: v })}
+                  />
+                </div>
+              )}
             </div>
-            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
-              <span className="t-small font-medium inline-flex items-center gap-1.5">
-                <Volume2 className="w-3.5 h-3.5" />
-                {L('Scan Beep Tone', 'Bip sonore scan', 'صوت عند المسح')}
-              </span>
-              <LiveSwitch
-                checked={profile.audioFeedbackEnabled}
-                onCheckedChange={(v) => updateProfile({ audioFeedbackEnabled: v })}
-              />
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              {showUsbHid && (
+                <>
+                  <LabelInput
+                    field="hidMaxMs"
+                    type="number"
+                    label={L('HID Max Keystroke (ms)', 'Délai touche HID (ms)', 'زمن المفتاح (مللي ثانية)')}
+                    value={String(profile.maxInterKeyMs)}
+                    onChange={(v) => updateProfile({ maxInterKeyMs: Math.max(15, Math.min(120, Number(v) || 45)) })}
+                  />
+                  <LabelInput
+                    field="hidPrefixStrip"
+                    label={L('Prefix Strip', 'Préfixe à ignorer', 'إزالة البادئة')}
+                    value={profile.stripPrefix}
+                    onChange={(v) => updateProfile({ stripPrefix: v })}
+                    placeholder="e.g. ]C1"
+                  />
+                </>
+              )}
+              {showSerialRfid && (
+                <LabelSelect
+                  field="serialBaudRate"
+                  label={L('Serial RFID Baud', 'Vitesse RFID Série', 'سرعة قارئ RFID')}
+                  value={String(profile.webSerialBaudRate)}
+                  onChange={(v) => updateProfile({ webSerialBaudRate: Number(v) || 9600 })}
+                  options={[
+                    { value: '9600', label: '9600 bps (LF/HF)' },
+                    { value: '38400', label: '38400 bps' },
+                    { value: '115200', label: '115200 bps (UHF)' },
+                  ]}
+                />
+              )}
+              {filteredLabelSizeOptions.length > 0 && (
+                <LabelSelect
+                  field="defaultLabelFormat"
+                  label={L('Default Print Format', 'Format impression', 'مقاس الطباعة الافتراضي')}
+                  value={resolvedDefaultLabelSize}
+                  onChange={(v) =>
+                    updateProfile({ defaultLabelSize: v as AutoIdHardwareProfile['defaultLabelSize'] })
+                  }
+                  options={filteredLabelSizeOptions}
+                />
+              )}
             </div>
-            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
-              <span className="t-small font-medium">{L('Auto WebNFC Listener', 'Écoute WebNFC', 'تشغيل NFC التلقائي')}</span>
-              <LiveSwitch
-                checked={profile.webNfcEnabled}
-                onCheckedChange={(v) => updateProfile({ webNfcEnabled: v })}
-              />
-            </div>
+
+            {lastTestRead && (
+              <div className="px-3 py-2 rounded-xl bg-[var(--card)] t-small font-mono text-[var(--ink)]">
+                {lastTestRead}
+              </div>
+            )}
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <LabelInput
-              field="hidMaxMs"
-              type="number"
-              label={L('HID Max Keystroke (ms)', 'Délai touche HID (ms)', 'زمن المفتاح (مللي ثانية)')}
-              value={String(profile.maxInterKeyMs)}
-              onChange={(v) => updateProfile({ maxInterKeyMs: Math.max(15, Math.min(120, Number(v) || 45)) })}
-            />
-            <LabelInput
-              field="hidPrefixStrip"
-              label={L('Prefix Strip', 'Préfixe à ignorer', 'إزالة البادئة')}
-              value={profile.stripPrefix}
-              onChange={(v) => updateProfile({ stripPrefix: v })}
-              placeholder="e.g. ]C1"
-            />
-            <LabelSelect
-              field="serialBaudRate"
-              label={L('Serial RFID Baud', 'Vitesse RFID Série', 'سرعة قارئ RFID')}
-              value={String(profile.webSerialBaudRate)}
-              onChange={(v) => updateProfile({ webSerialBaudRate: Number(v) || 9600 })}
-              options={[
-                { value: '9600', label: '9600 bps (LF/HF)' },
-                { value: '38400', label: '38400 bps' },
-                { value: '115200', label: '115200 bps (UHF)' },
-              ]}
-            />
-            <LabelSelect
-              field="defaultLabelFormat"
-              label={L('Default Print Format', 'Format impression', 'مقاس الطباعة الافتراضي')}
-              value={profile.defaultLabelSize}
-              onChange={(v) =>
-                updateProfile({ defaultLabelSize: v as AutoIdHardwareProfile['defaultLabelSize'] })
-              }
-              options={[
-                { value: '40x25', label: 'Thermal 40 × 25 mm' },
-                { value: '50x30', label: 'Thermal 50 × 30 mm' },
-                { value: '80mm', label: 'Thermal Receipt 80 mm' },
-                { value: '100x150', label: 'AWB Parcel 100 × 150 mm' },
-                { value: 'a4_24up', label: 'A4 Sheet (24-up)' },
-                { value: 'cr80', label: 'PVC Card CR80' },
-              ]}
-            />
-          </div>
-
-          {lastTestRead && (
-            <div className="px-3 py-2 rounded-xl bg-[var(--card)] t-small font-mono text-[var(--ink)]">
-              {lastTestRead}
-            </div>
-          )}
-        </div>
+        )}
       </SettingsAccordionRow>
 
       {/* CRM Messaging Gateways */}

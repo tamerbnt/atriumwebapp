@@ -49,6 +49,7 @@ import {
   isSensitiveVerticalScreen,
 } from './utils/rbacEngine';
 import { isPhase2_5Enabled } from './config/featureFlags';
+import { isDemoModeEnabled } from './lib/supabase/tenantContext';
 import { GuidePortalOverlay } from './guide/components/GuidePortalOverlay';
 import { getGuidePersistedCompletion, useGuideSnapshot } from './guide/guideStore';
 import { SHARED_TOUR_STEPS } from './guide/tour/sharedTour';
@@ -2314,7 +2315,7 @@ export default function App() {
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
       localStorage.setItem('atrium_has_onboarded_v1', 'true');
     }
-    if (!isAuthenticated) {
+    if (!isAuthenticated && isDemoModeEnabled()) {
       loginWithPin('1234');
     }
     setShowPowerOnboarding(false);

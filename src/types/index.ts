@@ -6494,6 +6494,7 @@ export type SettingsTabId =
   | 'preferences'
   | 'business_fiscal'
   | 'formules'
+  | 'modules'
   | 'reference_rates'
   | 'reminders'
   | 'notifications_pwa'
@@ -6612,7 +6613,7 @@ export interface CategorySpecificSettings {
   studioCapacity?: number;
   // 2. appointment_service
   defaultCommissionPercent?: number;
-  slotIntervalMinutes?: 15 | 30 | 60;
+  slotIntervalMinutes?: 15 | 30 | 45 | 60;
   cancellationWindowHours?: number;
   // 3. pos_inventory
   openingCashFloatDzd?: number;
@@ -6672,6 +6673,8 @@ export interface CategorySpecificSettings {
   onilSubsidyPerLiterDzd?: number;
   // Universal Client Card Branding Defaults (32-template Card Studio)
   cardBranding?: import('../lib/cards/types').TenantCardBrandingConfig;
+  // Optional per-role module visibility overrides (key = normalizedRole, value = map moduleId -> enabled)
+  __roleModuleOverrides?: Record<string, Record<string, boolean>>;
 }
 
 export interface HomeSetupState {

@@ -33,6 +33,7 @@ import type {
   UnifiedDocument,
   UnifiedDocType,
 } from '../types';
+import { isDemoModeEnabled } from '../lib/supabase/tenantContext';
 import { calculateBomCost } from './manufacturingRules';
 import type { UnifiedLineInput } from './invoicingEngine';
 import {
@@ -829,7 +830,9 @@ export function validateWorkstationStartPrerequisites(params: {
   const pinValid = Boolean(
     operator &&
       normalizedEntered.length >= 4 &&
-      (expectedPin ? normalizedEntered === expectedPin : normalizedEntered === '0000' || normalizedEntered === '1234')
+      (expectedPin
+        ? normalizedEntered === expectedPin
+        : isDemoModeEnabled() && (normalizedEntered === '0000' || normalizedEntered === '1234'))
   );
 
   if (!operator) errors.push('OP_REQUIRED');

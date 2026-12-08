@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
   selectCurrentCrmCredentialsFromState,
   selectCurrentCrmMessageTemplatesFromState,
@@ -70,6 +71,7 @@ import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
 import { runUndoBatch, pickLocalizedText } from '../../../services/undoEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import {
   ActiveFilterChip,
   InspectorBigStat,
@@ -317,6 +319,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     currentBranch,
     branches,
     currentBusiness,
+    currentBusinessConfig,
     currentUser,
     language,
     crmParties,
@@ -341,6 +344,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches || [],
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentUser: s.currentUser,
       language: s.language || 'fr',
       crmParties: selectCurrentCrmPartiesFromState(s),
@@ -374,6 +378,15 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     (en: string, fr: string, ar: string) =>
       locale === 'ar' ? ar : locale === 'en' ? en : fr,
     [locale]
+  );
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        sourceVertical || currentBusiness?.category,
+        currentUser?.role,
+        currentBusinessConfig
+      ),
+    [sourceVertical, currentBusiness?.category, currentUser?.role, currentBusinessConfig]
   );
 
   const [clients, setClients] = useState<VerticalClientRecord[]>(() =>
@@ -1122,12 +1135,16 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
 
   const getFanActions = useCallback(
     (client: VerticalClientRecord): KineticRowFanAction[] => [
-      {
-        id: 'pass',
-        label: L('Smart Pass', 'Badge QR / NFC', 'البطاقة الذكية'),
-        icon: <QrCode className="w-[15px] h-[15px]" />,
-        onClick: () => setPassTarget(client),
-      },
+      ...(capabilities.supportsClientCardStudio
+        ? [
+            {
+              id: 'pass',
+              label: L('Smart Pass', 'Badge QR / NFC', 'البطاقة الذكية'),
+              icon: <QrCode className="w-[15px] h-[15px]" />,
+              onClick: () => setPassTarget(client),
+            },
+          ]
+        : []),
       {
         id: 'edit',
         label: L(`Edit ${client.fullName}`, `Modifier ${client.fullName}`, `تعديل ${client.fullName}`),
@@ -1142,7 +1159,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         onClick: () => void deleteClientRecord(client),
       },
     ],
-    [L, openEditModal, deleteClientRecord]
+    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio]
   );
 
   const getDetailActions = useCallback(
@@ -1156,12 +1173,16 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           setInspectedClient(client);
         },
       },
-      {
-        id: 'pass',
-        label: L('QR / NFC Pass', 'Pass QR/NFC', 'بطاقة QR/NFC'),
-        icon: <QrCode className="w-3.5 h-3.5" />,
-        onClick: () => setPassTarget(client),
-      },
+      ...(capabilities.supportsClientCardStudio
+        ? [
+            {
+              id: 'pass',
+              label: L('QR / NFC Pass', 'Pass QR/NFC', 'بطاقة QR/NFC'),
+              icon: <QrCode className="w-3.5 h-3.5" />,
+              onClick: () => setPassTarget(client),
+            },
+          ]
+        : []),
       {
         id: 'crm',
         label: 'CRM 360°',
@@ -1184,7 +1205,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         onClick: () => void deleteClientRecord(client),
       },
     ],
-    [L, openEditModal, deleteClientRecord]
+    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio]
   );
 
   const handleToggleSort = useCallback((colKey: string) => {
@@ -1506,14 +1527,18 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         icon: <Send className="w-4 h-4" />,
         onClick: handleOpenBulkCampaign,
       },
-      {
-        id: 'badges',
-        label: L('CR80 Badges', 'Badges CR80', 'بطاقات CR80'),
-        icon: <Printer className="w-4 h-4" />,
-        onClick: () => handleOpenBadgeSheet(),
-      },
+      ...(capabilities.supportsClientCardStudio
+        ? [
+            {
+              id: 'badges',
+              label: L('CR80 Badges', 'Badges CR80', 'بطاقات CR80'),
+              icon: <Printer className="w-4 h-4" />,
+              onClick: () => handleOpenBadgeSheet(),
+            },
+          ]
+        : []),
     ],
-    [L, handleBulkVip, handleOpenBulkCampaign, handleOpenBadgeSheet]
+    [L, handleBulkVip, handleOpenBulkCampaign, handleOpenBadgeSheet, capabilities.supportsClientCardStudio]
   );
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
@@ -1842,7 +1867,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               </button>
             ))}
 
-          {filteredClients.length > 0 && (
+          {capabilities.supportsClientCardStudio && filteredClients.length > 0 && (
             <button
               type="button"
               onClick={() => handleOpenBadgeSheet(filteredClients.slice(0, 8))}
@@ -2462,7 +2487,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       </KineticModalShell>
 
       {/* CR80 Smart Pass (ISO QR + EAN-13 + RFID + WebNFC) */}
-      {passTarget && (
+      {capabilities.supportsClientCardStudio && passTarget && (
         <ClientSmartPassModal
           isOpen={Boolean(passTarget)}
           onClose={() => setPassTarget(null)}
@@ -2709,7 +2734,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       </KineticModalShell>
 
       {/* Printable A4 8-up CR80 Smart Badge Sheet Modal (batch ClientSmartPassModal with PNG/SVG/Print/Share) */}
-      {badgeSheetOpen && badgeSheetClients.length > 0 && (
+      {capabilities.supportsClientCardStudio && badgeSheetOpen && badgeSheetClients.length > 0 && (
         <ClientSmartPassModal
           isOpen={badgeSheetOpen}
           onClose={() => setBadgeSheetOpen(false)}

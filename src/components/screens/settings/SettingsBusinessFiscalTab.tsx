@@ -63,6 +63,7 @@ import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { getCategoryGovernanceBlueprint } from '../../../utils/organizationGovernanceEngine';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import type { BusinessProfileType, BusinessTaxRegime } from '../../../types/index';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 
@@ -194,6 +195,16 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const [posReceipt, setPosReceipt] = useState<ReceiptConfig>({ ...receiptConfig });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [showSecondaryLegalIds, setShowSecondaryLegalIds] = useState(false);
+
+  const capabilities = resolveCategoryCapabilities(
+    currentBusiness.category,
+    'owner',
+    currentBusinessConfig
+  );
+  const recommendedIdsSet = new Set<string>(blueprint.recommendedLegalIds || []);
+  const shouldShowLegalId = (idKey: string, hasValue?: string | null) =>
+    showSecondaryLegalIds || recommendedIdsSet.has(idKey) || Boolean(hasValue && hasValue.trim());
 
   const identityRef = useRef<HTMLFormElement>(null);
   const fiscalRef = useRef<HTMLDivElement>(null);
@@ -945,21 +956,23 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         </SettingsAccordionRow>
       </form>
 
-      {/* Row 2: Default Branded Client Card Studio (Lazy-loaded 80 templates) */}
-      <React.Suspense
-        fallback={
-          <div className="p-4 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">
-            {L('Loading client card studio…', 'Chargement du studio cartes clients…', 'جارٍ تحميل استوديو البطاقات…')}
-          </div>
-        }
-      >
-        <CardBrandingDefaultsPod
-          canEdit={canEdit}
-          isExpanded={expandGroup.isExpanded('card_branding')}
-          isHighlighted={expandGroup.highlightedId === 'card_branding'}
-          onToggle={expandGroup.toggle}
-        />
-      </React.Suspense>
+      {/* Row 2: Default Branded Client Card Studio (Only when CR80 Smart Pass capability is active) */}
+      {capabilities.supportsClientCardStudio && (
+        <React.Suspense
+          fallback={
+            <div className="p-4 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">
+              {L('Loading client card studio…', 'Chargement du studio cartes clients…', 'جارٍ تحميل استوديو البطاقات…')}
+            </div>
+          }
+        >
+          <CardBrandingDefaultsPod
+            canEdit={canEdit}
+            isExpanded={expandGroup.isExpanded('card_branding')}
+            isHighlighted={expandGroup.highlightedId === 'card_branding'}
+            onToggle={expandGroup.toggle}
+          />
+        </React.Suspense>
+      )}
       </div>
       )}
 
@@ -1140,7 +1153,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 </div>
               </div>
 
-              {/* Complete Algerian & Organization Legal Identifiers */}
+              {/* Sector-Scoped & Optional Organization Legal Identifiers */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--s3,12px)]">
                 <LabelSelect
                   label={L('Legal Entity Form', 'Forme Juridique', 'الشكل القانوني')}
@@ -1158,94 +1171,128 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                   ]}
                 />
 
-                <LabelInput
-                  label="RC (Registre Commerce)"
-                  disabled={!canEdit}
-                  value={fiscal.rc || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, rc: val }))}
-                  placeholder="16/00-0987654B21"
-                />
+                {shouldShowLegalId('rc', fiscal.rc) && (
+                  <LabelInput
+                    label="RC (Registre Commerce)"
+                    disabled={!canEdit}
+                    value={fiscal.rc || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, rc: val }))}
+                    placeholder="16/00-0987654B21"
+                  />
+                )}
 
-                <LabelInput
-                  label="NIF (Identifiant Fiscal)"
-                  disabled={!canEdit}
-                  value={fiscal.nif || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, nif: val }))}
-                  placeholder="002116098765432"
-                  error={errors.nif}
-                />
+                {shouldShowLegalId('nif', fiscal.nif) && (
+                  <LabelInput
+                    label="NIF (Identifiant Fiscal)"
+                    disabled={!canEdit}
+                    value={fiscal.nif || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, nif: val }))}
+                    placeholder="002116098765432"
+                    error={errors.nif}
+                  />
+                )}
 
-                <LabelInput
-                  label="NIS (Statistique)"
-                  disabled={!canEdit}
-                  value={fiscal.nis || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, nis: val }))}
-                  placeholder="002116098765412"
-                />
+                {shouldShowLegalId('nis', fiscal.nis) && (
+                  <LabelInput
+                    label="NIS (Statistique)"
+                    disabled={!canEdit}
+                    value={fiscal.nis || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, nis: val }))}
+                    placeholder="002116098765412"
+                  />
+                )}
 
-                <LabelInput
-                  label="AI (Article d'Imposition)"
-                  disabled={!canEdit}
-                  value={fiscal.ai || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, ai: val }))}
-                  placeholder="16290045120"
-                />
+                {shouldShowLegalId('ai', fiscal.ai) && (
+                  <LabelInput
+                    label="AI (Article d'Imposition)"
+                    disabled={!canEdit}
+                    value={fiscal.ai || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, ai: val }))}
+                    placeholder="16290045120"
+                  />
+                )}
 
-                <LabelInput
-                  label={L('Capital Social', 'Capital', 'رأس المال')}
-                  disabled={!canEdit}
-                  value={fiscal.capitalSocial || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, capitalSocial: val }))}
-                  placeholder="1 000 000 DZD"
-                />
+                {shouldShowLegalId('capital', fiscal.capitalSocial) && (
+                  <LabelInput
+                    label={L('Capital Social', 'Capital', 'رأس المال')}
+                    disabled={!canEdit}
+                    value={fiscal.capitalSocial || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, capitalSocial: val }))}
+                    placeholder="1 000 000 DZD"
+                  />
+                )}
 
-                <LabelInput
-                  label={L('Registration N°', "N° d'immatriculation", 'رقم التسجيل')}
-                  disabled={!canEdit}
-                  value={fiscal.immatriculationNumber || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, immatriculationNumber: val }))}
-                  placeholder="IM-2026-00412"
-                />
+                {shouldShowLegalId('immatriculation', fiscal.immatriculationNumber) && (
+                  <LabelInput
+                    label={L('Registration N°', "N° d'immatriculation", 'رقم التسجيل')}
+                    disabled={!canEdit}
+                    value={fiscal.immatriculationNumber || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, immatriculationNumber: val }))}
+                    placeholder="IM-2026-00412"
+                  />
+                )}
 
-                <LabelInput
-                  label="NIN"
-                  disabled={!canEdit}
-                  value={fiscal.nin || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, nin: val }))}
-                  placeholder="109876543210987654"
-                />
+                {shouldShowLegalId('nin', fiscal.nin) && (
+                  <LabelInput
+                    label="NIN"
+                    disabled={!canEdit}
+                    value={fiscal.nin || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, nin: val }))}
+                    placeholder="109876543210987654"
+                  />
+                )}
 
-                <LabelInput
-                  label="IFU (Identifiant Forfaitaire)"
-                  disabled={!canEdit}
-                  value={fiscal.ifu || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, ifu: val }))}
-                  placeholder="IFU-16-2026-001"
-                />
+                {shouldShowLegalId('ifu', fiscal.ifu) && (
+                  <LabelInput
+                    label="IFU (Identifiant Forfaitaire)"
+                    disabled={!canEdit}
+                    value={fiscal.ifu || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, ifu: val }))}
+                    placeholder="IFU-16-2026-001"
+                  />
+                )}
 
-                <LabelInput
-                  label={licenseLabel}
-                  disabled={!canEdit}
-                  value={fiscal.licenseNumber || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, licenseNumber: val }))}
-                  placeholder="AGR-2026-00412"
-                />
+                {shouldShowLegalId('license', fiscal.licenseNumber) && (
+                  <LabelInput
+                    label={licenseLabel}
+                    disabled={!canEdit}
+                    value={fiscal.licenseNumber || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, licenseNumber: val }))}
+                    placeholder="AGR-2026-00412"
+                  />
+                )}
 
-                <LabelInput
-                  label="CCP (Algérie Poste)"
-                  disabled={!canEdit}
-                  value={fiscal.ccp || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, ccp: val }))}
-                  placeholder="0021459812 Clé 44"
-                />
+                {shouldShowLegalId('ccp', fiscal.ccp) && (
+                  <LabelInput
+                    label="CCP (Algérie Poste)"
+                    disabled={!canEdit}
+                    value={fiscal.ccp || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, ccp: val }))}
+                    placeholder="0021459812 Clé 44"
+                  />
+                )}
 
-                <LabelInput
-                  label="RIB Bancaire (20 chiffres)"
-                  disabled={!canEdit}
-                  value={fiscal.rib || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, rib: val }))}
-                  placeholder="004 00123 4100987654 22"
-                />
+                {shouldShowLegalId('rib', fiscal.rib) && (
+                  <LabelInput
+                    label="RIB Bancaire (20 chiffres)"
+                    disabled={!canEdit}
+                    value={fiscal.rib || ''}
+                    onChange={(val) => setFiscal((p) => ({ ...p, rib: val }))}
+                    placeholder="004 00123 4100987654 22"
+                  />
+                )}
+
+                <div className="sm:col-span-2 lg:col-span-3 flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowSecondaryLegalIds((prev) => !prev)}
+                    className="t-cap font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline cursor-pointer"
+                  >
+                    {showSecondaryLegalIds
+                      ? L('Hide secondary legal identifiers', 'Masquer les identifiants secondaires', 'إخفاء المعرفات الثانوية')
+                      : L('Show all legal identifiers (NIN, IFU, Capital, RIB/CCP)', 'Afficher tous les identifiants (NIN, IFU, Capital, RIB/CCP)', 'إظهار باقي المعرفات القانونية')}
+                  </button>
+                </div>
 
                 <div className="sm:col-span-2 lg:col-span-3">
                   <LabelInput
@@ -1347,7 +1394,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                       fullWidth
                       value={String(catSettings.slotIntervalMinutes ?? 30)}
                       onValueChange={(val) => {
-                        if (canEdit) updateSetting('slotIntervalMinutes', Number(val) as any);
+                        if (canEdit) updateSetting('slotIntervalMinutes', Number(val) as 15 | 30 | 45 | 60);
                       }}
                       options={[
                         { value: '15', label: '15m', disabled: !canEdit },

@@ -278,10 +278,12 @@ function getDefaultPermission(
 
   if (resource === 'legal_records') {
     if (cat !== 'legal_accounting') return false;
+    if (role === 'auditeur_comptable') {
+      return action === 'view' || action === 'export';
+    }
     if (
       role === 'avocat_collaborateur' ||
       role === 'clerc_notaire' ||
-      role === 'auditeur_comptable' ||
       role === 'premier_clerc'
     ) {
       if (action === 'approve') return role === 'premier_clerc';

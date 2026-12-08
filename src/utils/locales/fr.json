@@ -3503,5 +3503,13 @@
   "website_btn_export_csv": "Exporter CSV",
   "website_unpublished_banner": "Modifications brouillon non encore publiées.",
   "notif_tab_title": "Notifications & Push PWA",
-  "notif_enable_push": "Activer les alertes Push Web"
+  "notif_enable_push": "Activer les alertes Push Web",
+  "settings_modules": "Modules & Captures",
+  "settings_modules_desc": "Activez les modules optionnels, les canaux de capture matérielle, les formats d'impression et les autorisations par rôle.",
+  "settings_tab_notifications_pwa": "Notifications & PWA",
+  "salon_new_booking": "Nouveau Rendez-vous",
+  "free_nav_deliverables": "Livrables",
+  "schedule_modal_title": "Planifier une Séance",
+  "edu_kpi_sessions_logged": "Relevés de Présence",
+  "trading_catalog_sections": "Sections du catalogue"
 }

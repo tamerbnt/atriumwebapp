@@ -56,6 +56,7 @@ import {
   selectCurrentPmProjectsFromState,
   selectCurrentPmPrintOrdersFromState,
   selectCurrentFreelanceInvoicesFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
   selectCurrentClientCardsFromState,
   selectCurrentClientCardEventsFromState,
@@ -86,6 +87,7 @@ import { CrmPartyMergeModal } from './CrmPartyMergeModal';
 import { ClientSmartPassModal } from '../autoid/ClientSmartPassModal';
 import { CardCanvasPreview } from '../cards/CardCanvasPreview';
 import { getCardTemplateByKey, normalizeCardNumber } from '../../../lib/cards';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 
 const loadCustomer360SecondaryTabs = () => import('./Customer360SecondaryTabs');
 const Customer360SecondaryTabs = React.lazy(() =>
@@ -130,6 +132,8 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     language,
     currentBranchId,
     currentBusiness,
+    currentBusinessConfig,
+    currentUser,
     parties,
     links,
     notes,
@@ -185,6 +189,8 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         language: s.language,
         currentBranchId: s.currentBranchId,
         currentBusiness: selectCurrentBusinessFromState(s),
+        currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+        currentUser: s.currentUser,
         parties: selectCurrentCrmPartiesFromState(s),
         links: linksList,
         notes: selectCurrentCrmPartyNotesFromState(s),
@@ -240,6 +246,15 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const L = useCallback(
     (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr),
     [isAr, isEn]
+  );
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        sourceVertical || currentBusiness?.category,
+        currentUser?.role,
+        currentBusinessConfig
+      ),
+    [sourceVertical, currentBusiness?.category, currentUser?.role, currentBusinessConfig]
   );
 
   const [subView, setSubView] = useState<CrmSubView>('timeline');
@@ -583,18 +598,20 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              tone="soft"
-              size={32}
-              leading={<QrCode className="w-3.5 h-3.5" />}
-              onClick={() => setIsSmartPassOpen(true)}
-            >
-              {L('Smart Pass / NFC', 'Carte QR / NFC', 'بطاقة QR / NFC')}
-              {entityCreds.length > 0 ? ` (${entityCreds.length})` : ''}
-            </Button>
-          </div>
+          {capabilities.supportsClientCardStudio && (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                tone="soft"
+                size={32}
+                leading={<QrCode className="w-3.5 h-3.5" />}
+                onClick={() => setIsSmartPassOpen(true)}
+              >
+                {L('Smart Pass / NFC', 'Carte QR / NFC', 'بطاقة QR / NFC')}
+                {entityCreds.length > 0 ? ` (${entityCreds.length})` : ''}
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Lifecycle Stage, Language & Shared Phone */}
@@ -653,7 +670,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         </div>
 
         {/* Compact Live Branded Client Card Preview inside CRM Drawer */}
-        {(() => {
+        {capabilities.supportsClientCardStudio && (() => {
           const matchingCards = clientCards.filter(
             (c) => c.clientId === entityId || (activeParty?.id && c.clientId === activeParty.id)
           );
@@ -1154,6 +1171,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         onMerged={() => setMergeTarget(null)}
       />
 
+      {capabilities.supportsClientCardStudio && (
       <ClientSmartPassModal
         isOpen={isSmartPassOpen}
         onClose={() => setIsSmartPassOpen(false)}
@@ -1198,6 +1216,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
           })
         }
       />
+      )}
     </div>
   );
 };

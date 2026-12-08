@@ -18,7 +18,12 @@ import {
 } from '../../../utils/autoIdEngine';
 import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
 import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
-import { selectCurrentBusinessFromState, useAtriumSelector } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import {
+  selectCurrentBusinessConfigFromState,
+  selectCurrentBusinessFromState,
+  useAtriumSelector,
+} from '../../../services/store';
 
 interface UnifiedInvoicePrintModalProps {
   isOpen: boolean;
@@ -51,7 +56,15 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
   const [shareOpen, setShareOpen] = useState(false);
   const doc = useRetainedModalValue(isOpen ? rawDoc : null);
   const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
+  const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
   const resolvedTemplate = useResolvedPrintTemplate(doc?.docType || 'facture');
+  const capabilities = resolveCategoryCapabilities(
+    doc?.sourceVertical || currentBusiness?.category,
+    'owner',
+    currentBusinessConfig
+  );
+  const canUse80mm = capabilities.allows80mmThermal || defaultFormat === '80mm';
+  const effectiveFormatMode: 'a4' | '80mm' = canUse80mm ? formatMode : 'a4';
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -197,20 +210,22 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                 type="button"
                 onClick={() => setFormatMode('a4')}
                 className={`px-2.5 py-1 rounded text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
-                  formatMode === 'a4' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'bg-white/10 text-[var(--hero-b)]'
+                  effectiveFormatMode === 'a4' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'bg-white/10 text-[var(--hero-b)]'
                 }`}
               >
                 A4
               </button>
-              <button
-                type="button"
-                onClick={() => setFormatMode('80mm')}
-                className={`px-2.5 py-1 rounded text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
-                  formatMode === '80mm' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'bg-white/10 text-[var(--hero-b)]'
-                }`}
-              >
-                80mm
-              </button>
+              {canUse80mm && (
+                <button
+                  type="button"
+                  onClick={() => setFormatMode('80mm')}
+                  className={`px-2.5 py-1 rounded text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
+                    effectiveFormatMode === '80mm' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'bg-white/10 text-[var(--hero-b)]'
+                  }`}
+                >
+                  80mm
+                </button>
+              )}
               <AtriumButton variant="secondary" size="xs" icon={<Download size={13} />} onClick={() => void handleDownloadPng()}>
                 PNG
               </AtriumButton>
@@ -235,7 +250,7 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
           </div>
 
           <div className="overflow-y-auto flex-1 p-6 sm:p-8 print:p-0 print:overflow-visible bg-white text-black">
-            {formatMode === '80mm' ? (
+            {effectiveFormatMode === '80mm' ? (
               <div className="mx-auto max-w-[320px] space-y-3 tabular-nums t-cap leading-relaxed">
                 <div className="text-center border-b border-dashed border-black/30 pb-2">
                   <div className="t-label font-semibold">{hdr?.companyName || '—'}</div>

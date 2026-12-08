@@ -11,9 +11,13 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
+  selectCurrentBusinessConfigFromState,
+  selectCurrentBusinessFromState,
+  shallowEqualObjects,
   showToast,
   useAtriumSelector,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { t } from '../../../utils/i18n';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -44,8 +48,19 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
   focusSection,
   onClearFocus,
 }) => {
-  const language = useAtriumSelector((s) => s.language);
-  const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
+  const { language, currentBranchId, currentBusiness, currentBusinessConfig } = useAtriumSelector(
+    (s) => ({
+      language: s.language,
+      currentBranchId: s.currentBranchId,
+      currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+    }),
+    shallowEqualObjects
+  );
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities(currentBusiness?.category, 'owner', currentBusinessConfig),
+    [currentBusiness?.category, currentBusinessConfig]
+  );
 
   const expandGroup = useSettingsExpandGroup({
     defaultExpandedId: null,
@@ -233,7 +248,8 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
 
   return (
     <div className="flex flex-col gap-[var(--row-gap,10px)]">
-      {/* 1. Tenant Per-Branch Wilaya Tariff Zones (Tenant + Branch RLS) */}
+      {/* 1. Tenant Per-Branch Wilaya Tariff Zones (Logistics or Shipping Add-On Only) */}
+      {capabilities.showsWilayaTariffs && (
       <SettingsAccordionRow
         id="wilaya_tariffs"
         icon={<MapPin size={18} strokeWidth={1.6} />}
@@ -282,6 +298,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
           ))}
         </div>
       </SettingsAccordionRow>
+      )}
 
       {/* 2. Global Statutory Rates (Effective-Dated + Platform Admin Verification) */}
       <SettingsAccordionRow
@@ -661,13 +678,15 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
         </div>
       </SettingsAccordionRow>
 
-      <WilayaTariffModal
-        isOpen={isTariffModalOpen}
-        onClose={() => {
-          setIsTariffModalOpen(false);
-          void loadReferenceData();
-        }}
-      />
+      {capabilities.showsWilayaTariffs && (
+        <WilayaTariffModal
+          isOpen={isTariffModalOpen}
+          onClose={() => {
+            setIsTariffModalOpen(false);
+            void loadReferenceData();
+          }}
+        />
+      )}
     </div>
   );
 };

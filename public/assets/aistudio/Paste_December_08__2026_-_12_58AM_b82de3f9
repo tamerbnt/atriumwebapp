@@ -1,0 +1,244 @@
+Below is the complete As-Built Decision Specification across all 16 categories, the new Optional Features Settings screen, and all 128 category roles.
+1. Proposed New Settings Screen: Modules & Capabilities (settings_modules)
+Where "Optional" items appear below, they are controlled in a new dedicated tab inside SettingsScreen (executive-only: rank >= 6 / isExecutive):
+Scope: Stores per-business boolean toggles (businessConfig.optionalModules: Record<string, boolean>) + per-role overrides (optionalRoleModules).
+Behavior when Disabled: Hides the entry from Sidebar, CategoryHomeRouter cards, CommandPaletteModal, and sub-tab bars (BeadTabs), and blocks direct route transitions cleanly without breaking core workflows.
+Categories of Toggles on This Screen:
+Cross-App Optional Modules: website (Public Site & Admissions), tasks (Task Workspace & TopBar Tasks), bi_reports (BI Analytics Studio), history (Change & Undo Audit Log), rewards_loyalty (Rewards & Vouchers), scf_accounting (Full SCF Accounting), wms_inventory (Multi-Warehouse / Barcode WMS), reminders_automation (Reminder Rules Engine), data_import (CSV Bulk Importer), notifications_pwa (Push & PWA), platform_webhooks (External API/Webhooks — only if real backend transport is wired).
+Category-Specific Optional Packs (per active category, listed in Section 3).
+Wired Operational Rules: Replaces the 49 disconnected categorySettings inputs—keeping only parameters actually wired to screens/modals.
+2. Global Baseline Decisions (All 16 Categories)
+Should Be There (All Categories): home, dashboard (or role kiosk), primary domain CRUD screens, preferences (all roles), settings (executive only, streamlined to working tabs + new Modules tab), login (with real password validation), onboarding.
+Should Not Be There (Remove / Fix Globally):
+Dead / Dev Routes: chart_catalog in production builds; unreachable workspace ActiveScreen key.
+Duplicate Route Aliases: Collapse semantic shadows (attendance vs staff/shop/analytics; orders vs scheduler; registrations when identical to scheduler/members; analytics when identical to dashboard; pm_dir_projects vs pm_dir_dashboard; pm_cp_files vs pm_cp_deliverables; realestate_mandates duplicate of shop; legacy members/registrations/scheduler/shop aliases alongside trading_*).
+Fake / Demo Bypasses: Client-side empty password acceptance on LoginScreen; hardcoded '1234' fallback in PinVerificationModal; clickable lifetime upgrade vouchers in VoucherModal; simulated HTTP 200/502 responses in PlatformGovernanceSecondaryTabs; synthetic fallback rows (StaffInspectorDrawer fake shifts, AppointmentClientsView 'Sarah Louati'); volatile JS-only undoEngine.
+Dead Settings & Hardcodes: Remove all 43 cosmetic categorySettings keys (unless explicitly marked for wiring in Section 3); fix missing locale keys (settings_tab_notifications_pwa, salon_new_booking, free_nav_deliverables, schedule_modal_title, etc.); replace 884 hardcoded 'DZD'/'DA' strings with businessConfig.currency; enforce isReadOnlyAuditor write locks inside all screens.
+Optional Globally (Controlled in New Settings Screen): website, bi_reports, tasks, history (for non-executive/small tiers), rewards_loyalty, scf_accounting, data_import, reminders_automation, notifications_pwa.
+3. Category-by-Category Decisions (All 16 Categories)
+3.1 membership_session
+Should Be There: home (MembershipHomeView), dashboard (MembershipDashboardView for managers; GymFrontDeskKiosk for front_desk), members (MembershipMembersView + RFID/QR check-in), shop (MembershipShopView), scheduler (MembershipSchedulerView), finance (MembershipFinanceView), staff (when businessSize !== 'solo').
+Should Not Be There: Duplicate analytics tab (identical to dashboard), duplicate attendance -> staff alias, legacy 'staff' role checks blocking GymFrontDeskKiosk (must target 'front_desk'), dead AppointmentModal state in MembershipMembersView, hardcoded 500/800/1000 chips bypassing defaultDayPassDzd, conflicting 14d/7d expiry checks ignoring rfidExpiryWarningDays.
+Optional (Settings Toggle): GymFrontDeskKiosk quick-desk mode, website (public club registration), bi_reports, tasks, history, rewards_loyalty, and Class/Coach Scheduling (scheduler) (optional for open-gym-only clubs). Wire rfidExpiryWarningDays, defaultDayPassDzd, studioCapacity, maxFreezeDaysPerYear if kept.
+3.2 appointment_service
+Should Be There: home (AppointmentHomeView), dashboard (AppointmentDashboardView or SalonQuickChairKiosk for stylist), members (AppointmentClientsView), scheduler (AppointmentScheduleView), shop (AppointmentServicesView), finance (AppointmentFinanceView), staff (mid/large).
+Should Not Be There: Duplicate registrations alias (identical to scheduler), 'staff' role check blocking SalonQuickChairKiosk (must target 'stylist'), hardcoded 'Sarah Louati'/'Café noir' synthetic client fallbacks, 4 hardcoded kiosk stations, plain window.print() bypassing useResolvedPrintTemplate, unguarded Salon bulk commission settlement, unused AppointmentDashboardView props (onAddMember, onOpenVoucherModal).
+Optional (Settings Toggle): SalonQuickChairKiosk chair mode, Staff Commission Payouts (finance sub-module) (optional for owner-only solo stylists), website (online booking portal), bi_reports, tasks, history, WhatsApp/SMS Reminders. Wire defaultCommissionPercent, slotIntervalMinutes, cancellationWindowHours.
+3.3 pos_inventory
+Should Be There: home (PosHomeView), dashboard (PosDashboardView / PosRegisterView for cashier), shop (PosRegisterView POS terminal), registrations (PosOrdersView — merge members & orders duplicates into one orders key), scheduler (PosInventoryView), clients (PosClientsView), finance (PosFinanceView + Z-close PIN threshold), staff (mid/large).
+Should Not Be There: members / orders triple-alias to PosOrdersView, duplicate analytics -> PosDashboardView, PosHomeView role === 'staff' check exposing forbidden tabs to kitchen/waiter/optician, PosDashboardView dead onAddMember/onOpenVoucherModal props, PosInventoryView hardcoded reorderLevel=5 ignoring lowStockThreshold, PosRegisterView hardcoded 5000 float ignoring openingCashFloatDzd, mismatch between categorySettings.allowNegativeStock and wmsNegativeStockPolicy.
+Optional (Settings Toggle): Kitchen Display (kitchen mode), Waiter Table Service (waiter mode), Optical / Carnet Prescription Panel (PosCarnetOpticalPanel & optician), Boutique/WMS Multi-Depot (BoutiqueWorkspace / WmsWorkspace), Split Tip Modal (PosSplitTipModal), website (online storefront), bi_reports, tasks, history, rewards_loyalty.
+3.4 project_milestone
+Should Be There: home (ProjectHomeView), core PM role workspaces (ProjectDirectionView, ProjectChefProjetView, ProjectSuperviseurView, ProjectRhView, ProjectComptaView), clients (ProjectClientsView), staff, history (ProjectHistoryView expanded to cover all project ledger entries).
+Should Not Be There: pm_dir_projects & pm_cp_files shadowed semantic routes (routePermissions.ts), initialTab state lock freezing BeadTabs switching in Direction/Rh/Superviseur, hardcoded 5-city filter (should use 58 wilayas), static 100% KYC KPI & volatile talent notes in ProjectRhView, missing-receipt bypass on batch expense approvals, ProjectGanttPanel prerequisite bypass, pre-print CCP confirmation bug (CcpSlipModal), disconnected 3 categorySettings keys (directionApprovalThresholdDzd, targetMarginPercent, requireBatBeforePrint unless wired), generic duplicate screens (members, registrations, shop, scheduler, qc, orders, attendance) when pm_* workspaces are active.
+Optional (Settings Toggle): Print / Creative Production Pack (ProjectCreaView, pm_crea_*, CMYK/BAT workflow — controlled by isNonPrintProjectTrade), Field Supervision & Mobile Simulator (ProjectSuperviseurView, pm_sup_*), Temporary Talent Walk-In & RH Pool (ProjectRhView, pm_rh_*), website (talent signup portal), bi_reports, tasks.
+3.5 rental_booking
+Should Be There: home (VenueHomeView), dashboard (VenueDashboardView), members (VenueRentersView), registrations (VenueBookingsView), scheduler (VenueTimelineView), shop (VenueInventoryView — assets & availability), finance (VenueFinanceView), staff (mid/large).
+Should Not Be There: Duplicate analytics -> VenueDashboardView, un-filtered RBAC cards in VenueHomeView, direct checkout skipping return/damage inspection in VenueTimelineView, hardcoded 20000 DZD flat deposit in BookingModal ignoring defaultSecurityDepositPercent, ignored turnoverBufferHours & overtimeHourlyFeeDzd, hardcoded '2026-02-dep' deposit sortKey in homeActivityAdapters.ts, VenueInventoryView unguarded mutations by fleet_auditor.
+Optional (Settings Toggle): Fleet / Vehicle Maintenance Tabs, Coworking Desk Mode, Audio-Visual Gear Rental Tabs (inside VenueInventoryView), ICS Calendar Export, website (public booking showcase), bi_reports, tasks, history. Wire defaultSecurityDepositPercent, turnoverBufferHours, overtimeHourlyFeeDzd if kept.
+3.6 education_cohort
+Should Be There: home (EducationHomeView), dashboard (EducationDashboardView or AcademyRollCallKiosk for instructor), members (EducationStudentsView), shop (EducationCohortsView), scheduler (EducationTimetableView), analytics (EducationAttendanceView — rename/keep as primary attendance screen), finance (EducationFinanceView), staff (mid/large).
+Should Not Be There: Duplicate attendance -> analytics alias, 'staff' role check breaking AcademyRollCallKiosk & EducationStudentsView for 'instructor', un-filtered Home links routing restricted roles to blocked shop/analytics/scheduler/website, 3 dead categorySettings keys unless wired (registrationFeeDzd, passingGradeOutOf20, minAttendancePercentForCertificate).
+Optional (Settings Toggle): AcademyRollCallKiosk quick roll-call mode, Certificate Generation & Attendance Gate, website (online student admissions), bi_reports, tasks, history.
+3.7 freelance_solo
+Should Be There: home (FreelanceHomeView), dashboard (FreelanceDashboardView), members (FreelanceClientsView), registrations (FreelanceProposalsView), shop (FreelanceInvoicesView), scheduler (FreelanceDeliverablesView), analytics (FreelanceTimeTrackerView), finance (FreelanceFinanceView).
+Should Not Be There: Hardcoded 'DZD' across all 4 dashboard widgets, fixed FX divisors (1.08/230) in FreelanceFinanceView, hardcoded 3500 hourly rate in FreelanceClientsView, hardcoded 15-day due date in FreelanceInvoicesView, 'annual' vs 'yearly' recurrence mismatch, missing locale keys (free_nav_deliverables, etc.), unguarded external_accountant write/delete buttons, FreelanceHomeView ignoring role filters.
+Optional (Settings Toggle): Multi-Subcontractor / Team Dispatch (staff screen — off by default for solo tier), Proposals & Scope Builder (registrations), Time Tracker (analytics), Tax Reserve / AE Simulator (finance card), website (portfolio/lead site), bi_reports, tasks, history. Complete wiring of defaultHourlyRate, taxReservePercent, invoicePaymentTermsDays.
+3.8 trading_commercial
+Should Be There: home (TradingHomeView), trading_dashboard (TradingDashboardView), trading_sales (TradingSalesView), trading_purchases (TradingPurchasesView), trading_inventory (TradingInventoryView), trading_directory (TradingDirectoryView), trading_catalog (TradingCatalogView), trading_finance (TradingFinanceView), staff (mid/large).
+Should Not Be There: Legacy generic duplicate route keys (dashboard, analytics, members, registrations, shop, scheduler, finance, orders, attendance) duplicating trading_*, B2bEntityModal 1000000 credit limit ignoring defaultCreditLimitDzd (500000), CommercialDocComposerModal '30 jours' ignoring defaultNetDays & failing to enforce requireLegalIdsOnFacture.
+Optional (Settings Toggle): Import / Purchasing Workflow (trading_purchases — toggleable for local-only wholesalers), Multi-Depot WMS (WmsWorkspace), B2B Credit Control Limits (credit_controller), SCF Full Accounting, website (B2B catalog showcase), bi_reports, tasks, history.
+3.9 medical_clinic
+Should Be There: home (MedicalHomeView), dashboard (MedicalDashboardView), members (MedicalPatientsView), agenda (MedicalAgendaView), scheduler (MedicalQueueView), shop (MedicalPrescriptionsView), registrations (MedicalCertificatesView), finance (MedicalBillingView), staff (mid/large).
+Should Not Be There: Duplicate attendance -> staff alias, fixed seed queue tickets T-101..T-104 ignoring queueTicketPrefix, MedicalOrdonnancePersonalizerModal local state ignoring ordonnancePaperSize, always-rendered Chifa tabs ignoring cnasChifaEnabled, unguarded billing/patient mutations.
+Optional (Settings Toggle): CNAS / Chifa Reimbursement Pack (cnasChifaEnabled + Billing Chifa tabs), Waiting Room TV Display (MedicalWaitingRoomTvModal), Medical Certificates Module (registrations), DPO Law 18-07 Compliance Lock (dpo_compliance_officer), website (appointment intake), bi_reports, tasks, history.
+3.10 auto_garage
+Should Be There: home (AutoGarageHomeView), dashboard (AutoGarageDashboardView or role-focused Orders/Parts), members (AutoGarageVehiclesView), clients (AutoGarageClientsView), scheduler (AutoGarageOrdersView — repair orders / bays), shop (AutoGaragePartsView), finance (AutoGarageBillingView), staff (mid/large).
+Should Not Be There: Triple route duplication (registrations, orders, scheduler all pointing to AutoGarageOrdersView), 31+ hardcoded French service intervals ('Vidange (10,000 km)', 'Exempté (Moto)'), mixed dynamic TVA calculation with literal 'TVA 19%' text, unused warrantyDays & warrantyKm unless wired into repair orders & invoices.
+Optional (Settings Toggle): Fleet B2B Accounts (fleet_account_manager workflow), Parts Warehouse (shop — optional for labor-only mechanics), Warranty Tracking (warrantyDays / warrantyKm), website (booking inquiry), bi_reports, tasks, history.
+3.11 real_estate
+Should Be There: home (RealEstateHomeView), dashboard (RealEstateDashboardView), members (RealEstatePropertiesView), clients (RealEstateClientsView), shop (RealEstateMandatesView), scheduler (RealEstateLeasesView), registrations (RealEstateInspectionsView — État des lieux / visits), finance (RealEstateFinanceView + QuittanceModal), staff (mid/large).
+Should Not Be There: Duplicate realestate_mandates key (identical to shop), RealEstateHomeView / app conflict on negociateur -> scheduler, RealEstateFinanceView hardcoded 10% agency fee contradicting QuittanceModal reading defaultAgencyManagementFeePercent (7%), unused quittanceBillingDay.
+Optional (Settings Toggle): Property Management & Quittances (scheduler + registrations) (off for sales-only agencies), Sales Mandates & Bon de Visite (shop) (off for rental-only agencies), Syndic / Co-Ownership Ledger (syndic_manager), Notary Deed Tracking (notaire_compta), website (property listings), bi_reports, tasks, history.
+3.12 manufacturing_production
+Should Be There: home (ManufacturingHomeView), dashboard (ManufacturingDashboardView or ManufacturingWorkstationView for operateur), members (ManufacturingMaterialsView), shop (ManufacturingBomView), scheduler (ManufacturingOrdersView), finance (ManufacturingQcView), clients (ManufacturingClientsView), staff (mid/large).
+Should Not Be There: Overloaded route collisions (registrations, orders -> ManufacturingOrdersView; qc -> ManufacturingQcView), ManufacturingWorkstationView hardcoded 10% scrap tolerance contradicting Settings 3%, unused overheadPercent & batchCodePrefix unless wired.
+Optional (Settings Toggle): Shop-Floor Kiosk (ManufacturingWorkstationView), Quality Control & Scrap Gate (qc / ManufacturingQcView), Batch / Lot Traceability (batchCodePrefix), Cost Accounting Overhead (overheadPercent), website (B2B quote portal), bi_reports, tasks, history.
+3.13 legal_accounting
+Should Be There: home (LegalHomeView), dashboard (LegalDashboardView), members (LegalMattersView), clients (LegalClientsView), scheduler (LegalHearingsView), registrations (LegalVaultView), finance (LegalTrustView — CARPA/Trust/SCF), staff (mid/large).
+Should Not Be There: LegalTrustView hardcoded scfTvaRate=19 bypassing defaultTvaRate, ineffective legalPracticeMode selector (cabinet_avocat / notaire / comptable / huissier must actually switch labels & available modules), unused cpcaAlertDays & defaultRetainerPercent.
+Optional (Settings Toggle): Practice Mode Pack (Avocat Court Hearings vs Notaire Deeds vs Expert Comptable Audits vs Huissier Writs — replaces dead legalPracticeMode), Trust / CARPA Escrow (finance), Encrypted Document Vault (registrations), DPO Law 18-07 Compliance Console, website (firm showcase), bi_reports, tasks, history.
+3.14 logistics_delivery
+Should Be There: home (LogisticsHomeView), dashboard (LogisticsDashboardView or LogisticsScannerView), members (LogisticsShipmentsView), registrations (LogisticsScannerView), scheduler (LogisticsManifestsView), clients (LogisticsClientsView), finance (LogisticsCodView), staff (mid/large).
+Should Not Be There: Hardcoded 1.5% COD fee in LogisticsClientsView ignoring codRemittanceFeePercent (2%), hardcoded 'ATR' prefix in LogisticsShipmentModal ignoring parcelTrackingPrefix, unused baseWeightThresholdKg.
+Optional (Settings Toggle): Barcode/QR Hub Scanner (registrations), Stop-Desk Cash Counter (stop_desk_agent mode), Courier Dispatch & Wilaya Tariffs (scheduler), COD Treasury Reconciliation (finance), website (public parcel tracking /s/:slug/track), bi_reports, tasks, history.
+3.15 construction_contractor
+Should Be There: home (ContractorHomeView), dashboard (ContractorDashboardView or ContractorDailyLogsView), members (ContractorSitesView), shop (ContractorBoqView), scheduler (ContractorDailyLogsView), finance (ContractorBillingView — Situations & Décomptes), clients (ContractorClientsView), staff (mid/large).
+Should Not Be There: Multi-key collisions (registrations -> SitesView; qc, attendance -> DailyLogsView), hardcoded '5%' Retenue de Garantie across ContractorProjectModal/PrintModal/BillingView contradicting retenueGarantiePercent, hardcoded 19%/9% VAT radios bypassing useTaxRegimeContext, unused avanceForfaitairePercent & defaultSituationsUnit ('m2' hardcoded).
+Optional (Settings Toggle): CACOBATPH Dossier & Price Revision Modals, HSE & Site Quality Logs (qc / hse_qualite), Quantities / Métré (shop BOQ), website (company showcase), bi_reports, tasks, history.
+3.16 agriculture_farming
+Should Be There: home (AgricultureHomeView), dashboard (AgricultureDashboardView), members (AgricultureParcelsView), scheduler (AgricultureCyclesView), shop (AgricultureHarvestView), registrations (AgricultureLivestockView), finance (AgricultureWholesaleView), clients (AgricultureClientsView), staff (mid/large).
+Should Not Be There: Overloaded attendance -> AgricultureHarvestView alias, canAccessRoute vs App.tsx conflict blocking chef_culture & zootechnicien on dashboard, hardcoded 10000 m3 flat parcel quota ignoring waterQuotaM3PerHa, hardcoded 12 DA/L ONIL subsidy inside AgriMilkingModal & OnilBordereauPrintModal ignoring onilSubsidyPerLiterDzd, unused onilMilkPricePerLiterDzd, Sidebar agri_farm key typo.
+Optional (Settings Toggle): Dairy / Livestock & ONIL Bordereau Pack (registrations + AgriMilkingModal — off for crop-only farms), Crop Parcels & ANRH Water Quotas (members + scheduler — off for livestock-only farms), Weighbridge / Pont-Bascule Prints, website, bi_reports, tasks, history.
+4. Role-by-Role Decisions (All 128 Category Roles Across 16 Categories)
+Standard Rule for Every Executive Role (solo, rank 8): Retains full operational access + settings (including new Modules & Capabilities screen).
+Standard Rule for Every Non-Executive Role: Retains preferences only (no full settings, except dpo_compliance_officer/compliance_dpo scoped strictly to Law 18-07/Security).
+Standard Rule for Every Auditor/Controller Role (hq_auditor, hq_controller, cfo_auditor, fleet_auditor, hq_registrar_finance, external_accountant, credit_controller, compliance_notary_auditor, cost_controller, auditeur_comptable, compliance_dpo, hq_cod_treasurer, hq_agro_finance): Must enforce read-only (isReadOnlyAuditor) inside every allowed screen (no create/edit/delete/settle/approve unless explicitly designated as approval-signoff like cfo_auditor).
+4.1 membership_session (7 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+owner (solo, r8)	All club core screens + settings	Duplicate analytics/attendance aliases	website, bi_reports, tasks, history
+front_desk (small, r2)	home, dashboard (GymFrontDeskKiosk), members, shop, scheduler, preferences	Legacy 'staff' role check blocking Kiosk; write access to pricing/plan setup	website (member signup view), tasks
+coach (small, r2)	home, members (attendance/profiles read), scheduler, preferences	Billing/membership deletion inside members; blocked finance/shop links on Home	tasks, GymFrontDeskKiosk check-in
+club_manager (mid, r4)	home, dashboard, members, staff, shop, scheduler, preferences	Hidden settings / finance deletion rights	website, tasks, bi_reports
+cashier_shop (mid, r2)	home, dashboard, members (lookup), shop, finance, preferences	Member freeze/delete permissions; scheduler links	tasks, rewards_loyalty
+branch_manager (large, r6)	Full branch ops + history, bi_reports	Multi-tenant org deletion in settings	website, tasks
+hq_auditor (large, r4)	home, dashboard, finance, history, bi_reports, preferences (read-only)	All create/edit/delete/void buttons inside finance & history; duplicate analytics	tasks (read-only)
+4.2 appointment_service (6 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+owner (solo, r8)	All salon core screens + settings	Duplicate registrations & attendance	website, bi_reports, tasks, history
+stylist (small, r2)	home, dashboard (SalonQuickChairKiosk), members (own client notes), scheduler, preferences	Legacy 'staff' gate blocking Kiosk; editing service prices/commissions	tasks, finance (own commission view only)
+reception_caisse (mid, r2)	home, dashboard, members, shop, scheduler, finance (checkout), preferences	Bulk commission approval/payout settle; staff deletion	website, tasks
+salon_manager (mid, r4)	home, dashboard, members, staff, shop, scheduler, preferences	Full executive org deletion	finance (commission approvals), website, tasks, bi_reports
+branch_director (large, r6)	Full branch ops + history, bi_reports	Global org-level billing/license settings	website, tasks
+stock_buyer (large, r3)	home, shop (retail/consumable stock), preferences	Service commission editing inside shop; client PII	tasks, bi_reports (stock reports)
+4.3 pos_inventory (10 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+owner (solo, r8)	All POS core screens + settings	Triple members/registrations/orders aliases; duplicate analytics	website, bi_reports, tasks, history, kitchen/waiter/optician packs
+cashier (small, r2)	home, dashboard/shop (PosRegisterView), registrations (PosOrdersView), clients (carnet lookup), finance (Z-close w/ PIN gate), preferences	Product catalog deletion; changing PIN threshold	tasks, rewards_loyalty
+waiter (small, r2)	home, shop (table order entry), registrations (order status), preferences	Cash drawer close (finance); Home links to blocked scheduler/history	tasks
+kitchen (small, r1)	home, registrations (KDS order queue), preferences	Full PosDashboardView revenue KPIs; cashier links	tasks
+shift_supervisor (mid, r4)	home, dashboard, clients, staff, registrations, shop, scheduler, finance (refund/PIN override), preferences	Global settings / backup restore	website, tasks
+stock_manager (mid, r3)	home, scheduler (PosInventoryView), preferences	Live POS checkout (shop register) unless enabled	tasks, wms_inventory
+optician (mid, r3)	home, clients (optical RX), registrations, shop, preferences	Non-optical POS Z-reports (finance); staff management	tasks
+branch_manager (large, r6)	Full branch ops + history, bi_reports	Global tenant deletion	website, tasks
+central_buyer (large, r4)	home, scheduler (stock/procurement), bi_reports, preferences	Store register checkout	tasks, wms_inventory
+hq_controller (large, r4)	home, dashboard, finance, history, bi_reports, preferences (read-only)	Active create/edit/void/close-shift writes in PosFinanceView/OrdersView	tasks
+4.4 project_milestone (8 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+direction (solo, r8)	home, pm_dir_*, switchable PM role views, clients, staff, history, settings, preferences	pm_dir_projects/pm_cp_files shadowed keys; generic members/registrations/shop/scheduler dupes; BeadTabs initialTab lock	pm_crea_* (via isNonPrintProjectTrade), website, bi_reports, tasks
+chef_projet (small, r4)	home, pm_cp_* (projects, catalog, orders, deliverables, expenses), clients, staff, preferences	pm_cp_files duplicate; expense self-approval	tasks, pm_crea_briefs handoff
+crea (small, r2)	home, pm_crea_* (kanban, production, upload, briefs), preferences	Generic registrations dupe; budget/margin visibility	tasks
+superviseur (mid, r3)	home, pm_sup_* (missions, attendance, staffing, expenses), preferences	Generic analytics/attendance dupes; BeadTabs lock	tasks, MobilePhoneSimulator
+rh (mid, r4)	home, pm_rh_* (talents, dossier, walkin), staff, preferences	Generic members dupe; volatile talent notes; 5-city limit	website (talent signup), tasks
+compta (mid, r4)	home, pm_compta_* (payroll, ccp, expenses, stock), clients, finance, preferences	Generic shop dupe; pre-print CCP confirmation bug	tasks, scf_accounting
+account_director (large, r6)	home, pm_dir_dashboard/new_project/reports, pm_cp_*, clients, bi_reports, preferences	pm_dir_approvals executive override without rank; print UI if non-print trade	tasks
+cfo_auditor (large, r5)	home, pm_dir_reports, pm_dir_approvals (audit sign-off), pm_compta_* (read-only), finance, history, bi_reports, preferences	Unconditional Direction admin layout in Home; scheduler link in HistoryView; direct expense/project creation	pm_dir_approvals write sign-off vs strict view-only
+4.5 rental_booking (7 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+owner (solo, r8)	All rental core screens + settings	Duplicate analytics / attendance aliases	website, bi_reports, tasks, history, fleet/coworking/AV tabs
+booking_agent (small, r2)	home, dashboard, members (renters), registrations (bookings), scheduler (timeline), shop (availability view), preferences	Editing asset pricing/fleet logs; forbidden finance quickActions on Home	website, tasks
+booking_manager (mid, r4)	home, dashboard, members, staff, registrations, shop, scheduler, finance, preferences	Global tenant settings	website, tasks
+logistics_tech (mid, r2)	home, shop (fleet/prep/maintenance), scheduler (turnovers), preferences	Financial ledgers & renter billing	tasks
+caisse_compta (mid, r3)	home, dashboard, members, registrations, finance, preferences	Fleet technical specs mutation	tasks
+branch_manager (large, r6)	Full branch ops + history, bi_reports	Global org deletion	website, tasks
+fleet_auditor (large, r4)	home, dashboard, shop, history, bi_reports, preferences (read-only)	Mutating fleet logs in VenueInventoryView; HistoryView CTA to blocked scheduler	tasks (read-only)
+4.6 education_cohort (6 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+owner (solo, r8)	All academy core screens + settings	Duplicate attendance -> analytics alias	website, bi_reports, tasks, history, AcademyRollCallKiosk
+instructor (small, r2)	home, dashboard (AcademyRollCallKiosk), analytics (attendance), members (roster), shop (cohorts), scheduler (timetable), preferences	Legacy 'staff' role check blocking Kiosk & Student actions; tuition billing	tasks
+pedagogical_coordinator (mid, r4)	home, dashboard, analytics, members, staff, shop, scheduler, preferences	Financial collections (finance)	website, tasks
+scolarite_caisse (mid, r3)	home, members (inscriptions), scheduler (view), finance, preferences	Grade/attendance override; staff management	website, tasks
+campus_director (large, r6)	Full campus ops + history, bi_reports	Global multi-campus settings	website, tasks
+hq_registrar_finance (large, r4)	home, dashboard, members, finance, history, bi_reports, preferences (read-only)	Direct tuition deletion/grade editing	tasks
+4.7 freelance_solo (4 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+owner (solo, r8)	home, dashboard, members, registrations, shop, scheduler, analytics, finance, history, settings, preferences	staff/attendance when solo; hardcoded DZD & fixed FX rates	website, bi_reports, tasks, registrations, analytics
+subcontractor (small, r2)	home, scheduler (assigned deliverables), analytics (own time logs), preferences	Client billing (shop/finance); deleting deliverables	tasks
+external_accountant (mid, r3)	home, shop (invoices read), finance (read + tax export), history (read-only), preferences	Creating/editing/deleting invoices & expenses (F-028)	bi_reports (financial export)
+lead_consultant (large, r4)	home, dashboard, analytics, members, registrations, scheduler, preferences	'Configure AE' routing to blocked 'finance' (F-025)	website, tasks, staff (team management)
+4.8 trading_commercial (9 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+gerant (solo, r8)	All trading_* screens + staff, history, settings, preferences	Duplicate generic dashboard/members/registrations/shop/scheduler/finance/orders aliases	website, bi_reports, tasks, wms_inventory, scf_accounting
+commercial (small, r2)	home, trading_dashboard, trading_sales, trading_inventory (read), trading_directory, trading_catalog, preferences	Cost margins/supplier purchases (trading_purchases), finance adjustments	tasks
+magasinier (small, r2)	home, trading_sales (prep/BL), trading_purchases (reception), trading_inventory, preferences	Invoice pricing edits; legacy orders dupe	tasks, wms_inventory
+directeur_commercial (mid, r5)	home, trading_dashboard, trading_sales, trading_inventory, trading_directory, trading_catalog, staff, preferences	Raw supplier purchase costs unless enabled	website, tasks
+responsable_depot (mid, r4)	home, trading_sales (dispatch), trading_purchases (inbound), trading_inventory, staff, preferences	Finance & credit limits	tasks, wms_inventory
+comptable_daf (mid, r4)	home, trading_dashboard, trading_sales, trading_purchases, trading_directory, trading_finance, history, bi_reports, preferences	Warehouse stock adjustments	scf_accounting, tasks
+branch_depot_manager (large, r6)	Full branch trading_* + staff, history, bi_reports, preferences	Global tenant deletion	website, tasks
+purchasing_import_director (large, r5)	home, trading_purchases, trading_inventory, trading_directory, trading_finance (supplier payables), bi_reports, preferences	Retail POS / sales discounting	tasks
+credit_controller (large, r4)	home, trading_sales (read + hold), trading_directory, trading_finance, history, bi_reports, preferences (read-only + credit hold)	Creating sales orders or editing stock	tasks
+4.9 medical_clinic (8 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+medecin_chef (solo, r8)	All clinic core screens + settings	Duplicate attendance -> staff	website, bi_reports, tasks, history, Chifa/TV packs
+secretaire_medicale (small, r2)	home, dashboard, members (admin intake), scheduler (queue), agenda, finance (billing), preferences	Editing medical prescriptions/clinical notes	website, tasks
+infirmier (small, r2)	home, members (vitals/triage), scheduler (queue), agenda, preferences	Billing (finance); prescribing medications	tasks
+doctor (mid, r5)	home, dashboard, members (EMR), registrations (certificates), shop (prescriptions), scheduler, agenda, finance (fee view), staff (team view), preferences	Clinic-wide financial deletes / staff payroll edits	tasks
+cadre_sante (mid, r4)	home, dashboard, staff, scheduler, agenda, preferences	Prescribing & Chifa billing edits	tasks
+caisse_facturation (mid, r3)	home, members (billing ID), scheduler, agenda, finance, preferences	Clinical EMR / ordonnance diagnosis	Chifa pack (required if clinic uses Chifa)
+branch_medical_director (large, r6)	Full branch clinic ops + history, bi_reports	Multi-clinic master settings	website, tasks
+dpo_compliance_officer (large, r4)	home, history (audit), settings (Law 18-07 security_rbac only), bi_reports (compliance), preferences	Patient EMR clinical/billing mutation rights	—
+4.10 auto_garage (9 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+gerant (solo, r8)	All garage core screens + settings	Triple registrations/orders/scheduler aliases	website, bi_reports, tasks, history
+mecanicien (small, r2)	home, members (vehicle specs), scheduler (assigned ROs), shop (parts request), preferences	Invoice discounts / cash receipts	tasks, dashboard (bay board only)
+reception_caisse (small, r2)	home, dashboard, members, clients, scheduler, shop, finance, preferences	Repair bay diagnostics sign-off	website, tasks
+chef_atelier (mid, r4)	home, dashboard, members, clients, staff, scheduler, shop, preferences	Cashier settlement / payroll edits	tasks, finance (labor approval)
+reception (mid, r3)	home, dashboard, members, clients, scheduler, shop, finance, preferences	Stock inventory deletion	website, tasks
+magasinier (mid, r2)	home, shop (AutoGaragePartsView), scheduler (parts issue on RO), preferences	Customer invoicing (finance)	tasks
+caisse (mid, r2)	home, dashboard, members, clients, scheduler (read), finance, preferences	Workshop bay scheduling/stock edits	tasks
+branch_manager (large, r6)	Full branch garage ops + history, bi_reports	Global org deletion	website, tasks
+fleet_account_manager (large, r4)	home, members, clients, scheduler (read), finance (B2B statements), bi_reports, preferences	Parts stock adjustments	tasks
+4.11 real_estate (8 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+direction (solo, r8)	All real-estate core screens + settings	Duplicate realestate_mandates & attendance	website, bi_reports, tasks, history, Rental/Sales/Syndic packs
+negociateur (small, r3)	home, dashboard, members (properties), clients, shop (mandates), registrations (visits/inspections), preferences	Broken scheduler permission conflict (canAccessRoute vs App.tsx); commission ledger edits	website, tasks, scheduler (read leases)
+gestionnaire_locatif (small, r3)	home, dashboard, members, clients, registrations (inspections), scheduler (leases), finance (quittances), preferences	Sales mandate deletion	tasks
+notaire_compta (mid, r4)	home, dashboard, clients, shop (mandates), scheduler (leases), finance, preferences	Property marketing/inspections	tasks, NotaryDeedModal pack
+syndic_manager (mid, r4)	home, dashboard, members (buildings), clients (co-owners), finance (syndic charges), preferences	Sales brokerage mandates	tasks
+commercial_director (mid, r5)	home, dashboard, members, clients, staff, shop (mandates), scheduler, bi_reports, preferences	Accounting ledger mutation	website, tasks
+branch_director (large, r6)	Full branch ops + history, bi_reports	Global org deletion	website, tasks
+compliance_notary_auditor (large, r4)	home, shop (read), finance (read), history, bi_reports, preferences (read-only)	Any mandate/quittance/ledger mutation buttons	tasks (read-only)
+4.12 manufacturing_production (9 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+gerant (solo, r8)	All plant core screens + settings	Triple route collisions (registrations/orders, qc/finance)	website, bi_reports, tasks, history, wms_inventory
+operateur (small, r1)	home, dashboard (ManufacturingWorkstationView), scheduler (assigned MOs), preferences	Scrap tolerance override; deleting MOs	tasks
+chef_atelier (small, r4)	home, dashboard, members (materials), shop (BOM), scheduler (MOs), finance (QC), staff, clients, preferences	Executive accounting deletion	tasks
+magasinier (mid, r2)	home, members (raw materials), shop (BOM materials read), clients (suppliers), preferences	QC pass/fail sign-off (finance); MO deletion	tasks, wms_inventory
+qualite (mid, r3)	home, dashboard, scheduler (read MOs), finance (ManufacturingQcView), preferences	Material/supplier edits	tasks
+commercial_devis (mid, r3)	home, clients, shop (BOM costing), scheduler (delivery dates), preferences	Shop-floor QC & workstation controls	website, tasks
+plant_director (large, r6)	Full plant ops + history, bi_reports	Global multi-plant settings	website, tasks
+cost_controller (large, r4)	home, dashboard, shop (BOM costs), finance (QC/scrap cost), history, bi_reports, preferences (read-only)	Editing BOMs or approving scrap mutations	tasks
+supply_chain_lead (large, r4)	home, members (materials), scheduler (MOs), bi_reports, preferences	Shop-floor workstation edits	tasks, wms_inventory
+4.13 legal_accounting (10 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+avocat_associe / notaire_titulaire / expert_comptable (solo, r8)	All firm core screens + settings	Duplicate attendance -> staff; dead legalPracticeMode options	website, bi_reports, tasks, history, Practice Mode packs
+secretaire_caisse (small, r2)	home, dashboard, members (intake), clients, scheduler, finance (receipts), preferences	Full settings (restrict strictly to preferences!); vault/deed edits	tasks
+avocat_collaborateur (mid, r4)	home, dashboard, members, clients, registrations (vault), scheduler (hearings), finance (time/fee billing), history, preferences	Trust/CARPA disbursement; firm deletion	tasks
+clerc_notaire (mid, r4)	home, dashboard, members, clients, registrations, scheduler, finance (fee draft), history, preferences	Final notary seal/disbursement	tasks, NotaryDeedModal
+auditeur_comptable (mid, r4)	home, dashboard, members, clients, registrations, scheduler, finance (SCF), history, preferences (read-only on client books)	Modifying finalized client audit entries	tasks, scf_accounting
+premier_clerc (mid, r5)	Same as clerc_notaire + staff	Executive firm billing/settings	tasks
+managing_partner (large, r8)	All firm core screens + settings	Duplicate aliases	website, bi_reports, tasks
+compliance_dpo (large, r4)	home, history, settings (Law 18-07 security_rbac only), bi_reports, preferences	Matter/client legal edits or trust mutations	—
+4.14 logistics_delivery (10 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+gerant (solo, r8)	All logistics core screens + settings	Duplicate attendance -> staff	website (public tracking), bi_reports, tasks, history
+dispatcher_desk (small, r3)	home, dashboard, members (shipments), clients, staff, registrations (scanner), scheduler (manifests), finance (COD intake), preferences	Global tariff/commission rule tampering	website, tasks
+livreur (small, r1)	home, members (assigned parcels), registrations (POD scan), scheduler (own manifest), preferences	Other couriers' COD ledgers; hub deletions	tasks
+dispatcher (mid, r4)	home, dashboard, members, clients, staff, registrations, scheduler, preferences	Full settings (currently allowed — restrict to preferences!)	tasks
+hub_sorter (mid, r2)	home, dashboard, members, registrations (scanner), scheduler (manifests), preferences	COD finance & client tariffs	tasks
+stop_desk_agent (mid, r2)	home, dashboard, members, clients, registrations, scheduler, finance (desk COD), preferences	Manifest creation across hubs	tasks
+comptable_cod (mid, r4)	home, dashboard, clients, finance (COD settlements), history, bi_reports, preferences	Parcel status / hub scan overrides	tasks
+wilaya_hub_manager (large, r6)	Full hub ops + history, bi_reports	HQ global settings	tasks, website
+fleet_manager (large, r4)	home, staff (drivers), scheduler (manifests/vehicles), bi_reports, preferences	COD remittance payouts	tasks
+hq_cod_treasurer (large, r5)	home, clients, finance (COD treasury), history, bi_reports, preferences (read-only + remittance sign-off)	Parcel creation/manifest editing	tasks
+4.15 construction_contractor (8 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+gerant (solo, r8)	All contractor core screens + settings	Triple qc/attendance/scheduler & registrations/members aliases	website, bi_reports, tasks, history, CACOBATPH/HSE packs
+chef_chantier (small, r3)	home, dashboard, members (sites), staff, shop (BOQ quantities), scheduler (daily logs), preferences	Financial situations/invoices	tasks
+conducteur (mid, r4)	home, dashboard, members, clients, staff, shop, scheduler, finance (progress situations), preferences	Executive tax/company deletion	tasks
+metreur (mid, r3)	home, dashboard, members, clients, shop (BOQ), scheduler, finance (décomptes), preferences	Full settings (restrict to preferences!)	tasks, PriceRevisionModal
+comptable (mid, r4)	home, dashboard, members, clients, shop (BOQ read), scheduler (logs read), finance, history, preferences	Editing technical daily logs / HSE	tasks, CacobatphDossierModal
+directeur_travaux (large, r6)	Full site ops + history, bi_reports	Global org settings	website, tasks
+hse_qualite (large, r3)	home, members (sites), scheduler (ContractorDailyLogsView HSE/QC tab), preferences	Financial situations & BOQ pricing	tasks
+magasinier_chantier (large, r2)	home, members (site allocation), shop (site materials), preferences	Situations/décomptes (finance)	tasks, wms_inventory
+4.16 agriculture_farming (9 roles)
+Role (Tier, Rank)	Should Be There	Should Not Be There	Optional (Settings Toggle)
+gerant (solo, r8)	All farm core screens + settings	Overloaded attendance -> shop alias; Sidebar agri_farm typo	website, bi_reports, tasks, history, Livestock/Crop packs
+chef_exploitation (small, r4)	home, dashboard, members (parcels), staff, registrations (livestock), shop (harvest), scheduler (cycles), preferences	Wholesale price/accounting edits	tasks
+chef_culture (mid, r4)	home, dashboard, members (parcels), clients, staff, shop (harvest), scheduler (cycles), preferences	App.tsx conflict blocking dashboard (F-068); livestock edits	tasks
+zootechnicien (mid, r3)	home, dashboard, registrations (livestock/dairy), preferences	App.tsx conflict blocking dashboard (F-068); crop parcel deletion	tasks, AgriMilkingModal
+magasinier (mid, r2)	home, clients (inputs/suppliers), shop (AgricultureHarvestView storage), preferences	Wholesale billing; livestock records	tasks
+commercial_gros (mid, r3)	home, clients, shop (harvest stock), finance (wholesale sales), preferences	Parcel irrigation / livestock edits	website, tasks
+comptable_agricole (mid, r4)	home, dashboard, members, clients, shop, scheduler, finance, history, bi_reports, preferences	Field/veterinary treatment edits	tasks, OnilBordereauPrintModal
+regisseur_domaine (large, r6)	Full estate ops + history, bi_reports	Global tenant deletion	website, tasks
+hq_agro_finance (large, r5)	home, dashboard, finance, history, bi_reports, preferences (read-only)	Direct wholesale/harvest/livestock mutations	tasks (read-only)

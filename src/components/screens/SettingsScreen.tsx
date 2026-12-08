@@ -41,6 +41,7 @@ import {
   VolumeX,
   BookOpen,
   Search,
+  Blocks,
 } from 'lucide-react';
 import { previewSoundLevel } from '../../utils/soundEngine';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
@@ -93,6 +94,7 @@ const loadPlatformGovernanceWorkspace = () => import('../common/platform/Platfor
 const loadPayrollMigrationDryRunPanel = () => import('../common/staff/PayrollMigrationDryRunPanel');
 const loadNotificationsPwaTab = () => import('./settings/NotificationsPwaTab');
 const loadSettingsGuideDocsTab = () => import('./settings/SettingsGuideDocsTab');
+const loadSettingsModulesTab = () => import('./settings/SettingsModulesTab');
 
 const SettingsBusinessFiscalTab = React.lazy(() =>
   loadSettingsBusinessFiscalTab().then((m) => ({ default: m.SettingsBusinessFiscalTab }))
@@ -127,10 +129,14 @@ const NotificationsPwaTab = React.lazy(() =>
 const SettingsGuideDocsTab = React.lazy(() =>
   loadSettingsGuideDocsTab().then((m) => ({ default: m.SettingsGuideDocsTab }))
 );
+const SettingsModulesTab = React.lazy(() =>
+  loadSettingsModulesTab().then((m) => ({ default: m.SettingsModulesTab }))
+);
 
 const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>>> = {
   business_fiscal: loadSettingsBusinessFiscalTab,
   formules: loadSettingsFormulesTab,
+  modules: loadSettingsModulesTab,
   reference_rates: loadSettingsReferenceRatesTab,
   reminders: loadReminderEngineWorkspace,
   notifications_pwa: loadNotificationsPwaTab,
@@ -477,6 +483,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         value: 'formules',
         label: language === 'ar' ? 'الصيغ والباقات' : language === 'fr' ? 'Formules & Tarifs' : 'Formules & Catalog',
         icon: <Layers size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'modules',
+        label: t('settings_modules', language),
+        icon: <Blocks size={15} strokeWidth={1.5} />,
       },
       {
         value: 'reference_rates',
@@ -982,6 +993,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {displayTab === 'formules' && (
         <SettingsFormulesTab
+          focusSection={settingsFocusSection}
+          onClearFocus={clearSettingsFocusSection}
+        />
+      )}
+
+      {displayTab === 'modules' && (
+        <SettingsModulesTab
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />

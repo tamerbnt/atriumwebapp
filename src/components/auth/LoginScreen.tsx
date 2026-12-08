@@ -22,6 +22,7 @@ import {
   useAtriumSelector,
 } from '../../services/store';
 import { authService } from '../../lib/supabase/services/authService';
+import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { t } from '../../utils/i18n';
 
 import { FiveCubesLogo } from './AtriumMonolith';
@@ -71,6 +72,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   };
 
   const handleFastOwnerLogin = (ownerEmail: string = 'mehdisamih79@gmail.com') => {
+    if (!isDemoModeEnabled()) return;
     login(ownerEmail, 'owner2026');
   };
 
@@ -81,9 +83,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       setError('Please enter your work email');
       return;
     }
+    if (!password.trim()) {
+      setError(
+        language === 'ar'
+          ? 'يرجى إدخال كلمة المرور'
+          : language === 'fr'
+          ? 'Veuillez saisir votre mot de passe'
+          : 'Please enter your password'
+      );
+      return;
+    }
     const res = login(email, password);
     if (!res.success) {
-      setError('Login failed. Please check credentials.');
+      setError(res.message || 'Login failed. Please check credentials.');
     }
   };
 
@@ -113,6 +125,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   };
 
   const quickFillStaff = (staffEmail: string, staffPin: string) => {
+    if (!isDemoModeEnabled()) return;
     setEmail(staffEmail);
     setPin(staffPin);
     setError(null);
@@ -277,18 +290,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               <span>{isGoogleLoading ? '...' : t('login_with_google', language)}</span>
             </button>
 
-            {/* 1-Click Fast Owner Sign-in */}
-            <button
-              type="button"
-              data-sq="ctl"
-              data-sq-border="solid"
-              onClick={() => handleFastOwnerLogin('mehdisamih79@gmail.com')}
-              className="w-full h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl,12px)] bg-white/[0.07] hover:bg-white/[0.12] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white t-btn flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
-              title="Instant sign-in without Google OAuth"
-            >
-              <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark)]" />
-              <span>{t('login_fast_access', language)}</span>
-            </button>
+            {/* 1-Click Fast Owner Sign-in (Demo Mode Only) */}
+            {isDemoModeEnabled() && (
+              <button
+                type="button"
+                data-sq="ctl"
+                data-sq-border="solid"
+                onClick={() => handleFastOwnerLogin('mehdisamih79@gmail.com')}
+                className="w-full h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl,12px)] bg-white/[0.07] hover:bg-white/[0.12] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white t-btn flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
+                title="Instant sign-in without Google OAuth"
+              >
+                <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark)]" />
+                <span>{t('login_fast_access', language)}</span>
+              </button>
+            )}
           </div>
 
           <div className="relative flex py-[var(--s1,4px)] items-center gap-[var(--s3,12px)]">

@@ -16,9 +16,11 @@ import {
   selectCurrentB2bClientsFromState,
   selectCurrentCommercialDocsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentCrmCredentialsFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { B2bClient, B2bSupplier } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
@@ -75,7 +77,7 @@ export const TradingDirectoryView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { b2bClients, b2bSuppliers, commercialDocs, currentBranch, branches, crmCredentials, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { b2bClients, b2bSuppliers, commercialDocs, currentBranch, branches, crmCredentials, currentBusinessConfig, currentUser, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       b2bClients: selectCurrentB2bClientsFromState(s),
       b2bSuppliers: s.b2bSuppliers || [],
@@ -83,12 +85,18 @@ export const TradingDirectoryView: React.FC = () => {
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentUser: s.currentUser,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
       isSyncTimeout: s.isSyncTimeout || false,
     }),
     shallowEqualObjects
+  );
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('trading_commercial', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
   );
   const { deleteB2bClient, deleteB2bSupplier, retryCloudSync, upsertCrmCredential, revokeCrmCredential } = useAtriumActions();
 
@@ -817,17 +825,21 @@ export const TradingDirectoryView: React.FC = () => {
                 });
               },
             }}
-            bulkCustomActions={[
-              {
-                id: 'cr80_badges',
-                label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
-                icon: <QrCode size={14} />,
-                onClick: (ids) => {
-                  const chosen = filteredClients.filter((c) => ids.has(c.id));
-                  if (chosen.length > 0) setBulkSmartPassEntities(chosen);
-                },
-              },
-            ]}
+            bulkCustomActions={
+              capabilities.supportsClientCardStudio
+                ? [
+                    {
+                      id: 'cr80_badges',
+                      label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
+                      icon: <QrCode size={14} />,
+                      onClick: (ids) => {
+                        const chosen = filteredClients.filter((c) => ids.has(c.id));
+                        if (chosen.length > 0) setBulkSmartPassEntities(chosen);
+                      },
+                    },
+                  ]
+                : undefined
+            }
             onBulkDelete={(ids) => {
               if (ids.size === 0) return;
               runUndoBatch(
@@ -997,17 +1009,21 @@ export const TradingDirectoryView: React.FC = () => {
                 });
               },
             }}
-            bulkCustomActions={[
-              {
-                id: 'cr80_badges',
-                label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
-                icon: <QrCode size={14} />,
-                onClick: (ids) => {
-                  const chosen = filteredSuppliers.filter((s) => ids.has(s.id));
-                  if (chosen.length > 0) setBulkSmartPassEntities(chosen);
-                },
-              },
-            ]}
+            bulkCustomActions={
+              capabilities.supportsClientCardStudio
+                ? [
+                    {
+                      id: 'cr80_badges',
+                      label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
+                      icon: <QrCode size={14} />,
+                      onClick: (ids) => {
+                        const chosen = filteredSuppliers.filter((s) => ids.has(s.id));
+                        if (chosen.length > 0) setBulkSmartPassEntities(chosen);
+                      },
+                    },
+                  ]
+                : undefined
+            }
             onBulkDelete={(ids) => {
               if (ids.size === 0) return;
               runUndoBatch(
@@ -1317,12 +1333,16 @@ export const TradingDirectoryView: React.FC = () => {
                       setEntityModalOpen(true);
                     },
                   },
-                  {
-                    id: 'smartpass',
-                    label: isAr ? 'بطاقة B2B' : isEn ? 'Smart Pass' : 'Carte B2B / QR',
-                    icon: <QrCode size={15} />,
-                    onClick: () => setSmartPassEntity(ent),
-                  },
+                  ...(capabilities.supportsClientCardStudio
+                    ? [
+                        {
+                          id: 'smartpass',
+                          label: isAr ? 'بطاقة B2B' : isEn ? 'Smart Pass' : 'Carte B2B / QR',
+                          icon: <QrCode size={15} />,
+                          onClick: () => setSmartPassEntity(ent),
+                        },
+                      ]
+                    : []),
                 ]}
               />
               <InspectorSection index={0} title="Identifiants Fiscaux Certifiés">
@@ -1366,7 +1386,7 @@ export const TradingDirectoryView: React.FC = () => {
         editingEntity={editingEntity as any}
       />
       <CommercialDocComposerModal isOpen={composerOpen} onClose={() => setComposerOpen(false)} />
-      {(smartPassEntity || (bulkSmartPassEntities && bulkSmartPassEntities.length > 0)) && (() => {
+      {capabilities.supportsClientCardStudio && (smartPassEntity || (bulkSmartPassEntities && bulkSmartPassEntities.length > 0)) && (() => {
         const toSubject = (ent: B2bClient | B2bSupplier): ClientSmartPassSubject => {
           const activeCreds = crmCredentials.filter((c) => c.entityId === ent.id && c.status === 'active');
           return {

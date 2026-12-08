@@ -101,6 +101,12 @@ export function resolveSemanticRoute(
       if (canonicalCategory === 'construction_contractor') return 'scheduler';
       if (canonicalCategory === 'agriculture_farming') return 'shop';
       return 'staff';
+    case 'shop':
+      if (canonicalCategory === 'real_estate') return 'realestate_mandates';
+      return 'shop';
+    case 'realestate_mandates':
+      if (canonicalCategory !== 'real_estate') return 'shop';
+      return 'realestate_mandates';
     case 'pm_dir_projects':
       return 'pm_dir_dashboard';
     case 'pm_cp_files':
@@ -262,8 +268,6 @@ export function canAccessRoute(
 
   if (targetScreen === 'settings') {
     return (
-      PREFERENCES_ONLY_SETTINGS_ROLES.has(ctx.normalizedRole) ||
-      PREFERENCES_ONLY_SETTINGS_ROLES.has(ctx.rawRole) ||
       LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
       LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole)
     );
@@ -364,6 +368,59 @@ export function isLaw1807OnlySettingsRole(
 ): boolean {
   const ctx = getEffectivePermissionContext(category, state);
   return LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) || LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole);
+}
+
+/**
+ * Resolves whether the current user is a read-only auditor or financial controller.
+ * Covers all 12+ read-only auditor/controller roles across categories plus DPOs outside Law 18-07 consent endpoints.
+ */
+export function isRoleReadOnlyAuditor(
+  category: BusinessCategory | string,
+  state: RolePermissionState
+): boolean {
+  const ctx = getEffectivePermissionContext(category, state);
+  if (ctx.isExecutive) return false;
+  const roleDef = getRoleDefinition(ctx.category, ctx.effectiveRole);
+  if (roleDef?.isReadOnlyAuditor) return true;
+  if (LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) || LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Enforces read-only auditor & CFO executive approval rules on mutations.
+ * - Read-only auditors & controllers are blocked from operational writes across the system.
+ * - Exception: `cfo_auditor` retains explicit executive approval authority inside `pm_dir_approvals`.
+ */
+export function assertCanMutate(
+  category: BusinessCategory | string,
+  state: RolePermissionState,
+  actionContext?: { screen?: string; operation?: string; allowCfoExecutiveApproval?: boolean }
+): { allowed: boolean; reason?: string } {
+  const ctx = getEffectivePermissionContext(category, state);
+  if (ctx.isExecutive) return { allowed: true };
+
+  const isLaw1807Role =
+    LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) || LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole);
+  if (isLaw1807Role && actionContext?.screen === 'security_law_18_07') {
+    return { allowed: true };
+  }
+
+  const roleDef = getRoleDefinition(ctx.category, ctx.effectiveRole);
+  if (roleDef?.isReadOnlyAuditor || isLaw1807Role) {
+    if (
+      ctx.normalizedRole === 'cfo_auditor' &&
+      (actionContext?.allowCfoExecutiveApproval || actionContext?.screen === 'pm_dir_approvals')
+    ) {
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      reason: 'READ_ONLY_AUDITOR_LOCK',
+    };
+  }
+  return { allowed: true };
 }
 
 export function getAllowedRoutesForCategoryRole(

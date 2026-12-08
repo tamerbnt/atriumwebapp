@@ -35,6 +35,7 @@ import {
   getCategoryGovernanceBlueprint,
   isTaxRegimeIfu,
 } from '../../../utils/organizationGovernanceEngine';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -98,24 +99,42 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
 
   const blueprint = getCategoryGovernanceBlueprint(currentBusiness.category);
   const ifuActive = isTaxRegimeIfu(currentBusinessConfig.fiscalProfile);
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
+    [currentBusiness.category, currentBusinessConfig]
+  );
 
   const docTypeGroups = useMemo(() => {
-    const coreEntries = CORE_DOCUMENT_TEMPLATE_CATALOG.map((c) => ({
+    const coreEntries = CORE_DOCUMENT_TEMPLATE_CATALOG.filter((c) => {
+      if (c.paperFormat === '80mm' && !capabilities.allows80mmThermal) return false;
+      if (c.paperFormat === 'cr80' && !capabilities.supportsClientCardStudio && !capabilities.supportsStaffBadgeCard) {
+        return false;
+      }
+      return true;
+    }).map((c) => ({
       docTypeKey: c.docTypeKey,
       docType: c.docType,
       label: isAr ? c.nameAr : isFr ? c.nameFr : c.nameEn,
       scope: 'all' as const,
       paperFormat: c.paperFormat,
     }));
-    const verticalEntries = blueprint.verticalTemplates.map((v) => ({
-      docTypeKey: v.docTypeKey,
-      docType: v.docType,
-      label: isAr ? v.nameAr : isFr ? v.nameFr : v.nameEn,
-      scope: currentBusiness.category,
-      paperFormat: v.paperFormat,
-    }));
+    const verticalEntries = blueprint.verticalTemplates
+      .filter((v) => {
+        if (v.paperFormat === '80mm' && !capabilities.allows80mmThermal) return false;
+        if (v.paperFormat === 'cr80' && !capabilities.supportsClientCardStudio && !capabilities.supportsStaffBadgeCard) {
+          return false;
+        }
+        return true;
+      })
+      .map((v) => ({
+        docTypeKey: v.docTypeKey,
+        docType: v.docType,
+        label: isAr ? v.nameAr : isFr ? v.nameFr : v.nameEn,
+        scope: currentBusiness.category,
+        paperFormat: v.paperFormat,
+      }));
     return [...verticalEntries, ...coreEntries];
-  }, [blueprint.verticalTemplates, currentBusiness.category, isAr, isFr]);
+  }, [blueprint.verticalTemplates, capabilities, currentBusiness.category, isAr, isFr]);
 
   const [viewMode, setViewMode] = useState<'templates' | 'defaults'>(initialView);
   const viewModeTransition = useTabTransition(viewMode, { kind: 'bead' });
@@ -513,9 +532,17 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                   }
                   options={[
                     { value: 'a4', label: 'A4 Standard (210×297 mm)' },
-                    { value: '80mm', label: 'Ticket thermique 80mm' },
-                    { value: 'a5_label', label: 'A5 / Étiquette colis' },
-                    { value: 'cr80', label: 'CR80 Carte' },
+                    ...(capabilities.allows80mmThermal
+                      ? [{ value: '80mm', label: 'Ticket thermique 80mm' }]
+                      : []),
+                    ...(capabilities.channels.barcodeLabels ||
+                    capabilities.channels.awb100x150 ||
+                    currentBusiness.category === 'medical_clinic'
+                      ? [{ value: 'a5_label', label: 'A5 / Étiquette colis' }]
+                      : []),
+                    ...(capabilities.supportsClientCardStudio || capabilities.supportsStaffBadgeCard
+                      ? [{ value: 'cr80', label: 'CR80 Carte' }]
+                      : []),
                   ]}
                 />
               </div>
@@ -627,8 +654,15 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                     ['showQr', L('QR Verification', 'Code QR', 'رمز QR')],
                     ['showStamp', L('Company Stamp', 'Cachet', 'الختم')],
                     ['showSignature', L('Signatures', 'Signatures', 'التوقيعات')],
-                    ['showTimbreFiscal', L('Cash Timbre', 'Timbre espèces', 'الطابع النقدي')],
-                    ['showRetenueGarantie', L('Retenue Garantie', 'Retenue garantie', 'اقتطاع الضمان')],
+                    ...(currentBusinessConfig.applyTimbreFiscal !== false || editorTemplate.showTimbreFiscal
+                      ? ([['showTimbreFiscal', L('Cash Timbre', 'Timbre espèces', 'الطابع النقدي')]] as const)
+                      : []),
+                    ...(currentBusiness.category === 'construction_contractor' ||
+                    currentBusiness.category === 'project_milestone' ||
+                    currentBusiness.category === 'manufacturing_production' ||
+                    editorTemplate.showRetenueGarantie
+                      ? ([['showRetenueGarantie', L('Retenue Garantie', 'Retenue garantie', 'اقتطاع الضمان')]] as const)
+                      : []),
                     ['showAmountInWords', L('Amount in Words', 'Arrêté en lettres', 'المبلغ بالحروف')],
                     ['respectIfuZeroTva', L('IFU Auto 0% TVA', 'TVA 0% si IFU', 'إعفاء TVA عند IFU')],
                   ] as const

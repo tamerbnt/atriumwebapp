@@ -5,6 +5,7 @@ import { Modal } from '../ui/Modal';
 import { LabelInput } from '../ui/LabelInput';
 import { AtriumButton } from '../ui/AtriumButton';
 import { validateVoucherCode } from '../../utils/rules';
+import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { t } from '../../utils/i18n';
 
 interface VoucherModalProps {
@@ -148,36 +149,38 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
           </div>
         )}
 
-        {/* Preset Sample Vouchers */}
-        <div className="pt-[var(--s3)] border-t border-[var(--line)] flex flex-col gap-[var(--s2)]">
-          <span className="t-small font-medium text-[var(--muted)]">
-            {t('voucher_preset_title', language)}
-          </span>
-          <div className="flex flex-col gap-[var(--s2)]">
-            {sampleVouchers.map((v) => (
-              <div key={v.code} className="sq-elev-card">
-                <button
-                  type="button"
-                  data-sq="card"
-                  onClick={() => handleApplyPreset(v.code)}
-                  className="w-full text-start p-[var(--s3)] bg-[var(--card)] hover:bg-[var(--hover)] flex items-center justify-between gap-[var(--s3)] group cursor-pointer transition-colors"
-                >
-                  <div className="flex flex-col gap-[var(--s1)]">
-                    <div className="t-small font-semibold text-[var(--ink)]">
-                      {v.label}
+        {/* Preset Sample Vouchers (Demo Mode Only) */}
+        {isDemoModeEnabled() && (
+          <div className="pt-[var(--s3)] border-t border-[var(--line)] flex flex-col gap-[var(--s2)]">
+            <span className="t-small font-medium text-[var(--muted)]">
+              {t('voucher_preset_title', language)}
+            </span>
+            <div className="flex flex-col gap-[var(--s2)]">
+              {sampleVouchers.map((v) => (
+                <div key={v.code} className="sq-elev-card">
+                  <button
+                    type="button"
+                    data-sq="card"
+                    onClick={() => handleApplyPreset(v.code)}
+                    className="w-full text-start p-[var(--s3)] bg-[var(--card)] hover:bg-[var(--hover)] flex items-center justify-between gap-[var(--s3)] group cursor-pointer transition-colors"
+                  >
+                    <div className="flex flex-col gap-[var(--s1)]">
+                      <div className="t-small font-semibold text-[var(--ink)]">
+                        {v.label}
+                      </div>
+                      <span className="t-cap tabular-nums text-[var(--brand-text)] font-semibold">
+                        {v.code}
+                      </span>
                     </div>
-                    <span className="t-cap tabular-nums text-[var(--brand-text)] font-semibold">
-                      {v.code}
+                    <span className="t-cap font-semibold text-[var(--muted)] group-hover:text-[var(--brand-text)] shrink-0">
+                      {t('voucher_fill_code', language)}
                     </span>
-                  </div>
-                  <span className="t-cap font-semibold text-[var(--muted)] group-hover:text-[var(--brand-text)] shrink-0">
-                    {t('voucher_fill_code', language)}
-                  </span>
-                </button>
-              </div>
-            ))}
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </Modal>
   );

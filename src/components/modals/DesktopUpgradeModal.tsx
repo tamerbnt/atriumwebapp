@@ -31,6 +31,7 @@ import {
   type PaidTierKey,
 } from '../../utils/membershipUpgradeContext';
 import { validateVoucherCode } from '../../utils/rules';
+import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { V7ModalHaloArtwork } from '../common/V7MembershipArtwork';
 
 export interface DesktopUpgradeModalProps {
@@ -189,6 +190,16 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
   };
 
   const handleDownload = (platform: 'windows' | 'mac') => {
+    if (!isDemoModeEnabled()) {
+      setExportedStatus(
+        language === 'ar'
+          ? 'النسخة المكتبية غير متوفرة للتنزيل المباشر حالياً — يمكنك المتابعة عبر تطبيق الويب السحابي PWA.'
+          : language === 'fr'
+          ? 'Installateur natif indisponible au téléchargement — utilisez l’application Web / PWA synchronisée.'
+          : 'Native desktop binary is unavailable for direct download — continue using the synced Web / PWA workspace.'
+      );
+      return;
+    }
     setDownloadingPlatform(platform);
     setTimeout(() => {
       setDownloadingPlatform(null);
@@ -594,35 +605,37 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                       </button>
                     </div>
 
-                    {/* Quick sample key helper */}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#9B9085]">
-                      <span>
-                        {language === 'ar'
-                          ? 'تجربة سريعة:'
-                          : language === 'fr'
-                          ? 'Clé exemple :'
-                          : 'Try key:'}
-                      </span>
-                      {PAID_TIER_ORDER.map((tierKey, idx) => {
-                        const spec = TIER_CATALOG_SPECS[tierKey];
-                        return (
-                          <React.Fragment key={tierKey}>
-                            {idx > 0 && <span aria-hidden="true">·</span>}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedTier(tierKey);
-                                setVoucherCode(spec.sampleVoucher);
-                                setVoucherStatus(null);
-                              }}
-                              className="hover:text-[#FBF8F5] underline underline-offset-2 cursor-pointer"
-                            >
-                              {spec.name}
-                            </button>
-                          </React.Fragment>
-                        );
-                      })}
-                    </div>
+                    {/* Quick sample key helper (Demo Mode Only) */}
+                    {isDemoModeEnabled() && (
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#9B9085]">
+                        <span>
+                          {language === 'ar'
+                            ? 'تجربة سريعة:'
+                            : language === 'fr'
+                            ? 'Clé exemple :'
+                            : 'Try key:'}
+                        </span>
+                        {PAID_TIER_ORDER.map((tierKey, idx) => {
+                          const spec = TIER_CATALOG_SPECS[tierKey];
+                          return (
+                            <React.Fragment key={tierKey}>
+                              {idx > 0 && <span aria-hidden="true">·</span>}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedTier(tierKey);
+                                  setVoucherCode(spec.sampleVoucher);
+                                  setVoucherStatus(null);
+                                }}
+                                className="hover:text-[#FBF8F5] underline underline-offset-2 cursor-pointer"
+                              >
+                                {spec.name}
+                              </button>
+                            </React.Fragment>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {voucherStatus && (
                       <div

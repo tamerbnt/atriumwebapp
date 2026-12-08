@@ -34,6 +34,7 @@ import { centimesToDzd } from '../../../utils/money';
 import { useManufacturingData } from './manufacturingData';
 import { ManufacturingOrder, WorkstationSessionLog } from '../../../types';
 import { useTranslation } from '../../../utils/useTranslation';
+import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKioskGrid } from '../../ui/skeleton/StructuralSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
@@ -147,7 +148,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
         id: currentUser?.id || 'op_default',
         fullName: currentUser?.fullName || 'Opérateur Atelier',
         role: currentUser?.role || 'Opérateur CNC',
-        pinCode: '1234',
+        pinCode: isDemoModeEnabled() ? '1234' : '',
       },
     ];
   }, [staffList, currentBranchId, currentUser]);
@@ -802,7 +803,9 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     placeholder={
                       activeOperator?.pinCode
                         ? 'Code PIN (4+ chiffres)'
-                        : 'PIN Opérateur (démo: 1234)'
+                        : isDemoModeEnabled()
+                        ? 'PIN Opérateur (démo: 1234)'
+                        : 'Code PIN opérateur'
                     }
                     className="h-9 px-3 rounded-[var(--r-ctl,10px)] bg-[var(--pod)] border border-[var(--atr-divider)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                   />

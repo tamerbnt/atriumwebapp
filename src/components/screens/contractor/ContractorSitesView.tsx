@@ -23,8 +23,10 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { requireActorStaffId } from '../../../lib/supabase/tenantContext';
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
@@ -85,6 +87,7 @@ export const ContractorSitesView: React.FC = () => {
     currentUser,
     currentBranch,
     branches,
+    currentBusinessConfig,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -95,11 +98,16 @@ export const ContractorSitesView: React.FC = () => {
       currentUser: s.currentUser,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
     }),
     shallowEqualObjects
+  );
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('construction_contractor', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
   );
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
@@ -1048,24 +1056,28 @@ export const ContractorSitesView: React.FC = () => {
         icon={<HardHat size={22} />}
         title={isAr ? 'الورشات' : isEn ? 'Sites' : 'Chantiers'}
         secondaryActions={
-          projects.length > 0 ? (
+          projects.length > 0 && (capabilities.supportsStaffBadgeCard || capabilities.channels.barcodeLabels) ? (
             <div className="flex items-center gap-2">
-              <Button
-                size={36}
-                tone="soft"
-                leading={<QrCode size={14} />}
-                onClick={() => openProjectSiteBadges(activeProject || projects[0])}
-              >
-                {isAr ? 'شارات NFC للورشة' : isEn ? 'NFC Site Badges' : 'Badges NFC'}
-              </Button>
-              <Button
-                size={36}
-                tone="soft"
-                leading={<Printer size={14} />}
-                onClick={() => openProjectEquipmentLabels(activeProject || projects[0])}
-              >
-                {isAr ? 'ملصقات العتاد' : isEn ? 'Equipment Tags' : 'Tags Engins'}
-              </Button>
+              {capabilities.supportsStaffBadgeCard && (
+                <Button
+                  size={36}
+                  tone="soft"
+                  leading={<QrCode size={14} />}
+                  onClick={() => openProjectSiteBadges(activeProject || projects[0])}
+                >
+                  {isAr ? 'شارات NFC للورشة' : isEn ? 'NFC Site Badges' : 'Badges NFC'}
+                </Button>
+              )}
+              {capabilities.channels.barcodeLabels && (
+                <Button
+                  size={36}
+                  tone="soft"
+                  leading={<Printer size={14} />}
+                  onClick={() => openProjectEquipmentLabels(activeProject || projects[0])}
+                >
+                  {isAr ? 'ملصقات العتاد' : isEn ? 'Equipment Tags' : 'Tags Engins'}
+                </Button>
+              )}
             </div>
           ) : undefined
         }
@@ -1498,18 +1510,26 @@ export const ContractorSitesView: React.FC = () => {
               icon: <TrendingUp size={14} />,
               onClick: () => handleQuickProgress(p),
             },
-            {
-              id: 'nfc_badges',
-              label: isAr ? 'شارة NFC للورشة' : isEn ? 'Site NFC Badge' : 'Badge NFC Chantier',
-              icon: <QrCode size={14} />,
-              onClick: () => openProjectSiteBadges(p),
-            },
-            {
-              id: 'equip_tags',
-              label: isAr ? 'ملصقات العتاد' : isEn ? 'Equipment Tags' : 'Tags Équipements',
-              icon: <Printer size={14} />,
-              onClick: () => openProjectEquipmentLabels(p),
-            },
+            ...(capabilities.supportsStaffBadgeCard
+              ? [
+                  {
+                    id: 'nfc_badges',
+                    label: isAr ? 'شارة NFC للورشة' : isEn ? 'Site NFC Badge' : 'Badge NFC Chantier',
+                    icon: <QrCode size={14} />,
+                    onClick: () => openProjectSiteBadges(p),
+                  },
+                ]
+              : []),
+            ...(capabilities.channels.barcodeLabels
+              ? [
+                  {
+                    id: 'equip_tags',
+                    label: isAr ? 'ملصقات العتاد' : isEn ? 'Equipment Tags' : 'Tags Équipements',
+                    icon: <Printer size={14} />,
+                    onClick: () => openProjectEquipmentLabels(p),
+                  },
+                ]
+              : []),
           ]}
         />
         </TabTransitionPanel>
@@ -1734,18 +1754,26 @@ export const ContractorSitesView: React.FC = () => {
                       icon: <Edit className="w-[18px] h-[18px]" />,
                       onClick: () => handleEdit(p),
                     },
-                    {
-                      id: 'nfc_badge',
-                      label: isAr ? 'شارة NFC' : 'Badge NFC',
-                      icon: <QrCode className="w-[18px] h-[18px]" />,
-                      onClick: () => openProjectSiteBadges(p),
-                    },
-                    {
-                      id: 'equip_labels',
-                      label: isAr ? 'ملصقات العتاد' : 'Tags Engins',
-                      icon: <Printer className="w-[18px] h-[18px]" />,
-                      onClick: () => openProjectEquipmentLabels(p),
-                    },
+                    ...(capabilities.supportsStaffBadgeCard
+                      ? [
+                          {
+                            id: 'nfc_badge',
+                            label: isAr ? 'شارة NFC' : 'Badge NFC',
+                            icon: <QrCode className="w-[18px] h-[18px]" />,
+                            onClick: () => openProjectSiteBadges(p),
+                          },
+                        ]
+                      : []),
+                    ...(capabilities.channels.barcodeLabels
+                      ? [
+                          {
+                            id: 'equip_labels',
+                            label: isAr ? 'ملصقات العتاد' : 'Tags Engins',
+                            icon: <Printer className="w-[18px] h-[18px]" />,
+                            onClick: () => openProjectEquipmentLabels(p),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(p.id) ? 'Désépingler' : 'Épingler',
@@ -1815,7 +1843,7 @@ export const ContractorSitesView: React.FC = () => {
         initialData={projectToEdit}
       />
 
-      {siteBadgeSubject && (
+      {capabilities.supportsStaffBadgeCard && siteBadgeSubject && (
         <ClientSmartPassModal
           isOpen={Boolean(siteBadgeSubject)}
           onClose={() => {
@@ -1829,13 +1857,15 @@ export const ContractorSitesView: React.FC = () => {
         />
       )}
 
-      <WmsBarcodePrintModal
-        isOpen={Boolean(equipmentLabelTargets)}
-        onClose={() => setEquipmentLabelTargets(null)}
-        targets={equipmentLabelTargets || []}
-        defaultFormat="50x30"
-        language={language}
-      />
+      {capabilities.channels.barcodeLabels && (
+        <WmsBarcodePrintModal
+          isOpen={Boolean(equipmentLabelTargets)}
+          onClose={() => setEquipmentLabelTargets(null)}
+          targets={equipmentLabelTargets || []}
+          defaultFormat="50x30"
+          language={language}
+        />
+      )}
     </div>
   );
 };

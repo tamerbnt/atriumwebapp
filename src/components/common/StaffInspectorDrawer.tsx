@@ -326,43 +326,51 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                   title={isAr ? 'سجل الحضور الأخير' : isEn ? 'Recent Punches' : 'Pointages récents'}
                 >
                   <InspectorCard>
-                    {(recentLogs.length > 0
-                      ? recentLogs.map((log, i) => ({
-                          title: log.type === 'in'
-                            ? isAr ? 'تسجيل دخول' : isEn ? 'Check-In' : 'Entrée poste'
-                            : isAr ? 'تسجيل خروج' : isEn ? 'Check-Out' : 'Sortie poste',
-                          time: (log.timestamp || '').replace('T', ' · ').slice(0, 18) || 'Aujourd’hui',
-                          ok: log.type === 'in',
-                          key: log.id || String(i),
-                        }))
-                      : [
-                          {
-                            title: isAr ? 'نوبة الصباح' : isEn ? 'Morning Shift' : 'Prise de poste',
-                            time: activeStaff.lastClockInTime ? `Aujourd’hui · ${activeStaff.lastClockInTime}` : 'Aujourd’hui · 08:00',
-                            ok: activeStaff.isClockedInToday,
-                            key: 'default-0',
-                          },
-                          {
-                            title: isAr ? 'نوبة الأمس' : isEn ? 'Previous Shift' : 'Clôture de service',
-                            time: 'Hier · 17:30',
-                            ok: true,
-                            key: 'default-1',
-                          },
-                        ]
-                    ).map((item, idx, arr) => (
-                      <InspectorListItem
-                        key={item.key}
-                        title={item.title}
-                        subtitle={item.time}
-                        badge={{
-                          label: item.ok
-                            ? isAr ? 'مسجل' : isEn ? 'Logged' : 'Validé'
-                            : isAr ? 'معلق' : isEn ? 'Pending' : 'En attente',
-                          tone: item.ok ? 'ok' : 'warn',
-                        }}
-                        isLast={idx === arr.length - 1}
-                      />
-                    ))}
+                    {recentLogs.length > 0 ? (
+                      recentLogs.map((log, i, arr) => (
+                        <InspectorListItem
+                          key={log.id || String(i)}
+                          title={
+                            log.type === 'in'
+                              ? isAr
+                                ? 'تسجيل دخول'
+                                : isEn
+                                ? 'Check-In'
+                                : 'Entrée poste'
+                              : isAr
+                              ? 'تسجيل خروج'
+                              : isEn
+                              ? 'Check-Out'
+                              : 'Sortie poste'
+                          }
+                          subtitle={(log.timestamp || '').replace('T', ' · ').slice(0, 18) || '—'}
+                          badge={{
+                            label:
+                              log.type === 'in'
+                                ? isAr
+                                  ? 'مسجل'
+                                  : isEn
+                                  ? 'Logged'
+                                  : 'Validé'
+                                : isAr
+                                ? 'خروج'
+                                : isEn
+                                ? 'Out'
+                                : 'Sortie',
+                            tone: log.type === 'in' ? 'ok' : 'neutral',
+                          }}
+                          isLast={i === arr.length - 1}
+                        />
+                      ))
+                    ) : (
+                      <div className="px-4 py-5 text-center t-small text-[var(--muted)]">
+                        {isAr
+                          ? 'لا توجد سجلات حضور مسجلة لهذا الموظف بعد.'
+                          : isEn
+                          ? 'No attendance punches recorded yet.'
+                          : 'Aucun pointage enregistré pour le moment.'}
+                      </div>
+                    )}
                   </InspectorCard>
                 </InspectorSection>
               </>

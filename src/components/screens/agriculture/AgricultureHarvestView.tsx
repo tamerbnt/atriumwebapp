@@ -24,9 +24,11 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
   showToast,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { t } from '../../../utils/i18n';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
@@ -87,6 +89,7 @@ export const AgricultureHarvestView: React.FC = () => {
     currentBranch,
     branches,
     currentUser,
+    currentBusinessConfig,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -98,11 +101,16 @@ export const AgricultureHarvestView: React.FC = () => {
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
     }),
     shallowEqualObjects
+  );
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('agriculture_farming', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
   );
   const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
   const isAr = language === 'ar';
@@ -1049,7 +1057,7 @@ export const AgricultureHarvestView: React.FC = () => {
             : 'Pointage'
         }
         secondaryActions={
-          sortedTickets.length > 0 || stockItems.length > 0 ? (
+          capabilities.channels.barcodeLabels && (sortedTickets.length > 0 || stockItems.length > 0) ? (
             <AtriumButton
               type="button"
               variant="outline"
@@ -1384,38 +1392,46 @@ export const AgricultureHarvestView: React.FC = () => {
                 icon: <Printer size={14} />,
                 onClick: () => handlePrintTicket(t),
               },
-              {
-                id: 'crate_labels',
-                label: isAr ? 'ملصقات الصناديق' : isEn ? 'Crate Labels (40×25/A4)' : 'Étiquettes Caisses',
-                icon: <QrCode size={14} />,
-                onClick: () =>
-                  setCrateLabelTargets([
+              ...(capabilities.channels.barcodeLabels
+                ? [
                     {
-                      code: t.ticketNumber,
-                      productName: t.cropDesignation,
-                      lotNumber: t.ticketNumber,
-                      subtitle: `${t.netWeightKg.toLocaleString()} Kg · ${t.cratesCount ?? t.crateCount ?? 0} caisses · ${t.destinationWholesaleMarket}`,
-                      tokenType: 'lot',
-                      verifyToken: `ATRIUM:LOT:${t.ticketNumber}:${t.id}`,
+                      id: 'crate_labels',
+                      label: isAr ? 'ملصقات الصناديق' : isEn ? 'Crate Labels (40×25/A4)' : 'Étiquettes Caisses',
+                      icon: <QrCode size={14} />,
+                      onClick: () =>
+                        setCrateLabelTargets([
+                          {
+                            code: t.ticketNumber,
+                            productName: t.cropDesignation,
+                            lotNumber: t.ticketNumber,
+                            subtitle: `${t.netWeightKg.toLocaleString()} Kg · ${t.cratesCount ?? t.crateCount ?? 0} caisses · ${t.destinationWholesaleMarket}`,
+                            tokenType: 'lot',
+                            verifyToken: `ATRIUM:LOT:${t.ticketNumber}:${t.id}`,
+                          },
+                        ]),
                     },
-                  ]),
-              },
-              {
-                id: 'nfc_tag',
-                label: isAr ? 'بطاقة NFC للصندوق' : isEn ? 'NFC Crate Tag' : 'Tag NFC Caisse',
-                icon: <Nfc size={14} />,
-                onClick: () =>
-                  setNfcBadgeSubject({
-                    id: t.id,
-                    vertical: 'agriculture_farming',
-                    businessId: t.businessId || currentBusiness?.id,
-                    fullName: `${t.cropDesignation} · ${t.ticketNumber}`,
-                    roleLabel: isAr ? 'وسم صندوق الحصاد' : 'Tag NFC Lot / Caisse',
-                    subtitle: `${t.destinationWholesaleMarket} · ${t.netWeightKg.toLocaleString()} Kg`,
-                    codeNumber: t.ticketNumber,
-                    qrToken: `ATRIUM:LOT:${t.ticketNumber}:${t.id}`,
-                  }),
-              },
+                  ]
+                : []),
+              ...(capabilities.channels.webNfc
+                ? [
+                    {
+                      id: 'nfc_tag',
+                      label: isAr ? 'بطاقة NFC للصندوق' : isEn ? 'NFC Crate Tag' : 'Tag NFC Caisse',
+                      icon: <Nfc size={14} />,
+                      onClick: () =>
+                        setNfcBadgeSubject({
+                          id: t.id,
+                          vertical: 'agriculture_farming',
+                          businessId: t.businessId || currentBusiness?.id,
+                          fullName: `${t.cropDesignation} · ${t.ticketNumber}`,
+                          roleLabel: isAr ? 'وسم صندوق الحصاد' : 'Tag NFC Lot / Caisse',
+                          subtitle: `${t.destinationWholesaleMarket} · ${t.netWeightKg.toLocaleString()} Kg`,
+                          codeNumber: t.ticketNumber,
+                          qrToken: `ATRIUM:LOT:${t.ticketNumber}:${t.id}`,
+                        }),
+                    },
+                  ]
+                : []),
             ]}
           />
         ) : (
@@ -1554,26 +1570,28 @@ export const AgricultureHarvestView: React.FC = () => {
                           : `Régler ${formatMoney(p.netDueDzd, language)}`}
                       </AtriumButton>
                     )}
-                    <AtriumButton
-                      variant="outline"
-                      size="xs"
-                      className="w-full justify-center"
-                      icon={<Nfc size={12} />}
-                      onClick={() =>
-                        setNfcBadgeSubject({
-                          id: p.workerId,
-                          vertical: 'agriculture_farming',
-                          businessId: p.businessId || currentBusiness?.id,
-                          fullName: p.workerName,
-                          roleLabel: isAr ? 'شارة عامل جني NFC' : 'Badge Tâcheron NFC',
-                          subtitle: p.parcelName,
-                          codeNumber: worker?.ninOrIdCard || p.workerId,
-                          qrToken: `ATRIUM:STF:${p.workerId}:${p.parcelId || 'domaine'}`,
-                        })
-                      }
-                    >
-                      {isAr ? 'شارة NFC / QR للعامل' : isEn ? 'Worker NFC / QR Pass' : 'Badge NFC / QR Tâcheron'}
-                    </AtriumButton>
+                    {(capabilities.supportsStaffBadgeCard || capabilities.channels.webNfc) && (
+                      <AtriumButton
+                        variant="outline"
+                        size="xs"
+                        className="w-full justify-center"
+                        icon={<Nfc size={12} />}
+                        onClick={() =>
+                          setNfcBadgeSubject({
+                            id: p.workerId,
+                            vertical: 'agriculture_farming',
+                            businessId: p.businessId || currentBusiness?.id,
+                            fullName: p.workerName,
+                            roleLabel: isAr ? 'شارة عامل جني NFC' : 'Badge Tâcheron NFC',
+                            subtitle: p.parcelName,
+                            codeNumber: worker?.ninOrIdCard || p.workerId,
+                            qrToken: `ATRIUM:STF:${p.workerId}:${p.parcelId || 'domaine'}`,
+                          })
+                        }
+                      >
+                        {isAr ? 'شارة NFC / QR للعامل' : isEn ? 'Worker NFC / QR Pass' : 'Badge NFC / QR Tâcheron'}
+                      </AtriumButton>
+                    )}
                   </div>
                 </div>
               );
@@ -1932,38 +1950,46 @@ export const AgricultureHarvestView: React.FC = () => {
                       primary: true,
                       onClick: () => handlePrintTicket(ticket),
                     },
-                    {
-                      id: 'labels',
-                      label: isAr ? 'ملصقات' : isEn ? 'Labels' : 'Étiquettes',
-                      icon: <QrCode className="w-[18px] h-[18px]" />,
-                      onClick: () =>
-                        setCrateLabelTargets([
+                    ...(capabilities.channels.barcodeLabels
+                      ? [
                           {
-                            code: ticket.ticketNumber,
-                            productName: ticket.cropDesignation,
-                            lotNumber: ticket.ticketNumber,
-                            subtitle: `${ticket.netWeightKg.toLocaleString()} Kg · ${ticket.cratesCount ?? ticket.crateCount ?? 0} caisses · ${ticket.destinationWholesaleMarket}`,
-                            tokenType: 'lot',
-                            verifyToken: `ATRIUM:LOT:${ticket.ticketNumber}:${ticket.id}`,
+                            id: 'labels',
+                            label: isAr ? 'ملصقات' : isEn ? 'Labels' : 'Étiquettes',
+                            icon: <QrCode className="w-[18px] h-[18px]" />,
+                            onClick: () =>
+                              setCrateLabelTargets([
+                                {
+                                  code: ticket.ticketNumber,
+                                  productName: ticket.cropDesignation,
+                                  lotNumber: ticket.ticketNumber,
+                                  subtitle: `${ticket.netWeightKg.toLocaleString()} Kg · ${ticket.cratesCount ?? ticket.crateCount ?? 0} caisses · ${ticket.destinationWholesaleMarket}`,
+                                  tokenType: 'lot',
+                                  verifyToken: `ATRIUM:LOT:${ticket.ticketNumber}:${ticket.id}`,
+                                },
+                              ]),
                           },
-                        ]),
-                    },
-                    {
-                      id: 'nfc',
-                      label: 'Tag NFC',
-                      icon: <Nfc className="w-[18px] h-[18px]" />,
-                      onClick: () =>
-                        setNfcBadgeSubject({
-                          id: ticket.id,
-                          vertical: 'agriculture_farming',
-                          businessId: ticket.businessId || currentBusiness?.id,
-                          fullName: `${ticket.cropDesignation} · ${ticket.ticketNumber}`,
-                          roleLabel: isAr ? 'وسم صندوق الحصاد' : 'Tag NFC Lot / Caisse',
-                          subtitle: `${ticket.destinationWholesaleMarket} · ${ticket.netWeightKg.toLocaleString()} Kg`,
-                          codeNumber: ticket.ticketNumber,
-                          qrToken: `ATRIUM:LOT:${ticket.ticketNumber}:${ticket.id}`,
-                        }),
-                    },
+                        ]
+                      : []),
+                    ...(capabilities.channels.webNfc
+                      ? [
+                          {
+                            id: 'nfc',
+                            label: 'Tag NFC',
+                            icon: <Nfc className="w-[18px] h-[18px]" />,
+                            onClick: () =>
+                              setNfcBadgeSubject({
+                                id: ticket.id,
+                                vertical: 'agriculture_farming',
+                                businessId: ticket.businessId || currentBusiness?.id,
+                                fullName: `${ticket.cropDesignation} · ${ticket.ticketNumber}`,
+                                roleLabel: isAr ? 'وسم صندوق الحصاد' : 'Tag NFC Lot / Caisse',
+                                subtitle: `${ticket.destinationWholesaleMarket} · ${ticket.netWeightKg.toLocaleString()} Kg`,
+                                codeNumber: ticket.ticketNumber,
+                                qrToken: `ATRIUM:LOT:${ticket.ticketNumber}:${ticket.id}`,
+                              }),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
@@ -2423,15 +2449,17 @@ export const AgricultureHarvestView: React.FC = () => {
         ticket={ticketForPrint}
       />
 
-      <WmsBarcodePrintModal
-        isOpen={Boolean(crateLabelTargets)}
-        onClose={() => setCrateLabelTargets(null)}
-        targets={crateLabelTargets || []}
-        defaultFormat="40x25"
-        language={language}
-      />
+      {capabilities.channels.barcodeLabels && (
+        <WmsBarcodePrintModal
+          isOpen={Boolean(crateLabelTargets)}
+          onClose={() => setCrateLabelTargets(null)}
+          targets={crateLabelTargets || []}
+          defaultFormat="40x25"
+          language={language}
+        />
+      )}
 
-      {nfcBadgeSubject && (
+      {(capabilities.supportsStaffBadgeCard || capabilities.channels.webNfc) && nfcBadgeSubject && (
         <ClientSmartPassModal
           isOpen={Boolean(nfcBadgeSubject)}
           onClose={() => setNfcBadgeSubject(null)}

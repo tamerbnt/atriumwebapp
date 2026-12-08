@@ -29,11 +29,13 @@ import {
   type ClientSmartPassSubject,
 } from '../autoid/ClientSmartPassModal';
 import {
+  selectCurrentBusinessConfigFromState,
   selectCurrentCrmCredentialsFromState,
   showToast,
   useAtriumActions,
   useAtriumSelector,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 
 export interface StandardStaffScreenProps {
   foundation: ReturnType<typeof useStaffFoundation>;
@@ -56,6 +58,11 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
 }) => {
   const { isAr, isEn, language } = foundation;
   const crmCredentials = useAtriumSelector(selectCurrentCrmCredentialsFromState);
+  const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const capabilities = React.useMemo(
+    () => resolveCategoryCapabilities(category, foundation.effectiveRole, currentBusinessConfig),
+    [category, foundation.effectiveRole, currentBusinessConfig]
+  );
   const { upsertCrmCredential, revokeCrmCredential } = useAtriumActions();
   const [badgeStaff, setBadgeStaff] = useState<StaffMember | null>(null);
   const [batchBadgeStaff, setBatchBadgeStaff] = useState<StaffMember[] | null>(null);
@@ -187,12 +194,16 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
   const getFanActions = useCallback(
     (s: StaffMember): KineticRowFanAction[] => {
       const acts: KineticRowFanAction[] = [
-        {
-          id: 'badge',
-          label: isAr ? 'بطاقة الموظف' : isEn ? 'Smart Badge' : 'Badge QR/NFC',
-          icon: <QrCode className="w-4 h-4" strokeWidth={1.5} />,
-          onClick: () => setBadgeStaff(s),
-        },
+        ...(capabilities.supportsStaffBadgeCard
+          ? [
+              {
+                id: 'badge',
+                label: isAr ? 'بطاقة الموظف' : isEn ? 'Smart Badge' : 'Badge QR/NFC',
+                icon: <QrCode className="w-4 h-4" strokeWidth={1.5} />,
+                onClick: () => setBadgeStaff(s),
+              },
+            ]
+          : []),
         {
           id: 'punch',
           label: isAr ? 'تسجيل الحضور' : isEn ? 'Clock In / Out' : 'Pointer entrée/sortie',
@@ -217,7 +228,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
       }
       return acts;
     },
-    [foundation, isAr, isEn]
+    [foundation, isAr, isEn, capabilities.supportsStaffBadgeCard]
   );
 
   const getDetailActions = useCallback(
@@ -229,12 +240,16 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
           icon: <Eye className="w-4 h-4" strokeWidth={1.5} />,
           onClick: () => foundation.handleOpenDrawer(s),
         },
-        {
-          id: 'badge',
-          label: isAr ? 'بطاقة QR/NFC' : isEn ? 'Smart Badge' : 'Badge Smart Pass',
-          icon: <QrCode className="w-4 h-4" strokeWidth={1.5} />,
-          onClick: () => setBadgeStaff(s),
-        },
+        ...(capabilities.supportsStaffBadgeCard
+          ? [
+              {
+                id: 'badge',
+                label: isAr ? 'بطاقة QR/NFC' : isEn ? 'Smart Badge' : 'Badge Smart Pass',
+                icon: <QrCode className="w-4 h-4" strokeWidth={1.5} />,
+                onClick: () => setBadgeStaff(s),
+              },
+            ]
+          : []),
         {
           id: 'punch',
           label: s.isClockedInToday
@@ -413,16 +428,20 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
               label: isAr ? 'تسجيل حضور' : isEn ? 'Punch In' : 'Pointer Présents',
               onClick: foundation.handleBulkPointage,
             },
-            {
-              id: 'staff_badges',
-              label: isAr ? 'بطاقات CR80' : isEn ? 'Smart Badges' : 'Badges CR80',
-              onClick: () => {
-                const picked = foundation.filteredStaff.filter((s) =>
-                  foundation.selectedStaffIds.has(s.id)
-                );
-                if (picked.length > 0) setBatchBadgeStaff(picked);
-              },
-            },
+            ...(capabilities.supportsStaffBadgeCard
+              ? [
+                  {
+                    id: 'staff_badges',
+                    label: isAr ? 'بطاقات CR80' : isEn ? 'Smart Badges' : 'Badges CR80',
+                    onClick: () => {
+                      const picked = foundation.filteredStaff.filter((s) =>
+                        foundation.selectedStaffIds.has(s.id)
+                      );
+                      if (picked.length > 0) setBatchBadgeStaff(picked);
+                    },
+                  },
+                ]
+              : []),
             {
               id: 'on_leave',
               label: isAr ? 'تحويل لعطلة' : isEn ? 'Set On Leave' : 'Mettre en Congé',
@@ -467,7 +486,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         language={language}
       />
 
-      {(badgeStaff || (batchBadgeStaff && batchBadgeStaff.length > 0)) && (() => {
+      {capabilities.supportsStaffBadgeCard && (badgeStaff || (batchBadgeStaff && batchBadgeStaff.length > 0)) && (() => {
         const toSubject = (st: StaffMember): ClientSmartPassSubject => ({
           id: st.id,
           vertical: String(category),

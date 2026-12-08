@@ -702,7 +702,7 @@ export const TradingCatalogView: React.FC = () => {
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as CatalogTab)}
         onTransitionSettle={tabTransition.notifySettled}
-        aria-label={t('trading_catalog_sections', isAr ? 'أقسام الكتالوج' : isEn ? 'Catalog Sections' : 'Sections du catalogue')}
+        aria-label={t('trading_catalog_sections', language, isAr ? 'أقسام الكتالوج' : isEn ? 'Catalog Sections' : 'Sections du catalogue')}
         options={[
           { value: 'products', label: isAr ? 'منتجات' : isEn ? 'Products' : 'Produits', count: stats.productsCount },
           { value: 'services', label: isAr ? 'خدمات' : 'Services', count: stats.servicesCount },

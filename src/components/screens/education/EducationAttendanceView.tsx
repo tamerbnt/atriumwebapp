@@ -814,7 +814,7 @@ export const EducationAttendanceView: React.FC = () => {
                 tone: 'terracotta',
               }}
               darkCard={{
-                label: t('edu_kpi_sessions_logged', isAr ? 'سجلات الحضور' : isEn ? 'Attendance Records' : 'Relevés de Présence'),
+                label: t('edu_kpi_sessions_logged', language, isAr ? 'سجلات الحضور' : isEn ? 'Attendance Records' : 'Relevés de Présence'),
                 valueCount: cohortAttendance.length,
                 badgeCount: cohortSessions.length,
                 badgeSuffix: isAr ? ' حصص' : isEn ? ' sessions' : ' séances',

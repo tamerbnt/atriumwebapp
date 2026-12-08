@@ -26,9 +26,11 @@ import {
   selectCurrentTimeLogsFromState,
   selectCurrentFreelanceInvoicesFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentCrmCredentialsFromState,
   showToast,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatCurrencyAmount, formatDuration } from '../../../utils/rules';
 import { FreelanceClient, FreelanceClientStatus, CurrencyCode } from '../../../types/index';
@@ -89,6 +91,8 @@ export const FreelanceClientsView: React.FC = () => {
     branches,
     currentBranch,
     crmCredentials,
+    currentBusinessConfig,
+    currentUser,
   } = useAtriumSelector(
     (s) => ({
       freelanceClients: selectCurrentFreelanceClientsFromState(s),
@@ -98,8 +102,14 @@ export const FreelanceClientsView: React.FC = () => {
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentUser: s.currentUser,
     }),
     shallowEqualObjects
+  );
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('freelance_solo', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
   );
   const { isSyncing, networkMode, retryCloudSync, lastSyncedAt, isSyncTimeout } =
     useDashboardShellState();
@@ -916,20 +926,22 @@ export const FreelanceClientsView: React.FC = () => {
               <Briefcase size={13} />
               <span>{isAr ? 'تحويل لمشروع' : isFr ? 'Passer au Projet' : 'Set Project Based'}</span>
             </button>
-            <button
-              type="button"
-              data-no-liquid="true"
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              onClick={() => {
-                const chosen = freelanceClients.filter((c) => selectedClientIds.has(c.id));
-                if (chosen.length > 0) setBulkSmartPassClients(chosen);
-              }}
-              className="px-4 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
-            >
-              <QrCode size={13} />
-              <span>{isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges'}</span>
-            </button>
+            {capabilities.supportsClientCardStudio && (
+              <button
+                type="button"
+                data-no-liquid="true"
+                data-sq="ctl-sm"
+                data-sq-border="none"
+                onClick={() => {
+                  const chosen = freelanceClients.filter((c) => selectedClientIds.has(c.id));
+                  if (chosen.length > 0) setBulkSmartPassClients(chosen);
+                }}
+                className="px-4 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
+              >
+                <QrCode size={13} />
+                <span>{isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges'}</span>
+              </button>
+            )}
             <button
               type="button"
               data-no-liquid="true"
@@ -1338,12 +1350,16 @@ export const FreelanceClientsView: React.FC = () => {
                       icon: <Edit2 size={16} />,
                       onClick: () => handleOpenEditModal(client),
                     },
-                    {
-                      id: 'smartpass',
-                      label: isAr ? 'بطاقة Smart Pass' : isFr ? 'Smart Pass' : 'Smart Pass',
-                      icon: <QrCode size={16} />,
-                      onClick: () => setSmartPassClient(client),
-                    },
+                    ...(capabilities.supportsClientCardStudio
+                      ? [
+                          {
+                            id: 'smartpass',
+                            label: isAr ? 'بطاقة Smart Pass' : isFr ? 'Smart Pass' : 'Smart Pass',
+                            icon: <QrCode size={16} />,
+                            onClick: () => setSmartPassClient(client),
+                          },
+                        ]
+                      : []),
                     ...(unbilled.count > 0
                       ? [
                           {
@@ -1713,7 +1729,7 @@ export const FreelanceClientsView: React.FC = () => {
         )}
       </KineticModalShell>
 
-      {(smartPassClient || (bulkSmartPassClients && bulkSmartPassClients.length > 0)) && (() => {
+      {capabilities.supportsClientCardStudio && (smartPassClient || (bulkSmartPassClients && bulkSmartPassClients.length > 0)) && (() => {
         const toSubject = (c: FreelanceClient): ClientSmartPassSubject => {
           const activeCreds = crmCredentials.filter((cr) => cr.entityId === c.id && cr.status === 'active');
           return {

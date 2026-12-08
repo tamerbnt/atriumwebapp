@@ -3503,5 +3503,13 @@
   "website_btn_export_csv": "Export CSV",
   "website_unpublished_banner": "Unpublished draft changes ready to publish.",
   "notif_tab_title": "Notifications & PWA Push",
-  "notif_enable_push": "Enable Web Push Alerts"
+  "notif_enable_push": "Enable Web Push Alerts",
+  "settings_modules": "Modules & Captures",
+  "settings_modules_desc": "Activate add-on modules, hardware capture channels, print formats, and per-role overrides for this workspace.",
+  "settings_tab_notifications_pwa": "Notifications & PWA",
+  "salon_new_booking": "New Booking",
+  "free_nav_deliverables": "Deliverables",
+  "schedule_modal_title": "Schedule Class / Session",
+  "edu_kpi_sessions_logged": "Attendance Records",
+  "trading_catalog_sections": "Catalog Sections"
 }

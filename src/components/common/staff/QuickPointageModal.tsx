@@ -142,7 +142,8 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
                       {member.fullName}
                     </div>
                     <div className="t-cap text-[var(--muted)] truncate tabular-nums">
-                      {member.role} · PIN: {member.pinCode || '1234'}
+                      {member.role}
+                      {member.badgeToken ? ` · ${member.badgeToken}` : ''}
                     </div>
                   </div>
                 </div>

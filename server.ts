@@ -1345,6 +1345,51 @@ async function createApp() {
     res.json({ ok: true, ...result });
   });
 
+  app.post('/api/webhooks/dispatch', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const endpointUrl = typeof body.endpointUrl === 'string' ? body.endpointUrl.trim() : '';
+    const eventType = typeof body.eventType === 'string' ? body.eventType.trim() : 'invoice.issued';
+    const signatureHeader = typeof body.signatureHeader === 'string' ? body.signatureHeader.trim() : '';
+    const payload = body.payload && typeof body.payload === 'object' ? body.payload : { event: eventType };
+    if (!endpointUrl || !/^https?:\/\//i.test(endpointUrl)) {
+      res.status(400).json({ ok: false, httpStatus: 400, snippet: 'Invalid webhook endpoint URL' });
+      return;
+    }
+    try {
+      const parsed = new URL(endpointUrl);
+      const host = parsed.hostname.toLowerCase();
+      if (IS_PROD && (host === 'localhost' || host === '127.0.0.1' || host === '::1')) {
+        res.status(400).json({ ok: false, httpStatus: 400, snippet: 'Localhost webhook target blocked in production' });
+        return;
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const upstream = await fetch(endpointUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Atrium-Event': eventType,
+            ...(signatureHeader ? { 'X-Atrium-Signature': signatureHeader } : {}),
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        const text = (await upstream.text().catch(() => '')).slice(0, 200);
+        res.json({
+          ok: upstream.ok,
+          httpStatus: upstream.status,
+          snippet: text || `HTTP ${upstream.status}`,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Network dispatch failed';
+      res.json({ ok: false, httpStatus: 502, snippet: msg.slice(0, 180) });
+    }
+  });
+
   // Public QR short-URL landing route (/c/:token) — zero sensitive PII
   app.get('/c/:token', async (req, res) => {
     const token = String(req.params.token || '').trim();

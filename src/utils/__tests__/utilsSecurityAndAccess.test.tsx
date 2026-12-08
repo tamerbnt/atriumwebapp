@@ -620,14 +620,14 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'finance', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('legal_accounting', { activeLegalRole: 'secretaire_caisse' }))).toEqual(
-      new Set(['home', 'dashboard', 'finance', 'members', 'clients', 'scheduler', 'settings'])
+      new Set(['home', 'dashboard', 'finance', 'members', 'clients', 'scheduler'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('logistics_delivery', { activeLogisticsRole: 'gerant' }))).toEqual(
       new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'finance', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('logistics_delivery', { activeLogisticsRole: 'dispatcher' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'staff'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('logistics_delivery', { activeLogisticsRole: 'hub_sorter' }))).toEqual(
       new Set(['home', 'dashboard', 'registrations', 'members', 'scheduler'])
@@ -750,9 +750,10 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     // 5.2: auto_garage magasinier Réceptions (finance) removed
     expect(canAccessRoute('auto_garage', { activeGarageRole: 'magasinier' }, 'finance')).toBe(false);
 
-    // 5.3: secretaire_caisse sealed Vault (registrations) is restricted by default and keeps preferences-scoped Settings
+    // 5.3: secretaire_caisse sealed Vault (registrations) and admin settings stay blocked; preferences remains accessible
     expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, 'registrations')).toBe(false);
-    expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, 'settings')).toBe(true);
+    expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, 'settings')).toBe(false);
+    expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, 'preferences')).toBe(true);
     expect(getEffectivePermissionContext('legal_accounting', { activeLegalRole: 'secretaire_caisse' }).isExecutive).toBe(false);
 
     // 5.4: logistics_delivery hub_sorter has NO finance; stop_desk_agent keeps COD finance
@@ -760,10 +761,12 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     expect(canAccessRoute('logistics_delivery', { activeLogisticsRole: 'stop_desk_agent' }, 'finance')).toBe(true);
     expect(canAccessRoute('logistics_delivery', { activeLogisticsRole: 'stop_desk_agent' }, 'staff')).toBe(false);
 
-    // Catalog Settings restored in preferences-only scope for dispatcher & metreur/daf_metreur
-    expect(canAccessRoute('logistics_delivery', { activeLogisticsRole: 'dispatcher' }, 'settings')).toBe(true);
+    // Non-executive roles route to 'preferences' instead of 'settings'
+    expect(canAccessRoute('logistics_delivery', { activeLogisticsRole: 'dispatcher' }, 'settings')).toBe(false);
+    expect(canAccessRoute('logistics_delivery', { activeLogisticsRole: 'dispatcher' }, 'preferences')).toBe(true);
     expect(getEffectivePermissionContext('logistics_delivery', { activeLogisticsRole: 'dispatcher' }).isExecutive).toBe(false);
-    expect(canAccessRoute('construction_contractor', { activeContractorRole: 'daf_metreur' }, 'settings')).toBe(true);
+    expect(canAccessRoute('construction_contractor', { activeContractorRole: 'daf_metreur' }, 'settings')).toBe(false);
+    expect(canAccessRoute('construction_contractor', { activeContractorRole: 'daf_metreur' }, 'preferences')).toBe(true);
     expect(getEffectivePermissionContext('construction_contractor', { activeContractorRole: 'daf_metreur' }).isExecutive).toBe(false);
 
     // 5.5: Stored operational role migration helper & zero-diff equivalence

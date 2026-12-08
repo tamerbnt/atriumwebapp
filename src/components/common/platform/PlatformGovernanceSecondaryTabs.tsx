@@ -30,6 +30,7 @@ import {
   PLATFORM_WEBHOOK_EVENTS,
   buildDefaultPrintTemplate,
 } from '../../../utils/platformGovernanceEngine';
+import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { useDeferredTabHydration } from '../../../hooks/useTabTransition';
 
 export type PlatformSecondarySubTab = 'attachments' | 'api_keys' | 'webhooks';
@@ -866,33 +867,64 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                   <button
                     type="button"
                     data-sq="ctl-sm"
-                    onClick={() =>
+                    onClick={async () => {
+                      if (isDemoModeEnabled()) {
+                        triggerWebhookDelivery({
+                          webhookId: w.id,
+                          eventType: w.subscribedEvents[0] || 'invoice.issued',
+                          simulateHttpStatus: 200,
+                        });
+                        return;
+                      }
+                      let resolvedStatus = 502;
+                      try {
+                        const resp = await fetch('/api/webhooks/dispatch', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            endpointUrl: w.endpointUrl,
+                            eventType: w.subscribedEvents[0] || 'invoice.issued',
+                            payload: {
+                              event: w.subscribedEvents[0] || 'invoice.issued',
+                              businessId: w.businessId,
+                              occurredAt: new Date().toISOString(),
+                            },
+                          }),
+                        });
+                        const data = (await resp.json().catch(() => ({}))) as { httpStatus?: number };
+                        resolvedStatus = typeof data.httpStatus === 'number' ? data.httpStatus : resp.status;
+                      } catch (err) {
+                        console.warn('[webhook] live test dispatch failed:', err);
+                        resolvedStatus = 502;
+                      }
                       triggerWebhookDelivery({
                         webhookId: w.id,
                         eventType: w.subscribedEvents[0] || 'invoice.issued',
-                        simulateHttpStatus: 200,
-                      })
-                    }
+                        simulateHttpStatus: resolvedStatus,
+                      });
+                    }}
                     className="h-[30px] px-3 bg-emerald-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Send size={12} />
                     <span>{t('phase2_plat_send_test_btn', language)}</span>
                   </button>
-                  <button
-                    type="button"
-                    data-sq="ctl-sm"
-                    onClick={() =>
-                      triggerWebhookDelivery({
-                        webhookId: w.id,
-                        eventType: w.subscribedEvents[0] || 'invoice.issued',
-                        simulateHttpStatus: 502,
-                      })
-                    }
-                    className="h-[30px] px-3 bg-amber-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <ShieldAlert size={12} />
-                    <span>{t('phase2_plat_sim_fail_btn', language)}</span>
-                  </button>
+                  {isDemoModeEnabled() && (
+                    <button
+                      type="button"
+                      data-sq="ctl-sm"
+                      onClick={() =>
+                        triggerWebhookDelivery({
+                          webhookId: w.id,
+                          eventType: w.subscribedEvents[0] || 'invoice.issued',
+                          simulateHttpStatus: 502,
+                        })
+                      }
+                      className="h-[30px] px-3 bg-amber-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <ShieldAlert size={12} />
+                      <span>{t('phase2_plat_sim_fail_btn', language)}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -930,9 +962,34 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                       <button
                         type="button"
                         data-sq="ctl-sm"
-                        onClick={() =>
-                          retryWebhookDelivery({ deliveryId: d.id, simulateHttpStatus: 200 })
-                        }
+                        onClick={async () => {
+                          if (isDemoModeEnabled()) {
+                            retryWebhookDelivery({ deliveryId: d.id, simulateHttpStatus: 200 });
+                            return;
+                          }
+                          const wh = webhooks.find((w) => w.id === d.webhookId);
+                          let resolvedStatus = 502;
+                          if (wh?.endpointUrl) {
+                            try {
+                              const resp = await fetch('/api/webhooks/dispatch', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  endpointUrl: wh.endpointUrl,
+                                  eventType: d.eventType,
+                                  signatureHeader: d.signatureHeader,
+                                  payload: d.payloadJson,
+                                }),
+                              });
+                              const data = (await resp.json().catch(() => ({}))) as { httpStatus?: number };
+                              resolvedStatus = typeof data.httpStatus === 'number' ? data.httpStatus : resp.status;
+                            } catch (err) {
+                              console.warn('[webhook] live retry dispatch failed:', err);
+                              resolvedStatus = 502;
+                            }
+                          }
+                          retryWebhookDelivery({ deliveryId: d.id, simulateHttpStatus: resolvedStatus });
+                        }}
                         className="h-[28px] px-2.5 bg-[var(--hero)] text-[var(--hero-t)] t-cap inline-flex items-center gap-1 cursor-pointer"
                       >
                         <RefreshCw size={12} />

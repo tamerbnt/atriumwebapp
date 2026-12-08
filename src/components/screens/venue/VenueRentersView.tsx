@@ -19,10 +19,12 @@ import {
   selectCurrentRentalBookingsFromState,
   selectCurrentSecurityDepositsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
   selectCurrentCrmCredentialsFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { RentalRenter } from '../../../types/index';
 import { formatCurrencyAmount } from '../../../utils/rules';
@@ -95,6 +97,8 @@ export const VenueRentersView: React.FC = () => {
     securityDeposits,
     currentBranch,
     currentBusiness,
+    currentBusinessConfig,
+    currentUser,
     branches,
     crmCredentials,
     isSyncing,
@@ -106,12 +110,18 @@ export const VenueRentersView: React.FC = () => {
       securityDeposits: selectCurrentSecurityDepositsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentUser: s.currentUser,
       branches: s.branches,
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
     }),
     shallowEqualObjects
+  );
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('rental_booking', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
   );
   const {
     createRentalRenter,
@@ -740,17 +750,21 @@ export const VenueRentersView: React.FC = () => {
           }}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
-          bulkCustomActions={[
-            {
-              id: 'cr80_badges',
-              label: isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges',
-              icon: <QrCode size={14} />,
-              onClick: (ids) => {
-                const chosen = rentalRenters.filter((r) => ids.has(r.id));
-                if (chosen.length > 0) setBulkSmartPassRenters(chosen);
-              },
-            },
-          ]}
+          bulkCustomActions={
+            capabilities.supportsClientCardStudio
+              ? [
+                  {
+                    id: 'cr80_badges',
+                    label: isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges',
+                    icon: <QrCode size={14} />,
+                    onClick: (ids) => {
+                      const chosen = rentalRenters.filter((r) => ids.has(r.id));
+                      if (chosen.length > 0) setBulkSmartPassRenters(chosen);
+                    },
+                  },
+                ]
+              : undefined
+          }
           onBulkDelete={(ids) => {
             if (ids.size === 0) return;
             runUndoBatch(
@@ -1097,12 +1111,16 @@ export const VenueRentersView: React.FC = () => {
                       setCautionPrintRenter(renter);
                     },
                   },
-                  {
-                    id: 'smartpass',
-                    label: isAr ? 'بطاقة الدخول' : isFr ? 'Badge / Pass QR' : 'Smart Access Pass',
-                    icon: <QrCode size={15} />,
-                    onClick: () => setSmartPassRenter(renter),
-                  },
+                  ...(capabilities.supportsClientCardStudio
+                    ? [
+                        {
+                          id: 'smartpass',
+                          label: isAr ? 'بطاقة الدخول' : isFr ? 'Badge / Pass QR' : 'Smart Access Pass',
+                          icon: <QrCode size={15} />,
+                          onClick: () => setSmartPassRenter(renter),
+                        },
+                      ]
+                    : []),
                 ]}
               />
 
@@ -1324,7 +1342,7 @@ export const VenueRentersView: React.FC = () => {
         initialRenterId={bookingRenterId}
       />
 
-      {(smartPassRenter || (bulkSmartPassRenters && bulkSmartPassRenters.length > 0)) && (() => {
+      {capabilities.supportsClientCardStudio && (smartPassRenter || (bulkSmartPassRenters && bulkSmartPassRenters.length > 0)) && (() => {
         const toSubject = (r: RentalRenter): ClientSmartPassSubject => {
           const activeCreds = crmCredentials.filter((c) => c.entityId === r.id && c.status === 'active');
           return {

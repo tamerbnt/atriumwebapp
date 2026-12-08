@@ -3503,5 +3503,13 @@
   "website_btn_export_csv": "تصدير CSV",
   "website_unpublished_banner": "توجد تعديلات مسودة غير منشورة بعد.",
   "notif_tab_title": "الإشعارات ودفع PWA",
-  "notif_enable_push": "تفعيل إشعارات الدفع"
+  "notif_enable_push": "تفعيل إشعارات الدفع",
+  "settings_modules": "الوحدات والالتقاط",
+  "settings_modules_desc": "تفعيل الوحدات الاختيارية وقنوات الالتقاط والطباعة وصلاحيات الظهور حسب الدور الوظيفي.",
+  "settings_tab_notifications_pwa": "الإشعارات وPWA",
+  "salon_new_booking": "حجز جديد",
+  "free_nav_deliverables": "المخرجات",
+  "schedule_modal_title": "جدولة حصة جديدة",
+  "edu_kpi_sessions_logged": "سجلات الحضور",
+  "trading_catalog_sections": "أقسام الكتالوج"
 }
