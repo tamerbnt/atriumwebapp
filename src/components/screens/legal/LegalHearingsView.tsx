@@ -262,7 +262,7 @@ export const LegalHearingsView: React.FC<any> = () => {
     const todayMs = Date.now();
     return deadlines.filter((d) => {
       if (d.status === 'approaching' || d.status === 'critical') return true;
-      if (d.status === 'expired' || d.status === 'completed') return false;
+      if (d.status === 'forfeited' || d.status === 'filed') return false;
       if (!d.terminalExpiryDate) return false;
       const daysLeft = Math.ceil((new Date(d.terminalExpiryDate).getTime() - todayMs) / 86400000);
       return Number.isFinite(daysLeft) && daysLeft >= 0 && daysLeft <= cpcaAlertDays;

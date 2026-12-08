@@ -723,11 +723,11 @@ export const MedicalBillingView: React.FC<any> = () => {
             {(
               [
                 { id: 'invoices', label: isAr ? 'الفواتير والتحصيل' : cnasEnabled ? 'Factures & Tiers-Payant' : 'Factures & Encaissements' },
-                ...(cnasEnabled ? [{ id: 'bordereau', label: isAr ? 'جدول CNAS' : 'Bordereau CNAS' }] : []),
+                ...(cnasEnabled ? [{ id: 'bordereau' as const, label: isAr ? 'جدول CNAS' : 'Bordereau CNAS' }] : []),
                 { id: 'honoraires', label: isAr ? 'أتعاب الأطباء' : 'Honoraires' },
                 { id: 'caisse', label: isAr ? 'إغلاق الصندوق' : 'Clôture Caisse' },
                 { id: 'consumables', label: isAr ? 'المستهلكات' : 'Consommables' },
-              ] as const
+              ] satisfies Array<{ id: 'invoices' | 'bordereau' | 'honoraires' | 'caisse' | 'consumables'; label: string }>
             ).map((t) => (
               <button
                 key={t.id}

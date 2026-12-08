@@ -102,6 +102,7 @@ export const ContractorBillingView: React.FC<any> = () => {
   const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
   const taxContext = useTaxRegimeContext();
   const defaultRetPct = currentBusinessConfig.categorySettings?.retenueGarantiePercent ?? 5;
+  const defaultAvancePct = currentBusinessConfig.categorySettings?.avanceForfaitairePercent ?? 15;
   const defaultTvaPct = taxContext.defaultTvaRate ?? currentBusinessConfig.defaultTvaRate ?? 19;
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -158,6 +159,7 @@ export const ContractorBillingView: React.FC<any> = () => {
   const [periodGross, setPeriodGross] = useState('');
   const [retentionPct, setRetentionPct] = useState(String(defaultRetPct));
   const [advanceAmort, setAdvanceAmort] = useState('');
+  const [advanceAmortTouched, setAdvanceAmortTouched] = useState(false);
   const [hasBankCaution, setHasBankCaution] = useState(false);
   const [penaltiesDzd, setPenaltiesDzd] = useState('0');
   const [vatRate, setVatRate] = useState(String(taxContext.isZeroTva ? 0 : defaultTvaPct));
@@ -338,10 +340,14 @@ export const ContractorBillingView: React.FC<any> = () => {
       showToast(capCheck.message, 'error');
       return;
     }
-    const retPercent = parseFloat(retentionPct) || 5;
-    const advance = advanceAmort.trim() ? parseFloat(advanceAmort) || 0 : 0;
-    const penDzd = parseFloat(penaltiesDzd) || 0;
-    const vatPercent = taxContext.isZeroTva ? 0 : (parseFloat(vatRate) || 19);
+    const parsedRet = parseFloat(retentionPct);
+    const retPercent = Number.isFinite(parsedRet) ? Math.max(0, parsedRet) : defaultRetPct;
+    const parsedAdv = parseFloat(advanceAmort);
+    const advance = advanceAmort.trim() ? (Number.isFinite(parsedAdv) ? Math.max(0, parsedAdv) : 0) : 0;
+    const parsedPen = parseFloat(penaltiesDzd);
+    const penDzd = Number.isFinite(parsedPen) ? Math.max(0, parsedPen) : 0;
+    const parsedVat = parseFloat(vatRate);
+    const vatPercent = taxContext.isZeroTva ? 0 : (Number.isFinite(parsedVat) ? Math.max(0, parsedVat) : defaultTvaPct);
     const issuedDate = new Date().toISOString().split('T')[0];
     const calc = calculateDecompteProvisoire({
       grossAmountCurrentHtDzd: gross,
@@ -378,6 +384,7 @@ export const ContractorBillingView: React.FC<any> = () => {
     };
     addDgp(newDgp);
     setIsModalOpen(false);
+    setAdvanceAmortTouched(false);
     setSelectedDgp(newDgp);
   };
 
@@ -419,7 +426,7 @@ export const ContractorBillingView: React.FC<any> = () => {
     const calc = computeSubcontractorStatement({
       grossWorkDzd: gross,
       previousCumulDzd: prevCumul,
-      retentionPercent: sub.retentionPercent || 5,
+      retentionPercent: sub.retentionPercent ?? defaultRetPct,
     });
     if (!currentUser?.id) {
       showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
@@ -437,7 +444,7 @@ export const ContractorBillingView: React.FC<any> = () => {
       grossWorkDzd: gross,
       previousCumulDzd: prevCumul,
       periodGrossDzd: calc.periodGrossDzd,
-      retentionPct: sub.retentionPercent || 5,
+      retentionPct: sub.retentionPercent ?? defaultRetPct,
       retentionHeldDzd: calc.retentionHeldDzd,
       retentionReleased: false,
       netPayableDzd: calc.netPayableDzd,
@@ -454,7 +461,7 @@ export const ContractorBillingView: React.FC<any> = () => {
       'Période',
       'Agence / Direction',
       'Montant Brut HT',
-      'Retenue 5%',
+      `Retenue (${defaultRetPct}%)`,
       'Net à Payer TTC',
       'Statut',
       'Date',
@@ -549,7 +556,7 @@ export const ContractorBillingView: React.FC<any> = () => {
         statusLabel: isPaid ? (isAr ? 'مدفوع' : isEn ? 'Paid' : 'Réglé') : isAr ? 'معتمد BET' : 'Approuvé BET',
         statusVariant: isPaid ? 'active' : 'warning',
         metricPrimary: formatMoney(d.netPayableDzd, language),
-        metricSecondary: `Ret. 5%: ${formatMoney(d.retentionGuaranteeDzd, language)}`,
+        metricSecondary: `Ret. ${d.retentionGuaranteePercent ?? defaultRetPct}%: ${formatMoney(d.retentionGuaranteeDzd, language)}`,
         detailCol1: {
           heading: isAr ? 'الوضعية والفرع' : isEn ? 'Situation & Branch' : 'Situation & Agence',
           primaryText: d.dgpNumber,
@@ -559,8 +566,8 @@ export const ContractorBillingView: React.FC<any> = () => {
         detailCol2: {
           heading: isAr ? 'التقييم المالي' : isEn ? 'Valuation' : 'Montants HT / Retenue',
           primaryText: formatMoney(d.periodGrossDzd, language),
-          secondaryText: `Retenue 5%: -${formatMoney(d.retentionGuaranteeDzd, language)}`,
-          tertiaryText: `TVA ${d.tvaPercent || 19}%: +${formatMoney(d.tvaAmountDzd || 0, language)}`,
+          secondaryText: `Retenue ${d.retentionGuaranteePercent ?? defaultRetPct}%: -${formatMoney(d.retentionGuaranteeDzd, language)}`,
+          tertiaryText: `TVA ${d.tvaPercent ?? (taxContext.isZeroTva ? 0 : defaultTvaPct)}%: +${formatMoney(d.tvaAmountDzd || 0, language)}`,
         },
         detailCol3: {
           heading: isAr ? 'الصافي للدفع' : isEn ? 'Net Payable' : 'Mandatement TTC',
@@ -569,7 +576,7 @@ export const ContractorBillingView: React.FC<any> = () => {
         },
       };
     },
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, currentBranch, language, isAr, isEn, defaultRetPct, taxContext.isZeroTva, defaultTvaPct]
   );
 
   const getFanActions = useCallback(
@@ -691,7 +698,7 @@ export const ContractorBillingView: React.FC<any> = () => {
       },
       {
         key: 'retentionGuaranteeDzd',
-        header: isAr ? 'اقتطاع الضمان (5%)' : 'Retenue (5%)',
+        header: isAr ? `اقتطاع الضمان (${defaultRetPct}%)` : `Retenue (${defaultRetPct}%)`,
         width: '1.3*',
         renderCell: (d) => (
           <div className="tabular-nums t-cap text-amber-600 dark:text-amber-400">
@@ -1094,7 +1101,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                     <InspectorKeyValue label="Marché" value={selectedProject?.projectCode || '—'} />
                     <InspectorKeyValue label="Maître d’Ouvrage" value={selectedProject?.clientName || 'Ministère / Promoteur'} mono={false} />
                     <InspectorKeyValue label="Bureau d’Études" value="BET Technique & Architecture" mono={false} />
-                    <InspectorKeyValue label="Caution bancaire" value={d.hasBankCautionReplacement ? 'Oui (Art. 99)' : 'Retenue 5%'} mono={false} isLast />
+                    <InspectorKeyValue label="Caution bancaire" value={d.hasBankCautionReplacement ? 'Oui (Art. 99)' : `Retenue ${d.retentionGuaranteePercent ?? defaultRetPct}%`} mono={false} isLast />
                   </InspectorCard>
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'اقتطاع الضمان' : 'Libération de la caution'}>
@@ -1119,7 +1126,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                   />
                   <InspectorListItem
                     title={d.status === 'Paid' ? 'Virement Trésorerie exécuté' : 'En attente de mandatement'}
-                    subtitle={`${d.dgpNumber} · TVA ${d.tvaPercent || 19}%`}
+                    subtitle={`${d.dgpNumber} · TVA ${d.tvaPercent ?? (taxContext.isZeroTva ? 0 : defaultTvaPct)}%`}
                     metaRight={formatMoney(d.netPayableDzd, language)}
                     badge={{ label: d.status === 'Paid' ? 'Réglé' : 'BET OK', tone: d.status === 'Paid' ? 'ok' : 'warn' }}
                     isLast
@@ -1193,7 +1200,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                 <InspectorCard>
                   <InspectorKeyValue label="Cumul précédent" value={formatMoney(d.previousCumulDzd || 0, language)} />
                   <InspectorKeyValue label="Montant du mois HT" value={formatMoney(d.periodGrossDzd, language)} />
-                  <InspectorKeyValue label="Retenue garantie (5%)" value={`-${formatMoney(d.retentionGuaranteeDzd, language)}`} tone="warn" />
+                  <InspectorKeyValue label={`Retenue garantie (${d.retentionGuaranteePercent ?? defaultRetPct}%)`} value={`-${formatMoney(d.retentionGuaranteeDzd, language)}`} tone="warn" />
                   <InspectorKeyValue label="Amortissement avances" value={`-${formatMoney(d.advanceAmortizationDzd || 0, language)}`} />
                   <InspectorKeyValue label={`TVA (${d.tvaPercent ?? 19}%)`} value={`+${formatMoney(d.tvaAmountDzd || 0, language)}`} tone="accent" isLast />
                 </InspectorCard>
@@ -1267,7 +1274,17 @@ export const ContractorBillingView: React.FC<any> = () => {
                   type="number"
                   placeholder="15000000"
                   value={periodGross}
-                  onChange={setPeriodGross}
+                  onChange={(val) => {
+                    setPeriodGross(val);
+                    if (!advanceAmortTouched && defaultAvancePct > 0) {
+                      const grossNum = parseFloat(val);
+                      if (Number.isFinite(grossNum) && grossNum > 0) {
+                        setAdvanceAmort(String(Math.round(grossNum * (defaultAvancePct / 100))));
+                      } else {
+                        setAdvanceAmort('');
+                      }
+                    }
+                  }}
                   required
                 />
                 <LabelInput
@@ -1288,11 +1305,14 @@ export const ContractorBillingView: React.FC<any> = () => {
                   width="100%"
                   height={40}
                   corner={12}
-                  label="Amortissement avances forfaitaires (DZD)"
+                  label={`Amortissement avances (${defaultAvancePct}% défaut DZD)`}
                   type="number"
                   placeholder="0"
                   value={advanceAmort}
-                  onChange={setAdvanceAmort}
+                  onChange={(val) => {
+                    setAdvanceAmortTouched(true);
+                    setAdvanceAmort(val);
+                  }}
                 />
                 <LabelInput
                   field="penaltiesDzd"
@@ -1316,8 +1336,8 @@ export const ContractorBillingView: React.FC<any> = () => {
                   </div>
                   <div className="t-cap text-[var(--muted)]">
                     {isAr
-                      ? 'إلغاء الاقتطاع المالي 5% بموجب كفالة معتمدة'
-                      : 'Dispense de retenue 5% (Art. 99 Décret 15-247)'}
+                      ? `إلغاء الاقتطاع المالي ${retentionPct || defaultRetPct}% بموجب كفالة معتمدة`
+                      : `Dispense de retenue ${retentionPct || defaultRetPct}% (Art. 99 Décret 15-247)`}
                   </div>
                 </div>
                 <LiveSwitch

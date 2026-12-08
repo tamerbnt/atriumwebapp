@@ -20,6 +20,7 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
@@ -71,6 +72,7 @@ export const AgricultureParcelsView: React.FC = () => {
     account,
     language,
     currentBranch,
+    currentBusinessConfig,
     branches,
     isSyncing,
     networkMode,
@@ -80,6 +82,7 @@ export const AgricultureParcelsView: React.FC = () => {
       account: s.account,
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -90,6 +93,7 @@ export const AgricultureParcelsView: React.FC = () => {
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const waterQuotaPerHa = currentBusinessConfig.categorySettings?.waterQuotaM3PerHa ?? 4500;
 
   const {
     parcels,
@@ -1020,7 +1024,8 @@ export const AgricultureParcelsView: React.FC = () => {
             {/* ANRH Quota Bars */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {parcels.map((p) => {
-                const quota = Math.max(1, p.anrhAnnualQuotaM3 || 10000);
+                const defaultQuota = Math.round((p.surfaceHectares || 1) * waterQuotaPerHa);
+                const quota = Math.max(1, p.anrhAnnualQuotaM3 && p.anrhAnnualQuotaM3 > 0 ? p.anrhAnnualQuotaM3 : defaultQuota);
                 const used = p.anrhConsumedM3 || 0;
                 const pct = Math.min(100, Math.round((used / quota) * 100));
                 const isHigh = pct >= 85;
@@ -1051,7 +1056,7 @@ export const AgricultureParcelsView: React.FC = () => {
                     </div>
                     <div className="flex justify-between t-cap text-[var(--muted)] tabular-nums">
                       <span>{used.toLocaleString()} m³ prélevés</span>
-                      <span>Plafond: {(p.anrhAnnualQuotaM3 || 0).toLocaleString()} m³</span>
+                      <span>Plafond: {quota.toLocaleString()} m³</span>
                     </div>
                   </div>
                 );
@@ -1061,9 +1066,18 @@ export const AgricultureParcelsView: React.FC = () => {
             {/* Borehole Pump Calculator & Log Run Form */}
             {(() => {
               const selectedIrrParcel = parcels.find((p) => p.id === irrParcelId) || parcels[0];
-              const evalIrr = selectedIrrParcel
+              const irrParcelWithQuota = selectedIrrParcel
+                ? {
+                    ...selectedIrrParcel,
+                    anrhAnnualQuotaM3:
+                      selectedIrrParcel.anrhAnnualQuotaM3 && selectedIrrParcel.anrhAnnualQuotaM3 > 0
+                        ? selectedIrrParcel.anrhAnnualQuotaM3
+                        : Math.round((selectedIrrParcel.surfaceHectares || 1) * waterQuotaPerHa),
+                  }
+                : null;
+              const evalIrr = irrParcelWithQuota
                 ? evaluateAnrhIrrigationRequest({
-                    parcel: selectedIrrParcel,
+                    parcel: irrParcelWithQuota,
                     dailyEtcMm: parseFloat(irrEtcMm) || 5,
                     pumpFlowM3h: parseFloat(irrPumpFlow) || 35,
                     durationHours: parseFloat(irrDurationHours) || 0,

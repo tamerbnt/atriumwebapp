@@ -200,7 +200,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
   const configuredDefaultTva = taxContext.isZeroTva ? 0 : (currentBusinessConfig.defaultTvaRate ?? 19);
   const openingCashFloatDzd = Math.max(
     0,
-    currentBusinessConfig?.categorySettings?.openingCashFloatDzd ?? 15000
+    currentBusinessConfig?.categorySettings?.openingCashFloatDzd ?? 0
   );
   const lowStockThreshold = Math.max(
     0,

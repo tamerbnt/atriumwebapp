@@ -94,7 +94,7 @@ let pendingQueueCount = 0;
 let quarantinedCount = 0;
 let conflictsCount = 0;
 let pendingByBranch: Record<string, number> = {};
-let isOnline = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
+let eventOnlineState = true;
 let devNetworkMode: DevNetworkMode = 'online';
 let isSyncingQueue = false;
 let queueProgress: { processed: number; total: number } | null = null;
@@ -106,6 +106,16 @@ let externalPendingPersistChecker: (() => boolean) | null = null;
 
 let toastUpdaterFn: ((payload: ToastStatusUpdatePayload) => void) | null = null;
 let queueFlushSchedulerFn: ((delayMs?: number) => void) | null = null;
+
+function isNavigatorOnline(): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
+    ? navigator.onLine
+    : true;
+}
+
+function getBrowserOnline(): boolean {
+  return eventOnlineState && isNavigatorOnline();
+}
 
 let cachedSnapshot: SyncLedgerSnapshot = buildSnapshot();
 
@@ -122,7 +132,7 @@ function buildSnapshot(): SyncLedgerSnapshot {
     dirtyFormsCount: dirtyForms.length,
     dirtyForms,
     pendingByBranch: { ...pendingByBranch },
-    isOnline,
+    isOnline: getBrowserOnline(),
     devNetworkMode,
     isSyncingQueue,
     queueProgress,
@@ -391,7 +401,7 @@ export function getDevNetworkMode(): DevNetworkMode {
 }
 
 export function isEffectiveOnline(): boolean {
-  return isOnline && devNetworkMode !== 'offline';
+  return getBrowserOnline() && devNetworkMode !== 'offline';
 }
 
 export function registerDirtyForm(formId: string, label: string, branchId?: string): void {
@@ -536,19 +546,19 @@ export function awaitBranchWrites(branchId?: string, timeoutMs = 15000): Promise
 }
 
 // Single global online/offline/visibility registration (zero polling intervals)
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('online', () => {
-    isOnline = true;
+    eventOnlineState = true;
     emitChange();
     queueFlushSchedulerFn?.(150);
   });
 
   window.addEventListener('offline', () => {
-    isOnline = false;
+    eventOnlineState = false;
     emitChange();
   });
 
-  if (typeof document !== 'undefined') {
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && isEffectiveOnline() && pendingQueueCount > 0) {
         queueFlushSchedulerFn?.(200);

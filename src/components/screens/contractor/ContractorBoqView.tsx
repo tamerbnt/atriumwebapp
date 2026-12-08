@@ -15,6 +15,7 @@ import {
   shallowEqualObjects,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
@@ -64,6 +65,7 @@ export const ContractorBoqView: React.FC<any> = () => {
     account,
     language,
     currentBusiness,
+    currentBusinessConfig,
     currentBranch,
     branches,
     currentUser,
@@ -75,6 +77,7 @@ export const ContractorBoqView: React.FC<any> = () => {
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
@@ -87,6 +90,7 @@ export const ContractorBoqView: React.FC<any> = () => {
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const defaultBoqUnit = (currentBusinessConfig.categorySettings?.defaultSituationsUnit || 'm2') as ContractorBoqItem['unit'];
 
   const { boqItems, projects, dgps, selectedProjectId, addBoqItem, updateBoqItem, deleteBoqItem } =
     useContractorData();
@@ -113,7 +117,7 @@ export const ContractorBoqView: React.FC<any> = () => {
 
   const [itemCode, setItemCode] = useState('05.01');
   const [designation, setDesignation] = useState('');
-  const [unit, setUnit] = useState<ContractorBoqItem['unit']>('m2');
+  const [unit, setUnit] = useState<ContractorBoqItem['unit']>(defaultBoqUnit);
   const [plannedQty, setPlannedQty] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
   const [avenantReference, setAvenantReference] = useState('');
@@ -170,13 +174,13 @@ export const ContractorBoqView: React.FC<any> = () => {
     setItemToEdit(null);
     setItemCode(`0${Math.floor(1 + Math.random() * 9)}.01`);
     setDesignation('');
-    setUnit('m2');
+    setUnit(defaultBoqUnit);
     setPlannedQty('');
     setUnitPrice('');
     setAvenantReference('');
     setTargetProjectId(projects[0]?.id || selectedProjectId);
     setIsModalOpen(true);
-  }, [projects, selectedProjectId]);
+  }, [projects, selectedProjectId, defaultBoqUnit]);
 
   const openEditModal = useCallback((item: ContractorBoqItem) => {
     setItemToEdit(item);

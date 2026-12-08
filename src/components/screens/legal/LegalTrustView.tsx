@@ -1666,8 +1666,6 @@ export const LegalTrustView: React.FC<any> = () => {
           activeLegalRole={activeLegalRole}
           practiceMode={practiceMode}
           cpcaAlertDays={cpcaAlertDays}
-          practiceMode={practiceMode}
-          cpcaAlertDays={cpcaAlertDays}
           matters={matters}
           escrowAccounts={escrowAccounts}
           holidays={holidays}

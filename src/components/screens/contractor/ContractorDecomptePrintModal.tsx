@@ -251,7 +251,7 @@ className="w-[62px] h-[62px]"
 {template.showRetenueGarantie !== false && (
 <tr>
 <td className="border border-black/[0.16] p-2">
-<span className="font-medium">Retenue de Garantie (5%)</span>
+<span className="font-medium">Retenue de Garantie ({dgp.retentionGuaranteePercent ?? 5}%)</span>
 {project?.hasBankCautionReplacement ? /* @__PURE__ */ <span className="block t-small text-emerald-600 font-semibold">
 {"(Couverte par Caution Bancaire N° "}
 {project.bankCautionReference || "BNA-2026"}

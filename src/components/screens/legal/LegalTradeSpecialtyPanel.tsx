@@ -258,7 +258,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         isRolledOver: cpcaCalculation.isRolledOver,
         rolloverReason: cpcaCalculation.rolloverReason,
         status: cpcaCalculation.isExpired
-          ? 'expired'
+          ? 'forfeited'
           : cpcaCalculation.isCritical
           ? 'critical'
           : cpcaCalculation.daysRemaining <= cpcaAlertDays

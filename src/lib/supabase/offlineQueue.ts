@@ -1047,11 +1047,13 @@ export async function flushOfflineQueue(
             const targetId = item.recordId || item.payload?.id;
 
             if (item.kind === 'upsert' && item.table && item.payload) {
-              const { data, error } = await (client as any)
+              const upsertOp = (client as any)
                 .from(item.table)
-                .upsert(item.payload, item.onConflict ? { onConflict: item.onConflict } : undefined)
-                .select(`id, ${versionCol}`)
-                .maybeSingle();
+                .upsert(item.payload, item.onConflict ? { onConflict: item.onConflict } : undefined);
+              const { data, error } =
+                (upsertOp && typeof upsertOp.select === 'function'
+                  ? await upsertOp.select(`id, ${versionCol}`).maybeSingle()
+                  : await upsertOp) || {};
               if (error) {
                 errorObj = error;
                 isConflict = isStaleVersionError(error);
@@ -1065,10 +1067,13 @@ export async function flushOfflineQueue(
                 .eq('id', item.recordId);
 
               if (item.expectedVersion !== undefined) {
-                query = query.eq(versionCol, item.expectedVersion).select(`id, ${versionCol}`);
+                query = query.eq(versionCol, item.expectedVersion);
+                if (query && typeof query.select === 'function') {
+                  query = query.select(`id, ${versionCol}`);
+                }
               }
 
-              const { data, error } = await query;
+              const { data, error } = (await query) || {};
               if (error) {
                 errorObj = error;
                 isConflict = isStaleVersionError(error);

@@ -52,10 +52,15 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	const isAr = language === "ar";
 	const [signedToken, setSignedToken] = useState("");
 	const [shareOpen, setShareOpen] = useState(false);
+	const onilSubsidyRate = currentBusinessConfig?.categorySettings?.onilSubsidyPerLiterDzd ?? 12;
+	const onilMilkPrice = currentBusinessConfig?.categorySettings?.onilMilkPricePerLiterDzd ?? 48;
+	const businessCurrency = currentBusinessConfig?.currency || "DZD";
+	const primaryDairyName = milkingRecords[0]?.destinationDairy || "Laiterie Publique Giplait Draa Ben Khedda";
 	const totalGrossLiters = milkingRecords.reduce((acc, m) => acc + m.totalTankLiters, 0);
 	const totalRejectedLiters = milkingRecords.reduce((acc, m) => acc + m.rejectedWithholdingLiters, 0);
 	const totalConformingLiters = milkingRecords.reduce((acc, m) => acc + m.conformingLiters, 0);
 	const totalSubsidyDzd = milkingRecords.reduce((acc, m) => acc + m.onilTotalSubsidyDzd, 0);
+	const totalMilkSaleValue = Math.round(totalConformingLiters * onilMilkPrice);
 	const bordereauRef = `ONIL-${currentBusiness?.id?.slice(0, 6).toUpperCase() || "AGRI"}-${milkingRecords[0]?.sessionDate?.slice(0, 7) || new Date().toISOString().slice(0, 7)}`;
 
 	useEffect(() => {
@@ -170,14 +175,14 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 </div>
 <div className="space-y-2 border-l border-black/[0.09] pl-4">
 <span className="font-semibold text-black block t-small">Laiterie de Transformation Agréée</span>
-<p className="font-semibold text-black t-label">Laiterie Publique Giplait Draa Ben Khedda</p>
+<p className="font-semibold text-black t-label">{primaryDairyName}</p>
 <p className="text-black/75">
 {"Agrément Sanitaire N°: "}
 <span className="tabular-nums font-semibold">DSV-15-LAIT-084</span>
 </p>
 <p className="text-black/75">
 {"Taux de Subvention État: "}
-<span className="font-semibold text-emerald-700">12,00 DA / Litre conforme</span>
+<span className="font-semibold text-emerald-700">{onilSubsidyRate.toFixed(2)} {businessCurrency} / Litre conforme · Collecte {onilMilkPrice} {businessCurrency}/L</span>
 </p>
 <p className="text-black/75">
 {"Période de Livraison: "}
@@ -196,7 +201,7 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 <th className="border border-black/[0.14] p-2 font-semibold text-right">Volume Brut</th>
 <th className="border border-black/[0.14] p-2 font-semibold text-right">Lait Retenu (Antibiotique)</th>
 <th className="border border-black/[0.14] p-2 font-semibold text-right">Volume Conforme</th>
-<th className="border border-black/[0.14] p-2 font-semibold text-right">Prime ONIL (12 DA)</th>
+<th className="border border-black/[0.14] p-2 font-semibold text-right">Prime ONIL ({onilSubsidyRate} {businessCurrency})</th>
 </tr>
 </thead>
 <tbody>
@@ -232,7 +237,10 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 {totalConformingLiters}
 {" L"}
 </td>
-<td className="border border-black/[0.14] p-2 text-right tabular-nums text-emerald-800 font-semibold t-label">{formatMoney(totalSubsidyDzd)}</td>
+<td className="border border-black/[0.14] p-2 text-right tabular-nums text-emerald-800 font-semibold t-label">
+{formatMoney(totalSubsidyDzd, businessCurrency)}
+<span className="block t-small font-normal text-black/65">Collecte: {formatMoney(totalMilkSaleValue, businessCurrency)}</span>
+</td>
 </tr>
 </tfoot>
 </table>
@@ -272,7 +280,7 @@ onClose={() => setShareOpen(false)}
 language={language as "fr" | "en" | "ar"}
 title={`Bordereau ONIL ${bordereauRef}`}
 subtitle={`${currentBusiness?.name || "Exploitation"} · ${totalConformingLiters} L`}
-shareText={`Bordereau ONIL ${bordereauRef}\nVolume conforme: ${totalConformingLiters} L\nPrime ONIL (12 DA/L): ${formatMoney(totalSubsidyDzd)}`}
+shareText={`Bordereau ONIL ${bordereauRef}\nVolume conforme: ${totalConformingLiters} L\nPrime ONIL (${onilSubsidyRate} ${businessCurrency}/L): ${formatMoney(totalSubsidyDzd, businessCurrency)}`}
 verifyUrl={verifyUrl}
 qrValue={verifyUrl}
 pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}

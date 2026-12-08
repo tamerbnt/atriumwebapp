@@ -151,24 +151,29 @@ export const PosFinanceView: React.FC = () => {
   );
   const negVariancePinThresholdDzd = centimesToDzd(negVariancePinThresholdCentimes);
 
-  const defaultOpeningFloatDzd = Math.max(
-    0,
-    currentBusinessConfig?.categorySettings?.openingCashFloatDzd ?? 15000
-  );
+  const configuredOpeningFloatDzd = currentBusinessConfig?.categorySettings?.openingCashFloatDzd;
+  const hasConfiguredOpeningFloat = typeof configuredOpeningFloatDzd === 'number' && Number.isFinite(configuredOpeningFloatDzd);
+  const defaultOpeningFloatDzd = Math.max(0, configuredOpeningFloatDzd ?? 0);
   const openSession = useMemo(
     () => posCashSessions.find((cs) => cs.status === 'open') || null,
     [posCashSessions]
   );
   const [openingFloatInput, setOpeningFloatInput] = useState<string>(() =>
-    openSession ? String(centimesToDzd(openSession.openingFloatCentimes)) : String(defaultOpeningFloatDzd)
+    openSession
+      ? String(centimesToDzd(openSession.openingFloatCentimes))
+      : hasConfiguredOpeningFloat
+      ? String(defaultOpeningFloatDzd)
+      : ''
   );
   useEffect(() => {
     if (openSession) {
       setOpeningFloatInput(String(centimesToDzd(openSession.openingFloatCentimes)));
-    } else {
+    } else if (hasConfiguredOpeningFloat) {
       setOpeningFloatInput(String(defaultOpeningFloatDzd));
+    } else {
+      setOpeningFloatInput('');
     }
-  }, [openSession?.id, openSession?.openingFloatCentimes, defaultOpeningFloatDzd]);
+  }, [openSession?.id, openSession?.openingFloatCentimes, defaultOpeningFloatDzd, hasConfiguredOpeningFloat]);
   const [drawerFloatError, setDrawerFloatError] = useState<string | null>(null);
   const [expenseFormError, setExpenseFormError] = useState<string | null>(null);
 

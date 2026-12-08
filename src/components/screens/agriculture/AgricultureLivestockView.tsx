@@ -26,6 +26,7 @@ import {
   shallowEqualObjects,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
@@ -101,6 +102,7 @@ export const AgricultureLivestockView: React.FC = () => {
     account,
     language,
     currentBusiness,
+    currentBusinessConfig,
     currentBranch,
     branches,
     currentUser,
@@ -112,6 +114,7 @@ export const AgricultureLivestockView: React.FC = () => {
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
@@ -124,6 +127,8 @@ export const AgricultureLivestockView: React.FC = () => {
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const onilSubsidyRate = currentBusinessConfig.categorySettings?.onilSubsidyPerLiterDzd ?? 12;
+  const businessCurrency = currentBusinessConfig.currency || 'DZD';
 
   const {
     livestock,
@@ -830,7 +835,7 @@ export const AgricultureLivestockView: React.FC = () => {
         'Température °C',
         'Laiterie',
         'BL N°',
-        'Prime ONIL (12 DA/L)',
+        `Prime ONIL (${onilSubsidyRate} ${businessCurrency}/L)`,
       ];
       const rows = sortedMilking.map((m) => [
         m.sessionDate,
@@ -851,7 +856,7 @@ export const AgricultureLivestockView: React.FC = () => {
       );
     }
     showToast(isAr ? 'تم تصدير ملف CSV' : 'Export CSV généré', 'info');
-  }, [activeTabMode, sortedAnimals, sortedMilking, branchesById, currentBranch, language, isAr, getAnimalToken]);
+  }, [activeTabMode, sortedAnimals, sortedMilking, branchesById, currentBranch, language, isAr, getAnimalToken, onilSubsidyRate, businessCurrency]);
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
@@ -1114,7 +1119,7 @@ export const AgricultureLivestockView: React.FC = () => {
       },
       {
         key: 'onilTotalSubsidyDzd',
-        header: isAr ? 'دعم أونيل (12 دج/ل)' : 'Prime ONIL (12 DA/L)',
+        header: isAr ? `دعم أونيل (${onilSubsidyRate} ${businessCurrency}/ل)` : `Prime ONIL (${onilSubsidyRate} ${businessCurrency}/L)`,
         width: '1.4*',
         sortable: true,
         renderCell: (m) => (
@@ -1149,7 +1154,7 @@ export const AgricultureLivestockView: React.FC = () => {
         ),
       },
     ],
-    [isAr, isEn, branchesById, currentBranch, language]
+    [isAr, isEn, branchesById, currentBranch, language, onilSubsidyRate, businessCurrency]
   );
 
   const getAnimalRowMeta = useCallback(
@@ -1281,13 +1286,13 @@ export const AgricultureLivestockView: React.FC = () => {
           tertiaryText: `Tank +${m.tankTemperatureCelsius}°C`,
         },
         detailCol3: {
-          heading: isAr ? 'دعم الدولة ONIL' : isEn ? 'ONIL Subsidy' : 'Prime ONIL (12 DA/L)',
+          heading: isAr ? 'دعم الدولة ONIL' : isEn ? 'ONIL Subsidy' : `Prime ONIL (${onilSubsidyRate} ${businessCurrency}/L)`,
           primaryText: `+${formatMoney(m.onilTotalSubsidyDzd, language)}`,
           secondaryText: m.sessionPeriod === 'morning' ? 'Collecte du Matin' : 'Collecte du Soir',
         },
       };
     },
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, currentBranch, language, isAr, isEn, onilSubsidyRate, businessCurrency]
   );
 
   const getMilkingFanActions = useCallback(
@@ -1385,7 +1390,7 @@ export const AgricultureLivestockView: React.FC = () => {
               onClick={() => setIsOnilModalOpen(true)}
               icon={<Milk size={14} className="text-[var(--brand-text)]" />}
             >
-              {isAr ? 'جدول دعم ONIL' : 'Bordereau ONIL (12 DA/L)'}
+              {isAr ? 'جدول دعم ONIL' : `Bordereau ONIL (${onilSubsidyRate} ${businessCurrency}/L)`}
             </AtriumButton>
           </div>
         }
@@ -1531,8 +1536,8 @@ export const AgricultureLivestockView: React.FC = () => {
                 label: isAr
                   ? 'إجمالي مستحقات دعم ONIL'
                   : isEn
-                  ? 'ONIL State Subsidy (12 DA/L)'
-                  : 'Total Prime État ONIL (12 DA/L)',
+                  ? `ONIL State Subsidy (${onilSubsidyRate} ${businessCurrency}/L)`
+                  : `Total Prime État ONIL (${onilSubsidyRate} ${businessCurrency}/L)`,
                 badgeCount: totalMonthlyDeliveredLiters,
                 badgePrefix: '',
                 badgeSuffix: 'L',
@@ -2383,7 +2388,7 @@ export const AgricultureLivestockView: React.FC = () => {
                     caption={
                       isLocked
                         ? "Interdiction d'incorporation dans le tank collectif Giplait/Soummam"
-                        : 'Éligible à la collecte laiterie & prime ONIL 12 DA/L'
+                        : `Éligible à la collecte laiterie & prime ONIL ${onilSubsidyRate} ${businessCurrency}/L`
                     }
                   />
                 </InspectorSection>
@@ -2617,7 +2622,7 @@ export const AgricultureLivestockView: React.FC = () => {
           if (tab === 'onil') {
             return (
               <>
-                <InspectorSection index={0} title="Subvention ONIL (12 DA/L)">
+                <InspectorSection index={0} title={`Subvention ONIL (${milk.onilSubsidyRateDzd ?? onilSubsidyRate} ${businessCurrency}/L)`}>
                   <InspectorBigStat
                     value={`+${formatMoney(milk.onilTotalSubsidyDzd, language)}`}
                     tone="accent"

@@ -462,7 +462,7 @@ export function getAllowedRoutesForCategoryRole(
           'analytics',
           'staff',
           'settings',
-          'realestate_mandates',
+          ...(canonicalCategory === 'real_estate' ? ['realestate_mandates'] : []),
           'trading_dashboard',
           'trading_sales',
           'trading_purchases',

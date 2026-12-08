@@ -104,7 +104,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
     }
     const actorStaffId = requireActorStaffId(scope.staffId);
     const derivedStatus: CPCADeadline['status'] = preview.isExpired
-      ? 'expired'
+      ? 'forfeited'
       : preview.isCritical
       ? 'critical'
       : preview.daysRemaining <= cpcaAlertDays

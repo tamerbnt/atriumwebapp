@@ -5,6 +5,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
@@ -27,17 +28,19 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
   onSave,
   initialData,
 }) => {
-  const { account, language, currentBusiness, currentBranch, currentUser } = useAtriumSelector(
+  const { account, language, currentBusiness, currentBusinessConfig, currentBranch, currentUser } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
     }),
     shallowEqualObjects
   );
   const isAr = language === 'ar';
+  const waterQuotaPerHa = currentBusinessConfig.categorySettings?.waterQuotaM3PerHa ?? 4500;
 
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -110,6 +113,14 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
       return;
     }
 
+      const parsedQuota = parseFloat(anrhAnnualQuotaM3);
+      const resolvedAnrhQuota =
+        anrhAnnualQuotaM3.trim() !== '' && Number.isFinite(parsedQuota)
+          ? Math.max(0, parsedQuota)
+          : irrigationType === 'Rainfed'
+          ? 0
+          : Math.round(surfaceVal * waterQuotaPerHa);
+
     const payload: AgriParcel = {
       id: initialData?.id || `parc_${Date.now()}`,
       accountId: activeAccountId,
@@ -123,7 +134,7 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
       cadastralDeedRef: cadastralDeedRef.trim(),
       surfaceHectares: surfaceVal,
       irrigationType,
-      anrhAnnualQuotaM3: parseFloat(anrhAnnualQuotaM3) || 0,
+      anrhAnnualQuotaM3: resolvedAnrhQuota,
       anrhConsumedM3: initialData?.anrhConsumedM3 || 0,
       soilType: soilType.trim(),
       currentCrop: currentCrop.trim(),
@@ -286,7 +297,7 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
               type="number"
               value={anrhAnnualQuotaM3}
               onChange={setAnrhAnnualQuotaM3}
-              placeholder="Ex: 50000"
+              placeholder={`Ex: ${Math.round((parseFloat(surfaceHectares) || 5) * waterQuotaPerHa)}`}
               width="100%"
               height={40}
               corner={12}

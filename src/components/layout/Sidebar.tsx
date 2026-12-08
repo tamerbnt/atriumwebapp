@@ -2676,8 +2676,13 @@ const SidebarInner: React.FC<SidebarProps> = ({
     return { item: it, rawGroup: g, idx };
   });
 
-  // Compact tiny role menus (<= 4 visible items) into clean 2-group layout (Principal + Context Operations)
-  const useCompactTwoGroups = visibleItems.length <= 4;
+  // Compact tiny role menus (<= 4 core domain items without Settings) into clean 2-group layout (Principal + Context Operations)
+  const coreMenuItemsCount = visibleItems.filter(
+    (it) => !['tasks', 'website', 'bi_reports', 'preferences'].includes(it.id)
+  ).length;
+  const useCompactTwoGroups =
+    visibleItems.length <= 4 ||
+    (coreMenuItemsCount <= 4 && !visibleItems.some((it) => it.id === 'settings'));
   const bucketed = rawBucketed.map((entry) => {
     let group: GroupKey = entry.rawGroup;
     if (useCompactTwoGroups && (group === 'gestion' || group === 'systeme')) {

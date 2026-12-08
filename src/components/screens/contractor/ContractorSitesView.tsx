@@ -411,7 +411,7 @@ export const ContractorSitesView: React.FC = () => {
       'Agence / Direction',
       'Localisation',
       'Montant DZD',
-      'Retenue 5%',
+      'Retenue de Garantie',
       'Avancement %',
       'Statut',
       'Conducteur',

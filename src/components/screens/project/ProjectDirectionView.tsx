@@ -344,9 +344,15 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     'approvals',
     'reports',
   ] as const;
-  const resolvedSubScreen = DIR_VALID_SCREENS.includes(
-    activePmSubScreen as (typeof DIR_VALID_SCREENS)[number]
-  )
+  const isInitialTabPendingSync =
+    Boolean(initialTab) &&
+    prevInitialTabRef.current !== initialTab &&
+    DIR_VALID_SCREENS.includes(initialTab as (typeof DIR_VALID_SCREENS)[number]);
+  const resolvedSubScreen = isInitialTabPendingSync
+    ? initialTab
+    : DIR_VALID_SCREENS.includes(
+        activePmSubScreen as (typeof DIR_VALID_SCREENS)[number]
+      )
     ? activePmSubScreen
     : initialTab || 'dashboard';
 

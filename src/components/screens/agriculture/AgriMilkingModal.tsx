@@ -9,6 +9,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   showToast,
 } from '../../../services/store';
@@ -31,11 +32,12 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
   onSave,
   dairyCows,
 }) => {
-  const { account, language, currentBusiness, currentBranch, currentUser } = useAtriumSelector(
+  const { account, language, currentBusiness, currentBusinessConfig, currentBranch, currentUser } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
     }),
@@ -43,12 +45,16 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
   );
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const onilSubsidyRate = currentBusinessConfig.categorySettings?.onilSubsidyPerLiterDzd ?? 12;
+  const onilMilkPrice = currentBusinessConfig.categorySettings?.onilMilkPricePerLiterDzd ?? 48;
+  const businessCurrency = currentBusinessConfig.currency || 'DZD';
 
   const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [sessionPeriod, setSessionPeriod] = useState<'morning' | 'evening'>('morning');
   const [totalTankLiters, setTotalTankLiters] = useState('');
   const [tankTemperature, setTankTemperature] = useState('');
   const [destinationDairy, setDestinationDairy] = useState('Laiterie Giplait Draa Ben Khedda');
+  const [customDairyName, setCustomDairyName] = useState('');
   const [dairyDeliverySlipNo, setDairyDeliverySlipNo] = useState('');
   const [fatContentMg, setFatContentMg] = useState('');
   const [density, setDensity] = useState('');
@@ -76,9 +82,10 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
     tankTemperatureCelsius: isTempEntered ? parsedTemp : 4.0,
     manualRejectedLiters: rejectedWithholdingLiters.trim() === '' ? undefined : rejected,
     dairyCows,
-    subsidyRateDzd: 12.0,
+    subsidyRateDzd: onilSubsidyRate,
   });
-  const subsidy = computeOnilMilkSubsidy(total, rejected, 12.0);
+  const subsidy = computeOnilMilkSubsidy(total, rejected, onilSubsidyRate);
+  const estimatedCollectionValue = Math.round(subsidy.conformingLiters * onilMilkPrice);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,6 +135,10 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
       });
       return;
     }
+    const resolvedDairyName =
+      destinationDairy === '__custom__'
+        ? customDairyName.trim() || 'Laiterie Agréée Régionale'
+        : destinationDairy.trim();
     const payload: AgriMilkingRecord = {
       id: `milk_${Date.now()}`,
       accountId: activeAccountId,
@@ -140,11 +151,11 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
       rejectedWithholdingLiters: rejected,
       conformingLiters: subsidy.conformingLiters,
       tankTemperatureCelsius: parsedTemp,
-      destinationDairy: destinationDairy.trim(),
+      destinationDairy: resolvedDairyName,
       dairyDeliverySlipNo: dairyDeliverySlipNo.trim() || undefined,
       fatContentMg: parseFloat(fatContentMg) || undefined,
       density: parseFloat(density) || undefined,
-      onilSubsidyRateDzd: 12.0,
+      onilSubsidyRateDzd: onilSubsidyRate,
       onilTotalSubsidyDzd: subsidy.subsidyAmountDzd,
       operatorStaffId: currentUser?.id || '',
       createdAt: new Date().toISOString(),
@@ -161,6 +172,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
     { value: 'Laiterie Soummam Akbou', label: 'Laiterie Soummam (Akbou, Bejaia)' },
     { value: 'Laiterie Tchin-Lait Candia Baraki', label: 'Tchin-Lait Candia (Baraki)' },
     { value: 'Laiterie Trèfle Blida', label: 'Laiterie Trèfle (Zone Industrielle Benboulaid, Blida)' },
+    { value: '__custom__', label: isAr ? 'ملبنة أخرى (إدخال مخصص)...' : isEn ? 'Other Approved Dairy (Custom)...' : 'Autre laiterie agréée (Saisie libre)...' },
   ];
 
   return (
@@ -349,16 +361,31 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <LabelSelect
-              field="DestinationDairy"
-              label={isAr ? 'الملبنة المستلمة المعتمدة *' : 'Laiterie Destinataire Agréée *'}
-              value={destinationDairy}
-              onChange={setDestinationDairy}
-              options={dairyOptions}
-              width="100%"
-              height={40}
-              corner={12}
-            />
+            <div className="space-y-2">
+              <LabelSelect
+                field="DestinationDairy"
+                label={isAr ? 'الملبنة المستلمة المعتمدة *' : 'Laiterie Destinataire Agréée *'}
+                value={destinationDairy}
+                onChange={setDestinationDairy}
+                options={dairyOptions}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              {destinationDairy === '__custom__' && (
+                <LabelInput
+                  field="CustomDestinationDairy"
+                  label={isAr ? 'اسم الملبنة الجهوية' : isEn ? 'Custom Dairy Name' : 'Nom de la Laiterie'}
+                  placeholder="Ex: Laiterie Tell Sétif"
+                  value={customDairyName}
+                  onChange={setCustomDairyName}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+              )}
+            </div>
             <LabelInput
               field="DairyDeliverySlipNo"
               label={isAr ? 'رقم وصل التسليم (BL)' : 'N° Bon de Livraison Laiterie'}
@@ -410,9 +437,15 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
               <span className="tabular-nums font-semibold">{subsidy.conformingLiters.toLocaleString()} Litres</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="font-medium">Subvention de l’État ONIL (12 DA/L) :</span>
+              <span className="font-medium">Valeur Collecte Lait ({onilMilkPrice} {businessCurrency}/L) :</span>
+              <span className="tabular-nums font-semibold">
+                {formatMoney(estimatedCollectionValue, businessCurrency)}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-medium">Subvention de l’État ONIL ({onilSubsidyRate} {businessCurrency}/L) :</span>
               <span className="tabular-nums font-semibold t-label text-[var(--brand-text)]">
-                + {formatMoney(subsidy.subsidyAmountDzd)}
+                + {formatMoney(subsidy.subsidyAmountDzd, businessCurrency)}
               </span>
             </div>
           </div>

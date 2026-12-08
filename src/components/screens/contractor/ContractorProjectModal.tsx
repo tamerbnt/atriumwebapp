@@ -6,6 +6,7 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
 } from '../../../services/store';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
@@ -30,11 +31,12 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
   onSave,
   initialData,
 }) => {
-  const { account, language, currentBusiness, currentBranch, currentUser } = useAtriumSelector(
+  const { account, language, currentBusiness, currentBusinessConfig, currentBranch, currentUser } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
     }),
@@ -42,12 +44,13 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
   );
   const { allocateDocumentNumber } = useAtriumActions();
   const isAr = language === 'ar';
+  const defaultRetPct = currentBusinessConfig.categorySettings?.retenueGarantiePercent ?? 5;
 
   const [projectName, setProjectName] = useState('');
   const [clientName, setClientName] = useState('');
   const [siteLocation, setSiteLocation] = useState('');
   const [contractAmount, setContractAmount] = useState('');
-  const [retentionPercent, setRetentionPercent] = useState('5');
+  const [retentionPercent, setRetentionPercent] = useState(String(defaultRetPct));
   const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
   const [targetEndDate, setTargetEndDate] = useState('');
   const [supervisorName, setSupervisorName] = useState('');
@@ -71,14 +74,14 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
       setClientName('');
       setSiteLocation('');
       setContractAmount('');
-      setRetentionPercent('5');
+      setRetentionPercent(String(defaultRetPct));
       setStartDate(new Date().toISOString().split('T')[0]);
       setTargetEndDate('');
       setSupervisorName(currentUser?.fullName || '');
       setStatus('InProgress');
       setProgressPercent('0');
     }
-  }, [initialData, isOpen, currentUser?.fullName]);
+  }, [initialData, isOpen, currentUser?.fullName, defaultRetPct]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,7 +107,8 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
       return;
     }
 
-    const retPct = parseFloat(retentionPercent) || 5;
+    const parsedRetPct = parseFloat(retentionPercent);
+    const retPct = Number.isFinite(parsedRetPct) ? Math.max(0, parsedRetPct) : defaultRetPct;
 
     const payload: ContractorProject = {
       id: initialData?.id || `proj_${Date.now()}`,
@@ -225,6 +229,9 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
               value={retentionPercent}
               onChange={setRetentionPercent}
               options={[
+                ...(!['0', '5', '10'].includes(String(defaultRetPct))
+                  ? [{ value: String(defaultRetPct), label: `${defaultRetPct}% (${isAr ? 'افتراضي النشاط' : 'Défaut Paramètres'})` }]
+                  : []),
                 { value: '5', label: '5% (Standard Marchés Publics)' },
                 { value: '10', label: '10% (Privé / Sous-traitance)' },
                 { value: '0', label: '0% (Sans Retenue)' },

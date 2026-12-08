@@ -28,7 +28,6 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { MedicalConsultationModal } from './MedicalConsultationModal';
 import { MedicalWaitingRoomTvModal } from './MedicalWaitingRoomTvModal';
-import { MedicalAgendaView } from './MedicalAgendaView';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
@@ -59,7 +58,6 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
-import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const getInitials2 = (name: string): string => {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
@@ -89,7 +87,7 @@ export const MedicalQueueView: React.FC<any> = () => {
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, setScreen } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
   const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
   const isAr = language === 'ar';
@@ -104,10 +102,6 @@ export const MedicalQueueView: React.FC<any> = () => {
     addConsultation,
   } = useMedicalData();
 
-  const [activeSubView, setActiveSubView] = useState<'queue' | 'agenda'>('queue');
-  useGuideEnsureTab(['scheduler'], ['queue', 'agenda'], setActiveSubView);
-  const subViewTransition = useTabTransition(activeSubView, { kind: 'bead' });
-  const displaySubView = subViewTransition.settledTab;
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -552,15 +546,26 @@ export const MedicalQueueView: React.FC<any> = () => {
         icon={<Clock size={22} />}
         title={isAr ? 'الانتظار' : language === 'en' ? 'Queue' : 'Attente'}
         secondaryActions={
-          <AtriumButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => setIsTvModalOpen(true)}
-            icon={<Tv size={14} className="text-[#0D9488]" />}
-          >
-            {isAr ? 'شاشة الانتظار' : "Écran TV Salle d'Attente"}
-          </AtriumButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setScreen('agenda')}
+              icon={<Calendar size={14} className="text-[var(--pri)]" />}
+            >
+              {isAr ? 'أجندة المواعيد' : isFr ? 'Agenda Multi-Médecins' : 'Multi-Doctor Agenda'}
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsTvModalOpen(true)}
+              icon={<Tv size={14} className="text-[#0D9488]" />}
+            >
+              {isAr ? 'شاشة الانتظار' : "Écran TV Salle d'Attente"}
+            </AtriumButton>
+          </div>
         }
         primaryAction={{
           label: isAr ? 'قبول مريض جديد' : isFr ? 'Admettre un Patient' : 'Admit Patient',
@@ -570,45 +575,7 @@ export const MedicalQueueView: React.FC<any> = () => {
         }}
       />
 
-      <BeadTabs
-        value={activeSubView}
-        onValueChange={(val) => setActiveSubView(val as 'queue' | 'agenda')}
-        onTransitionSettle={subViewTransition.notifySettled}
-        aria-label={isAr ? 'أقسام الانتظار' : 'Sections Attente'}
-        options={[
-          {
-            value: 'queue',
-            icon: <Clock size={14} />,
-            label: isAr ? 'قائمة الفرز' : 'File de Triage',
-          },
-          {
-            value: 'agenda',
-            icon: <Calendar size={14} />,
-            label: isAr ? 'أجندة المواعيد' : 'Agenda Multi-Médecins',
-          },
-        ]}
-      />
-
-      <TabTransitionPanel
-        isSwitching={subViewTransition.isSwitching}
-        revealKey={subViewTransition.revealKey}
-        skeleton={
-          <VerticalTabSkeleton
-            preset={
-              activeSubView === 'agenda'
-                ? 'scheduler'
-                : displayLayout === 'visual_queue' || viewMode === 'grid'
-                ? 'collection_grid'
-                : 'collection_table'
-            }
-          />
-        }
-      >
-      {displaySubView === 'agenda' ? (
-        <MedicalAgendaView />
-      ) : (
-        <>
-          <ScreenKpiBanner
+      <ScreenKpiBanner
             heading={
               isAr
                 ? 'مؤشرات تدفق المرضى وأوقات الانتظار'
@@ -1204,9 +1171,6 @@ export const MedicalQueueView: React.FC<any> = () => {
               </div>
             )}
           />
-        </>
-      )}
-      </TabTransitionPanel>
 
       <MedicalConsultationModal
         isOpen={isConsultModalOpen}
