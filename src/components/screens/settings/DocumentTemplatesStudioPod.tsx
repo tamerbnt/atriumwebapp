@@ -251,20 +251,11 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
             >
               <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <h3 className="t-pod text-[var(--ink)]">
-                {viewMode === 'templates'
-                  ? L('Document Templates', 'Modèles de documents', 'نماذج المستندات')
-                  : L('Default Templates Matrix', 'Modèles par défaut', 'النماذج الافتراضية')}
-              </h3>
-              <p className="t-cap text-[var(--muted)]">
-                {L(
-                  'Customize branding, columns, legal identifiers, and tax rules for invoices, quotes, and sector printouts.',
-                  'Personnalisez l’apparence, les mentions légales et les calculs de vos factures, devis et documents métier.',
-                  'تخصيص المظهر والأعمدة والمعرفات القانونية وقواعد الضريبة للطباعة.'
-                )}
-              </p>
-            </div>
+            <h3 className="t-pod text-[var(--ink)]">
+              {viewMode === 'templates'
+                ? L('Document Templates', 'Modèles de documents', 'نماذج المستندات')
+                : L('Default Templates Matrix', 'Modèles par défaut', 'النماذج الافتراضية')}
+            </h3>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">

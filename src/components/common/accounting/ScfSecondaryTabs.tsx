@@ -96,22 +96,13 @@ const ScfQueueTab: React.FC<{ canManagePeriods: boolean }> = ({ canManagePeriods
   return (
     <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="t-label font-semibold text-[var(--ink)]">
-            {isAr
-              ? 'قائمة القيود المعلقة وإعادة المحاولة'
-              : isEn
-                ? 'Unposted Queue & Failure Recovery'
-                : 'Écritures en Attente & File de Reprise SCF'}
-          </h3>
-          <p className="t-cap text-[var(--muted)]">
-            {isAr
-              ? 'لا يتم تجاهل أي قيد مرفوض: أعد فتح الفترة أو أعد المحاولة.'
-              : isEn
-                ? 'No failed posting is silently dropped. Resolve period locks or errors and retry.'
-                : 'Aucun rejet n’est ignoré silencieusement : déverrouillez la période et relancez le traitement.'}
-          </p>
-        </div>
+        <h3 className="t-label font-semibold text-[var(--ink)]">
+          {isAr
+            ? 'قائمة القيود المعلقة وإعادة المحاولة'
+            : isEn
+              ? 'Unposted Queue & Failure Recovery'
+              : 'Écritures en Attente & File de Reprise SCF'}
+        </h3>
       </div>
 
       {scfPostingFailures.length === 0 ? (

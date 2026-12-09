@@ -88,18 +88,9 @@ export const CrmPartyMergeModal: React.FC<CrmPartyMergeModalProps> = ({
               <div className="w-10 h-10 rounded-2xl bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] grid place-items-center">
                 <GitMerge size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <div>
-                <h3 className="font-semibold t-title m-0 text-[var(--ink)]">
-                  {L('Merge Duplicate Contacts', 'Fusionner deux fiches tiers', 'دمج ملفين مكررين')}
-                </h3>
-                <p className="t-small text-[var(--muted)] m-0">
-                  {L(
-                    'All links, documents, payments, notes, tasks, and delivery logs move atomically to the primary profile.',
-                    'Tous les liens, pièces, paiements, notes, tâches et journaux d’envoi sont transférés vers la fiche principale.',
-                    'سيتم نقل جميع الروابط والفواتير والمدفوعات والملاحظات والمهام وسجل الإرسال تلقائياً إلى الملف الرئيسي.'
-                  )}
-                </p>
-              </div>
+              <h3 className="font-semibold t-title m-0 text-[var(--ink)]">
+                {L('Merge Duplicate Contacts', 'Fusionner deux fiches tiers', 'دمج ملفين مكررين')}
+              </h3>
             </div>
             <button
               type="button"

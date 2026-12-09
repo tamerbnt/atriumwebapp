@@ -867,18 +867,9 @@ export const TradingFinanceView: React.FC = () => {
       {retentionDocs.length > 0 && (
         <ScreenPod>
           <div className="flex items-center justify-between mb-3">
-            <div>
-              <h3 className="t-small font-semibold text-[var(--ink)]">
-                {isAr ? 'مبالغ الضمان المحتجزة' : isEn ? 'Guarantee Retentions Held' : 'Retenues de Garantie Détenues'}
-              </h3>
-              <p className="t-cap text-[var(--muted)]">
-                {isAr
-                  ? 'تحرير جزئي أو كلي مع قيد محاسبي آلي.'
-                  : isEn
-                  ? 'Partial or full retention release with automated SCF treasury posting.'
-                  : 'Libération partielle ou totale avec écriture de trésorerie SCF automatique.'}
-              </p>
-            </div>
+            <h3 className="t-small font-semibold text-[var(--ink)]">
+              {isAr ? 'مبالغ الضمان المحتجزة' : isEn ? 'Guarantee Retentions Held' : 'Retenues de Garantie Détenues'}
+            </h3>
             <span className="t-cap tabular-nums font-semibold text-[var(--muted)]">
               {retentionDocs.length}
             </span>

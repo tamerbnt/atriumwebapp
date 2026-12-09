@@ -2129,18 +2129,9 @@ export const VenueInventoryView: React.FC = () => {
           className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden max-h-[92vh] overflow-y-auto"
         >
             <div className="p-6 border-b border-[var(--atr-divider)] flex items-center justify-between">
-              <div>
-                <h3 className="t-pod font-semibold text-[var(--ink)]">
-                  {unitToEdit ? t('venue_inv_btn_edit') : t('venue_inv_btn_new_space')}
-                </h3>
-                <p className="t-cap text-[var(--muted)] mt-0.5">
-                  {isAr
-                    ? 'تكوين مواصفات القاعة، الطاقة الاستيعابية والتعريفات'
-                    : isFr
-                    ? 'Configurer les caractéristiques, tarifs et équipements'
-                    : 'Set up space specifications, guest capacity, and hire rates'}
-                </p>
-              </div>
+              <h3 className="t-pod font-semibold text-[var(--ink)]">
+                {unitToEdit ? t('venue_inv_btn_edit') : t('venue_inv_btn_new_space')}
+              </h3>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}

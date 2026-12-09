@@ -1607,18 +1607,12 @@ export const TasksWorkspace: React.FC = () => {
     );
   }
 
-  const branchTitle =
-    currentBranch?.name && currentBranch.name !== currentBusiness.displayName
-      ? ` · ${currentBranch.name}`
-      : '';
-
   return (
     <div className="space-y-6 animate-in fade-in duration-200 relative">
       {/* Header matching MembershipMembersView */}
       <ScreenHeaderBar
         icon={<CheckSquare size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L('Tasks & Daily Routines', 'Tâches & Routines', 'المهام والروتين اليومي')}
-        subtitle={`${currentBusiness.displayName || currentBusiness.name}${branchTitle} · ${teams[0]?.name || category}`}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
             <Button

@@ -122,20 +122,13 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
           >
             <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
-          <div>
-            <h4 className="t-pod text-[var(--text-1)] dark:text-white">
-              {L(
-                'Vacataire Hourly Teaching Payroll',
-                'Paie Horaire des Enseignants Vacataires',
-                'رواتب الأساتذة المتعاقدين بالساعة'
-              )}
-            </h4>
-            <p className="t-cap text-[var(--muted)] tabular-nums">
-              {pendingLogs.length} {L('pending', 'en attente', 'معلقة')} · {summary.pendingHours}h ·{' '}
-              {summary.pendingTotalDzd.toLocaleString()} DZD · {L('Posted:', 'Transféré :', 'مرحل:')}{' '}
-              {summary.postedTotalDzd.toLocaleString()} DZD
-            </p>
-          </div>
+          <h4 className="t-pod text-[var(--text-1)] dark:text-white">
+            {L(
+              'Vacataire Hourly Teaching Payroll',
+              'Paie Horaire des Enseignants Vacataires',
+              'رواتب الأساتذة المتعاقدين بالساعة'
+            )}
+          </h4>
         </div>
 
         <div className="flex items-center gap-2">

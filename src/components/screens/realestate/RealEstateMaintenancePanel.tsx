@@ -140,19 +140,10 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
     <ScreenPod>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wrench size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-              <span>{L('Maintenance Tickets & Owner Chargebacks', 'Sinistres, Travaux & Imputation Bailleur', 'تذاكر الصيانة والخصم على الملاك')}</span>
-            </h2>
-            <p className="t-cap text-[var(--muted)] mt-0.5">
-              {L(
-                'Owner-imputed repairs automatically debit the Landlord Ledger before payout.',
-                'Les travaux imputés au bailleur débitent automatiquement son grand livre avant reversement.',
-                'تخصم تكاليف الصيانة المحملة على المالك تلقائياً من كشف حسابه قبل التحويل.'
-              )}
-            </p>
-          </div>
+          <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wrench size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+            <span>{L('Maintenance Tickets & Owner Chargebacks', 'Sinistres, Travaux & Imputation Bailleur', 'تذاكر الصيانة والخصم على الملاك')}</span>
+          </h2>
           <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
             {L('New Maintenance Ticket', 'Nouveau Ticket Travaux', 'تذكرة صيانة جديدة')}
           </AtriumButton>

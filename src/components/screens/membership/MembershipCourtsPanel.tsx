@@ -136,18 +136,9 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
     <div data-testid="membership-courts-panel" className="space-y-6">
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--atr-divider)]">
-          <div>
-            <h2 className="t-card font-semibold text-[var(--ink)]">
-              {L('Courts, Lanes & Sports Resources', 'Terrains, Couloirs & Ressources', 'الملاعب والممرات والمرافق')}
-            </h2>
-            <p className="t-cap text-[var(--muted)]">
-              {L(
-                'Shared booking calendar for padel, tennis, pool lanes, and private studios.',
-                'Réservations partagées : padel, tennis, couloirs piscine et studios privés.',
-                'حجوزات مشتركة للملاعب، الممرات والاستوديوهات الخاصة.'
-              )}
-            </p>
-          </div>
+          <h2 className="t-card font-semibold text-[var(--ink)]">
+            {L('Courts, Lanes & Sports Resources', 'Terrains, Couloirs & Ressources', 'الملاعب والممرات والمرافق')}
+          </h2>
           <div className="flex items-center gap-2">
             <Button type="button" tone="soft" size={36} onClick={() => setIsAddUnitOpen(true)}>
               <Plus size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />

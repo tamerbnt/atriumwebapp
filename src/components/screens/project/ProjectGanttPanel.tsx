@@ -123,15 +123,6 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
               <h2 className="t-pod font-semibold text-[var(--ink)] mt-0.5">
                 {t('pm_depth_gantt_title')}
               </h2>
-              <p className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
-                {gantt.windowStart} → {gantt.windowEnd} · {gantt.totalDays}{' '}
-                {isAr ? 'يوم' : isEn ? 'days' : 'jours'}
-                {overdueCount > 0 && (
-                  <span className="ml-2 text-red-600 dark:text-red-400 font-semibold">
-                    · {overdueCount} {t('pm_depth_overdue')}
-                  </span>
-                )}
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

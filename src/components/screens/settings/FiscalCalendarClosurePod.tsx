@@ -151,22 +151,13 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
             >
               <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div className="flex flex-col gap-[var(--s1,4px)]">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="t-pod text-[var(--ink)]">
-                  {L('Fiscal Year & Closure', 'Exercice comptable', 'السنة المالية والإغلاق')}
-                </h3>
-                <span className="t-cap text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] font-semibold tabular-nums">
-                  · {L('Active FY', 'Exercice actif', 'السنة النشطة')} {activeFiscalYear}
-                </span>
-              </div>
-              <p className="t-cap text-[var(--muted)]">
-                {L(
-                  'Configure fiscal year start date, soft-close alerts, and future date guardrails.',
-                  "L'exercice de l'entreprise et les dates autorisées sur les documents et les écritures.",
-                  'تحديد بداية السنة المالية والتنبيهات غير المانعة لتواريخ المستندات والقيود.'
-                )}
-              </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="t-pod text-[var(--ink)]">
+                {L('Fiscal Year & Closure', 'Exercice comptable', 'السنة المالية والإغلاق')}
+              </h3>
+              <span className="t-cap text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] font-semibold tabular-nums">
+                · {L('Active FY', 'Exercice actif', 'السنة النشطة')} {activeFiscalYear}
+              </span>
             </div>
           </div>
           {canEdit && (

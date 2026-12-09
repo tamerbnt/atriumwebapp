@@ -787,19 +787,10 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Disc size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <span>{L('Seasonal Tire Storage (Hôtel Pneus)', 'Hôtel Pneus & Gardiennage Saisonnier', 'مستودع حفظ الإطارات الموسمية')}</span>
-                </h2>
-                <p className="t-cap text-[var(--muted)] mt-0.5">
-                  {L(
-                    'Monitors tread depth (< 3.0mm wear alert) and seasonal swap due dates.',
-                    'Suivi des racks, profondeur des sculptures (< 3.0 mm) et dates de permutation saisonnière.',
-                    'تتبع الرفوف وتنبيهات تآكل الإطارات وتواريخ الاستبدال الموسمي.'
-                  )}
-                </p>
-              </div>
+              <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Disc size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                <span>{L('Seasonal Tire Storage (Hôtel Pneus)', 'Hôtel Pneus & Gardiennage Saisonnier', 'مستودع حفظ الإطارات الموسمية')}</span>
+              </h2>
             </div>
 
             {tireStorage.length === 0 ? (

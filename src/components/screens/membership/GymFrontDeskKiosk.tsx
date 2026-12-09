@@ -1186,14 +1186,9 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   >
                     <Ticket size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
-                  <div>
-                    <h3 className="t-card font-semibold text-[var(--ink)]">
-                      {isRtl ? 'إصدار تذكرة حصة منفردة (Pass)' : 'Émission Pass Séance Libre'}
-                    </h3>
-                    <p className="t-cap text-[var(--muted)]">
-                      {isRtl ? 'تسجيل دخول الزائر غير المشترك' : 'Entrée ponctuelle sans abonnement'}
-                    </p>
-                  </div>
+                  <h3 className="t-card font-semibold text-[var(--ink)]">
+                    {isRtl ? 'إصدار تذكرة حصة منفردة (Pass)' : 'Émission Pass Séance Libre'}
+                  </h3>
                 </div>
                 <button
                   type="button"

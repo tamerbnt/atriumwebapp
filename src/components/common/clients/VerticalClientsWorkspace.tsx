@@ -288,7 +288,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
   entityType,
   headerIcon,
   title,
-  subtitle,
+  subtitle: _deprecatedSubtitle,
   singularLabel,
   pluralLabel,
   roleTabs,
@@ -1703,7 +1703,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       <ScreenHeaderBar
         icon={headerIcon}
         title={title}
-        subtitle={subtitle}
         secondaryActions={headerSecondaryActions}
         primaryAction={
           isReadOnlyAuditor
@@ -2657,14 +2656,9 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               >
                 <Send size={20} strokeWidth={1.8} aria-hidden="true" />
               </span>
-              <div>
-                <h3 className="t-card font-semibold text-[var(--ink)]">
-                  {L('Bulk Omnichannel Campaign', 'Campagne Omnicanale Groupée', 'حملة تواصل جماعية')}
-                </h3>
-                <p className="t-cap text-[var(--muted)]">
-                  {bulkSelectedClients.length} {pluralLabel.toLowerCase()}
-                </p>
-              </div>
+              <h3 className="t-card font-semibold text-[var(--ink)]">
+                {L('Bulk Omnichannel Campaign', 'Campagne Omnicanale Groupée', 'حملة تواصل جماعية')}
+              </h3>
             </div>
             <button
               type="button"

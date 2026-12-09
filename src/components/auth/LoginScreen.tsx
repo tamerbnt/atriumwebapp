@@ -251,12 +251,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
             >
               <FiveCubesLogo size={26} cubeColor="var(--logo)" />
             </div>
-            <div className="flex flex-col items-center gap-[var(--ph-sub-gap,4px)]">
-              <h1 className="t-page text-white">ATRIUM</h1>
-              <p className="t-body text-[var(--text-dark-2)] max-w-xs">
-                {t('login_subtitle', language)}
-              </p>
-            </div>
+            <h1 className="t-page text-white">ATRIUM</h1>
           </div>
 
           <div className="flex flex-col gap-[var(--s2,8px)]">

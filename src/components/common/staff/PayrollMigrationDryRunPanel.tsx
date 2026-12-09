@@ -207,24 +207,15 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
     >
       {/* Header & Read-Only Guardrail Banner */}
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileSearch size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-            <h3 className="t-card font-semibold text-[var(--ink)]">
-              {isAr
-                ? 'فحص وترحيل بيانات الرواتب السحابي (7أ / 7ب)'
-                : isEn
-                ? 'Payroll Migration Inspector & Backfill (Step 7a / 7b)'
-                : 'Inspecteur & Reprise Paie Cloud (Étapes 7a / 7b)'}
-            </h3>
-          </div>
-          <p className="t-cap text-[var(--muted)]">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileSearch size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
+          <h3 className="t-card font-semibold text-[var(--ink)]">
             {isAr
-              ? 'فحص بيانات localStorage وتنفيذ ترحيل إدراج فقط (بدون حذف النسخة المحلية الاحتياطية).'
+              ? 'فحص وترحيل بيانات الرواتب السحابي (7أ / 7ب)'
               : isEn
-              ? 'Read-only diagnostic and one-time insert-only DB backfill (legacy localStorage keys preserved as read-only backup).'
-              : 'Diagnostic en lecture seule et reprise unique par insertion uniquement (caches localStorage conservés en sauvegarde).'}
-          </p>
+              ? 'Payroll Migration Inspector & Backfill (Step 7a / 7b)'
+              : 'Inspecteur & Reprise Paie Cloud (Étapes 7a / 7b)'}
+          </h3>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">

@@ -148,18 +148,9 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
       {/* Section 1: Activation, Scope & Cross-Branch */}
       <div data-sq="card" className="p-[var(--s4,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-[var(--s3,12px)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s2,8px)] pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
-          <div>
-            <h4 className="t-card font-semibold text-[var(--ink)]">
-              {L('Program Activation & Branch Scope', 'Activation & Périmètre Multi-Agences', 'التفعيل ونطاق الفروع')}
-            </h4>
-            <p className="t-cap text-[var(--muted)]">
-              {L(
-                'Control whether wallets stay scoped to one branch, the business, or the whole account group.',
-                'Définissez si les soldes sont isolés par agence, partagés par établissement ou groupe.',
-                'حدد نطاق المحفظة: فرع واحد، المؤسسة، أو المجموعة كاملة.'
-              )}
-            </p>
-          </div>
+          <h4 className="t-card font-semibold text-[var(--ink)]">
+            {L('Program Activation & Branch Scope', 'Activation & Périmètre Multi-Agences', 'التفعيل ونطاق الفروع')}
+          </h4>
           <label className="flex items-center gap-2 t-small font-semibold text-[var(--ink)] cursor-pointer">
             <input
               type="checkbox"

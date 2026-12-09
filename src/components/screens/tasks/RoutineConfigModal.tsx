@@ -190,22 +190,13 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             >
               <Settings2 size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div className="min-w-0">
-              <h2 className="t-card font-semibold text-[var(--ink)] truncate">
-                {L(
-                  'Configure Daily Routines & Templates',
-                  'Configurer les routines quotidiennes',
-                  'إعداد قوالب الروتين اليومي'
-                )}
-              </h2>
-              <p className="t-cap text-[var(--muted)] truncate">
-                {L(
-                  'Create templates, checklist steps, schedules, and default staff assignees',
-                  'Gérez vos modèles de routines, étapes, fréquences et équipes assignées',
-                  'إنشاء وتعديل القوالب والخطوات والجدول الزمني والموظفين'
-                )}
-              </p>
-            </div>
+            <h2 className="t-card font-semibold text-[var(--ink)] truncate min-w-0">
+              {L(
+                'Configure Daily Routines & Templates',
+                'Configurer les routines quotidiennes',
+                'إعداد قوالب الروتين اليومي'
+              )}
+            </h2>
           </div>
           <button
             type="button"

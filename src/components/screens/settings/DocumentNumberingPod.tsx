@@ -252,18 +252,9 @@ export const DocumentNumberingPod: React.FC = () => {
             >
               <Hash size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <h3 className="t-pod text-[var(--ink)]">
-                {L('Document Numbering', 'Numérotation des documents', 'ترقيم المستندات')}
-              </h3>
-              <p className="t-cap text-[var(--muted)]">
-                {L(
-                  'Configure reference pattern construction and reset cadence for each document type.',
-                  'Configurez la construction de la référence de chaque type de document et le moment où sa séquence repart.',
-                  'إعداد صيغة الترقيم وإعادة الضبط لكل نوع من المستندات.'
-                )}
-              </p>
-            </div>
+            <h3 className="t-pod text-[var(--ink)]">
+              {L('Document Numbering', 'Numérotation des documents', 'ترقيم المستندات')}
+            </h3>
           </div>
 
           <div className="flex items-center gap-3 t-cap text-[var(--muted)] tabular-nums shrink-0">

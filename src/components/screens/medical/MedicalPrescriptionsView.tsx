@@ -774,21 +774,14 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       {displayMainTab === 'ngap' ? (
         <ScreenPod>
           <div className="space-y-4">
-            <div>
-              <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                <span>
-                  {isAr
-                    ? 'دليل الفحوصات والأعمال الطبية (NGAP)'
-                    : 'Nomenclature Générale des Actes Professionnels (NGAP)'}
-                </span>
-              </h3>
-              <p className="t-cap text-[var(--muted)]">
+            <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span>
                 {isAr
-                  ? 'التعريفات الرسمية للضمان الاجتماعي، حصص الصندوق والتغذية التلقائية للمستهلكات'
-                  : 'Codification officielle CNAS/CASNOS, tarifs conventionnés, ticket modérateur et dépréciation du stock'}
-              </p>
-            </div>
+                  ? 'دليل الفحوصات والأعمال الطبية (NGAP)'
+                  : 'Nomenclature Générale des Actes Professionnels (NGAP)'}
+              </span>
+            </h3>
             <ScreenCollectionToolbar
               title={isAr ? 'دليل الأعمال NGAP' : 'Codification Officielle NGAP'}
               liveRegionText={`${sortedNgapActs.length} actes`}

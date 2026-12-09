@@ -245,10 +245,6 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             <h2 className="t-pod text-[var(--ink)] truncate">
               {t('phase2_reminder_title', language)}
             </h2>
-            <p className="t-cap text-[var(--muted)] truncate">
-              {activeRuleCount}/{orderedRules.length} {L('rules active', 'règles actives', 'قواعد نشطة')} ·{' '}
-              {quietHours.timezone || 'Africa/Algiers'}
-            </p>
           </div>
         </div>
 

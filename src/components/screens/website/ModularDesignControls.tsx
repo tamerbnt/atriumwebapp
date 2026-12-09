@@ -861,12 +861,9 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
         >
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <div>
-              <h3 className="t-small font-semibold text-[var(--ink)]">
-                {s.studioModulesTitle}
-              </h3>
-              <p className="t-cap text-[var(--muted)]">{s.studioModulesHint}</p>
-            </div>
+            <h3 className="t-small font-semibold text-[var(--ink)]">
+              {s.studioModulesTitle}
+            </h3>
           </div>
 
           <div className="space-y-2">

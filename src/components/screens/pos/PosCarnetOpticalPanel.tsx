@@ -160,14 +160,9 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><BookOpenCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-              <div>
-                <h2 className="t-card font-semibold text-[var(--ink)]">
-                  {L('Customer Credit Ledger (Carnet de dettes)', 'Carnet de Dettes Clients (Crédit Comptoir)', 'دفتر ديون الزبائن (الكريدت)')}
-                </h2>
-                <p className="t-cap text-[var(--muted)] tabular-nums">
-                  {L('Total Outstanding:', 'Encours total :', 'إجمالي الديون القائمة:')} <strong>{formatMoney(totalOutstandingDzd)}</strong> · {carnetSummaries.length} {L('accounts', 'comptes', 'حساب')}
-                </p>
-              </div>
+              <h2 className="t-card font-semibold text-[var(--ink)]">
+                {L('Customer Credit Ledger (Carnet de dettes)', 'Carnet de Dettes Clients (Crédit Comptoir)', 'دفتر ديون الزبائن (الكريدت)')}
+              </h2>
             </div>
             <Button
               type="button"
@@ -399,14 +394,9 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Eye size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <div>
-              <h2 className="t-card font-semibold text-[var(--ink)]">
-                {L('Optical Prescriptions & Lab Order Tracking', 'Ordonnances Optiques & Suivi Montage Atelier', 'وصفات البصريات ومتابعة ورشة العدسات')}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {prescriptions.length} {L('recorded prescription(s)', 'ordonnance(s) enregistrée(s)', 'وصفة بصرية مسجلة')}
-              </p>
-            </div>
+            <h2 className="t-card font-semibold text-[var(--ink)]">
+              {L('Optical Prescriptions & Lab Order Tracking', 'Ordonnances Optiques & Suivi Montage Atelier', 'وصفات البصريات ومتابعة ورشة العدسات')}
+            </h2>
           </div>
           <Button
             type="button"

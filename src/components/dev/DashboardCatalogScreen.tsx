@@ -97,18 +97,13 @@ export const DashboardCatalogScreen: React.FC = () => {
         className="border-0 [--sq-stroke:var(--ax-bdr)] bg-[var(--ax-slab)] p-[var(--s4,16px)] flex flex-col gap-[var(--s3,12px)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)]">
-          <div className="flex flex-col gap-[var(--s1,4px)]">
-            <div className="flex items-center gap-[var(--s2,8px)]">
-              <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[var(--ax-c1)] text-[var(--ax-tc1)]">
-                Dev catalog · Phase 1
-              </span>
-              <h2 className="t-pod">
-                Atrium Dashboard Components (19/19)
-              </h2>
-            </div>
-            <p className="t-cap text-[var(--ax-sub)]">
-              Composants dashboard parity test · states, RTL, container widths &amp; live React Profiler render timing
-            </p>
+          <div className="flex items-center gap-[var(--s2,8px)]">
+            <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[var(--ax-c1)] text-[var(--ax-tc1)]">
+              Dev catalog · Phase 1
+            </span>
+            <h2 className="t-pod">
+              Atrium Dashboard Components (19/19)
+            </h2>
           </div>
 
           <div

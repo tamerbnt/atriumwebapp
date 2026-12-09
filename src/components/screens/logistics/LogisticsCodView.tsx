@@ -1371,16 +1371,9 @@ export const LogisticsCodView: React.FC<any> = () => {
       {displayTab === 'driver_payroll' && (
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">
-            <div>
-              <h2 className="t-pod text-[var(--text-1)] dark:text-white">
-                {isAr ? 'أجور السائقين والمناديب (بيانات حية)' : 'Paie Chauffeurs & Livreurs (Agrégat Réel)'}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {isAr
-                  ? `محسوبة من ${shipments.length} طرد و${discharges.length} محاضر تبرئة (${driverPayouts.length} دفعة محفوظة)`
-                  : `Calculé depuis ${shipments.length} colis et ${discharges.length} décharges (${driverPayouts.length} paie(s) validée(s))`}
-              </p>
-            </div>
+            <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+              {isAr ? 'أجور السائقين والمناديب (بيانات حية)' : 'Paie Chauffeurs & Livreurs (Agrégat Réel)'}
+            </h2>
             <ListAdvancedMenuButton language={language} />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

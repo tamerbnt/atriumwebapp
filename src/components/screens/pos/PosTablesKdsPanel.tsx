@@ -150,18 +150,9 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><UtensilsCrossed size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <div>
-              <h2 className="t-card font-semibold text-[var(--ink)]">
-                {L('Floor Plan & Table Assignment', 'Plan de Salle & Tables', 'مخطط الصالة والطاولات')}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {L(
-                  'Click any table to take or revise an order in Register, or manage active KDS tickets below.',
-                  'Cliquez sur une table pour ouvrir/modifier sa commande en caisse ou suivez la file cuisine ci-dessous.',
-                  'انقر على طاولة لأخذ طلب أو تعديله، أو تابع طلبات المطبخ أدناه.'
-                )}
-              </p>
-            </div>
+            <h2 className="t-card font-semibold text-[var(--ink)]">
+              {L('Floor Plan & Table Assignment', 'Plan de Salle & Tables', 'مخطط الصالة والطاولات')}
+            </h2>
           </div>
           <Button
             type="button"
@@ -262,15 +253,9 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ChefHat size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <div>
-              <h2 className="t-card font-semibold text-[var(--ink)]">
-                {L('Kitchen Display Queue (KDS) & Active Orders', 'Écran Cuisine (KDS) & Commandes Actives', 'شاشة المطبخ والطلبات النشطة')}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {activeKdsOrders.length}{' '}
-                {L('active ticket(s) with immutable revision deltas', 'ticket(s) actif(s) avec suivi des modifications', 'طلب(ات) نشطة مع تتبع التعديلات')}
-              </p>
-            </div>
+            <h2 className="t-card font-semibold text-[var(--ink)]">
+              {L('Kitchen Display Queue (KDS) & Active Orders', 'Écran Cuisine (KDS) & Commandes Actives', 'شاشة المطبخ والطلبات النشطة')}
+            </h2>
           </div>
         </div>
 

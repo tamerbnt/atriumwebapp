@@ -638,11 +638,6 @@ export const ManufacturingBomView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الوصفات' : isEn ? 'Recipes' : 'Recettes'}
-        subtitle={
-          isAr
-            ? `${boms.length} تركيبة BOM · ${totalComponents} مكون صناعي`
-            : `${boms.length} nomenclatures BOM · ${totalComponents} composants intégrés`
-        }
         primaryAction={
           isReadOnlyAuditor
             ? undefined
@@ -685,21 +680,14 @@ export const ManufacturingBomView: React.FC<any> = () => {
         <ScreenPod>
           <div className="space-y-4" data-testid="mfg-cutting-optimizer-pod">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scissors size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <span>
-                    {isAr
-                      ? 'محرك تحسين التقطيع والتسعير (خشب / ألمنيوم / رخام / نسيج)'
-                      : 'Optimiseur Débit Barres (1D) & Panneaux/Dalles (2D) + Devis m²/ml'}
-                  </span>
-                </h2>
-                <p className="t-cap text-[var(--muted)]">
+              <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scissors size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                <span>
                   {isAr
-                    ? 'خوارزمية FFD مع احتساب سمك المنشار والفضلات القابلة لإعادة الاستعمال'
-                    : 'Algorithme First-Fit Decreasing avec trait de scie (kerf), chutes réutilisables et génération Devis 6.1.'}
-                </p>
-              </div>
+                    ? 'محرك تحسين التقطيع والتسعير (خشب / ألمنيوم / رخام / نسيج)'
+                    : 'Optimiseur Débit Barres (1D) & Panneaux/Dalles (2D) + Devis m²/ml'}
+                </span>
+              </h2>
               {!isReadOnlyAuditor && (
                 <div className="flex items-center gap-2 flex-wrap">
                   <AtriumButton type="button" variant="outline" size="sm" icon={<Save size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleSaveCutPlan}>

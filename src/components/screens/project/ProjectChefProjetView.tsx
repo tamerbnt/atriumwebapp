@@ -2511,13 +2511,6 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     <h3 className="t-card font-semibold text-[var(--ink)] mt-0.5">
                       {isAr ? 'إدخال فوري وترميز المخزون' : isEn ? 'Quick Entry & Asset Coding' : 'Saisie Immédiate & Codage Stock'}
                     </h3>
-                    <p className="t-cap text-[var(--muted)]">
-                      {isAr
-                        ? 'ينشئ تلقائياً مرجع أصل للوكالة عند المصادقة.'
-                        : isEn
-                        ? 'Automatically tracks indirect agency asset coding.'
-                        : "Génère automatiquement une référence d'immobilisation indirecte pour l'agence."}
-                    </p>
                   </div>
                   {purchaseSuccessMessage && (
                     <div

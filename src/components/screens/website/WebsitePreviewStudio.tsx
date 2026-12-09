@@ -339,29 +339,13 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
               >
                 <Eye size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <div className="min-w-0">
-                <h2 className="t-pod text-[var(--ink)] truncate">
-                  {L(
-                    'Live Template Studio',
-                    'Aperçu en direct du modèle',
-                    'معاينة القالب التفاعلية'
-                  )}
-                </h2>
-                <p className="t-cap text-[var(--muted)] truncate">
-                  {tpl.templateKey} ·{' '}
-                  {hasUnpublishedChanges
-                    ? L(
-                        'Draft live preview',
-                        'Brouillon en direct',
-                        'مسودة مباشرة'
-                      )
-                    : L(
-                        'Synced with published version',
-                        'Synchronisé en ligne',
-                        'متزامن مع النسخة المنشورة'
-                      )}
-                </p>
-              </div>
+              <h2 className="t-pod text-[var(--ink)] truncate min-w-0">
+                {L(
+                  'Live Template Studio',
+                  'Aperçu en direct du modèle',
+                  'معاينة القالب التفاعلية'
+                )}
+              </h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

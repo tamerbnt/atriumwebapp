@@ -639,18 +639,9 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
           <span className="w-8 h-8 rounded-[10px] bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0">
             <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />
           </span>
-          <div>
-            <h3 className="t-small font-semibold text-[var(--ink)]">
-              {titleOverride || `${terminology.registration} ${t('reg_requests_title', language)}`}
-            </h3>
-            <p className="t-cap text-[var(--muted)]">
-              {language === 'ar'
-                ? `${approvedCount} معتمد · ${pendingCount} قيد المراجعة · ${conversionRate}% تحويل`
-                : language === 'fr'
-                ? `${approvedCount} convertis · ${pendingCount} en attente · ${conversionRate}% conversion · SLA 15 min`
-                : `${approvedCount} converted · ${pendingCount} pending · ${conversionRate}% conversion · 15 min SLA`}
-            </p>
-          </div>
+          <h3 className="t-small font-semibold text-[var(--ink)]">
+            {titleOverride || `${terminology.registration} ${t('reg_requests_title', language)}`}
+          </h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <AtriumButton

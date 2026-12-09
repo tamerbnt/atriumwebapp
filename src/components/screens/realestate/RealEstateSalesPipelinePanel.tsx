@@ -422,19 +422,10 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
     <ScreenPod>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Briefcase size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-              <span>{L('Sales Closing Pipeline (Notary 6 Stages)', 'Pipeline Ventes & Étapes Notariales', 'مسار صفقات البيع والتوثيق')}</span>
-            </h2>
-            <p className="t-cap text-[var(--muted)] mt-0.5">
-              {L(
-                'Tracks Algerian sales from Offer to Finalized deed with mandatory 5-point legal closing checklist and Décret 09-18 agent split.',
-                'Suivi des ventes de l’Offre à l’Acte Finalisé avec contrôle des 5 pièces obligatoires et partage Décret 09-18.',
-                'متابعة المبيعات من العرض إلى العقد النهائي مع ضوابط الإغلاق الخمسة وتقسيم العمولات.'
-              )}
-            </p>
-          </div>
+          <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Briefcase size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+            <span>{L('Sales Closing Pipeline (Notary 6 Stages)', 'Pipeline Ventes & Étapes Notariales', 'مسار صفقات البيع والتوثيق')}</span>
+          </h2>
           <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsNewModalOpen(true)}>
             {L('New Sale Deal', 'Nouveau Dossier Vente', 'صفقة بيع جديدة')}
           </AtriumButton>

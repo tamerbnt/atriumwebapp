@@ -949,15 +949,10 @@ export const MedicalBillingView: React.FC<any> = () => {
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-[var(--atr-divider)]">
-              <div>
-                <h2 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <span>Bordereau Mensuel de Télétransmission Chifa / CNAS</span>
-                </h2>
-                <p className="t-cap text-[var(--muted)]">
-                  Période: Mai 2026 · Bordereau N° BOR-2026-05-ALGER · Centre de Paiement CNAS 1601
-                </p>
-              </div>
+              <h2 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                <span>Bordereau Mensuel de Télétransmission Chifa / CNAS</span>
+              </h2>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1696,21 +1691,14 @@ export const MedicalBillingView: React.FC<any> = () => {
         <ScreenPod>
           <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <span>
-                    {isAr
-                      ? 'المخزون والمستهلكات السريرية'
-                      : 'Pharmacie Interne & Consommables de Soins'}
-                  </span>
-                </h3>
-                <p className="t-cap text-[var(--muted)]">
+              <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                <span>
                   {isAr
-                    ? 'متابعة حية لاستهلاك القفازات، الحقن، المحاليل والمستلزمات الطبية مع الإنذار المبكر'
-                    : 'Niveaux de stock temps réel, auto-décrémentation par consultation/acte et alertes de réapprovisionnement'}
-                </p>
-              </div>
+                    ? 'المخزون والمستهلكات السريرية'
+                    : 'Pharmacie Interne & Consommables de Soins'}
+                </span>
+              </h3>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="t-small font-semibold px-3 py-1 rounded-full bg-[var(--chip)] text-[var(--atr-ink-2)]">
                   {consumables.length} {isAr ? 'عنصر مراقب' : 'fournitures tracées'}

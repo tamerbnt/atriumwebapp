@@ -241,14 +241,9 @@ export const WmsWorkspace: React.FC = () => {
             >
               <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="t-small font-bold text-[var(--ink)]">
-                {t('phase2_wms_title', L('Shared Warehouse & FEFO Inventory (WMS)', 'Entrepôt Partagé & Traçabilité FEFO (WMS)', 'المستودع المشترك وتتبع الصلاحية FEFO'))}
-              </h3>
-              <p className="t-cap text-[var(--muted)]">
-                {t('phase2_wms_subtitle', L('Lots & expiry FEFO, bins, serials, cycle counts, in-transit transfers, landed cost & returnable crates.', 'Lots FEFO, emplacements, numéros de série, inventaires, transferts en transit, coût de revient & consignes.', 'الدفعات وتاريخ الانتهاء، الرفوف، الأرقام التسلسلية، الجرد، التحويلات وتكلفة الاستيراد والتعبئة المرتجعة.'))}
-              </p>
-            </div>
+            <h3 className="t-small font-bold text-[var(--ink)]">
+              {t('phase2_wms_title', L('Shared Warehouse & FEFO Inventory (WMS)', 'Entrepôt Partagé & Traçabilité FEFO (WMS)', 'المستودع المشترك وتتبع الصلاحية FEFO'))}
+            </h3>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">

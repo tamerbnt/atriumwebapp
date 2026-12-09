@@ -975,15 +975,6 @@ export const WorkspaceScreen: React.FC = () => {
     handleExportCsv();
   }, [handleExportCsv]);
 
-  const workspaceSubtitle = `${modeBadgeLabel[modeInfo.effectiveMode]} · ${modeInfo.activeBusinessCount} ${wtxt(
-    language,
-    'biz',
-    'ens.',
-    'منشأة'
-  )} · ${modeInfo.activeBranchCount} ${wtxt(language, 'branches', 'sites', 'فرع')} · ${
-    biBounds.periodStart
-  } → ${biBounds.periodEnd}`;
-
   const quickCreateMenuItems = useMemo<MenuEntry[]>(() => {
     if (!authScope.isOwnerOrExecutive) return [];
     const items: MenuEntry[] = [
@@ -1402,7 +1393,6 @@ export const WorkspaceScreen: React.FC = () => {
       <ScreenHeaderBar
         icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={wtxt(language, 'Workspace', 'Espace Groupe', 'مساحة العمل')}
-        subtitle={workspaceSubtitle}
         secondaryActions={
           <>
             {authScope.isOwnerOrExecutive && (

@@ -1071,11 +1071,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 <h1 className="onboarding-title text-white">
                   {questionsMeta[9]?.title}
                 </h1>
-                {questionsMeta[9]?.subtext && !isTightHeight && (
-                  <p className="t-body text-[var(--text-dark-2,#A99E92)]">
-                    {questionsMeta[9]?.subtext}
-                  </p>
-                )}
               </div>
               <button
                 type="button"
@@ -1200,11 +1195,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   <h1 className="onboarding-title text-white">
                     {questionsMeta[currentStep]?.title}
                   </h1>
-                  {questionsMeta[currentStep]?.subtext && !isTightHeight && (
-                    <p className="t-body text-[var(--text-dark-2,#A99E92)] line-clamp-2">
-                      {questionsMeta[currentStep]?.subtext}
-                    </p>
-                  )}
                 </div>
               </div>
 

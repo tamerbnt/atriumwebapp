@@ -227,14 +227,9 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
             >
               <Sliders size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div>
-              <h2 className="t-pod text-[var(--ink)]">
-                {t('phase2_plat_title', language)}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {currentBusiness?.name} · {t('phase2_plat_subtitle', language)}
-              </p>
-            </div>
+            <h2 className="t-pod text-[var(--ink)]">
+              {t('phase2_plat_title', language)}
+            </h2>
           </div>
 
           <BeadTabs

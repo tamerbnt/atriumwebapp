@@ -925,14 +925,9 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
               >
                 <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <div>
-                <h3 className="t-card font-semibold text-[var(--ink)]">
-                  {language === 'ar' ? 'تأكيد استرجاع المعاملة' : language === 'fr' ? 'Confirmer le remboursement' : 'Confirm Transaction Refund'}
-                </h3>
-                <p className="t-cap text-[var(--muted)] tabular-nums">
-                  #{retainedRefundSale.id} • {formatMoney(retainedRefundSale.totalAmount, businessCurrency)}
-                </p>
-              </div>
+              <h3 className="t-card font-semibold text-[var(--ink)]">
+                {language === 'ar' ? 'تأكيد استرجاع المعاملة' : language === 'fr' ? 'Confirmer le remboursement' : 'Confirm Transaction Refund'}
+              </h3>
             </div>
             <div
               data-sq="card"

@@ -656,18 +656,9 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
           <span className="w-8 h-8 rounded-[10px] bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0">
             <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />
           </span>
-          <div>
-            <h3 className="t-small font-semibold text-[var(--ink)]">
-              {t('edu_admissions_title')}
-            </h3>
-            <p className="t-cap text-[var(--muted)]">
-              {isAr
-                ? `${totalLeads} ملفات · ${admittedCount} مقبول (${conversionRate}%)`
-                : isEn
-                ? `${totalLeads} leads · ${admittedCount} admitted (${conversionRate}% conversion)`
-                : `${totalLeads} dossiers · ${admittedCount} admis (${conversionRate}% conversion)`}
-            </p>
-          </div>
+          <h3 className="t-small font-semibold text-[var(--ink)]">
+            {t('edu_admissions_title')}
+          </h3>
         </div>
         <Button
           type="button"

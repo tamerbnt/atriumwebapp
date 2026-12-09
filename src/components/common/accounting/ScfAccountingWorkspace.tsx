@@ -311,22 +311,13 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <div>
-              <h2 className={compactHeader ? 't-label font-semibold text-[var(--ink)]' : 't-card font-semibold text-[var(--ink)]'}>
-                {isAr
-                  ? 'المحاسبة العامة المزدوجة (SCF 07-11)'
-                  : isEn
-                    ? 'Shared SCF Accounting Engine (Loi 07-11)'
-                    : 'Comptabilité Générale Partagée SCF (Loi 07-11)'}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {isAr
-                  ? 'الترحيل التلقائي، ميزان المراجعة، المطابقة البنكية ومساعدة G50'
-                  : isEn
-                    ? 'Cross-vertical double-entry ledger, trial balance, bank reconciliation & G50 prep'
-                    : 'Moteur partie double inter-métiers, Balance Générale, Rapprochement & Aide G50'}
-              </p>
-            </div>
+            <h2 className={compactHeader ? 't-label font-semibold text-[var(--ink)]' : 't-card font-semibold text-[var(--ink)]'}>
+              {isAr
+                ? 'المحاسبة العامة المزدوجة (SCF 07-11)'
+                : isEn
+                  ? 'Shared SCF Accounting Engine (Loi 07-11)'
+                  : 'Comptabilité Générale Partagée SCF (Loi 07-11)'}
+            </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {fiscalCalendar && (

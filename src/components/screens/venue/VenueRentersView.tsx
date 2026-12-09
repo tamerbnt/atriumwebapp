@@ -1203,18 +1203,9 @@ export const VenueRentersView: React.FC = () => {
           className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden max-h-[92vh] overflow-y-auto"
         >
             <div className="p-6 border-b border-[var(--atr-divider)] flex items-center justify-between">
-              <div>
-                <h3 className="t-pod font-semibold text-[var(--ink)]">
-                  {renterToEdit ? t('venue_renters_btn_edit') : t('venue_renters_btn_add')}
-                </h3>
-                <p className="t-cap text-[var(--muted)] mt-0.5">
-                  {isAr
-                    ? 'تسجيل بيانات المنظم، وثائق الهوية والشركة'
-                    : isFr
-                    ? "Enregistrer les coordonnées et documents de l'organisateur"
-                    : 'Save organizer contact, ID document, and corporate details'}
-                </p>
-              </div>
+              <h3 className="t-pod font-semibold text-[var(--ink)]">
+                {renterToEdit ? t('venue_renters_btn_edit') : t('venue_renters_btn_add')}
+              </h3>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}

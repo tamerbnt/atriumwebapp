@@ -153,7 +153,7 @@ export interface BoutiqueWorkspaceProps {
 export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
   category,
   headerTitle,
-  headerSubtitle,
+  headerSubtitle: _deprecatedHeaderSubtitle,
   headerIcon,
   headerSecondaryActions,
   catalogItems,
@@ -1294,7 +1294,6 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
         <ScreenHeaderBar
           icon={headerIcon || <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={headerTitle || strings.boutiqueTitle}
-          subtitle={headerSubtitle}
           secondaryActions={headerSecondaryActions}
           className={headerSecondaryActions ? '' : 'min-w-0'}
         />

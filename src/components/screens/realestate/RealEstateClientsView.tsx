@@ -22,7 +22,6 @@ export const RealEstateClientsView: React.FC = () => {
       entityType="member"
       headerIcon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="Clients Immobiliers (Acheteurs, Locataires & Bailleurs)"
-      subtitle="Matching biens, financement CNEP/VEFA, NIN notarial, baux et visites QR"
       singularLabel="Contact Immo"
       pluralLabel="Clients Immobiliers"
       columns={[

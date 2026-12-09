@@ -451,12 +451,9 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
               data-sq="card"
               className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col gap-[var(--s3,12px)]"
             >
-              <div>
-                <h4 className="t-card text-[var(--ink)]">
-                  {t('ref_new_version_title', language)}
-                </h4>
-                <p className="t-cap text-[var(--muted)]">{t('ref_new_version_desc', language)}</p>
-              </div>
+              <h4 className="t-card text-[var(--ink)]">
+                {t('ref_new_version_title', language)}
+              </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--card-gap,12px)]">
                 <LabelInput
                   label={t('ref_version_code', language)}

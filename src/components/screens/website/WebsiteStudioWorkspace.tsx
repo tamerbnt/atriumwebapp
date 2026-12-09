@@ -1825,7 +1825,6 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               ? L('Registrations & Web Requests', 'Inscriptions & Demandes Web', 'التسجيلات وطلبات الموقع')
               : L('Business Website & Online Orders', 'Site Web & Commandes en ligne', 'الموقع الإلكتروني والطلبات')
           }
-          subtitle={`/s/${site.slug} · ${template.templateKey} · ${site.status.toUpperCase()}`}
           secondaryActions={
             !isScopedInboxOnly ? (
               <>
@@ -2244,14 +2243,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
           <ScreenPod className="gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div>
-                <h2 className="t-pod text-[var(--ink)]">
-                  {L('Website Design Studio', 'Studio Design du Site', 'استوديو تصميم الموقع')}
-                </h2>
-                <p className="t-cap text-[var(--muted)]">
-                  {L('Changes autosave to draft and reflect immediately in the live preview.', 'Sauvegarde brouillon instantanée avec aperçu en direct.', 'تحفظ التعديلات تلقائياً وتظهر مباشرة في المعاينة.')}
-                </p>
-              </div>
+              <h2 className="t-pod text-[var(--ink)]">
+                {L('Website Design Studio', 'Studio Design du Site', 'استوديو تصميم الموقع')}
+              </h2>
             </div>
 
             <BeadTabs
@@ -2813,14 +2807,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   >
                     <ImageIcon size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
-                  <div>
-                    <h3 className="t-pod text-[var(--ink)]">
-                      {L('Website Photo Showcase', 'Galerie Photos Vitrine (Site uniquement)', 'معرض صور الموقع')}
-                    </h3>
-                    <p className="t-cap text-[var(--muted)]">
-                      {L('Highlight featured items, interior photos, or menus directly on your storefront.', 'Mettez en avant vos réalisations ou visuels sans modifier l’ERP.', 'أبرز صور أعمالك ومنتجاتك على الواجهة.')}
-                    </p>
-                  </div>
+                  <h3 className="t-pod text-[var(--ink)]">
+                    {L('Website Photo Showcase', 'Galerie Photos Vitrine (Site uniquement)', 'معرض صور الموقع')}
+                  </h3>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -2970,24 +2959,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               displayInboxOffering === 'materials') && (
               <ScreenPod>
                 <div className="flex items-center justify-between gap-2 px-1">
-                  <div>
-                    <h3 className="t-pod text-[var(--ink)]">
-                      {displayInboxOffering === 'services'
-                        ? L('Published Services & Coaching', 'Services & Coaching en ligne', 'الخدمات وبرامج التدريب')
-                        : displayInboxOffering === 'products'
-                        ? L('Products & Gear Offerings', 'Produits & Matériel en vitrine', 'المنتجات والمعدات')
-                        : displayInboxOffering === 'courses'
-                        ? L('Courses & Training Programs', 'Cours & Formations publiés', 'الدورات والتكوينات')
-                        : L('Equipment & Activation Gear (PLV)', 'Matériel & Équipements PLV', 'المعدات والتجهيزات')}
-                    </h3>
-                    <p className="t-cap text-[var(--muted)]">
-                      {L(
-                        'Showing matching storefront offerings and incoming customer inquiries below.',
-                        'Offres correspondantes publiées sur le site et demandes clients filtrées ci-dessous.',
-                        'العروض المتوفرة على الموقع والطلبات المطابقة لها أدناه.'
-                      )}
-                    </p>
-                  </div>
+                  <h3 className="t-pod text-[var(--ink)]">
+                    {displayInboxOffering === 'services'
+                      ? L('Published Services & Coaching', 'Services & Coaching en ligne', 'الخدمات وبرامج التدريب')
+                      : displayInboxOffering === 'products'
+                      ? L('Products & Gear Offerings', 'Produits & Matériel en vitrine', 'المنتجات والمعدات')
+                      : displayInboxOffering === 'courses'
+                      ? L('Courses & Training Programs', 'Cours & Formations publiés', 'الدورات والتكوينات')
+                      : L('Equipment & Activation Gear (PLV)', 'Matériel & Équipements PLV', 'المعدات والتجهيزات')}
+                  </h3>
                   <span className="px-2.5 py-1 rounded-full bg-[var(--chip)] text-[var(--ink)] t-small font-semibold tabular-nums">
                     {filteredInboxCatalogItems.length}
                   </span>
@@ -3335,14 +3315,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         <div className="flex flex-col gap-4">
           <ScreenPod className="gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-              <div>
-                <h2 className="t-pod text-[var(--ink)]">
-                  {L('Storefront Engagement & Conversion Metrics', 'Statistiques de visite & Engagement', 'إحصائيات الزيارات والتفاعل')}
-                </h2>
-                <p className="t-cap text-[var(--muted)]">
-                  {L('Tracked views, WhatsApp/call taps, shares, and campaign UTM sources.', 'Vues, clics WhatsApp/appel, partages et sources UTM.', 'المشاهدات، نقرات التواصل ومصادر الحملة.')}
-                </p>
-              </div>
+              <h2 className="t-pod text-[var(--ink)]">
+                {L('Storefront Engagement & Conversion Metrics', 'Statistiques de visite & Engagement', 'إحصائيات الزيارات والتفاعل')}
+              </h2>
               <Button
                 type="button"
                 tone="soft"

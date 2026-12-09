@@ -98,7 +98,7 @@ const ChartSkeleton: React.FC<{ kind: ChartSkeletonKind }> = ({ kind }) => {
  */
 export const ChartCard: React.FC<ChartCardProps> = React.memo(({
   title,
-  subtitle,
+  subtitle: _deprecatedSubtitle,
   helpText,
   locale = 'fr',
   surface = 'auto',
@@ -145,7 +145,6 @@ export const ChartCard: React.FC<ChartCardProps> = React.memo(({
               <ChartInfoPopover text={helpText} ariaLabel={strings.helpLabel} />
             )}
           </div>
-          {subtitle && <p className="ax-sub">{subtitle}</p>}
         </div>
         {(hasFilter || headerRight) && (
           <div className="ax-head-actions flex flex-col items-end gap-[var(--s2,8px)] min-w-0 max-w-full">

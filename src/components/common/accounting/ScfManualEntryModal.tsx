@@ -181,14 +181,9 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
         <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <div>
-              <h2 className="t-card font-semibold text-[var(--ink)]">
-                {isAr ? 'قيد محاسبي مزدوج (SCF 07-11)' : isEn ? 'New Double-Entry SCF Journal' : 'Nouvelle Écriture Comptable SCF'}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {isAr ? 'توازن إجباري بالملّيم (Débit = Crédit)' : isEn ? 'Strict centime balance required (Debit = Credit)' : 'Contrôle strict partie double en centimes (Débit = Crédit)'}
-              </p>
-            </div>
+            <h2 className="t-card font-semibold text-[var(--ink)]">
+              {isAr ? 'قيد محاسبي مزدوج (SCF 07-11)' : isEn ? 'New Double-Entry SCF Journal' : 'Nouvelle Écriture Comptable SCF'}
+            </h2>
           </div>
           <button
             type="button"

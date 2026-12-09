@@ -778,11 +778,6 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<Factory size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'التصنيع' : isEn ? 'Orders' : 'Production'}
-        subtitle={
-          isAr
-            ? `${orders.length} أمر تصنيع · ${activeInProduction} قيد التشغيل`
-            : `${orders.length} OF lancés · ${activeInProduction} en cours atelier`
-        }
         secondaryActions={
           <AtriumButton
             variant="outline"

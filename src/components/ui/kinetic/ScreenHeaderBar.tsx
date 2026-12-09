@@ -27,7 +27,7 @@ export interface ScreenHeaderBarProps {
 export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = React.memo(({
   icon,
   title,
-  subtitle,
+  subtitle: _deprecatedSubtitle,
   primaryAction,
   addLabel,
   onAdd,
@@ -61,15 +61,10 @@ export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = React.memo(({
             {icon}
           </div>
         </div>
-        <div className="min-w-0 flex flex-col gap-[var(--ph-sub-gap,4px)]">
+        <div className="min-w-0 flex items-center">
           <h1 className="t-page text-[var(--ink)] truncate">
             {title}
           </h1>
-          {subtitle && (
-            <p className="t-body text-[var(--muted)] truncate">
-              {subtitle}
-            </p>
-          )}
         </div>
       </div>
 

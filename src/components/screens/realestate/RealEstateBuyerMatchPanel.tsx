@@ -102,19 +102,10 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
     <ScreenPod>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-              <span>{L('Smart Buyer Match & WhatsApp Alerts', 'Rapprochement Acquéreurs & Alertes WhatsApp', 'مطابقة المشترين وإشعارات واتساب')}</span>
-            </h2>
-            <p className="t-cap text-[var(--muted)] mt-0.5">
-              {L(
-                'Automatically ranks active buyer demands against each property and prepares one-click WhatsApp outreach.',
-                'Classe les demandes acquéreurs selon la wilaya, le budget et la surface avec envoi WhatsApp direct.',
-                'ترتيب المشترين تلقائياً حسب الميزانية والمساحة مع رابط واتساب مباشر.'
-              )}
-            </p>
-          </div>
+          <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+            <span>{L('Smart Buyer Match & WhatsApp Alerts', 'Rapprochement Acquéreurs & Alertes WhatsApp', 'مطابقة المشترين وإشعارات واتساب')}</span>
+          </h2>
           <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
             {L('Add Buyer Demand', 'Nouvel Acquéreur', 'إضافة طلب مشتري')}
           </AtriumButton>

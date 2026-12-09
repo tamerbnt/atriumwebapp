@@ -324,13 +324,10 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
           >
             <FileSpreadsheet size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
-          <div className="flex flex-col gap-[2px] min-w-0">
+          <div className="min-w-0">
             <h3 className="t-pod text-[var(--ink)] truncate">
               {t('phase2_import_title', language)}
             </h3>
-            <p className="t-cap text-[var(--muted)] truncate">
-              {t('phase2_import_subtitle', language)}
-            </p>
           </div>
         </div>
 

@@ -505,11 +505,6 @@ export const ManufacturingQcView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الجودة' : isEn ? 'Quality' : 'Qualité'}
-        subtitle={
-          isAr
-            ? `${orders.length} دفعة تحت الرقابة · Norme ISO 9001 & IANOR`
-            : `${orders.length} lots inspectés · Norme ISO 9001:2015`
-        }
         secondaryActions={
           <AtriumButton
             type="button"
@@ -1148,14 +1143,9 @@ export const ManufacturingQcView: React.FC<any> = () => {
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                <div>
-                  <h3 className="font-semibold t-card text-[var(--ink)]">
-                    {t('step5_mfg_scrap_ncr_title', language)}
-                  </h3>
-                  <p className="t-small text-[var(--muted)]">
-                    {retainedScrapOrder.orderNumber} · {retainedScrapOrder.productName} ({ncrRecords.length} NCR)
-                  </p>
-                </div>
+                <h3 className="font-semibold t-card text-[var(--ink)]">
+                  {t('step5_mfg_scrap_ncr_title', language)}
+                </h3>
               </div>
               <button
                 type="button"

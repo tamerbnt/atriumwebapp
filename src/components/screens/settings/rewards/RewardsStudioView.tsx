@@ -127,28 +127,21 @@ export const RewardsStudioView: React.FC = () => {
               <Award size={20} strokeWidth={1.8} aria-hidden="true" />
             )}
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="t-pod text-[var(--ink)]">
-                {L('Rewards & Loyalty Studio', 'Studio Fidélité & Récompenses', 'استوديو الولاء والمكافآت')}
-              </h3>
-              <span
-                className={`t-cap font-semibold ${
-                  isActive ? 'text-[var(--ok-fg)]' : 'text-[var(--warn-fg)]'
-                }`}
-              >
-                · {isActive
-                  ? L('Active', 'Actif', 'مفعّل')
-                  : isRegulated && !rewardsPolicy.regulatedVerticalUnlocked
-                  ? L('Compliance Locked', 'Verrouillé Déontologie', 'مقفل مهنياً')
-                  : L('Paused', 'En pause', 'متوقف')}
-              </span>
-            </div>
-            <p className="t-cap text-[var(--muted)] tabular-nums">
-              {rewardsPolicy.walletScope} · 1 pt = {Math.round((rewardsPolicy.pointUnitValueCentimes || 0) / 100)} DZD ·{' '}
-              {rewardPrograms.length} {L('program(s)', 'programme(s)', 'برامج')} ·{' '}
-              {rewardRules.length} {L('rule(s)', 'règle(s)', 'قواعد')}
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="t-pod text-[var(--ink)]">
+              {L('Rewards & Loyalty Studio', 'Studio Fidélité & Récompenses', 'استوديو الولاء والمكافآت')}
+            </h3>
+            <span
+              className={`t-cap font-semibold ${
+                isActive ? 'text-[var(--ok-fg)]' : 'text-[var(--warn-fg)]'
+              }`}
+            >
+              · {isActive
+                ? L('Active', 'Actif', 'مفعّل')
+                : isRegulated && !rewardsPolicy.regulatedVerticalUnlocked
+                ? L('Compliance Locked', 'Verrouillé Déontologie', 'مقفل مهنياً')
+                : L('Paused', 'En pause', 'متوقف')}
+            </span>
           </div>
         </div>
 

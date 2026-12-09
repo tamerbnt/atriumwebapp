@@ -1193,18 +1193,13 @@ export const ManufacturingWorkstationView: React.FC = () => {
                   <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold">
                     <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
-                  <div>
-                    <h3 className="t-pod font-semibold text-[var(--ink)]">
-                      {isAr
-                        ? 'تسجيل كميات الإنتاج والخردة'
-                        : isEn
-                        ? 'Declare Output & Scrap'
-                        : 'Déclaration de Fin de Cycle & Rebuts'}
-                    </h3>
-                    <p className="t-cap text-[var(--muted)]">
-                      {currentOrder?.orderNumber} • {currentOrder?.productName}
-                    </p>
-                  </div>
+                  <h3 className="t-pod font-semibold text-[var(--ink)]">
+                    {isAr
+                      ? 'تسجيل كميات الإنتاج والخردة'
+                      : isEn
+                      ? 'Declare Output & Scrap'
+                      : 'Déclaration de Fin de Cycle & Rebuts'}
+                  </h3>
                 </div>
                 <button
                   type="button"

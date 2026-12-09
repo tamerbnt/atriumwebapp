@@ -391,14 +391,9 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
                 category={canonicalCategory}
               />
             </div>
-            <div className="min-w-0">
-              <h2 className="t-pod text-[var(--ink)] truncate">
-                {pack?.overviewTitle[language] || headingCopy.title}
-              </h2>
-              <p className="t-cap text-[var(--muted)] line-clamp-2">
-                {pack?.overviewSummary[language] || headingCopy.subtitle}
-              </p>
-            </div>
+            <h2 className="t-pod text-[var(--ink)] truncate">
+              {pack?.overviewTitle[language] || headingCopy.title}
+            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-[var(--s2,8px)] shrink-0">

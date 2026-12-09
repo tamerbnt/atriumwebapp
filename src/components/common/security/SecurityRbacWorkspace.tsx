@@ -378,14 +378,9 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
             >
               <Shield size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div className="flex flex-col gap-[2px]">
-              <h2 className="t-pod text-[var(--ink)]">
-                {t('phase2_sec_title', language)}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {t('phase2_sec_subtitle', language)}
-              </p>
-            </div>
+            <h2 className="t-pod text-[var(--ink)]">
+              {t('phase2_sec_title', language)}
+            </h2>
           </div>
 
           <BeadTabs

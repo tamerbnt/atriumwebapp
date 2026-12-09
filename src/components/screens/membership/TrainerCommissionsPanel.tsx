@@ -117,14 +117,9 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
           >
             <Award size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
-          <div>
-            <h4 className="t-pod text-[var(--ink)]">
-              {L('Trainer Coaching & Class Commissions', 'Commissions Coachs & Séances', 'عمولات المدربين والحصص')}
-            </h4>
-            <p className="t-cap text-[var(--muted)] tabular-nums">
-              {pendingCommissions.length} {L('pending', 'en attente', 'معلقة')} · {pendingTotalDzd.toLocaleString()} DZD
-            </p>
-          </div>
+          <h4 className="t-pod text-[var(--ink)]">
+            {L('Trainer Coaching & Class Commissions', 'Commissions Coachs & Séances', 'عمولات المدربين والحصص')}
+          </h4>
         </div>
         <div className="flex items-center gap-2">
           {pendingCommissions.length > 0 && (

@@ -433,12 +433,6 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
           'Retention, Freeze & Courts',
           'الاحتفاظ والتجميد والملاعب'
         )}
-        subtitle={localizeText(
-          language,
-          'Renouvellements automatiques, abonnements gelés, commissions coachs & réservations',
-          'Auto-renewals, frozen passes, pending trainer commissions & active court bookings',
-          'التجديد التلقائي، الاشتراكات المجمدة، عمولات المدربين وحجوزات الملاعب'
-        )}
       >
         <div
           data-testid="membership-retention-pod"

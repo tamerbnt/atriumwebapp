@@ -201,14 +201,9 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
       <div className="xl:col-span-7">
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">
-            <div>
-              <h2 className="t-pod text-[var(--ink)]">
-                {t('pm_rh_title_portal')}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {t('pm_rh_portal_sub')}
-              </p>
-            </div>
+            <h2 className="t-pod text-[var(--ink)]">
+              {t('pm_rh_title_portal')}
+            </h2>
           </div>
 
           <MobilePhoneSimulator

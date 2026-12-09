@@ -173,18 +173,9 @@ export const OrganizationAttachmentsPod: React.FC = () => {
             >
               <Paperclip size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <h3 className="t-pod text-[var(--ink)]">
-                {L('Document Attachments Vault', 'Pièces jointes & Justificatifs', 'خزينة المرفقات والوثائق')}
-              </h3>
-              <p className="t-cap text-[var(--muted)]">
-                {L(
-                  'Central archive for signed quotes, supplier bills, legal deeds, and sector records.',
-                  'Archive centralisée des justificatifs liés aux documents, factures, chantiers, patients ou dossiers.',
-                  'أرشيف مركزي لجميع الوثائق المرفقة بالفواتير والملفات المهنية.'
-                )}
-              </p>
-            </div>
+            <h3 className="t-pod text-[var(--ink)]">
+              {L('Document Attachments Vault', 'Pièces jointes & Justificatifs', 'خزينة المرفقات والوثائق')}
+            </h3>
           </div>
 
           <span className="t-cap text-[var(--muted)] tabular-nums shrink-0">

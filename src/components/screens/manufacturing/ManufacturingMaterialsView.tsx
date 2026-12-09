@@ -1072,11 +1072,6 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<Warehouse size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المواد' : isEn ? 'Materials' : 'Matières'}
-        subtitle={
-          isAr
-            ? `${materials.length} مادة أولية · ${vouchers.length} سند حركة 05-468`
-            : `${materials.length} références PMP · ${vouchers.length} bons Décret 05-468`
-        }
         secondaryActions={
           <AtriumButton type="button" variant="outline" size="sm" icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsVoucherModalOpen(true)}>
             <span>{isAr ? 'سند صرف / استلام BSM' : 'Nouveau Bon BSM / BR'}</span>

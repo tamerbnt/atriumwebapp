@@ -286,19 +286,10 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
       {/* 2. 90-Day Historical Replay */}
       <div data-sq="card" className="p-[var(--s4,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-[var(--s3,12px)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
-          <div>
-            <h4 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><History size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-              {L('90-Day Historical Replay & Margin Forecast', 'Simulation Historique 90 Jours', 'محاكاة النشاط لآخر 90 يوماً')}
-            </h4>
-            <p className="t-cap text-[var(--muted)]">
-              {L(
-                'Replays settled historical events against current active rules to estimate member reach and budget impact.',
-                'Rejoue l’historique récent sur vos règles actives pour anticiper l’impact sur les clients et le budget.',
-                'إعادة تقييم الأحداث التاريخية على القواعد الحالية لتقدير التكلفة وعدد المستفيدين.'
-              )}
-            </p>
-          </div>
+          <h4 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><History size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+            {L('90-Day Historical Replay & Margin Forecast', 'Simulation Historique 90 Jours', 'محاكاة النشاط لآخر 90 يوماً')}
+          </h4>
           <div className="flex items-center gap-2 shrink-0">
             <LabelInput
               field="replayDays"

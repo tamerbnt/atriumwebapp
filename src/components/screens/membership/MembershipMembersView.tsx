@@ -1891,22 +1891,13 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               >
                 <BellRing size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <div>
-                <h3 className="t-card font-semibold text-[var(--ink)]">
-                  {language === 'ar'
-                    ? 'التجديد التلقائي وتذكيرات الانتهاء'
-                    : language === 'fr'
-                    ? 'Renouvellements Auto & Rappels Échéance'
-                    : 'Auto-Renewals & Expiry Reminders'}
-                </h3>
-                <p className="t-cap text-[var(--muted)]">
-                  {language === 'ar'
-                    ? `${autoRenewalCandidates.length} اشتراكات جاهزة للتجديد التلقائي · ${expiringCount} قريبة الانتهاء (<${expiryWarningDays}ي)`
-                    : language === 'fr'
-                    ? `${autoRenewalCandidates.length} éligible(s) au renouvellement auto · ${expiringCount} expiration(s) <${expiryWarningDays}j`
-                    : `${autoRenewalCandidates.length} due for auto-renewal · ${expiringCount} expiring (<${expiryWarningDays}d)`}
-                </p>
-              </div>
+              <h3 className="t-card font-semibold text-[var(--ink)]">
+                {language === 'ar'
+                  ? 'التجديد التلقائي وتذكيرات الانتهاء'
+                  : language === 'fr'
+                  ? 'Renouvellements Auto & Rappels Échéance'
+                  : 'Auto-Renewals & Expiry Reminders'}
+              </h3>
             </div>
             <button
               type="button"

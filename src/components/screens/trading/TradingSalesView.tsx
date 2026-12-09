@@ -950,18 +950,9 @@ export const TradingSalesView: React.FC = () => {
       ) : salesTabTransition.settledTab === 'rounds' ? (
         <ScreenPod>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <h3 className="t-pod font-semibold text-[var(--ink)]">
-                {isAr ? 'جولات التوزيع الميداني ومطابقة التحصيل' : isEn ? 'Field Delivery Rounds & Collection Reconciliation' : 'Tournées de Livraison & Rapprochement Cash'}
-              </h3>
-              <p className="t-cap text-[var(--muted)]">
-                {isAr
-                  ? 'تتبع المندوبين، المبالغ المحصلة في الميدان، وإصدار العمولات.'
-                  : isEn
-                  ? 'Track rep stops, expected vs collected cash variance, and auto-generate rep commissions on close.'
-                  : 'Suivi des arrêts clients, écart attendu vs encaissé, et génération de commission à la clôture.'}
-              </p>
-            </div>
+            <h3 className="t-pod font-semibold text-[var(--ink)]">
+              {isAr ? 'جولات التوزيع الميداني ومطابقة التحصيل' : isEn ? 'Field Delivery Rounds & Collection Reconciliation' : 'Tournées de Livraison & Rapprochement Cash'}
+            </h3>
             {!perms.isReadOnlyAuditor && (
               <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleOpenNewRound}>
                 {isAr ? 'إنشاء جولة' : isEn ? 'New Round' : 'Créer une Tournée'}

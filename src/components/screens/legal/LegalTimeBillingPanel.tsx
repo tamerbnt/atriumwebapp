@@ -180,14 +180,9 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-          <div>
-            <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">
-              {t('legal_depth_time_billing_title', language)}
-            </h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              {t('legal_depth_time_billing_sub', language)}
-            </p>
-          </div>
+          <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+            {t('legal_depth_time_billing_title', language)}
+          </h3>
         </div>
         <div className="flex items-center gap-4 text-xs text-stone-600 dark:text-stone-300 tabular-nums">
           <span>

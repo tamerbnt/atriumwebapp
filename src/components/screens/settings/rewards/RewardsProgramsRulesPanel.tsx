@@ -498,13 +498,6 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
           <h4 className="t-card font-semibold text-[var(--ink)]">
             {L('Plain-Sentence Creative Rule Studio', 'Constructeur Créatif de Règles', 'استوديو تصميم قواعد المكافآت')}
           </h4>
-          <p className="t-cap text-[var(--muted)]">
-            {L(
-              'Assemble custom triggers, conditions, formule bindings, rewards, and limits. Previewed in live plain language.',
-              'Assemblez déclencheurs, conditions, formules liées, récompenses et plafonds avec aperçu en français/arabe/anglais.',
-              'صمم قواعد مخصصة من الشروط والمكافآت والحدود مع معاينة نصية مباشرة.'
-            )}
-          </p>
         </div>
 
         {canEdit && (

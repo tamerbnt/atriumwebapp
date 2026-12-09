@@ -173,19 +173,10 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
       <ScreenPod>
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <div>
-              <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                <span>{L('Part Supplier Warranties & Expiration', 'Suivi Garanties Pièces Fournisseurs', 'ضمانات قطع الغيار')}</span>
-              </h3>
-              <p className="t-cap text-[var(--muted)] mt-0.5">
-                {L(
-                  'Tracks active, expiring-soon, and expired warranties computed automatically from BL goods receipt.',
-                  'Suivi automatique des garanties actives ou proches d’échéance dès la réception du Bon de Livraison (BL).',
-                  'تتبع تلقائي لصلاحية ضمان القطع انطلاقاً من تاريخ وصل الاستلام.'
-                )}
-              </p>
-            </div>
+            <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span>{L('Part Supplier Warranties & Expiration', 'Suivi Garanties Pièces Fournisseurs', 'ضمانات قطع الغيار')}</span>
+            </h3>
           </div>
 
           {warrantyEntries.length === 0 ? (
