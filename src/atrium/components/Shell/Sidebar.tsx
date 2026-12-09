@@ -138,10 +138,15 @@ function SidebarInner({
     activeBody.current = ab;
 
     const sync = () => {
-      ab.measure();
-      hoverBody.current?.measure();
-      if (ab.settled()) {
-        ab.setIndex(activeIdxRef.current, false);
+      ab.syncLayout(activeIdxRef.current);
+      const hb = hoverBody.current;
+      if (hb) {
+        const btn = lastTargetBtn.current;
+        if (hb.hover && btn && btn.isConnected && list.contains(btn)) {
+          hb.syncHover([btn.offsetTop, btn.offsetHeight || 40]);
+        } else {
+          hb.measure();
+        }
       }
     };
 
@@ -155,6 +160,26 @@ function SidebarInner({
       ro.observe(list);
     }
 
+    let syncRaf = 0;
+    const scheduleSync = () => {
+      if (typeof requestAnimationFrame !== 'function') {
+        sync();
+        return;
+      }
+      if (syncRaf) cancelAnimationFrame(syncRaf);
+      syncRaf = requestAnimationFrame(() => {
+        syncRaf = 0;
+        sync();
+      });
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', scheduleSync, { passive: true });
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('fullscreenchange', scheduleSync);
+    }
+
     let alive = true;
     if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
@@ -164,6 +189,15 @@ function SidebarInner({
 
     return () => {
       alive = false;
+      if (syncRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(syncRaf);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('resize', scheduleSync);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('fullscreenchange', scheduleSync);
+      }
       ro?.disconnect();
       ab.dispose();
       activeBody.current = null;
@@ -344,6 +378,7 @@ function SidebarInner({
         <ul
           ref={listRef}
           data-sb-list="true"
+          data-no-rubber-band="true"
           className={s.list}
           onPointerOver={handleListPointer}
           onPointerMove={handleListPointer}

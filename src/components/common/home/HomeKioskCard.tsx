@@ -59,9 +59,9 @@ export const HomeKioskCard: React.FC<HomeKioskCardProps> = ({
         </svg>
       </div>
 
-      <div className="relative z-10 flex flex-col gap-[var(--card-body-gap,20px)]">
-        <div className="flex items-start justify-between gap-[var(--s3,12px)]">
-          <div className="flex items-start gap-[var(--card-head-gap,12px)] min-w-0 flex-1">
+      <div className="relative z-10 flex flex-col gap-[var(--s4,16px)]">
+        <div className="flex items-center justify-between gap-[var(--s3,12px)]">
+          <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0 flex-1">
             <span
               data-sq="tile"
               data-sq-border="solid"
@@ -76,9 +76,6 @@ export const HomeKioskCard: React.FC<HomeKioskCardProps> = ({
               <h3 className="t-pod text-[var(--kiosk-ink)] truncate">
                 {config.title}
               </h3>
-              <p className="t-cap text-[var(--kiosk-mut)] line-clamp-2">
-                {config.subtitle}
-              </p>
             </div>
           </div>
 

@@ -44,7 +44,6 @@ import {
   selectCurrentTimeLogsFromState,
   selectCurrentFreelanceInvoicesFromState,
   selectCurrentFreelanceProposalsFromState,
-  selectCurrentFreelanceExpensesFromState,
   selectCurrentB2bClientsFromState,
   selectCurrentWarehousesFromState,
   selectCurrentCommercialDocsFromState,
@@ -282,7 +281,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         priorityCard: {
           id: 'pm-cp-catalog',
           title: l3(language, 'Catalogue PLV & Stands', 'Collateral Catalog', 'كتالوج الدعامات'),
-          subtitle: l3(language, 'Supports événementiels & tarifs', 'Event collateral & POS specs', 'المعدات والمواصفات'),
           icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: printOrders.length,
           items: printRows,
@@ -295,7 +293,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-cp-projects',
             title: l3(language, 'Mes Projets & Jalons', 'Project Portfolio', 'المشاريع والمراحل'),
-            subtitle: l3(language, 'Cahiers des charges & avancement', 'Campaigns & milestones', 'متابعة الحملات'),
             icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: projects.length,
             items: projectRows,
@@ -307,7 +304,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-cp-orders',
             title: l3(language, 'Commandes Impression', 'Print Orders', 'طلبات الطباعة'),
-            subtitle: l3(language, 'Production PLV & délais', 'Vendor orders & delivery', 'متابعة الموردين والتسليم'),
             icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: printOrders.length,
             items: printRows,
@@ -319,7 +315,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-cp-bat',
             title: l3(language, 'Livrables & BAT', 'BAT Deliverables', 'الملفات والموافقات'),
-            subtitle: l3(language, 'Validation fichiers créa 300 DPI', 'Print-ready proofs', 'مراجعة التصاميم'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: bats.length,
             items: batRows,
@@ -331,7 +326,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-cp-expenses',
             title: l3(language, 'Notes de Frais Projet', 'Project Expenses', 'مصاريف المشاريع'),
-            subtitle: l3(language, 'Suivi des budgets terrain', 'Field spend tracking', 'مراقبة ميزانية الميدان'),
             icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: expenses.length,
             items: expenseRows,
@@ -405,7 +399,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         priorityCard: {
           id: 'pm-crea-briefs',
           title: l3(language, 'Briefs Créatifs', 'Client Briefs', 'موجزات العملاء'),
-          subtitle: l3(language, 'Cahiers des charges & KPI créa', 'Project briefs', 'متطلبات التصاميم'),
           icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: projects.length,
           items: projectRows.slice(0, 3),
@@ -418,7 +411,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-crea-kanban',
             title: l3(language, 'File des Demandes', 'Studio Kanban', 'طابور الطلبات'),
-            subtitle: l3(language, 'Briefs entrants & priorités', 'Incoming creative tasks', 'الطلبات الواردة'),
             icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: printOrders.length,
             items: printRows,
@@ -430,7 +422,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-crea-production',
             title: l3(language, 'Production en Cours', 'In Production', 'قيد الإنتاج'),
-            subtitle: l3(language, 'Maquettes & rendus 300 DPI', 'Active artworks', 'التصاميم الجارية'),
             icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: bats.length,
             items: batRows,
@@ -442,7 +433,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-crea-upload',
             title: l3(language, 'Dépôt Livrables BAT', 'Upload Final Proofs', 'رفع الملفات النهائية'),
-            subtitle: l3(language, 'Export CMJN, fonds perdus 3mm', 'CMYK deliverables', 'التسليمات النهائية'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: bats.filter((b) => b.approvalStatus === 'pending_review').length,
             items: batRows,
@@ -509,7 +499,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         priorityCard: {
           id: 'pm-sup-expenses',
           title: l3(language, 'Frais Terrain', 'Field Expenses', 'مصاريف الميدان'),
-          subtitle: l3(language, 'Justificatifs et transport', 'On-site disbursements', 'فواتير التنقل والميدان'),
           icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: expenses.length,
           items: expenseRows.slice(0, 3),
@@ -522,7 +511,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-sup-missions',
             title: l3(language, 'Opérations & Sites', 'Field Missions', 'العمليات والمواقع'),
-            subtitle: l3(language, 'Roadshows & points de vente', 'Live activations & venues', 'الحملات ونقاط البيع'),
             icon: <Radio size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: missions.length,
             items: missionRows,
@@ -534,7 +522,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-sup-attendance',
             title: l3(language, 'Pointage Équipes', 'Roll Call Logs', 'سجل الحضور الميداني'),
-            subtitle: l3(language, 'Présences & remplacements', 'Shift check-ins', 'تسجيل دخول المنشطين'),
             icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: attendances.length,
             items: attendances.slice(0, 4).map((a) => ({
@@ -552,7 +539,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-sup-staffing',
             title: l3(language, 'Affectation Staff', 'Team Staffing', 'تعيين الطواقم'),
-            subtitle: l3(language, 'Animateurs confirmés & standby', 'Crew assignments', 'المنشطون المكلفون'),
             icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: talents.length,
             items: talentRows.slice(0, 3),
@@ -619,7 +605,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         priorityCard: {
           id: 'pm-rh-walkin',
           title: l3(language, 'Entretiens & Accueil RH', 'Walk-in Candidates', 'مقابلات التوظيف'),
-          subtitle: l3(language, 'Candidats à évaluer', 'Intake & screening', 'ملفات بانتظار التقييم'),
           icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: talents.filter((t) => t.status === 'in_review').length,
           items: talentRows.filter((r) => r.statusTone === 'warning').slice(0, 3),
@@ -632,7 +617,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-rh-talents',
             title: l3(language, 'Base Animateurs & Hôtesses', 'Talent Directory', 'دليل المنشطين'),
-            subtitle: l3(language, 'Notes, wilayas & CCP', 'Scores & regional roster', 'التقييمات والولايات'),
             icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: talents.length,
             items: talentRows,
@@ -644,7 +628,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-rh-dossier',
             title: l3(language, 'Dossiers & CNI / CCP', 'Dossiers & Compliance', 'الملفات الإدارية'),
-            subtitle: l3(language, 'Pièces d’identité & RIB CCP', 'ID cards & bank slips', 'وثائق الهوية والحساب البريدي'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: talents.length,
             items: talentRows.slice(0, 3),
@@ -656,7 +639,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-rh-portal',
             title: l3(language, 'Inscriptions & Portail Candidats', 'Online Candidate Signups', 'بوابة تسجيل المواهب'),
-            subtitle: l3(language, 'Candidatures web, Wilayas & CCP', 'Public web applications & CCP intake', 'الترشحات عبر الموقع والولايات'),
             icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: talents.length,
             items: talentRows.slice(0, 3),
@@ -723,7 +705,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         priorityCard: {
           id: 'pm-compta-stock',
           title: l3(language, 'Stock Matériel', 'Equipment Inventory', 'مخزون العتاد'),
-          subtitle: l3(language, 'Tenues, totems & sonorisation', 'Field kit allocation', 'التجهيزات والعتاد'),
           icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: equipment.length,
           items: equipment.slice(0, 3).map((eq) => ({
@@ -747,7 +728,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-compta-payroll',
             title: l3(language, 'Paie Missions', 'Mission Payroll', 'رواتب المهمات'),
-            subtitle: l3(language, 'Lots validés pour virement', 'Disbursement batches', 'دفعات الأجور'),
             icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: payrollBatches.length,
             items: payrollRows,
@@ -759,7 +739,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-compta-ccp',
             title: l3(language, 'Bordereaux CCP / Algérie Poste', 'CCP Postal Slips', 'حوالات البريد CCP'),
-            subtitle: l3(language, 'Virements animateurs', 'Postal bank transfers', 'التحويلات البريدية'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: ccpSlips.length,
             items: ccpSlips.slice(0, 4).map((c) => ({
@@ -777,7 +756,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'pm-compta-expenses',
             title: l3(language, 'Audit Notes de Frais', 'Audited Expenses', 'تدقيق المصاريف'),
-            subtitle: l3(language, 'Justificatifs NIF & remboursements', 'Fiscal compliance', 'المراقبة المالية'),
             icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: expenses.length,
             items: expenseRows,
@@ -852,7 +830,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       priorityCard: {
         id: 'pm-dir-approvals',
         title: l3(language, 'Circuit Approbations', 'Direction Approvals', 'اعتماد المدفوعات'),
-        subtitle: l3(language, 'Frais & lots de paie à signer', 'Expenses & payroll sign-off', 'موافقات الصرف'),
         icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: pendingApprovals,
         items: expenseRows.slice(0, 3),
@@ -865,7 +842,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         {
           id: 'pm-dir-projects',
           title: l3(language, 'Projets & Campagnes', 'Agency Projects', 'المشاريع والحملات'),
-          subtitle: l3(language, 'Budgets plafonds & chefs de projet', 'Caps & active campaigns', 'الميزانيات والمتابعة'),
           icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: projects.length,
           items: projectRows,
@@ -878,7 +854,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         {
           id: 'pm-dir-missions',
           title: l3(language, 'Missions Terrain Live', 'Field Activations', 'المهمات الميدانية'),
-          subtitle: l3(language, 'Déploiements nationaux en cours', 'Regional field teams', 'التنفيذ الميداني'),
           icon: <Radio size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: missions.length,
           items: missionRows,
@@ -890,7 +865,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         {
           id: 'pm-dir-bat',
           title: l3(language, 'Studio Créa & BAT', 'Creative Studio & BAT', 'الاستوديو والتصاميم'),
-          subtitle: l3(language, 'Validation maquettes et impressions', 'Proofs awaiting review', 'الملفات قيد المراجعة'),
           icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: bats.length,
           items: batRows,
@@ -902,7 +876,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         {
           id: 'pm-dir-reports',
           title: l3(language, 'Rapports P&L & Marges', 'Executive P&L Reports', 'التقارير المالية'),
-          subtitle: l3(language, 'Rentabilité par campagne', 'Campaign profitability', 'الربحية لكل مشروع'),
           icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: payrollBatches.length,
           items: payrollRows,
@@ -1194,7 +1167,6 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
               id: 'venue-timeline',
               tone: 'brown',
               title: l3(language, 'Planning Chronologique', 'Booking Timeline', 'الجدول الزمني'),
-              subtitle: l3(language, 'Créneaux horaires & arrivées', 'Check-ins & hall turnover', 'مواعيد التسليم والاستلام'),
               icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: bookings.length,
               countLabel: `${bookings.filter((b) => b.status === 'Confirmed' || b.status === 'CheckedIn').length} ${l3(language, 'confirmées', 'confirmed', 'مؤكدة')}`,
@@ -1213,7 +1185,6 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
             id: 'venue-bookings',
             tone: 'terracotta',
             title: l3(language, 'Réservations', 'Bookings', 'الحجوزات'),
-            subtitle: l3(language, 'Contrats & soldes à régler', 'Active reservations', 'العقود والأرصدة'),
             icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: bookings.length,
             countLabel: `${bookings.length} ${l3(language, 'dossiers', 'bookings', 'حجز')}`,
@@ -1229,7 +1200,6 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
             id: 'venue-units',
             tone: 'lavender',
             title: l3(language, 'Salles & Équipements', 'Rentable Units', 'القاعات والوحدات'),
-            subtitle: l3(language, 'Disponibilité & tarification', 'Spaces & hourly rates', 'التوفر والتسعيرة'),
             icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: units.length,
             countLabel: `${units.filter((u) => u.status === 'Available').length} ${l3(language, 'disponibles', 'available', 'متاحة')}`,
@@ -1245,7 +1215,6 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
             id: 'venue-renters',
             tone: 'brown',
             title: l3(language, 'Locataires & Organisateurs', 'Renters Directory', 'دليل المستأجرين'),
-            subtitle: l3(language, 'Clients récurrents & sociétés', 'Corporate & event hosts', 'الأفراد والشركات'),
             icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: renters.length,
             countLabel: `${renters.length} ${l3(language, 'comptes', 'renters', 'مستأجر')}`,
@@ -1261,7 +1230,6 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
             id: 'venue-finance',
             tone: 'lavender',
             title: l3(language, 'Cautions & Finance', 'Deposits & Cash', 'الضمانات والمالية'),
-            subtitle: l3(language, 'Suivi des dépôts de garantie', 'Escrow & releases', 'حالة الضمانات المالية'),
             icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: deposits.length,
             countLabel: formatMoney(heldDepositsTotal, currency),
@@ -1294,7 +1262,6 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
     timeLogs,
     invoices,
     proposals,
-    expenses,
   } = useAtriumSelector(
     (s) => ({
       role: s.activeFreelanceRole || 'owner',
@@ -1305,7 +1272,6 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
       timeLogs: selectCurrentTimeLogsFromState(s),
       invoices: selectCurrentFreelanceInvoicesFromState(s),
       proposals: selectCurrentFreelanceProposalsFromState(s),
-      expenses: selectCurrentFreelanceExpensesFromState(s),
     }),
     shallowEqualObjects
   );
@@ -1512,7 +1478,6 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
               id: 'solo-timelogs',
               tone: 'brown',
               title: l3(language, 'Chronomètre & Feuilles', 'Time Logs', 'سجل الساعات'),
-              subtitle: l3(language, 'Heures facturables enregistrées', 'Recent billable hours', 'الساعات المسجلة للفوترة'),
               icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: timeLogs.length,
               countLabel: `${timeLogs.filter((t) => !t.isInvoiced).length} ${l3(language, 'à facturer', 'unbilled', 'غير مفوترة')}`,
@@ -1537,7 +1502,6 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
             id: 'solo-projects',
             tone: 'terracotta',
             title: l3(language, 'Projets & Livrables', 'Projects & Deliverables', 'المشاريع والتسليمات'),
-            subtitle: l3(language, 'Jalons en cours', 'Active engagements', 'المشاريع النشطة'),
             icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: projects.length,
             countLabel: `${projects.length} ${l3(language, 'projets', 'projects', 'مشروع')}`,
@@ -1553,7 +1517,6 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
             id: 'solo-invoices',
             tone: 'lavender',
             title: l3(language, 'Factures Clients', 'Invoices & Payments', 'فواتير العملاء'),
-            subtitle: l3(language, 'Multi-devises DZD / EUR / USD', 'Billing & settlements', 'الفوترة والتحصيل'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: invoices.length,
             countLabel: formatMoney(unpaidTotal, currency),
@@ -1569,7 +1532,6 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
             id: 'solo-proposals',
             tone: 'brown',
             title: l3(language, 'Devis & Propositions', 'Proposals & Quotes', 'عروض الأسعار'),
-            subtitle: l3(language, 'Offres envoyées aux prospects', 'Pending client quotes', 'العروض المرسلة'),
             icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: proposals.length,
             countLabel: `${proposals.filter((p) => p.status === 'Pending').length} ${l3(language, 'en attente', 'pending', 'قيد الانتظار')}`,
@@ -1585,7 +1547,6 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
             id: 'solo-clients-fin',
             tone: 'lavender',
             title: l3(language, 'Clients & Dépenses', 'Clients & Finance', 'العملاء والمالية'),
-            subtitle: l3(language, 'Comptes clients & frais pros', `${expenses.length} notes de frais`, `${expenses.length} مصاريف مهنية`),
             icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: clients.length,
             countLabel: `${clients.length} ${l3(language, 'clients', 'clients', 'عملاء')}`,
@@ -1792,7 +1753,6 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
               id: 'trd-warehouses',
               tone: 'brown',
               title: l3(language, 'Dépôts & Stocks', 'Warehouses & Stock', 'المخازن والسلع'),
-              subtitle: l3(language, 'Valorisation par entrepôt', 'Multi-depot stock balance', 'قيمة المخزون حسب المستودع'),
               icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: warehouses.length,
               countLabel: `${products.length} ${l3(language, 'articles', 'SKUs', 'صنف')}`,
@@ -1811,7 +1771,6 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
             id: 'trd-sales',
             tone: 'terracotta',
             title: l3(language, 'Ventes · Devis / BL / Factures', 'Commercial Sales Docs', 'المبيعات والفواتير'),
-            subtitle: l3(language, 'Chaîne devis vers facture DGI', 'Quotes, BLs & DGI invoices', 'عروض الأسعار ووصل التسليم'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: salesDocs.length,
             countLabel: `${salesDocs.length} ${l3(language, 'documents', 'docs', 'وثيقة')}`,
@@ -1827,7 +1786,6 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
             id: 'trd-purchases',
             tone: 'lavender',
             title: l3(language, 'Achats & Fournisseurs', 'Purchases & Receiving', 'المشتريات والموردون'),
-            subtitle: l3(language, 'Bons de commande & réception', 'POs & goods receipts', 'طلبات الشراء والاستلام'),
             icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: purchaseDocs.length,
             countLabel: `${purchaseDocs.length} ${l3(language, 'commandes', 'POs', 'طلب شراء')}`,
@@ -1843,7 +1801,6 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
             id: 'trd-directory',
             tone: 'brown',
             title: l3(language, 'Répertoire Clients & NIF', 'B2B Partners Directory', 'دليل الشركاء'),
-            subtitle: l3(language, 'Plafonds de crédit & RC/NIF', 'Credit limits & tax IDs', 'السجلات التجارية والضرائب'),
             icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: clients.length,
             countLabel: `${clients.length} ${l3(language, 'comptes', 'partners', 'شريك')}`,
@@ -1859,7 +1816,6 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
             id: 'trd-finance',
             tone: 'lavender',
             title: l3(language, 'Trésorerie & Échéances', 'Treasury & Catalog', 'الخزينة والكتالوج'),
-            subtitle: l3(language, 'Règlements, chèques & tarifs', 'Cheques, balances & SKUs', 'الشيكات والأرصدة'),
             icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: formatMoney(receivablesTotal, currency),
             countLabel: l3(language, 'À recouvrer', 'Outstanding', 'مستحق التحصيل'),

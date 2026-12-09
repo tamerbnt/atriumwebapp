@@ -1345,6 +1345,11 @@ const normalizeAppPalette = (value: unknown): AppPalette => {
     value === 'dune' ||
     value === 'orchid' ||
     value === 'cobalt' ||
+    value === 'mocha' ||
+    value === 'emerald' ||
+    value === 'signal' ||
+    value === 'glacier' ||
+    value === 'ruby' ||
     value === 'default'
   ) {
     return value;

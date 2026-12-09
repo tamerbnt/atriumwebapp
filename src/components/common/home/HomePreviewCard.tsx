@@ -114,9 +114,9 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
       className={`group/card sq-elev-card sq-elev-card-hover relative overflow-hidden h-full p-[var(--card-pad,20px)] card-opt flex flex-col justify-between transition-colors duration-200 min-w-0 ${styles.card} ${className}`}
       data-testid={`home-preview-${config.id}`}
     >
-      <div className="flex-1 flex flex-col gap-[var(--card-body-gap,20px)] min-h-0">
+      <div className="flex-1 flex flex-col gap-[var(--s4,16px)] min-h-0">
         {/* Card Header + Top-Right North-East Arrow */}
-        <div className="flex items-start justify-between gap-[var(--card-head-gap,12px)] shrink-0">
+        <div className="flex items-center justify-between gap-[var(--card-head-gap,12px)] shrink-0">
           <button
             type="button"
             data-no-liquid="true"
@@ -132,24 +132,17 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
             >
               {config.icon}
             </span>
-            <span className="min-w-0 flex-1 flex flex-col gap-[var(--title-cap-gap,2px)]">
-              <span className="flex items-baseline gap-[var(--s2,8px)] min-w-0">
-                <span
-                  className={`t-card dark:font-medium text-[var(--ink)] truncate transition-colors ${styles.titleHover}`}
-                >
-                  {config.title}
-                </span>
-                <span
-                  className={`t-label font-semibold tabular-nums shrink-0 ${styles.accentText}`}
-                >
-                  {countDisplay}
-                </span>
+            <span className="min-w-0 flex-1 flex items-baseline gap-[var(--s2,8px)]">
+              <span
+                className={`t-card dark:font-medium text-[var(--ink)] truncate transition-colors ${styles.titleHover}`}
+              >
+                {config.title}
               </span>
-              {config.subtitle && (
-                <span className="block t-cap text-[var(--muted)] truncate">
-                  {config.subtitle}
-                </span>
-              )}
+              <span
+                className={`t-label font-semibold tabular-nums shrink-0 ${styles.accentText}`}
+              >
+                {countDisplay}
+              </span>
             </span>
           </button>
 
@@ -310,22 +303,17 @@ export const HomeCompactStrip: React.FC<HomeCompactStripProps> = ({
         >
           {config.icon}
         </span>
-        <div className="min-w-0 flex-1 flex flex-col gap-[var(--title-cap-gap,2px)]">
-          <div className="flex items-baseline gap-[var(--s2,8px)] min-w-0">
-            <span
-              className={`t-card dark:font-medium text-[var(--ink)] truncate transition-colors ${styles.titleHover}`}
-            >
-              {config.title}
-            </span>
-            <span
-              className={`t-label font-semibold tabular-nums shrink-0 ${styles.accentText}`}
-            >
-              {config.count}
-            </span>
-          </div>
-          <p className="t-cap text-[var(--muted)] truncate">
-            {config.subtitle}
-          </p>
+        <div className="min-w-0 flex-1 flex items-baseline gap-[var(--s2,8px)]">
+          <span
+            className={`t-card dark:font-medium text-[var(--ink)] truncate transition-colors ${styles.titleHover}`}
+          >
+            {config.title}
+          </span>
+          <span
+            className={`t-label font-semibold tabular-nums shrink-0 ${styles.accentText}`}
+          >
+            {config.count}
+          </span>
         </div>
       </div>
 

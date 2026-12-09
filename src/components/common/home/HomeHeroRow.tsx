@@ -22,7 +22,6 @@ export const HomeHeroRow: React.FC<HomeHeroRowProps> = ({
   ratio = '40_60',
   heroChildren,
   priorityTitle,
-  prioritySubtitle,
   priorityIcon,
   priorityBadge,
   priorityChildren,
@@ -36,7 +35,6 @@ export const HomeHeroRow: React.FC<HomeHeroRowProps> = ({
 
       <DashboardPod
         title={priorityTitle}
-        subtitle={prioritySubtitle}
         icon={priorityIcon}
         badge={priorityBadge}
         className={HOME_POD_DIRECTORY_CLASS}

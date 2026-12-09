@@ -1225,6 +1225,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 ? 'Orchid'
                 : palette === 'cobalt'
                 ? 'Cobalt'
+                : palette === 'mocha'
+                ? 'Mocha'
+                : palette === 'emerald'
+                ? 'Emerald'
+                : palette === 'signal'
+                ? 'Signal'
+                : palette === 'glacier'
+                ? 'Glacier'
+                : palette === 'ruby'
+                ? 'Ruby'
                 : 'Atrium Default'
             } · ${
               themeMode === 'auto'
@@ -1463,6 +1473,56 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           : language === 'fr'
                           ? 'Cobalt profond et jaune soleil'
                           : 'Deep cobalt & sunflower yellow',
+                    },
+                    {
+                      id: 'mocha' as AppPalette,
+                      name: 'Mocha',
+                      desc:
+                        language === 'ar'
+                          ? 'إسبريسو دافئ وكريمي مع كراميل'
+                          : language === 'fr'
+                          ? 'Expresso, crème et accent caramel'
+                          : 'Espresso, cream & caramel',
+                    },
+                    {
+                      id: 'emerald' as AppPalette,
+                      name: 'Emerald',
+                      desc:
+                        language === 'ar'
+                          ? 'أخضر زمردي عميق وشعار ذهبي'
+                          : language === 'fr'
+                          ? 'Jade profond et touche dorée'
+                          : 'Deep jade green & gold accent',
+                    },
+                    {
+                      id: 'signal' as AppPalette,
+                      name: 'Signal',
+                      desc:
+                        language === 'ar'
+                          ? 'غرافيت محايد وأحمر برتقالي جريء'
+                          : language === 'fr'
+                          ? 'Graphite neutre et rouge vif'
+                          : 'Graphite neutral & bold red-orange',
+                    },
+                    {
+                      id: 'glacier' as AppPalette,
+                      name: 'Glacier',
+                      desc:
+                        language === 'ar'
+                          ? 'أزرق جليدي هادئ وفولاذي بارد'
+                          : language === 'fr'
+                          ? 'Bleu glacier apaisant et acier'
+                          : 'Cool silver-blue & icy sky accent',
+                    },
+                    {
+                      id: 'ruby' as AppPalette,
+                      name: 'Ruby',
+                      desc:
+                        language === 'ar'
+                          ? 'ياقوتي أحمر مع لمسة وردية ناعمة'
+                          : language === 'fr'
+                          ? 'Rouge rubis intense sur blanc poudré'
+                          : 'Crimson accent & soft blush canvas',
                     },
                   ] as const
                 ).map((pal) => {

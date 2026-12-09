@@ -259,6 +259,24 @@ export class SidebarHoverBody implements Body {
     wake(this);
   }
 
+  syncHover(row: [number, number] | null): void {
+    this.measure();
+    if (!this.hover) return;
+    if (!row) {
+      this.setHover(null);
+      return;
+    }
+    const wasSettled = this.settled();
+    this.hover = row;
+    if (wasSettled) {
+      this.snap();
+      this.render();
+    } else {
+      this.aim();
+      wake(this);
+    }
+  }
+
   private aim(): void {
     if (this.hover) {
       this.hy.t = this.hover[0];
@@ -377,6 +395,24 @@ export class SidebarActiveBody implements Body {
     const measuredBlobH = this.blob?.offsetHeight || 0;
     const firstH = this.geo[0] ? this.geo[0][1] - this.geo[0][0] : 0;
     this.baseH = measuredBlobH > 0 ? measuredBlobH : firstH > 0 ? firstH : 40;
+  }
+
+  syncLayout(activeIndex: number): void {
+    const wasSettled = this.settled();
+    this.measure();
+    if (wasSettled) {
+      this.setIndex(activeIndex, false);
+      return;
+    }
+    if (activeIndex < 0 || activeIndex >= this.geo.length) {
+      this.setIndex(activeIndex, false);
+      return;
+    }
+    this.index = activeIndex;
+    this.setOpacity('1');
+    this.aim();
+    wake(this);
+    this.render();
   }
 
   private aim(): void {

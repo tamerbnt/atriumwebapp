@@ -496,8 +496,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
       if (!target) return;
 
       if (userMenuOpen && userMenuRef.current && !userMenuRef.current.contains(target)) {
-        const popover = document.querySelector('.i[role="menu"]');
-        if (!popover || !popover.contains(target)) {
+        const insideOpenMenu = Array.from(
+          document.querySelectorAll('[data-atr-popover-open="true"][role="menu"], .i[role="menu"]')
+        ).some((popover) => popover.contains(target));
+        if (!insideOpenMenu) {
           setUserMenuOpen(false);
         }
       }

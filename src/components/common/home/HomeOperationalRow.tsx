@@ -40,7 +40,6 @@ function getCardSpanClass(index: number, total: number): string {
 
 export const HomeOperationalRow: React.FC<HomeOperationalRowProps> = ({
   title,
-  subtitle,
   icon,
   badge,
   rightControls,
@@ -71,7 +70,6 @@ export const HomeOperationalRow: React.FC<HomeOperationalRowProps> = ({
   return (
     <DashboardPod
       title={title || strings.operationalModulesTitle}
-      subtitle={subtitle || strings.operationalModulesSubtitle}
       icon={icon}
       badge={badge}
       rightControls={rightControls}

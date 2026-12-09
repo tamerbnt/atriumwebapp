@@ -131,7 +131,10 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
       if (explicit) return explicit;
       let child = container.firstElementChild as HTMLElement | null;
       while (child) {
-        if (!child.classList.contains('fixed') && window.getComputedStyle(child).position !== 'fixed') {
+        const pos = window.getComputedStyle(child).position;
+        const isFixed = child.classList.contains('fixed') || pos === 'fixed';
+        const isDecorativeOverlay = pos === 'absolute' && child.getAttribute('aria-hidden') === 'true';
+        if (!isFixed && !isDecorativeOverlay) {
           return child;
         }
         child = child.nextElementSibling as HTMLElement | null;

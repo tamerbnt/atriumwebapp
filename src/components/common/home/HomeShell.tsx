@@ -21,8 +21,6 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import type { HomeColumnRatio, HomeQuickAction } from './homeTypes';
 import {
   extractFirstName,
-  getCategoryHomeTitle,
-  getHomeRoleDisplayLabel,
   getHomeStrings,
   getTimeGreeting,
 } from './homeLocalization';
@@ -69,8 +67,6 @@ export interface HomeShellProps {
 
 export const HomeShell: React.FC<HomeShellProps> = ({
   roleKey = 'owner',
-  titleOverride,
-  subtitleOverride,
   quickActions = [],
   dashboardTarget = 'dashboard',
   dashboardLabel,
@@ -208,26 +204,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
   const canQuickCreateTask =
     isTasksModuleEnabled(accountId) && canAccessScreen('tasks');
 
-  const hallTitle =
-    titleOverride || getCategoryHomeTitle(currentBusiness?.category, language);
-  const roleLabel = getHomeRoleDisplayLabel(
-    currentBusiness?.category,
-    roleKey,
-    language
-  );
-
-  // Deduplicate branch when default branch shares business name (avoids "Atrium 1 · Atrium 1")
-  const branchLabel =
-    currentBranch?.name && currentBranch.name !== currentBusiness?.name
-      ? currentBranch.name
-      : null;
-
-  const contextParts = [
-    currentBusiness?.name,
-    branchLabel,
-    roleLabel,
-  ].filter(Boolean);
-
   const visibleQuickActions = useMemo(
     () =>
       quickActions.filter((action) =>
@@ -307,7 +283,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
               <Compass size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
 
-            <div className="min-w-0 flex-1 flex flex-col gap-[var(--ph-sub-gap,4px)]">
+            <div className="min-w-0 flex-1 flex items-center">
               <h1 className="t-page text-[var(--ink)] truncate">
                 {greeting}
                 {firstName ? (
@@ -319,20 +295,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
                   </>
                 ) : null}
               </h1>
-              <p className="t-body font-medium text-[var(--muted)] truncate">
-                <span className="font-semibold text-[var(--ink)]">
-                  {hallTitle}
-                </span>
-                {contextParts.length > 0 && (
-                  <>
-                    {' · '}
-                    <span className="text-[var(--ink)]">
-                      {contextParts.join(' · ')}
-                    </span>
-                  </>
-                )}
-                {subtitleOverride ? ` · ${subtitleOverride}` : ''}
-              </p>
             </div>
           </div>
 

@@ -58,7 +58,5 @@ export {
   extractFirstName,
   formatHomeHeroDate,
   CATEGORY_HOME_RATIO,
-  getCategoryHomeTitle,
-  getHomeRoleDisplayLabel,
   getHomeStrings,
 } from './homeLocalization';

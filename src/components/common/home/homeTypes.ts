@@ -47,7 +47,7 @@ export interface HomePreviewCardConfig {
 export interface HomeCompactStripConfig {
   id: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   icon: React.ReactNode;
   count: number | string;
   statusText?: string;
@@ -70,7 +70,7 @@ export interface HomeKioskConfig {
   id: string;
   eyebrow: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   ctaLabel: string;
   icon: React.ReactNode;
   metricValue: string | number;

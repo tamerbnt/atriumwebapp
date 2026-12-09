@@ -1632,6 +1632,36 @@ describe('shellBodies', () => {
 
       hover.dispose();
     });
+
+    it('re-positions and re-sizes an active hover pill via syncHover when layout breakpoints change', () => {
+      const hl = mockNode({ offsetHeight: 36 });
+      const hover = new SidebarHoverBody(hl);
+      hover.measure();
+
+      // Hovering row at y=84px, height=36px (compact height breakpoint)
+      hover.setHover([84, 36]);
+      for (let i = 0; i < 60; i++) hover.step(1 / 60);
+      hover.render();
+      expect(hover.settled()).toBe(true);
+      expect(hl.style.transform).toBe('translate3d(0,84px,0) scaleY(1)');
+
+      // Fullscreen expands row & CSS height to 40px and shifts row down to y=112px
+      (hl as any).offsetHeight = 40;
+      hover.syncHover([112, 40]);
+      expect(hover.hy.x).toBe(112);
+      expect(hover.hh.x).toBe(40);
+      expect(hl.style.transform).toBe('translate3d(0,112px,0) scaleY(1)');
+
+      // Dismissed hover must remain hidden across syncHover calls
+      hover.setHover(null);
+      for (let i = 0; i < 60; i++) hover.step(1 / 60);
+      hover.onSleep();
+      hover.syncHover([140, 40]);
+      expect(hover.hover).toBeNull();
+      expect(hl.style.visibility).toBe('hidden');
+
+      hover.dispose();
+    });
   });
 
   describe('SidebarActiveBody', () => {
@@ -1687,6 +1717,37 @@ describe('shellBodies', () => {
       const upMatch = blob.style.transform.match(/scaleY\(([0-9.]+)\)/);
       expect(upMatch).not.toBeNull();
       expect(parseFloat(upMatch![1])).toBeGreaterThan(1.1);
+
+      active.dispose();
+    });
+
+    it('re-snaps a settled active pill via syncLayout when fullscreen or breakpoint resize shifts geometry', () => {
+      const list = mockNode();
+      const blob = mockNode({ offsetHeight: 36, style: { ...mockNode().style, willChange: '' } });
+      const opts = [0, 1, 2].map((i) =>
+        mockNode({
+          offsetParent: list,
+          offsetTop: 10 + i * 36,
+          offsetHeight: 36,
+        }),
+      );
+
+      const active = new SidebarActiveBody(list, blob, opts);
+      active.measure();
+      active.setIndex(2, false);
+      expect(blob.style.transform).toBe('translate3d(0,82px,0)');
+
+      // Fullscreen leaves compact height breakpoint: rows shift down & grow to 40px
+      (blob as any).offsetHeight = 40;
+      opts.forEach((opt, i) => {
+        (opt as any).offsetTop = 24 + i * 44;
+        (opt as any).offsetHeight = 40;
+      });
+
+      active.syncLayout(2);
+      expect(active.settled()).toBe(true);
+      expect(blob.style.transform).toBe('translate3d(0,112px,0)');
+      expect(blob.style.opacity).toBe('1');
 
       active.dispose();
     });

@@ -380,9 +380,6 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
               title: isNotary
                 ? l3(language, 'Comptes Séquestre', 'Escrow Accounts', 'حسابات الضمان')
                 : l3(language, 'Délais de Recours CPCA', 'Statutory Deadlines', 'آجال الطعن القانونية'),
-              subtitle: isNotary
-                ? l3(language, 'Provisions & mainlevées', 'Client trust balances', 'الأرصدة المحجوزة')
-                : l3(language, 'Calcul automatique CPCA', 'Appeal & filing windows', 'المواعيد القضائية الحساسة'),
               icon: isNotary ? <Lock size={20} strokeWidth={1.8} aria-hidden="true" /> : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: isNotary ? escrowAccounts.length : deadlines.length,
               items: isNotary ? escrowRows : deadlineRows,
@@ -404,7 +401,6 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
               : isAccountant
               ? l3(language, 'Mandats & Sociétés', 'Client Mandates', 'الشركات الموكلة')
               : l3(language, 'Dossiers & Contentieux', 'Matters & Cases', 'القضايا والملفات'),
-            subtitle: l3(language, 'Affaires actives et parties', 'Active files & parties', 'الملفات النشطة والأطراف'),
             icon: isNotary ? <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" /> : <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: isNotary ? notaryDeeds.length : matters.length,
             items: isNotary ? deedRows : matterRows,
@@ -423,7 +419,6 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
               : isAccountant
               ? l3(language, 'Échéances G50 & Bilans', 'Tax & Audit Dates', 'مواعيد الجباية')
               : l3(language, 'Audiences & Rôles', 'Court Calendar', 'جدول الجلسات'),
-            subtitle: l3(language, 'Juridictions et chambres', 'Chambers & dates', 'المحاكم والتواريخ'),
             icon: isNotary ? <Landmark size={20} strokeWidth={1.8} aria-hidden="true" /> : <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: hearings.length,
             items: hearingRows,
@@ -440,9 +435,6 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
             title: isSecretary
               ? l3(language, 'Accueil & Dépôts', 'Client Intake & Filing', 'الاستقبال والإيداع')
               : l3(language, 'Coffre & Pièces', 'Document Vault', 'أرشيف المستندات'),
-            subtitle: isSecretary
-              ? l3(language, 'Dépôts clients, NIN/NIF et récépissés', 'Client deposits, IDs & receipts', 'ملفات الإيداع والوصولات')
-              : l3(language, 'Actes signés & pièces justificatives', 'Verified legal archive', 'الوثائق الرسمية'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: isSecretary
               ? cashReceipts.length
@@ -471,7 +463,6 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
             title: isAccountant
               ? l3(language, 'Grand Livre SCF', 'SCF General Ledger', 'اليومية العامة SCF')
               : l3(language, 'Honoraires, Séquestre & Caisse', 'Trust & Cashier', 'الأتعاب والصندوق'),
-            subtitle: l3(language, 'Reçus Art. 317 & soldes', 'Receipts & client trust', 'الوصولات والأرصدة'),
             icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: isAccountant ? scfEntries.length : cashReceipts.length,
             items: isAccountant ? scfRows : receiptRows,
@@ -722,7 +713,6 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
               id: 'log-bags',
               tone: 'brown',
               title: l3(language, 'Sacs-Navette & Scanner', 'Shuttle Bags & Scanner', 'الأكياس والماسح'),
-              subtitle: l3(language, 'Scellés de sécurité & tri hub', 'Sealed transit bags', 'الأختام الأمنية والفرز'),
               icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: bags.length,
               items: bagRows,
@@ -740,7 +730,6 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
             id: 'log-shipments',
             tone: 'terracotta',
             title: l3(language, 'Colis & Stop-Desk', 'Parcels & Stop-Desk', 'الطرود ونقاط الاستلام'),
-            subtitle: l3(language, 'Suivi inter-wilayas & codes OTP', 'Live shipment tracking', 'متابعة الطرود والتسليم'),
             icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: shipments.length,
             countLabel: `${outForDeliveryCount} ${l3(language, 'en tournée', 'out', 'قيد التوصيل')}`,
@@ -756,7 +745,6 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
             id: 'log-manifests',
             tone: 'lavender',
             title: l3(language, 'Feuilles de Route Chauffeurs', 'Driver Manifests', 'جداول السائقين'),
-            subtitle: l3(language, 'Tournées assignées & chargements', 'Runs & expected COD', 'المسارات والمبالغ المتوقعة'),
             icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: manifests.length,
             items: manifestRows,
@@ -772,12 +760,6 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
               id: 'log-cod',
               tone: 'sage',
               title: l3(language, 'Décharges & Virements COD', 'COD Settlement & CCP', 'تحصيل وتسوية التجار'),
-              subtitle: l3(
-                language,
-                `${discharges.length} décharges · lots SFP-01`,
-                `${discharges.length} cash discharges`,
-                `${discharges.length} تسويات مالية`
-              ),
               icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: remittances.length,
               items: remittanceRows,
@@ -972,12 +954,6 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
               id: 'btp-os-concrete',
               tone: 'brown',
               title: l3(language, 'Ordres de Service & Béton', 'Service Orders & Concrete', 'أوامر الخدمة والخرسانة'),
-              subtitle: l3(
-                language,
-                `${serviceOrders.length} OS · ${concretePours.length} coulages`,
-                `${serviceOrders.length} OS · ${concretePours.length} pours`,
-                `${serviceOrders.length} أوامر · ${concretePours.length} صب خرسانة`
-              ),
               icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: serviceOrders.length + concretePours.length,
               items: serviceOrders.slice(0, 4).map((os) => ({
@@ -1001,7 +977,6 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
             id: 'btp-projects',
             tone: 'terracotta',
             title: l3(language, 'Chantiers & Marchés', 'Active Sites', 'الورشات الجارية'),
-            subtitle: l3(language, 'Avancement & retenues de garantie', 'Progress & milestones', 'نسب التقدم والضمانات'),
             icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: projects.length,
             items: projectRows,
@@ -1016,7 +991,6 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
             id: 'btp-boq',
             tone: 'lavender',
             title: l3(language, 'DQE & Attachements', 'BOQ & Quantities', 'جدول الكميات والأسعار'),
-            subtitle: l3(language, 'Quantités réalisées vs marché', 'Executed vs planned', 'الكميات المنجزة والمخططة'),
             icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: boqItems.length,
             items: boqRows,
@@ -1031,7 +1005,6 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
             id: 'btp-logs',
             tone: 'brown',
             title: l3(language, 'Journal de Chantier & Météo', 'Daily Logs & CACOBATPH', 'يومية الورشة والأحوال'),
-            subtitle: l3(language, 'Effectifs, arrêts intempéries & BET', 'Headcount & weather', 'العمال والتوقفات الجوية'),
             icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: dailyLogs.length,
             items: logRows,
@@ -1046,7 +1019,6 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
             id: 'btp-billing',
             tone: 'sage',
             title: l3(language, 'Situations Mensuelles (DGP)', 'Progress Billings (DGP)', 'كشوف الأشغال الشهرية'),
-            subtitle: l3(language, 'Décomptes & mandats Trésor', 'Monthly certificates', 'الفواتير والمستحقات'),
             icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: dgps.length,
             items: dgpRows,
@@ -1250,7 +1222,6 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         id: 'agri-parcels',
         tone: 'terracotta',
         title: l3(language, 'Parcelles & Eau ANRH', 'Parcels & Irrigation', 'القطع الفلاحية والسقي'),
-        subtitle: l3(language, 'Surface, sols & quotas hydriques', 'Hectares & water meters', 'المساحة وحصص المياه'),
         icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: parcels.length,
         countLabel: `${totalHectares.toFixed(1)} ha`,
@@ -1263,7 +1234,6 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         id: 'agri-cycles',
         tone: 'lavender',
         title: l3(language, 'Cultures & Traitements DAR', 'Crops & Treatments', 'المواسم والمعالجة'),
-        subtitle: l3(language, 'Phases végétatives & délais avant récolte', 'Crop stages & DAR locks', 'مراحل النمو وفترة الأمان'),
         icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: cropCycles.length,
         items: cycleRows,
@@ -1277,12 +1247,6 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         id: 'agri-harvest',
         tone: 'brown',
         title: l3(language, 'Récoltes & Pointage Saisonnier', 'Harvest & Piecework', 'الجني وعمال الموسم'),
-        subtitle: l3(
-          language,
-          `${workers.length} saisonniers · caisses & acomptes`,
-          `${workers.length} seasonal workers`,
-          `${workers.length} عامل موسمي`
-        ),
         icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: pointages.length,
         items: pointageRows,
@@ -1296,12 +1260,6 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         id: 'agri-livestock',
         tone: 'sage',
         title: l3(language, 'Cheptel Bovin & Collecte Lait', 'Dairy Herd & ONIL', 'تربية الأبقار والحليب'),
-        subtitle: l3(
-          language,
-          `${milkingRecords.length} collectes · primes ONIL`,
-          `${milkingRecords.length} milking logs`,
-          `${milkingRecords.length} سجلات حلب`
-        ),
         icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: dairyCows.length,
         items: cowRows,
@@ -1315,7 +1273,6 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         id: 'agri-weighbridge',
         tone: 'terracotta',
         title: l3(language, 'Pont-Bascule & Mandataires', 'Weighbridge & Market', 'جسر الوزن والأسواق'),
-        subtitle: l3(language, 'Pesées nettes & ventes gros', 'Net weight tickets', 'تذاكر الوزن والبيع بالجملة'),
         icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: weighbridgeTickets.length,
         items: weighRows,
@@ -1452,9 +1409,6 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
               title: isZootech
                 ? l3(language, 'Collecte Lait ONIL', 'ONIL Milk Deliveries', 'تسليم الحليب')
                 : l3(language, 'Expéditions Gros & Bascule', 'Wholesale Weighbridge', 'مبيعات الجملة والميزان'),
-              subtitle: isZootech
-                ? l3(language, 'Litres conformes & subventions', 'Conforming tank yield', 'الكميات المقبولة والمنحة')
-                : l3(language, 'Dernières pesées commerciales', 'Latest harvest shipments', 'أحدث الشحنات المسوقة'),
               icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: isZootech ? milkingRecords.length : weighbridgeTickets.length,
               items: isZootech

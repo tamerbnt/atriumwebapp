@@ -65,13 +65,8 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
           >
             <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <div className="t-label font-semibold text-[var(--ok-fg)] truncate">
-              {strings.setupBannerCompleteTitle}
-            </div>
-            <div className="t-cap text-[var(--ok-fg)] opacity-85 truncate">
-              {strings.setupBannerCompleteSubtitle}
-            </div>
+          <div className="min-w-0 t-label font-semibold text-[var(--ok-fg)] truncate">
+            {strings.setupBannerCompleteTitle}
           </div>
         </div>
 
@@ -103,7 +98,6 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
     <div data-guide-target="home-setup-pod" className="w-full">
       <DashboardPod
       title={strings.setupPodTitle}
-      subtitle={strings.setupPodSubtitle}
       icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
       badge={
         <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--chip)] text-[var(--brand-text)]">

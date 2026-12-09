@@ -33,10 +33,16 @@ export const DashboardPod: React.FC<DashboardPodProps> = ({
     >
       <div
         data-guide-target={headerGuideTarget}
-        className="flex items-start justify-between gap-[var(--card-head-gap,12px)] flex-wrap"
-        style={{ padding: 'var(--pod-head-pad, 4px 12px 12px)' }}
+        className={`flex ${subtitle ? 'items-start' : 'items-center'} justify-between gap-[var(--card-head-gap,12px)] flex-wrap`}
+        style={{
+          padding: subtitle
+            ? 'var(--pod-head-pad, 4px 12px 12px)'
+            : 'var(--pod-head-pad-compact, 2px 12px 10px)',
+        }}
       >
-        <div className="flex items-start gap-[var(--card-head-gap,12px)] min-w-0 flex-1">
+        <div
+          className={`flex ${subtitle ? 'items-start' : 'items-center'} gap-[var(--card-head-gap,12px)] min-w-0 flex-1`}
+        >
           {icon && (
             <div
               data-sq="ctl-sm"
@@ -46,7 +52,7 @@ export const DashboardPod: React.FC<DashboardPodProps> = ({
               {icon}
             </div>
           )}
-          <div className="min-w-0 flex-1 flex flex-col gap-[var(--s1,4px)]">
+          <div className={`min-w-0 flex-1 flex flex-col ${subtitle ? 'gap-[var(--s1,4px)]' : ''}`}>
             <div className="flex items-center gap-[var(--s2,8px)] flex-wrap">
               <h2 className="t-pod dark:font-medium text-[var(--ink)]">
                 {title}

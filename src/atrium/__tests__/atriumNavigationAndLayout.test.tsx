@@ -211,12 +211,44 @@ describe('Focus Mode State, Shell Contract & Localization', () => {
     expect(rootRule).not.toMatch(/\bcontain:\s*[^;]*\blayout\b/);
     expect(css).toMatch(/\.side\s*\{[^}]*z-index:\s*45;/);
 
+    const indexCss = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/index.css'),
+      'utf8',
+    );
+    const hostRule = indexCss.match(/#atr-edge-nav-host\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(hostRule).toBeTruthy();
+    expect(hostRule).not.toMatch(/\bposition:\s*(?:fixed|sticky)\b/);
+    expect(css).toMatch(/\.content\s*\{[^}]*z-index:\s*1;/);
+
     const edgeNavSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'src/utils/horizontalEdgeNav.ts'),
       'utf8',
     );
     expect(edgeNavSrc).toContain('computeSidebarOverlayRect');
     expect(edgeNavSrc).toContain('isRectOccludedByOverlay');
+  });
+
+  it('prevents overscroll from hijacking sidebar pills and resyncs both pills on fullscreen/resize', () => {
+    const atriumSidebarSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/atrium/components/Shell/Sidebar.tsx'),
+      'utf8',
+    );
+    expect(atriumSidebarSrc).toContain('data-no-rubber-band="true"');
+    expect(atriumSidebarSrc).toContain('ab.syncLayout(activeIdxRef.current)');
+    expect(atriumSidebarSrc).toContain('hb.syncHover');
+    expect(atriumSidebarSrc).toContain("addEventListener('fullscreenchange'");
+
+    const overscrollSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/common/AppleOverscrollProvider.tsx'),
+      'utf8',
+    );
+    expect(overscrollSrc).toContain("child.getAttribute('aria-hidden') === 'true'");
+
+    const topBarSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/layout/TopBar.tsx'),
+      'utf8',
+    );
+    expect(topBarSrc).toContain('[data-atr-popover-open="true"][role="menu"]');
   });
 
   it('provides localized Focus Mode labels in EN, FR, and AR', () => {
@@ -938,6 +970,38 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     const arHtml = renderToStaticMarkup(<AgricultureHomeView />);
     expect(arHtml).toContain('dir="rtl"');
     expect(arHtml).toContain('rtl:-scale-x-100');
+  });
+
+  it('declutters Home greeting, pod, preview, and kiosk header subtitles while keeping dark hero summary and setup tile descriptions', () => {
+    const { storeActions } = readStoreSnapshot();
+
+    switchToCategoryBusiness('membership_session');
+    storeActions.setActiveMembershipRole('staff');
+    const staffHtml = renderToStaticMarkup(<MembershipHomeView />);
+    expect(staffHtml).not.toContain('Accueil du Club');
+    expect(staffHtml).not.toContain('File d&#x27;attente d&#x27;accueil');
+    expect(staffHtml).not.toContain('Scanner RFID, validation abonnements');
+    expect(staffHtml).not.toContain('Fiches actives &amp; expirations');
+    expect(staffHtml).not.toContain('Flux chronologique des opérations enregistrées');
+    expect(staffHtml).toContain('data-surface="dark"');
+    expect(staffHtml).toContain('text-[var(--hero-b)]');
+    expect(staffHtml).toContain('var(--pod-head-pad-compact');
+    expect(staffHtml).toContain('items-center');
+
+    storeActions.setActiveMembershipRole('owner');
+    const ownerHtml = renderToStaticMarkup(<MembershipHomeView />);
+    expect(ownerHtml).not.toContain('Accueil du Club');
+    expect(ownerHtml).not.toContain('Finalisez vos formules, paramètres métier et identifiants fiscaux');
+    expect(ownerHtml).not.toContain('Fiches actives &amp; expirations');
+    expect(ownerHtml).not.toContain('Scanner RFID, validation abonnements');
+    expect(ownerHtml).toContain('data-surface="dark"');
+    expect(ownerHtml).toContain('text-[var(--hero-b)]');
+    expect(ownerHtml).toContain('var(--pod-head-pad-compact');
+    if (ownerHtml.includes('home-row-setup')) {
+      expect(ownerHtml).toContain('home-setup-step-');
+      expect(ownerHtml).toContain('t-cap text-[var(--muted)] line-clamp-2');
+      expect(ownerHtml).toContain('Cours collectifs &amp; capacité studios');
+    }
   });
 
   it('enforces reference-safe archive vs delete rules on category formules', () => {

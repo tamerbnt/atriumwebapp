@@ -20,7 +20,6 @@ export interface HomeLiveHistoryPodProps {
 
 export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
   title,
-  subtitle,
   events,
   filters = [],
   initialLimit = 8,
@@ -91,7 +90,6 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
   return (
     <DashboardPod
       title={title || strings.historiqueTitle}
-      subtitle={subtitle || strings.historiqueSubtitle}
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       badge={
         <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--chip)] text-[var(--ink)]">

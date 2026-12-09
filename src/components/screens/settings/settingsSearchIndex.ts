@@ -47,7 +47,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     summaryEn: 'Light / Dark / System and accent color swatches',
     summaryFr: 'Clair / Sombre / Système et couleurs d’accent',
     summaryAr: 'فاتح / داكن / تلقائي ولوحات الألوان',
-    keywords: ['theme', 'dark mode', 'light mode', 'color', 'palette', 'accent', 'emerald', 'terracotta', 'indigo', 'sombre', 'clair', 'couleur', 'مظهر', 'داكن', 'فاتح', 'ألوان'],
+    keywords: ['theme', 'dark mode', 'light mode', 'color', 'palette', 'accent', 'emerald', 'terracotta', 'indigo', 'cobalt', 'orchid', 'dune', 'mocha', 'signal', 'glacier', 'ruby', 'sombre', 'clair', 'couleur', 'مظهر', 'داكن', 'فاتح', 'ألوان'],
   },
   {
     id: 'pref_layout',
