@@ -9,15 +9,13 @@ import type { CSSProperties, SVGAttributes } from 'react';
  */
 
 const MARK = (
-  <>
-    <g fill="currentColor">
-      <rect x="0" y="0" width="199.9" height="199.9" rx="29.4" />
-      <rect x="647.1" y="0" width="199.9" height="199.9" rx="29.4" />
-      <rect x="0" y="647.1" width="199.9" height="199.9" rx="29.4" />
-      <rect x="647.1" y="647.1" width="199.9" height="199.9" rx="29.4" />
-    </g>
-    <rect x="238.4" y="238.4" width="370.1" height="370.1" rx="8.7" fill="none" stroke="currentColor" strokeWidth="77" />
-  </>
+  <g fill="none" stroke="currentColor" strokeWidth="71.67" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="35.8" y="35.8" width="128.3" height="128.3" rx="22" />
+    <rect x="682.9" y="35.8" width="128.3" height="128.3" rx="22" />
+    <rect x="35.8" y="682.9" width="128.3" height="128.3" rx="22" />
+    <rect x="682.9" y="682.9" width="128.3" height="128.3" rx="22" />
+    <rect x="238.4" y="238.4" width="370.1" height="370.1" rx="8.7" />
+  </g>
 );
 
 const WORD = (
@@ -48,7 +46,7 @@ export interface AtriumLogoProps extends Omit<SVGAttributes<SVGSVGElement>, 'hei
  *   orange on dark    color: #E8643F
  *   on the brand orange ground, use ink.
  */
-export function AtriumLogo({ variant = 'full', height = 40, clearSpace = false, title = 'Atrium', style, ...rest }: AtriumLogoProps) {
+export function AtriumLogo({ variant = 'full', height = 26, clearSpace = false, title = 'Atrium', style, ...rest }: AtriumLogoProps) {
   const full = variant === 'full';
   const width = full ? (height * 2098.5) / 847 : height;
   const pad: CSSProperties = clearSpace ? { padding: height } : {};
@@ -56,9 +54,14 @@ export function AtriumLogo({ variant = 'full', height = 40, clearSpace = false, 
     <svg
       role="img"
       aria-label={variant === 'mark' ? `${title} mark` : title}
+      data-icon-role={variant === 'mark' ? 'logo' : undefined}
       viewBox={full ? '0 0 2098.5 847' : '0 0 847 847'}
       width={width}
       height={height}
+      fill="none"
+      strokeWidth={variant === 'mark' ? 2.2 : undefined}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       style={{ display: 'block', boxSizing: 'content-box', ...pad, ...style }}
       {...rest}
     >

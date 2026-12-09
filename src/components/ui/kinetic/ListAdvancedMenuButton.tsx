@@ -115,16 +115,16 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
           label: isExpanded ? labels.restore : labels.expand,
           description: isExpanded ? labels.restoreDesc : labels.expandDesc,
           icon: isExpanded ? (
-            <Minimize2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            <Minimize2 size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
           ) : (
-            <Maximize2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            <Maximize2 size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
           ),
           onClick: () => focusCtx.requestToggleExpand(podId),
         },
         {
           id: 'print-current-pod',
           label: labels.print,
-          icon: <Printer className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
+          icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />,
           onClick: () => {
             if (onPrint) {
               onPrint();
@@ -142,21 +142,21 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
           {
             id: 'row-density-compact',
             label: labels.densityCompact,
-            icon: <Rows4 className="w-4 h-4 shrink-0" strokeWidth={1.6} />,
+            icon: <Rows4 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />,
             selected: density === 'compact',
             onClick: () => setDensityAction('compact'),
           },
           {
             id: 'row-density-default',
             label: labels.densityDefault,
-            icon: <Rows3 className="w-4 h-4 shrink-0" strokeWidth={1.6} />,
+            icon: <Rows3 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />,
             selected: density === 'default',
             onClick: () => setDensityAction('default'),
           },
           {
             id: 'row-density-comfortable',
             label: labels.densityComfortable,
-            icon: <Rows2 className="w-4 h-4 shrink-0" strokeWidth={1.6} />,
+            icon: <Rows2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />,
             selected: density === 'comfortable',
             onClick: () => setDensityAction('comfortable'),
           }
@@ -168,7 +168,7 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
         items.push({
           id: 'reset-filters',
           label: labels.reset,
-          icon: <RotateCcw className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
+          icon: <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />,
           disabled: !canResetFilters,
           onClick: () => onResetAllFilters(),
         });
@@ -207,7 +207,7 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
                     ? 'bg-[var(--atr-hl)] text-[var(--brand-text)] [--sq-stroke:var(--pri)]'
                     : 'toolbar-white-btn bg-[var(--card)] hover:bg-[var(--hover)]'
                 }
-                icon={<MoreVertical size={18} strokeWidth={1.75} />}
+                icon={<MoreVertical size={16} strokeWidth={2} aria-hidden="true" />}
               />
             )}
           />

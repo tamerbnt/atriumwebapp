@@ -146,34 +146,34 @@ export const DocumentNumberingPod: React.FC = () => {
       case 'sales':
         return {
           label: L('SALES', 'VENTES', 'المبيعات'),
-          icon: <ShoppingBag size={14} className="text-indigo-600 dark:text-indigo-400" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)] dark:text-[var(--info-fg)]"><ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         };
       case 'purchases':
         return {
           label: L('PURCHASES', 'ACHATS', 'المشتريات'),
-          icon: <FileText size={14} className="text-amber-600 dark:text-amber-400" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         };
       case 'treasury':
         return {
           label: L('TREASURY', 'TRÉSORERIE', 'الخزينة'),
-          icon: <Coins size={14} className="text-emerald-600 dark:text-emerald-400" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><Coins size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         };
       case 'stock':
         return {
           label: L('STOCK', 'STOCK', 'المخزون'),
-          icon: <Package size={14} className="text-sky-600 dark:text-sky-400" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)] dark:text-[var(--info-fg)]"><Package size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         };
       case 'expenses':
         return {
           label: L('EXPENSES', 'DÉPENSES', 'المصاريف'),
-          icon: <Hash size={14} className="text-rose-600 dark:text-rose-400" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><Hash size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         };
       case 'vertical':
         return {
           label: `${L('SECTOR', 'MÉTIER', 'النشاط')} · ${
             isAr ? blueprint.labelAr : isFr ? blueprint.labelFr : blueprint.labelEn
           }`,
-          icon: <Sparkles size={14} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         };
     }
   };
@@ -250,7 +250,7 @@ export const DocumentNumberingPod: React.FC = () => {
               style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
-              <Hash size={20} strokeWidth={1.5} />
+              <Hash size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-0.5">
               <h3 className="t-pod text-[var(--ink)]">
@@ -287,10 +287,7 @@ export const DocumentNumberingPod: React.FC = () => {
         {/* Search & Domain Filter */}
         <div className="px-[var(--s3,12px)] flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div className="relative w-full md:max-w-xs">
-            <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-            />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" /></span>
             <input
               type="text"
               value={query}
@@ -398,11 +395,11 @@ export const DocumentNumberingPod: React.FC = () => {
                           </div>
 
                           <div className="hidden sm:flex items-center gap-1.5 t-cap text-[var(--muted)] min-w-[140px] justify-end">
-                            <RefreshCw size={12} className="shrink-0 text-[var(--muted)]" />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
                             <span>{cadenceLabel(series.resetCadence)}</span>
                           </div>
 
-                          <ChevronRight size={15} className="text-[var(--muted)] shrink-0" />
+                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
                         </div>
                       </button>
                     );
@@ -432,7 +429,7 @@ export const DocumentNumberingPod: React.FC = () => {
           <form onSubmit={handleSaveSeries} className="flex flex-col gap-4">
             <div className="p-3.5 rounded-[12px] bg-[var(--panel)] border border-[var(--line)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Layers size={15} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span className="t-cap text-[var(--muted)]">
                   {L('Next reference preview', 'Aperçu prochaine référence', 'معاينة المرجع القادم')}
                 </span>

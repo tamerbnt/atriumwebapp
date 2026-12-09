@@ -171,7 +171,7 @@ export const EducationDashboardView: React.FC = () => {
                 <AtriumButton
                   variant="outline"
                   size="md"
-                  icon={<UserPlus size={15} />}
+                  icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setScreen('members')}
                 >
                   {localizeText(language, 'Étudiants', 'Students', 'الطلاب')}
@@ -181,7 +181,7 @@ export const EducationDashboardView: React.FC = () => {
                 <AtriumButton
                   variant="primary"
                   size="md"
-                  icon={<ClipboardCheck size={15} />}
+                  icon={<ClipboardCheck size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setSelectedSessionForRollCall(nextSessionId)}
                 >
                   {localizeText(language, 'Appel séance', 'Roll Call', 'تحضير الحصة')}

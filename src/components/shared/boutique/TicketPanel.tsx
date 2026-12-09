@@ -119,7 +119,7 @@ const TicketLineRow = React.memo<TicketLineRowProps>(
             onClick={() => onStepQty(line.lineKey, -1)}
             className="w-10 h-10 grid place-items-center border-0 bg-transparent hover:bg-[var(--atr-hl)] rounded-[9px] text-[var(--ink)] cursor-pointer"
           >
-            <Minus size={15} />
+            <Minus size={16} strokeWidth={2} aria-hidden="true" />
           </button>
           <span className="min-w-[26px] text-center text-[13px] font-medium tabular-nums text-[var(--ink)]">
             {line.quantity}
@@ -131,7 +131,7 @@ const TicketLineRow = React.memo<TicketLineRowProps>(
             onClick={() => onStepQty(line.lineKey, 1)}
             className="w-10 h-10 grid place-items-center border-0 bg-transparent hover:bg-[var(--atr-hl)] rounded-[9px] text-[var(--ink)] cursor-pointer"
           >
-            <Plus size={15} />
+            <Plus size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </span>
 
@@ -167,7 +167,7 @@ const TicketLineRow = React.memo<TicketLineRowProps>(
               onClick={() => onRemove(line.lineKey)}
               className="flex-1 h-[36px] px-2 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--atr-danger)] text-[var(--atr-danger)] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <X size={14} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
               <span>{strings.removeLine}</span>
             </button>
           </div>
@@ -276,9 +276,9 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
               data-no-liquid="true"
               disabled={lines.length === 0}
               onClick={onClearCart}
-              className="h-[32px] px-2.5 rounded-[9px] bg-[var(--atr-soft)] border border-[var(--atr-line)] text-[12.5px] font-medium text-[var(--text-1)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:border-[var(--brand-fill,#C9461F)]"
+              className="h-[32px] px-2.5 rounded-[9px] bg-[var(--atr-soft)] border border-[var(--atr-line)] text-[12.5px] font-medium text-[var(--text-1)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:border-[var(--brand-fill,#C9461F)]"
             >
-              <Trash2 size={14} />
+              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>{strings.clearCart}</span>
             </button>
           </div>
@@ -311,7 +311,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
           </span>
           <span className="text-[12px] font-semibold text-[var(--text-1)] inline-flex items-center gap-1 shrink-0">
             <span>{strings.changeCustomer}</span>
-            <ChevronDown size={14} />
+            <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
           </span>
         </button>
 
@@ -412,7 +412,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
         >
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2 px-3 h-[40px] rounded-[10px] border border-[var(--atr-line)] bg-[var(--atr-bg)]">
-              <Search size={16} className="text-[var(--text-2)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-2)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <input
                 type="search"
                 value={customerQuery}
@@ -449,7 +449,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
                   </small>
                 </span>
                 {selectedCustomerId === '' && (
-                  <Check size={16} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Check size={16} strokeWidth={2} aria-hidden="true" /></span>
                 )}
               </button>
 
@@ -482,7 +482,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
                     </small>
                   </span>
                   {selectedCustomerId === c.id && (
-                    <Check size={16} className="text-[var(--brand-text)]" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Check size={16} strokeWidth={2} aria-hidden="true" /></span>
                   )}
                 </button>
               ))}

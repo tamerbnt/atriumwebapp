@@ -569,24 +569,24 @@ export const TasksWorkspace: React.FC = () => {
       {
         value: 'my_day',
         label: L('My Day', 'Mon jour', 'يومي'),
-        icon: <Clock size={14} />,
+        icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'team_board',
         label: L('Team Board', 'Tableau équipe', 'لوحة الفريق'),
-        icon: <Users size={14} />,
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'routines',
         label: L('Daily Routines', 'Routines quotidiennes', 'الروتين اليومي'),
-        icon: <ListChecks size={14} />,
+        icon: <ListChecks size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       ...(canManageAutomations
         ? [
             {
               value: 'automations' as const,
               label: L('Automations', 'Règles auto', 'الأتمتة'),
-              icon: <ShieldAlert size={14} />,
+              icon: <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" />,
             },
           ]
         : []),
@@ -1105,7 +1105,7 @@ export const TasksWorkspace: React.FC = () => {
       {
         id: 'edit',
         label: L('Edit', 'Modifier', 'تعديل'),
-        icon: <Pencil size={15} />,
+        icon: <Pencil size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           panelOpenerRef.current = e.currentTarget;
           openQuickTaskModal({ editTaskId: task.id });
@@ -1117,13 +1117,13 @@ export const TasksWorkspace: React.FC = () => {
           task.status === 'done'
             ? L('Reopen', 'Réouvrir', 'إعادة فتح')
             : L('Complete', 'Terminer', 'إنجاز'),
-        icon: <CheckCircle2 size={15} />,
+        icon: <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
         onClick: () => handleStatusTransition(task, task.status === 'done' ? 'todo' : 'done'),
       },
       {
         id: 'delete',
         label: L('Delete', 'Supprimer', 'حذف'),
-        icon: <Trash2 size={15} />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => handleDeleteTask(task),
       },
@@ -1174,7 +1174,7 @@ export const TasksWorkspace: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <span className="t-cap font-semibold text-[var(--muted)] flex items-center gap-1.5">
-              <ListChecks size={13} />
+              <ListChecks size={20} strokeWidth={1.8} aria-hidden="true" />
               {L('Checklist Steps', 'Étapes de contrôle', 'خطوات الروتين')}
             </span>
             <span className="t-cap font-semibold tabular-nums text-[var(--brand-text)]">
@@ -1196,7 +1196,7 @@ export const TasksWorkspace: React.FC = () => {
                       : 'border-[var(--atr-divider)] text-transparent'
                   }`}
                 >
-                  <Check size={10} strokeWidth={2.5} />
+                  <Check size={16} strokeWidth={2} aria-hidden="true" />
                 </span>
                 <span
                   className={`t-cap truncate ${
@@ -1412,7 +1412,7 @@ export const TasksWorkspace: React.FC = () => {
             tone="error"
             ghostRows={3}
             ghostTracks={4}
-            icon={<ShieldAlert size={22} />}
+            icon={<ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('Sync connection interrupted', 'Connexion de synchronisation interrompue', 'تعذر الاتصال بالمزامنة')}
             description={L(
               'Unable to sync cloud tasks right now. Your local tasks remain safe.',
@@ -1444,7 +1444,7 @@ export const TasksWorkspace: React.FC = () => {
             variant="island"
             ghostRows={4}
             ghostTracks={6}
-            icon={<Search size={22} />}
+            icon={<Search size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('No matching tasks found', 'Aucune tâche ne correspond', 'لا توجد مهام مطابقة')}
             description={L(
               'Try clearing your search terms or resetting active filters.',
@@ -1457,7 +1457,7 @@ export const TasksWorkspace: React.FC = () => {
             }}
             secondaryAction={{
               label: L('Create Task', 'Nouvelle tâche', 'مهمة جديدة'),
-              icon: <Plus size={15} />,
+              icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => openQuickTaskModal(),
             }}
           />
@@ -1472,7 +1472,7 @@ export const TasksWorkspace: React.FC = () => {
             variant="island"
             ghostRows={4}
             ghostTracks={6}
-            icon={<ListChecks size={22} />}
+            icon={<ListChecks size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('No daily routines active', 'Aucune routine quotidienne active', 'لا توجد قوائم روتين نشطة')}
             description={L(
               'Configure recurring daily or weekly checklist templates with steps, schedule, and assigned staff.',
@@ -1481,7 +1481,7 @@ export const TasksWorkspace: React.FC = () => {
             )}
             primaryAction={{
               label: L('Configure Routines', 'Configurer les routines', 'إعداد الروتين'),
-              icon: <Settings2 size={15} />,
+              icon: <Settings2 size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setIsRoutineConfigOpen(true),
             }}
           />
@@ -1497,7 +1497,7 @@ export const TasksWorkspace: React.FC = () => {
             tone="positive"
             ghostRows={3}
             ghostTracks={4}
-            icon={<CheckCircle2 size={22} />}
+            icon={<CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('You are all caught up for today', 'Toutes vos tâches du jour sont traitées', 'تم إنجاز جميع مهام اليوم')}
             description={L(
               'Create a new follow-up task or switch to the Team Board to review upcoming work.',
@@ -1506,7 +1506,7 @@ export const TasksWorkspace: React.FC = () => {
             )}
             primaryAction={{
               label: L('New Task', 'Nouvelle tâche', 'مهمة جديدة'),
-              icon: <Plus size={15} />,
+              icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => openQuickTaskModal(),
             }}
             secondaryAction={{
@@ -1524,7 +1524,7 @@ export const TasksWorkspace: React.FC = () => {
           variant="island"
           ghostRows={4}
           ghostTracks={6}
-          icon={<CheckSquare size={22} />}
+          icon={<CheckSquare size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={L('No tasks yet', 'Aucune tâche pour le moment', 'لا توجد مهام بعد')}
           description={L(
             'Assign tasks to one or multiple team members and track checklists from one place.',
@@ -1533,7 +1533,7 @@ export const TasksWorkspace: React.FC = () => {
           )}
           primaryAction={{
             label: L('Create First Task', 'Créer une tâche', 'إنشاء أول مهمة'),
-            icon: <Plus size={15} />,
+            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: () => openQuickTaskModal(),
           }}
         />
@@ -1559,20 +1559,20 @@ export const TasksWorkspace: React.FC = () => {
       {
         id: 'done',
         label: L('Complete', 'Terminer', 'إنجاز'),
-        icon: <CheckCircle2 size={15} />,
+        icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         tone: 'accent',
         onClick: () => handleBulkAction('mark_done'),
       },
       {
         id: 'priority',
         label: L('High Priority', 'Priorité haute', 'أولوية عالية'),
-        icon: <ShieldAlert size={15} />,
+        icon: <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleBulkAction('set_high_priority'),
       },
       {
         id: 'reassign',
         label: L('Reassign Staff', 'Réaffecter', 'إعادة إسناد'),
-        icon: <Users size={15} />,
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setBulkReassignStaffIds(activeStaff[0] ? [activeStaff[0].id] : []);
           setIsBulkReassignOpen(true);
@@ -1616,7 +1616,7 @@ export const TasksWorkspace: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200 relative">
       {/* Header matching MembershipMembersView */}
       <ScreenHeaderBar
-        icon={<CheckSquare size={22} strokeWidth={1.6} />}
+        icon={<CheckSquare size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L('Tasks & Daily Routines', 'Tâches & Routines', 'المهام والروتين اليومي')}
         subtitle={`${currentBusiness.displayName || currentBusiness.name}${branchTitle} · ${teams[0]?.name || category}`}
         secondaryActions={
@@ -1626,7 +1626,7 @@ export const TasksWorkspace: React.FC = () => {
               type="button"
               tone="soft"
               size="md"
-              leading={<Settings2 size={15} strokeWidth={1.6} />}
+              leading={<Settings2 size={16} strokeWidth={2} aria-hidden="true" />}
               onMouseEnter={() => preloadTabModule(loadRoutineConfigModal)}
               onClick={() => setIsRoutineConfigOpen(true)}
               data-testid="tasks-configure-routines-btn"
@@ -1637,7 +1637,7 @@ export const TasksWorkspace: React.FC = () => {
               type="button"
               tone="soft"
               size="md"
-              leading={<Archive size={15} strokeWidth={1.6} />}
+              leading={<Archive size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={handleArchiveOld}
             >
               {L('Archive 90d+', 'Archiver >90j', 'أرشفة +90 يوم')}
@@ -1646,7 +1646,7 @@ export const TasksWorkspace: React.FC = () => {
         }
         primaryAction={{
           label: L('New Task', 'Nouvelle tâche', 'مهمة جديدة'),
-          icon: <Plus size={16} strokeWidth={2.2} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => openQuickTaskModal(),
           dataAction: 'add-task',
         }}
@@ -1748,7 +1748,7 @@ export const TasksWorkspace: React.FC = () => {
                   onClick={() => setIsRoutineConfigOpen(true)}
                   className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                 >
-                  <Settings2 className="w-3.5 h-3.5 text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Settings2 size={16} strokeWidth={2} aria-hidden="true" /></span>
                   <span>{L('Configure Routines', 'Configurer routines', 'إعداد الروتين')}</span>
                 </button>
               ) : (
@@ -1761,7 +1761,7 @@ export const TasksWorkspace: React.FC = () => {
                   className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                   title={L('Save current filter view', 'Enregistrer la vue actuelle', 'حفظ الفلتر الحالي')}
                 >
-                  <Bookmark className="w-3.5 h-3.5 text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Bookmark size={16} strokeWidth={2} aria-hidden="true" /></span>
                   <span className="hidden sm:inline">
                     {L('Save View', 'Enregistrer vue', 'حفظ الفلتر')}
                   </span>
@@ -1823,7 +1823,7 @@ export const TasksWorkspace: React.FC = () => {
                 const target = filteredTasks.find((t) => t.id === id);
                 if (target) handleStatusTransition(target, target.status === 'done' ? 'todo' : 'done');
               }}
-              secondaryIcon={<CheckCircle2 size={15} />}
+              secondaryIcon={<CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />}
               secondaryLabel={L('Toggle Done', 'Terminer / Réouvrir', 'إنجاز / فتح')}
               onDelete={(id) => {
                 const target = filteredTasks.find((t) => t.id === id);
@@ -1915,7 +1915,7 @@ export const TasksWorkspace: React.FC = () => {
                     variant="island"
                     ghostRows={3}
                     ghostTracks={4}
-                    icon={<ShieldAlert size={22} />}
+                    icon={<ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No automation rules match', 'Aucune règle trouvée', 'لا توجد قواعد مطابقة')}
                     description={L(
                       'Reset your rule filter or create manual tasks using the New Task button.',
@@ -1970,14 +1970,14 @@ export const TasksWorkspace: React.FC = () => {
                   label: rule.dryRun
                     ? L('Simulate', 'Simuler', 'معاينة')
                     : L('Run', 'Exécuter', 'تشغيل'),
-                  icon: <Play size={15} />,
+                  icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                   tone: 'accent',
                   onClick: () => handleExecuteAutomation(rule),
                 },
                 {
                   id: 'toggle',
                   label: rule.isEnabled ? L('Pause', 'Pause', 'إيقاف') : L('Enable', 'Activer', 'تفعيل'),
-                  icon: <ShieldOff size={15} />,
+                  icon: <ShieldOff size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => {
                     tasksService.updateAutomationRule(rule.id, { isEnabled: !rule.isEnabled });
                     reloadWorkspace();
@@ -2115,7 +2115,7 @@ export const TasksWorkspace: React.FC = () => {
                     label: rule.dryRun
                       ? L('Preview Run', 'Simuler', 'معاينة التشغيل')
                       : L('Run Live', 'Exécuter', 'تشغيل الآن'),
-                    icon: <Play size={18} />,
+                    icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => handleExecuteAutomation(rule),
                   },
@@ -2124,7 +2124,7 @@ export const TasksWorkspace: React.FC = () => {
                     label: rule.killSwitched
                       ? L('Reset Kill Switch', 'Réarmer', 'إعادة التفعيل')
                       : L('Kill Switch', 'Coupe-circuit', 'إيقاف طارئ'),
-                    icon: <ShieldOff size={18} />,
+                    icon: <ShieldOff size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       tasksService.updateAutomationRule(rule.id, {
                         killSwitched: !rule.killSwitched,
@@ -2193,7 +2193,7 @@ export const TasksWorkspace: React.FC = () => {
                   <KineticEmptyStateMotion motionKey={`rlog_empty_${rule.id}`}>
                     <EmptyState
                       variant="compact"
-                      icon={<Play size={18} />}
+                      icon={<Play size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No executions yet', 'Aucune exécution récente', 'لم يتم التشغيل بعد')}
                       description={L(
                         'Run a dry-run simulation above to preview candidate tasks.',
@@ -2304,7 +2304,7 @@ export const TasksWorkspace: React.FC = () => {
               onClick={() => setBlockTargetTaskId(null)}
               className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleConfirmBlockedReason} className="space-y-4">
@@ -2348,7 +2348,7 @@ export const TasksWorkspace: React.FC = () => {
               onClick={() => setIsSaveFilterOpen(false)}
               className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveCurrentFilter} className="space-y-4">
@@ -2393,7 +2393,7 @@ export const TasksWorkspace: React.FC = () => {
               onClick={() => setIsBulkReassignOpen(false)}
               className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleConfirmBulkReassign} className="space-y-4">
@@ -2431,7 +2431,7 @@ export const TasksWorkspace: React.FC = () => {
                           : 'border-[var(--atr-divider)] text-transparent'
                       }`}
                     >
-                      <Check size={12} strokeWidth={2.5} />
+                      <Check size={16} strokeWidth={2} aria-hidden="true" />
                     </span>
                   </button>
                 );

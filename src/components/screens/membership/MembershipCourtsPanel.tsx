@@ -150,12 +150,12 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
           </div>
           <div className="flex items-center gap-2">
             <Button type="button" tone="soft" size={36} onClick={() => setIsAddUnitOpen(true)}>
-              <Plus className="w-4 h-4 mr-1" />
+              <Plus size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
               {L('Add Court / Resource', 'Ajouter Terrain / Zone', 'إضافة ملعب / مرفق')}
             </Button>
             {courtUnits.length > 0 && (
               <Button type="button" tone="accent" size={36} onClick={() => openBookModal()}>
-                <Calendar className="w-4 h-4 mr-1" />
+                <Calendar size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                 {L('Book Slot', 'Réserver créneau', 'حجز فترة')}
               </Button>
             )}
@@ -168,7 +168,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
               <EmptyState
                 variant="compact"
                 tone="neutral"
-                icon={<Calendar />}
+                icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={L('No sports courts configured yet', 'Aucun terrain ou ressource configuré', 'لا توجد ملاعب أو مرافق مضافة بعد')}
                 description={L(
                   'Add your first padel court, pool lane, or studio to accept hourly bookings.',
@@ -177,7 +177,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
                 )}
                 secondaryAction={{
                   label: L('Add Court / Resource', 'Ajouter Terrain', 'إضافة ملعب'),
-                  icon: <Plus className="w-4 h-4" />,
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setIsAddUnitOpen(true),
                 }}
               />
@@ -265,7 +265,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
                       className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30 cursor-pointer"
                       aria-label={L('Complete booking', 'Clôturer réservation', 'إتمام الحجز')}
                     >
-                      <CheckCircle2 className="w-4 h-4" />
+                      <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   )}
                   {(bk.status === 'Confirmed' || bk.status === 'Tentative') && (
@@ -275,7 +275,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
                       className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30 cursor-pointer"
                       aria-label={L('Cancel booking', 'Annuler réservation', 'إلغاء الحجز')}
                     >
-                      <XCircle className="w-4 h-4" />
+                      <XCircle size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -306,7 +306,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
               onClick={() => setIsAddUnitOpen(false)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveUnit} className="space-y-4">
@@ -369,7 +369,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
               onClick={() => setIsAddBookingOpen(false)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveBooking} className="space-y-4">

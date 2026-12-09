@@ -203,13 +203,13 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
 
   return (
     <VerticalHistoryScaffold<MedicalLedgerItem>
-      icon={<History size={22} />}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={l3('السجل الطبي والعيادة', 'Historique Clinique Médicale', 'Medical Clinic History')}
       primaryAction={
         canOpenScheduler
           ? {
               label: l3('الانتظار الطبي', 'Salle d’Attente', 'Queue'),
-              icon: <Stethoscope size={16} />,
+              icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setScreen('scheduler'),
             }
           : undefined
@@ -292,7 +292,7 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
         detailCol3: { heading: l3('الأتعاب', 'Tarif', 'Fee'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
-        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
+        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
       filterSections={
         stats.branchOptions.length > 0

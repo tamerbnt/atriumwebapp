@@ -343,10 +343,10 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
             onTransitionSettle={tabTransition.notifySettled}
             aria-label={language === 'ar' ? 'التخصصات القانونية' : 'Spécialités Juridiques'}
             options={[
-              { value: 'g50', icon: <Calculator size={13} />, label: t('legal_depth_tab_g50', language) },
-              { value: 'bailiff', icon: <Gavel size={13} />, label: t('legal_depth_tab_bailiff', language) },
-              { value: 'arbitration', icon: <Scale size={13} />, label: t('legal_depth_tab_arbitration', language) },
-              { value: 'carpa', icon: <Landmark size={13} />, label: t('legal_depth_tab_carpa_holidays', language) },
+              { value: 'g50', icon: <Calculator size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_g50', language) },
+              { value: 'bailiff', icon: <Gavel size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_bailiff', language) },
+              { value: 'arbitration', icon: <Scale size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_arbitration', language) },
+              { value: 'carpa', icon: <Landmark size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_carpa_holidays', language) },
             ]}
           />
         </div>
@@ -393,7 +393,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               onChange={(e) => setG50Period(e.target.value)}
               className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100 font-mono"
             />
-            <AtriumButton type="submit" variant="primary" icon={<Plus size={14} />}>
+            <AtriumButton type="submit" variant="primary" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
               {t('legal_depth_save_g50_btn', language)} ({formatMoney(g50Preview.totalG50DueCentimes / 100, businessCurrency)})
             </AtriumButton>
 
@@ -469,7 +469,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                           version: (book.version || 1) + 1,
                         })
                       }
-                      className={`px-2.5 py-1 rounded text-xs font-medium whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${
+                      className={`px-2.5 py-1 rounded text-xs font-medium whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
                         book.liasseReady
                           ? 'bg-emerald-600 text-white'
                           : 'border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200'
@@ -550,7 +550,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               placeholder="Émoluments DZD"
               className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 tabular-nums"
             />
-            <AtriumButton type="submit" variant="primary" icon={<Plus size={14} />}>
+            <AtriumButton type="submit" variant="primary" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
               {t('legal_depth_log_bailiff_btn', language)}
             </AtriumButton>
           </form>
@@ -615,7 +615,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               placeholder="Montant en litige DZD"
               className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 tabular-nums"
             />
-            <AtriumButton type="submit" variant="primary" icon={<Plus size={14} />}>
+            <AtriumButton type="submit" variant="primary" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
               {t('legal_depth_open_arb_btn', language)}
             </AtriumButton>
           </form>
@@ -673,7 +673,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                       }`}
                     >
                       <div className="flex items-center gap-1 font-medium">
-                        <CheckCircle2 size={12} />
+                        <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                         <span className="truncate">{ms.label}</span>
                       </div>
                       <div className="font-mono text-[11px] opacity-75 mt-0.5">{ms.targetDate}</div>
@@ -691,7 +691,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
           {/* CARPA Bank Statement Reconciliation & Escrow PIN Hash Setup */}
           <div className="space-y-3">
             <h4 className="text-xs font-semibold text-stone-700 dark:text-stone-200 flex items-center gap-2">
-              <Landmark size={14} className="text-emerald-700 dark:text-emerald-400" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><Landmark size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               {t('legal_depth_carpa_reconcil_heading', language)}
             </h4>
             {escrowAccounts.length === 0 ? (
@@ -772,14 +772,14 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold text-stone-700 dark:text-stone-200 flex items-center gap-2">
-                <CalendarDays size={14} className="text-emerald-700 dark:text-emerald-400" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><CalendarDays size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {t('legal_depth_holiday_calendar_title', language)}
               </h4>
               {!isReadOnlyAuditor && (
               <AtriumButton
                 size="sm"
                 variant="outline"
-                icon={<RefreshCw size={12} />}
+                icon={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={handleRecalcAllDeadlines}
               >
                 {t('legal_depth_recalc_cpca_btn', language)}
@@ -801,7 +801,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
                 placeholder={t('legal_depth_holiday_label_ph', language)}
                 className="flex-1 px-2.5 py-1.5 text-xs rounded border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800"
               />
-              <AtriumButton type="submit" size="sm" variant="primary" icon={<Plus size={12} />}>
+              <AtriumButton type="submit" size="sm" variant="primary" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {t('add', language)}
               </AtriumButton>
             </form>

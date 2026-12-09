@@ -147,7 +147,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
             <AtriumButton
               size="xs"
               variant="outline"
-              icon={<Share2 className="w-3.5 h-3.5" />}
+              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setShareOpen(true)}
             >
               {language === 'ar' ? 'مشاركة' : 'Partager'}
@@ -155,7 +155,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
             <AtriumButton
               size="xs"
               variant="primary"
-              icon={<Printer className="w-3.5 h-3.5" />}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={handlePrint}
             >
               {t('common_print')} (A4)
@@ -164,7 +164,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
               <AtriumButton
                 size="xs"
                 variant="outline"
-                icon={<CheckCircle className="w-3.5 h-3.5 text-emerald-600" />}
+                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle size={16} strokeWidth={2} aria-hidden="true" /></span>}
                 onClick={() => onMarkPrinted(slip.id)}
               >
                 {language === 'ar' ? 'تأكيد الطباعة' : language === 'en' ? 'Confirm Printed' : 'Confirmer imprimé'}
@@ -175,7 +175,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
               data-sq="ctl-sm"
               className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -313,7 +313,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
                 <div className="mt-4 pt-4 border-t border-black/15">
                   <span className="t-cap text-black/55 block">{t('pm_ccp_signature_order')}</span>
                   <div className="h-12 flex items-center gap-2 text-black/55 t-cap italic">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <span>{t('pm_ccp_signed_dg')}</span>
                   </div>
                 </div>
@@ -347,7 +347,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
         {/* Footer */}
         <div className="px-6 py-3 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-[var(--muted)] bg-[var(--panel)] print:hidden">
           <div className="flex items-center gap-2">
-            <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{t('pm_ccp_compliance_footer')}</span>
           </div>
           <button

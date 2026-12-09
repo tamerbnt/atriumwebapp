@@ -558,7 +558,7 @@ export const VenueFinanceView: React.FC = () => {
   return (
     <div className="space-y-6">
       <ScreenHeaderBar
-        icon={<ShieldCheck size={22} />}
+        icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('venue_fin_page_title')}
         secondaryActions={
           <AtriumButton
@@ -567,7 +567,7 @@ export const VenueFinanceView: React.FC = () => {
             size="md"
             data-guide-action="finance-entry"
             onClick={handleExportCautionCSV}
-            icon={<Printer size={15} />}
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'تصدير CSV' : isFr ? 'Exporter CSV' : 'Export CSV'}
           </AtriumButton>
@@ -749,13 +749,13 @@ export const VenueFinanceView: React.FC = () => {
                   {
                     id: 'release',
                     label: isAr ? 'استرجاع' : 'Restituer',
-                    icon: <Unlock size={14} />,
+                    icon: <Unlock size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => releaseSecurityDeposit(dep.id),
                   },
                   {
                     id: 'deduct',
                     label: isAr ? 'اقتطاع' : 'Retenue',
-                    icon: <AlertTriangle size={14} />,
+                    icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
                     isDanger: true,
                     onClick: () => handleOpenDeduct(dep),
                   },
@@ -764,7 +764,7 @@ export const VenueFinanceView: React.FC = () => {
             {
               id: 'receipt',
               label: isAr ? 'وصل' : 'Reçu',
-              icon: <Printer size={14} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => void handleOpenDepositReceipt(dep),
             },
           ]}
@@ -774,13 +774,13 @@ export const VenueFinanceView: React.FC = () => {
                   {
                     id: 'release',
                     label: isAr ? 'استرجاع الوديعة' : 'Restituer',
-                    icon: <Unlock size={13} />,
+                    icon: <Unlock size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => releaseSecurityDeposit(dep.id),
                   },
                   {
                     id: 'deduct',
                     label: isAr ? 'اقتطاع ضرر' : 'Retenue',
-                    icon: <AlertTriangle size={13} />,
+                    icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleOpenDeduct(dep),
                   },
                 ]
@@ -788,7 +788,7 @@ export const VenueFinanceView: React.FC = () => {
             {
               id: 'receipt',
               label: isAr ? 'وصل الضمان' : 'Reçu Caution',
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => void handleOpenDepositReceipt(dep),
             },
           ]}
@@ -946,7 +946,7 @@ export const VenueFinanceView: React.FC = () => {
                       label={
                         isAr ? 'فتح ملف اقتطاع الأضرار' : 'Ouvrir Dossier Dégradation'
                       }
-                      icon={<AlertTriangle size={14} />}
+                      icon={<AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="accent"
                       onClick={() => handleOpenDeduct(dep)}
                     />
@@ -996,14 +996,14 @@ export const VenueFinanceView: React.FC = () => {
                         {
                           id: 'release',
                           label: isAr ? 'استرجاع الوديعة' : 'Restituer',
-                          icon: <Unlock size={15} />,
+                          icon: <Unlock size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => releaseSecurityDeposit(dep.id),
                         },
                         {
                           id: 'deduct',
                           label: isAr ? 'اقتطاع' : 'Retenue',
-                          icon: <AlertTriangle size={15} />,
+                          icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleOpenDeduct(dep),
                         },
                       ]
@@ -1011,7 +1011,7 @@ export const VenueFinanceView: React.FC = () => {
                   {
                     id: 'receipt',
                     label: isAr ? 'وصل الضمان' : 'Reçu',
-                    icon: <Printer size={15} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: dep.status !== 'Held',
                     onClick: () => void handleOpenDepositReceipt(dep),
                   },
@@ -1044,7 +1044,7 @@ export const VenueFinanceView: React.FC = () => {
 
               <InspectorWideButton
                 label={isAr ? 'طباعة وصل الوديعة' : 'Imprimer Reçu de Caution'}
-                icon={<Printer size={14} />}
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                 tone="neutral"
                 onClick={() => void handleOpenDepositReceipt(dep)}
               />
@@ -1075,7 +1075,7 @@ export const VenueFinanceView: React.FC = () => {
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
               <div className="flex items-center gap-2">
-                <AlertTriangle size={20} className="text-red-500" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="font-semibold t-card text-[var(--ink)]">
                   {t('venue_deduct_modal_title')}
                 </h3>
@@ -1085,7 +1085,7 @@ export const VenueFinanceView: React.FC = () => {
                 onClick={() => setDeductionTarget(null)}
                 className="text-[var(--muted)] hover:text-[var(--ink)] p-1"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleConfirmDeduct} className="space-y-4">

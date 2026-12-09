@@ -282,7 +282,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
           <div className="flex items-center gap-2.5">
-            <FileText size={18} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h2 className="t-card font-semibold">
               {editingDraft
                 ? `${isAr ? 'تعديل المسودة' : isEn ? 'Edit Draft' : 'Modifier Brouillon'} · ${editingDraft.draftNumber}`
@@ -303,7 +303,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
             onClick={onClose}
             className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -413,7 +413,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
                 type="button"
                 variant="secondary"
                 size="xs"
-                icon={<Plus size={14} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() =>
                   setItems((prev) => [
                     ...prev,
@@ -495,10 +495,10 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
                       type="button"
                       disabled={items.length <= 1}
                       onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                      className="p-2 text-rose-600 disabled:opacity-30 cursor-pointer"
+                      className="p-2 text-rose-600 disabled:opacity-40 cursor-pointer"
                       aria-label="Remove line"
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -610,7 +610,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
               type="button"
               variant="primary"
               size="sm"
-              icon={<CheckCircle2 size={14} />}
+              icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
               disabled={!partyName.trim()}
               onClick={() => handleSave(true)}
             >

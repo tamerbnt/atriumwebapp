@@ -116,7 +116,7 @@ const ScfQueueTab: React.FC<{ canManagePeriods: boolean }> = ({ canManagePeriods
 
       {scfPostingFailures.length === 0 ? (
         <div className="py-10 text-center space-y-2 border border-dashed border-[var(--line)] rounded-xl">
-          <CheckCircle2 size={24} className="mx-auto text-[var(--ok-fg)]" />
+          <span className="inline-flex items-center justify-center shrink-0 mx-auto text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="mx-auto" /></span>
           <p className="t-small font-medium text-[var(--ink)]">
             {isAr ? 'لا توجد قيود معلقة' : isEn ? 'Zero unposted items' : 'Aucune écriture en attente'}
           </p>
@@ -162,7 +162,7 @@ const ScfQueueTab: React.FC<{ canManagePeriods: boolean }> = ({ canManagePeriods
                       <AtriumButton
                         variant="outline"
                         size="xs"
-                        icon={<Unlock size={12} />}
+                        icon={<Unlock size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() =>
                           setAccountingPeriodStatus(
                             fPeriodKey,
@@ -177,7 +177,7 @@ const ScfQueueTab: React.FC<{ canManagePeriods: boolean }> = ({ canManagePeriods
                     <AtriumButton
                       variant="primary"
                       size="xs"
-                      icon={<RefreshCw size={12} />}
+                      icon={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
                       data-testid="scf-retry-failure-btn"
                       onClick={() => retryScfPostingFailure(f.id)}
                     >
@@ -256,7 +256,7 @@ const ScfPeriodsChartTab: React.FC<{
       <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Lock size={18} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'إغلاق وفتح الفترات المحاسبية' : isEn ? 'Accounting Period Locks' : 'Clôture & Réouverture des Périodes'}
             </h3>
@@ -288,7 +288,7 @@ const ScfPeriodsChartTab: React.FC<{
               <AtriumButton
                 variant="primary"
                 size="sm"
-                icon={<Lock size={13} />}
+                icon={<Lock size={16} strokeWidth={2} aria-hidden="true" />}
                 data-testid="scf-close-period-btn"
                 onClick={() => setAccountingPeriodStatus(periodInput, 'closed', periodReason)}
               >
@@ -297,7 +297,7 @@ const ScfPeriodsChartTab: React.FC<{
               <AtriumButton
                 variant="outline"
                 size="sm"
-                icon={<Unlock size={13} />}
+                icon={<Unlock size={16} strokeWidth={2} aria-hidden="true" />}
                 data-testid="scf-reopen-period-btn"
                 onClick={() => setAccountingPeriodStatus(periodInput, 'open', periodReason)}
               >
@@ -394,7 +394,7 @@ const ScfPeriodsChartTab: React.FC<{
                 />
                 <span>Rapproch.</span>
               </label>
-              <AtriumButton type="submit" variant="outline" size="sm" icon={<Plus size={13} />}>
+              <AtriumButton type="submit" variant="outline" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 Ajouter
               </AtriumButton>
             </div>
@@ -626,10 +626,10 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <AtriumButton variant="outline" size="sm" icon={<Download size={14} />} onClick={handleExportTrialBalanceCsv}>
+              <AtriumButton variant="outline" size="sm" icon={<Download size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleExportTrialBalanceCsv}>
                 CSV
               </AtriumButton>
-              <AtriumButton variant="primary" size="sm" icon={<Printer size={14} />} onClick={() => setPrintKind('trial_balance')}>
+              <AtriumButton variant="primary" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setPrintKind('trial_balance')}>
                 {isAr ? 'طباعة A4' : isEn ? 'Print A4' : 'Imprimer A4'}
               </AtriumButton>
             </div>
@@ -715,10 +715,10 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <AtriumButton variant="outline" size="sm" icon={<Download size={14} />} onClick={handleExportGlCsv}>
+              <AtriumButton variant="outline" size="sm" icon={<Download size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleExportGlCsv}>
                 CSV
               </AtriumButton>
-              <AtriumButton variant="primary" size="sm" icon={<Printer size={14} />} onClick={() => setPrintKind('general_ledger')}>
+              <AtriumButton variant="primary" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setPrintKind('general_ledger')}>
                 {isAr ? 'طباعة A4' : isEn ? 'Print A4' : 'Imprimer A4'}
               </AtriumButton>
             </div>
@@ -825,7 +825,7 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
           <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-xl overflow-hidden">
             {bankRecon.lines.length === 0 ? (
               <div className="p-6 text-center t-cap text-[var(--muted)]">
-                <Landmark size={20} className="mx-auto mb-1 opacity-50" />
+                <Landmark size={20} strokeWidth={1.8} aria-hidden="true" className="mx-auto mb-1 opacity-50" />
                 {isAr ? 'لا توجد حركات بنكية أو نقدية في هذا الحساب' : 'Aucun mouvement à rapprocher sur ce compte'}
               </div>
             ) : (
@@ -899,10 +899,10 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
               />
             </div>
             <div className="flex items-center gap-2">
-              <AtriumButton variant="outline" size="sm" icon={<FileSpreadsheet size={14} />} onClick={handleExportG50Csv}>
+              <AtriumButton variant="outline" size="sm" icon={<FileSpreadsheet size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleExportG50Csv}>
                 CSV
               </AtriumButton>
-              <AtriumButton variant="primary" size="sm" icon={<Printer size={14} />} onClick={() => setPrintKind('g50_aid')}>
+              <AtriumButton variant="primary" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setPrintKind('g50_aid')}>
                 {isAr ? 'طباعة A4' : isEn ? 'Print A4' : 'Imprimer A4'}
               </AtriumButton>
             </div>

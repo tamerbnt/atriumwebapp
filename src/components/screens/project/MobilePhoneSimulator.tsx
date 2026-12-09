@@ -67,7 +67,7 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
                   : 'text-[var(--atr-ink-2)] hover:text-[var(--ink)]'
               }`}
             >
-              <Smartphone className="w-3.5 h-3.5" />
+              <Smartphone size={16} strokeWidth={2} aria-hidden="true" />
               <span>{t('pm_sim_mobile_mode')}</span>
             </button>
 
@@ -81,7 +81,7 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
                   : 'text-[var(--atr-ink-2)] hover:text-[var(--ink)]'
               }`}
             >
-              <Monitor className="w-3.5 h-3.5" />
+              <Monitor size={16} strokeWidth={2} aria-hidden="true" />
               <span>{t('pm_sim_desktop_mode')}</span>
             </button>
           </div>
@@ -103,10 +103,10 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
               {/* Dynamic Island / Camera Pill */}
               <div className="w-24 h-4 bg-black rounded-full mx-auto" />
               <div className="flex items-center gap-2">
-                <Signal className="w-3 h-3" />
+                <Signal size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span className="t-small font-semibold">5G</span>
-                <Wifi className="w-3 h-3" />
-                <Battery className="w-3.5 h-3.5" />
+                <Wifi size={20} strokeWidth={1.8} aria-hidden="true" />
+                <Battery size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
             </div>
 

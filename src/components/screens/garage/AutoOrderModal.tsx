@@ -290,14 +290,14 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden">
 <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)]">
 <div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"><Car size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"><Car size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div>
 <h3 className="font-semibold t-card text-[var(--ink)]">
 {language === "ar" ? "استلام مركبة جديدة وأمر تصليح (OR)" : "Fiche d'Entrée Atelier & Ordre de Réparation"}
 </h3>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label={language === "ar" ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={18} /></button>
+<button type="button" onClick={onClose} aria-label={language === "ar" ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 <div className="px-6 pt-2 bg-[var(--atr-pop)]">
 <BeadTabs
@@ -533,7 +533,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </span>
 </div>
 </div>
-<button type="button" onClick={() => removeMarker(m.id)} className="rounded-full text-[var(--muted)] hover:text-rose-500 p-1"><Trash2 size={13} /></button>
+<button type="button" onClick={() => removeMarker(m.id)} className="rounded-full text-[var(--muted)] hover:text-rose-500 p-1"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>)}
 </div>}
 </div>
@@ -565,7 +565,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 {displayTab === "signature" && <div className="space-y-4 animate-in fade-in">
 <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--atr-hl)] space-y-2">
 <div className="flex items-center gap-2 t-label font-semibold text-[var(--brand-text)]">
-<ShieldCheck size={18} />
+<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
 <span>
 {language === "ar" ? "عقد استلام وحراسة قانونية (المادة 581 من القانون المدني)" : "Conditions Contradictoires de Dépôt & Garde (Art. 581 Code Civil)"}
 </span>
@@ -582,11 +582,11 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <div data-sq="card" data-sq-border="none" className="p-5 bg-[var(--panel)] space-y-4">
 <div className="flex items-center justify-between">
 <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-2">
-<PenTool size={14} className="text-[var(--brand-text)]" />
+<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><PenTool size={20} strokeWidth={1.8} aria-hidden="true" /></span>
 {language === "ar" ? "توقيع الزبون على الشاشة أو إقرار الاستلام" : "Signature client sur écran & accord contradictoire"}
 </span>
 {isClientSigned && <span className="t-small text-emerald-600 font-semibold flex items-center gap-1">
-<CheckCircle2 size={14} />
+<CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
 {language === "ar" ? "تم توثيق التوقيع" : "Signé & certifié"}
 </span>}
 </div>
@@ -598,7 +598,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 {" · Signature Numérique Reçue"}
 </span>
 </span> : <span className="text-center t-cap text-[var(--muted)] space-y-1 block">
-<PenTool size={20} className="mx-auto text-[var(--muted)]" />
+<span className="inline-flex items-center justify-center shrink-0 mx-auto text-[var(--muted)]"><PenTool size={16} strokeWidth={2} aria-hidden="true" className="mx-auto" /></span>
 <span className="block">
 {language === "ar" ? "انقر هنا لتسجيل توقيع الزبون الرقمي" : "Cliquez ici pour apposer la signature du client sur verre"}
 </span>
@@ -622,7 +622,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 								if (activeTab === "intake") setActiveTab("walkaround");
 								else if (activeTab === "walkaround") setActiveTab("dispatch");
 								else if (activeTab === "dispatch") setActiveTab("signature");
-							}}>{language === "ar" ? "التالي" : "Suivant"}</Button> : <Button type="button" tone="accent" size={40} onClick={handleSubmit} leading={<CheckCircle2 size={16} />}>{language === "ar" ? "اعتماد أمر التصليح (Créer OR)" : "Valider & Ouvrir l'OR"}</Button>}
+							}}>{language === "ar" ? "التالي" : "Suivant"}</Button> : <Button type="button" tone="accent" size={40} onClick={handleSubmit} leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>{language === "ar" ? "اعتماد أمر التصليح (Créer OR)" : "Valider & Ouvrir l'OR"}</Button>}
 </div>
 </div>
 </div>

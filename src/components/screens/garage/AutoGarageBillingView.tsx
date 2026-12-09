@@ -720,13 +720,13 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       {
         id: 'settle',
         label: o.isPaid || o.status === 'Delivered' ? 'Facturer' : 'Encaisser',
-        icon: <CreditCard size={14} />,
+        icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openSettlementModal(o),
       },
       {
         id: 'pin',
         label: pinnedOrderIds.has(o.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin size={14} className={pinnedOrderIds.has(o.id) ? 'fill-current' : ''} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
         onClick: () => toggleOrderPin(o.id),
       },
     ],
@@ -738,13 +738,13 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       {
         id: 'settle',
         label: o.isPaid || o.status === 'Delivered' ? 'Rééditer Facture DGI' : 'Encaisser & Facturer',
-        icon: <CreditCard size={14} />,
+        icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openSettlementModal(o),
       },
       {
         id: 'pin',
         label: pinnedOrderIds.has(o.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin size={14} className={pinnedOrderIds.has(o.id) ? 'fill-current' : ''} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
         onClick: () => toggleOrderPin(o.id),
       },
     ],
@@ -790,7 +790,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       {
         id: 'print',
         label: 'Imprimer',
-        icon: <Printer size={14} />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setActivePrintInvoice(inv);
           setIsPrintModalOpen(true);
@@ -799,7 +799,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       {
         id: 'pin',
         label: pinnedInvoiceIds.has(inv.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin size={14} className={pinnedInvoiceIds.has(inv.id) ? 'fill-current' : ''} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
         onClick: () => toggleInvoicePin(inv.id),
       },
     ],
@@ -811,7 +811,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       {
         id: 'print',
         label: isAr ? 'طباعة الفاتورة' : 'Imprimer Facture',
-        icon: <Printer size={14} />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setActivePrintInvoice(inv);
           setIsPrintModalOpen(true);
@@ -820,7 +820,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       {
         id: 'pin',
         label: pinnedInvoiceIds.has(inv.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin size={14} className={pinnedInvoiceIds.has(inv.id) ? 'fill-current' : ''} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
         onClick: () => toggleInvoicePin(inv.id),
       },
     ],
@@ -919,7 +919,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center shrink-0"
             >
-              <Receipt size={15} />
+              <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <span className="tabular-nums font-semibold t-small text-[var(--ink)] block">{inv.invoiceNumber}</span>
@@ -1101,11 +1101,11 @@ export const AutoGarageBillingView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<CreditCard size={26} />}
+        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الفوترة' : isEn ? 'Billing' : 'Caisse'}
         primaryAction={{
           label: isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)',
-          icon: <Wallet size={15} />,
+          icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsTillModalOpen(true),
           dataAction: 'garage-invoice',
         }}
@@ -1251,7 +1251,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               {
                 id: 'settle',
                 label: order.isPaid || order.status === 'Delivered' ? 'Facturer' : 'Encaisser',
-                icon: <CreditCard size={13} />,
+                icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
                 variant: 'primary',
                 onClick: () => openSettlementModal(order),
               },
@@ -1295,7 +1295,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                       data-sq-border="none"
                       className="p-2 bg-[var(--chip)] text-[var(--atr-ink-2)]"
                     >
-                      <Building2 size={18} />
+                      <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                   </div>
                   <div className="space-y-2 t-cap tabular-nums">
@@ -1405,7 +1405,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                       }}
                       className="flex-1 py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--atr-ink-2)] font-semibold t-small flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
-                      <FileText size={13} />
+                      <FileText size={16} strokeWidth={2} aria-hidden="true" />
                       <span>Relevé Mensuel</span>
                     </button>
                   </div>
@@ -1479,7 +1479,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: 'Imprimer',
-                icon: <Printer size={13} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 variant: 'primary',
                 onClick: () => {
                   setActivePrintInvoice(inv);
@@ -1585,7 +1585,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                             {
                               id: 'settle',
                               label: 'Encaisser DGI',
-                              icon: <CreditCard className="w-[18px] h-[18px]" />,
+                              icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
                               primary: true,
                               onClick: () => openSettlementModal(o),
                             },
@@ -1596,7 +1596,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                             {
                               id: 'print',
                               label: 'Imprimer',
-                              icon: <Printer className="w-[18px] h-[18px]" />,
+                              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                               primary: settled,
                               onClick: () => {
                                 setActivePrintInvoice(existingInv);
@@ -1610,7 +1610,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                             {
                               id: 'reopen',
                               label: isAr ? 'إشعار دائن' : 'Avoir & Réouvrir',
-                              icon: <RotateCcw className="w-[18px] h-[18px]" />,
+                              icon: <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />,
                               onClick: () => {
                                 setReopenTargetOrder(o);
                                 setReopenReason('');
@@ -1649,13 +1649,13 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                       <InspectorWideButton
                         tone="accent"
                         label={isAr ? 'تحصيل وإصدار الفاتورة DGI' : 'Encaisser & Facturer (DGI)'}
-                        icon={<CreditCard className="w-4 h-4" />}
+                        icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => openSettlementModal(o)}
                       />
                     ) : existingInv ? (
                       <InspectorWideButton
                         label={isAr ? 'طباعة الفاتورة' : `Imprimer (${existingInv.invoiceNumber})`}
-                        icon={<Printer className="w-4 h-4" />}
+                        icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => {
                           setActivePrintInvoice(existingInv);
                           setIsPrintModalOpen(true);
@@ -1665,7 +1665,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     {settled && (
                       <InspectorWideButton
                         label={isAr ? 'إعادة فتح الأمر عبر إشعار دائن' : 'Réouvrir OR via Avoir'}
-                        icon={<RotateCcw className="w-4 h-4" />}
+                        icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => {
                           setReopenTargetOrder(o);
                           setReopenReason('');
@@ -1690,7 +1690,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               {priceDrift.hasDrift && (
                 <InspectorSection index={1}>
                   <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300/60 dark:border-amber-700/50 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                    <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">
                         {isAr ? 'فارق أسعار عن عرض السعر المعتمد' : 'Écart de tarif détecté vs devis approuvé'}
@@ -1721,13 +1721,13 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     <InspectorWideButton
                       tone="accent"
                       label={isAr ? 'تحصيل وإصدار الفاتورة DGI' : 'Encaisser & Facturer (DGI)'}
-                      icon={<CreditCard className="w-4 h-4" />}
+                      icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => openSettlementModal(o)}
                     />
                   ) : existingInv ? (
                     <InspectorWideButton
                       label={isAr ? 'طباعة الفاتورة' : `Imprimer (${existingInv.invoiceNumber})`}
-                      icon={<Printer className="w-4 h-4" />}
+                      icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => {
                         setActivePrintInvoice(existingInv);
                         setIsPrintModalOpen(true);
@@ -1737,7 +1737,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                   {settled && (
                     <InspectorWideButton
                       label={isAr ? 'إعادة فتح الأمر عبر إشعار دائن' : 'Réouvrir OR via Avoir'}
-                      icon={<RotateCcw className="w-4 h-4" />}
+                      icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => {
                         setReopenTargetOrder(o);
                         setReopenReason('');
@@ -1780,7 +1780,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                   data-sq-border="none"
                   className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
                 >
-                  <CreditCard size={18} />
+                  <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
                 <div>
                   <h3 className="font-semibold t-label text-[var(--ink)]">
@@ -1797,7 +1797,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleExecutePayment} className="space-y-4">
@@ -1883,7 +1883,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                   <>
                     {modalDrift.hasDrift && (
                       <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300/60 dark:border-amber-700/50 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                        <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                        <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                         <div>
                           <p className="font-semibold">
                             {isAr ? 'فارق أسعار عن عرض السعر المعتمد' : 'Écart de tarif détecté vs devis approuvé'}
@@ -1952,7 +1952,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 <AtriumButton variant="secondary" onClick={() => setIsPaymentModalOpen(false)}>
                   Annuler
                 </AtriumButton>
-                <AtriumButton type="submit" variant="primary" icon={<CheckCircle2 size={15} />}>
+                <AtriumButton type="submit" variant="primary" icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
                   Valider l'Encaissement & Imprimer
                 </AtriumButton>
               </div>
@@ -2161,7 +2161,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 <AtriumButton variant="secondary" onClick={() => setIsPrintModalOpen(false)}>
                   Fermer
                 </AtriumButton>
-                <AtriumButton variant="primary" icon={<Printer size={15} />} onClick={() => window.print()}>
+                <AtriumButton variant="primary" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => window.print()}>
                   Imprimer Document
                 </AtriumButton>
               </div>
@@ -2186,7 +2186,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         >
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-              <Wallet size={16} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wallet size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>Point de Caisse Journalier (Z de Caisse)</span>
             </h3>
             <button
@@ -2195,7 +2195,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <div className="space-y-3 t-cap tabular-nums">
@@ -2290,7 +2290,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
           >
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
               <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-                <RotateCcw size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{isAr ? `إشعار دائن وإعادة فتح ${reopenTargetOrder.orderNumber}` : `Réouvrir ${reopenTargetOrder.orderNumber} via Avoir`}</span>
               </h3>
               <button
@@ -2299,7 +2299,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <p className="t-cap text-[var(--muted)]">

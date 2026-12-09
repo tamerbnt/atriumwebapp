@@ -212,7 +212,7 @@ export const LocationGoogleMap: React.FC<LocationGoogleMapProps> = ({
 
         <div className="space-y-2 text-start relative z-10">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
-            <MapPin size={15} />
+            <MapPin size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{displayTitle}</span>
           </div>
           <p className="text-sm leading-relaxed text-white">
@@ -231,7 +231,7 @@ export const LocationGoogleMap: React.FC<LocationGoogleMapProps> = ({
           rel="noopener noreferrer"
           className="btn b1 inv sm inline-flex items-center gap-2 self-start no-underline relative z-10"
         >
-          <Navigation size={14} />
+          <Navigation size={20} strokeWidth={1.8} aria-hidden="true" />
           <span>{s.directionsCta}</span>
         </a>
       </div>

@@ -411,13 +411,13 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         {
           id: 'print',
           label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-          icon: <Printer className="w-[15px] h-[15px]" />,
+          icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setPrintSheetState({ mode: 'receipt', apt }),
         },
         {
           id: 'view',
           label: isAr ? 'معاينة' : isEn ? 'View' : 'Reçu 80mm',
-          icon: <Eye className="w-[15px] h-[15px]" />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: (e) => {
             setDrawerOpenerEl(e.currentTarget);
             setReceiptAppointment(apt);
@@ -428,7 +428,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         actions.push({
           id: 'del',
           label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-          icon: <Trash2 className="w-[15px] h-[15px]" />,
+          icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           isDanger: true,
           onClick: () => {
             deleteAppointment(apt.id);
@@ -446,13 +446,13 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
       {
         id: 'view',
         label: isAr ? 'عرض الوصل' : isEn ? 'Receipt' : 'Voir Ticket',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setReceiptAppointment(apt),
       },
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-        icon: <Printer className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Printer size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => setPrintSheetState({ mode: 'receipt', apt }),
       },
     ],
@@ -486,11 +486,11 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   return (
     <div className="w-full space-y-6 animate-in fade-in duration-200 relative">
       <ScreenHeaderBar
-        icon={<History size={22} />}
+        icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'السجل' : isEn ? 'History' : 'Historique'}
         primaryAction={{
           label: isAr ? 'طباعة السجل' : isEn ? 'Print Ledger' : 'Imprimer Journal',
-          icon: <Printer size={15} />,
+          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setPrintSheetState({ mode: 'ledger' }),
         }}
       />
@@ -747,14 +747,14 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
                     {
                       id: 'print',
                       label: 'Imprimer Ticket',
-                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => setPrintSheetState({ mode: 'receipt', apt }),
                     },
                     {
                       id: 'copy',
                       label: 'Copier Réf.',
-                      icon: <Copy className="w-[18px] h-[18px]" />,
+                      icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         const ref = `${apt.clientName} · ${apt.serviceName} (${formatMoney(apt.price, businessCurrency)})`;
                         navigator.clipboard?.writeText(ref);
@@ -771,14 +771,14 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
                   <InspectorKeyValue label="Styliste" value={apt.staffName} mono={false} />
                   <InspectorKeyValue label="Horaire" value={`${apt.date} · ${apt.startTime} (${apt.durationMinutes}m)`} />
                   <InspectorKeyValue label="Tarif" value={formatMoney(apt.price, businessCurrency)} tone="ok" />
-                  <InspectorKeyValue label="Branche" icon={<Building2 className="w-[15px] h-[15px]" />} value={branchName} mono={false} isLast />
+                  <InspectorKeyValue label="Branche" icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />} value={branchName} mono={false} isLast />
                 </InspectorCard>
               </InspectorSection>
 
               <InspectorSection index={2}>
                 <InspectorWideButton
                   label="Imprimer Ticket 80mm"
-                  icon={<Printer className="w-4 h-4" />}
+                  icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   tone="dark"
                   onClick={() => setPrintSheetState({ mode: 'receipt', apt })}
                 />

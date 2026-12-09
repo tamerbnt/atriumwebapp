@@ -198,7 +198,7 @@ export const TradingSalesView: React.FC = () => {
       opts.push({
         value: 'caisse',
         label: boutiqueStrings.tabCaisse,
-        icon: <ShoppingBag size={14} />,
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
     opts.push(
@@ -210,7 +210,7 @@ export const TradingSalesView: React.FC = () => {
       {
         value: 'rounds',
         label: isAr ? 'جولات التوصيل والتحصيل' : isEn ? 'Delivery Rounds & Cash' : 'Tournées & Encaissements',
-        icon: <Truck size={14} />,
+        icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: tradingDeliveryRounds.length,
       }
     );
@@ -749,7 +749,7 @@ export const TradingSalesView: React.FC = () => {
                 data-sq-border="none"
                 className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
-                <Printer size={14} />
+                <Printer size={16} strokeWidth={2} aria-hidden="true" />
               </button>
               {!perms.isReadOnlyAuditor && (
                 <>
@@ -765,7 +765,7 @@ export const TradingSalesView: React.FC = () => {
                     data-sq-border="none"
                     className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
                   >
-                    <Edit size={14} />
+                    <Edit size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                   {hasConvertibleRemainder && (
                     <button
@@ -810,7 +810,7 @@ export const TradingSalesView: React.FC = () => {
                     data-sq-border="none"
                     className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </>
               )}
@@ -853,7 +853,7 @@ export const TradingSalesView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<FileText size={22} />}
+        icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_sales_title', 'Ventes')}
         primaryAction={
           perms.isReadOnlyAuditor || salesMode === 'caisse'
@@ -861,13 +861,13 @@ export const TradingSalesView: React.FC = () => {
             : salesMode === 'rounds'
             ? {
                 label: isAr ? 'جولة توصيل جديدة' : isEn ? 'New Delivery Round' : 'Nouvelle Tournée',
-                icon: <Truck size={15} />,
+                icon: <Truck size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: handleOpenNewRound,
                 dataAction: 'trading-round',
               }
             : {
                 label: t('trading_sales_new_invoice', 'Nouvelle Facture'),
-                icon: <Plus size={15} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleCreateNew('facture'),
                 dataAction: 'trading-sale',
               }
@@ -884,7 +884,7 @@ export const TradingSalesView: React.FC = () => {
                     setUnifiedPrefill({ docType: 'facture', sourceVertical: 'trading_commercial' });
                     setUnifiedComposerOpen(true);
                   }}
-                  icon={<FileText size={14} />}
+                  icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   <span>{isAr ? 'فاتورة موحدة' : isEn ? 'Unified Document' : 'Pièce Unifiée'}</span>
                 </AtriumButton>
@@ -893,7 +893,7 @@ export const TradingSalesView: React.FC = () => {
                 variant="secondary"
                 size="md"
                 onClick={() => handleCreateNew('devis')}
-                icon={<Plus size={14} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 <span>{t('trading_sales_new_devis', 'Nouveau Devis')}</span>
               </AtriumButton>
@@ -901,7 +901,7 @@ export const TradingSalesView: React.FC = () => {
                 variant="secondary"
                 size="md"
                 onClick={() => handleCreateNew('bl')}
-                icon={<Truck size={14} />}
+                icon={<Truck size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 <span>{t('trading_sales_new_bl', 'Nouveau BL')}</span>
               </AtriumButton>
@@ -963,7 +963,7 @@ export const TradingSalesView: React.FC = () => {
               </p>
             </div>
             {!perms.isReadOnlyAuditor && (
-              <AtriumButton variant="primary" size="sm" icon={<Plus size={14} />} onClick={handleOpenNewRound}>
+              <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleOpenNewRound}>
                 {isAr ? 'إنشاء جولة' : isEn ? 'New Round' : 'Créer une Tournée'}
               </AtriumButton>
             )}
@@ -971,7 +971,7 @@ export const TradingSalesView: React.FC = () => {
           {tradingDeliveryRounds.length === 0 ? (
             <div className="min-h-[330px] flex flex-col">
               <CollectionEmptyState
-                icon={<Truck size={24} />}
+                icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={
                   isAr
                     ? 'لا توجد جولات توصيل مسجلة'
@@ -1209,7 +1209,7 @@ export const TradingSalesView: React.FC = () => {
           }
           bulkSecondaryAction={{
             label: isAr ? 'تصدير المستندات' : 'Exporter Sélection',
-            icon: <Download size={13} />,
+            icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: (ids) => {
               const resolved = resolveBatchSelection(Array.from(ids), sortedDocs, (d) => d.id, 1000);
               if (resolved.selectedItems.length === 0) {
@@ -1304,7 +1304,7 @@ export const TradingSalesView: React.FC = () => {
               {
                 id: 'print',
                 label: t('action_print', 'Imprimer'),
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setPrintDoc(doc),
               },
             ];
@@ -1312,21 +1312,21 @@ export const TradingSalesView: React.FC = () => {
               actions.push({
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
-                icon: <Edit size={14} />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleEdit(doc),
               });
               if (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) {
                 actions.push({
                   id: 'convert',
                   label: doc.type === 'devis' ? 'Convertir BL' : 'Facturer',
-                  icon: <ArrowRight size={14} />,
+                  icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleConvert(doc),
                 });
               }
               actions.push({
                 id: 'delete',
                 label: t('action_delete', 'Supprimer'),
-                icon: <Trash2 size={14} />,
+                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                 isDanger: true,
                 onClick: () => {
                   deleteCommercialDoc(doc.id);
@@ -1341,7 +1341,7 @@ export const TradingSalesView: React.FC = () => {
               {
                 id: 'print',
                 label: t('action_print', 'Imprimer'),
-                icon: <Printer size={13} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setPrintDoc(doc),
               },
             ];
@@ -1349,14 +1349,14 @@ export const TradingSalesView: React.FC = () => {
               actions.push({
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
-                icon: <Edit size={13} />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleEdit(doc),
               });
               if (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) {
                 actions.push({
                   id: 'convert',
                   label: doc.type === 'devis' ? 'BL →' : 'Facturer →',
-                  icon: <ArrowRight size={13} />,
+                  icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleConvert(doc),
                 });
               }
@@ -1374,7 +1374,7 @@ export const TradingSalesView: React.FC = () => {
             setActiveTab('all');
             setSearchQuery('');
           }}
-          emptyIcon={<FileText size={24} />}
+          emptyIcon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
           emptyTitle={
             isAr
               ? 'لا توجد معاملات مسجلة'
@@ -1493,7 +1493,7 @@ export const TradingSalesView: React.FC = () => {
                 {!perms.isReadOnlyAuditor && (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) && (
                   <InspectorWideButton
                     label={doc.type === 'devis' ? 'Convertir en BL' : 'Facturer ce BL'}
-                    icon={<ArrowRight size={14} />}
+                    icon={<ArrowRight size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => handleConvert(doc)}
                   />
@@ -1509,7 +1509,7 @@ export const TradingSalesView: React.FC = () => {
                   {
                     id: 'print',
                     label: t('action_print', 'Imprimer'),
-                    icon: <Printer size={15} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => setPrintDoc(doc),
                   },
@@ -1518,7 +1518,7 @@ export const TradingSalesView: React.FC = () => {
                         {
                           id: 'edit',
                           label: t('action_edit', 'Modifier'),
-                          icon: <Edit size={15} />,
+                          icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleEdit(doc),
                         },
                       ]
@@ -1542,7 +1542,7 @@ export const TradingSalesView: React.FC = () => {
               {!perms.isReadOnlyAuditor && (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) && (
                 <InspectorWideButton
                   label={doc.type === 'devis' ? 'Convertir en BL' : 'Facturer ce BL'}
-                  icon={<ArrowRight size={14} />}
+                  icon={<ArrowRight size={16} strokeWidth={2} aria-hidden="true" />}
                   tone="accent"
                   onClick={() => handleConvert(doc)}
                 />
@@ -1601,7 +1601,7 @@ export const TradingSalesView: React.FC = () => {
                   <AtriumButton
                     variant="ghost"
                     size="xs"
-                    icon={<Printer size={13} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setPrintUnifiedDoc(ud)}
                   >
                     {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
@@ -1628,11 +1628,11 @@ export const TradingSalesView: React.FC = () => {
           <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Layers size={18} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>Conversion Partielle · {partialSourceDoc.docNumber}</span>
               </h2>
               <button type="button" onClick={() => setPartialSourceDoc(null)} className="p-1 text-[var(--muted)] cursor-pointer">
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSubmitPartialConvert} className="space-y-4 t-cap">
@@ -1700,7 +1700,7 @@ export const TradingSalesView: React.FC = () => {
                 <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setPartialSourceDoc(null)}>
                   Annuler
                 </AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm" icon={<CheckCircle size={14} />}>
+                <AtriumButton type="submit" variant="primary" size="sm" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}>
                   Convertir Quantités Sélectionnées
                 </AtriumButton>
               </div>
@@ -1721,7 +1721,7 @@ export const TradingSalesView: React.FC = () => {
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">Nouvelle Tournée de Livraison</h2>
             <button type="button" onClick={() => setNewRoundOpen(false)} className="p-1 text-[var(--muted)] cursor-pointer">
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleCreateRound} className="space-y-4 t-cap">
@@ -1745,7 +1745,7 @@ export const TradingSalesView: React.FC = () => {
                   type="button"
                   variant="secondary"
                   size="xs"
-                  icon={<Plus size={13} />}
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     const c = b2bClients[0];
                     setRoundDraftStops((prev) => [
@@ -1801,7 +1801,7 @@ export const TradingSalesView: React.FC = () => {
                         onClick={() => setRoundDraftStops((prev) => prev.filter((_, i) => i !== idx))}
                         className="p-1.5 text-black/55 hover:text-rose-600 cursor-pointer"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -1836,7 +1836,7 @@ export const TradingSalesView: React.FC = () => {
                 Rapprochement Tournée · {reconcilingRound.roundNumber}
               </h2>
               <button type="button" onClick={() => setReconcilingRound(null)} className="p-1 text-[var(--muted)] cursor-pointer">
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -1934,7 +1934,7 @@ export const TradingSalesView: React.FC = () => {
                   type="button"
                   variant="primary"
                   size="sm"
-                  icon={<CheckCircle size={14} />}
+                  icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     updateTradingDeliveryRound(reconcilingRound.id, { stops: reconcileStops });
                     const bps = Math.max(0, Math.round((parseFloat(roundCommissionPercent) || 0) * 100));

@@ -412,7 +412,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
             <AtriumButton
               variant="primary"
               size="sm"
-              icon={<RotateCcw size={14} strokeWidth={1.7} />}
+              icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => guideController.replayTourFull()}
             >
               {snap.hasCompletedTour ? headingCopy.replay : headingCopy.resume}
@@ -441,7 +441,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       {/* Row 1: Role-Permitted Category Missions */}
       <SettingsAccordionRow
         id="guide_missions"
-        icon={<Compass size={18} strokeWidth={1.5} />}
+        icon={<Compass size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={headingCopy.missionsTitle}
         summary={headingCopy.missionsSub}
         meta={`${doneCount}/${roleMissions.length}`}
@@ -471,7 +471,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
                           : 'bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
                       }`}
                     >
-                      {isDone ? <CheckCircle2 size={12} /> : <span className="w-1.5 h-1.5 rounded-full bg-current" />}
+                      {isDone ? <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /> : <span className="w-1.5 h-1.5 rounded-full bg-current" />}
                       <span>{isDone ? headingCopy.completedBadge : headingCopy.pendingBadge}</span>
                     </span>
                   </div>
@@ -491,7 +491,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
                   <AtriumButton
                     variant={isDone ? 'outline' : 'secondary'}
                     size="sm"
-                    icon={<Play size={13} strokeWidth={1.8} />}
+                    icon={<Play size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => guideController.startMission(mission.moduleId)}
                   >
                     {headingCopy.startMission}
@@ -506,7 +506,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       {/* Row 2: Workspace Documentation & Tour Steps Reference (collapsed by default) */}
       <SettingsAccordionRow
         id="guide_docs"
-        icon={<BookOpen size={18} strokeWidth={1.5} />}
+        icon={<BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={headingCopy.docsTitle}
         summary={headingCopy.docsSub}
         meta={`${docs.length} · ${SHARED_TOUR_STEPS.length}`}
@@ -531,7 +531,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
                     style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
                     className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
                   >
-                    <Icon size={18} strokeWidth={1.6} />
+                    <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <div className="flex flex-col gap-1 min-w-0">
                     <div className="t-card text-[var(--ink)]">{doc.title}</div>
@@ -573,7 +573,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       {import.meta.env.DEV && (
         <SettingsAccordionRow
           id="guide_dev"
-          icon={<Wrench size={18} strokeWidth={1.5} />}
+          icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
           title="Guide Developer Inspector (DEV)"
           summary="Replay tour state, preview end modal & inspect v7 Native Emblems"
           inlineControl={
@@ -581,7 +581,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
               <AtriumButton
                 variant="outline"
                 size="sm"
-                icon={<RotateCcw size={13} />}
+                icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => guideController.replayTourFull()}
               >
                 Reset Tour
@@ -589,7 +589,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
               <AtriumButton
                 variant="outline"
                 size="sm"
-                icon={<Sparkles size={13} />}
+                icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => guideController.completeAllMissionsDemo()}
               >
                 {ui.endLabel}

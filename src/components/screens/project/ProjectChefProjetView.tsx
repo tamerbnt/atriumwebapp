@@ -1169,7 +1169,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             type="button"
             size="xs"
             variant="primary"
-            icon={<ShoppingBag className="w-3.5 h-3.5" />}
+            icon={<ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={(e) => {
               e.stopPropagation();
               handleAddToCart(item);
@@ -1210,7 +1210,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
-                <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
+                <Pin size={16} strokeWidth={2} aria-hidden="true" />
               </button>
               <div>
                 <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
@@ -1303,7 +1303,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-[var(--muted)]">
-                  <FileCheck2 className="w-4 h-4" />
+                  <FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
               )}
             </div>
@@ -1394,7 +1394,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               }}
               className="p-2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer ml-auto"
             >
-              <Eye className="w-4 h-4" />
+              <Eye size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           ) : null,
       },
@@ -1448,7 +1448,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       />
 
       <ScreenHeaderBar
-        icon={<FolderKanban size={22} />}
+        icon={<FolderKanban size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={
           activeTab === 'portfolio'
             ? isAr
@@ -1493,7 +1493,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             variant="outline"
             size="sm"
             onClick={() => setIsScannerOpen(true)}
-            icon={<QrCode size={14} />}
+            icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'مسح أمر طباعة / BAT' : isEn ? 'Scan Order / BAT' : 'Scanner Bon / BAT'}
           </AtriumButton>
@@ -1504,7 +1504,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 label: `${isAr ? 'سلة الطباعة' : isEn ? 'Print Cart' : 'Panier Print'}${
                   cartCount > 0 ? ` (${cartCount})` : ''
                 }`,
-                icon: <ShoppingBag size={16} />,
+                icon: <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setIsCartOpen(true),
                 dataAction: 'open-print-cart',
               }
@@ -1730,7 +1730,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                     <span>
                       {selectedProjectProfitability.alertLevel === 'overrun'
                         ? t('pm_depth_alert_overrun_banner', {
@@ -1952,7 +1952,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {
                     id: 'add-cart',
                     label: isAr ? 'أضف' : isEn ? 'Add' : 'Ajouter',
-                    icon: <ShoppingBag size={14} />,
+                    icon: <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleAddToCart(item),
                   },
                 ]}
@@ -1960,7 +1960,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {
                     id: 'add-cart',
                     label: isAr ? 'إضافة للسلة' : isEn ? 'Add to Print Cart' : 'Ajouter au Panier',
-                    icon: <ShoppingBag size={14} />,
+                    icon: <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleAddToCart(item),
                   },
                 ]}
@@ -2004,7 +2004,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                         type="button"
                         size="xs"
                         variant="primary"
-                        icon={<Plus className="w-3.5 h-3.5" />}
+                        icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleAddToCart(item);
@@ -2099,7 +2099,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 }}
                 bulkSecondaryAction={{
                   label: isAr ? 'تحديد كمُسلم' : isEn ? 'Mark Delivered' : 'Marquer Livré',
-                  icon: <Truck size={14} />,
+                  icon: <Truck size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => {
                     batchUpdatePmPrintOrderStatus(Array.from(selectedOrderIds), 'delivered');
                     setSelectedOrderIds(new Set<string>());
@@ -2114,13 +2114,13 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {
                     id: 'print',
                     label: isAr ? 'للمطبعة' : isEn ? 'To Print' : 'Imprimeur',
-                    icon: <Printer size={14} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
                   },
                   {
                     id: 'deliver',
                     label: isAr ? 'مُسلّم' : isEn ? 'Delivered' : 'Livré',
-                    icon: <CheckCircle size={14} />,
+                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'delivered'),
                   },
                 ]}
@@ -2128,13 +2128,13 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {
                     id: 'print',
                     label: isAr ? 'إرسال للمطبعة' : isEn ? 'Send to Printer' : 'Envoyer Imprimeur',
-                    icon: <Printer size={14} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
                   },
                   {
                     id: 'deliver',
                     label: isAr ? 'تأكيد الاستلام' : isEn ? 'Mark Delivered' : 'Marquer Livré',
-                    icon: <CheckCircle size={14} />,
+                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'delivered'),
                   },
                 ]}
@@ -2256,7 +2256,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 }}
                 bulkSecondaryAction={{
                   label: isAr ? 'اعتماد BAT' : isEn ? 'Approve BAT' : 'Valider BAT',
-                  icon: <FileCheck2 size={14} />,
+                  icon: <FileCheck2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => {
                     batchReviewPmBatDeliverables(Array.from(selectedBatIds), 'approved');
                     setSelectedBatIds(new Set<string>());
@@ -2271,13 +2271,13 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {
                     id: 'approve',
                     label: isAr ? 'اعتماد' : isEn ? 'Approve' : 'Valider',
-                    icon: <CheckCircle size={14} />,
+                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleApproveBat(bat.id),
                   },
                   {
                     id: 'revise',
                     label: isAr ? 'تعديل' : isEn ? 'Revise' : 'Révision',
-                    icon: <MessageSquare size={14} />,
+                    icon: <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       setActiveBatId(bat.id);
                       setIsCorrectionModalOpen(true);
@@ -2288,13 +2288,13 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {
                     id: 'approve',
                     label: isAr ? 'اعتماد BAT' : isEn ? 'Approve BAT' : 'Valider BAT',
-                    icon: <CheckCircle size={14} />,
+                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleApproveBat(bat.id),
                   },
                   {
                     id: 'revise',
                     label: isAr ? 'طلب تصحيح' : isEn ? 'Request Revision' : 'Demander Révision',
-                    icon: <MessageSquare size={14} />,
+                    icon: <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       setActiveBatId(bat.id);
                       setIsCorrectionModalOpen(true);
@@ -2323,7 +2323,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           />
                         ) : (
                           <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--muted)]">
-                            <FileCheck2 className="w-7 h-7" />
+                            <FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" />
                             <span className="t-cap font-semibold">{bat.fileFormat.toUpperCase()}</span>
                           </div>
                         )}
@@ -2442,7 +2442,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           {
                             id: 'receipt',
                             label: isAr ? 'الوصل' : isEn ? 'Receipt' : 'Reçu',
-                            icon: <Eye size={14} />,
+                            icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => setSelectedReceiptUrl(exp.receiptPhotoUrl || null),
                           },
                         ]
@@ -2452,7 +2452,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     {
                       id: 'inspect',
                       label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-                      icon: <Eye size={14} />,
+                      icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setInspectedExpense(exp),
                     },
                     ...(exp.receiptPhotoUrl
@@ -2460,7 +2460,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           {
                             id: 'receipt',
                             label: isAr ? 'الوصل' : isEn ? 'Receipt' : 'Reçu',
-                            icon: <Eye size={14} />,
+                            icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => setSelectedReceiptUrl(exp.receiptPhotoUrl || null),
                           },
                         ]
@@ -2588,7 +2588,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     />
                     {!purchaseReceiptFile && !businessConfig?.fiscalProfile?.nif && (
                       <p className="t-cap text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                         <span>{t('pm_depth_missing_receipt_hint')}</span>
                       </p>
                     )}
@@ -2612,7 +2612,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     className="w-full"
                     disabled={isUploadingReceipt}
                     data-guide-action="pm-expense"
-                    icon={<Plus className="w-4 h-4" />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                   >
                     {isUploadingReceipt
                       ? isAr
@@ -2815,20 +2815,20 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {
                     id: 'print',
                     label: isAr ? 'للمطبعة' : 'Imprimeur',
-                    icon: <Printer className="w-[18px] h-[18px]" />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
                   },
                   {
                     id: 'deliver',
                     label: isAr ? 'تم التسليم' : 'Livré',
-                    icon: <CheckCircle className="w-[18px] h-[18px]" />,
+                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'delivered'),
                   },
                   {
                     id: 'pin',
                     label: pinnedOrderIds.has(order.id) ? 'Désépingler' : 'Épingler',
-                    icon: <Pin className="w-[18px] h-[18px]" />,
+                    icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleTogglePinOrder(order),
                   },
                 ]}
@@ -2928,7 +2928,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   <AtriumButton
                     variant="outline"
                     size="sm"
-                    icon={<Share2 size={13} />}
+                    icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setSharePrintOrder(order)}
                   >
                     {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
@@ -2981,7 +2981,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--muted)]">
-                    <FileCheck2 className="w-8 h-8" />
+                    <FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" />
                     <span className="t-small font-semibold">{bat.fileFormat.toUpperCase()}</span>
                   </div>
                 )}
@@ -2993,14 +2993,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {
                     id: 'approve',
                     label: isAr ? 'اعتماد' : 'Valider BAT',
-                    icon: <CheckCircle className="w-[18px] h-[18px]" />,
+                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => handleApproveBat(bat.id),
                   },
                   {
                     id: 'revision',
                     label: isAr ? 'تصحيح' : 'Corrections',
-                    icon: <MessageSquare className="w-[18px] h-[18px]" />,
+                    icon: <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       setActiveBatId(bat.id);
                       setIsCorrectionModalOpen(true);
@@ -3009,7 +3009,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {
                     id: 'pin',
                     label: pinnedBatIds.has(bat.id) ? 'Désépingler' : 'Épingler',
-                    icon: <Pin className="w-[18px] h-[18px]" />,
+                    icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleTogglePinBat(bat),
                   },
                 ]}
@@ -3102,7 +3102,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <h3 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <ShoppingBag className="w-5 h-5 text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   {isAr ? 'أمر طلب الطباعة' : isEn ? 'Print Order Cart' : 'Bon de Commande Impression'}
                 </h3>
                 <button
@@ -3112,7 +3112,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   data-sq="ctl-sm"
                   className="p-1 hover:bg-[var(--hover)] cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <div className="space-y-1">
@@ -3129,7 +3129,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     <EmptyState
                       variant="compact"
                       tone="neutral"
-                      icon={<ShoppingBag size={20} />}
+                      icon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={isAr ? 'السلة فارغة' : isEn ? 'Cart is empty' : 'Panier vide'}
                       description={
                         isAr
@@ -3180,7 +3180,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           onClick={() => handleRemoveFromCart(ci.item.id)}
                           className="p-1 text-red-500 hover:text-red-700 ml-1 cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -3201,7 +3201,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 className="w-full"
                 onClick={handleTransmitToCrea}
                 disabled={cartItems.length === 0}
-                icon={<Send className="w-4 h-4" />}
+                icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {isAr
                   ? 'إرسال للاستوديو لإعداد BAT'
@@ -3227,7 +3227,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         >
           <div className="flex items-center justify-between">
             <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MessageSquare size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               {isAr ? 'طلب تعديل على BAT' : 'Demande de Correction BAT'}
             </h3>
             <button
@@ -3237,7 +3237,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               data-sq="ctl-sm"
               className="p-1 hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <LabelTextarea
@@ -3284,7 +3284,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           >
             <div className="flex items-center justify-between">
               <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Receipt size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {isAr ? 'وصل الشراء الميداني' : "Justificatif d'Achat Terrain"}
               </h3>
               <button
@@ -3294,7 +3294,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 data-sq="ctl-sm"
                 className="p-1 hover:bg-[var(--hover)] cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <img

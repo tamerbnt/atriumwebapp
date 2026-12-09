@@ -188,7 +188,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
           aria-label={mtxt(language, 'Close', 'Fermer', 'إغلاق')}
           className="absolute top-3.5 right-3.5 rtl:right-auto rtl:left-3.5 z-20 w-10 h-10 rounded-full flex items-center justify-center text-[#CFC6BC] hover:text-[#FBF8F5] bg-[#100D0B]/70 hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
         >
-          <X size={18} strokeWidth={1.75} />
+          <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
         <div className="flex flex-col">
@@ -207,7 +207,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
               className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em]"
               style={{ color: emblemSpec.accentHex }}
             >
-              <Layers size={12} strokeWidth={2} />
+              <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>
                 {isSwitchingBusiness
                   ? mtxt(language, 'Business Switch', 'Changement d’activité', 'تبديل المنشأة')
@@ -247,7 +247,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
                 <div className="min-w-0 flex flex-col gap-0.5">
                   <span className="text-[11px] uppercase tracking-[0.08em] text-[#9B9085] flex items-center gap-1">
-                    <Building2 size={11} />
+                    <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />
                     <span>{mtxt(language, 'Current', 'Actuel', 'الحالي')}</span>
                   </span>
                   <span className="text-[13px] font-semibold text-[#E6DFD7] truncate">
@@ -269,7 +269,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
                     className="text-[11px] uppercase tracking-[0.08em] flex items-center gap-1 font-semibold"
                     style={{ color: emblemSpec.accentHex }}
                   >
-                    <GitBranch size={11} />
+                    <GitBranch size={20} strokeWidth={1.8} aria-hidden="true" />
                     <span>{mtxt(language, 'Destination', 'Cible', 'الوجهة')}</span>
                   </span>
                   <span className="text-[13px] font-semibold text-[#FBF8F5] truncate">
@@ -311,9 +311,9 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
                   color: '#100D0B',
                   boxShadow: `0 0 34px -4px ${emblemSpec.accentHex}85, 0 12px 26px -10px rgba(0, 0, 0, 0.85)`,
                 }}
-                className="min-h-[44px] px-7 py-2.5 rounded-full text-[14.5px] font-semibold tracking-[0.01em] inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-4"
+                className="min-h-[44px] px-7 py-2.5 rounded-full text-[14.5px] font-semibold tracking-[0.01em] inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
               >
-                <ArrowUpRight size={16} strokeWidth={2} style={{ color: '#100D0B' }} />
+                <ArrowUpRight style={{ color: '#100D0B' }} size={16} strokeWidth={2} aria-hidden="true" />
                 <span>
                   {mtxt(language, 'Confirm & Switch', 'Confirmer et basculer', 'تأكيد والانتقال')}
                 </span>

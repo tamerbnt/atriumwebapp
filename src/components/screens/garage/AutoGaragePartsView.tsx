@@ -178,20 +178,20 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       opts.push({
         value: 'caisse',
         label: boutiqueStrings.tabCaisse,
-        icon: <ShoppingBag size={15} />,
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
     opts.push({
       value: 'catalog',
       label: boutiqueStrings.tabCatalogue,
-      icon: <Boxes size={15} />,
+      icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
       count: lowCount > 0 ? lowCount : undefined,
     });
     if (perms.canViewSuppliers) {
       opts.push({
         value: 'purchasing',
         label: isAr ? 'الموردون والطلبيات' : isEn ? 'Suppliers & POs' : 'Fournisseurs & Achats',
-        icon: <Truck size={15} />,
+        icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: purchaseOrders.length > 0 ? purchaseOrders.length : undefined,
       });
     }
@@ -632,21 +632,21 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         actions.push({
           id: 'addStock',
           label: '+5',
-          icon: <Plus size={14} />,
+          icon: <Plus size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleQuickAddStock(p),
         });
       }
       actions.push({
         id: 'label',
         label: isAr ? 'ملصق' : 'Étiquette',
-        icon: <Tag size={14} />,
+        icon: <Tag size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setLabelTargets([partToLabelTarget(p)]),
       });
       if (perms.canManageCatalogue) {
         actions.push({
           id: 'edit',
           label: isAr ? 'تعديل' : 'Éditer',
-          icon: <Edit size={14} />,
+          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => openEditModal(p),
         });
       }
@@ -662,21 +662,21 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         actions.push({
           id: 'addStock',
           label: isAr ? 'إضافة +5 مخزون' : 'Réappro +5',
-          icon: <Plus size={14} />,
+          icon: <Plus size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleQuickAddStock(p),
         });
       }
       actions.push({
         id: 'label',
         label: isAr ? 'طباعة ملصق' : 'Étiquette Code',
-        icon: <Tag size={14} />,
+        icon: <Tag size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setLabelTargets([partToLabelTarget(p)]),
       });
       if (perms.canManageCatalogue) {
         actions.push({
           id: 'edit',
           label: isAr ? 'تعديل' : 'Modifier',
-          icon: <Edit size={14} />,
+          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => openEditModal(p),
         });
       }
@@ -699,12 +699,12 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
-              <Boxes size={16} />
+              <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                 <span>{p.sku}</span>
-                {pinnedIds.has(p.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
+                {pinnedIds.has(p.id) && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               </div>
               <div className="t-cap text-[var(--muted)] truncate">{p.locationBin}</div>
             </div>
@@ -755,7 +755,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               >
                 {p.stockQuantity} u.
               </span>
-              {isLow && <AlertTriangle size={13} className="text-amber-500 shrink-0" />}
+              {isLow && <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>}
             </div>
           );
         },
@@ -785,7 +785,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (p) => (
           <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)]">
-            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate">{p.locationBin}</span>
           </div>
         ),
@@ -905,7 +905,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Boxes size={26} />}
+        icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'قطع الغيار والبيع المباشر' : isEn ? 'Parts Counter & Stock' : 'Comptoir Pièces & Stock'}
         secondaryActions={
           perms.canViewSuppliers ? (
@@ -925,7 +925,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 }
                 setIsPoModalOpen(true);
               }}
-              icon={<Package size={14} />}
+              icon={<Package size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isAr ? 'طلبية مورد' : isEn ? 'Supplier PO' : 'Commande Fournisseur'}
             </AtriumButton>
@@ -935,7 +935,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           perms.canManageCatalogue
             ? {
                 label: isAr ? 'صنف جديد' : isEn ? 'New Part' : 'Nouvelle Référence',
-                icon: <Plus size={16} strokeWidth={2.5} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: openCreateModal,
                 dataAction: 'garage-part',
               }
@@ -1045,7 +1045,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       <ScreenPod>
         {!perms.canManageCatalogue && (
           <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
-            <ShieldAlert size={15} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span>{boutiqueStrings.readOnlyBanner}</span>
           </div>
         )}
@@ -1108,7 +1108,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             perms.canManageCatalogue
               ? {
                   label: isAr ? 'إعادة طلب مجمّع' : 'Réassort groupé',
-                  icon: <Plus size={14} />,
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: (ids) => {
                     const resolved = resolveBatchSelection(Array.from(ids), sortedParts, (p) => p.id, 200);
                     if (resolved.selectedItems.length === 0) {
@@ -1137,7 +1137,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             {
               id: 'bulk-labels',
               label: isAr ? 'ملصقات باركود' : isEn ? 'Print Labels' : 'Étiquettes Code',
-              icon: <Tag size={14} />,
+              icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const resolved = resolveBatchSelection(Array.from(ids), sortedParts, (p) => p.id, 200);
                 if (resolved.selectedItems.length > 0) {
@@ -1202,7 +1202,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           isTimedOut={isSyncTimeout}
           lastSyncedAt={lastSyncedAt}
           onRetrySync={retryCloudSync}
-          emptyIcon={<Package size={24} />}
+          emptyIcon={<Package size={20} strokeWidth={1.8} aria-hidden="true" />}
           emptyTitle={
             isAr
               ? 'لا توجد قطع غيار في المخزون'
@@ -1232,7 +1232,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               {
                 id: 'label',
                 label: isAr ? 'ملصق' : 'Étiquette',
-                icon: <Tag size={14} />,
+                icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setLabelTargets([partToLabelTarget(p)]),
               },
             ];
@@ -1240,7 +1240,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               list.unshift({
                 id: 'addStock',
                 label: isAr ? 'إضافة (+5)' : 'Réappro (+5)',
-                icon: <Plus size={14} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleQuickAddStock(p),
               });
             }
@@ -1370,7 +1370,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                           {
                             id: 'addStock',
                             label: isAr ? '+5 مخزون' : '+5 Stock',
-                            icon: <Plus className="w-[18px] h-[18px]" />,
+                            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => handleQuickAddStock(part),
                           },
@@ -1379,7 +1379,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                     {
                       id: 'label',
                       label: isAr ? 'ملصق' : 'Étiquette',
-                      icon: <Tag className="w-[18px] h-[18px]" />,
+                      icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setLabelTargets([partToLabelTarget(part)]),
                     },
                     ...(perms.canManageCatalogue
@@ -1387,7 +1387,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                           {
                             id: 'edit',
                             label: isAr ? 'تعديل' : 'Modifier',
-                            icon: <Edit className="w-[18px] h-[18px]" />,
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => openEditModal(part),
                           },
                         ]
@@ -1395,7 +1395,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                     {
                       id: 'pin',
                       label: pinnedIds.has(part.id) ? 'Désépingler' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handlePin(part),
                     },
                   ]}
@@ -1448,10 +1448,10 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--atr-divider)]">
-                      <Button type="button" tone="soft" size={32} leading={<Printer size={13} />} onClick={() => setLabelTargets([partToLabelTarget(part)])}>
+                      <Button type="button" tone="soft" size={32} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setLabelTargets([partToLabelTarget(part)])}>
                         {isAr ? 'ملصق (40×25)' : 'Étiquette 40×25'}
                       </Button>
-                      <Button type="button" tone="soft" size={32} leading={<Share2 size={13} />} onClick={() => setSharePart(part)}>
+                      <Button type="button" tone="soft" size={32} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setSharePart(part)}>
                         {isAr ? 'مشاركة' : 'Partager'}
                       </Button>
                     </div>
@@ -1491,7 +1491,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 data-sq-border="none"
                 className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
-                <Boxes size={20} />
+                <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -1511,7 +1511,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveModal} className="space-y-4">
@@ -1655,7 +1655,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-semibold"
               >
-                <Package size={20} />
+                <Package size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -1669,7 +1669,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form
@@ -1810,7 +1810,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               <Button type="button" tone="soft" size={40} onClick={() => setIsPoModalOpen(false)}>
                 {isAr ? 'إلغاء' : 'Annuler'}
               </Button>
-              <Button type="submit" tone="accent" size={40} leading={<Check size={14} />}>
+              <Button type="submit" tone="accent" size={40} leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
                 {poBlNumber.trim()
                   ? isAr ? 'إنشاء واستلام وصل التسليم' : 'Créer & Réceptionner (BL)'
                   : isAr ? 'تسجيل طلبية الشراء' : 'Enregistrer Bon de Commande'}
@@ -1845,7 +1845,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 onClick={() => setBulkRestockParts(null)}
                 className="p-1 text-[var(--muted)] hover:text-black cursor-pointer"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
 
@@ -1898,7 +1898,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                   type="button"
                   tone="accent"
                   size={40}
-                  leading={<Check size={14} />}
+                  leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     const qty = Math.max(1, parseInt(bulkRestockQty, 10) || 1);
                     bulkRestockParts.forEach((p) => {

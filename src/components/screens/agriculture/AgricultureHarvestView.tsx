@@ -823,13 +823,13 @@ export const AgricultureHarvestView: React.FC = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
-              <Scale size={16} />
+              <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                 {t.ticketNumber}
                 {pinnedIds.has(t.id) && (
-                  <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 )}
               </div>
               <div className="t-cap text-[var(--muted)]">{t.date}</div>
@@ -950,19 +950,19 @@ export const AgricultureHarvestView: React.FC = () => {
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handlePrintTicket(t),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-[15px] h-[15px]" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openEditModal(t),
       },
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Scale className="w-[15px] h-[15px]" />,
+        icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedTicket(t);
@@ -978,7 +978,7 @@ export const AgricultureHarvestView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'معاينة الوصل' : isEn ? 'View Ticket' : 'Ouvrir bon',
-        icon: <Scale className="w-3.5 h-3.5" />,
+        icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedTicket(t);
           setActiveTab('ticket');
@@ -987,13 +987,13 @@ export const AgricultureHarvestView: React.FC = () => {
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handlePrintTicket(t),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-3.5 h-3.5" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openEditModal(t),
       },
     ],
@@ -1034,11 +1034,11 @@ export const AgricultureHarvestView: React.FC = () => {
       <ScreenHeaderBar
         icon={
           activeMode === 'tickets' ? (
-            <Scale size={22} />
+            <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
           ) : activeMode === 'stock' ? (
-            <Package size={22} />
+            <Package size={20} strokeWidth={1.8} aria-hidden="true" />
           ) : (
-            <Users size={22} />
+            <Users size={20} strokeWidth={1.8} aria-hidden="true" />
           )
         }
         title={
@@ -1062,7 +1062,7 @@ export const AgricultureHarvestView: React.FC = () => {
               type="button"
               variant="outline"
               size="sm"
-              icon={<QrCode size={14} />}
+              icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 if (activeMode === 'stock' && stockItems.length > 0) {
                   setCrateLabelTargets(
@@ -1113,7 +1113,7 @@ export const AgricultureHarvestView: React.FC = () => {
                   setPointageAdvance('');
                   setIsPointageModalOpen(true);
                 },
-          icon: <Plus size={14} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: activeMode === 'tickets' ? 'add-weighbridge' : 'add-pointage',
         }}
       />
@@ -1319,7 +1319,7 @@ export const AgricultureHarvestView: React.FC = () => {
             onSelectionChange={setSelectedIds}
             bulkSecondaryAction={{
               label: isAr ? 'تصدير وصولات الوزن' : 'Exporter Bons',
-              icon: <Download size={14} />,
+              icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleExportCsv(),
             }}
             onBulkDelete={(ids) => {
@@ -1389,7 +1389,7 @@ export const AgricultureHarvestView: React.FC = () => {
               {
                 id: 'print',
                 label: isAr ? 'طباعة الوصل' : 'Imprimer Bon',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handlePrintTicket(t),
               },
               ...(capabilities.channels.barcodeLabels
@@ -1397,7 +1397,7 @@ export const AgricultureHarvestView: React.FC = () => {
                     {
                       id: 'crate_labels',
                       label: isAr ? 'ملصقات الصناديق' : isEn ? 'Crate Labels (40×25/A4)' : 'Étiquettes Caisses',
-                      icon: <QrCode size={14} />,
+                      icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () =>
                         setCrateLabelTargets([
                           {
@@ -1417,7 +1417,7 @@ export const AgricultureHarvestView: React.FC = () => {
                     {
                       id: 'nfc_tag',
                       label: isAr ? 'بطاقة NFC للصندوق' : isEn ? 'NFC Crate Tag' : 'Tag NFC Caisse',
-                      icon: <Nfc size={14} />,
+                      icon: <Nfc size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () =>
                         setNfcBadgeSubject({
                           id: t.id,
@@ -1448,7 +1448,7 @@ export const AgricultureHarvestView: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-                        <Users size={14} className="text-[var(--brand-text)]" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {p.workerName}
                       </div>
                       <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
@@ -1489,7 +1489,7 @@ export const AgricultureHarvestView: React.FC = () => {
                         data-sq-border="solid"
                         className="py-2 px-2 bg-[var(--card)] t-small font-semibold hover:bg-[var(--hover)] flex items-center justify-center gap-1 text-[var(--atr-ink-2)] transition-colors cursor-pointer"
                       >
-                        <Minus size={12} /> 1
+                        <Minus size={16} strokeWidth={2} aria-hidden="true" /> 1
                       </button>
                       <button
                         type="button"
@@ -1554,7 +1554,7 @@ export const AgricultureHarvestView: React.FC = () => {
                         style={{ '--sq-stroke': 'rgba(16, 185, 129, 0.35)' } as React.CSSProperties}
                         className="w-full py-2 text-center t-small font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center gap-2"
                       >
-                        <CheckCircle2 size={14} />{' '}
+                        <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />{' '}
                         {isAr ? 'تم تسليم الأجر نقداً' : 'Payé en espèces (Caisse)'}
                       </div>
                     ) : (
@@ -1562,7 +1562,7 @@ export const AgricultureHarvestView: React.FC = () => {
                         variant="primary"
                         size="sm"
                         className="w-full justify-center"
-                        icon={<Coins size={14} />}
+                        icon={<Coins size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => handlePayPointage(p)}
                       >
                         {isAr
@@ -1575,7 +1575,7 @@ export const AgricultureHarvestView: React.FC = () => {
                         variant="outline"
                         size="xs"
                         className="w-full justify-center"
-                        icon={<Nfc size={12} />}
+                        icon={<Nfc size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() =>
                           setNfcBadgeSubject({
                             id: p.workerId,
@@ -1608,7 +1608,7 @@ export const AgricultureHarvestView: React.FC = () => {
             >
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
-                  <Package size={16} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Package size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   {t('agri_depth_stock_add_title', language)}
                 </div>
                 <input
@@ -1683,7 +1683,7 @@ export const AgricultureHarvestView: React.FC = () => {
                     type="button"
                     onClick={handleAddStockItem}
                   >
-                    <Plus size={14} className="me-1" />
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
                     {isAr ? 'إضافة للمخزون' : 'Ajouter Stock'}
                   </Button>
                 </div>
@@ -1790,7 +1790,7 @@ export const AgricultureHarvestView: React.FC = () => {
                           onClick={() => deleteStockItem(item.id)}
                           className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -1946,7 +1946,7 @@ export const AgricultureHarvestView: React.FC = () => {
                     {
                       id: 'print',
                       label: isAr ? 'طباعة الوصل' : isEn ? 'Print' : 'Imprimer',
-                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handlePrintTicket(ticket),
                     },
@@ -1955,7 +1955,7 @@ export const AgricultureHarvestView: React.FC = () => {
                           {
                             id: 'labels',
                             label: isAr ? 'ملصقات' : isEn ? 'Labels' : 'Étiquettes',
-                            icon: <QrCode className="w-[18px] h-[18px]" />,
+                            icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () =>
                               setCrateLabelTargets([
                                 {
@@ -1975,7 +1975,7 @@ export const AgricultureHarvestView: React.FC = () => {
                           {
                             id: 'nfc',
                             label: 'Tag NFC',
-                            icon: <Nfc className="w-[18px] h-[18px]" />,
+                            icon: <Nfc size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () =>
                               setNfcBadgeSubject({
                                 id: ticket.id,
@@ -1993,7 +1993,7 @@ export const AgricultureHarvestView: React.FC = () => {
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                      icon: <Edit className="w-[18px] h-[18px]" />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => openEditModal(ticket),
                     },
                     {
@@ -2001,13 +2001,13 @@ export const AgricultureHarvestView: React.FC = () => {
                       label: pinnedIds.has(ticket.id)
                         ? isAr ? 'إلغاء تثبيت' : 'Désépingler'
                         : isAr ? 'تثبيت' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handlePin(ticket),
                     },
                     {
                       id: 'export',
                       label: 'CSV',
-                      icon: <Download className="w-[18px] h-[18px]" />,
+                      icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: handleExportCsv,
                     },
                   ]}
@@ -2082,7 +2082,7 @@ export const AgricultureHarvestView: React.FC = () => {
                     data-sq-border="none"
                     className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
                   >
-                    <Scale size={20} />
+                    <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <h2 className="t-card font-semibold text-[var(--ink)]">
                     {ticketToEdit
@@ -2100,7 +2100,7 @@ export const AgricultureHarvestView: React.FC = () => {
                   onClick={() => setIsModalOpen(false)}
                   className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             <form onSubmit={handleSaveModal} className="space-y-4">
@@ -2111,7 +2111,7 @@ export const AgricultureHarvestView: React.FC = () => {
                   data-sq-border="solid"
                   className="p-3 bg-red-500/10 border border-red-500/40 text-red-700 dark:text-red-300 t-cap flex items-start gap-2"
                 >
-                  <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                   <div>
                     <div className="font-semibold">
                       {isAr
@@ -2314,7 +2314,7 @@ export const AgricultureHarvestView: React.FC = () => {
                     data-sq-border="none"
                     className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
                   >
-                    <Users size={20} />
+                    <Users size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <h2 className="t-card font-semibold text-[var(--ink)]">
                     {isAr ? 'تسجيل حضور وجني لعامل' : 'Pointer un Ouvrier Saisonnier'}
@@ -2326,7 +2326,7 @@ export const AgricultureHarvestView: React.FC = () => {
                   onClick={() => setIsPointageModalOpen(false)}
                   className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             <form onSubmit={handleSavePointage} className="space-y-4">

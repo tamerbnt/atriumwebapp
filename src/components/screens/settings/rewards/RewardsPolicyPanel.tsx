@@ -91,9 +91,9 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s2,8px)]">
             <div className="flex items-start gap-[var(--s2,8px)]">
               {draft.regulatedVerticalUnlocked ? (
-                <Unlock size={18} className="text-[var(--ok-fg)] shrink-0 mt-0.5" />
+                <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok-fg)]"><Unlock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
               ) : (
-                <Lock size={18} className="text-[var(--warn-fg)] shrink-0 mt-0.5" />
+                <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
               )}
               <div>
                 <div className="t-card font-semibold text-[var(--ink)]">
@@ -513,7 +513,7 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
 
       {errorMsg && (
         <div className="p-[var(--s3,12px)] bg-rose-500/10 border border-rose-500/30 text-[var(--err-fg)] t-small flex items-center gap-2 rounded-xl">
-          <ShieldAlert size={16} className="shrink-0" />
+          <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -524,7 +524,7 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
           {policy.updatedAt ? ` · ${policy.updatedAt.slice(0, 10)}` : ''}
         </div>
         {canEdit && (
-          <AtriumButton type="submit" size="md" icon={savedFlag ? <CheckCircle2 size={15} /> : <Save size={15} />}>
+          <AtriumButton type="submit" size="md" icon={savedFlag ? <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" /> : <Save size={16} strokeWidth={2} aria-hidden="true" />}>
             {savedFlag
               ? L('Policy Saved', 'Politique enregistrée', 'تم حفظ السياسة')
               : L('Save Owner Policy', 'Enregistrer la politique', 'حفظ سياسة المكافآت')}

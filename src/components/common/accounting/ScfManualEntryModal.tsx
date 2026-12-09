@@ -180,7 +180,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
       >
         <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
           <div className="flex items-center gap-2.5">
-            <Scale size={20} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {isAr ? 'قيد محاسبي مزدوج (SCF 07-11)' : isEn ? 'New Double-Entry SCF Journal' : 'Nouvelle Écriture Comptable SCF'}
@@ -196,7 +196,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
             aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
             className="p-1.5 rounded-lg text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -268,7 +268,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
               <span className="t-small font-semibold text-[var(--ink)]">
                 {isAr ? 'أسطر القيد' : isEn ? 'Journal Lines' : 'Lignes comptables'}
               </span>
-              <AtriumButton type="button" variant="outline" size="xs" icon={<Plus size={13} />} onClick={handleAddLine}>
+              <AtriumButton type="button" variant="outline" size="xs" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleAddLine}>
                 {isAr ? 'إضافة سطر' : isEn ? 'Add Line' : 'Ajouter une ligne'}
               </AtriumButton>
             </div>
@@ -333,9 +333,9 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
                       disabled={lines.length <= 2}
                       onClick={() => handleRemoveLine(line.key)}
                       aria-label={isAr ? 'حذف' : 'Remove'}
-                      className="p-2 text-[var(--muted)] hover:text-[var(--atr-danger)] disabled:opacity-30 cursor-pointer"
+                      className="p-2 text-[var(--muted)] hover:text-[var(--atr-danger)] disabled:opacity-40 cursor-pointer"
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -365,12 +365,12 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
             <div className="flex items-center gap-1.5 t-small font-semibold">
               {validation.isValid ? (
                 <span className="text-[var(--ok-fg)] inline-flex items-center gap-1.5">
-                  <CheckCircle2 size={15} />
+                  <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>Δ = 0.00 DA</span>
                 </span>
               ) : (
                 <span className="text-[var(--atr-danger)] inline-flex items-center gap-1.5">
-                  <AlertTriangle size={15} />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>
                     Δ = {centimesToDzd(Math.abs(validation.deltaCentimes)).toFixed(2)} DA
                   </span>

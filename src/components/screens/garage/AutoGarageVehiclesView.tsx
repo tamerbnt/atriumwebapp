@@ -389,13 +389,13 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
       {
         id: 'order',
         label: 'OR +',
-        icon: <Wrench size={14} />,
+        icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenNewOrder(v),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : 'Éditer',
-        icon: <Edit size={14} />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenEdit(v),
       },
     ],
@@ -407,13 +407,13 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
       {
         id: 'order',
         label: isAr ? 'فتح أمر إصلاح' : 'Nouvel OR',
-        icon: <Wrench size={14} />,
+        icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenNewOrder(v),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit size={14} />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenEdit(v),
       },
     ],
@@ -437,7 +437,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
               >
-                <Car size={18} />
+                <Car size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -452,7 +452,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                   )}
                   {inShop && (
                     <span className="t-small px-2 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
-                      <Wrench size={10} />
+                      <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />
                       {isAr ? 'في الورشة' : 'En Atelier'}
                     </span>
                   )}
@@ -483,7 +483,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         renderCell: (v) => (
           <div className="min-w-0">
             <div className="t-small font-semibold text-[var(--ink)] truncate flex items-center gap-2">
-              {v.isFleet && <Building2 size={12} className="text-[var(--brand-text)] shrink-0" />}
+              {v.isFleet && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>}
               <span className="truncate">{v.ownerName}</span>
             </div>
             <div className="t-cap tabular-nums text-[var(--muted)] mt-0.5">{v.ownerPhone}</div>
@@ -521,7 +521,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
           return (
             <div className="space-y-0.5">
               <div className="t-small tabular-nums font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Gauge size={13} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Gauge size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{estKm.toLocaleString()} km</span>
                 <span className="t-cap text-[var(--muted)] font-normal">(est.)</span>
               </div>
@@ -532,12 +532,12 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                       ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                       : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                   }`}>
-                    <AlertTriangle size={10} />
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                     {urgentReminder.message}
                   </span>
                 ) : needsOilChange ? (
                   <span className="t-small font-semibold px-2 py-0.5 rounded-[var(--r-check,6px)] bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 flex items-center gap-0.5">
-                    <AlertTriangle size={9} />
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                     {isAr ? 'تغيير زيت مطلوب' : 'Vidange requise'}
                   </span>
                 ) : (
@@ -726,13 +726,13 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Car size={26} />}
+        icon={<Car size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المركبات' : isEn ? 'Vehicles' : 'Véhicules'}
         primaryAction={
           activeMode === 'tires'
             ? {
                 label: L('Store Tire Set', 'Dépôt Pneus', 'إيداع إطارات'),
-                icon: <Plus size={16} strokeWidth={2.5} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setTireVehicleId(vehicles[0]?.id || '');
                   setTireSize('');
@@ -744,7 +744,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
               }
             : {
                 label: isAr ? 'تسجيل مركبة' : isEn ? 'New Vehicle' : 'Nouveau Véhicule',
-                icon: <Plus size={16} strokeWidth={2.5} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: handleOpenAdd,
                 dataAction: 'garage-vehicle',
               }
@@ -789,7 +789,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <Disc size={18} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Disc size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{L('Seasonal Tire Storage (Hôtel Pneus)', 'Hôtel Pneus & Gardiennage Saisonnier', 'مستودع حفظ الإطارات الموسمية')}</span>
                 </h2>
                 <p className="t-cap text-[var(--muted)] mt-0.5">
@@ -805,7 +805,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
             {tireStorage.length === 0 ? (
               <div className="min-h-[350px] flex flex-col">
                 <CollectionEmptyState
-                  icon={<Disc size={24} />}
+                  icon={<Disc size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={L('No tire sets in storage', 'Aucun train de pneus en gardiennage', 'لا توجد إطارات مودعة حالياً')}
                   description={L(
                     'Store customer seasonal tire sets to monitor tread wear (< 3.0mm alert) and swap schedules.',
@@ -1018,7 +1018,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
               id: 'order',
               label: isAr ? 'فتح أمر إصلاح' : 'Nouvel OR',
               tooltip: isAr ? 'فتح أمر إصلاح' : 'Créer Ordre de Réparation',
-              icon: <Wrench size={13} />,
+              icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
               variant: 'primary',
               onClick: () => handleOpenNewOrder(v),
             },
@@ -1165,7 +1165,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                     <InspectorWideButton
                       tone="accent"
                       label={isAr ? 'جدولة صيانة وقائية' : 'Planifier Révision Atelier'}
-                      icon={<Wrench className="w-4 h-4" />}
+                      icon={<Wrench size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => handleOpenNewOrder(v)}
                     />
                   </div>
@@ -1183,20 +1183,20 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                     {
                       id: 'order',
                       label: isAr ? 'أمر تصليح' : 'Nouvel OR',
-                      icon: <Wrench className="w-[18px] h-[18px]" />,
+                      icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleOpenNewOrder(v),
                     },
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit className="w-[18px] h-[18px]" />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleOpenEdit(v),
                     },
                     {
                       id: 'transfer',
                       label: L('Transfer Owner', 'Céder / Transférer', 'نقل الملكية'),
-                      icon: <ArrowLeftRight className="w-[18px] h-[18px]" />,
+                      icon: <ArrowLeftRight size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         setNewOwnerName('');
                         setNewOwnerPhone('');
@@ -1209,7 +1209,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                     {
                       id: 'pin',
                       label: pinnedIds.has(v.id) ? 'Désépingler' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(v),
                     },
                   ]}
@@ -1249,7 +1249,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                   <div className="mt-2.5">
                     <InspectorWideButton
                       label={L('Link Client to CRM Master', 'Lier au Référentiel CRM', 'ربط بملف الزبائن الموحد')}
-                      icon={<Link2 className="w-4 h-4" />}
+                      icon={<Link2 size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => {
                         const res = ensurePartyForEntity({
                           businessId: v.businessId,
@@ -1341,7 +1341,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {L('Transfer Vehicle Ownership', 'Cession / Changement Propriétaire', 'نقل ملكية المركبة')} · {transferTarget.plateNumber}
               </h3>
-              <button type="button" onClick={() => setTransferTarget(null)} className="p-1 cursor-pointer"><X size={18} /></button>
+              <button type="button" onClick={() => setTransferTarget(null)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
             </div>
             <form
               onSubmit={(e) => {
@@ -1396,7 +1396,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">{L('Store Tires (Hôtel Pneus)', 'Nouveau Dépôt Hôtel Pneus', 'إيداع إطارات جديدة')}</h3>
-            <button type="button" onClick={() => setIsTireModalOpen(false)} className="p-1 cursor-pointer"><X size={18} /></button>
+            <button type="button" onClick={() => setIsTireModalOpen(false)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
           </div>
           <form
             onSubmit={(e) => {

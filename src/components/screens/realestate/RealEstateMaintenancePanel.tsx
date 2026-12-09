@@ -142,7 +142,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-              <Wrench size={18} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wrench size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{L('Maintenance Tickets & Owner Chargebacks', 'Sinistres, Travaux & Imputation Bailleur', 'تذاكر الصيانة والخصم على الملاك')}</span>
             </h2>
             <p className="t-cap text-[var(--muted)] mt-0.5">
@@ -153,7 +153,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
               )}
             </p>
           </div>
-          <AtriumButton variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setIsModalOpen(true)}>
+          <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
             {L('New Maintenance Ticket', 'Nouveau Ticket Travaux', 'تذكرة صيانة جديدة')}
           </AtriumButton>
         </div>
@@ -178,7 +178,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
         {tickets.length === 0 ? (
           <EmptyState
             variant="compact"
-            icon={<Wrench />}
+            icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('No maintenance tickets logged', 'Aucun ticket de maintenance', 'لا توجد تذاكر صيانة')}
             description={L('Log a repair ticket and assign cost responsibility.', 'Enregistrez une intervention technique et son imputation.', 'سجل طلباً للصيانة وحدد جهة التحمل.')}
           />
@@ -223,7 +223,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
                     <td className="py-2.5 px-3">
                       {t.status === 'Resolved' || t.status === 'Closed' ? (
                         <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
-                          <CheckCircle2 size={13} />
+                          <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
                           {t.status}
                         </span>
                       ) : (
@@ -245,7 +245,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('Log Maintenance Ticket', 'Nouveau Ticket Travaux', 'تسجيل تذكرة صيانة')}</h2>
             <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSubmit} className="space-y-3 t-cap">

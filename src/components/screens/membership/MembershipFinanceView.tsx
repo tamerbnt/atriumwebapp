@@ -348,7 +348,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
             {
               id: 'settle',
               label: isAr ? 'تحصيل' : isEn ? 'Settle' : 'Encaisser',
-              icon: <CheckCircle2 className="w-[15px] h-[15px]" />,
+              icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleSettleTx(tx),
             },
           ]
@@ -356,13 +356,13 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => window.print(),
       },
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Receipt className="w-[15px] h-[15px]" />,
+        icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedTx(tx);
@@ -377,7 +377,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
       {
         id: 'inspect',
         label: isAr ? 'عرض الوصل' : isEn ? 'View Receipt' : 'Fiche complète',
-        icon: <Receipt className="w-3.5 h-3.5" />,
+        icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedTx(tx),
       },
       ...(!isReadOnlyAuditor && tx.status === 'Pending'
@@ -385,7 +385,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
             {
               id: 'settle',
               label: isAr ? 'تأكيد التسديد' : isEn ? 'Mark Settled' : 'Encaisser',
-              icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => handleSettleTx(tx),
             },
           ]
@@ -393,7 +393,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => window.print(),
       },
     ],
@@ -680,7 +680,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
   return (
     <div className="w-full space-y-6 animate-in fade-in duration-200 relative">
       <ScreenHeaderBar
-        icon={<DollarSign size={22} />}
+        icon={<DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
         secondaryActions={
           !isReadOnlyAuditor && isPhase2_5Enabled() ? (
@@ -688,7 +688,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
               <AtriumButton
                 variant="secondary"
                 size="md"
-                icon={<CreditCard size={14} />}
+                icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                 data-guide-action="finance-entry"
                 onClick={() => {
                   const pending = members.find((m) => Number(m.balance || 0) > 0) || members[0];
@@ -705,7 +705,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
               <AtriumButton
                 variant="secondary"
                 size="md"
-                icon={<Receipt size={14} />}
+                icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setInvoiceComposerOpen(true)}
               >
                 <span>{isAr ? 'فاتورة جديدة' : isEn ? 'New Invoice' : 'Nouvelle Facture'}</span>
@@ -717,7 +717,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           !isReadOnlyAuditor
             ? {
                 label: isAr ? 'تذكير بالمتأخرات' : isEn ? 'Send Reminders' : 'Relancer impayés',
-                icon: <Send size={15} />,
+                icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                 disabled: !isPhase2_5Enabled(),
                 tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
                 dataAction: 'finance-reminders',
@@ -778,7 +778,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           className="rounded-2xl border border-amber-500/30 bg-amber-50/90 dark:bg-amber-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Clock size={16} className="text-amber-700 dark:text-amber-300 shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <p className="t-small text-amber-950 dark:text-amber-100">
               <span className="font-semibold me-2">{estimatedBadgeLabel}:</span>
               <span>{estimatedBannerText}</span>
@@ -907,7 +907,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
             !isReadOnlyAuditor
               ? {
                   label: isAr ? 'تحصيل المحدد' : isEn ? 'Settle Selected' : 'Encaisser sélection',
-                  icon: <CheckCircle2 size={14} />,
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: handleBulkSettle,
                   variant: 'primary',
                 }
@@ -1049,7 +1049,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                           {
                             id: 'settle',
                             label: isAr ? 'تحصيل' : isEn ? 'Settle' : 'Valider règlement',
-                            icon: <CheckCircle2 className="w-[18px] h-[18px]" />,
+                            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => {
                               handleSettleTx(tx);
@@ -1061,7 +1061,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                           {
                             id: 'print-p',
                             label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer reçu',
-                            icon: <Printer className="w-[18px] h-[18px]" />,
+                            icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => window.print(),
                           },
@@ -1069,7 +1069,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                     {
                       id: 'print',
                       label: isAr ? 'نسخة PDF' : isEn ? 'Print Copy' : 'Reçu thermique',
-                      icon: <Receipt className="w-[18px] h-[18px]" />,
+                      icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => window.print(),
                     },
                     ...(!isReadOnlyAuditor
@@ -1077,7 +1077,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                           {
                             id: 'remind',
                             label: isAr ? 'تذكير' : isEn ? 'Remind' : 'Relancer',
-                            icon: <Send className="w-[18px] h-[18px]" />,
+                            icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                             disabled: !isPhase2_5Enabled(),
                             tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
                             onClick: () => {
@@ -1125,13 +1125,13 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                   />
                   <InspectorKeyValue
                     label={isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche'}
-                    icon={<Building2 className="w-[15px] h-[15px]" />}
+                    icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={tx.branchName || currentBranch?.name || 'Main'}
                     mono={false}
                   />
                   <InspectorKeyValue
                     label={isAr ? 'حالة الدفتر' : isEn ? 'Ledger Status' : 'État comptable'}
-                    icon={<Clock className="w-[15px] h-[15px]" />}
+                    icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={estimatedBadgeLabel}
                     tone="warn"
                     mono={false}

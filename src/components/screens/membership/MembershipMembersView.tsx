@@ -1108,25 +1108,25 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       {
         id: 'smart_pass',
         label: language === 'ar' ? `بطاقة ${m.fullName}` : `Smart Pass ${m.fullName}`,
-        icon: <QrCode className="w-[15px] h-[15px]" />,
+        icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSmartPassMember(m),
       },
       {
         id: 'edit',
         label: `Modifier ${m.fullName}`,
-        icon: <Edit className="w-[15px] h-[15px]" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => handleEditRow(m.id, e.currentTarget),
       },
       {
         id: 'msg',
         label: `Contacter ${m.fullName}`,
-        icon: <Mail className="w-[15px] h-[15px]" />,
+        icon: <Mail size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleMessageRow(m.id),
       },
       {
         id: 'del',
         label: `Supprimer ${m.fullName}`,
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => handleDeleteRow(m.id),
       },
@@ -1142,25 +1142,25 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         {
           id: 'details',
           label: 'Ouvrir fiche',
-          icon: <Eye className="w-3.5 h-3.5" />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleOpenRowDetails(m.id),
         },
         {
           id: 'smart_pass',
           label: 'Smart Pass QR/NFC',
-          icon: <QrCode className="w-3.5 h-3.5" />,
+          icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setSmartPassMember(m),
         },
         {
           id: 'edit',
           label: 'Modifier',
-          icon: <Edit className="w-3.5 h-3.5" />,
+          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleEditRow(m.id),
         },
         {
           id: 'pay',
           label: 'Facturation',
-          icon: <CreditCard className="w-3.5 h-3.5" />,
+          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => {
             setPanelInitialTab('billing');
             selectMember(m.id);
@@ -1169,23 +1169,23 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         {
           id: 'renew',
           label: 'Renouveler',
-          icon: <RotateCcw className="w-3.5 h-3.5" />,
+          icon: <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleRenewRow(m.id),
         },
         {
           id: 'status',
           label: isBlocked ? 'Débloquer' : 'Geler',
           icon: isBlocked ? (
-            <Unlock className="w-3.5 h-3.5 text-[var(--ok-fg)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Unlock size={16} strokeWidth={2} aria-hidden="true" /></span>
           ) : (
-            <Lock className="w-3.5 h-3.5 text-amber-500" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Lock size={16} strokeWidth={2} aria-hidden="true" /></span>
           ),
           onClick: () => handleToggleStatusRow(m.id),
         },
         {
           id: 'delete',
           label: 'Supprimer',
-          icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
           onClick: () => handleDeleteRow(m.id),
         },
       ];
@@ -1369,19 +1369,19 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       {
         id: 'renew',
         label: language === 'ar' ? 'تجديد' : language === 'fr' ? 'Renouveler' : 'Renew',
-        icon: <RotateCcw className="w-4 h-4" />,
+        icon: <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: handleBulkRenew,
       },
       {
         id: 'badges',
         label: language === 'ar' ? 'بطاقات CR80' : language === 'fr' ? 'Badges CR80' : 'CR80 Badges',
-        icon: <QrCode className="w-4 h-4" />,
+        icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: handleBulkBadges,
       },
       {
         id: 'archive',
         label: language === 'ar' ? 'أرشفة' : language === 'fr' ? 'Archiver' : 'Archive',
-        icon: <Lock className="w-4 h-4" />,
+        icon: <Lock size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: handleBulkArchive,
       },
     ],
@@ -1608,12 +1608,12 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         onChange={handleImportCsv}
       />
       <ScreenHeaderBar
-        icon={<Users size={22} />}
+        icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={terminology.members}
         primaryAction={{
           label: `${t('action_add', language)} ${terminology.memberSingle}`,
           onClick: onAddMember,
-          icon: <Plus size={16} strokeWidth={2.2} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 'add-member',
         }}
       />
@@ -1748,7 +1748,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                   : 'Auto-renewals & alerts'
               }
             >
-              <RefreshCw className="w-3.5 h-3.5 text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><RefreshCw size={16} strokeWidth={2} aria-hidden="true" /></span>
               <span className="hidden sm:inline">
                 {language === 'ar'
                   ? 'التجديد التلقائي'
@@ -1889,7 +1889,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                 data-sq-border="none"
                 className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
               >
-                <BellRing className="w-5 h-5" />
+                <BellRing size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h3 className="t-card font-semibold text-[var(--ink)]">
@@ -1914,7 +1914,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               aria-label={language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -1978,7 +1978,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                 });
               }}
             >
-              <BellRing className="w-4 h-4 mr-1.5" />
+              <BellRing size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
               {language === 'ar'
                 ? 'إرسال تذكيرات الانتهاء'
                 : language === 'fr'
@@ -2011,7 +2011,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                 setIsAutoRenewModalOpen(false);
               }}
             >
-              <RefreshCw className="w-4 h-4 mr-1.5" />
+              <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
               {language === 'ar'
                 ? 'تنفيذ التجديد التلقائي'
                 : language === 'fr'
@@ -2059,7 +2059,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                   onClick={() => setRenewTargetMember(null)}
                   className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1.5 t-cap">
@@ -2126,7 +2126,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                     setRenewTargetMember(null);
                   }}
                 >
-                  <RefreshCw className="w-4 h-4 mr-1.5" />
+                  <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
                   {language === 'ar' ? 'تأكيد التجديد' : language === 'en' ? 'Confirm Renewal' : 'Valider renouvellement'}
                 </Button>
               </div>

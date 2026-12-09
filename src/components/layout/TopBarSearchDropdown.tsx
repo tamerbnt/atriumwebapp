@@ -324,7 +324,7 @@ const TopBarSearchDropdownBody = React.forwardRef<
                 data-sq-border="none"
                 className="w-[36px] h-[36px] flex items-center justify-center bg-[var(--tile)] text-[var(--muted)]"
               >
-                <Search size={16} strokeWidth={1.6} />
+                <Search size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="t-label font-semibold text-[var(--ink)]">
                 {noResultsTitle}
@@ -492,7 +492,7 @@ const TopBarSearchDropdownBody = React.forwardRef<
             >
               <span>{viewAllLabel}</span>
               <span className="inline-flex items-center gap-[2px] px-[5px] py-[1px] rounded-[5px] bg-[var(--card)] text-[var(--muted)] tabular-nums">
-                <Command size={11} strokeWidth={1.75} />K
+                <Command size={16} strokeWidth={2} aria-hidden="true" />K
               </span>
             </button>
           )}

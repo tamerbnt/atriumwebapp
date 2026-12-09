@@ -629,7 +629,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
-                <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
+                <Pin size={16} strokeWidth={2} aria-hidden="true" />
               </button>
               <div>
                 <div className="flex items-center gap-2">
@@ -859,7 +859,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         minWidth: '100px',
         renderCell: (tal) => (
           <span className="inline-flex items-center gap-1 tabular-nums t-small text-amber-500 font-semibold">
-            <Star className="w-3.5 h-3.5 fill-current" />
+            <Star size={20} strokeWidth={1.8} aria-hidden="true" />
             {tal.consolidatedScore.toFixed(1)}
           </span>
         ),
@@ -934,7 +934,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
       />
 
       <ScreenHeaderBar
-        icon={<Radio size={22} />}
+        icon={<Radio size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={
           activeTab === 'missions'
             ? isAr
@@ -972,7 +972,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
             }`}
           >
-            <Smartphone className="w-4 h-4" />
+            <Smartphone size={16} strokeWidth={2} aria-hidden="true" />
             <span>
               {isAr
                 ? 'محاكي الهاتف'
@@ -990,13 +990,13 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   : isEn
                   ? 'Lock Roll Call & Send Payroll'
                   : 'Clôturer & Transmettre Paie DG',
-                icon: <Lock size={16} />,
+                icon: <Lock size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: handleCloseShift,
                 dataAction: 'close-rollcall',
               }
             : {
                 label: isAr ? 'التنقيط المباشر' : isEn ? 'Live Roll Call' : 'Pointage Live',
-                icon: <Clock size={16} />,
+                icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setActiveTab('attendance'),
                 dataAction: 'open-rollcall',
               }
@@ -1206,7 +1206,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   {
                     id: 'rollcall',
                     label: isAr ? 'تنقيط' : isEn ? 'Roll Call' : 'Pointer',
-                    icon: <Clock size={14} />,
+                    icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       setSelectedMissionId(m.id);
                       setActiveTab('attendance');
@@ -1217,7 +1217,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   {
                     id: 'rollcall',
                     label: isAr ? 'فتح ورقة التنقيط' : isEn ? 'Open Roll Call' : 'Pointer Équipe',
-                    icon: <Clock size={14} />,
+                    icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       setSelectedMissionId(m.id);
                       setActiveTab('attendance');
@@ -1287,7 +1287,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                       </span>
                       {isMissionLocked && (
                         <span className="px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold bg-[var(--chip)] text-[var(--atr-ink-2)] flex items-center gap-1">
-                          <Lock className="w-3 h-3" />
+                          <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
                           {isAr ? 'مغلق' : isEn ? 'Locked' : 'Verrouillé'}
                         </span>
                       )}
@@ -1335,7 +1335,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                         data-sq="ctl"
                         className="px-4 py-2 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 transition-colors flex items-center gap-2 cursor-pointer"
                       >
-                        <Lock className="w-3.5 h-3.5" />
+                        <Lock size={16} strokeWidth={2} aria-hidden="true" />
                         {isAr
                           ? 'غلق وإحالة للأجور'
                           : isEn
@@ -1394,7 +1394,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   !isMissionLocked
                     ? {
                         label: isAr ? 'تحديد الكل حاضر' : 'Marquer Présents',
-                        icon: <CheckCircle size={14} />,
+                        icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => {
                           batchUpdatePmAttendanceStatus(
                             Array.from(selectedAttendanceIds),
@@ -1422,19 +1422,19 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                         {
                           id: 'present',
                           label: isAr ? 'حاضر' : 'Présent',
-                          icon: <CheckCircle size={14} />,
+                          icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => updatePmAttendanceStatus(att.id, 'present'),
                         },
                         {
                           id: 'late',
                           label: isAr ? 'تأخر' : 'Retard',
-                          icon: <AlertTriangle size={14} />,
+                          icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => updatePmAttendanceStatus(att.id, 'late', 15),
                         },
                         {
                           id: 'absent',
                           label: isAr ? 'غائب' : 'Absent',
-                          icon: <XCircle size={14} />,
+                          icon: <XCircle size={16} strokeWidth={2} aria-hidden="true" />,
                           isDanger: true,
                           onClick: () => updatePmAttendanceStatus(att.id, 'absent'),
                         },
@@ -1447,19 +1447,19 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                         {
                           id: 'present',
                           label: isAr ? 'حاضر' : isEn ? 'Present' : 'Présent',
-                          icon: <CheckCircle size={14} />,
+                          icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => updatePmAttendanceStatus(att.id, 'present'),
                         },
                         {
                           id: 'late',
                           label: isAr ? 'تأخر' : isEn ? 'Late' : 'Retard',
-                          icon: <AlertTriangle size={14} />,
+                          icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => updatePmAttendanceStatus(att.id, 'late', 15),
                         },
                         {
                           id: 'absent',
                           label: isAr ? 'غائب' : isEn ? 'Absent' : 'Absent',
-                          icon: <XCircle size={14} />,
+                          icon: <XCircle size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => updatePmAttendanceStatus(att.id, 'absent'),
                         },
                       ]
@@ -1546,7 +1546,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   {
                     id: 'inspect',
                     label: isAr ? 'الملف' : isEn ? 'Profile' : 'Profil',
-                    icon: <Users size={14} />,
+                    icon: <Users size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (e) => {
                       setTalentOpenerEl(e.currentTarget);
                       setInspectedTalent(tal);
@@ -1557,7 +1557,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   {
                     id: 'inspect',
                     label: isAr ? 'عرض الملف' : isEn ? 'View Profile' : 'Voir Profil',
-                    icon: <Users size={14} />,
+                    icon: <Users size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setInspectedTalent(tal),
                   },
                 ]}
@@ -1587,7 +1587,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                         {talent.wilayaName} · {talent.commune}
                       </div>
                       <div className="flex items-center gap-1 tabular-nums t-small text-amber-500 font-semibold mt-1">
-                        <Star className="w-3 h-3 fill-current" />
+                        <Star size={20} strokeWidth={1.8} aria-hidden="true" />
                         <span>{talent.consolidatedScore.toFixed(1)}</span>
                       </div>
                     </div>
@@ -1699,7 +1699,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   variant="primary"
                   className="w-full"
                   disabled={isUploadingReceipt}
-                  icon={<Plus className="w-4 h-4" />}
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   {isUploadingReceipt
                     ? isAr
@@ -1822,7 +1822,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   <KineticEmptyStateMotion motionKey={`pm-sup-team-${m.id}`}>
                     <EmptyState
                       variant="compact"
-                      icon={<Users />}
+                      icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title="Aucun animateur affecté"
                     />
                   </KineticEmptyStateMotion>
@@ -1882,20 +1882,20 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                     {
                       id: 'present',
                       label: 'Présent',
-                      icon: <CheckCircle className="w-[18px] h-[18px]" />,
+                      icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => updatePmAttendanceStatus(att.id, 'present'),
                     },
                     {
                       id: 'late',
                       label: 'Retard +15m',
-                      icon: <AlertTriangle className="w-[18px] h-[18px]" />,
+                      icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => updatePmAttendanceStatus(att.id, 'late', 15),
                     },
                     {
                       id: 'absent',
                       label: 'Absent',
-                      icon: <XCircle className="w-[18px] h-[18px]" />,
+                      icon: <XCircle size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => updatePmAttendanceStatus(att.id, 'absent'),
                     },
                   ]}
@@ -1967,7 +1967,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
               onClick={() => setShowPhoneSimulator(false)}
               className="absolute -top-10 right-0 text-[var(--hero-t)] font-semibold t-small bg-[var(--hero)] hover:opacity-90 px-3 py-2 rounded-full cursor-pointer flex items-center gap-2 transition-colors"
             >
-              <X className="w-3.5 h-3.5" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'إغلاق المحاكي' : 'Fermer le Simulateur'}</span>
             </button>
             <MobilePhoneSimulator title="Superviseur Terrain" subtitle="PWA Pointage & Émargement">

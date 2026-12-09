@@ -154,7 +154,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
           style={{ '--sq-stroke': 'rgba(245,158,11,0.28)' } as React.CSSProperties}
           className="p-[var(--s4,16px)] bg-amber-500/10 text-amber-900 dark:text-amber-200 flex items-start gap-[var(--s3,12px)]"
         >
-          <AlertTriangle size={16} strokeWidth={1.5} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
           <div className="flex flex-col gap-[var(--s1,4px)]">
             <span className="t-label font-semibold">
               {isAr ? 'حساب المواعيد التلقائي' : isEn ? 'Auto Deadline Calculator' : 'Calcul Automatique'}
@@ -310,7 +310,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
           <AtriumButton variant="secondary" onClick={onClose} type="button">
             {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
           </AtriumButton>
-          <AtriumButton variant="primary" type="submit" icon={<ShieldCheck size={16} strokeWidth={1.5} />}>
+          <AtriumButton variant="primary" type="submit" icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}>
             {isAr ? 'حفظ الأجل' : isEn ? 'Set Deadline' : 'Enregistrer Délai'}
           </AtriumButton>
         </div>

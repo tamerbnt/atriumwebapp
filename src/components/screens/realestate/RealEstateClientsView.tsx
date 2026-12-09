@@ -20,7 +20,7 @@ export const RealEstateClientsView: React.FC = () => {
       tableName="re_clients"
       sourceVertical="real_estate"
       entityType="member"
-      headerIcon={<Building2 size={22} />}
+      headerIcon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="Clients Immobiliers (Acheteurs, Locataires & Bailleurs)"
       subtitle="Matching biens, financement CNEP/VEFA, NIN notarial, baux et visites QR"
       singularLabel="Contact Immo"
@@ -70,7 +70,7 @@ export const RealEstateClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'match_properties',
         label: 'Matching Biens',
-        icon: <Home className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Home size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client) => {
           const budget = Number(client.meta?.budget_dzd || 0);
           const matched = safeProps.filter((p) => !budget || Number(p.priceDzd || 0) <= budget);
@@ -149,7 +149,7 @@ export const RealEstateClientsView: React.FC = () => {
                 </InspectorCard>
               ) : (
                 <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
-                  <Key className="w-4 h-4" />
+                  <Key size={20} strokeWidth={1.8} aria-hidden="true" />
                   Aucun bail locatif actif pour ce contact.
                 </div>
               )}
@@ -178,7 +178,7 @@ export const RealEstateClientsView: React.FC = () => {
                 </InspectorCard>
               ) : (
                 <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
-                  <UserCheck className="w-4 h-4" />
+                  <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                   {`Aucun bien trouvé (${ALGERIA_58_WILAYAS[15]?.nameFr}).`}
                 </div>
               )}

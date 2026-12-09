@@ -656,7 +656,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 }`}
                 data-sq="ctl-sm"
               >
-                <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
+                <Pin size={16} strokeWidth={2} aria-hidden="true" />
               </button>
               <div>
                 <div className="font-semibold t-small text-[var(--ink)]">
@@ -729,7 +729,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
             data-sq="ctl-sm"
             className="px-2.5 py-1 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 flex items-center gap-2 cursor-pointer ml-auto"
           >
-            <Printer className="w-3.5 h-3.5" />
+            <Printer size={16} strokeWidth={2} aria-hidden="true" />
             <span>Mandat</span>
           </button>
         ),
@@ -821,7 +821,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
               }}
               className="p-2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer ml-auto"
             >
-              <Eye className="w-4 h-4" />
+              <Eye size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           ) : null,
       },
@@ -923,7 +923,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
       />
 
       <ScreenHeaderBar
-        icon={<CreditCard size={22} />}
+        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={
           activeTab === 'payroll'
             ? isAr
@@ -960,7 +960,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
               data-sq-border="none"
               className="h-10 px-4 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center gap-2 transition-colors cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download size={16} strokeWidth={2} aria-hidden="true" />
               <span>Export CSV</span>
             </button>
           ) : activeTab === 'stock' && filteredStock.length > 0 ? (
@@ -982,7 +982,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
               data-sq-border="none"
               className="h-10 px-4 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center gap-2 transition-colors cursor-pointer"
             >
-              <QrCode className="w-3.5 h-3.5" />
+              <QrCode size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'ملصقات العتاد (50×30 / A4)' : isEn ? 'Asset Tags (50×30 / A4)' : 'Tags Actifs (50×30 / A4)'}</span>
             </button>
           ) : undefined
@@ -995,13 +995,13 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   : isEn
                   ? 'Generate All CCP Slips'
                   : 'Générer Bordereaux CCP',
-                icon: <Printer size={16} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: handleGenerateAllCcpBatch,
                 dataAction: 'generate-all-ccp',
               }
             : {
                 label: isAr ? 'تصدير صكوك CCP' : isEn ? 'Export CCP CSV' : 'Exporter CCP CSV',
-                icon: <Download size={16} />,
+                icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: handleExportCcpCsv,
                 dataAction: 'export-ccp-csv',
               }
@@ -1159,7 +1159,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                       data-sq="ctl"
                       className="px-4 py-2 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 transition-colors flex items-center gap-2 cursor-pointer shrink-0"
                     >
-                      <Printer className="w-4 h-4" />
+                      <Printer size={16} strokeWidth={2} aria-hidden="true" />
                       {isAr
                         ? 'إصدار جميع الصكوك ➔'
                         : isEn
@@ -1220,7 +1220,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                             data-sq="ctl"
                             className="px-4 py-2 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 transition-colors flex items-center gap-2 cursor-pointer"
                           >
-                            <Printer className="w-4 h-4" />
+                            <Printer size={16} strokeWidth={2} aria-hidden="true" />
                             <span>Générer CCP</span>
                           </button>
                         )}
@@ -1313,7 +1313,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     ? undefined
                     : {
                         label: isAr ? 'تحديد كمطبوع' : 'Marquer Imprimés',
-                        icon: <Printer size={14} />,
+                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => {
                           batchMarkPmCcpSlipsPrinted(Array.from(selectedSlipIds));
                           setSelectedSlipIds(new Set<string>());
@@ -1334,7 +1334,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   {
                     id: 'print',
                     label: 'Mandat',
-                    icon: <Printer size={14} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setSelectedSlip(slip),
                   },
                 ]}
@@ -1342,7 +1342,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   {
                     id: 'print',
                     label: 'Imprimer SFP 01',
-                    icon: <Printer size={14} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setSelectedSlip(slip),
                   },
                 ]}
@@ -1375,7 +1375,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         data-sq="ctl-sm"
                         className="px-2.5 py-1 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 flex items-center gap-1 cursor-pointer"
                       >
-                        <Printer className="w-3 h-3" />
+                        <Printer size={16} strokeWidth={2} aria-hidden="true" />
                         Mandat
                       </button>
                     </div>
@@ -1448,7 +1448,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     ? undefined
                     : {
                         label: isAr ? 'تأكيد الاسترداد' : 'Valider Remboursement',
-                        icon: <CheckCircle size={14} />,
+                        icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => {
                           batchApprovePmExpenses(Array.from(selectedExpenseIds));
                           setSelectedExpenseIds(new Set<string>());
@@ -1479,7 +1479,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         {
                           id: 'approve',
                           label: 'Valider',
-                          icon: <CheckCircle size={14} />,
+                          icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => {
                             if (evaluateExpenseReceiptCompliance(exp).missingReceiptFlagged) {
                               setOverrideExpenseId(exp.id);
@@ -1496,7 +1496,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         {
                           id: 'scan',
                           label: 'Reçu',
-                          icon: <Eye size={14} />,
+                          icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => setSelectedReceiptUrl(exp.receiptPhotoUrl || null),
                         },
                       ]
@@ -1506,7 +1506,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   {
                     id: 'inspect',
                     label: isAr ? 'تفاصيل' : isEn ? 'Inspect' : 'Détails',
-                    icon: <Eye size={14} />,
+                    icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setInspectedExpense(exp),
                   },
                   ...(!isReadOnlyAuditor && exp.status === 'pending_direction_approval'
@@ -1514,7 +1514,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         {
                           id: 'approve',
                           label: isAr ? 'اعتماد' : isEn ? 'Approve' : 'Valider',
-                          icon: <CheckCircle size={14} />,
+                          icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => {
                             if (evaluateExpenseReceiptCompliance(exp).missingReceiptFlagged) {
                               setOverrideExpenseId(exp.id);
@@ -1531,7 +1531,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         {
                           id: 'scan',
                           label: isAr ? 'الوصل' : isEn ? 'Receipt' : 'Reçu',
-                          icon: <Eye size={14} />,
+                          icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => setSelectedReceiptUrl(exp.receiptPhotoUrl || null),
                         },
                       ]
@@ -1558,7 +1558,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         </p>
                         {comp.missingReceiptFlagged && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--r-check,6px)] bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 t-cap font-semibold">
-                            <AlertTriangle className="w-3 h-3" />
+                            <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                             {t('pm_depth_missing_receipt_badge')}
                           </span>
                         )}
@@ -1664,13 +1664,13 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         {
                           id: 'instock',
                           label: isAr ? 'مخزن' : 'Stock',
-                          icon: <PackageCheck size={14} />,
+                          icon: <PackageCheck size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => updatePmEquipmentStatus(eq.id, 'in_stock'),
                         },
                         {
                           id: 'maint',
                           label: isAr ? 'صيانة' : 'SAV',
-                          icon: <Wrench size={14} />,
+                          icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
                         },
                       ]
@@ -1681,13 +1681,13 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         {
                           id: 'instock',
                           label: isAr ? 'متوفر بالمخزن' : isEn ? 'In Stock' : 'Mettre en Stock',
-                          icon: <PackageCheck size={14} />,
+                          icon: <PackageCheck size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => updatePmEquipmentStatus(eq.id, 'in_stock'),
                         },
                         {
                           id: 'maint',
                           label: isAr ? 'صيانة' : isEn ? 'Maintenance' : 'Envoyer en SAV',
-                          icon: <Wrench size={14} />,
+                          icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
                         },
                       ]
@@ -1695,7 +1695,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   {
                     id: 'asset_tag',
                     label: isAr ? 'ملصق الأصل QR' : isEn ? 'Print Asset Tag' : 'Étiquette 50×30 / A4',
-                    icon: <QrCode size={14} />,
+                    icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () =>
                       setEquipmentLabels([
                         {
@@ -1817,7 +1817,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   className="p-5 bg-[var(--card)] space-y-3"
                 >
                   <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-[var(--brand-text)]" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <span>{t('pm_depth_unified_docs_title')}</span>
                   </h3>
                   {unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length === 0 ? (
@@ -2151,20 +2151,20 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     {
                       id: 'in_stock',
                       label: 'En Stock',
-                      icon: <PackageCheck className="w-[18px] h-[18px]" />,
+                      icon: <PackageCheck size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => updatePmEquipmentStatus(eq.id, 'in_stock'),
                     },
                     {
                       id: 'deployed',
                       label: 'Déployé',
-                      icon: <Boxes className="w-[18px] h-[18px]" />,
+                      icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => updatePmEquipmentStatus(eq.id, 'deployed_on_mission'),
                     },
                     {
                       id: 'maint',
                       label: 'Maintenance',
-                      icon: <Wrench className="w-[18px] h-[18px]" />,
+                      icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
                     },
                   ]}
@@ -2211,7 +2211,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   <AtriumButton
                     variant="outline"
                     size="xs"
-                    icon={<Download size={12} />}
+                    icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={async () => {
                       const url = buildVerificationUrl(`ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`);
                       const blob = await renderCardOrLabelPngBlob({
@@ -2232,7 +2232,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   <AtriumButton
                     variant="outline"
                     size="xs"
-                    icon={<FileCode2 size={12} />}
+                    icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       const url = buildVerificationUrl(`ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`);
                       const svg = exportCompositeCardSvgMarkup({
@@ -2253,7 +2253,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   <AtriumButton
                     variant="outline"
                     size="xs"
-                    icon={<Share2 size={12} />}
+                    icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setShareEquipment(eq)}
                   >
                     {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
@@ -2261,7 +2261,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   <AtriumButton
                     variant="primary"
                     size="xs"
-                    icon={<Printer size={12} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() =>
                       setEquipmentLabels([
                         {
@@ -2328,7 +2328,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           >
             <div className="flex items-center justify-between">
               <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Receipt size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {isAr ? 'وصل الشراء الممسوح' : "Justificatif Fiscal d'Achat"}
               </h3>
               <button
@@ -2338,7 +2338,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 data-sq="ctl-sm"
                 className="p-1 hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <img
@@ -2381,7 +2381,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         >
           <div className="flex items-center justify-between">
             <h3 className="t-label font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4" />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               {t('pm_depth_override_modal_title')}
             </h3>
             <button
@@ -2391,7 +2391,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
               data-sq="ctl-sm"
               className="p-1 hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <p className="t-cap text-[var(--muted)]">
@@ -2425,7 +2425,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 }
               }}
               data-sq="ctl"
-              className="px-4 py-2 t-small font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-45 cursor-pointer"
+              className="px-4 py-2 t-small font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-40 cursor-pointer"
             >
               {t('pm_depth_override_confirm_btn')}
             </button>

@@ -189,7 +189,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
                 data-sq-border="none"
                 className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
               >
-                <Sprout size={20} />
+                <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -205,7 +205,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
               onClick={onClose}
               className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -409,7 +409,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
             <Button tone="soft" size={40} onClick={onClose} type="button">
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button tone="accent" size={40} type="submit" leading={<Check size={14} />}>
+            <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
               {cycleToEdit
                 ? (isAr ? 'حفظ التعديلات' : 'Enregistrer Modifications')
                 : (isAr ? 'تأكيد فتح الدورة' : 'Valider le Cycle de Culture')}

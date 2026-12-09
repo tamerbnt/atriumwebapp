@@ -525,7 +525,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
         {
           id: 'open',
           label: wtxt(language, 'Open Business', 'Ouvrir', 'فتح'),
-          icon: <ArrowUpRight className="w-4 h-4" />,
+          icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onDrilldownRef.current(sc.businessId, undefined, 'home', sc.businessName),
         },
       ];
@@ -533,7 +533,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
         acts.push({
           id: 'add-branch',
           label: wtxt(language, 'Add branch', 'Ajouter succursale', 'إضافة فرع'),
-          icon: <Plus className="w-4 h-4" />,
+          icon: <Plus size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onAddBranchRef.current(sc.businessId),
         });
       }
@@ -548,13 +548,13 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
         {
           id: 'open',
           label: wtxt(language, 'Open Business', 'Ouvrir', 'فتح'),
-          icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+          icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onDrilldownRef.current(sc.businessId, undefined, 'home', sc.businessName),
         },
         {
           id: 'inspect',
           label: wtxt(language, 'Inspect', 'Inspecter', 'معاينة'),
-          icon: <BarChart2 className="w-3.5 h-3.5" />,
+          icon: <BarChart2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () =>
             onInspectItemRef.current({
               items: scorecardInspectorItemsRef.current,
@@ -566,7 +566,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
         acts.push({
           id: 'add-branch',
           label: wtxt(language, 'Add branch', 'Ajouter succursale', 'إضافة فرع'),
-          icon: <Plus className="w-3.5 h-3.5" />,
+          icon: <Plus size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onAddBranchRef.current(sc.businessId),
         });
       }
@@ -675,7 +675,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
             <AtriumButton
               variant="ghost"
               size="xs"
-              icon={<Wallet size={13} />}
+              icon={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => onOpenTab('finance')}
             >
               {wtxt(language, 'View Treasury', 'Voir Trésorerie', 'عرض الخزينة')}
@@ -693,7 +693,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
             tabIndex={0}
             onKeyDown={handleKpiRailKeyDown}
             aria-label={wtxt(language, 'Swippable KPI cards', 'Cartes KPI défilantes', 'بطاقات المؤشرات')}
-            className="flex gap-[var(--card-gap,12px)] overflow-x-auto no-scrollbar py-2 -my-2 px-0.5 select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-[var(--r-card,16px)]"
+            className="flex gap-[var(--card-gap,12px)] overflow-x-auto no-scrollbar py-2 -my-2 px-0.5 select-none focus:focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2 rounded-[var(--r-card,16px)]"
           >
               <div
                 data-kpi-rail-card="true"
@@ -933,7 +933,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
                     variant="outline"
                     size="sm"
                     onClick={() => onOpenTab('branches')}
-                    icon={<GitBranch size={14} />}
+                    icon={<GitBranch size={16} strokeWidth={2} aria-hidden="true" />}
                   >
                     {wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
                   </AtriumButton>
@@ -1032,7 +1032,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
               {openAlerts.length}
             </span>
           }
-          icon={<AlertTriangle size={16} />}
+          icon={<AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />}
           rightControls={
             <div className="flex items-center gap-1.5">
               <LiveSegmentedControl
@@ -1043,8 +1043,8 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
                 onTransitionSettle={alertsTransition.notifySettled}
                 aria-label={wtxt(language, 'Alerts view', 'Vue alertes', 'عرض التنبيهات')}
                 options={[
-                  { value: 'list', icon: <List className="w-3.5 h-3.5" />, 'aria-label': 'List View' },
-                  { value: 'grid', icon: <LayoutGrid className="w-3.5 h-3.5" />, 'aria-label': 'Grid View' },
+                  { value: 'list', icon: <List size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': 'List View' },
+                  { value: 'grid', icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': 'Grid View' },
                 ]}
               />
               <AtriumButton variant="ghost" size="xs" onClick={() => onOpenTab('alerts')}>
@@ -1132,7 +1132,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
                       <AtriumButton
                         size="xs"
                         variant="outline"
-                        icon={<ArrowUpRight size={12} />}
+                        icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => onDrilldown(al.businessId, al.branchId, 'home', al.title)}
                         className="shrink-0 self-end sm:self-auto"
                       >
@@ -1153,7 +1153,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
               {dueOrOverdueTasks.length}
             </span>
           }
-          icon={<Activity size={16} />}
+          icon={<Activity size={20} strokeWidth={1.8} aria-hidden="true" />}
           rightControls={
             <div className="flex items-center gap-1.5">
               <LiveSegmentedControl
@@ -1164,8 +1164,8 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
                 onTransitionSettle={tasksTransition.notifySettled}
                 aria-label={wtxt(language, 'Tasks view', 'Vue tâches', 'عرض المهام')}
                 options={[
-                  { value: 'list', icon: <List className="w-3.5 h-3.5" />, 'aria-label': 'List View' },
-                  { value: 'grid', icon: <LayoutGrid className="w-3.5 h-3.5" />, 'aria-label': 'Grid View' },
+                  { value: 'list', icon: <List size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': 'List View' },
+                  { value: 'grid', icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': 'Grid View' },
                 ]}
               />
               <AtriumButton variant="ghost" size="xs" onClick={() => onOpenTab('tasks')}>
@@ -1261,7 +1261,7 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
                       <AtriumButton
                         size="xs"
                         variant="outline"
-                        icon={<ArrowUpRight size={12} />}
+                        icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => {
                           const taskCat =
                             businessScorecards.find((b) => b.businessId === tk.businessId)?.category ||
@@ -1682,13 +1682,13 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
         {
           id: 'open',
           label: wtxt(language, 'Open Branch', 'Ouvrir', 'فتح الفرع'),
-          icon: <ArrowUpRight className="w-4 h-4" />,
+          icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onDrilldown(row.businessId, row.branchId, 'home'),
         },
         {
           id: 'visit',
           label: wtxt(language, 'Log Visit', 'Visite', 'تسجيل زيارة'),
-          icon: <ClipboardCheck className="w-4 h-4" />,
+          icon: <ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onLogVisit(row.businessId, row.branchId),
         },
       ];
@@ -1696,7 +1696,7 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
         acts.push({
           id: 'edit',
           label: wtxt(language, 'Edit Branch', 'Modifier', 'تعديل'),
-          icon: <Edit3 className="w-4 h-4" />,
+          icon: <Edit3 size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () =>
             onOpenLifecycleModal({
               mode: 'edit_branch',
@@ -1716,13 +1716,13 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
         {
           id: 'open',
           label: wtxt(language, 'Open Branch', 'Ouvrir', 'فتح الفرع'),
-          icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+          icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onDrilldown(row.businessId, row.branchId, 'home'),
         },
         {
           id: 'visit',
           label: wtxt(language, 'Log Visit', 'Visite', 'تسجيل زيارة'),
-          icon: <ClipboardCheck className="w-3.5 h-3.5" />,
+          icon: <ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onLogVisit(row.businessId, row.branchId),
         },
       ];
@@ -1731,7 +1731,7 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
           {
             id: 'edit',
             label: wtxt(language, 'Edit', 'Modifier', 'تعديل'),
-            icon: <Edit3 className="w-3.5 h-3.5" />,
+            icon: <Edit3 size={20} strokeWidth={1.8} aria-hidden="true" />,
             onClick: () =>
               onOpenLifecycleModal({
                 mode: 'edit_branch',
@@ -1742,7 +1742,7 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
           {
             id: 'archive',
             label: wtxt(language, 'Archive', 'Archiver', 'أرشفة'),
-            icon: <Archive className="w-3.5 h-3.5" />,
+            icon: <Archive size={20} strokeWidth={1.8} aria-hidden="true" />,
             isDanger: true,
             onClick: () =>
               onOpenLifecycleModal({
@@ -1856,7 +1856,7 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
                 <AtriumButton
                   variant="primary"
                   size="md"
-                  icon={<Plus size={15} />}
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() =>
                     onOpenLifecycleModal({
                       mode: 'create_branch',

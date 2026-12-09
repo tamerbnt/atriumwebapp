@@ -334,7 +334,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             <div className="min-w-0">
               <div className="t-label font-semibold text-[var(--ink)] truncate flex items-center gap-2">
                 <span>{lead.fullName}</span>
-                {isPinned && <Pin size={11} className="text-[var(--brand-text)] shrink-0" />}
+                {isPinned && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>}
               </div>
               <div className="t-cap text-[var(--muted)] truncate">
                 {lead.phoneNumber} · {lead.email}
@@ -548,7 +548,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             {
               id: 'convert',
               label: language === 'ar' ? 'اعتماد' : language === 'fr' ? 'Valider & Inscrire' : 'Convert',
-              icon: <UserCheck className="w-[15px] h-[15px]" />,
+              icon: <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleStartConversion(lead),
             },
           ]
@@ -556,7 +556,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             {
               id: 'view',
               label: language === 'ar' ? 'عرض' : language === 'fr' ? 'Fiche' : 'View',
-              icon: <Eye className="w-[15px] h-[15px]" />,
+              icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
                 setDrawerOpenerEl(e.currentTarget);
                 setSelectedLead(lead);
@@ -566,7 +566,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       {
         id: 'del',
         label: language === 'ar' ? 'حذف' : language === 'fr' ? 'Supprimer' : 'Delete',
-        icon: <X className="w-[15px] h-[15px]" />,
+        icon: <X size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => {
           if (deleteLead) deleteLead(lead.id);
@@ -582,7 +582,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       {
         id: 'view',
         label: language === 'ar' ? 'معاينة' : language === 'fr' ? 'Fiche complète' : 'Details',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedLead(lead),
       },
       ...(lead.status === 'Pending'
@@ -590,13 +590,13 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             {
               id: 'convert',
               label: language === 'ar' ? 'اعتماد' : language === 'fr' ? 'Convertir' : 'Convert',
-              icon: <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><UserCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => handleStartConversion(lead),
             },
             {
               id: 'decline',
               label: language === 'ar' ? 'رفض' : language === 'fr' ? 'Refuser' : 'Decline',
-              icon: <X className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><X size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => updateLeadStatus(lead.id, 'Declined'),
             },
           ]
@@ -637,7 +637,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
         <div className="flex items-center gap-2">
           <span className="w-8 h-8 rounded-[10px] bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0">
-            <ClipboardList size={16} />
+            <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />
           </span>
           <div>
             <h3 className="t-small font-semibold text-[var(--ink)]">
@@ -658,7 +658,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             variant="primary"
             size="sm"
             onClick={handleTriggerAddLead}
-            icon={<Plus size={14} strokeWidth={2.2} />}
+            icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
           >
             <span>{t('reg_add_lead', language)}</span>
           </AtriumButton>
@@ -737,7 +737,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
           }}
           bulkSecondaryAction={{
             label: language === 'ar' ? 'اعتماد وتحويل' : language === 'fr' ? 'Valider sélection' : 'Approve Selected',
-            icon: <UserCheck size={13} />,
+            icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: handleBatchApprove,
             variant: 'primary',
           }}
@@ -753,14 +753,14 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
               ? [
                   {
                     label: language === 'ar' ? 'اعتماد وتحويل' : language === 'fr' ? 'Valider' : 'Convert',
-                    icon: <UserCheck size={13} />,
+                    icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleStartConversion(lead),
                   },
                 ]
               : [
                   {
                     label: language === 'ar' ? 'معاينة' : language === 'fr' ? 'Fiche' : 'View',
-                    icon: <Eye size={13} />,
+                    icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setSelectedLead(lead),
                   },
                 ]
@@ -856,7 +856,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={language === 'ar' ? 'تحويل إلى مشترك الآن' : language === 'fr' ? "Valider l'adhésion & Créer" : 'Convert to Active Member'}
-                      icon={<UserCheck className="w-4 h-4" />}
+                      icon={<UserCheck size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="accent"
                       onClick={() => handleStartConversion(lead)}
                     />
@@ -894,14 +894,14 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                           {
                             id: 'convert',
                             label: language === 'ar' ? 'اعتماد وتحويل' : language === 'fr' ? 'Valider adhésion' : 'Convert',
-                            icon: <UserCheck className="w-[18px] h-[18px]" />,
+                            icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => handleStartConversion(lead),
                           },
                           {
                             id: 'decline',
                             label: language === 'ar' ? 'رفض الطلب' : language === 'fr' ? 'Refuser dossier' : 'Decline',
-                            icon: <X className="w-[18px] h-[18px] text-rose-600 dark:text-rose-400" />,
+                            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><X size={16} strokeWidth={2} aria-hidden="true" /></span>,
                             onClick: () => {
                               updateLeadStatus(lead.id, 'Declined');
                               setSelectedLead(null);
@@ -912,7 +912,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                     {
                       id: 'call',
                       label: language === 'ar' ? 'نسخ الهاتف' : language === 'fr' ? 'Copier Tél.' : 'Copy Phone',
-                      icon: <Phone className="w-[18px] h-[18px]" />,
+                      icon: <Phone size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         navigator.clipboard?.writeText(lead.phoneNumber);
                         showToast?.({ type: 'success', title: 'Copié', message: lead.phoneNumber });
@@ -921,7 +921,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                     {
                       id: 'mail',
                       label: language === 'ar' ? 'نسخ الإيميل' : language === 'fr' ? 'Copier E-mail' : 'Copy Email',
-                      icon: <Mail className="w-[18px] h-[18px]" />,
+                      icon: <Mail size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         navigator.clipboard?.writeText(lead.email);
                         showToast?.({ type: 'success', title: 'Copié', message: lead.email });
@@ -935,14 +935,14 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                 <InspectorCard>
                   <InspectorKeyValue
                     label={language === 'ar' ? 'الهاتف' : 'Téléphone'}
-                    icon={<Phone className="w-[15px] h-[15px]" />}
+                    icon={<Phone size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={lead.phoneNumber || '—'}
                     copyText={lead.phoneNumber}
                     onCopied={(v) => showToast?.({ type: 'success', title: 'Copié', message: v })}
                   />
                   <InspectorKeyValue
                     label="E-mail"
-                    icon={<Mail className="w-[15px] h-[15px]" />}
+                    icon={<Mail size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={lead.email || '—'}
                     copyText={lead.email}
                     onCopied={(v) => showToast?.({ type: 'success', title: 'Copié', message: v })}
@@ -955,7 +955,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                   />
                   <InspectorKeyValue
                     label={language === 'ar' ? 'تاريخ البدء' : 'Début souhaité'}
-                    icon={<Calendar className="w-[15px] h-[15px]" />}
+                    icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={lead.preferredStartDate || (language === 'ar' ? 'فوري' : 'Immédiat')}
                     isLast
                   />
@@ -1041,7 +1041,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                 type="button"
                 variant="primary"
                 onClick={handleConfirmConversion}
-                icon={<Check size={15} />}
+                icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 <span>
                   {language === 'ar'

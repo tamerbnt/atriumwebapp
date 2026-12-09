@@ -664,7 +664,7 @@ export const PosFinanceView: React.FC = () => {
                   className="text-[var(--muted)] hover:text-red-500 cursor-pointer p-1"
                   title="Delete entry"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               ),
             },
@@ -692,7 +692,7 @@ export const PosFinanceView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Wallet size={22} />}
+        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
         secondaryActions={
           !isReadOnlyAuditor ? (
@@ -703,7 +703,7 @@ export const PosFinanceView: React.FC = () => {
                   variant="secondary"
                   size="md"
                   onClick={handleOpenDrawerSession}
-                  icon={<LockOpen size={15} className="text-emerald-600 dark:text-emerald-400" />}
+                  icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><LockOpen size={16} strokeWidth={2} aria-hidden="true" /></span>}
                 >
                   {isAr ? 'فتح درج الصندوق' : isEn ? 'Open Cash Drawer' : 'Ouvrir Caisse'}
                 </AtriumButton>
@@ -715,7 +715,7 @@ export const PosFinanceView: React.FC = () => {
                 disabled={isClosingZ}
                 data-guide-action="pos-close-z"
                 onClick={handleRequestCloseZReport}
-                icon={<Printer size={15} className="text-[var(--brand-text)]" />}
+                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Printer size={16} strokeWidth={2} aria-hidden="true" /></span>}
               >
                 {isAr ? 'إغلاق وإصدار تقرير Z' : isEn ? 'Close Drawer & Issue Z' : 'Clôturer & Émettre Z'}
               </AtriumButton>
@@ -726,7 +726,7 @@ export const PosFinanceView: React.FC = () => {
           !isReadOnlyAuditor
             ? {
                 label: isAr ? 'تسجيل مصاريف الصندوق' : isEn ? 'Cash Payout' : 'Sortie de Caisse',
-                icon: <Plus size={15} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'finance-entry',
                 onClick: () => setIsExpenseModalOpen(true),
               }
@@ -796,7 +796,7 @@ export const PosFinanceView: React.FC = () => {
             )}
             {financeTotals.pinRequiredForClose && (
               <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
-                <ShieldCheck size={13} />
+                <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>
                   {isAr
                     ? `يتطلب PIN للمطابقة (>${formatMoney(negVariancePinThresholdDzd, businessCurrency)})`
@@ -820,7 +820,7 @@ export const PosFinanceView: React.FC = () => {
                   setOpeningFloatInput(e.target.value);
                   setDrawerFloatError(null);
                 }}
-                className="w-24 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[var(--chip)] text-[var(--ink)] disabled:opacity-65 focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
+                className="w-24 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[var(--chip)] text-[var(--ink)] disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
               />
             </label>
             {drawerFloatError && !openSession && (
@@ -836,7 +836,7 @@ export const PosFinanceView: React.FC = () => {
                 placeholder={`${businessCurrency} réel`}
                 value={actualCashInput}
                 onChange={(e) => setActualCashInput(e.target.value)}
-                className="w-28 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[var(--chip)] text-[var(--ink)] disabled:opacity-65 focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
+                className="w-28 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[var(--chip)] text-[var(--ink)] disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
               />
             </label>
           </div>
@@ -850,7 +850,7 @@ export const PosFinanceView: React.FC = () => {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Banknote size={16} className="text-emerald-500" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Banknote size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span className="t-small font-semibold text-[var(--ink)]/80">
                   {isAr ? 'الدفع نقداً' : 'Règlement Espèces'}
                 </span>
@@ -871,7 +871,7 @@ export const PosFinanceView: React.FC = () => {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <CreditCard size={16} className="text-blue-500" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span className="t-small font-semibold text-[var(--ink)]/80">
                   CIB & Carte Edahabia
                 </span>
@@ -892,7 +892,7 @@ export const PosFinanceView: React.FC = () => {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Coins size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Coins size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span className="t-small font-semibold text-[var(--ink)]/80">
                   BaridiMob & Virements
                 </span>
@@ -1003,7 +1003,7 @@ export const PosFinanceView: React.FC = () => {
             {
               id: 'inspect',
               label: isAr ? 'معاينة' : 'Détails',
-              icon: <Eye className="w-[15px] h-[15px]" />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ev) => {
                 setDrawerOpenerEl(ev.currentTarget);
                 setInspectorTab('overview');
@@ -1015,7 +1015,7 @@ export const PosFinanceView: React.FC = () => {
                   {
                     id: 'del',
                     label: isAr ? 'حذف' : 'Supprimer',
-                    icon: <Trash2 className="w-[15px] h-[15px]" />,
+                    icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                     isDanger: true,
                     onClick: () => handleDeleteExpense(e.id),
                   },
@@ -1026,7 +1026,7 @@ export const PosFinanceView: React.FC = () => {
             {
               id: 'inspect',
               label: isAr ? 'تفاصيل' : 'Ouvrir fiche',
-              icon: <Eye className="w-3.5 h-3.5" />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => {
                 setInspectorTab('overview');
                 setInspectingExpense(e);
@@ -1035,7 +1035,7 @@ export const PosFinanceView: React.FC = () => {
             {
               id: 'zreport',
               label: isAr ? 'تقرير Z' : 'Rapport Z',
-              icon: <Printer className="w-3.5 h-3.5" />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setIsZReportOpen(true),
             },
           ]}
@@ -1127,7 +1127,7 @@ export const PosFinanceView: React.FC = () => {
                       {
                         id: 'zreport',
                         label: isAr ? 'تقرير Z' : 'Rapport Z',
-                        icon: <Printer size={16} />,
+                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
                         onClick: () => {
                           setInspectingExpense(null);
@@ -1139,7 +1139,7 @@ export const PosFinanceView: React.FC = () => {
                             {
                               id: 'new',
                               label: isAr ? 'سحب جديد' : 'Nouvelle sortie',
-                              icon: <Plus size={16} />,
+                              icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                               onClick: () => {
                                 setInspectingExpense(null);
                                 setIsExpenseModalOpen(true);
@@ -1153,7 +1153,7 @@ export const PosFinanceView: React.FC = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label={isAr ? 'إصدار تقرير Z اليومي' : 'Éditer le Rapport Z de Clôture'}
-                    icon={<Printer size={15} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       setInspectingExpense(null);
                       setIsZReportOpen(true);
@@ -1325,7 +1325,7 @@ export const PosFinanceView: React.FC = () => {
                       type="button"
                       tone="soft"
                       size={32}
-                      leading={<Printer size={13} />}
+                      leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => {
                         setActiveZReportId(rep.id);
                         setIsZReportOpen(true);
@@ -1378,7 +1378,7 @@ export const PosFinanceView: React.FC = () => {
                 )}
                 {rep?.driftDetected && (
                   <div className="rounded-xl border border-rose-400/70 bg-rose-50 p-3 text-rose-900 flex items-start gap-2">
-                    <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                     <div>
                       <div className="font-semibold">SYNC DRIFT DETECTED / ÉCART SYNCHRONISATION</div>
                       <div className="text-xs">{rep.driftDetails}</div>
@@ -1481,7 +1481,7 @@ export const PosFinanceView: React.FC = () => {
                     type="button"
                     tone="accent"
                     size={40}
-                    leading={<Printer size={14} />}
+                    leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       if (rep) reprintPosZReport(rep.id);
                       window.print();

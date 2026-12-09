@@ -79,7 +79,7 @@ export const SidebarMembershipCard: React.FC<SidebarMembershipCardProps> = React
             backgroundColor: 'var(--hero)',
             boxShadow: `0 10px 26px -12px ${ctx.accentHex}55`,
           }}
-          className="group relative w-full h-[128px] overflow-hidden flex flex-col justify-end px-3 pt-2.5 pb-3 rounded-[14px] border border-[var(--hero-line)] hover:border-white/25 text-left rtl:text-right cursor-pointer transition-transform duration-150 hover:-translate-y-[1px] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] focus-visible:outline-offset-2"
+          className="group relative w-full h-[128px] overflow-hidden flex flex-col justify-end px-3 pt-2.5 pb-3 rounded-[14px] border border-[var(--hero-line)] hover:border-white/25 text-left rtl:text-right cursor-pointer transition-transform duration-150 hover:-translate-y-[1px] focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2"
         >
           {/* Full-bleed V7 Variation 3 orbital halo & category illustration */}
           <span
@@ -126,7 +126,7 @@ export const SidebarMembershipCard: React.FC<SidebarMembershipCardProps> = React
               aria-hidden="true"
               className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-[7px] bg-[var(--rail-h)] text-[var(--rail-ic)] group-hover:text-[var(--hero-t)] transition-colors"
             >
-              <ArrowUpRight size={14} strokeWidth={1.9} className="rtl:-scale-x-100" />
+              <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100" />
             </span>
           </span>
         </button>

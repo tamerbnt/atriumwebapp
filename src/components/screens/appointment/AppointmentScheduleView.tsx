@@ -654,7 +654,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
             {
               id: 'checkout',
               label: t('salon_quick_checkout', language) || 'Checkout',
-              icon: <CreditCard className="w-[15px] h-[15px]" />,
+              icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleOneClickCheckout(apt),
             },
           ]
@@ -662,7 +662,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
             {
               id: 'view',
               label: 'Fiche',
-              icon: <Eye className="w-[15px] h-[15px]" />,
+              icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
                 setDrawerOpenerEl(e.currentTarget);
                 setInspectingApt(apt);
@@ -672,13 +672,13 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
       {
         id: 'edit',
         label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit2 className="w-[15px] h-[15px]" />,
+        icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenEditModal(apt),
       },
       {
         id: 'del',
         label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => {
           deleteAppointment(apt.id);
@@ -696,7 +696,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
             {
               id: 'start',
               label: 'Installer fauteuil',
-              icon: <Play className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Play size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => updateAppointmentStatus(apt.id, 'InChair'),
             },
           ]
@@ -706,7 +706,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
             {
               id: 'checkout',
               label: t('salon_quick_checkout', language) || 'Encaisser',
-              icon: <CreditCard className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => handleOneClickCheckout(apt),
             },
           ]
@@ -714,7 +714,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
       {
         id: 'view',
         label: 'Détails',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setInspectingApt(apt),
       },
     ],
@@ -733,7 +733,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
   return (
     <div className="w-full space-y-6 animate-in fade-in duration-200 relative">
       <ScreenHeaderBar
-        icon={<Scissors size={22} />}
+        icon={<Scissors size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('salon_schedule_title', language)}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
@@ -743,7 +743,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
               size={36}
               onClick={() => setIsScheduleModalOpen(true)}
             >
-              <Clock size={14} className="mr-1.5" />
+              <Clock size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
               {isAr ? 'ساعات المصففين' : isEn ? 'Stylist Hours' : 'Horaires Stylistes'}
             </Button>
             <Button
@@ -752,7 +752,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
               size={36}
               onClick={handleCopyBookingLink}
             >
-              <Share2 size={14} className="mr-1.5" />
+              <Share2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
               {isAr ? 'رابط الحجز' : isEn ? 'Share Online Link' : 'Lien en ligne'}
             </Button>
           </div>
@@ -761,7 +761,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           !isReadOnlyAuditor
             ? {
                 label: t('salon_btn_new_appointment', language),
-                icon: <Plus size={15} strokeWidth={2.5} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleOpenAddModal('10:00'),
                 dataAction: 'add-appointment',
               }
@@ -794,7 +794,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Button type="button" tone="soft" size={32} onClick={handleCopyBookingLink}>
-              <Copy size={13} className="mr-1" />
+              <Copy size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
               {isAr ? 'نسخ' : isEn ? 'Copy' : 'Copier'}
             </Button>
             <a
@@ -807,7 +807,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-emerald-600 text-white t-small font-semibold hover:bg-emerald-700 transition-colors"
             >
-              <MessageCircle size={13} />
+              <MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" />
               WhatsApp
             </a>
           </div>
@@ -894,7 +894,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                   className="p-1 hover:bg-[var(--hover)] text-[var(--atr-ink-2)] cursor-pointer"
                   title={t('salon_btn_prev_day', language)}
                 >
-                  <ChevronLeft size={14} className="rtl:rotate-180" />
+                  <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
                 </button>
                 <button
                   type="button"
@@ -919,7 +919,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                   className="p-1 hover:bg-[var(--hover)] text-[var(--atr-ink-2)] cursor-pointer"
                   title={t('salon_btn_next_day', language)}
                 >
-                  <ChevronRight size={14} className="rtl:rotate-180" />
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
                 </button>
               </div>
             </div>
@@ -970,7 +970,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                 <div className="min-w-[760px]">
                   <div className="grid grid-cols-[100px_repeat(auto-fit,minmax(200px,1fr))] border-b border-[var(--atr-divider)] bg-[var(--panel)]">
                     <div className="p-4 text-center t-small font-semibold text-[var(--muted)] border-r border-[var(--atr-divider)] flex items-center justify-center">
-                      <Clock size={14} className="mr-1" />
+                      <Clock size={20} strokeWidth={1.8} aria-hidden="true" className="mr-1" />
                       {t('salon_timeline', language)}
                     </div>
                     {salonStylists.map((stylist, index) => {
@@ -1094,7 +1094,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                                         : isAr ? 'مغلق' : isEn ? 'Closed' : 'Fermé'}
                                     </span>
                                   ) : (
-                                    <Plus size={14} />
+                                    <Plus size={16} strokeWidth={2} aria-hidden="true" />
                                   )}
                                 </button>
                               )}
@@ -1129,7 +1129,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           }}
           bulkSecondaryAction={{
             label: isAr ? 'تأكيد المواعيد' : 'Confirmer RDV',
-            icon: <CheckCircle2 size={13} />,
+            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: (ids) => {
               batchUpdateAppointmentStatus(Array.from(ids), 'Confirmed');
               setSelectedAptIds(new Set());
@@ -1159,7 +1159,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                   {
                     id: 'checkout',
                     label: t('salon_quick_checkout', language) || 'Checkout',
-                    icon: <CreditCard size={13} />,
+                    icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleOneClickCheckout(apt),
                   },
                 ]
@@ -1169,7 +1169,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                   {
                     id: 'start',
                     label: 'Démarrer',
-                    icon: <Play size={13} />,
+                    icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => updateAppointmentStatus(apt.id, 'InChair'),
                   },
                 ]
@@ -1247,7 +1247,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                   <InspectorKeyValue label="Styliste" value={apt.staffName} mono={false} />
                   <InspectorKeyValue label="Durée" value={`${apt.durationMinutes} min`} />
                   {apt.colorFormula && <InspectorKeyValue label="Formule" value={apt.colorFormula} />}
-                  <InspectorKeyValue label="Branche" icon={<Building2 className="w-[15px] h-[15px]" />} value={branchName} mono={false} isLast />
+                  <InspectorKeyValue label="Branche" icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />} value={branchName} mono={false} isLast />
                 </InspectorCard>
               </InspectorSection>
             );
@@ -1305,7 +1305,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                           {
                             id: 'chair',
                             label: 'Au fauteuil',
-                            icon: <Play className="w-[18px] h-[18px]" />,
+                            icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => {
                               updateAppointmentStatus(apt.id, 'InChair');
@@ -1319,7 +1319,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                           {
                             id: 'checkout',
                             label: 'Encaisser',
-                            icon: <CreditCard className="w-[18px] h-[18px]" />,
+                            icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: apt.status === 'InChair',
                             onClick: () => {
                               handleOneClickCheckout(apt);
@@ -1329,7 +1329,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                           {
                             id: 'noshow',
                             label: 'No-Show',
-                            icon: <XCircle className="w-[18px] h-[18px]" />,
+                            icon: <XCircle size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               updateAppointmentStatus(apt.id, 'NoShow');
                               setInspectingApt(null);
@@ -1338,7 +1338,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                           {
                             id: 'cancel',
                             label: isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler',
-                            icon: <XCircle className="w-[18px] h-[18px]" />,
+                            icon: <XCircle size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               const decision = evaluateDepositCancellationPolicy({
                                 appointment: {
@@ -1362,7 +1362,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                           {
                             id: 'edit',
                             label: 'Modifier RDV',
-                            icon: <Edit2 className="w-[18px] h-[18px]" />,
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               setInspectingApt(null);
                               handleOpenEditModal(apt);
@@ -1387,7 +1387,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                       value={`${formatMoney(centimesToDzd(apt.depositCentimes || 0), businessCurrency)} · ${apt.depositStatus || 'held'}`}
                     />
                   )}
-                  <InspectorKeyValue label="Branche" icon={<Building2 className="w-[15px] h-[15px]" />} value={branchName} mono={false} isLast />
+                  <InspectorKeyValue label="Branche" icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />} value={branchName} mono={false} isLast />
                 </InspectorCard>
               </InspectorSection>
 
@@ -1395,7 +1395,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                 <div className="space-y-2">
                   <InspectorWideButton
                     label={isAr ? 'تعديل الموعد' : isEn ? 'Edit Appointment' : 'Modifier le Rendez-Vous'}
-                    icon={<Edit2 className="w-4 h-4" />}
+                    icon={<Edit2 size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() => {
                       setInspectingApt(null);
@@ -1417,7 +1417,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                       rel="noopener noreferrer"
                       className="w-full h-10 rounded-xl bg-emerald-600 text-white t-small font-semibold flex items-center justify-center gap-2 hover:bg-emerald-700 transition-colors"
                     >
-                      <MessageCircle size={15} />
+                      <MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" />
                       {isAr ? 'تأكيد واتساب' : isEn ? 'Send WhatsApp Confirmation' : 'Envoyer Confirmation WhatsApp'}
                     </a>
                   )}

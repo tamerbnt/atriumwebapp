@@ -468,7 +468,7 @@ export const TradingFinanceView: React.FC = () => {
                     data-sq-border="none"
                     className="px-2.5 py-1 t-small font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center gap-1 cursor-pointer"
                   >
-                    <CheckCircle size={13} />
+                    <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{t('trading_finance_settle_invoice', 'Encaisser')}</span>
                   </button>
                   {isPhase2_5Enabled() && (
@@ -535,13 +535,13 @@ export const TradingFinanceView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Wallet size={22} />}
+        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_finance_title', 'Finances')}
         primaryAction={
           isPhase2_5Enabled() && !isReadOnlyAuditor
             ? {
                 label: isAr ? 'تحصيل دفعة موحدة' : isEn ? 'Record Payment' : 'Encaisser Règlement',
-                icon: <CheckCircle size={15} />,
+                icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setUnifiedPaymentTarget({
                     partyName: filteredInvoices[0]?.clientName || 'Client B2B',
@@ -824,14 +824,14 @@ export const TradingFinanceView: React.FC = () => {
               actions.push({
                 id: 'settle',
                 label: t('trading_finance_settle_invoice', 'Encaisser'),
-                icon: <CheckCircle size={14} />,
+                icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setSettlementDoc(inv),
               });
             }
             actions.push({
               id: 'pin',
               label: pinnedIds.has(inv.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-              icon: <Pin size={14} className={pinnedIds.has(inv.id) ? 'fill-current' : ''} />,
+              icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
               onClick: () => handleTogglePin(inv.id),
             });
             return actions;
@@ -842,14 +842,14 @@ export const TradingFinanceView: React.FC = () => {
               actions.push({
                 id: 'settle',
                 label: t('trading_finance_settle_invoice', 'Encaisser'),
-                icon: <CheckCircle size={13} />,
+                icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setSettlementDoc(inv),
               });
             }
             actions.push({
               id: 'pin',
               label: pinnedIds.has(inv.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-              icon: <Pin size={13} className={pinnedIds.has(inv.id) ? 'fill-current' : ''} />,
+              icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
               onClick: () => handleTogglePin(inv.id),
             });
             return actions;
@@ -1016,7 +1016,7 @@ export const TradingFinanceView: React.FC = () => {
                 {doc.status !== 'Paid' && !isReadOnlyAuditor && (
                   <InspectorWideButton
                     label={t('trading_finance_settle_invoice', 'Encaisser cette facture')}
-                    icon={<CheckCircle size={14} />}
+                    icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => {
                       setInspectingDoc(null);
@@ -1036,7 +1036,7 @@ export const TradingFinanceView: React.FC = () => {
                     {
                       id: 'settle',
                       label: t('trading_finance_settle_invoice', 'Encaisser'),
-                      icon: <CheckCircle size={15} />,
+                      icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => {
                         setInspectingDoc(null);
@@ -1076,7 +1076,7 @@ export const TradingFinanceView: React.FC = () => {
           <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-                <CheckCircle size={18} className="text-emerald-600" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>Enregistrer le Règlement Client</span>
               </h2>
               <button
@@ -1087,7 +1087,7 @@ export const TradingFinanceView: React.FC = () => {
                 data-sq-border="none"
                 className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] t-cap space-y-2 tabular-nums">
@@ -1162,7 +1162,7 @@ export const TradingFinanceView: React.FC = () => {
                 aria-label="Fermer"
                 className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] t-cap space-y-1 tabular-nums">

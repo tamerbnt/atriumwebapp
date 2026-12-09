@@ -870,7 +870,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         renderCell: (m) => (
           <div className="flex items-center gap-3 min-w-0">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0">
-              <Boxes size={18} />
+              <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="font-semibold t-small text-[var(--ink)] truncate">{m.name}</div>
@@ -901,7 +901,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               <div className="t-cap mt-0.5">
                 {isLow ? (
                   <span className="text-red-500 font-semibold flex items-center gap-1">
-                    <AlertCircle size={10} /> {isAr ? 'تحت العتبة الحرجة' : 'Seuil Réappro atteint'}
+                    <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" /> {isAr ? 'تحت العتبة الحرجة' : 'Seuil Réappro atteint'}
                   </span>
                 ) : (
                   <span className="text-emerald-600 font-medium">Stock normal</span>
@@ -920,7 +920,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           const b = resolveRecordBranch(mat, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -992,7 +992,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           const b = resolveRecordBranch(v, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -1070,7 +1070,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Warehouse size={22} />}
+        icon={<Warehouse size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المواد' : isEn ? 'Materials' : 'Matières'}
         subtitle={
           isAr
@@ -1078,14 +1078,14 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             : `${materials.length} références PMP · ${vouchers.length} bons Décret 05-468`
         }
         secondaryActions={
-          <AtriumButton type="button" variant="outline" size="sm" icon={<FileText size={14} />} onClick={() => setIsVoucherModalOpen(true)}>
+          <AtriumButton type="button" variant="outline" size="sm" icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsVoucherModalOpen(true)}>
             <span>{isAr ? 'سند صرف / استلام BSM' : 'Nouveau Bon BSM / BR'}</span>
           </AtriumButton>
         }
         primaryAction={{
           label: isAr ? 'مادة أولية جديدة' : 'Nouvelle Matière',
           onClick: handleOpenAdd,
-          icon: <Plus size={16} strokeWidth={2.2} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 'mfg-material',
         }}
       />
@@ -1240,7 +1240,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'bulk-mat-labels',
                 label: isAr ? 'ملصقات باركود' : isEn ? 'Print Labels' : 'Étiquettes (50×30)',
-                icon: <Tag size={14} />,
+                icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (ids) => {
                   const selected = sortedMaterials.filter((m) => ids.has(m.id));
                   if (selected.length > 0) setLabelTargets(selected.map(materialToLabelTarget));
@@ -1293,7 +1293,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-                icon: <Eye className="w-[15px] h-[15px]" />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   handleSelectMaterial(m, e.currentTarget);
@@ -1302,7 +1302,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'edit',
                 label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                icon: <Edit className="w-[15px] h-[15px]" />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   handleOpenEdit(m);
@@ -1311,7 +1311,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'bsm',
                 label: 'Bon BSM',
-                icon: <FileText className="w-[15px] h-[15px]" />,
+                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   setVoucherMaterialId(m.id);
@@ -1323,13 +1323,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'فتح البطاقة' : isEn ? 'Open' : 'Fiche Matière',
-                icon: <Eye className="w-3.5 h-3.5" />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleSelectMaterial(m),
               },
               {
                 id: 'bsm',
                 label: 'Bon BSM',
-                icon: <FileText className="w-3.5 h-3.5" />,
+                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setVoucherMaterialId(m.id);
                   setIsVoucherModalOpen(true);
@@ -1338,13 +1338,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'edit',
                 label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                icon: <Edit className="w-3.5 h-3.5" />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleOpenEdit(m),
               },
               {
                 id: 'label',
                 label: isAr ? 'ملصق' : 'Étiquette',
-                icon: <Tag className="w-3.5 h-3.5" />,
+                icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setLabelTargets([materialToLabelTarget(m)]),
               },
             ]}
@@ -1352,14 +1352,14 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'label',
                 label: isAr ? 'ملصق' : 'Étiquette',
-                icon: <Tag size={13} />,
+                icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
                 variant: 'outline',
                 onClick: () => setLabelTargets([materialToLabelTarget(m)]),
               },
               {
                 id: 'bsm',
                 label: 'Bon BSM',
-                icon: <FileText size={13} />,
+                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                 variant: 'primary',
                 onClick: () => {
                   setVoucherMaterialId(m.id);
@@ -1370,7 +1370,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             renderCard={(m) => (
               <div className="flex flex-col items-center justify-center w-full">
                 <div data-sq="tile-lg" data-sq-border="none" className="w-16 h-16 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center t-dialog font-semibold mb-3">
-                  <Boxes size={28} />
+                  <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
                 <h3 className="t-label font-semibold text-[var(--ink)] text-center truncate max-w-[200px]">{m.name}</h3>
                 <span className="t-small tabular-nums text-[var(--brand-text)] font-semibold mt-0.5">{m.sku}</span>
@@ -1444,7 +1444,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-                icon: <Eye className="w-[15px] h-[15px]" />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   handleSelectVoucher(v, e.currentTarget);
@@ -1453,7 +1453,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-                icon: <Printer className="w-[15px] h-[15px]" />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   setPrintableVoucher(v);
@@ -1464,13 +1464,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'فتح السند' : isEn ? 'Open' : 'Détails Bon',
-                icon: <Eye className="w-3.5 h-3.5" />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleSelectVoucher(v),
               },
               {
                 id: 'print',
                 label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-                icon: <Printer className="w-3.5 h-3.5" />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setPrintableVoucher(v),
               },
             ]}
@@ -1478,7 +1478,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: isAr ? 'طباعة' : 'Imprimer',
-                icon: <Printer size={13} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 variant: 'primary',
                 onClick: () => setPrintableVoucher(v),
               },
@@ -1518,7 +1518,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div className="flex items-center gap-2 t-cap text-[var(--muted)]">
-                <PackageCheck size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>
                   {isAr
                     ? `${finishedGoods.length} دفعة منتجات تامة (${releasedFgCount} محررة للتسليم)`
@@ -1582,7 +1582,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                               type="button"
                               size="sm"
                               variant="outline"
-                              icon={<Tag size={13} />}
+                              icon={<Tag size={16} strokeWidth={2} aria-hidden="true" />}
                               onClick={() => setLabelTargets([fgLotToLabelTarget(lot)])}
                             >
                               {isAr ? 'ملصق' : 'Étiquette'}
@@ -1592,7 +1592,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                                 type="button"
                                 size="sm"
                                 variant="secondary"
-                                icon={<CheckCircle2 size={13} />}
+                                icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                                 onClick={() => {
                                   releaseFinishedGoodsLot({
                                     fgId: lot.id,
@@ -1609,7 +1609,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                                   type="button"
                                   size="sm"
                                   variant="primary"
-                                  icon={<FileText size={13} />}
+                                  icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                                   onClick={() => handleOpenFgInvoice(lot, 'bl')}
                                 >
                                   BL (6.1)
@@ -1618,7 +1618,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  icon={<FileText size={13} />}
+                                  icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                                   onClick={() => handleOpenFgInvoice(lot, 'facture')}
                                 >
                                   FAC
@@ -1638,7 +1638,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div className="flex items-center gap-2 t-cap text-[var(--muted)]">
-                <ShoppingCart size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShoppingCart size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>
                   {isAr
                     ? `${purchaseSuggestions.length} احتياج تموين عبر أوامر التصنيع النشطة`
@@ -1713,7 +1713,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                             type="button"
                             size="sm"
                             variant="primary"
-                            icon={<ShoppingCart size={13} />}
+                            icon={<ShoppingCart size={16} strokeWidth={2} aria-hidden="true" />}
                             onClick={() => handleRestockFromSuggestion(s)}
                           >
                             {isAr ? 'استلام BR' : isEn ? 'Restock BR' : 'Réappro BR'}
@@ -1730,7 +1730,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 t-cap font-semibold text-[var(--ink)]">
-                <GitBranch size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><GitBranch size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>
                   {isAr
                     ? 'سلسلة التتبع الكاملة للدفعة (المورد ← التصنيع ← الجودة ← المنتج التام ← الفاتورة)'
@@ -1793,7 +1793,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   {traceGraph.ncrHolds.map((n, idx) => (
                     <div key={idx} className="p-2 rounded bg-amber-50 dark:bg-amber-950/35 border border-amber-400/40">
                       <div className="font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1">
-                        <ShieldAlert size={12} /> {n.ncrNumber} ({n.scrappedQuantity} u)
+                        <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" /> {n.ncrNumber} ({n.scrappedQuantity} u)
                       </div>
                       <div className="t-small text-amber-700 dark:text-amber-200">
                         {n.cmupAdjustmentHeld ? 'CMUP en attente (Gate 1)' : n.disposition}
@@ -1904,7 +1904,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   type="button"
                   variant="primary"
                   size="sm"
-                  icon={<FileText size={13} />}
+                  icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     setVoucherMaterialId(mat.id);
                     setIsVoucherModalOpen(true);
@@ -1912,7 +1912,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 >
                   {isAr ? 'إصدار سند BSM' : 'Émettre Bon BSM'}
                 </AtriumButton>
-                <AtriumButton type="button" variant="outline" size="sm" icon={<Tag size={13} />} onClick={() => setLabelTargets([materialToLabelTarget(mat)])}>
+                <AtriumButton type="button" variant="outline" size="sm" icon={<Tag size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setLabelTargets([materialToLabelTarget(mat)])}>
                   {isAr ? 'طباعة ملصق' : 'Étiquette 50×30'}
                 </AtriumButton>
                 <AtriumButton type="button" variant="outline" size="sm" onClick={() => handleOpenEdit(mat)}>
@@ -2032,7 +2032,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 type="button"
                 variant="primary"
                 size="sm"
-                icon={<Printer size={13} />}
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                 className="w-full justify-center"
                 onClick={() => setPrintableVoucher(v)}
               >
@@ -2063,7 +2063,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               onClick={() => setIsMaterialModalOpen(false)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveMaterial} className="space-y-4">
@@ -2201,7 +2201,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               onClick={() => setIsVoucherModalOpen(false)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleCreateVoucher} className="space-y-4">
@@ -2305,7 +2305,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 className="p-3 rounded-[var(--r-ctl,12px)] bg-amber-50 dark:bg-amber-950/35 border border-amber-400/50 t-cap space-y-1 text-amber-900 dark:text-amber-200"
               >
                 <div className="font-semibold flex items-center gap-1.5">
-                  <AlertTriangle size={14} />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>
                     {isAr ? 'تحديث متوسط التكلفة المرجح CMUP' : 'Recalcul CMUP Réception Tardive'}
                   </span>
@@ -2348,7 +2348,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
-                  <Printer size={20} />
+                  <Printer size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
                 <h3 className="font-semibold t-card text-[var(--ink)]">{retainedPrintableVoucher.voucherNumber}</h3>
               </div>
@@ -2357,7 +2357,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   type="button"
                   tone="soft"
                   size={36}
-                  leading={<Share2 size={14} />}
+                  leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setShareVoucher(retainedPrintableVoucher)}
                 >
                   {isAr ? 'مشاركة' : 'Partager'}
@@ -2366,7 +2366,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   type="button"
                   tone="accent"
                   size={36}
-                  leading={<Printer size={14} />}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => window.print()}
                 >
                   {isAr ? 'طباعة' : 'Imprimer'}
@@ -2377,7 +2377,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   onClick={() => setPrintableVoucher(null)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             </div>

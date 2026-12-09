@@ -579,7 +579,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               {b.startDateTime.replace('T', ' ').slice(0, 16)}
             </div>
             <div className="t-cap text-[var(--muted)] flex items-center gap-1">
-              <Clock size={10} />
+              <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>
                 {b.durationHours}h {t('venue_inv_hourly_short')}
               </span>
@@ -681,7 +681,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
     <div className="space-y-6">
       {!hideHeader && (
         <ScreenHeaderBar
-          icon={<Calendar size={22} />}
+          icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={t('venue_bookings_page_title')}
           secondaryActions={
             canAccessCloudDiagnostics ? (
@@ -694,7 +694,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                 title="Inspect Supabase live tables and row writes"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <Cloud size={14} className="text-purple-600 dark:text-purple-400" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)] dark:text-[var(--info-fg)]"><Cloud size={16} strokeWidth={2} aria-hidden="true" /></span>
                 <span className="hidden sm:inline">Supabase</span>
               </button>
             ) : undefined
@@ -702,7 +702,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
           primaryAction={{
             label: t('venue_btn_new_res'),
             onClick: handleNewBooking,
-            icon: <Plus size={16} strokeWidth={2.5} />,
+            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
             dataAction: 'new-venue-booking',
           }}
         />
@@ -886,7 +886,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
           onSelectionChange={setSelectedBookingIds}
           bulkSecondaryAction={{
             label: isAr ? 'تأكيد المحدد' : isFr ? 'Confirmer sélection' : 'Confirm Selected',
-            icon: <CheckCircle2 size={13} />,
+            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: (ids: Set<string>) => {
               if (ids.size === 0) return;
               runUndoBatch(
@@ -975,7 +975,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   {
                     id: 'checkin',
                     label: t('venue_btn_checkin_guest'),
-                    icon: <LogIn size={14} />,
+                    icon: <LogIn size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => checkInBooking(b.id),
                   },
                 ]
@@ -984,7 +984,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   {
                     id: 'checkout',
                     label: t('venue_btn_checkout_space'),
-                    icon: <LogOut size={14} />,
+                    icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openCheckoutModal(b),
                   },
                 ]
@@ -992,19 +992,19 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             {
               id: 'contract',
               label: t('venue_depth_view_contract_btn'),
-              icon: <PenTool size={14} />,
+              icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => openContractModal(b),
             },
             {
               id: 'print',
               label: t('venue_btn_print_voucher'),
-              icon: <Printer size={14} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setPrintedBooking(b),
             },
             {
               id: 'edit',
               label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={14} />,
+              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleEdit(b),
             },
           ]}
@@ -1014,7 +1014,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   {
                     id: 'checkin',
                     label: t('venue_btn_checkin_guest'),
-                    icon: <LogIn size={13} />,
+                    icon: <LogIn size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => checkInBooking(b.id),
                   },
                 ]
@@ -1023,7 +1023,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   {
                     id: 'checkout',
                     label: t('venue_btn_checkout_space'),
-                    icon: <LogOut size={13} />,
+                    icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openCheckoutModal(b),
                   },
                 ]
@@ -1031,7 +1031,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             {
               id: 'print',
               label: t('venue_btn_print_voucher'),
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setPrintedBooking(b),
             },
           ]}
@@ -1206,7 +1206,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                         ? `${linkedDoc.docNumber} (${linkedDoc.status})`
                         : t('venue_depth_issue_invoice_btn')
                     }
-                    icon={<FileText size={14} />}
+                    icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => {
                       if (!linkedDoc) {
@@ -1224,20 +1224,20 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   {booking.balanceDue > 0 && (
                     <InspectorWideButton
                       label={t('venue_depth_collect_payment_btn')}
-                      icon={<CreditCard size={14} />}
+                      icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="neutral"
                       onClick={() => openPaymentModal(booking)}
                     />
                   )}
                   <InspectorWideButton
                     label={t('venue_depth_view_contract_btn')}
-                    icon={<PenTool size={14} />}
+                    icon={<PenTool size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="neutral"
                     onClick={() => openContractModal(booking)}
                   />
                   <InspectorWideButton
                     label={t('venue_btn_print_voucher')}
-                    icon={<Printer size={14} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="neutral"
                     onClick={() => setPrintedBooking(booking)}
                   />
@@ -1257,7 +1257,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                     <KineticEmptyStateMotion motionKey={`venue-addons-${booking.id}`}>
                       <EmptyState
                         variant="compact"
-                        icon={<Plus />}
+                        icon={<Plus size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={
                           isAr
                             ? 'لا توجد إضافات مرتبطة بهذا الحجز'
@@ -1294,7 +1294,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                         {
                           id: 'checkin',
                           label: t('venue_btn_checkin_guest'),
-                          icon: <LogIn size={15} />,
+                          icon: <LogIn size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => checkInBooking(booking.id),
                         },
@@ -1304,7 +1304,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                         {
                           id: 'checkout',
                           label: t('venue_btn_checkout_space'),
-                          icon: <LogOut size={15} />,
+                          icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => openCheckoutModal(booking),
                         },
@@ -1313,20 +1313,20 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   {
                     id: 'contract',
                     label: t('venue_depth_view_contract_btn'),
-                    icon: <PenTool size={15} />,
+                    icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openContractModal(booking),
                   },
                   {
                     id: 'edit',
                     label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-                    icon: <Edit2 size={15} />,
+                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: booking.status !== 'Confirmed' && booking.status !== 'CheckedIn',
                     onClick: () => handleEdit(booking),
                   },
                   {
                     id: 'print',
                     label: isAr ? 'وصل' : isFr ? 'Bon' : 'Voucher',
-                    icon: <Printer size={15} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setPrintedBooking(booking),
                   },
                 ]}
@@ -1423,7 +1423,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   data-sq-border="none"
                   className="p-2 text-[var(--muted)] hover:text-[var(--ink)]/80 cursor-pointer"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <div className="printable-document print-format-a4 space-y-4 t-cap bg-white text-black p-4 rounded-xl border border-black/10">
@@ -1576,7 +1576,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   <AtriumButton
                     variant="outline"
                     size="sm"
-                    icon={<Share2 size={13} />}
+                    icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setShareBookingOpen(true)}
                   >
                     {isAr ? 'مشاركة' : language === 'en' ? 'Share' : 'Partager'}
@@ -1589,7 +1589,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   data-sq-border="none"
                   className="px-5 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
                 >
-                  <Printer size={14} /> {t('venue_btn_print_agreement')}
+                  <Printer size={16} strokeWidth={2} aria-hidden="true" /> {t('venue_btn_print_agreement')}
                 </button>
               </div>
               {shareBookingOpen && (
@@ -1663,7 +1663,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   onClick={() => setCheckoutTarget(null)}
                   className="text-[var(--muted)] p-1"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <LabelInput
@@ -1705,7 +1705,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               </div>
               <div className="flex items-center justify-between px-3 py-2 bg-[var(--panel)]">
                 <span className="t-cap font-medium flex items-center gap-1.5">
-                  <AlertTriangle size={14} className="text-amber-500" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   {t('venue_depth_damage_detected')}
                 </span>
                 <LiveSwitch
@@ -1797,7 +1797,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   onClick={() => setContractTarget(null)}
                   className="text-[var(--muted)] p-1"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <LabelSelect
@@ -1904,7 +1904,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                 onClick={() => setPaymentTarget(null)}
                 className="text-[var(--muted)] p-1"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <LabelInput

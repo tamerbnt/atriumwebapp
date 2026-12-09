@@ -189,7 +189,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                 data-sq-border="none"
                 className="w-10 h-10 bg-blue-500/15 text-blue-600 flex items-center justify-center font-semibold shrink-0"
               >
-                <Milk size={20} />
+                <Milk size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -203,7 +203,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
               onClick={onClose}
               className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -281,10 +281,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                   : 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
               }`}
             >
-              <Thermometer
-                size={16}
-                className={isTempOutOfRange ? 'text-red-600 shrink-0' : 'text-amber-600 shrink-0'}
-              />
+              <span className={`inline-flex items-center justify-center shrink-0 ${isTempOutOfRange ? 'text-[var(--danger-fg)]' : 'text-[var(--warn-fg)]'}`}><Thermometer size={20} strokeWidth={1.8} aria-hidden="true" className={isTempOutOfRange ? 'shrink-0' : 'shrink-0'} /></span>
               <div>
                 <span className="font-semibold">
                   {isTempOutOfRange
@@ -332,7 +329,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                 style={{ '--sq-stroke': 'rgba(220, 38, 38, 0.45)' } as React.CSSProperties}
                 className="p-2.5 bg-red-500/10 text-red-700 dark:text-red-300 t-cap flex items-center gap-2"
               >
-                <AlertTriangle size={14} className="shrink-0" />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                 <span>
                   {isAr
                     ? 'يجب إدخال كمية الحليب المستبعد (> 0 لتر) قبل التأكيد.'
@@ -454,7 +451,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
             <Button tone="soft" size={40} onClick={onClose} type="button">
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button tone="accent" size={40} type="submit" leading={<Check size={14} />}>
+            <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
               {isAr ? 'تأكيد وقيد جلسة الحلب' : 'Valider la Session de Traite'}
             </Button>
           </div>

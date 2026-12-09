@@ -514,7 +514,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isFr ? 'Détails' : 'Details',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedLog(entry);
@@ -526,13 +526,13 @@ export const FreelanceTimeTrackerView: React.FC = () => {
             {
               id: 'edit',
               label: t('free_time_edit_log_tt', language),
-              icon: <Edit2 className="w-[15px] h-[15px]" />,
+              icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => openEditFromEntry(entry),
             },
             {
               id: 'del',
               label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               isDanger: true,
               onClick: () => setLogToDelete(entry),
             },
@@ -547,7 +547,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح' : isFr ? 'Ouvrir' : 'Open',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedLog(entry);
           setInspectorTab('session');
@@ -558,7 +558,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
             {
               id: 'edit',
               label: t('free_time_edit_log_tt', language),
-              icon: <Edit2 className="w-3.5 h-3.5" />,
+              icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => openEditFromEntry(entry),
             },
           ]
@@ -568,7 +568,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
             {
               id: 'bill',
               label: t('free_clients_quick_bill', language),
-              icon: <FileText className="w-3.5 h-3.5" />,
+              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleBillClientUnbilled(entry.clientId),
             },
           ]
@@ -578,7 +578,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
             {
               id: 'del',
               label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => setLogToDelete(entry),
             },
           ]
@@ -693,7 +693,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
           if (entry.isInvoiced) {
             return (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md t-small font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
-                <Lock size={12} />
+                <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>{t('free_depth_log_locked_badge', language)}</span>
               </span>
             );
@@ -863,12 +863,12 @@ export const FreelanceTimeTrackerView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Clock size={22} />}
+        icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('free_time_title', language)}
         primaryAction={{
           label: t('free_time_btn_manual', language),
           onClick: handleOpenManualModal,
-          icon: <Plus size={16} strokeWidth={2.2} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 'add-manual-time',
         }}
       />
@@ -948,7 +948,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                 onClick={handleStartFocusTimer}
                 className="h-14 px-8 bg-[var(--pri)] text-[var(--on-pri)] t-label font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
               >
-                <Play size={18} className="fill-current" />
+                <Play size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('free_time_timer_start', language)}</span>
               </button>
             ) : (
@@ -962,7 +962,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                     onClick={resumeTimer}
                     className="h-12 px-6 bg-emerald-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-emerald-700 transition-colors cursor-pointer"
                   >
-                    <Play size={16} className="fill-current" />
+                    <Play size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{t('free_time_timer_resume', language)}</span>
                   </button>
                 ) : (
@@ -974,7 +974,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                     onClick={pauseTimer}
                     className="h-12 px-6 bg-amber-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-amber-700 transition-colors cursor-pointer"
                   >
-                    <Pause size={16} />
+                    <Pause size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{t('free_time_timer_pause', language)}</span>
                   </button>
                 )}
@@ -987,7 +987,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                   className="h-12 px-6 bg-rose-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-rose-700 transition-colors cursor-pointer"
                   title={t('free_time_stop_save_tt', language)}
                 >
-                  <Square size={16} className="fill-current" />
+                  <Square size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{t('free_time_timer_stop', language)}</span>
                 </button>
                 <button
@@ -1000,7 +1000,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                   title={t('free_time_discard_tt', language)}
                   aria-label={t('free_time_discard_tt', language)}
                 >
-                  <RotateCcw size={16} />
+                  <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -1145,7 +1145,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                 onClick={() => handleBillClientUnbilled(unbilledLogs[0].clientId)}
                 className="h-10 px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer shrink-0"
               >
-                <FileText size={13} />
+                <FileText size={16} strokeWidth={2} aria-hidden="true" />
                 <span>
                   {t('free_clients_quick_bill', language)} ({unbilledHours}h)
                 </span>
@@ -1194,7 +1194,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                   onClick={handleBatchBillSelected}
                   className="h-8 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer shadow-xs"
                 >
-                  <FileText size={13} />
+                  <FileText size={16} strokeWidth={2} aria-hidden="true" />
                   <span>
                     {isAr ? 'فوترة المحدد' : isFr ? 'Facturer la sélection' : 'Batch Bill'}
                   </span>
@@ -1204,7 +1204,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                   onClick={handleBatchDeleteLogs}
                   className="h-8 px-3 rounded-full bg-rose-600/80 hover:bg-rose-700 text-white t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{isAr ? 'حذف' : isFr ? 'Supprimer' : 'Batch Delete'}</span>
                 </button>
               </div>
@@ -1405,7 +1405,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                             {
                               id: 'edit',
                               label: t('free_time_edit_log_tt', language),
-                              icon: <Edit2 size={16} />,
+                              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                               primary: true,
                               onClick: () => openEditFromEntry(entry),
                             },
@@ -1416,7 +1416,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                             {
                               id: 'bill',
                               label: t('free_clients_quick_bill', language),
-                              icon: <FileText size={16} />,
+                              icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                               onClick: () => handleBillClientUnbilled(entry.clientId),
                             },
                           ]
@@ -1428,7 +1428,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={t('common_delete', language)}
-                      icon={<Trash2 size={14} />}
+                      icon={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="neutral"
                       onClick={() => setLogToDelete(entry)}
                     />
@@ -1475,7 +1475,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
               {entry.isInvoiced && (
                 <InspectorSection index={2}>
                   <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-2.5 t-cap text-emerald-800 dark:text-emerald-200">
-                    <Lock size={15} className="shrink-0 mt-0.5" />
+                    <Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold block">{t('free_depth_log_locked_badge', language)}</span>
                       <span className="opacity-85">{t('free_depth_log_locked_desc', language)}</span>
@@ -1512,7 +1512,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleManualLogSubmit} className="space-y-4 t-cap">
@@ -1665,7 +1665,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Close"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleEditLogSubmit} className="space-y-4 t-cap">
@@ -1775,7 +1775,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0"
               >
-                <AlertTriangle size={20} />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('free_time_delete_modal_title', language)}

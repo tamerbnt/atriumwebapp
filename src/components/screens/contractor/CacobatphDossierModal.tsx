@@ -122,7 +122,7 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 print:p-0 print:shadow-none">
 <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 print:hidden">
 <div className="flex items-center gap-2">
-<div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-blue-500/15 text-blue-600 flex items-center justify-center font-semibold shrink-0"><Cloud size={18} /></div>
+<div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-blue-500/15 text-blue-600 flex items-center justify-center font-semibold shrink-0"><Cloud size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div>
 <h3 className="font-semibold t-label text-[var(--ink)]">
 {isAr ? "ملف التصريح بالتوقف عن العمل بسبب سوء الأحوال الجوية (CACOBATPH)" : "Dossier d'Arrêt Intempéries CACOBATPH (Délai Légal 48h)"}
@@ -168,15 +168,15 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 >
   SVG
 </Button>
-<Button tone="soft" size={32} leading={<Share2 size={14} />} onClick={() => setShareOpen(true)}>
+<Button tone="soft" size={32} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOpen(true)}>
   {isAr ? 'مشاركة' : 'Partager'}
 </Button>
-<Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={15} />}>{isAr ? "طباعة الملف" : "Imprimer Bordereau"}</Button>
-<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={18} /></button>
+<Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة الملف" : "Imprimer Bordereau"}</Button>
+<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 </div>
 <div data-sq="card" data-sq-border="solid" style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties} className="p-4 bg-amber-50 dark:bg-amber-950/30 flex items-start gap-3 print:hidden">
-<AlertTriangle size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+<span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
 <div className="t-cap text-amber-800 dark:text-amber-300 space-y-0.5">
 <div className="font-semibold">
 {isAr ? "تنبيه الأجل القانوني: 48 ساعة من تاريخ توقف الأشغال" : "Délai d'urgence : Déclaration obligatoire sous 48 heures"}
@@ -259,7 +259,7 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 </div>
 <div className="space-y-2">
 <span className="font-semibold text-black/75 t-small flex items-center gap-2">
-<Users size={14} />
+<Users size={20} strokeWidth={1.8} aria-hidden="true" />
 État nominatif des travailleurs affectés au chantier ({siteWorkers.length > 0 ? siteWorkers.length : workerCount} déclarés)
 </span>
 <table className="w-full border-collapse border border-black/[0.16] t-cap">
@@ -304,7 +304,7 @@ siteWorkers.slice(0, 8).map((member) => (
 </div>
 <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
 <Button tone="soft" size={40} onClick={onClose}>{isAr ? "إلغاء" : "Fermer"}</Button>
-<Button tone="accent" size={40} onClick={handleValidateDossier} leading={<CheckCircle2 size={15} />}>{isAr ? "اعتماد وإرسال إلى CACOBATPH" : "Valider & Enregistrer Dossier"}</Button>
+<Button tone="accent" size={40} onClick={handleValidateDossier} leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "اعتماد وإرسال إلى CACOBATPH" : "Valider & Enregistrer Dossier"}</Button>
 </div>
 </div>
 {shareOpen && (

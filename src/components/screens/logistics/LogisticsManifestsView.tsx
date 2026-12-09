@@ -402,13 +402,13 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : 'Détails',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => handleSelectManifest(m, e.currentTarget),
       },
       {
         id: 'print',
         label: '05-468',
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setManifestToPrint(m);
           setIsPrintModalOpen(true);
@@ -417,7 +417,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => handleDelete(m),
       },
@@ -430,19 +430,19 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح الورقة' : 'Ouvrir Feuille',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleSelectManifest(m),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit className="w-3.5 h-3.5" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openEditModal(m),
       },
       {
         id: 'discharge',
         label: isAr ? 'تصفية الصندوق' : 'Décharge',
-        icon: <ShieldCheck className="w-3.5 h-3.5" />,
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setManifestToDischarge(m);
           setIsDischargeModalOpen(true);
@@ -451,7 +451,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       {
         id: 'delete',
         label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => handleDelete(m),
       },
     ],
@@ -567,12 +567,12 @@ export const LogisticsManifestsView: React.FC<any> = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
-              <Truck size={16} />
+              <Truck size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                 {m.manifestNumber}
-                {pinnedIds.has(m.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
+                {pinnedIds.has(m.id) && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               </div>
               <div className="t-cap text-[var(--muted)]">{m.dispatchDate}</div>
             </div>
@@ -602,7 +602,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] min-w-0">
-            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate">{m.zoneWilaya || 'Alger'}</span>
           </div>
         ),
@@ -686,7 +686,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Truck size={22} />}
+        icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المسارات' : isEn ? 'Manifests' : 'Tournées'}
         primaryAction={{
           label: isAr ? 'ورقة طريق جديدة' : isEn ? 'New Manifest' : 'Nouveau Manifeste',
@@ -794,7 +794,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
           onSelectionChange={setSelectedIds}
           bulkSecondaryAction={{
             label: isAr ? 'إغلاق المسارات' : 'Clôturer tournées',
-            icon: <CheckCircle2 size={14} />,
+            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: (ids) => {
               const count = ids.size;
               runUndoBatch(
@@ -878,7 +878,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
             {
               id: 'print05468',
               label: isAr ? 'طباعة بيان الشحن (05-468)' : 'Imprimer Lettre 05-468',
-              icon: <Printer size={14} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => {
                 setManifestToPrint(m);
                 setIsPrintModalOpen(true);
@@ -887,7 +887,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
             {
               id: 'dischargeCash',
               label: isAr ? 'تصفية الصندوق وتبرئة الذمة' : 'Décharge Caisse',
-              icon: <ShieldCheck size={14} />,
+              icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => {
                 setManifestToDischarge(m);
                 setIsDischargeModalOpen(true);
@@ -896,7 +896,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
             {
               id: 'closeTournee',
               label: isAr ? 'تأكيد إتمام المسار' : 'Clôturer Tournée',
-              icon: <CheckCircle2 size={14} />,
+              icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleCloseTournee(m),
             },
           ]}
@@ -1020,7 +1020,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                 <InspectorSection index={routePlan.stops.length > 0 ? 2 : 1}>
                   <InspectorWideButton
                     label={isAr ? 'طباعة بيان الشحن (05-468)' : 'Imprimer Lettre de Voiture 05-468'}
-                    icon={<Printer size={14} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() => {
                       setManifestToPrint(m);
@@ -1073,14 +1073,14 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                     {
                       id: 'toggle',
                       label: m.status === 'Completed' ? 'Réouvrir' : 'Clôturer',
-                      icon: <CheckCircle2 size={16} />,
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleCloseTournee(m),
                     },
                     {
                       id: 'print',
                       label: 'Lettre 05-468',
-                      icon: <Printer size={16} />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         setManifestToPrint(m);
                         setIsPrintModalOpen(true);
@@ -1089,7 +1089,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                     {
                       id: 'discharge',
                       label: isAr ? 'تبرئة الذمة' : 'Décharge',
-                      icon: <ShieldCheck size={16} />,
+                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         setManifestToDischarge(m);
                         setIsDischargeModalOpen(true);
@@ -1098,7 +1098,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit size={16} />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => openEditModal(m),
                     },
                   ]}
@@ -1159,7 +1159,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                 data-sq-border="none"
                 className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
-                <Truck size={20} />
+                <Truck size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {manifestToEdit
@@ -1173,7 +1173,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
               onClick={() => setIsModalOpen(false)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveModal} className="space-y-4">

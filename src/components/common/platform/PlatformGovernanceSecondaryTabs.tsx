@@ -299,7 +299,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                 onClick={() => copyText(lastSignedUrl, language)}
                 className="h-[28px] px-2 bg-[var(--card)] text-[var(--ink)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
-                <Copy size={12} />
+                <Copy size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -333,7 +333,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                       }}
                       className="h-[30px] px-2.5 bg-[var(--card)] text-[var(--ink)] t-cap inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <Link2 size={12} />
+                      <Link2 size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{t('phase2_plat_signed_url_btn', language)}</span>
                     </button>
                     <button
@@ -346,7 +346,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                           : 'bg-[var(--chip)] text-[var(--ink)]'
                       }`}
                     >
-                      {att.legalHold ? <Lock size={12} /> : <Unlock size={12} />}
+                      {att.legalHold ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Unlock size={16} strokeWidth={2} aria-hidden="true" />}
                       <span>Hold</span>
                     </button>
                     <button
@@ -368,7 +368,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                       }}
                       className="h-[30px] px-2.5 bg-rose-700 text-white t-cap inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -456,7 +456,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
             className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
           >
             <div className="flex items-center gap-2">
-              <Printer size={16} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Printer size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="t-pod text-[var(--ink)]">
                 {t('phase2_plat_print_templates_title', language)}
               </h3>
@@ -600,7 +600,7 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
               onClick={() => copyText(revealedToken, language)}
               className="h-[34px] px-3 bg-emerald-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
-              <Copy size={14} />
+              <Copy size={16} strokeWidth={2} aria-hidden="true" />
               <span>Copy</span>
             </button>
           </div>
@@ -786,7 +786,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                 onClick={() => copyText(revealedWebhookSecret, language)}
                 className="h-[28px] px-2 bg-emerald-700 text-white cursor-pointer"
               >
-                <Copy size={12} />
+                <Copy size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -905,7 +905,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                     }}
                     className="h-[30px] px-3 bg-emerald-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Send size={12} />
+                    <Send size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{t('phase2_plat_send_test_btn', language)}</span>
                   </button>
                   {isDemoModeEnabled() && (
@@ -921,7 +921,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                       }
                       className="h-[30px] px-3 bg-amber-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <ShieldAlert size={12} />
+                      <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{t('phase2_plat_sim_fail_btn', language)}</span>
                     </button>
                   )}
@@ -938,7 +938,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
           className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
         >
           <div className="flex items-center gap-2">
-            <FileCheck2 size={16} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_plat_deliveries_heading', language)}
             </h3>
@@ -992,7 +992,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                         }}
                         className="h-[28px] px-2.5 bg-[var(--hero)] text-[var(--hero-t)] t-cap inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <RefreshCw size={12} />
+                        <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />
                         <span>{t('phase2_plat_retry_btn', language)}</span>
                       </button>
                     )}

@@ -112,7 +112,7 @@ const ProductTile = React.memo<ProductTileProps>(
           disabled={disabled}
           onClick={() => onAdd(id)}
           aria-pressed={inCartQty > 0}
-          className={`w-full h-[128px] text-start p-3 rounded-[var(--r-card,16px)] border transition-colors flex flex-col justify-between gap-1.5 cursor-pointer select-none disabled:opacity-55 disabled:cursor-not-allowed bg-[var(--card)] ${
+          className={`w-full h-[128px] text-start p-3 rounded-[var(--r-card,16px)] border transition-colors flex flex-col justify-between gap-1.5 cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed bg-[var(--card)] ${
             inCartQty > 0 || isSelected
               ? 'border-[var(--pri)] ring-1 ring-[var(--pri)]'
               : 'border-[var(--line)] hover:border-[var(--pri)]'
@@ -166,7 +166,7 @@ const ProductTile = React.memo<ProductTileProps>(
           }}
           className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity absolute bottom-2.5 end-2.5 w-7 h-7 rounded-[8px] grid place-items-center bg-[var(--atr-soft)] text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--atr-hl)] cursor-pointer"
         >
-          <Eye size={14} strokeWidth={1.75} />
+          <Eye size={16} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
     );
@@ -398,7 +398,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
             data-sq-border="solid"
             className="flex-1 min-w-[140px] sm:min-w-[180px] h-[44px] px-3.5 rounded-[12px] bg-[var(--card)] border border-[var(--line)] focus-within:border-[var(--pri)] flex items-center gap-2.5"
           >
-            <Search size={17} className="text-[var(--muted)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <input
               type="search"
               value={searchQuery}
@@ -416,7 +416,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
                 aria-label={strings.resetFilters}
                 className="w-6 h-6 rounded-[6px] grid place-items-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer"
               >
-                <X size={14} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             )}
             {onOpenScanner && (
@@ -428,7 +428,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
                 aria-label={strings.scanTriggerLabel}
                 className="w-8 h-8 rounded-[8px] grid place-items-center text-[var(--muted)] hover:text-[var(--brand-text)] hover:bg-[var(--atr-hl)] cursor-pointer shrink-0"
               >
-                <ScanBarcode size={18} />
+                <ScanBarcode size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             )}
           </form>
@@ -446,7 +446,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
                 : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--pri)]'
             }`}
           >
-            <SlidersHorizontal size={15} />
+            <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
             <span>{strings.filterBtn}</span>
             {activeFilterCount > 0 && (
               <span className="min-w-[20px] h-[20px] px-1.5 rounded-[6px] bg-[var(--pri)] text-[var(--on-pri)] text-[12px] font-semibold leading-[20px] text-center tabular-nums">
@@ -464,7 +464,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
               onClick={onOpenCustomItem}
               className="h-[44px] px-3 rounded-[12px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[13px] font-medium text-[var(--ink)] flex items-center gap-1.5 cursor-pointer shrink-0"
             >
-              <Plus size={15} />
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />
               <span>{customItemLabel || strings.addArticle}</span>
             </button>
           )}
@@ -551,7 +551,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
                     className="hover:text-[var(--ink)] cursor-pointer"
                     aria-label={`Remove ${ch.label}`}
                   >
-                    <X size={12} />
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </span>
               ))}
@@ -568,7 +568,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
             <CollectionEmptyState
               title={strings.emptyCatalogTitle}
               description={strings.emptyCatalogDesc}
-              icon={<ShoppingBag size={24} />}
+              icon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
               primaryActionLabel={primaryEmptyActionLabel}
               onPrimaryAction={primaryEmptyAction}
               secondaryActionLabel={secondaryEmptyActionLabel}

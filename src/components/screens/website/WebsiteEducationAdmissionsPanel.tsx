@@ -413,7 +413,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedLead(lead);
@@ -425,7 +425,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
             {
               id: 'convert',
               label: t('edu_btn_convert_student'),
-              icon: <UserCheck className="w-[15px] h-[15px]" />,
+              icon: <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => setConversionLead(lead),
             },
           ]
@@ -433,7 +433,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => {
           deleteEduAdmissionLead(lead.id);
@@ -449,7 +449,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح' : isEn ? 'Open' : 'Ouvrir',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedLead(lead);
           setInspectorTab('profile');
@@ -460,7 +460,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
             {
               id: 'convert',
               label: t('edu_btn_convert_student'),
-              icon: <UserCheck className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><UserCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => setConversionLead(lead),
             },
           ]
@@ -468,7 +468,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => {
           deleteEduAdmissionLead(lead.id);
           if (selectedLead?.id === lead.id) setSelectedLead(null);
@@ -525,12 +525,12 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         renderCell: (lead) => (
           <div className="space-y-0.5 t-cap">
             <div className="flex items-center gap-2 text-[var(--muted)] tabular-nums t-cap">
-              <Phone size={12} className="text-[var(--muted)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span>{lead.phone}</span>
             </div>
             {lead.email && (
               <div className="flex items-center gap-2 text-[var(--muted)] truncate t-cap">
-                <Mail size={12} className="text-[var(--muted)] shrink-0" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Mail size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <span className="truncate">{lead.email}</span>
               </div>
             )}
@@ -597,7 +597,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                   className="p-2 rounded-full bg-[var(--pri)] text-[var(--on-pri)] hover:opacity-90 shadow-2xs cursor-pointer"
                   title={t('edu_btn_convert_student')}
                 >
-                  <UserCheck size={12} />
+                  <UserCheck size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -654,7 +654,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div className="flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-[10px] bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0">
-            <ClipboardList size={16} />
+            <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />
           </span>
           <div>
             <h3 className="t-small font-semibold text-[var(--ink)]">
@@ -673,7 +673,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
           type="button"
           tone="accent"
           size="sm"
-          leading={<Plus size={14} />}
+          leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
           onClick={() => setIsAddLeadModalOpen(true)}
         >
           {t('edu_btn_new_lead')}
@@ -708,7 +708,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
               onClick={() => handleBatchSetStage('TrialClass')}
               className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
-              <CheckCircle2 size={13} />
+              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'حصة تجريبية' : 'Trial Class'}</span>
             </button>
             <button
@@ -718,7 +718,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
               onClick={() => handleBatchSetStage('Admitted')}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
-              <CheckCircle2 size={13} />
+              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'قبول الملف' : 'Admit'}</span>
             </button>
             <button
@@ -728,7 +728,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
               onClick={handleBatchDelete}
               className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
-              <Trash2 size={13} />
+              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'حذف المحدد' : isEn ? 'Delete' : 'Supprimer'}</span>
             </button>
           </div>
@@ -926,7 +926,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                             </span>
                             <div className="space-y-1 t-cap text-[var(--muted)]">
                               <div className="flex items-center gap-2">
-                                <Phone size={11} className="text-[var(--muted)]" />
+                                <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Phone size={16} strokeWidth={2} aria-hidden="true" /></span>
                                 <span>{lead.phone}</span>
                               </div>
                               {lead.guardianName && (
@@ -950,7 +950,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                                 onClick={() => setConversionLead(lead)}
                                 className="w-full py-2 px-2 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center justify-center gap-2 cursor-pointer hover:opacity-90"
                               >
-                                <UserCheck size={12} />
+                                <UserCheck size={16} strokeWidth={2} aria-hidden="true" />
                                 <span>{t('edu_btn_convert_student')}</span>
                               </button>
                             ) : stage.id !== 'Enrolled' ? (
@@ -967,11 +967,11 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                                 className="w-full py-1 text-center t-small font-semibold text-[var(--muted)] hover:text-[var(--ink)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors flex items-center justify-center gap-1 cursor-pointer"
                               >
                                 <span>Move Next</span>
-                                <ArrowRight size={11} className="rtl:rotate-180" />
+                                <ArrowRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
                               </button>
                             ) : (
                               <span className="t-small text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 mx-auto">
-                                <UserCheck size={11} /> Converted
+                                <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" /> Converted
                               </span>
                             )}
                           </div>
@@ -983,7 +983,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                         <EmptyState
                           variant="compact"
                           tone="neutral"
-                          icon={<ClipboardList size={20} />}
+                          icon={<ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />}
                           title={isAr ? 'لا توجد طلبات' : isEn ? 'No leads in this stage' : 'Aucun dossier'}
                           description={
                             isAr
@@ -1101,7 +1101,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                   <InspectorSection index={2}>
                     <InspectorWideButton
                       label={t('edu_btn_convert_student')}
-                      icon={<UserCheck size={15} />}
+                      icon={<UserCheck size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="accent"
                       onClick={() => {
                         setConversionLead(lead);
@@ -1140,7 +1140,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                           {
                             id: 'convert',
                             label: t('edu_btn_convert_student'),
-                            icon: <UserCheck size={16} />,
+                            icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => {
                               setConversionLead(lead);
@@ -1152,7 +1152,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                     {
                       id: 'advance',
                       label: isAr ? 'المرحلة التالية' : isEn ? 'Move Next' : 'Étape Suivante',
-                      icon: <ArrowRight size={16} className="rtl:rotate-180" />,
+                      icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />,
                       disabled: lead.stage === 'Enrolled',
                       onClick: () => {
                         const nextIdx = stages.findIndex((s) => s.id === lead.stage) + 1;
@@ -1206,7 +1206,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                 onClick={() => setConversionLead(null)}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <div className="pt-4 space-y-4 t-cap">
@@ -1338,7 +1338,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
               onClick={() => setIsAddLeadModalOpen(false)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleCreateLead} className="space-y-4 pt-4 t-cap">

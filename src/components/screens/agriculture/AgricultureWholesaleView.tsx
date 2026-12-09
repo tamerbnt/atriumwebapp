@@ -551,7 +551,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         sortable: true,
         renderCell: (t) => (
           <div className="flex items-center gap-2 tabular-nums font-semibold t-small">
-            {pinnedIds.has(t.id) && <Pin size={11} className="text-[var(--brand-text)] shrink-0" />}
+            {pinnedIds.has(t.id) && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>}
             <span className="bg-[var(--pri)]/10 text-[var(--brand-text)] px-2 py-1 rounded-[var(--r-check,6px)] border border-[var(--pri)]/20">
               {t.ticketNumber}
             </span>
@@ -646,7 +646,7 @@ export const AgricultureWholesaleView: React.FC = () => {
                   : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
               }`}
             >
-              {isSettled ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+              {isSettled ? <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /> : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
               {isSettled
                 ? isAr ? 'مقبوض' : 'Encaissé'
                 : isAr ? 'في الانتظار' : 'En attente'}
@@ -718,7 +718,7 @@ export const AgricultureWholesaleView: React.FC = () => {
               {
                 id: 'settle',
                 label: isAr ? 'تحصيل' : 'Encaisser',
-                icon: <Send className="w-[15px] h-[15px]" />,
+                icon: <Send size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => handleSettle(t.id, t.ticketNumber, getTicketNet(t)),
               },
             ]
@@ -726,7 +726,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         {
           id: 'print',
           label: isAr ? 'طباعة' : 'Imprimer',
-          icon: <Printer className="w-[15px] h-[15px]" />,
+          icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => {
             setTicketForPrint(t);
             setIsPrintModalOpen(true);
@@ -735,7 +735,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         {
           id: 'open',
           label: isAr ? 'تفاصيل' : 'Détails',
-          icon: <Scale className="w-[15px] h-[15px]" />,
+          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: (e) => handleSelectTicket(t, e.currentTarget),
         },
       ];
@@ -750,7 +750,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         {
           id: 'inspect',
           label: isAr ? 'معاينة البيان' : 'Décompte',
-          icon: <Scale className="w-3.5 h-3.5" />,
+          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleSelectTicket(t),
         },
         ...(!isReadOnlyAuditor && !isSettled
@@ -758,7 +758,7 @@ export const AgricultureWholesaleView: React.FC = () => {
               {
                 id: 'settle',
                 label: isAr ? 'تأكيد القبض' : 'Encaisser Net',
-                icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+                icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
                 onClick: () => handleSettle(t.id, t.ticketNumber, getTicketNet(t)),
               },
             ]
@@ -766,7 +766,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         {
           id: 'print',
           label: isAr ? 'طباعة' : 'Imprimer BL',
-          icon: <Printer className="w-3.5 h-3.5" />,
+          icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => {
             setTicketForPrint(t);
             setIsPrintModalOpen(true);
@@ -805,11 +805,11 @@ export const AgricultureWholesaleView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Wallet size={22} />}
+        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الجملة' : isEn ? 'Wholesale' : 'Ventes Gros'}
         primaryAction={{
           label: isAr ? 'طباعة وصل الميزان والتسليم' : isEn ? 'Weighbridge & BL' : 'Bon de Pesée & BL',
-          icon: <Printer size={15} />,
+          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: handleOpenPrintPrimary,
           dataAction: 'print-wholesale',
         }}
@@ -958,7 +958,7 @@ export const AgricultureWholesaleView: React.FC = () => {
             !isReadOnlyAuditor
               ? {
                   label: isAr ? 'تأكيد القبض المحدد' : 'Marquer Encaissés',
-                  icon: <CheckCircle2 size={14} />,
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: handleBulkSettle,
                 }
               : undefined
@@ -1018,7 +1018,7 @@ export const AgricultureWholesaleView: React.FC = () => {
                     {
                       id: 'settle',
                       label: isAr ? 'تأكيد القبض' : 'Encaisser Net',
-                      icon: <Send size={14} />,
+                      icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleSettle(t.id, t.ticketNumber, getTicketNet(t)),
                     },
                   ]
@@ -1026,7 +1026,7 @@ export const AgricultureWholesaleView: React.FC = () => {
               {
                 id: 'print',
                 label: isAr ? 'وصل الوزن والتسليم' : 'Bon de Pesée & BL',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setTicketForPrint(t);
                   setIsPrintModalOpen(true);
@@ -1035,7 +1035,7 @@ export const AgricultureWholesaleView: React.FC = () => {
               {
                 id: 'share',
                 label: isAr ? 'مشاركة الوصل' : 'Partager Bordereau',
-                icon: <Share2 size={14} />,
+                icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                 disabled: true,
                 tooltip: i18nT('feature_not_available_phase2', language),
                 onClick: () => {},
@@ -1180,7 +1180,7 @@ export const AgricultureWholesaleView: React.FC = () => {
                           {
                             id: 'settle',
                             label: isAr ? 'تأكيد القبض' : 'Encaisser',
-                            icon: <Send className="w-[18px] h-[18px]" />,
+                            icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => handleSettle(item.id, item.ticketNumber, net),
                           },
@@ -1189,7 +1189,7 @@ export const AgricultureWholesaleView: React.FC = () => {
                           {
                             id: 'print-p',
                             label: isAr ? 'وصل الميزان' : 'Bon Pesée',
-                            icon: <Printer className="w-[18px] h-[18px]" />,
+                            icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => {
                               setTicketForPrint(item);
@@ -1200,7 +1200,7 @@ export const AgricultureWholesaleView: React.FC = () => {
                     {
                       id: 'print',
                       label: isAr ? 'طباعة BL' : 'Imprimer BL',
-                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         setTicketForPrint(item);
                         setIsPrintModalOpen(true);
@@ -1209,7 +1209,7 @@ export const AgricultureWholesaleView: React.FC = () => {
                     {
                       id: 'share',
                       label: isAr ? 'مشاركة' : 'Partager',
-                      icon: <Share2 className="w-[18px] h-[18px]" />,
+                      icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                       disabled: true,
                       tooltip: i18nT('feature_not_available_phase2', language),
                       onClick: () => {},
@@ -1217,7 +1217,7 @@ export const AgricultureWholesaleView: React.FC = () => {
                     {
                       id: 'csv',
                       label: 'CSV',
-                      icon: <Download className="w-[18px] h-[18px]" />,
+                      icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: handleExportCsv,
                     },
                   ]}

@@ -107,9 +107,9 @@ export const TrackerSection: React.FC<TrackerSectionProps> = ({
                   }}
                 >
                   {idx === s.trackStatuses.length - 1 ? (
-                    <PackageCheck size={16} />
+                    <PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                   ) : (
-                    <Truck size={16} />
+                    <Truck size={20} strokeWidth={1.8} aria-hidden="true" />
                   )}
                 </div>
                 <span

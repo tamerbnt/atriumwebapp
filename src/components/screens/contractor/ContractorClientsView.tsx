@@ -19,7 +19,7 @@ export const ContractorClientsView: React.FC = () => {
       tableName="contractor_clients"
       sourceVertical="construction_contractor"
       entityType="member"
-      headerIcon={<HardHat size={22} />}
+      headerIcon={<HardHat size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="Maîtres d'Ouvrage, Promoteurs & Sous-traitants BTP"
       subtitle="Marchés publics/privés, agréments CNAS/CACOBATPH, retenues de garantie & situations"
       singularLabel="Partenaire BTP"
@@ -68,7 +68,7 @@ export const ContractorClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'chantier_sync',
         label: 'Chantiers Liés',
-        icon: <Building className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Building size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client) => {
           const nameLower = client.fullName.trim().toLowerCase();
           const linked = safeProjects.filter(
@@ -138,7 +138,7 @@ export const ContractorClientsView: React.FC = () => {
                 </InspectorCard>
               ) : (
                 <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
-                  <FileCheck className="w-4 h-4" />
+                  <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                   Aucun chantier rattaché à ce partenaire.
                 </div>
               )}

@@ -207,7 +207,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
                 <div key={grp.id} className="space-y-1.5">
                   <div className="flex items-center justify-between t-small font-semibold text-[var(--muted)]">
                     <span className="flex items-center gap-1.5">
-                      <Sparkles size={13} className="text-[var(--brand-text)]" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                       {grp.name}
                     </span>
                     <span className="t-cap text-[var(--muted)]">
@@ -232,7 +232,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
                               : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)]'
                           }`}
                         >
-                          {active && <Check size={12} />}
+                          {active && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                           <span>{opt.name}</span>
                           {opt.priceDeltaDzd > 0 && (
                             <span className="t-cap tabular-nums opacity-80">
@@ -259,7 +259,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
               min="0.01"
               value={weightInput}
               onChange={setWeightInput}
-              prefix={<Scale size={15} className="text-[var(--brand-text)]" />}
+              prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               width="100%"
               height={40}
               corner={12}

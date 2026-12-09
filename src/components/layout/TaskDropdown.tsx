@@ -657,7 +657,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                 data-sq-border="solid"
               >
                 <span className="tst-icon shrink-0">
-                  <CheckCircle2 size={16} strokeWidth={1.75} />
+                  <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
                 </span>
                 <span>
                   {L(
@@ -702,7 +702,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                           handleToggleTaskDone(task);
                         }
                       }}
-                      className="flex items-start gap-[var(--s3,12px)] px-[var(--s3,12px)] py-[10px] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-[var(--r-card,16px)]"
+                      className="flex items-start gap-[var(--s3,12px)] px-[var(--s3,12px)] py-[10px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2 rounded-[var(--r-card,16px)]"
                     >
                       {/* Animated Squircle Checkbox */}
                       <motion.span
@@ -732,7 +732,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                               }
                               className="grid place-items-center"
                             >
-                              <Check size={12} strokeWidth={2.75} />
+                              <Check size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />
                             </motion.span>
                           )}
                         </AnimatePresence>
@@ -768,9 +768,9 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                             }`}
                           >
                             {due.isOverdue ? (
-                              <AlertCircle size={11} strokeWidth={2} />
+                              <AlertCircle size={16} strokeWidth={2} aria-hidden="true" />
                             ) : (
-                              <Clock size={11} strokeWidth={1.75} />
+                              <Clock size={16} strokeWidth={2} aria-hidden="true" />
                             )}
                             {due.label}
                           </span>
@@ -789,16 +789,11 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--muted)] tabular-nums cursor-pointer transition-colors"
                               title={L('Show checklist', 'Afficher les étapes', 'عرض الخطوات')}
                             >
-                              <ListChecks size={11} strokeWidth={1.75} />
+                              <ListChecks size={16} strokeWidth={2} aria-hidden="true" />
                               <span>
                                 {doneSteps}/{task.checklist.length}
                               </span>
-                              <ChevronDown
-                                size={11}
-                                className={`transition-transform duration-150 ${
-                                  isExpanded ? 'rotate-180' : ''
-                                }`}
-                              />
+                              <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-150 ${ isExpanded ? 'rotate-180' : '' }`} />
                             </button>
                           )}
                         </div>
@@ -837,7 +832,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                                       : 'bg-[var(--card)] border-[var(--sq-stroke-ctl-hover)] text-transparent group-hover/step:border-[var(--ok-fg)]'
                                   }`}
                                 >
-                                  <Check size={9} strokeWidth={2.75} />
+                                  <Check size={16} strokeWidth={2} aria-hidden="true" />
                                 </span>
                                 <span
                                   className={`t-cap truncate ${
@@ -872,7 +867,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
             }}
             className="t-small font-medium text-[var(--brand-text)] hover:underline flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus size={14} strokeWidth={2} />
+            <Plus size={16} strokeWidth={2} aria-hidden="true" />
             <span>{L('New task', 'Nouvelle tâche', 'مهمة جديدة')}</span>
           </button>
 
@@ -886,9 +881,9 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
               }}
               className="t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:underline flex items-center gap-1 cursor-pointer"
             >
-              <CheckSquare size={13} strokeWidth={1.75} />
+              <CheckSquare size={16} strokeWidth={2} aria-hidden="true" />
               <span>{L('All tasks', 'Toutes les tâches', 'كل المهام')}</span>
-              <ArrowUpRight size={13} strokeWidth={1.75} className="rtl:-scale-x-100" />
+              <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100" />
             </button>
           )}
         </div>

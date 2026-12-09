@@ -273,7 +273,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                 data-testid={`slip-blocked-badge-${slip.staffId}`}
                 className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
               >
-                <Ban className="w-3 h-3" />
+                <Ban size={20} strokeWidth={1.8} aria-hidden="true" />
                 {isAr ? 'حساب يدوي مطلوب' : isEn ? 'Manual calculation required' : 'Calcul manuel requis'}
               </span>
             );
@@ -365,7 +365,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         {
           id: 'print',
           label: isAr ? 'طباعة القسيمة' : isEn ? 'Print Slip' : 'Imprimer Bulletin',
-          icon: <Printer className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setActiveSlipForPrint(slip),
         },
       ];
@@ -373,7 +373,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         acts.push({
           id: 'pay',
           label: isAr ? 'تأكيد الدفع' : isEn ? 'Mark Paid' : 'Payer',
-          icon: <CreditCard className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onMarkSlipPaid(slip.id),
         });
       }
@@ -389,7 +389,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         {
           id: 'print',
           label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-          icon: <FileText className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setActiveSlipForPrint(slip),
         },
       ];
@@ -397,14 +397,14 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         acts.push({
           id: 'pay',
           label: isAr ? 'دفع' : isEn ? 'Pay' : 'Payer',
-          icon: <CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
           onClick: () => onMarkSlipPaid(slip.id),
         });
       }
       acts.push({
         id: 'pin',
         label: pinnedIds.has(slip.id) ? (isAr ? 'إلغاء التثبيت' : isEn ? 'Unpin' : 'Détacher') : isAr ? 'تثبيت' : isEn ? 'Pin' : 'Épingler',
-        icon: <Pin className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () =>
           setPinnedIds((prev) => {
             const next = new Set(prev);
@@ -516,7 +516,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                 variant="secondary"
                 size="md"
                 onClick={() => setIsAdvanceModalOpen(true)}
-                icon={<Plus className="w-4 h-4 text-[var(--brand-text)]" strokeWidth={1.5} />}
+                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Plus size={16} strokeWidth={2} aria-hidden="true" /></span>}
               >
                 <span>{isAr ? 'سلفة' : isEn ? 'Advance' : 'Acompte'}</span>
               </AtriumButton>
@@ -527,7 +527,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   size="md"
                   data-testid="payroll-adjustment-btn"
                   onClick={handleGenerateAdjustment}
-                  icon={<RefreshCw className="w-4 h-4 text-[var(--muted)]" strokeWidth={1.5} />}
+                  icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><RefreshCw size={16} strokeWidth={2} aria-hidden="true" /></span>}
                 >
                   <span>{isAr ? 'دفعة تسوية' : isEn ? 'Adjustment Run' : 'Paie Ajustement'}</span>
                 </AtriumButton>
@@ -537,7 +537,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   size="md"
                   data-testid="payroll-calculate-btn"
                   onClick={handleGenerate}
-                  icon={<RefreshCw className="w-4 h-4 text-[var(--muted)]" strokeWidth={1.5} />}
+                  icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><RefreshCw size={16} strokeWidth={2} aria-hidden="true" /></span>}
                 >
                   <span>
                     {activeSlips.length > 0
@@ -555,7 +555,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                     data-testid="payroll-approve-lock-btn"
                     disabled={activeSlips.length > 0 && unblockedSlipsCount === 0}
                     onClick={handleApproveLock}
-                    icon={<Lock className="w-4 h-4 text-blue-700 dark:text-blue-400" strokeWidth={1.5} />}
+                    icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)] dark:text-[var(--info-fg)]"><Lock size={16} strokeWidth={2} aria-hidden="true" /></span>}
                   >
                     <span>{isAr ? 'اعتماد وقفل' : isEn ? 'Approve (Lock)' : 'Valider (Verrouiller)'}</span>
                   </AtriumButton>
@@ -565,7 +565,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                     data-testid="payroll-close-pay-btn"
                     disabled={activeSlips.length > 0 && unblockedSlipsCount === 0}
                     onClick={handleCloseAndPay}
-                    icon={<CheckCircle2 className="w-4 h-4" strokeWidth={1.5} />}
+                    icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     className="shadow-xs"
                   >
                     <span>{isAr ? 'اعتماد ودفع' : isEn ? 'Close & Pay' : 'Valider & Payer'}</span>
@@ -580,7 +580,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   data-testid="payroll-mark-all-paid-btn"
                   disabled={activeSlips.length > 0 && unblockedSlipsCount === 0}
                   onClick={handleCloseAndPay}
-                  icon={<CheckCircle2 className="w-4 h-4" strokeWidth={1.5} />}
+                  icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                   className="shadow-xs"
                 >
                   <span>{isAr ? 'دفع الكل' : isEn ? 'Mark All Paid' : 'Marquer Tout Payé'}</span>
@@ -602,7 +602,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   data-testid="payroll-rates-unverified-badge"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-amber-500/15 text-amber-900 dark:text-amber-300"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   {isAr ? 'المعدلات غير موثقة' : isEn ? 'Rates not verified' : 'Barèmes non vérifiés'}
                 </span>
               )}
@@ -631,7 +631,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   data-testid="payroll-blocked-slips-banner"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-rose-100 text-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
                 >
-                  <Ban className="w-3.5 h-3.5" />
+                  <Ban size={20} strokeWidth={1.8} aria-hidden="true" />
                   {isAr
                     ? `${blockedSlips.length} موظف موقوف — حساب يدوي مطلوب`
                     : isEn
@@ -791,7 +791,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
               data-sq-border="none"
               className="flex items-center h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] gap-[var(--btn-sm-gap,6px)] t-btn text-[var(--brand-text)] bg-[var(--atr-hl)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <Plus className="w-4 h-4" strokeWidth={1.5} />
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'سلفة' : isEn ? 'New Advance' : 'Acompte'}</span>
             </button>
           </div>
@@ -801,7 +801,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
               <EmptyState
                 variant="compact"
                 tone="neutral"
-                icon={<CreditCard className="w-4 h-4" strokeWidth={1.5} />}
+                icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={isAr ? 'لا توجد سلفيات' : isEn ? 'No salary advances' : 'Aucun acompte'}
                 description={
                   isAr
@@ -812,7 +812,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                 }
                 secondaryAction={{
                   label: isAr ? 'سلفة جديدة' : isEn ? 'New Advance' : 'Nouvel acompte',
-                  icon: <Plus className="w-4 h-4" strokeWidth={1.5} />,
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setIsAdvanceModalOpen(true),
                 }}
               />
@@ -842,7 +842,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                           onClick={() => onWaiveAdvance(adv.id)}
                           className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                         >
-                          <Ban className="w-3 h-3" />
+                          <Ban size={16} strokeWidth={2} aria-hidden="true" />
                           <span>{isAr ? 'إلغاء' : isEn ? 'Waive' : 'Annuler'}</span>
                         </button>
                       )}
@@ -903,7 +903,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   {
                     id: 'print',
                     label: isAr ? 'طباعة كشف الراتب' : isEn ? 'Print Slip' : 'Imprimer Bulletin',
-                    icon: <Printer size={16} strokeWidth={1.5} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => setActiveSlipForPrint(slip),
                   },
@@ -912,7 +912,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                         {
                           id: 'pay',
                           label: isAr ? 'تأكيد الدفع' : isEn ? 'Mark Paid' : 'Marquer Payé',
-                          icon: <CheckCircle2 size={16} strokeWidth={1.5} />,
+                          icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => onMarkSlipPaid(slip.id),
                         },
                       ]

@@ -232,13 +232,13 @@ export const LegalHistoryView: React.FC = React.memo(() => {
 
   return (
     <VerticalHistoryScaffold<LegalLedgerItem>
-      icon={<History size={22} />}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={l3('سجل المكتب والعمليات القانونية', 'Historique Cabinet & Étude', 'Legal & Accounting History')}
       primaryAction={
         canOpenMembers
           ? {
               label: l3('القضايا والعقود', 'Dossiers & Actes', 'Matters & Deeds'),
-              icon: <Scale size={16} />,
+              icon: <Scale size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setScreen('members'),
             }
           : undefined
@@ -321,7 +321,7 @@ export const LegalHistoryView: React.FC = React.memo(() => {
         detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
-        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
+        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
       filterSections={
         stats.branchOptions.length > 0

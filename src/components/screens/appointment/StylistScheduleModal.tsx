@@ -182,7 +182,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
               className="p-3 bg-[var(--panel)] space-y-2 max-h-[280px] overflow-y-auto"
             >
               <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)] pb-1 border-b border-[var(--atr-divider)]">
-                <Clock size={14} />
+                <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>{isAr ? 'ساعات العمل الأسبوعية والراحة' : isEn ? 'Weekly Hours & Break Window' : 'Horaires hebdomadaires & Pause'}</span>
               </div>
               {[0, 1, 2, 3, 4, 5, 6].map((dayIdx) => {
@@ -251,7 +251,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
 
             <div data-sq="card" className="p-3 bg-[var(--panel)] space-y-3">
               <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
-                <CalendarOff size={14} />
+                <CalendarOff size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>{isAr ? 'فترات الغياب والعطلة' : isEn ? 'Vacations & Time-Off Ranges' : 'Congés & Indisponibilités'}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.4fr_auto] gap-2 items-end">
@@ -285,7 +285,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
                   height={36}
                   corner={10}
                 />
-                <Button type="button" size={36} tone="soft" onClick={handleAddTimeOff} leading={<Plus size={14} />}>
+                <Button type="button" size={36} tone="soft" onClick={handleAddTimeOff} leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                   {isAr ? 'إضافة' : isEn ? 'Add' : 'Ajouter'}
                 </Button>
               </div>
@@ -306,7 +306,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
                         aria-label={isEn ? 'Remove time off' : 'Supprimer indisponibilité'}
                         className="p-1 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded cursor-pointer"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                       </button>
                     </div>
                   ))}
@@ -324,7 +324,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
             type="submit"
             tone="accent"
             disabled={activeStaff.length === 0}
-            leading={<CheckCircle2 size={15} />}
+            leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'حفظ الساعات' : isEn ? 'Save Schedule' : 'Enregistrer'}
           </Button>

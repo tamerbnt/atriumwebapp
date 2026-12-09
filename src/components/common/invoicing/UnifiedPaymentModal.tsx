@@ -201,7 +201,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
       >
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
           <div className="flex items-center gap-2">
-            <Wallet size={18} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wallet size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h2 className="t-card font-semibold">
               {isAr ? 'تسجيل تحصيل مالي' : isEn ? 'Collect Payment' : 'Enregistrer un encaissement'}
             </h2>
@@ -211,7 +211,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
             onClick={onClose}
             className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -355,7 +355,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
               type="submit"
               variant="primary"
               size="sm"
-              icon={<CheckCircle2 size={14} />}
+              icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
               disabled={
                 (amountDzd <= 0 && rewardsDraft.totalDiscountDzd <= 0) ||
                 (isInstrument && netCashToCollectDzd > 0 && !instrumentNumber.trim())

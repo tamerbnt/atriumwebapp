@@ -152,7 +152,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
             onClick={() => setLangMenuOpen(!langMenuOpen)}
             className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-full bg-white/10 text-white t-btn flex items-center gap-[var(--btn-sm-gap,6px)] hover:bg-white/15 transition-colors cursor-pointer shadow-lg backdrop-blur-md"
           >
-            <Globe size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><Globe size={16} strokeWidth={2} aria-hidden="true" /></span>
             <span>
               {language === 'ar' ? 'العربية' : language === 'fr' ? 'Français' : 'English'}
             </span>
@@ -181,7 +181,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   }`}
                 >
                   <span>🌐 {t('settings_system_default', language)}</span>
-                  {isLanguageAuto && <Check size={16} strokeWidth={1.5} />}
+                  {isLanguageAuto && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                 </button>
                 <div className="h-px bg-white/[0.08]" />
                 <button
@@ -197,7 +197,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   }`}
                 >
                   <span>🇺🇸 English (US)</span>
-                  {!isLanguageAuto && language === 'en' && <Check size={16} strokeWidth={1.5} />}
+                  {!isLanguageAuto && language === 'en' && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                 </button>
                 <button
                   type="button"
@@ -212,7 +212,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   }`}
                 >
                   <span>🇫🇷 Français</span>
-                  {!isLanguageAuto && language === 'fr' && <Check size={16} strokeWidth={1.5} />}
+                  {!isLanguageAuto && language === 'fr' && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                 </button>
                 <button
                   type="button"
@@ -227,7 +227,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   }`}
                 >
                   <span>🇩🇿 العربية (RTL)</span>
-                  {!isLanguageAuto && language === 'ar' && <Check size={16} strokeWidth={1.5} />}
+                  {!isLanguageAuto && language === 'ar' && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                 </button>
               </div>
             </div>
@@ -249,7 +249,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               data-sq-border="solid"
               className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] rounded-[var(--r-tile-lg,15px)] bg-white/[0.06] [--sq-stroke:rgba(255,255,255,0.14)] flex items-center justify-center p-[var(--s2,8px)]"
             >
-              <FiveCubesLogo size={24} cubeColor="var(--logo)" />
+              <FiveCubesLogo size={26} cubeColor="var(--logo)" />
             </div>
             <div className="flex flex-col items-center gap-[var(--ph-sub-gap,4px)]">
               <h1 className="t-page text-white">ATRIUM</h1>
@@ -267,7 +267,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               data-sq-border="none"
               onClick={handleGoogleLogin}
               disabled={isGoogleLoading}
-              className="w-full h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-all flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-75"
+              className="w-full h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-all flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-40"
             >
               <svg className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] shrink-0" viewBox="0 0 24 24">
                 <path
@@ -300,7 +300,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                 className="w-full h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl,12px)] bg-white/[0.07] hover:bg-white/[0.12] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white t-btn flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
                 title="Instant sign-in without Google OAuth"
               >
-                <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><Sparkles size={16} strokeWidth={2} aria-hidden="true" /></span>
                 <span>{t('login_fast_access', language)}</span>
               </button>
             )}
@@ -334,7 +334,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   : 'text-white/70 hover:text-white'
               }`}
             >
-              <Mail size={16} strokeWidth={1.5} />
+              <Mail size={16} strokeWidth={2} aria-hidden="true" />
               <span>{t('login_with_email', language)}</span>
             </button>
             <button
@@ -351,7 +351,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   : 'text-white/70 hover:text-white'
               }`}
             >
-              <Hash size={16} strokeWidth={1.5} />
+              <Hash size={16} strokeWidth={2} aria-hidden="true" />
               <span>{t('login_with_pin', language)}</span>
             </button>
           </div>
@@ -362,7 +362,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               data-sq-border="solid"
               className="p-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] bg-rose-950/60 [--sq-stroke:rgba(159,18,57,0.8)] text-rose-200 t-small flex items-center gap-[var(--s2,8px)] animate-in fade-in"
             >
-              <ShieldCheck size={16} strokeWidth={1.5} className="text-rose-400 shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span>{error}</span>
             </div>
           )}
@@ -425,7 +425,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                 variant="primary"
                 size="md"
                 className="w-full"
-                icon={<ArrowRight size={16} strokeWidth={1.5} className={language === 'ar' ? 'rotate-180' : ''} />}
+                icon={<ArrowRight size={16} strokeWidth={2} aria-hidden="true" className={language === 'ar' ? 'rotate-180' : ''} />}
                 iconPosition="right"
               >
                 {language === 'ar' ? 'تسجيل الدخول إلى Atrium' : language === 'fr' ? 'Se connecter à Atrium' : 'Sign In to Atrium'}
@@ -510,7 +510,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               onClick={onStartOnboarding}
               className="t-btn font-semibold text-[var(--brand-on-dark)] hover:underline flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
             >
-              <Sparkles size={16} strokeWidth={1.5} />
+              <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
               <span>{language === 'ar' ? 'إنشاء نشاط جديد' : language === 'fr' ? 'Créer un espace' : 'Create a Business'}</span>
             </button>
           </div>

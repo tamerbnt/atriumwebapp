@@ -142,7 +142,7 @@ export const ConcurrencyConflictModal: React.FC = () => {
         {/* Inline conflict metadata */}
         <div className="flex flex-wrap items-center justify-between gap-[var(--s2,8px)] pb-[var(--s3,12px)] border-b border-[var(--atr-line)] t-cap text-[var(--atr-ink-3)]">
           <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-            <AlertTriangle size={16} strokeWidth={1.5} className="text-[var(--atr-acc)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-acc)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="t-small font-semibold text-[var(--atr-ink)]">
               {activeConflict.entityLabel || activeConflict.entityType || activeConflict.table}
             </span>
@@ -233,7 +233,7 @@ export const ConcurrencyConflictModal: React.FC = () => {
             variant="secondary"
             size="md"
             disabled={isSubmitting}
-            icon={<RotateCcw size={16} strokeWidth={1.5} />}
+            icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={handleKeepServer}
           >
             {isAr ? 'اعتماد نسخة الخادم' : isFr ? 'Garder la version serveur' : 'Keep Server Version'}
@@ -246,7 +246,7 @@ export const ConcurrencyConflictModal: React.FC = () => {
                 variant="secondary"
                 size="md"
                 disabled={isSubmitting}
-                icon={<GitMerge size={16} strokeWidth={1.5} />}
+                icon={<GitMerge size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={handleApplyMerged}
               >
                 {isAr ? 'دمج الحقول المختارة' : isFr ? 'Appliquer la sélection' : 'Apply Selected Fields'}
@@ -258,7 +258,7 @@ export const ConcurrencyConflictModal: React.FC = () => {
               variant="primary"
               size="md"
               disabled={isSubmitting}
-              icon={<Upload size={16} strokeWidth={1.5} />}
+              icon={<Upload size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={handleOverwriteMine}
             >
               {isAr ? 'حفظ تعديلاتي' : isFr ? 'Écraser avec mes modifications' : 'Overwrite with Mine'}

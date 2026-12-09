@@ -221,7 +221,7 @@ export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.mem
                       e.stopPropagation();
                       if (!btn.disabled) btn.onClick();
                     }}
-                    className={`relative h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-small flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors duration-140 whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`relative h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-small flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors duration-140 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
                       btn.disabled
                         ? 'cursor-not-allowed [--sq-stroke:var(--sq-css-ctl)] bg-[var(--card)]/70 text-[var(--text-3)]'
                         : btn.isDanger

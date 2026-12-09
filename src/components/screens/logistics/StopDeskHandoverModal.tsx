@@ -141,7 +141,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 				<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] flex flex-col">
 					<div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
 						<div className="flex items-center gap-2">
-							<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-semibold"><KeyRound size={22} /></div>
+							<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-semibold"><KeyRound size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 							<div>
 								<h3 className="font-semibold t-card text-[var(--ink)]">
 									{isAr ? 'تسليم الطرد للزبون بالمكتب (Stop-Desk)' : 'Remise Colis au Guichet Stop-Desk'}
@@ -152,11 +152,11 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 								</p>
 							</div>
 						</div>
-						<button type="button" aria-label={isAr ? 'إغلاق' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={18} /></button>
+						<button type="button" aria-label={isAr ? 'إغلاق' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 					</div>
 					<div data-sq="card" data-sq-border="none" className="p-4 bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between">
 						<div className="flex items-center gap-2">
-							<Package size={18} className="text-amber-600 dark:text-amber-400" />
+							<span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><Package size={20} strokeWidth={1.8} aria-hidden="true" /></span>
 							<div>
 								<span className="t-small text-amber-700 dark:text-amber-300 font-medium block">{isAr ? 'موقع الطرد على الرف' : 'Emplacement Rayonnage'}</span>
 								<span className="t-card font-semibold tabular-nums text-amber-900 dark:text-amber-200">{shipment.stopDeskShelfCode || 'RACK-A-01'}</span>
@@ -212,7 +212,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 
 						{isLockedOut && (
 							<div className="p-3 rounded-[var(--rad-ctl)] bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 flex items-start gap-2 text-red-700 dark:text-red-300 t-cap">
-								<Lock size={16} className="shrink-0 mt-0.5" />
+								<Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
 								<span>
 									{isAr
 										? 'تم قفل التحقق التلقائي بعد 3 محاولات خاطئة. أدخل رمز المشرف وبطاقة الهوية لإتمام التسليم.'
@@ -233,7 +233,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 						{showManagerUnlock && (
 							<div data-sq="card" className="p-3 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800 space-y-2">
 								<div className="flex items-center gap-1.5 t-cap font-semibold text-amber-800 dark:text-amber-200">
-									<AlertCircle size={14} />
+									<AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" />
 									<span>{isAr ? 'فك القفل الاستثنائي بواسطة المشرف' : 'Déblocage Superviseur Stop-Desk'}</span>
 								</div>
 								<div className="flex items-end gap-2">
@@ -246,7 +246,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 											placeholder="••••"
 										/>
 									</div>
-									<AtriumButton type="button" variant="outline" size="sm" onClick={handleManagerUnlock} icon={<ShieldCheck size={14} />}>
+									<AtriumButton type="button" variant="outline" size="sm" onClick={handleManagerUnlock} icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}>
 										{isAr ? 'فك القفل والتسليم' : 'Débloquer & Remettre'}
 									</AtriumButton>
 								</div>
@@ -269,7 +269,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 						</div>
 						<div className="flex items-center justify-between pt-2 border-t border-[var(--atr-divider)] shrink-0">
 							<AtriumButton variant="ghost" size="sm" type="button" onClick={onClose}>{isAr ? 'إلغاء' : 'Annuler'}</AtriumButton>
-							<AtriumButton variant="primary" size="sm" type="submit" disabled={isLockedOut} icon={<CheckCircle2 size={14} />}>
+							<AtriumButton variant="primary" size="sm" type="submit" disabled={isLockedOut} icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
 								{isAr ? 'تسليم الطرد وقبض المبلغ' : 'Valider la Remise'}
 							</AtriumButton>
 						</div>

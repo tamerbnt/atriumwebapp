@@ -203,7 +203,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
             onClick={onClose}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
           >
-            <X size={16} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

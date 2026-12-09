@@ -525,7 +525,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
           const b = resolveRecordBranch(l, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -573,7 +573,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                   : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
               }`}
             >
-              {isSettled ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+              {isSettled ? <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /> : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
               {isSettled ? (isAr ? 'تم التحويل' : 'Reversé') : isAr ? 'بانتظار التحويل' : 'À reverser'}
             </span>
           );
@@ -615,7 +615,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Receipt size={22} />}
+        icon={<Receipt size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الوصولات' : isEn ? 'Receipts & Payouts' : 'Quittances & Bailleurs'}
         secondaryActions={
           <AtriumButton
@@ -629,7 +629,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                 emitGuideAction('re_issue_receipt');
               }
             }}
-            icon={<Printer size={14} />}
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'طباعة كشف الحسابات' : 'Bordereau Bailleurs'}
           </AtriumButton>
@@ -637,7 +637,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         primaryAction={{
           label: isAr ? 'حاسبة الموثق (08-243)' : 'Simulateur Notaire (08-243)',
           onClick: () => setIsNotaryModalOpen(true),
-          icon: <Calculator size={15} />,
+          icon: <Calculator size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 're-notary',
         }}
       />
@@ -765,7 +765,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
               list.push({
                 id: 'disburse',
                 label: isAr ? 'تحويل للمالك' : 'Reverser',
-                icon: <Send size={14} />,
+                icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   handleDisburseToOwner(l);
@@ -776,7 +776,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: isAr ? 'طباعة' : 'Imprimer',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   handlePrintQuittance(l);
@@ -785,7 +785,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'عرض' : 'Détails',
-                icon: <Eye size={14} />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   setSelectedLease(l);
@@ -804,7 +804,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                     {
                       id: 'disburse',
                       label: isAr ? 'تحويل للمالك' : 'Reverser Bailleur',
-                      icon: <Send size={14} />,
+                      icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleDisburseToOwner(l),
                     },
                   ]
@@ -812,13 +812,13 @@ export const RealEstateFinanceView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: isAr ? 'طباعة Quittance' : 'Imprimer Quittance',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handlePrintQuittance(l),
               },
               {
                 id: 'share',
                 label: isAr ? 'مشاركة الوصل' : 'Partager Reçu',
-                icon: <Share2 size={14} />,
+                icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleOpenShareReceipt(l),
               },
             ];
@@ -884,7 +884,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                     {
                       id: 'print',
                       label: isAr ? 'طباعة الوصل' : 'Imprimer',
-                      icon: <Printer size={16} />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handlePrintQuittance(lease),
                     },
@@ -893,7 +893,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                           {
                             id: 'disburse',
                             label: isSettled ? 'Reversé ✓' : 'Reverser Net',
-                            icon: <Send size={16} />,
+                            icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                             disabled: isSettled,
                             onClick: () => handleDisburseToOwner(lease),
                           },
@@ -902,7 +902,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                     {
                       id: 'share',
                       label: isAr ? 'مشاركة' : 'Partager',
-                      icon: <Share2 size={16} />,
+                      icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleOpenShareReceipt(lease),
                     },
                   ]}
@@ -961,7 +961,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                       <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact className="mb-3" />
                       <InspectorWideButton
                         label={isSettled ? 'Virement Exécuté ✓' : 'Reverser le Net Bailleur'}
-                        icon={<Send size={15} />}
+                        icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
                         tone="accent"
                         disabled={isSettled}
                         onClick={() => handleDisburseToOwner(lease)}

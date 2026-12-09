@@ -549,7 +549,7 @@ export const LogisticsScannerView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : 'Détails',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedShipment(s);
@@ -559,19 +559,19 @@ export const LogisticsScannerView: React.FC = () => {
       {
         id: 'sort',
         label: isAr ? 'فرز' : 'Aiguiller',
-        icon: <Check className="w-[15px] h-[15px]" />,
+        icon: <Check size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleScanCode(s.trackingCode),
       },
       {
         id: 'pin',
         label: pinnedIds.has(s.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-[15px] h-[15px] ${pinnedIds.has(s.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(s.id),
       },
       {
         id: 'barcode',
         label: 'Barcode',
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setLabelShipment(s),
       },
     ],
@@ -583,7 +583,7 @@ export const LogisticsScannerView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح البطاقة' : 'Ouvrir Colis',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedShipment(s);
           setInspectorTab('colis');
@@ -592,19 +592,19 @@ export const LogisticsScannerView: React.FC = () => {
       {
         id: 'sort',
         label: isAr ? 'فرز وتوجيه' : 'Aiguiller Quai',
-        icon: <Check className="w-3.5 h-3.5" />,
+        icon: <Check size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleScanCode(s.trackingCode),
       },
       {
         id: 'pin',
         label: pinnedIds.has(s.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-3.5 h-3.5 ${pinnedIds.has(s.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(s.id),
       },
       {
         id: 'share',
         label: isAr ? 'مشاركة وتتبع' : 'Suivi & Avis',
-        icon: <Share2 className="w-3.5 h-3.5" />,
+        icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setTrackingShipment(s),
       },
     ],
@@ -647,7 +647,7 @@ export const LogisticsScannerView: React.FC = () => {
           const b = resolveRecordBranch(s, branchesById, currentBranch, language);
           return (
             <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -720,11 +720,11 @@ export const LogisticsScannerView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<ScanLine size={22} />}
+        icon={<ScanLine size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الماسح' : 'Scanner'}
         secondaryActions={
           <span className="t-small font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1">
-            <Volume2 size={11} /> Audio Chime
+            <Volume2 size={20} strokeWidth={1.8} aria-hidden="true" /> Audio Chime
           </span>
         }
       />
@@ -792,7 +792,7 @@ export const LogisticsScannerView: React.FC = () => {
                   data-sq-border="none"
                   className="w-10 h-10 bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center font-semibold"
                 >
-                  <Boxes size={22} />
+                  <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -834,7 +834,7 @@ export const LogisticsScannerView: React.FC = () => {
                     variant="primary"
                     size="sm"
                     onClick={() => setIsSealModalOpen(true)}
-                    icon={<ShieldCheck size={14} />}
+                    icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
                   >
                     {isAr ? 'ختم الكيس الأمني' : 'Poser Scellé & Fermer'}
                   </AtriumButton>
@@ -865,14 +865,14 @@ export const LogisticsScannerView: React.FC = () => {
                 />
               </div>
               <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none">
-                <Barcode size={22} />
+                <Barcode size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                 <AtriumButton
                   variant="secondary"
                   size="sm"
                   type="button"
-                  icon={<QrCode size={14} />}
+                  icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setIsCameraScannerOpen(true)}
                 >
                   {isAr ? 'كاميرا' : 'Cam'}
@@ -917,7 +917,7 @@ export const LogisticsScannerView: React.FC = () => {
                   <EmptyState
                     variant="compact"
                     tone="neutral"
-                    icon={<Barcode size={20} />}
+                    icon={<Barcode size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={isAr ? 'في انتظار أول مسح' : isEn ? 'Waiting for first scan' : 'En attente de scan'}
                     description={
                       isAr
@@ -1015,7 +1015,7 @@ export const LogisticsScannerView: React.FC = () => {
                 {
                   id: 'batch_awb',
                   label: isAr ? 'ملصقات AWB 100×150' : isEn ? 'AWB Labels (100×150)' : 'Étiquettes AWB (100×150)',
-                  icon: <Printer size={14} />,
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: (ids) => {
                     const selected = sortedShipments.filter((s) => ids.has(s.id));
                     if (selected.length > 0) setBatchLabelShipments(selected);
@@ -1040,20 +1040,20 @@ export const LogisticsScannerView: React.FC = () => {
                 {
                   id: 'sort',
                   label: isAr ? 'فرز وتوجيه' : 'Aiguiller Quai',
-                  icon: <Check size={14} />,
+                  icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                   variant: 'primary',
                   onClick: () => handleScanCode(s.trackingCode),
                 },
                 {
                   id: 'barcode',
                   label: isAr ? 'طباعة الباركود' : 'Imprimer Barcode',
-                  icon: <Printer size={14} />,
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setLabelShipment(s),
                 },
                 {
                   id: 'share',
                   label: isAr ? 'تتبع وإشعار' : 'Suivi & Avis',
-                  icon: <Share2 size={14} />,
+                  icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setTrackingShipment(s),
                 },
               ]}
@@ -1164,20 +1164,20 @@ export const LogisticsScannerView: React.FC = () => {
                       {
                         id: 'sort',
                         label: isAr ? 'فرز وتوجيه' : 'Aiguiller Quai',
-                        icon: <Check size={16} />,
+                        icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
                         onClick: () => handleScanCode(s.trackingCode),
                       },
                       {
                         id: 'barcode',
                         label: isAr ? 'باركود' : 'Étiquette AWB',
-                        icon: <Printer size={16} />,
+                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => setLabelShipment(s),
                       },
                       {
                         id: 'share',
                         label: isAr ? 'تتبع وإشعار' : 'Suivi & Avis',
-                        icon: <Share2 size={16} />,
+                        icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => setTrackingShipment(s),
                       },
                     ]}
@@ -1186,7 +1186,7 @@ export const LogisticsScannerView: React.FC = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label={isAr ? 'طباعة ملصق الباركود الحراري' : 'Imprimer Étiquette Thermique AWB'}
-                    icon={<Printer size={14} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() => setLabelShipment(s)}
                   />
@@ -1212,7 +1212,7 @@ export const LogisticsScannerView: React.FC = () => {
               <InspectorSection index={1}>
                 <InspectorWideButton
                   label={isAr ? 'تأكيد الفرز الفوري' : 'Valider Scan & Aiguiller'}
-                  icon={<ScanLine size={14} />}
+                  icon={<ScanLine size={16} strokeWidth={2} aria-hidden="true" />}
                   tone="accent"
                   onClick={() => handleScanCode(s.trackingCode)}
                 />
@@ -1237,7 +1237,7 @@ export const LogisticsScannerView: React.FC = () => {
           >
             <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={18} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="font-semibold t-label text-[var(--ink)]">
                   {isAr ? 'ختم وإغلاق كيس الشحن (Scellé de Sécurité)' : 'Pose du Scellé de Sécurité'}
                 </h3>
@@ -1248,7 +1248,7 @@ export const LogisticsScannerView: React.FC = () => {
                 onClick={() => setIsSealModalOpen(false)}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
 
@@ -1277,7 +1277,7 @@ export const LogisticsScannerView: React.FC = () => {
                 >
                   {isAr ? 'إلغاء' : 'Annuler'}
                 </AtriumButton>
-                <AtriumButton variant="primary" size="sm" type="submit" icon={<ShieldCheck size={14} />}>
+                <AtriumButton variant="primary" size="sm" type="submit" icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}>
                   {isAr ? 'تأكيد الختم الأمني' : 'Verrouiller le Sac'}
                 </AtriumButton>
               </div>

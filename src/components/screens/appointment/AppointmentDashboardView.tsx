@@ -168,7 +168,7 @@ export const AppointmentDashboardView: React.FC = () => {
             <AtriumButton
               variant="primary"
               size="md"
-              icon={<CalendarPlus size={15} />}
+              icon={<CalendarPlus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setIsNewAptModalOpen(true)}
             >
               {localizeText(language, 'Nouveau RDV', 'New Booking', 'موعد جديد')}

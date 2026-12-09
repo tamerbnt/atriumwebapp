@@ -668,7 +668,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   </span>
                   {!isBlocked && (
                     <span className="pill inline-flex items-center gap-1 px-2 py-[2px] rounded-full t-small font-medium bg-[var(--ok-bg)] text-[var(--ok-fg)]">
-                      <ShieldCheck className="w-3 h-3" />
+                      <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                       {L('Verified', 'Vérifié', 'موثق')}
                     </span>
                   )}
@@ -686,9 +686,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   onClick={() => handleStep(-1)}
                   aria-label={L('Previous member', 'Adhérent précédent', 'العضو السابق')}
                   title={L('Previous member', 'Adhérent précédent', 'العضو السابق')}
-                  className="w-[34px] h-[34px] rounded-full bg-[var(--chip)] grid place-items-center p-0 text-[var(--ink)] hover:not-disabled:bg-[var(--atr-hl)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="w-[34px] h-[34px] rounded-full bg-[var(--chip)] grid place-items-center p-0 text-[var(--ink)] hover:not-disabled:bg-[var(--atr-hl)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
-                  <ChevronUp className="w-4 h-4" />
+                  <ChevronUp size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -697,9 +697,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   onClick={() => handleStep(1)}
                   aria-label={L('Next member', 'Adhérent suivant', 'العضو التالي')}
                   title={L('Next member', 'Adhérent suivant', 'العضو التالي')}
-                  className="w-[34px] h-[34px] rounded-full bg-[var(--chip)] grid place-items-center p-0 text-[var(--ink)] hover:not-disabled:bg-[var(--atr-hl)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="w-[34px] h-[34px] rounded-full bg-[var(--chip)] grid place-items-center p-0 text-[var(--ink)] hover:not-disabled:bg-[var(--atr-hl)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
-                  <ChevronDown className="w-4 h-4" />
+                  <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
                 <button
                   ref={closeBtnRef}
@@ -710,7 +710,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   title={L('Close', 'Fermer', 'إغلاق')}
                   className="w-[34px] h-[34px] rounded-full bg-[var(--chip)] grid place-items-center p-0 text-[var(--ink)] hover:bg-[var(--atr-hl)] cursor-pointer transition-colors"
                 >
-                  <X className="w-4 h-4" />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -775,7 +775,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       style={{ transform: 'translate3d(0, 0, 0) scaleY(0)' }}
                     />
                     <span ref={holdTextWrapRef} className="relative z-10 inline-flex items-center">
-                      <Trash2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                       <span className="atr-binder-fab-del-text-clip">
                         <span ref={holdLabelRef} className="atr-binder-fab-del-text-inner">
                           {L('Hold to delete', 'Maintenir pour supprimer', 'اضغط مطولاً للحذف')}
@@ -818,7 +818,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] t-small font-medium leading-tight text-center cursor-pointer"
                       >
                         <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
-                          <UserCheck className="w-[18px] h-[18px]" />
+                          <UserCheck size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                         <span>{L('Check in', 'Enregistrer présence', 'تسجيل الحضور')}</span>
                       </button>
@@ -832,7 +832,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
                         <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
-                          <Pencil className="w-[18px] h-[18px]" />
+                          <Pencil size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                         <span>{L('Edit', 'Modifier', 'تعديل')}</span>
                       </button>
@@ -847,9 +847,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       >
                         <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
                           {isBlocked ? (
-                            <Unlock className="w-[18px] h-[18px] text-[var(--ok-fg)]" />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Unlock size={16} strokeWidth={2} aria-hidden="true" /></span>
                           ) : (
-                            <Lock className="w-[18px] h-[18px] text-[var(--atr-warn)]" />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-warn)]"><Lock size={16} strokeWidth={2} aria-hidden="true" /></span>
                           )}
                         </span>
                         <span>{isBlocked ? L('Unblock card', 'Débloquer badge', 'إلغاء الحظر') : L('Block card', 'Bloquer badge', 'حظر البطاقة')}</span>
@@ -864,7 +864,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
                         <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
-                          <RotateCcw className="w-[18px] h-[18px]" />
+                          <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                         <span>{L('Renew plan', 'Renouveler', 'تجديد الاشتراك')}</span>
                       </button>
@@ -881,9 +881,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       >
                         <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
                           {isFrozenStatus ? (
-                            <PlayCircle className="w-[16px] h-[16px] text-[var(--ok-fg)]" />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><PlayCircle size={16} strokeWidth={2} aria-hidden="true" /></span>
                           ) : (
-                            <PauseCircle className="w-[16px] h-[16px] text-[var(--info-fg)]" />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><PauseCircle size={16} strokeWidth={2} aria-hidden="true" /></span>
                           )}
                         </span>
                         <span>
@@ -903,7 +903,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
                         <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
-                          <ArrowRightLeft className="w-[16px] h-[16px]" />
+                          <ArrowRightLeft size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                         <span>{L('Switch plan', 'Changer pack', 'تبديل الباقة')}</span>
                       </button>
@@ -918,7 +918,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
                         <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
-                          <RotateCcw className="w-[16px] h-[16px] text-[var(--atr-warn)]" />
+                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-warn)]"><RotateCcw size={16} strokeWidth={2} aria-hidden="true" /></span>
                         </span>
                         <span>{L('Refund', 'Rembourser', 'استرداد حصص')}</span>
                       </button>
@@ -933,7 +933,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
                         <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
-                          <QrCode className="w-[16px] h-[16px]" />
+                          <QrCode size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                         <span>{L('QR Pass', 'Badge QR', 'بطاقة QR')}</span>
                       </button>
@@ -999,7 +999,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                     <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-2 border-0">
                       <div className="kv flex justify-between items-center gap-3 py-[11px] border-b border-[var(--atr-divider)] t-body">
                         <span className="text-[var(--muted)] flex items-center gap-2">
-                          <Phone className="w-[15px] h-[15px]" />
+                          <Phone size={20} strokeWidth={1.8} aria-hidden="true" />
                           {L('Phone', 'Téléphone', 'الهاتف')}
                         </span>
                         <span className="flex items-center gap-2">
@@ -1013,14 +1013,14 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                               className="w-7 h-7 border-0 bg-transparent hover:bg-[var(--atr-hl)] grid place-items-center text-[var(--muted)] hover:text-[var(--brand-text)] cursor-pointer"
                               aria-label={L('Copy phone', 'Copier le téléphone', 'نسخ الهاتف')}
                             >
-                              {copiedField === 'phone' ? <Check className="w-3.5 h-3.5 text-[var(--ok-fg)]" /> : <Copy className="w-3.5 h-3.5" />}
+                              {copiedField === 'phone' ? <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Check size={16} strokeWidth={2} aria-hidden="true" /></span> : <Copy size={16} strokeWidth={2} aria-hidden="true" />}
                             </button>
                           )}
                         </span>
                       </div>
                       <div className="kv flex justify-between items-center gap-3 py-[11px] t-body">
                         <span className="text-[var(--muted)] flex items-center gap-2">
-                          <Mail className="w-[15px] h-[15px]" />
+                          <Mail size={20} strokeWidth={1.8} aria-hidden="true" />
                           {L('Email', 'E-mail', 'البريد الإلكتروني')}
                         </span>
                         <span className="flex items-center gap-2 min-w-0">
@@ -1034,7 +1034,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                               className="w-7 h-7 border-0 bg-transparent hover:bg-[var(--atr-hl)] grid place-items-center text-[var(--muted)] hover:text-[var(--brand-text)] cursor-pointer"
                               aria-label={L('Copy email', "Copier l'e-mail", 'نسخ البريد')}
                             >
-                              {copiedField === 'email' ? <Check className="w-3.5 h-3.5 text-[var(--ok-fg)]" /> : <Copy className="w-3.5 h-3.5" />}
+                              {copiedField === 'email' ? <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Check size={16} strokeWidth={2} aria-hidden="true" /></span> : <Copy size={16} strokeWidth={2} aria-hidden="true" />}
                             </button>
                           )}
                         </span>
@@ -1047,7 +1047,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                     <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-3 border-0 space-y-3">
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-2 t-body">
-                          <RefreshCw className="w-4 h-4 text-[var(--brand-text)]" />
+                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><RefreshCw size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                           <span>{L('Auto-renew subscription', 'Renouvellement auto', 'تجديد تلقائي')}</span>
                         </span>
                         <Toggle
@@ -1068,7 +1068,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
 
                       <div className="pt-2 border-t border-[var(--atr-divider)] space-y-2">
                         <div className="flex items-center gap-2 t-cap text-[var(--muted)]">
-                          <Users className="w-3.5 h-3.5" />
+                          <Users size={20} strokeWidth={1.8} aria-hidden="true" />
                           <span>{L('Family / Couple Pack ID', 'Groupe Famille / Couple', 'كود باقة العائلة')}</span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -1163,7 +1163,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         className="w-full"
                         onClick={() => setQrPassModalOpen(true)}
                       >
-                        <QrCode className="w-4 h-4 mr-1.5" />
+                        <QrCode size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
                         {L('Show QR Pass', 'Badge QR', 'بطاقة QR')}
                       </Button>
                       <Button
@@ -1298,7 +1298,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         data-testid="member-3-2-new-invoice-btn"
                         tone="accent"
                         size={32}
-                        leading={<Plus className="w-3.5 h-3.5" />}
+                        leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                         disabled={!isPhase2_5Enabled()}
                         title={!isPhase2_5Enabled() ? t('feature_not_available_phase2', esLocale) : undefined}
                         onClick={() => {
@@ -1349,7 +1349,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                   className="p-1.5 rounded-lg text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
                                   aria-label={L('Print', 'Imprimer', 'طباعة')}
                                 >
-                                  <Printer className="w-3.5 h-3.5" />
+                                  <Printer size={16} strokeWidth={2} aria-hidden="true" />
                                 </button>
                               </span>
                             </div>

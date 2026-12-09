@@ -283,7 +283,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
         <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
           <div className="flex items-center gap-3">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold">
-              <Receipt className="w-5 h-5" />
+              <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h2 className="t-dialog font-semibold">{isAr ? 'تحصيل وإصدار وصل الإيجار' : isEn ? 'Rent Collection & Receipt' : 'Encaissement & Quittance de Loyer'}</h2>
@@ -297,7 +297,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               type="button"
               variant="secondary"
               size="xs"
-              icon={<Download size={13} />}
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => void renderCardOrLabelPngBlob(buildQuittanceCardParams()).then((b) => downloadBlobFile(b, `${previewQuittanceCode.toLowerCase()}.png`))}
             >
               PNG
@@ -306,7 +306,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               type="button"
               variant="secondary"
               size="xs"
-              icon={<FileCode2 size={13} />}
+              icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildQuittanceCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `${previewQuittanceCode.toLowerCase()}.svg`)}
             >
               SVG
@@ -315,7 +315,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               type="button"
               variant="secondary"
               size="xs"
-              icon={<Share2 size={13} />}
+              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setShareOpen(true)}
             >
               {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
@@ -324,7 +324,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               type="button"
               variant="secondary"
               size="xs"
-              icon={<Printer size={13} />}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => { if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); }}
             >
               {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
@@ -337,7 +337,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               data-sq-border="none"
               className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -420,7 +420,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
             <div className="flex items-center justify-between t-small font-semibold text-[var(--atr-ink-2)]">
               <span>Décompte Légal de la Quittance · {previewQuittanceCode}</span>
               <span className="flex items-center gap-1" style={{ color: resolvedTemplate.accentColor }}>
-                <Stamp className="w-3.5 h-3.5" />
+                <Stamp size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>Code du Timbre Art. 317</span>
               </span>
             </div>
@@ -502,7 +502,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               <AtriumButton variant="secondary" onClick={onClose} type="button">
                 Annuler
               </AtriumButton>
-              <AtriumButton variant="primary" icon={<Printer size={14} />} type="submit">
+              <AtriumButton variant="primary" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} type="submit">
                 {partialCalc.isPartial ? 'Encaisser Paiement Partiel' : 'Encaisser & Émettre Quittance'}
               </AtriumButton>
             </div>

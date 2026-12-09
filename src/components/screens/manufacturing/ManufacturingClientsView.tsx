@@ -18,7 +18,7 @@ export const ManufacturingClientsView: React.FC = () => {
       tableName="mfg_clients"
       sourceVertical="manufacturing_production"
       entityType="member"
-      headerIcon={<Factory size={22} />}
+      headerIcon={<Factory size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="Donneurs d'Ordres, Distributeurs & Export"
       subtitle="Comptes usine B2B, Incoterms, niveaux QC, plafonds crédit & badges portail RFID/GS1"
       singularLabel="Client Usine"
@@ -69,7 +69,7 @@ export const ManufacturingClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'lots_status',
         label: 'Lots Prêts',
-        icon: <PackageCheck className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><PackageCheck size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client) => {
           const ready = safeFinishedGoods.filter((f) => f.releaseStatus === 'Released').length;
           showToast({

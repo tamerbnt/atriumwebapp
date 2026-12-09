@@ -32,7 +32,7 @@ export const UnifiedPaymentsLedgerPanel: React.FC<UnifiedPaymentsLedgerPanelProp
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Landmark size={16} className="text-[var(--brand-text)]" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Landmark size={20} strokeWidth={1.8} aria-hidden="true" /></span>
           <h3 className="t-label font-semibold">
             {title || (isAr ? 'سجل المدفوعات والشيكات' : isEn ? 'Unified Payments & Instruments Ledger' : 'Journal Unifié des Règlements & Effets')}
           </h3>
@@ -73,7 +73,7 @@ export const UnifiedPaymentsLedgerPanel: React.FC<UnifiedPaymentsLedgerPanelProp
                     type="button"
                     variant="secondary"
                     size="xs"
-                    icon={<ArrowUpRight size={13} />}
+                    icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => transitionChequeStatus(pay.id, 'deposited')}
                   >
                     {isAr ? 'إيداع' : isEn ? 'Deposit' : 'Remettre'}
@@ -84,7 +84,7 @@ export const UnifiedPaymentsLedgerPanel: React.FC<UnifiedPaymentsLedgerPanelProp
                     type="button"
                     variant="primary"
                     size="xs"
-                    icon={<CheckCircle2 size={13} />}
+                    icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => transitionChequeStatus(pay.id, 'cleared')}
                   >
                     {isAr ? 'تحصيل' : isEn ? 'Clear' : 'Encaisser'}
@@ -95,7 +95,7 @@ export const UnifiedPaymentsLedgerPanel: React.FC<UnifiedPaymentsLedgerPanelProp
                     type="button"
                     variant="danger"
                     size="xs"
-                    icon={<AlertTriangle size={13} />}
+                    icon={<AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => transitionChequeStatus(pay.id, 'bounced', isAr ? 'رصيد غير كافٍ' : 'Impayé')}
                   >
                     {isAr ? 'مرفوض' : isEn ? 'Bounce' : 'Impayé'}

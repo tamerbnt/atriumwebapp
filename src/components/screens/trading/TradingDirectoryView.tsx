@@ -441,7 +441,7 @@ export const TradingDirectoryView: React.FC = () => {
               data-sq-border="none"
               className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <Edit size={14} />
+              <Edit size={16} strokeWidth={2} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -455,7 +455,7 @@ export const TradingDirectoryView: React.FC = () => {
               data-sq-border="none"
               className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
             >
-              <Trash2 size={14} />
+              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         ),
@@ -548,7 +548,7 @@ export const TradingDirectoryView: React.FC = () => {
               data-sq-border="none"
               className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <Edit size={14} />
+              <Edit size={16} strokeWidth={2} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -562,7 +562,7 @@ export const TradingDirectoryView: React.FC = () => {
               data-sq-border="none"
               className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
             >
-              <Trash2 size={14} />
+              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         ),
@@ -607,7 +607,7 @@ export const TradingDirectoryView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Users size={22} />}
+        icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_directory_title', 'Partenaires')}
         primaryAction={{
           label:
@@ -618,7 +618,7 @@ export const TradingDirectoryView: React.FC = () => {
               : isAr
               ? 'مورد جديد'
               : 'Nouveau Fournisseur',
-          icon: <Plus size={15} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => {
             setEditingEntity(null);
             setEntityModalOpen(true);
@@ -786,7 +786,7 @@ export const TradingDirectoryView: React.FC = () => {
             }}
             bulkSecondaryAction={{
               label: isAr ? 'تصدير الشركاء' : 'Exporter Partenaires',
-              icon: <Download size={14} />,
+              icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const resolved = resolveBatchSelection(Array.from(ids), filteredClients, (c) => c.id, 1000);
                 if (resolved.selectedItems.length === 0) {
@@ -831,7 +831,7 @@ export const TradingDirectoryView: React.FC = () => {
                     {
                       id: 'cr80_badges',
                       label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
-                      icon: <QrCode size={14} />,
+                      icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: (ids) => {
                         const chosen = filteredClients.filter((c) => ids.has(c.id));
                         if (chosen.length > 0) setBulkSmartPassEntities(chosen);
@@ -900,7 +900,7 @@ export const TradingDirectoryView: React.FC = () => {
               {
                 id: 'doc',
                 label: isAr ? 'إنشاء مستند' : 'Nouveau Document',
-                icon: <FileText size={14} />,
+                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setSelectedEntity(c);
                   setComposerOpen(true);
@@ -909,7 +909,7 @@ export const TradingDirectoryView: React.FC = () => {
               {
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
-                icon: <Edit size={14} />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setEditingEntity(c);
                   setEntityModalOpen(true);
@@ -918,7 +918,7 @@ export const TradingDirectoryView: React.FC = () => {
               {
                 id: 'delete',
                 label: t('action_delete', 'Supprimer'),
-                icon: <Trash2 size={14} />,
+                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                 isDanger: true,
                 onClick: () => {
                   deleteB2bClient(c.id);
@@ -930,7 +930,7 @@ export const TradingDirectoryView: React.FC = () => {
               {
                 id: 'doc',
                 label: '+ Facture/BL',
-                icon: <FileText size={13} />,
+                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setSelectedEntity(c);
                   setComposerOpen(true);
@@ -939,7 +939,7 @@ export const TradingDirectoryView: React.FC = () => {
               {
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
-                icon: <Edit size={13} />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setEditingEntity(c);
                   setEntityModalOpen(true);
@@ -973,7 +973,7 @@ export const TradingDirectoryView: React.FC = () => {
             }}
             bulkSecondaryAction={{
               label: isAr ? 'تصدير الموردين' : 'Exporter Fournisseurs',
-              icon: <Download size={14} />,
+              icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const resolved = resolveBatchSelection(Array.from(ids), filteredSuppliers, (s) => s.id, 1000);
                 if (resolved.selectedItems.length === 0) {
@@ -1015,7 +1015,7 @@ export const TradingDirectoryView: React.FC = () => {
                     {
                       id: 'cr80_badges',
                       label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
-                      icon: <QrCode size={14} />,
+                      icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: (ids) => {
                         const chosen = filteredSuppliers.filter((s) => ids.has(s.id));
                         if (chosen.length > 0) setBulkSmartPassEntities(chosen);
@@ -1083,7 +1083,7 @@ export const TradingDirectoryView: React.FC = () => {
               {
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
-                icon: <Edit size={14} />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setEditingEntity(s);
                   setEntityModalOpen(true);
@@ -1092,7 +1092,7 @@ export const TradingDirectoryView: React.FC = () => {
               {
                 id: 'delete',
                 label: t('action_delete', 'Supprimer'),
-                icon: <Trash2 size={14} />,
+                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                 isDanger: true,
                 onClick: () => {
                   deleteB2bSupplier(s.id);
@@ -1104,7 +1104,7 @@ export const TradingDirectoryView: React.FC = () => {
               {
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
-                icon: <Edit size={13} />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setEditingEntity(s);
                   setEntityModalOpen(true);
@@ -1113,7 +1113,7 @@ export const TradingDirectoryView: React.FC = () => {
               {
                 id: 'delete',
                 label: t('action_delete', 'Supprimer'),
-                icon: <Trash2 size={13} />,
+                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   deleteB2bSupplier(s.id);
                   if (selectedEntity?.id === s.id) setSelectedEntity(null);
@@ -1271,7 +1271,7 @@ export const TradingDirectoryView: React.FC = () => {
                       <EmptyState
                         variant="compact"
                         tone="neutral"
-                        icon={<FileText size={20} />}
+                        icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد مستندات' : isEn ? 'No documents yet' : 'Aucune pièce enregistrée'}
                         description={
                           isAr
@@ -1284,7 +1284,7 @@ export const TradingDirectoryView: React.FC = () => {
                           mode === 'clients'
                             ? {
                                 label: isAr ? 'إنشاء مستند' : isEn ? 'Create document' : 'Créer document',
-                                icon: <Plus size={14} />,
+                                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                                 onClick: () => setComposerOpen(true),
                               }
                             : undefined
@@ -1318,7 +1318,7 @@ export const TradingDirectoryView: React.FC = () => {
                         {
                           id: 'doc',
                           label: '+ Facture/BL',
-                          icon: <FileText size={15} />,
+                          icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => setComposerOpen(true),
                         },
@@ -1327,7 +1327,7 @@ export const TradingDirectoryView: React.FC = () => {
                   {
                     id: 'edit',
                     label: t('action_edit', 'Modifier'),
-                    icon: <Edit size={15} />,
+                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       setEditingEntity(ent);
                       setEntityModalOpen(true);
@@ -1338,7 +1338,7 @@ export const TradingDirectoryView: React.FC = () => {
                         {
                           id: 'smartpass',
                           label: isAr ? 'بطاقة B2B' : isEn ? 'Smart Pass' : 'Carte B2B / QR',
-                          icon: <QrCode size={15} />,
+                          icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => setSmartPassEntity(ent),
                         },
                       ]
@@ -1358,7 +1358,7 @@ export const TradingDirectoryView: React.FC = () => {
                   <InspectorKeyValue
                     label="Téléphone"
                     value={ent.phone || 'Non renseigné'}
-                    icon={<Phone size={13} className="text-[var(--brand-text)]" />}
+                    icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                     mono
                     copyText={ent.phone}
                   />
@@ -1367,7 +1367,7 @@ export const TradingDirectoryView: React.FC = () => {
               </InspectorSection>
               <InspectorWideButton
                 label={t('action_edit', 'Modifier la fiche')}
-                icon={<Edit size={14} />}
+                icon={<Edit size={16} strokeWidth={2} aria-hidden="true" />}
                 tone="neutral"
                 onClick={() => {
                   setEditingEntity(ent);

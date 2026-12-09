@@ -319,11 +319,9 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
               : 'bg-[var(--card)] [--sq-stroke:var(--line)] hover:[--sq-stroke:var(--pri)] text-transparent'
           }`}
         >
-          <Check
-            className={`w-3.5 h-3.5 stroke-[2.5] transition-opacity duration-120 ${
-              isSelected ? 'opacity-100 text-[var(--on-pri)]' : 'opacity-0'
-            }`}
-          />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--on-pri)]">
+            <Check size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" className={`transition-opacity duration-120 ${isSelected ? 'opacity-100' : 'opacity-0'}`} />
+          </span>
         </button>
 
         {/* Track 2: Avatar + Primary Identity + Subline (.who.c-who) */}
@@ -452,7 +450,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
           onToggleExpand?.(rowIdStr);
         }}
       >
-        <ChevronDown className="w-4 h-4" />
+        <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
       </button>
     </div>
   );

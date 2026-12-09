@@ -155,7 +155,7 @@ export const RealEstateDashboardView: React.FC = () => {
               <AtriumButton
                 variant="outline"
                 size="md"
-                icon={<Building2 size={15} />}
+                icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsPropModalOpen(true)}
               >
                 {localizeText(language, 'Nouveau bien', 'Property', 'عقار جديد')}
@@ -163,7 +163,7 @@ export const RealEstateDashboardView: React.FC = () => {
               <AtriumButton
                 variant="primary"
                 size="md"
-                icon={<Key size={15} />}
+                icon={<Key size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsLeaseModalOpen(true)}
               >
                 {localizeText(language, 'Nouveau bail', 'New Lease', 'عقد إيجار')}

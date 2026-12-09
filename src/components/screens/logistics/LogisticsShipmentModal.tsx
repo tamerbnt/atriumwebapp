@@ -309,7 +309,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
               data-sq-border="none"
               className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
             >
-              <Package size={20} />
+              <Package size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h3 className="font-semibold t-card text-[var(--ink)]">
@@ -323,7 +323,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
             onClick={onClose}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -420,7 +420,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
               data-sq-border="solid"
               className="flex items-start gap-2.5 p-3 bg-amber-50 dark:bg-amber-950/30 border-0 [--sq-stroke:#FDE68A] dark:[--sq-stroke:rgba(146,64,14,0.6)] text-amber-800 dark:text-amber-300 t-cap"
             >
-              <AlertCircle size={16} className="shrink-0 mt-0.5" />
+              <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
               <span>
                 {isAr
                   ? `رمز الولاية "${destinationWilaya}" غير مدرج في المرجع — تم تطبيق تعريفة المنطقة الاحتياطية (${currentZone}).`

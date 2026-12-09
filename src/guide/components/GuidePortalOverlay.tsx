@@ -952,7 +952,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
               {/* Row 4: Action Hint (only on clickable steps) */}
               {modalContent.hint ? (
                 <div className="atrium-guide-hint">
-                  <Pointer size={16} strokeWidth={2} className="shrink-0" />
+                  <Pointer size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                   <span>{modalContent.hint}</span>
                 </div>
               ) : null}
@@ -1024,11 +1024,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         role="status"
         aria-hidden={!snap.toastMessage}
       >
-        <Check
-          size={16}
-          strokeWidth={2.2}
-          className="text-[var(--brand-on-dark,#FF8F63)] shrink-0"
-        />
+        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Check size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" className="shrink-0" /></span>
         <span>{snap.toastMessage || ''}</span>
       </div>
     </div>,

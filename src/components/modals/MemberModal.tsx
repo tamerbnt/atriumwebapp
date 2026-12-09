@@ -343,7 +343,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
             aria-label={t('action_close', language)}
             className="w-[var(--seg-m-h,32px)] h-[var(--seg-m-h,32px)] rounded-full grid place-items-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
           >
-            <X size={16} strokeWidth={1.5} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

@@ -611,7 +611,7 @@ export const TradingCatalogView: React.FC = () => {
                     data-sq-border="none"
                     className="p-2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                   >
-                    <Edit size={14} />
+                    <Edit size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -625,7 +625,7 @@ export const TradingCatalogView: React.FC = () => {
                     data-sq-border="none"
                     className="p-2 text-[var(--muted)] hover:text-rose-600 cursor-pointer"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
               ),
@@ -666,7 +666,7 @@ export const TradingCatalogView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<ShoppingBag size={22} />}
+        icon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_catalog_title', 'Catalogue')}
         primaryAction={
           perms.canManageCatalogue
@@ -685,7 +685,7 @@ export const TradingCatalogView: React.FC = () => {
                     : isAr
                     ? 'خدمة جديدة'
                     : 'Nouvelle Prestation',
-                icon: <Plus size={15} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: handleOpenAdd,
                 dataAction:
                   activeTab === 'products'
@@ -765,7 +765,7 @@ export const TradingCatalogView: React.FC = () => {
         <ScreenPod>
           {!perms.canManageCatalogue && (
             <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
-              <ShieldAlert size={15} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span>{boutiqueStrings.readOnlyBanner}</span>
             </div>
           )}
@@ -818,7 +818,7 @@ export const TradingCatalogView: React.FC = () => {
             {filteredPriceLists.length === 0 ? (
               <div className="min-h-[330px] flex flex-col">
                 <CollectionEmptyState
-                  icon={<ShoppingBag size={24} />}
+                  icon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={t(
                     'trading_pricelists_empty',
                     isAr
@@ -892,7 +892,7 @@ export const TradingCatalogView: React.FC = () => {
                                   data-sq-border="none"
                                   className="p-2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                                 >
-                                  <Edit size={14} />
+                                  <Edit size={16} strokeWidth={2} aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
@@ -902,7 +902,7 @@ export const TradingCatalogView: React.FC = () => {
                                   data-sq-border="none"
                                   className="p-2 text-[var(--muted)] hover:text-rose-600 cursor-pointer"
                                 >
-                                  <Trash2 size={14} />
+                                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                                 </button>
                               </div>
                             )}
@@ -1025,7 +1025,7 @@ export const TradingCatalogView: React.FC = () => {
               actions.push({
                 id: 'replenish',
                 label: '+10 Stock',
-                icon: <PackagePlus size={14} />,
+                icon: <PackagePlus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleReplenishStock(p, 10),
               });
             }
@@ -1033,13 +1033,13 @@ export const TradingCatalogView: React.FC = () => {
               {
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
-                icon: <Edit size={14} />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleEdit(p),
               },
               {
                 id: 'delete',
                 label: t('action_delete', 'Supprimer'),
-                icon: <Trash2 size={14} />,
+                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                 isDanger: true,
                 onClick: () => {
                   deleteProduct(p.id);
@@ -1055,7 +1055,7 @@ export const TradingCatalogView: React.FC = () => {
               {
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
-                icon: <Edit size={13} />,
+                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleEdit(p),
               },
             ];
@@ -1063,7 +1063,7 @@ export const TradingCatalogView: React.FC = () => {
               actions.unshift({
                 id: 'replenish',
                 label: '+10 Stock',
-                icon: <PackagePlus size={13} />,
+                icon: <PackagePlus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleReplenishStock(p, 10),
               });
             }
@@ -1079,7 +1079,7 @@ export const TradingCatalogView: React.FC = () => {
             setTvaFilter('all');
             setSearchQuery('');
           }}
-          emptyIcon={<ShoppingBag size={24} />}
+          emptyIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
           emptyTitle={
             displayTab === 'services'
               ? isAr
@@ -1243,7 +1243,7 @@ export const TradingCatalogView: React.FC = () => {
                       <InspectorSection index={1} title={isAr ? 'تزويد سريع' : 'Réapprovisionnement rapide'}>
                         <InspectorWideButton
                           label="+10 Stock immédiat"
-                          icon={<PackagePlus size={14} />}
+                          icon={<PackagePlus size={16} strokeWidth={2} aria-hidden="true" />}
                           tone="accent"
                           onClick={() => handleReplenishStock(prod, 10)}
                         />
@@ -1292,7 +1292,7 @@ export const TradingCatalogView: React.FC = () => {
                           {
                             id: 'replenish',
                             label: '+10 Stock',
-                            icon: <PackagePlus size={15} />,
+                            icon: <PackagePlus size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => handleReplenishStock(prod, 10),
                           },
@@ -1300,7 +1300,7 @@ export const TradingCatalogView: React.FC = () => {
                     {
                       id: 'edit',
                       label: t('action_edit', 'Modifier'),
-                      icon: <Edit size={15} />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleEdit(prod),
                     },
                   ]}
@@ -1485,7 +1485,7 @@ export const TradingCatalogView: React.FC = () => {
                   type="button"
                   variant="secondary"
                   size="xs"
-                  icon={<Plus size={13} />}
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() =>
                     setPlItems((prev) => [
                       ...prev,
@@ -1579,7 +1579,7 @@ export const TradingCatalogView: React.FC = () => {
                         onClick={() => setPlItems((prev) => prev.filter((_, i) => i !== idx))}
                         className="p-1.5 text-[var(--muted)] hover:text-rose-600 cursor-pointer"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                       </button>
                     </div>
                   </div>

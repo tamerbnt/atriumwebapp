@@ -583,13 +583,13 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
       {
         id: 'next',
         label: isAr ? 'تقديم' : 'Avancer',
-        icon: <ChevronRight size={14} />,
+        icon: <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleNextStatus(o),
       },
       {
         id: 'req',
         label: isAr ? 'قطع' : 'Pièces',
-        icon: <Package size={14} />,
+        icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setInspectedOrder(o);
           setIsRequisitionModalOpen(true);
@@ -604,19 +604,19 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
       {
         id: 'next',
         label: isAr ? 'تقديم المرحلة' : 'Avancer étape',
-        icon: <ChevronRight size={14} />,
+        icon: <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleNextStatus(o),
       },
       {
         id: 'print',
         label: isAr ? 'طباعة OR' : isEn ? 'Job Card' : 'Fiche Atelier',
-        icon: <Printer size={14} />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openPrintJobCard(o),
       },
       {
         id: 'req',
         label: isAr ? 'صرف قطع' : 'Sortir Pièce',
-        icon: <Package size={14} />,
+        icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setInspectedOrder(o);
           setIsRequisitionModalOpen(true);
@@ -834,7 +834,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Wrench size={26} />}
+        icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={
           isAr
             ? 'الإصلاحات'
@@ -851,7 +851,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             type="button"
             tone="soft"
             size={32}
-            leading={<QrCode size={14} />}
+            leading={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => setIsScannerOpen(true)}
           >
             {isAr ? 'مسح OR / قطعة' : isEn ? 'Scan RO / Part' : 'Scanner OR'}
@@ -859,7 +859,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         }
         primaryAction={{
           label: isAr ? 'فتح أمر تصليح (OR)' : isEn ? 'New Repair Order' : 'Nouvel OR (Entrée)',
-          icon: <Plus size={16} strokeWidth={2.5} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsOrderModalOpen(true),
           dataAction: 'garage-wo',
         }}
@@ -948,7 +948,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-2">
-              <Wrench size={14} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wrench size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               {isAr ? 'حالة جسور الرفع والورشة في الوقت الفعلي' : 'Occupation Temps Réel des Ponts & Postes Atelier'}
             </span>
             <span className="t-small font-medium text-[var(--muted)]">
@@ -1071,7 +1071,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                       <KineticEmptyStateMotion motionKey={`garage-col-${col.id}`}>
                         <EmptyState
                           variant="compact"
-                          icon={<Wrench />}
+                          icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
                           title={isAr ? 'لا توجد سيارات' : 'Aucun véhicule'}
                         />
                       </KineticEmptyStateMotion>
@@ -1127,7 +1127,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                             className="w-full py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--atr-ink-2)] t-small font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
                           >
                             <span>{isAr ? 'تقديم المرحلة' : 'Avancer étape'}</span>
-                            <ArrowRight size={10} />
+                            <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
                           </button>
                         </div>
                         </div>
@@ -1165,7 +1165,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             onSelectionChange={setSelectedIds}
             bulkSecondaryAction={{
               label: isAr ? 'تقديم المرحلة للمحدد' : 'Avancer étape atelier',
-              icon: <ArrowRight size={14} />,
+              icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const count = ids.size;
                 runUndoBatch(
@@ -1238,19 +1238,19 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
               {
                 id: 'next',
                 label: isAr ? 'تقديم المرحلة' : 'Avancer étape',
-                icon: <ChevronRight size={13} />,
+                icon: <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleNextStatus(order),
               },
               {
                 id: 'print',
                 label: isAr ? 'بطاقة OR' : isEn ? 'Job Card' : 'Fiche OR',
-                icon: <Printer size={13} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => openPrintJobCard(order),
               },
               {
                 id: 'req',
                 label: isAr ? 'صرف قطع' : 'Pièces',
-                icon: <Package size={13} />,
+                icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setInspectedOrder(order);
                   setIsRequisitionModalOpen(true);
@@ -1331,7 +1331,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                   <InspectorWideButton
                     tone="accent"
                     label={isAr ? 'صرف قطعة من المخزن' : 'Sortir une pièce magasin'}
-                    icon={<Plus className="w-4 h-4" />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setIsRequisitionModalOpen(true)}
                   />
                 </InspectorSection>
@@ -1341,7 +1341,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                       <EmptyState
                         variant="compact"
                         tone="neutral"
-                        icon={<Package size={20} />}
+                        icon={<Package size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد قطع مصروفة' : isEn ? 'No parts issued' : 'Aucune pièce réquisitionnée'}
                         description={
                           isAr
@@ -1352,7 +1352,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                         }
                         secondaryAction={{
                           label: isAr ? 'صرف قطعة' : isEn ? 'Issue part' : 'Sortir une pièce',
-                          icon: <Plus size={14} />,
+                          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => setIsRequisitionModalOpen(true),
                         }}
                       />
@@ -1444,7 +1444,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                           {
                             id: 'next',
                             label: isAr ? 'المرحلة التالية' : 'Étape +',
-                            icon: <ArrowRight className="w-[18px] h-[18px]" />,
+                            icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => handleNextStatus(order),
                           },
@@ -1453,13 +1453,13 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                     {
                       id: 'part',
                       label: isAr ? 'صرف قطعة' : 'Pièce +',
-                      icon: <Package className="w-[18px] h-[18px]" />,
+                      icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setIsRequisitionModalOpen(true),
                     },
                     {
                       id: 'print_ro',
                       label: isAr ? 'طباعة' : isEn ? 'Job Card' : 'Fiche OR',
-                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => openPrintJobCard(order),
                     },
                   ]}
@@ -1576,14 +1576,14 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--atr-divider)]">
-                      <Button type="button" tone="soft" size={32} leading={<Printer size={13} />} onClick={() => openPrintJobCard(order)}>
+                      <Button type="button" tone="soft" size={32} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => openPrintJobCard(order)}>
                         {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer OR'}
                       </Button>
                       <Button
                         type="button"
                         tone="soft"
                         size={32}
-                        leading={<Download size={13} />}
+                        leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={async () => {
                           const blob = await renderCardOrLabelPngBlob({
                             title: `${order.orderNumber} · ${order.vehiclePlate}`,
@@ -1603,7 +1603,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                         type="button"
                         tone="soft"
                         size={32}
-                        leading={<Download size={13} />}
+                        leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => {
                           const svg = exportCompositeCardSvgMarkup({
                             title: `${order.orderNumber} · ${order.vehiclePlate}`,
@@ -1619,7 +1619,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                       >
                         SVG
                       </Button>
-                      <Button type="button" tone="soft" size={32} leading={<Share2 size={13} />} onClick={() => setShareRoOrder(order)}>
+                      <Button type="button" tone="soft" size={32} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareRoOrder(order)}>
                         {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
                       </Button>
                     </div>
@@ -1667,7 +1667,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         >
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-              <Boxes size={16} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Boxes size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{isAr ? 'صرف قطعة غيار لأمر التصليح' : 'Sortie Pièce Magasin (Réquisition)'}</span>
             </h3>
             <button
@@ -1676,7 +1676,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleRequisitionSubmit} className="space-y-4">

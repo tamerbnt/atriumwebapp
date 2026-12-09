@@ -136,17 +136,17 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 				<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[95vh] flex flex-col print:p-0 print:shadow-none print:max-h-none print-format-a4">
 					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 shrink-0 print:hidden">
 						<div className="flex items-center gap-2">
-							<ShieldCheck size={20} className="text-[var(--brand-text)]" />
+							<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
 							<h3 className="font-semibold t-label text-[var(--ink)]">
 								{isAr ? 'بيان الشحن القانوني (المرسوم التنفيذي 05-468)' : isEn ? 'Road Waybill (Decree 05-468)' : 'Lettre de Voiture Routière (Décret 05-468)'}
 							</h3>
 						</div>
 						<div className="flex flex-wrap items-center gap-1.5">
-							<AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={13} />}>PNG</AtriumButton>
-							<AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={13} />}>SVG</AtriumButton>
-							<AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={13} />}>{isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}</AtriumButton>
-							<AtriumButton variant="primary" size="sm" onClick={handlePrint} icon={<Printer size={14} />}>{isAr ? 'طباعة الوثيقة' : isEn ? 'Print A4' : 'Imprimer'}</AtriumButton>
-							<button type="button" aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={18} /></button>
+							<AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</AtriumButton>
+							<AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</AtriumButton>
+							<AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}</AtriumButton>
+							<AtriumButton variant="primary" size="sm" onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? 'طباعة الوثيقة' : isEn ? 'Print A4' : 'Imprimer'}</AtriumButton>
+							<button type="button" aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 						</div>
 					</div>
 					<div className="printable-document overflow-y-auto flex-1 p-6 bg-white text-black border border-black/[0.14] rounded-[var(--r-card,16px)] space-y-6 font-sans t-cap print:border-0 print:p-4">

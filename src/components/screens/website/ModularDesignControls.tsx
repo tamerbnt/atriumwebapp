@@ -497,7 +497,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Palette size={15} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Palette size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="t-small font-semibold text-[var(--ink)]">
                   {s.studioBackgroundTitle}
                 </h3>
@@ -546,7 +546,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                       <span className="truncate">
                         {s[preset.labelKey as keyof typeof s] as string}
                       </span>
-                      {active && <CheckCircle2 size={13} />}
+                      {active && <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     </div>
                     <div className="text-[10px] opacity-75 mt-1 font-mono tabular-nums">
                       AA {contrast.toFixed(1)}:1
@@ -565,7 +565,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ImageIcon size={15} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ImageIcon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="t-small font-semibold text-[var(--ink)]">
                   Hero Artwork & Media
                 </h3>
@@ -574,7 +574,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                 type="button"
                 tone="soft"
                 size="sm"
-                leading={<RefreshCw size={12} />}
+                leading={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   onPatchDraft({
                     draftContent: {
@@ -681,7 +681,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                     type="button"
                     tone="soft"
                     size="sm"
-                    leading={<Upload size={13} />}
+                    leading={<Upload size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => heroPhotoInputRef.current?.click()}
                   >
                     {s.studioHeroUploadPhoto}
@@ -691,7 +691,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                       type="button"
                       tone="soft"
                       size="sm"
-                      leading={<Trash2 size={12} />}
+                      leading={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => {
                         const oldPath = site.draftContent.heroPhotoPath;
                         onPatchDraft({
@@ -860,7 +860,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
           className="p-4 bg-[var(--card)] space-y-3"
         >
           <div className="flex items-center gap-2">
-            <Layers size={15} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <div>
               <h3 className="t-small font-semibold text-[var(--ink)]">
                 {s.studioModulesTitle}
@@ -943,7 +943,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                             aria-label={s.studioMoveUp}
                             onClick={() => moveMiddleModule(mod.id, -1)}
                           >
-                            <ArrowUp size={12} />
+                            <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
                           </Button>
                           <Button
                             type="button"
@@ -958,7 +958,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                             aria-label={s.studioMoveDown}
                             onClick={() => moveMiddleModule(mod.id, 1)}
                           >
-                            <ArrowDown size={12} />
+                            <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
                           </Button>
                         </>
                       )}
@@ -973,15 +973,11 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                           onClick={() => removeCustomModule(mod.id)}
                           className="text-rose-600 dark:text-rose-400"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </Button>
                       )}
                       {mod.locked ? (
-                        <Lock
-                          size={14}
-                          className="text-[var(--muted)] mx-1 shrink-0"
-                          aria-label={s.studioLockedAnchor}
-                        />
+                        <span className="inline-flex items-center justify-center shrink-0 mx-1 text-[var(--muted)]"><Lock aria-label={s.studioLockedAnchor} size={20} strokeWidth={1.8} aria-hidden="true" className="mx-1 shrink-0" /></span>
                       ) : (
                         <Toggle
                           size="sm"
@@ -1086,7 +1082,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                       type="button"
                       tone="soft"
                       size="sm"
-                      leading={<Plus size={12} />}
+                      leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => addSectionByKind(choice.kind)}
                     >
                       {lbl}
@@ -1104,7 +1100,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
           {/* Locations Accordion */}
           <SettingsAccordionRow
             id="locations"
-            icon={<MapPin size={16} />}
+            icon={<MapPin size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={s.studioLocationSearch}
             summary={`${locations.length} ${s.branchSwitcher}`}
             isExpanded={contentExpandGroup.isExpanded('locations')}
@@ -1121,7 +1117,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
           {/* Team Members Accordion */}
           <SettingsAccordionRow
             id="team"
-            icon={<Users size={16} />}
+            icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={s.studioStaffAvatarsTitle}
             summary={`${mergedTeamMembers.filter((m) => m.isVisible !== false).length} / ${mergedTeamMembers.length}`}
             isExpanded={contentExpandGroup.isExpanded('team')}
@@ -1182,7 +1178,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                           aria-label={s.studioMoveUp}
                           onClick={() => moveTeamMember(member.id, -1)}
                         >
-                          <ArrowUp size={12} />
+                          <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
                         </Button>
                         <Button
                           type="button"
@@ -1194,10 +1190,10 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                           aria-label={s.studioMoveDown}
                           onClick={() => moveTeamMember(member.id, 1)}
                         >
-                          <ArrowDown size={12} />
+                          <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
                         </Button>
                         <label className="px-2.5 py-1.5 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer font-medium inline-flex items-center gap-1 transition-colors">
-                          <Upload size={11} />
+                          <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
                           <span>{s.studioUploadAvatar}</span>
                           <input
                             type="file"
@@ -1263,7 +1259,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                             }}
                             className="text-rose-600 dark:text-rose-400"
                           >
-                            <Trash2 size={12} />
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                           </Button>
                         )}
                       </div>
@@ -1293,7 +1289,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
                   type="button"
                   tone="accent"
                   size="sm"
-                  leading={<Plus size={12} />}
+                  leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     if (!newTeamName.trim()) return;
                     const entry: SiteTeamMemberRecord = {

@@ -169,7 +169,7 @@ export const TradingDashboardView: React.FC = () => {
             <AtriumButton
               variant="primary"
               size="md"
-              icon={<FilePlus2 size={15} />}
+              icon={<FilePlus2 size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setIsComposerOpen(true)}
             >
               {localizeText(language, 'Nouveau document B2B', 'New B2B Doc', 'وثيقة تجارية جديدة')}

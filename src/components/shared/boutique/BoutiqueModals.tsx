@@ -44,7 +44,7 @@ export const BoutiqueModalFrame: React.FC<{
           aria-label="Close"
           className="w-8 h-8 rounded-full hover:bg-[var(--atr-soft)] text-[var(--text-2)] hover:text-[var(--text-1)] grid place-items-center cursor-pointer shrink-0"
         >
-          <X size={16} />
+          <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
       <div className="overflow-y-auto min-h-0">{children}</div>
@@ -155,7 +155,7 @@ export const TicketQuantityKeypadModal: React.FC<{
             aria-label="Backspace"
             className="h-[46px] rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-soft)] text-[var(--text-1)] grid place-items-center cursor-pointer"
           >
-            <Delete size={17} />
+            <Delete size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -166,7 +166,7 @@ export const TicketQuantityKeypadModal: React.FC<{
           <AtriumButton
             variant="primary"
             size="sm"
-            icon={<Check size={15} />}
+            icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => {
               onApply(clamped);
               onClose();
@@ -337,7 +337,7 @@ export const RetourRefundModal: React.FC<{
               <AtriumButton
                 variant="primary"
                 size="sm"
-                icon={<Undo2 size={15} />}
+                icon={<Undo2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={handleConfirm}
               >
                 {strings.confirmReturn}
@@ -438,7 +438,7 @@ export const ThermalReceiptModal: React.FC<{
           <AtriumButton
             variant="primary"
             size="sm"
-            icon={<Printer size={15} />}
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => window.print()}
           >
             {strings.printNow}

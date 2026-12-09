@@ -1,6 +1,9 @@
 export { Button } from './components/Button/Button';
 export type { ButtonProps, Tone } from './components/Button/Button';
 
+export { Icon } from './components/Icon/Icon';
+export type { IconProps, IconVariant } from './components/Icon/Icon';
+
 export { IconButton, Badge, StatusDot } from './components/IconButton/IconButton';
 export type { IconButtonProps, BadgeProps } from './components/IconButton/IconButton';
 

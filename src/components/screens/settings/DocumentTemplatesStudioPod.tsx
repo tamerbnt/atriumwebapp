@@ -249,7 +249,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
               style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
-              <FileText size={20} strokeWidth={1.5} />
+              <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-0.5">
               <h3 className="t-pod text-[var(--ink)]">
@@ -272,7 +272,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
               <AtriumButton
                 type="button"
                 size="sm"
-                icon={<Plus size={15} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => openCloneOrCreate(visibleGroups[0].templates[0], true)}
               >
                 {L('New Template', 'Nouveau modèle', 'نموذج جديد')}
@@ -351,9 +351,9 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       {isOpen ? (
-                        <ChevronDown size={15} className="text-[var(--muted)] shrink-0" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
                       ) : (
-                        <ChevronRight size={15} className="text-[var(--muted)] shrink-0" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
                       )}
                       <span className="t-small font-semibold text-[var(--ink)] truncate">
                         {group.label}
@@ -403,7 +403,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                                   type="button"
                                   variant="ghost"
                                   size="sm"
-                                  icon={<Star size={13} />}
+                                  icon={<Star size={16} strokeWidth={2} aria-hidden="true" />}
                                   onClick={() => {
                                     setDefaultPrintTemplate(group.docTypeKey, tpl.id);
                                     showToast({
@@ -422,7 +422,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    icon={<Copy size={13} />}
+                                    icon={<Copy size={16} strokeWidth={2} aria-hidden="true" />}
                                     onClick={() => openCloneOrCreate(tpl, Boolean(tpl.isPlatformDefault))}
                                   >
                                     {tpl.isPlatformDefault
@@ -436,7 +436,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                                       className="p-1.5 rounded-[8px] text-[var(--text-2)] hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
                                       title={L('Delete template', 'Supprimer', 'حذف')}
                                     >
-                                      <Trash2 size={14} />
+                                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                                     </button>
                                   )}
                                 </>
@@ -567,7 +567,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                           active ? 'ring-2 ring-offset-2 ring-[var(--text-1)]' : ''
                         }`}
                       >
-                        {active && <Check size={13} />}
+                        {active && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                       </button>
                     );
                   })}
@@ -853,13 +853,13 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                 {/* Bottom QR / Stamp / Signature */}
                 <div className="pt-3 border-t border-neutral-200 flex items-end justify-between gap-2 text-[10px] text-neutral-600">
                   <div className="flex items-center gap-2">
-                    {editorTemplate.showQr && <QrCode size={26} className="text-neutral-700" />}
+                    {editorTemplate.showQr && <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><QrCode size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                     <span>{editorTemplate.footerNote}</span>
                   </div>
                   <div className="flex items-center gap-4">
                     {editorTemplate.showStamp && (
                       <div className="flex items-center gap-1 border border-dashed border-neutral-300 px-2 py-1 rounded">
-                        <Stamp size={12} />
+                        <Stamp size={20} strokeWidth={1.8} aria-hidden="true" />
                         <span>{editorTemplate.signatureLeftLabel || 'Cachet'}</span>
                       </div>
                     )}
@@ -884,7 +884,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                 >
                   {L('Cancel', 'Annuler', 'إلغاء')}
                 </AtriumButton>
-                <AtriumButton type="submit" size="sm" icon={<Save size={14} />}>
+                <AtriumButton type="submit" size="sm" icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}>
                   {L('Save Template', 'Enregistrer le modèle', 'حفظ القالب')}
                 </AtriumButton>
               </div>

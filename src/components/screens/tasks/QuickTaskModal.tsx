@@ -338,7 +338,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
         {!editingTask && (
           <div className="flex flex-col gap-1">
             <span className="t-cap text-[var(--text-2)] flex items-center gap-1.5">
-              <CheckSquare size={14} strokeWidth={1.5} />
+              <CheckSquare size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>{L('Category Starter Preset', 'Modèle métier', 'نموذج جاهز للنشاط')}</span>
             </span>
             <LabelSelect
@@ -434,7 +434,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
         >
           <div className="flex items-center justify-between gap-2">
             <span className="t-cap font-semibold text-[var(--text-2)] flex items-center gap-1.5">
-              <Calendar size={13} strokeWidth={1.6} />
+              <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>{L('Schedule & Due Time', 'Échéance planifiée', 'موعد الاستحقاق')}</span>
             </span>
             <div className="flex items-center gap-1.5">
@@ -497,7 +497,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Users size={14} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span className="t-small font-semibold text-[var(--ink)]">
                   {L(
                     'Assign Staff Members (One or Many)',
@@ -534,7 +534,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
             {activeStaff.length === 0 ? (
               <EmptyState
                 variant="compact"
-                icon={<Users size={18} />}
+                icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={L('No active staff available', 'Aucun membre actif disponible', 'لا يوجد موظفون نشطون')}
                 description={L(
                   'Tasks will be placed in the team pool until staff members are added.',
@@ -598,7 +598,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
                             : 'border-[var(--atr-divider)] bg-transparent text-transparent'
                         }`}
                       >
-                        <Check size={12} strokeWidth={2.5} />
+                        <Check size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />
                       </span>
                     </button>
                   );
@@ -639,7 +639,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
                     className="text-rose-600 dark:text-rose-400 hover:opacity-80 cursor-pointer shrink-0"
                     aria-label={L('Remove step', 'Supprimer étape', 'حذف الخطوة')}
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -665,7 +665,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
               type="button"
               tone="soft"
               size="md"
-              leading={<Plus size={14} />}
+              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={handleAddChecklistDraft}
             >
               {L('Add', 'Ajouter', 'إضافة')}
@@ -703,8 +703,8 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
 
         <div className="flex items-center justify-between pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
           <span className="t-cap text-[var(--text-3)] flex items-center gap-1.5">
-            <Users size={13} strokeWidth={1.5} />
-            <Link2 size={13} strokeWidth={1.5} />
+            <Users size={20} strokeWidth={1.8} aria-hidden="true" />
+            <Link2 size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{category}</span>
           </span>
           <div className="flex items-center gap-[var(--s2,8px)]">

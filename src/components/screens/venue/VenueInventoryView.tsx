@@ -219,20 +219,20 @@ export const VenueInventoryView: React.FC = () => {
       opts.push({
         value: 'caisse',
         label: boutiqueStrings.tabCaisse,
-        icon: <ShoppingBag size={15} />,
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
     opts.push({
       value: 'catalog',
       label: boutiqueStrings.tabCatalogue,
-      icon: <Boxes size={15} />,
+      icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
       count: maintenanceAlertCount > 0 ? maintenanceAlertCount : undefined,
     });
     if (perms.canViewSuppliers) {
       opts.push({
         value: 'fournisseurs',
         label: boutiqueStrings.tabSuppliers,
-        icon: <Truck size={15} />,
+        icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
     opts.push(
@@ -978,14 +978,14 @@ export const VenueInventoryView: React.FC = () => {
   return (
     <div className="space-y-6">
       <ScreenHeaderBar
-        icon={<DoorOpen size={22} />}
+        icon={<DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('venue_inv_title')}
         primaryAction={
           perms.canManageCatalogue
             ? {
                 label: t('venue_inv_btn_new_space'),
                 onClick: handleOpenAdd,
-                icon: <Plus size={16} strokeWidth={2.5} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'new-venue-space',
               }
             : undefined
@@ -1107,7 +1107,7 @@ export const VenueInventoryView: React.FC = () => {
           <ScreenPod>
         {!perms.canManageCatalogue && (
           <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
-            <ShieldAlert size={15} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span>{boutiqueStrings.readOnlyBanner}</span>
           </div>
         )}
@@ -1209,7 +1209,7 @@ export const VenueInventoryView: React.FC = () => {
             perms.canManageCatalogue
               ? {
                   label: isAr ? 'تعيين كمتاحة' : isFr ? 'Rendre Disponible' : 'Mark Available',
-                  icon: <Check size={13} />,
+                  icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: (ids: Set<string>) => {
                     if (ids.size === 0) return;
                     runUndoBatch(
@@ -1327,7 +1327,7 @@ export const VenueInventoryView: React.FC = () => {
               actions.push({
                 id: 'book',
                 label: t('venue_btn_reserve'),
-                icon: <Calendar size={14} />,
+                icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setSelectedUnitForBooking(u.id);
                   setIsBookingModalOpen(true);
@@ -1339,13 +1339,13 @@ export const VenueInventoryView: React.FC = () => {
                 {
                   id: 'toggle',
                   label: isAr ? 'تبديل الحالة' : 'Statut',
-                  icon: <Power size={14} />,
+                  icon: <Power size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleToggleStatus(u),
                 },
                 {
                   id: 'edit',
                   label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-                  icon: <Edit2 size={14} />,
+                  icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleOpenEdit(u),
                 }
               );
@@ -1358,7 +1358,7 @@ export const VenueInventoryView: React.FC = () => {
               actions.push({
                 id: 'book',
                 label: t('venue_reserve_space'),
-                icon: <Calendar size={13} />,
+                icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setSelectedUnitForBooking(u.id);
                   setIsBookingModalOpen(true);
@@ -1369,7 +1369,7 @@ export const VenueInventoryView: React.FC = () => {
               actions.push({
                 id: 'toggle',
                 label: u.status,
-                icon: <Power size={13} />,
+                icon: <Power size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleToggleStatus(u),
               });
             }
@@ -1379,7 +1379,7 @@ export const VenueInventoryView: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           activeChips={activeChips}
-          emptyIcon={<DoorOpen size={24} />}
+          emptyIcon={<DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />}
           emptyTitle={t('venue_no_spaces_filter')}
           emptyDescription={
             isAr
@@ -1412,7 +1412,7 @@ export const VenueInventoryView: React.FC = () => {
                   <AtriumButton
                     variant="primary"
                     size="sm"
-                    icon={<Plus size={14} />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       handleOpenAdd();
                       setType('Vehicle');
@@ -1428,7 +1428,7 @@ export const VenueInventoryView: React.FC = () => {
                   <EmptyState
                     variant="compact"
                     tone="neutral"
-                    icon={<DoorOpen size={20} />}
+                    icon={<DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={
                       isAr
                         ? 'لا توجد مركبات في الأسطول'
@@ -1447,7 +1447,7 @@ export const VenueInventoryView: React.FC = () => {
                       perms.canManageCatalogue
                         ? {
                             label: t('venue_type_vehicle'),
-                            icon: <Plus size={14} />,
+                            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               handleOpenAdd();
                               setType('Vehicle');
@@ -1475,7 +1475,7 @@ export const VenueInventoryView: React.FC = () => {
                           </strong>
                           {al?.needsAttention && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 font-semibold">
-                              <AlertTriangle size={11} /> Attention
+                              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> Attention
                             </span>
                           )}
                         </div>
@@ -1592,7 +1592,7 @@ export const VenueInventoryView: React.FC = () => {
                   <AtriumButton
                     variant="primary"
                     size="sm"
-                    icon={<Plus size={14} />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       handleOpenAdd();
                       setType('Gear');
@@ -1608,7 +1608,7 @@ export const VenueInventoryView: React.FC = () => {
                   <EmptyState
                     variant="compact"
                     tone="neutral"
-                    icon={<Boxes size={20} />}
+                    icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={
                       isAr
                         ? 'لا توجد معدات مسجلة'
@@ -1627,7 +1627,7 @@ export const VenueInventoryView: React.FC = () => {
                       perms.canManageCatalogue
                         ? {
                             label: t('venue_type_gear'),
-                            icon: <Plus size={14} />,
+                            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               handleOpenAdd();
                               setType('Gear');
@@ -1826,7 +1826,7 @@ export const VenueInventoryView: React.FC = () => {
                     onClick={() => deleteRentalPricingRule(r.id)}
                     className="text-black/55 hover:text-red-500 cursor-pointer"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -1881,7 +1881,7 @@ export const VenueInventoryView: React.FC = () => {
                       onClick={() => deleteRentalContractTemplate(tpl.id)}
                       className="text-black/55 hover:text-red-500 cursor-pointer"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -1957,7 +1957,7 @@ export const VenueInventoryView: React.FC = () => {
                     <KineticEmptyStateMotion motionKey={`venue-inv-plan-${unit.id}`}>
                       <EmptyState
                         variant="compact"
-                        icon={<Calendar />}
+                        icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={
                           isFr
                             ? 'Aucun créneau planifié sur cet espace.'
@@ -1987,7 +1987,7 @@ export const VenueInventoryView: React.FC = () => {
                 {!perms.isReadOnlyAuditor && (
                   <InspectorWideButton
                     label={t('venue_reserve_space')}
-                    icon={<Calendar size={14} />}
+                    icon={<Calendar size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => {
                       setSelectedUnitForBooking(unit.id);
@@ -2037,7 +2037,7 @@ export const VenueInventoryView: React.FC = () => {
                           {
                             id: 'book',
                             label: t('venue_btn_reserve'),
-                            icon: <Calendar size={15} />,
+                            icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => {
                               setSelectedUnitForBooking(unit.id);
@@ -2051,13 +2051,13 @@ export const VenueInventoryView: React.FC = () => {
                           {
                             id: 'toggle',
                             label: localizeStatus(unit.status, language),
-                            icon: <Power size={15} />,
+                            icon: <Power size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => handleToggleStatus(unit),
                           },
                           {
                             id: 'edit',
                             label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-                            icon: <Edit2 size={15} />,
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => handleOpenEdit(unit),
                           },
                         ]
@@ -2146,7 +2146,7 @@ export const VenueInventoryView: React.FC = () => {
                 onClick={() => setIsAddModalOpen(false)}
                 className="w-8 h-8 rounded-full bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
               >
-                <X size={15} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSaveUnit} className="p-6 space-y-4">
@@ -2283,7 +2283,7 @@ export const VenueInventoryView: React.FC = () => {
                 >
                   {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
                 </button>
-                <AtriumButton type="submit" variant="primary" icon={<Check size={14} />}>
+                <AtriumButton type="submit" variant="primary" icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
                   {unitToEdit ? t('venue_inv_btn_edit') : t('venue_inv_btn_save')}
                 </AtriumButton>
               </div>

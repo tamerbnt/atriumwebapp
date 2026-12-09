@@ -649,11 +649,11 @@ export const TradingInventoryView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Boxes size={22} />}
+        icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_inventory_title', 'Stocks')}
         primaryAction={{
           label: t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement'),
-          icon: <Plus size={15} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setMovementModalOpen(true),
           dataAction: 'trading-transfer',
         }}
@@ -662,7 +662,7 @@ export const TradingInventoryView: React.FC = () => {
             variant="secondary"
             size="md"
             onClick={() => setNewDepotModalOpen(true)}
-            icon={<Building2 size={14} />}
+            icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
           >
             <span>{t('trading_inventory_new_depot', 'Nouveau Dépôt')}</span>
           </AtriumButton>
@@ -747,7 +747,7 @@ export const TradingInventoryView: React.FC = () => {
                     data-sq-border="none"
                     className="w-8 h-8 bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)]"
                   >
-                    <Warehouse size={16} />
+                    <Warehouse size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <div>
                     <span className="t-small font-semibold text-[var(--ink)]">
@@ -896,7 +896,7 @@ export const TradingInventoryView: React.FC = () => {
               {
                 id: 'batch_barcodes',
                 label: isAr ? 'طباعة الملصقات' : isEn ? 'Print Labels' : 'Étiquettes Code-Barres',
-                icon: <Barcode size={14} />,
+                icon: <Barcode size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (ids) => {
                   const chosen = products.filter((p) => ids.has(p.id));
                   if (chosen.length > 0) {
@@ -958,7 +958,7 @@ export const TradingInventoryView: React.FC = () => {
               {
                 id: 'barcode',
                 label: isAr ? 'طباعة باركود' : isEn ? 'Print Barcode' : 'Étiquette',
-                icon: <Barcode size={14} />,
+                icon: <Barcode size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () =>
                   setBarcodePrintTarget({
                     code: p.barcode || p.sku || p.id,
@@ -971,7 +971,7 @@ export const TradingInventoryView: React.FC = () => {
               {
                 id: 'move',
                 label: 'Mouvement Stock',
-                icon: <Boxes size={14} />,
+                icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setMovementModalOpen(true),
               },
             ]}
@@ -979,7 +979,7 @@ export const TradingInventoryView: React.FC = () => {
               {
                 id: 'barcode',
                 label: isAr ? 'باركود' : isEn ? 'Barcode' : 'Étiquette',
-                icon: <Barcode size={13} />,
+                icon: <Barcode size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () =>
                   setBarcodePrintTarget({
                     code: p.barcode || p.sku || p.id,
@@ -992,7 +992,7 @@ export const TradingInventoryView: React.FC = () => {
               {
                 id: 'move',
                 label: 'Mouvement',
-                icon: <Boxes size={13} />,
+                icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setMovementModalOpen(true),
               },
             ]}
@@ -1007,7 +1007,7 @@ export const TradingInventoryView: React.FC = () => {
               setStockAlertOnly(false);
               setSearchQuery('');
             }}
-            emptyIcon={<Boxes size={24} />}
+            emptyIcon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
             emptyTitle={
               isAr
                 ? 'لا توجد مقالات في هذا المستودع'
@@ -1069,7 +1069,7 @@ export const TradingInventoryView: React.FC = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'معاينة' : isEn ? 'Inspect' : 'Détails',
-                icon: <Boxes size={14} />,
+                icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   setDrawerOpenerEl(e.currentTarget);
                   setInspectingVoucher(v);
@@ -1080,13 +1080,13 @@ export const TradingInventoryView: React.FC = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'فتح السند' : isEn ? 'Open Voucher' : 'Ouvrir Bon',
-                icon: <Boxes size={13} />,
+                icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setInspectingVoucher(v),
               },
               {
                 id: 'move',
                 label: isAr ? 'حركة جديدة' : isEn ? 'New Movement' : 'Mouvement',
-                icon: <Boxes size={13} />,
+                icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setMovementModalOpen(true),
               },
             ]}
@@ -1101,7 +1101,7 @@ export const TradingInventoryView: React.FC = () => {
               setStockAlertOnly(false);
               setSearchQuery('');
             }}
-            emptyIcon={<Boxes size={24} />}
+            emptyIcon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
             emptyTitle={
               isAr
                 ? 'لا توجد حركات مخزون مسجلة'
@@ -1205,12 +1205,12 @@ export const TradingInventoryView: React.FC = () => {
                       <EmptyState
                         variant="compact"
                         tone="neutral"
-                        icon={<Boxes size={20} />}
+                        icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title="Aucun bon enregistré"
                         description="Les bons d’entrée, sortie et transfert de ce produit apparaîtront ici."
                         secondaryAction={{
                           label: 'Nouveau mouvement',
-                          icon: <Plus size={14} />,
+                          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => setMovementModalOpen(true),
                         }}
                       />
@@ -1231,7 +1231,7 @@ export const TradingInventoryView: React.FC = () => {
                 </InspectorSection>
                 <InspectorWideButton
                   label="Enregistrer un mouvement de stock"
-                  icon={<Boxes size={14} />}
+                  icon={<Boxes size={16} strokeWidth={2} aria-hidden="true" />}
                   tone="accent"
                   onClick={() => {
                     setInspectingProduct(null);
@@ -1249,7 +1249,7 @@ export const TradingInventoryView: React.FC = () => {
                   {
                     id: 'move',
                     label: 'Mouvement',
-                    icon: <Boxes size={15} />,
+                    icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => {
                       setInspectingProduct(null);
@@ -1259,7 +1259,7 @@ export const TradingInventoryView: React.FC = () => {
                   {
                     id: 'barcode',
                     label: isAr ? 'طباعة باركود' : isEn ? 'Barcode' : 'Étiquette',
-                    icon: <Barcode size={15} />,
+                    icon: <Barcode size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () =>
                       setBarcodePrintTarget({
                         code: p.barcode || p.sku || p.id,
@@ -1394,7 +1394,7 @@ export const TradingInventoryView: React.FC = () => {
           className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
             <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-              <Building2 size={18} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>Ajouter un Nouveau Dépôt</span>
             </h2>
             <form onSubmit={handleCreateDepot} className="space-y-3 t-cap">

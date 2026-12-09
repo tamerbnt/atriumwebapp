@@ -162,7 +162,7 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
                 data-sq-border="none"
                 className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
               >
-                <Sprout size={20} />
+                <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
             <div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -178,7 +178,7 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
             aria-label={isAr ? 'إغلاق النافذة' : 'Fermer la fenêtre'}
             className="p-1 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

@@ -157,19 +157,19 @@ const PERIOD_PRESETS: Array<{ id: BiDateRangePreset; key: string }> = [
 ];
 
 const TAB_ICONS: Record<WorkspaceTabId, React.ReactNode> = {
-  overview: <BarChart2 size={14} />,
-  branches: <GitBranch size={14} />,
-  customers: <Users size={14} />,
-  sales: <TrendingUp size={14} />,
-  finance: <Wallet size={14} />,
-  stock: <Package size={14} />,
-  staff: <Users size={14} />,
-  tasks: <Activity size={14} />,
-  marketing: <Megaphone size={14} />,
-  goals: <Target size={14} />,
-  alerts: <BellRing size={14} />,
-  reports: <FileSpreadsheet size={14} />,
-  control: <ShieldCheck size={14} />,
+  overview: <BarChart2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+  branches: <GitBranch size={20} strokeWidth={1.8} aria-hidden="true" />,
+  customers: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+  sales: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
+  finance: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+  stock: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
+  staff: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+  tasks: <Activity size={20} strokeWidth={1.8} aria-hidden="true" />,
+  marketing: <Megaphone size={20} strokeWidth={1.8} aria-hidden="true" />,
+  goals: <Target size={20} strokeWidth={1.8} aria-hidden="true" />,
+  alerts: <BellRing size={20} strokeWidth={1.8} aria-hidden="true" />,
+  reports: <FileSpreadsheet size={20} strokeWidth={1.8} aria-hidden="true" />,
+  control: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
 };
 
 function getTabLabel(tabId: WorkspaceTabId, lang: SupportedLanguage): string {
@@ -850,7 +850,7 @@ export const WorkspaceScreen: React.FC = () => {
         .map((vt) => ({
           value: vt.id,
           label: getTabLabel(vt.id, language),
-          icon: vt.lockedByPlan ? <Lock size={13} /> : TAB_ICONS[vt.id],
+          icon: vt.lockedByPlan ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : TAB_ICONS[vt.id],
         })),
     [visibleTabs, language]
   );
@@ -910,7 +910,7 @@ export const WorkspaceScreen: React.FC = () => {
         'Consolidation multi-sites',
         'تغطية الباقة متعددة الفروع'
       )}
-      icon={<Lock size={16} />}
+      icon={<Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
     >
       <div
         data-sq="card"
@@ -922,7 +922,7 @@ export const WorkspaceScreen: React.FC = () => {
             data-sq="tile"
             className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
           >
-            <Lock size={18} />
+            <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <h3 className="t-card text-[var(--ink)]">
@@ -946,7 +946,7 @@ export const WorkspaceScreen: React.FC = () => {
         <AtriumButton
           variant="primary"
           size="md"
-          icon={<Sparkles size={15} />}
+          icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
           onClick={() => openDesktopUpgradeModal('branch_limit')}
           className="shrink-0"
         >
@@ -996,7 +996,7 @@ export const WorkspaceScreen: React.FC = () => {
           'Ajouter une nouvelle activité',
           'إضافة منشأة أو نشاط جديد'
         ),
-        icon: <Building2 size={15} strokeWidth={1.75} />,
+        icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onSelect: () => openTenantLifecycleModal({ mode: 'create_business' }),
       },
       {
@@ -1008,7 +1008,7 @@ export const WorkspaceScreen: React.FC = () => {
           'Créer une nouvelle succursale',
           'إضافة فرع أو موقع جديد'
         ),
-        icon: <GitBranch size={15} strokeWidth={1.75} />,
+        icon: <GitBranch size={20} strokeWidth={1.8} aria-hidden="true" />,
         onSelect: () =>
           openTenantLifecycleModal({
             mode: 'create_branch',
@@ -1021,7 +1021,7 @@ export const WorkspaceScreen: React.FC = () => {
       items.push({
         id: 'restore-archived',
         label: `${wtxt(language, 'Restore Archived', 'Restaurer archives', 'استعادة المؤرشف')} (${archivedCount})`,
-        icon: <Archive size={15} strokeWidth={1.75} />,
+        icon: <Archive size={20} strokeWidth={1.8} aria-hidden="true" />,
         onSelect: () => openTenantLifecycleModal({ mode: 'restore_archived' }),
       });
     }
@@ -1400,7 +1400,7 @@ export const WorkspaceScreen: React.FC = () => {
       dir={language === 'ar' ? 'rtl' : 'ltr'}
     >
       <ScreenHeaderBar
-        icon={<Layers size={22} />}
+        icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={wtxt(language, 'Workspace', 'Espace Groupe', 'مساحة العمل')}
         subtitle={workspaceSubtitle}
         secondaryActions={
@@ -1415,13 +1415,13 @@ export const WorkspaceScreen: React.FC = () => {
                     {...triggerProps}
                     variant="outline"
                     size="md"
-                    icon={<Plus size={16} strokeWidth={1.5} />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     className="whitespace-nowrap shrink-0"
                     data-workspace-quick-create="true"
                   >
                     <span className="inline-flex items-center gap-[var(--btn-icon-gap,8px)] whitespace-nowrap">
                       {wtxt(language, 'Quick Actions', 'Actions rapides', 'إجراءات سريعة')}
-                      <ChevronDown size={16} strokeWidth={1.5} className="opacity-70" />
+                      <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="opacity-70" />
                     </span>
                   </AtriumButton>
                 )}
@@ -1442,7 +1442,7 @@ export const WorkspaceScreen: React.FC = () => {
         primaryAction={{
           label: t('phase2_bi_generate_snapshot', language),
           onClick: () => handleGenerateSnapshotAndA4(),
-          icon: <Printer size={16} strokeWidth={1.75} />,
+          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 'workspace-a4-snapshot',
         }}
       />
@@ -1469,7 +1469,7 @@ export const WorkspaceScreen: React.FC = () => {
             data-sq="ctl-sm"
             className="w-8 h-8 bg-[var(--tile)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
           >
-            <Calendar size={15} />
+            <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <LiveSegmentedControl
             size="sm"

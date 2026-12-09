@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { LiveButton, LiveButtonTone, LiveButtonSize } from './LiveButton';
 import { LivePopoverPanel, popoverClasses } from './LivePopoverPanel';
 
@@ -29,14 +30,7 @@ export interface LiveSelectProps {
 
 function ChevronIcon() {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      data-atr-chev=""
-      style={{ transition: 'none' }}
-    >
-      <path d="M6 9l6 6 6-6" />
-    </svg>
+    <ChevronDown data-atr-chev="" size={20} strokeWidth={1.8} aria-hidden="true" />
   );
 }
 

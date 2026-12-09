@@ -480,7 +480,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
           const b = resolveRecordBranch(insp, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -520,7 +520,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         width: '1.1*',
         renderCell: (insp) => (
           <span className="t-small font-semibold text-emerald-600 flex items-center gap-1">
-            <Key size={12} />
+            <Key size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{insp.keysDeliveredCount || insp.keysCount || 4} clés</span>
           </span>
         ),
@@ -562,7 +562,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
           const b = resolveRecordBranch(v, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -635,7 +635,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<FileCheck size={22} />}
+        icon={<FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المعاينة' : 'Inspections & Visites'}
         secondaryActions={
           <AtriumButton
@@ -654,7 +654,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                 });
               }
             }}
-            icon={<Printer size={14} />}
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'طباعة محضر معاينة' : 'Imprimer Constat'}
           </AtriumButton>
@@ -662,7 +662,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         primaryAction={{
           label: isAr ? 'وصل معاينة جديد' : 'Nouveau Bon de Visite',
           onClick: () => setIsBonDeVisiteModalOpen(true),
-          icon: <Plus size={16} strokeWidth={2.2} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
         }}
       />
 
@@ -858,7 +858,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: isAr ? 'طباعة PV' : 'Imprimer PV',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   openInspectionPrint(insp);
@@ -867,7 +867,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               {
                 id: 'validate',
                 label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'التحقق' : 'Valider',
-                icon: <Check size={14} />,
+                icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                 disabled: Boolean(insp.isLocked),
                 tooltip: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : undefined,
                 onClick: (e) => {
@@ -878,7 +878,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'عرض' : 'Détails',
-                icon: <Eye size={14} />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   setSelectedVisit(null);
@@ -892,13 +892,13 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: isAr ? 'طباعة PV' : 'Imprimer PV',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => openInspectionPrint(insp),
               },
               {
                 id: 'validate',
                 label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'التحقق والمطابقة' : 'Valider État',
-                icon: <Check size={14} />,
+                icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                 disabled: Boolean(insp.isLocked),
                 tooltip: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : undefined,
                 onClick: () => validateInspection(insp.id),
@@ -906,7 +906,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               {
                 id: 'share',
                 label: isAr ? 'مشاركة المحضر' : 'Partager PV',
-                icon: <Share2 size={14} />,
+                icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => openInspectionShare(insp),
               },
             ]}
@@ -961,7 +961,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'عرض' : 'Détails',
-                icon: <Eye size={14} />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   setSelectedInspection(null);
@@ -975,7 +975,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'تفاصيل الزيارة' : 'Fiche Visite GPS',
-                icon: <Eye size={14} />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setSelectedInspection(null);
                   setSelectedVisit(v);
@@ -1045,21 +1045,21 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                   {
                     id: 'print',
                     label: isAr ? 'طباعة المحضر' : 'Imprimer PV',
-                    icon: <Printer size={16} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => openInspectionPrint(insp),
                   },
                   {
                     id: 'validate',
                     label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'تأكيد' : 'Valider',
-                    icon: <Check size={16} />,
+                    icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                     disabled: Boolean(insp.isLocked),
                     onClick: () => validateInspection(insp.id),
                   },
                   {
                     id: 'share',
                     label: isAr ? 'مشاركة' : 'Partager',
-                    icon: <Share2 size={16} />,
+                    icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openInspectionShare(insp),
                   },
                 ]}
@@ -1090,17 +1090,17 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                 <InspectorCard>
                   <InspectorKeyValue
                     label="Électricité (Sonelgaz)"
-                    icon={<Zap size={14} className="text-amber-500" />}
+                    icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Zap size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                     value={`${insp.meterReadings?.electricKwh || insp.meterElectricityKwh || 14200} kWh`}
                   />
                   <InspectorKeyValue
                     label="Gaz Naturel"
-                    icon={<Flame size={14} className="text-orange-500" />}
+                    icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Flame size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                     value={`${insp.meterReadings?.gasM3 || insp.meterGasM3 || 450} m³`}
                   />
                   <InspectorKeyValue
                     label="Eau (Seaal)"
-                    icon={<Droplets size={14} className="text-blue-500" />}
+                    icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Droplets size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                     value={`${insp.meterReadings?.waterM3 || insp.meterWaterM3 || 88} m³`}
                     isLast
                   />
@@ -1163,14 +1163,14 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                   {
                     id: 'print',
                     label: isAr ? 'طباعة الوصل' : 'Imprimer Bon',
-                    icon: <Printer size={16} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => openVisitPrint(v),
                   },
                   {
                     id: 'share',
                     label: isAr ? 'مشاركة' : 'Partager GPS',
-                    icon: <Share2 size={16} />,
+                    icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openVisitShare(v),
                   },
                 ]}

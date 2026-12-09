@@ -1286,7 +1286,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
             onClick={() => handleCharge(totalToPay, 0)}
             className="h-[42px] px-4 rounded-[11px] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
-            <CheckCircle2 size={16} />
+            <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
             <span>{strings.chargeCta(totalToPay.toLocaleString('fr-FR'))}</span>
           </button>
         </div>

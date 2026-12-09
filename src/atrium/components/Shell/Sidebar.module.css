@@ -141,22 +141,23 @@
 }
 
 .brand:focus-visible {
-  outline: 2px solid var(--brand-on-dark, #FF8F63);
-  outline-offset: 3px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
   border-radius: 8px;
 }
 
 .brandMark {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
+  color: var(--logo);
   display: grid;
   place-items: center;
   flex: none;
 }
 
 .brandMark svg {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
 }
 
 .brandWordmark {
@@ -267,7 +268,7 @@
 
 .activeBlob {
   z-index: 2;
-  --pill-bg: var(--atr-side-active, var(--pri));
+  --pill-bg: var(--pri);
 }
 
 .pillCapL {
@@ -334,7 +335,7 @@
   padding: 0 12px;
   border: 0;
   background: transparent;
-  color: var(--atr-side-mut, #D9D0C6);
+  color: var(--rail-ic);
   font-family: var(--font-sidebar, 'Space Grotesk', sans-serif);
   font-size: 14px;
   font-weight: 500;
@@ -359,31 +360,32 @@
   transition: color 130ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.list:not([data-live]) .item:hover:not([aria-current='page']) {
+  background: var(--rail-h);
+}
+
 .item:hover:not([aria-current='page']) {
-  color: var(--rail-ict, #ffffff);
+  color: var(--rail-ict);
 }
 
 .item:focus-visible {
-  outline: 2px solid var(--logo, #FF8F63);
-  outline-offset: -2px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .list:not([data-live]) .item[aria-current='page'] {
-  background: var(--atr-side-active, var(--pri));
-  color: var(--on-pri, #ffffff);
+  background: var(--pri);
+  color: var(--on-pri);
 }
 
 .list[data-live='true'] .item[aria-current='page'] {
   background: transparent;
-  color: var(--on-pri, #ffffff);
+  color: var(--on-pri);
 }
 
-.item[aria-current='page'] .lab {
-  color: var(--on-pri, #ffffff);
-}
-
-.item[aria-current='page'] .ico svg {
-  stroke: var(--on-pri, #ffffff);
+.item[aria-current='page'] .lab,
+.item[aria-current='page'] .ico {
+  color: var(--on-pri);
 }
 
 .ico {
@@ -577,18 +579,18 @@
 }
 
 .edge svg {
-  width: var(--s3, 12px);
-  height: var(--s3, 12px);
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.6;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   transform: rotate(calc(clamp(0, var(--open), 1) * 180deg));
 }
 
 .edge:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 

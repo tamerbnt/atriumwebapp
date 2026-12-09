@@ -221,7 +221,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
   return (
     <SettingsAccordionRow
       id="card_branding"
-      icon={<CreditCard size={18} strokeWidth={1.6} />}
+      icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={L(
         'Client Card Studio · 80 Branded Templates',
         'Studio Cartes Clients · 80 Modèles',
@@ -249,7 +249,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
             type="button"
             size="sm"
             onClick={handleSaveDefaults}
-            icon={<Save size={15} strokeWidth={1.5} />}
+            icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {L('Save Card Defaults', 'Enregistrer charte', 'حفظ التصميم')}
           </AtriumButton>
@@ -448,7 +448,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
             <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="t-small font-semibold flex items-center gap-1.5 text-[var(--ink)]">
-                  <Palette size={15} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Palette size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   {L('2. Brand Color & Readability Guard', '2. Couleur de marque & Lisibilité', '2. لون العلامة والتباين')}
                 </div>
                 <button
@@ -457,7 +457,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                   onClick={() => handleCommitHex(DEFAULT_ATRIUM_BRAND_HEX)}
                   className="inline-flex items-center gap-1 t-cap font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 >
-                  <RotateCcw size={12} />
+                  <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                   {L('Reset Atrium Orange', 'Orange Atrium', 'البرتقالي الافتراضي')}
                 </button>
               </div>
@@ -477,7 +477,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                       }`}
                       style={{ backgroundColor: sw.hex }}
                     >
-                      {active && <Check size={12} className="text-white drop-shadow" />}
+                      {active && <span className="inline-flex items-center justify-center shrink-0 text-[var(--on-pri)]"><Check size={16} strokeWidth={2} aria-hidden="true" className="drop-shadow" /></span>}
                     </button>
                   );
                 })}
@@ -523,7 +523,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
               {contrastEval.wasAdjusted && (
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 t-cap text-amber-900 dark:text-amber-200">
                   <span className="inline-flex items-center gap-1.5 font-medium">
-                    <Sparkles size={13} />
+                    <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />
                     {L(
                       `Color adjusted for readability on ${activeTemplate.name}`,
                       `Couleur ajustée pour la lisibilité sur ${activeTemplate.nameFr}`,
@@ -555,7 +555,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                     size="sm"
                     variant="secondary"
                     onClick={handleSavePalette}
-                    icon={<BookmarkPlus size={13} />}
+                    icon={<BookmarkPlus size={16} strokeWidth={2} aria-hidden="true" />}
                   >
                     {L('Save Palette', 'Mémoriser', 'حفظ اللون')}
                   </AtriumButton>
@@ -631,7 +631,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                   </div>
                   {logoError && (
                     <div className="t-cap text-rose-600 font-medium flex items-center gap-1 pt-0.5">
-                      <AlertTriangle size={12} />
+                      <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                       {logoError}
                     </div>
                   )}
@@ -651,7 +651,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                       variant="secondary"
                       disabled={isUploadingLogo}
                       onClick={() => logoFileRef.current?.click()}
-                      icon={<ImagePlus size={14} />}
+                      icon={<ImagePlus size={16} strokeWidth={2} aria-hidden="true" />}
                     >
                       {isUploadingLogo
                         ? L('Validating…', 'Validation…', 'جارٍ الفحص…')
@@ -667,7 +667,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                         setLogoUrl('');
                         setLogoError(null);
                       }}
-                      icon={<Trash2 size={14} />}
+                      icon={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                     >
                       {L('Monogram', 'Monogramme', 'إزالة')}
                     </AtriumButton>
@@ -706,7 +706,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                     onClick={() => setPreviewSide((s) => (s === 'front' ? 'back' : 'front'))}
                     className="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <FlipHorizontal2 size={13} />
+                    <FlipHorizontal2 size={16} strokeWidth={2} aria-hidden="true" />
                     {previewSide === 'front' ? L('Back', 'Verso', 'الخلف') : L('Front', 'Recto', 'الأمام')}
                   </button>
                   <button
@@ -718,7 +718,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                         : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)]'
                     }`}
                   >
-                    <Eye size={13} />
+                    <Eye size={16} strokeWidth={2} aria-hidden="true" />
                     {L('4mm Safe Zone', 'Zone 4mm', 'منطقة الأمان')}
                   </button>
                   <button

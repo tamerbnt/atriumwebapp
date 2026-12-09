@@ -530,13 +530,13 @@ export const AgricultureParcelsView: React.FC = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center font-semibold t-small shrink-0"
             >
-              <Sprout size={16} />
+              <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                 <span className="truncate">{p.name}</span>
                 {pinnedIds.has(p.id) && (
-                  <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 )}
               </div>
               <div className="t-cap text-[var(--muted)] truncate">
@@ -564,7 +564,7 @@ export const AgricultureParcelsView: React.FC = () => {
         sortable: true,
         renderCell: (p) => (
           <div className="flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-            <Droplets size={13} className="text-blue-500 shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Droplets size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate">
               {p.irrigationType === 'Drip'
                 ? 'Goutte-à-goutte'
@@ -689,19 +689,19 @@ export const AgricultureParcelsView: React.FC = () => {
       {
         id: 'treat',
         label: isAr ? 'معالجة' : 'Phyto',
-        icon: <ShieldCheck className="w-[15px] h-[15px]" />,
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleQuickTreatmentLog(p),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-[15px] h-[15px]" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleEdit(p),
       },
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Sprout className="w-[15px] h-[15px]" />,
+        icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => handleSelectParcel(p, e.currentTarget),
       },
     ],
@@ -713,19 +713,19 @@ export const AgricultureParcelsView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'معاينة القطعة' : isEn ? 'Inspect Parcel' : 'Ouvrir fiche',
-        icon: <Sprout className="w-3.5 h-3.5" />,
+        icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleSelectParcel(p),
       },
       {
         id: 'cycle',
         label: isAr ? 'تغيير الطور' : 'Avancer stade',
-        icon: <Activity className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Activity size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => handleQuickCycle(p),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-3.5 h-3.5" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleEdit(p),
       },
     ],
@@ -760,7 +760,7 @@ export const AgricultureParcelsView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Sprout size={22} />}
+        icon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles'}
         primaryAction={{
           label: isAr ? 'قطعة جديدة' : isEn ? 'New Parcel' : 'Nouvelle Parcelle',
@@ -950,7 +950,7 @@ export const AgricultureParcelsView: React.FC = () => {
             onSelectionChange={setSelectedIds}
             bulkSecondaryAction={{
               label: isAr ? 'تصدير السجل العقاري' : 'Exporter Parcelles',
-              icon: <Download size={14} />,
+              icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleExportCsv(),
             }}
             onBulkDelete={(ids) => {
@@ -1008,13 +1008,13 @@ export const AgricultureParcelsView: React.FC = () => {
               {
                 id: 'treatment',
                 label: isAr ? 'معالجة نباتية' : 'Traitement Phyto',
-                icon: <ShieldCheck size={14} />,
+                icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleQuickTreatmentLog(p),
               },
               {
                 id: 'cycle',
                 label: isAr ? 'تغيير الطور' : 'Avancer Stade',
-                icon: <Activity size={14} />,
+                icon: <Activity size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleQuickCycle(p),
               },
             ]}
@@ -1111,7 +1111,7 @@ export const AgricultureParcelsView: React.FC = () => {
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
-                      <Gauge size={17} className="text-blue-600" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Gauge size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                       {isAr
                         ? 'حاسبة ضخ البئر وحصص ANRH'
                         : isEn
@@ -1208,7 +1208,7 @@ export const AgricultureParcelsView: React.FC = () => {
                       type="submit"
                       variant="primary"
                       size="md"
-                      icon={<Droplets size={14} />}
+                      icon={<Droplets size={16} strokeWidth={2} aria-hidden="true" />}
                       className="justify-center"
                     >
                       {isAr ? 'تسجيل جولة السقي' : `Consigner Irrigation (${evalIrr?.requestedVolumeM3 || 0} m³)`}
@@ -1222,7 +1222,7 @@ export const AgricultureParcelsView: React.FC = () => {
                       style={{ '--sq-stroke': 'rgba(220, 38, 38, 0.5)' } as React.CSSProperties}
                       className="p-3 bg-red-500/10 text-red-700 dark:text-red-300 t-cap flex items-center gap-2"
                     >
-                      <AlertTriangle size={16} className="shrink-0" />
+                      <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                       <span>
                         {isAr
                           ? `تحذير ANRH: الحجم المطلوب (${evalIrr.requestedVolumeM3} m³) يتجاوز السقف المتاح.`
@@ -1245,7 +1245,7 @@ export const AgricultureParcelsView: React.FC = () => {
                 >
                   <div>
                     <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
-                      <CheckCircle2 size={14} className="text-emerald-600" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                       {sch.parcelName || sch.parcelId} · {sch.volumeM3} m³
                     </div>
                     <div className="t-cap text-[var(--muted)] tabular-nums">
@@ -1273,7 +1273,7 @@ export const AgricultureParcelsView: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-                        <TrendingUp size={15} className="text-[var(--brand-text)]" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {rep.label}
                       </div>
                       <div className="t-cap text-[var(--muted)]">
@@ -1411,7 +1411,7 @@ export const AgricultureParcelsView: React.FC = () => {
                       <EmptyState
                         variant="compact"
                         tone="positive"
-                        icon={<ShieldCheck />}
+                        icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد معالجات مسجلة' : 'Aucun traitement phytosanitaire consigné'}
                         description="Historique INPV vierge"
                         secondaryAction={{
@@ -1454,7 +1454,7 @@ export const AgricultureParcelsView: React.FC = () => {
                   <KineticEmptyStateMotion motionKey={`agri-harv-${item.id}`}>
                     <EmptyState
                       variant="compact"
-                      icon={<Package />}
+                      icon={<Package size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={isAr ? 'لا توجد تذاكر جني مسجلة' : 'Aucun bon de pesée consigné'}
                       description="Aucune expédition rattachée à cette parcelle"
                     />
@@ -1485,20 +1485,20 @@ export const AgricultureParcelsView: React.FC = () => {
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                      icon: <Edit className="w-[18px] h-[18px]" />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleEdit(item),
                     },
                     {
                       id: 'treat',
                       label: isAr ? 'معالجة' : 'Traitement',
-                      icon: <ShieldCheck className="w-[18px] h-[18px]" />,
+                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleQuickTreatmentLog(item),
                     },
                     {
                       id: 'cycle',
                       label: isAr ? 'الطور التالي' : 'Stade +',
-                      icon: <Activity className="w-[18px] h-[18px]" />,
+                      icon: <Activity size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleQuickCycle(item),
                     },
                     {
@@ -1506,7 +1506,7 @@ export const AgricultureParcelsView: React.FC = () => {
                       label: pinnedIds.has(item.id)
                         ? isAr ? 'إلغاء تثبيت' : 'Désépingler'
                         : isAr ? 'تثبيت' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(item),
                     },
                   ]}

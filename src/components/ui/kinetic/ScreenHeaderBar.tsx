@@ -42,7 +42,7 @@ export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = React.memo(({
       ? {
           label: addLabel,
           onClick: onAdd,
-          icon: <Plus size={16} strokeWidth={1.5} />,
+          icon: <Plus size={20} strokeWidth={1.8} aria-hidden="true" />,
           dataAction: addButtonDataAction,
         }
       : undefined);
@@ -85,7 +85,7 @@ export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = React.memo(({
               data-action={resolvedAction.dataAction || addButtonDataAction}
               data-guide-action={resolvedAction.dataAction || addButtonDataAction}
               onClick={(e) => resolvedAction.onClick(e.currentTarget)}
-              icon={resolvedAction.icon ?? <Plus size={16} strokeWidth={1.5} />}
+              icon={resolvedAction.icon ?? <Plus size={16} strokeWidth={2} aria-hidden="true" />}
               className="shadow-xs"
             >
               {resolvedAction.label}

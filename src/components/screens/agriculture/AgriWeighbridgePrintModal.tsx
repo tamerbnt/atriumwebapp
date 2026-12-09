@@ -139,19 +139,19 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
                 data-sq-border="none"
                 className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
               >
-                <Scale size={22} />
+                <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
             <h2 className="t-card font-semibold text-[var(--ink)]">
               {isAr ? 'تذكرة ميزان الجسر ووصل التسليم' : 'Ticket Pont-Bascule & Bon de Livraison'}
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button tone="soft" size={32} onClick={() => void handleDownloadPng()} leading={<Download size={13} />}>PNG</Button>
-            <Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={13} />}>SVG</Button>
-            <Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={13} />}>
+            <Button tone="soft" size={32} onClick={() => void handleDownloadPng()} leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</Button>
+            <Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</Button>
+            <Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>
               {isAr ? 'مشاركة' : 'Partager'}
             </Button>
-            <Button tone="accent" size={40} onClick={handlePrint} leading={<Printer size={15} />}>
+            <Button tone="accent" size={40} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>
               {isAr ? 'طباعة الوصل' : 'Imprimer Ticket'}
             </Button>
             <button
@@ -160,7 +160,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
               onClick={onClose}
               className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>

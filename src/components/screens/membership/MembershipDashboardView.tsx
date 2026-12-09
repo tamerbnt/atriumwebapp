@@ -225,7 +225,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
             <AtriumButton
               variant="primary"
               size="md"
-              icon={<UserPlus size={15} />}
+              icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={onAddMember}
               data-guide-action="primary"
             >

@@ -272,7 +272,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
       <div data-sq="panel" data-sq-border="solid" className="printable-document relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-[var(--ink)]">
         <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
           <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Shield className="w-5 h-5" /></div>
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Shield size={20} strokeWidth={1.8} aria-hidden="true" /></div>
             <div>
               <h2 className="t-dialog font-semibold">{isAr ? 'وصل زيارة رقمي موثق' : isEn ? 'Certified Digital Viewing Slip' : 'Bon de Visite Numérique Certifié'}</h2>
             </div>
@@ -282,7 +282,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
               type="button"
               variant="secondary"
               size="xs"
-              icon={<Download size={13} />}
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => void renderCardOrLabelPngBlob(buildVisitCardParams()).then((b) => downloadBlobFile(b, `bon-visite-${activeProp?.id || 'prop'}.png`))}
             >
               PNG
@@ -291,7 +291,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
               type="button"
               variant="secondary"
               size="xs"
-              icon={<FileCode2 size={13} />}
+              icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildVisitCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `bon-visite-${activeProp?.id || 'prop'}.svg`)}
             >
               SVG
@@ -300,7 +300,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
               type="button"
               variant="secondary"
               size="xs"
-              icon={<Share2 size={13} />}
+              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setShareOpen(true)}
             >
               {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
@@ -309,12 +309,12 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
               type="button"
               variant="secondary"
               size="xs"
-              icon={<Printer size={13} />}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => { if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); }}
             >
               {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
             </AtriumButton>
-            <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
+            <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
           </div>
         </div>
         <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--pod)] mb-5 space-y-3">
@@ -359,7 +359,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
           </div>
           <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--atr-hl)] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <div className="t-cap">
                 <span className="font-semibold text-[var(--ink)]">{isAr ? 'تحديد الموقع GPS:' : isEn ? 'Visit Geolocation:' : "Géolocalisation d'Intervention:"}</span>{' '}
                 {isGpsLoading ? (
@@ -383,7 +383,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
             <div className="flex items-center justify-between t-cap">
               <span className="font-semibold text-[var(--ink)]">{isAr ? 'التوقيع الإلكتروني للزائر' : isEn ? 'Visitor Touch Signature' : "Signature Tactile de l'Acquéreur (Sur l'écran)"}</span>
               <button type="button" onClick={clearSignature} className="flex items-center gap-1 text-[var(--atr-ink-2)] hover:text-[var(--brand-text)] transition-colors cursor-pointer">
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isAr ? 'مسح' : isEn ? 'Clear' : 'Effacer'}</span>
               </button>
             </div>
@@ -430,12 +430,12 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
           <LabelInput label={isAr ? 'ملاحظات الزيارة' : isEn ? 'Visit Notes' : 'Notes de Visite & Remarques du Négociateur'} value={feedbackNotes} onChange={setFeedbackNotes} placeholder="Ex: Travaux peinture à prévoir, visite seconde fois..." />
           <div className="flex items-center justify-between pt-4 border-t border-[var(--atr-divider)] print:hidden">
             <div className="flex items-center gap-2 t-small text-emerald-600 font-semibold">
-              <CheckCircle className="w-4 h-4" />
+              <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>{isAr ? 'نسخة واتساب جاهزة' : isEn ? 'WhatsApp slip ready' : 'Copie WhatsApp générée automatiquement'}</span>
             </div>
             <div className="flex items-center gap-2">
               <AtriumButton variant="secondary" onClick={onClose} type="button">{isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}</AtriumButton>
-              <AtriumButton variant="primary" icon={<CheckCircle size={14} />} type="submit">{isAr ? 'اعتماد وصل الزيارة' : isEn ? 'Certify Visit Slip' : 'Certifier le Bon de Visite'}</AtriumButton>
+              <AtriumButton variant="primary" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />} type="submit">{isAr ? 'اعتماد وصل الزيارة' : isEn ? 'Certify Visit Slip' : 'Certifier le Bon de Visite'}</AtriumButton>
             </div>
           </div>
         </form>

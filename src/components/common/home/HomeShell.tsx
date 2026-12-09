@@ -263,7 +263,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
                 : language === 'fr'
                 ? 'Créer et assigner à un ou plusieurs membres'
                 : 'Create & assign to one or more staff',
-            icon: <CheckSquare size={15} strokeWidth={1.75} />,
+            icon: <CheckSquare size={20} strokeWidth={1.8} aria-hidden="true" />,
             onSelect: () => openQuickTaskModalAction(),
           },
         ]
@@ -304,7 +304,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
               data-sq-border="none"
               className="relative w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[var(--tile)] flex items-center justify-center text-[var(--ink)] shrink-0"
             >
-              <Compass size={24} strokeWidth={2} />
+              <Compass size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
 
             <div className="min-w-0 flex-1 flex flex-col gap-[var(--ph-sub-gap,4px)]">
@@ -353,12 +353,12 @@ export const HomeShell: React.FC<HomeShellProps> = ({
                     {...triggerProps}
                     variant="outline"
                     size="md"
-                    icon={<Plus size={16} strokeWidth={1.5} />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     className="whitespace-nowrap shrink-0"
                   >
                     <span className="inline-flex items-center gap-[var(--btn-icon-gap,8px)] whitespace-nowrap">
                       {strings.quickActions}
-                      <ChevronDown size={16} strokeWidth={1.5} className="opacity-70" />
+                      <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="opacity-70" />
                     </span>
                   </AtriumButton>
                 )}
@@ -371,18 +371,14 @@ export const HomeShell: React.FC<HomeShellProps> = ({
                 size="md"
                 onClick={handleOpenDashboard}
                 icon={
-                  <ArrowUpRight
-                    size={16}
-                    strokeWidth={1.5}
-                    className="rtl:-scale-x-100"
-                  />
+                  <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100" />
                 }
                 iconPosition="right"
                 className="whitespace-nowrap shrink-0"
                 data-testid="home-open-dashboard-btn"
               >
                 <span className="inline-flex items-center gap-[var(--btn-icon-gap,8px)] whitespace-nowrap">
-                  <LayoutDashboard size={16} strokeWidth={1.5} className="opacity-90" />
+                  <LayoutDashboard size={16} strokeWidth={2} aria-hidden="true" className="opacity-90" />
                   {dashboardLabel || strings.dashboardCta}
                 </span>
               </AtriumButton>

@@ -507,7 +507,7 @@ export const WorkspaceTasksTab: React.FC<{
                     task.status === 'done'
                       ? stxt(language, 'Reopen', 'Rouvrir', 'إعادة فتح')
                       : stxt(language, 'Complete', 'Terminer', 'إنجاز'),
-                  icon: <Check className="w-4 h-4" />,
+                  icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleToggleStatus(task),
                 },
               ];
@@ -515,7 +515,7 @@ export const WorkspaceTasksTab: React.FC<{
                 acts.push({
                   id: 'open',
                   label: stxt(language, 'Open Branch', 'Ouvrir', 'الفرع'),
-                  icon: <ArrowUpRight className="w-4 h-4" />,
+                  icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () =>
                     onDrilldown(
                       biz.id,
@@ -536,7 +536,7 @@ export const WorkspaceTasksTab: React.FC<{
                     task.status === 'done'
                       ? stxt(language, 'Reopen Task', 'Rouvrir', 'إعادة فتح')
                       : stxt(language, 'Complete Task', 'Terminer', 'إنجاز'),
-                  icon: <Check className="w-3.5 h-3.5" />,
+                  icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleToggleStatus(task),
                 },
               ];
@@ -544,7 +544,7 @@ export const WorkspaceTasksTab: React.FC<{
                 acts.push({
                   id: 'open',
                   label: stxt(language, 'Open Screen', 'Ouvrir', 'فتح'),
-                  icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                  icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () =>
                     onDrilldown(
                       biz.id,
@@ -614,7 +614,7 @@ export const WorkspaceTasksTab: React.FC<{
           {
             id: 'complete',
             label: stxt(language, 'Mark Done', 'Terminer', 'إنجاز المحدد'),
-            icon: <Check className="w-4 h-4" />,
+            icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
             tone: 'accent',
             onClick: handleBulkComplete,
           },
@@ -863,7 +863,7 @@ export const WorkspaceMarketingTab: React.FC<{
                     {
                       id: 'website',
                       label: stxt(language, 'Website', 'Site web', 'الموقع'),
-                      icon: <Globe className="w-4 h-4" />,
+                      icon: <Globe size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () =>
                         onDrilldown(
                           row.business.id,
@@ -875,7 +875,7 @@ export const WorkspaceMarketingTab: React.FC<{
                     {
                       id: 'crm',
                       label: 'CRM',
-                      icon: <Megaphone className="w-4 h-4" />,
+                      icon: <Megaphone size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () =>
                         onDrilldown(
                           row.business.id,
@@ -893,7 +893,7 @@ export const WorkspaceMarketingTab: React.FC<{
                     {
                       id: 'website',
                       label: stxt(language, 'Website', 'Site web', 'الموقع'),
-                      icon: <Globe className="w-3.5 h-3.5" />,
+                      icon: <Globe size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () =>
                         onDrilldown(
                           row.business.id,
@@ -905,7 +905,7 @@ export const WorkspaceMarketingTab: React.FC<{
                     {
                       id: 'crm',
                       label: 'CRM',
-                      icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () =>
                         onDrilldown(
                           row.business.id,
@@ -1064,7 +1064,7 @@ export const WorkspaceGoalsTab: React.FC<{
 
       <DashboardPod
         title={stxt(language, 'New OKR / Target', 'Nouvel objectif', 'هدف جديد')}
-        icon={<Target size={16} />}
+        icon={<Target size={20} strokeWidth={1.8} aria-hidden="true" />}
       >
         <form
           onSubmit={handleCreateGoal}
@@ -1106,7 +1106,7 @@ export const WorkspaceGoalsTab: React.FC<{
                 onChange={setPeriodLabel}
               />
             </div>
-            <AtriumButton type="submit" size="md" variant="primary" icon={<Plus size={15} />} className="shrink-0">
+            <AtriumButton type="submit" size="md" variant="primary" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} className="shrink-0">
               {stxt(language, 'Save', 'Créer', 'حفظ')}
             </AtriumButton>
           </div>
@@ -1279,7 +1279,7 @@ export const WorkspaceGoalsTab: React.FC<{
               {
                 id: 'delete',
                 label: stxt(language, 'Delete', 'Supprimer', 'حذف'),
-                icon: <Trash2 className="w-4 h-4" />,
+                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => onDeleteGoal(goal.id),
               },
             ]}
@@ -1287,7 +1287,7 @@ export const WorkspaceGoalsTab: React.FC<{
               {
                 id: 'delete',
                 label: stxt(language, 'Delete Goal', 'Supprimer', 'حذف الهدف'),
-                icon: <Trash2 className="w-3.5 h-3.5" />,
+                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => onDeleteGoal(goal.id),
               },
             ]}
@@ -1524,7 +1524,7 @@ export const WorkspaceAlertsTab: React.FC<{
 
       <DashboardPod
         title={stxt(language, 'Live Branch Exception Signals', 'Signaux d’anomalie en direct', 'تنبيهات الفروع الفورية')}
-        icon={<BellRing size={16} />}
+        icon={<BellRing size={20} strokeWidth={1.8} aria-hidden="true" />}
         badge={
           <span className="h-[var(--badge-h,22px)] px-2 rounded-full t-small inline-flex items-center bg-[var(--warn-bg)] text-[var(--warn-fg)] tabular-nums">
             {liveAnomalies.length}
@@ -1538,8 +1538,8 @@ export const WorkspaceAlertsTab: React.FC<{
             onValueChange={(m) => setLiveViewMode(m as 'list' | 'grid')}
             onTransitionSettle={liveViewTransition.notifySettled}
             options={[
-              { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': stxt(language, 'List view', 'Vue liste', 'قائمة') },
-              { value: 'grid', icon: <LayoutGrid className="w-4 h-4" />, 'aria-label': stxt(language, 'Grid view', 'Vue grille', 'شبكة') },
+              { value: 'list', icon: <List size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': stxt(language, 'List view', 'Vue liste', 'قائمة') },
+              { value: 'grid', icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': stxt(language, 'Grid view', 'Vue grille', 'شبكة') },
             ]}
           />
         }
@@ -1593,14 +1593,15 @@ export const WorkspaceAlertsTab: React.FC<{
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-start gap-2.5 min-w-0">
-                          <AlertOctagon
-                            size={16}
-                            className={
+                          <span
+                            className={`inline-flex items-center justify-center shrink-0 mt-0.5 ${
                               anom.severity === 'critical'
-                                ? 'text-[var(--danger-fg)] shrink-0 mt-0.5'
-                                : 'text-[var(--warn-fg)] shrink-0 mt-0.5'
-                            }
-                          />
+                                ? 'text-[var(--danger-fg)]'
+                                : 'text-[var(--warn-fg)]'
+                            }`}
+                          >
+                            <AlertOctagon size={16} strokeWidth={2} aria-hidden="true" />
+                          </span>
                           <div className="min-w-0">
                             <div className="t-card text-[var(--ink)] leading-snug">{anom.title}</div>
                             <div className="t-cap text-[var(--muted)] mt-0.5 truncate">
@@ -1666,14 +1667,15 @@ export const WorkspaceAlertsTab: React.FC<{
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <AlertOctagon
-                          size={16}
-                          className={
+                        <span
+                          className={`inline-flex items-center justify-center shrink-0 ${
                             anom.severity === 'critical'
-                              ? 'text-[var(--danger-fg)] shrink-0'
-                              : 'text-[var(--warn-fg)] shrink-0'
-                          }
-                        />
+                              ? 'text-[var(--danger-fg)]'
+                              : 'text-[var(--warn-fg)]'
+                          }`}
+                        >
+                          <AlertOctagon size={16} strokeWidth={2} aria-hidden="true" />
+                        </span>
                         <span className="t-label font-semibold text-[var(--ink)]">{anom.title}</span>
                       </div>
                       <AtriumButton
@@ -1818,7 +1820,7 @@ export const WorkspaceAlertsTab: React.FC<{
                 acts.push({
                   id: 'snooze',
                   label: stxt(language, 'Snooze', 'Reporter', 'تأجيل'),
-                  icon: <Clock className="w-4 h-4" />,
+                  icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onUpdateAlertStatus(alert.id, 'snoozed'),
                 });
               }
@@ -1826,7 +1828,7 @@ export const WorkspaceAlertsTab: React.FC<{
                 acts.push({
                   id: 'resolve',
                   label: stxt(language, 'Resolve', 'Résoudre', 'حل'),
-                  icon: <CheckCircle2 className="w-4 h-4" />,
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onUpdateAlertStatus(alert.id, 'resolved', 'Resolved in Workspace'),
                 });
               }
@@ -1838,7 +1840,7 @@ export const WorkspaceAlertsTab: React.FC<{
                 acts.push({
                   id: 'snooze',
                   label: stxt(language, 'Snooze', 'Reporter', 'تأجيل'),
-                  icon: <Clock className="w-3.5 h-3.5" />,
+                  icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onUpdateAlertStatus(alert.id, 'snoozed'),
                 });
               }
@@ -1846,7 +1848,7 @@ export const WorkspaceAlertsTab: React.FC<{
                 acts.push({
                   id: 'resolve',
                   label: stxt(language, 'Resolve', 'Résoudre', 'حل'),
-                  icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onUpdateAlertStatus(alert.id, 'resolved', 'Resolved in Workspace'),
                 });
               }
@@ -2021,7 +2023,7 @@ export const WorkspaceReportsTab: React.FC<{
           'Registre KPI & Rapports planifiés',
           'سجل المؤشرات والتقارير المجدولة'
         )}
-        icon={<Sliders size={16} />}
+        icon={<Sliders size={20} strokeWidth={1.8} aria-hidden="true" />}
         rightControls={
           <div className="flex items-center gap-2">
             <LiquidButton
@@ -2038,7 +2040,7 @@ export const WorkspaceReportsTab: React.FC<{
             <AtriumButton
               size="md"
               variant="primary"
-              icon={<Printer size={15} />}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => onGenerateSnapshotAndA4()}
             >
               {stxt(language, 'Save A4 Snapshot', 'Capture A4', 'لقطة A4')}
@@ -2075,7 +2077,7 @@ export const WorkspaceReportsTab: React.FC<{
             onChange={setReportRecipients}
             placeholder="owner@company.dz"
           />
-          <AtriumButton type="submit" size="md" variant="primary" icon={<Plus size={15} />}>
+          <AtriumButton type="submit" size="md" variant="primary" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
             {stxt(language, 'Save Schedule', 'Planifier', 'حفظ الجدولة')}
           </AtriumButton>
         </form>
@@ -2212,13 +2214,13 @@ export const WorkspaceReportsTab: React.FC<{
                 {
                   id: 'run',
                   label: stxt(language, 'Run A4', 'Exécuter', 'تشغيل'),
-                  icon: <Printer className="w-4 h-4" />,
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onGenerateSnapshotAndA4(rep.id, rep.title),
                 },
                 {
                   id: 'delete',
                   label: stxt(language, 'Delete', 'Supprimer', 'حذف'),
-                  icon: <Trash2 className="w-4 h-4" />,
+                  icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onDeleteScheduledReport(rep.id),
                 },
               ]}
@@ -2226,13 +2228,13 @@ export const WorkspaceReportsTab: React.FC<{
                 {
                   id: 'run',
                   label: stxt(language, 'Run & Print A4', 'Exécuter A4', 'تشغيل وطباعة'),
-                  icon: <Printer className="w-3.5 h-3.5" />,
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onGenerateSnapshotAndA4(rep.id, rep.title),
                 },
                 {
                   id: 'delete',
                   label: stxt(language, 'Delete', 'Supprimer', 'حذف'),
-                  icon: <Trash2 className="w-3.5 h-3.5" />,
+                  icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onDeleteScheduledReport(rep.id),
                 },
               ]}
@@ -2313,7 +2315,7 @@ export const WorkspaceReportsTab: React.FC<{
                 {
                   id: 'download',
                   label: 'A4 HTML',
-                  icon: <Printer className="w-4 h-4" />,
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleDownloadSnapshot(snap),
                 },
               ]}
@@ -2321,7 +2323,7 @@ export const WorkspaceReportsTab: React.FC<{
                 {
                   id: 'download',
                   label: stxt(language, 'Download A4 HTML', 'Télécharger HTML A4', 'تنزيل A4 HTML'),
-                  icon: <Printer className="w-3.5 h-3.5" />,
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleDownloadSnapshot(snap),
                 },
               ]}
@@ -2617,14 +2619,14 @@ export const WorkspaceControlTab: React.FC<{
             'Accès régional par succursale',
             'صلاحيات مديري الفروع'
           )}
-          icon={<ShieldCheck size={16} />}
+          icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
           rightControls={
             <div className="flex items-center gap-2">
               {archivedCount > 0 && (
                 <AtriumButton
                   size="xs"
                   variant="outline"
-                  icon={<ArchiveRestore size={13} />}
+                  icon={<ArchiveRestore size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => onOpenLifecycleModal({ isOpen: true, mode: 'restore_archived' })}
                 >
                   {stxt(
@@ -2642,8 +2644,8 @@ export const WorkspaceControlTab: React.FC<{
                 onValueChange={(m) => setRbacViewMode(m as 'list' | 'grid')}
                 onTransitionSettle={rbacTransition.notifySettled}
                 options={[
-                  { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': stxt(language, 'List view', 'Vue liste', 'قائمة') },
-                  { value: 'grid', icon: <LayoutGrid className="w-4 h-4" />, 'aria-label': stxt(language, 'Grid view', 'Vue grille', 'شبكة') },
+                  { value: 'list', icon: <List size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': stxt(language, 'List view', 'Vue liste', 'قائمة') },
+                  { value: 'grid', icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': stxt(language, 'Grid view', 'Vue grille', 'شبكة') },
                 ]}
               />
             </div>
@@ -2745,7 +2747,7 @@ export const WorkspaceControlTab: React.FC<{
                             aria-label="Revoke branch access"
                             className="p-1 text-[var(--muted)] hover:text-[var(--danger-fg)] cursor-pointer shrink-0"
                           >
-                            <X size={14} />
+                            <X size={16} strokeWidth={2} aria-hidden="true" />
                           </button>
                         </div>
                       );
@@ -2760,7 +2762,7 @@ export const WorkspaceControlTab: React.FC<{
         {/* Cross-Branch Approvals Queue Pod */}
         <DashboardPod
           title={stxt(language, 'Pending Owner Approvals', 'Approbations en attente', 'الموافقات المعلقة')}
-          icon={<CheckCircle2 size={16} />}
+          icon={<CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />}
           badge={
             <span className="h-[var(--badge-h,22px)] px-2 rounded-full t-small inline-flex items-center bg-[var(--warn-bg)] text-[var(--warn-fg)] tabular-nums">
               {pendingApprovals.length}
@@ -2774,8 +2776,8 @@ export const WorkspaceControlTab: React.FC<{
               onValueChange={(m) => setApprovalsViewMode(m as 'list' | 'grid')}
               onTransitionSettle={approvalsTransition.notifySettled}
               options={[
-                { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': stxt(language, 'List view', 'Vue liste', 'قائمة') },
-                { value: 'grid', icon: <LayoutGrid className="w-4 h-4" />, 'aria-label': stxt(language, 'Grid view', 'Vue grille', 'شبكة') },
+                { value: 'list', icon: <List size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': stxt(language, 'List view', 'Vue liste', 'قائمة') },
+                { value: 'grid', icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': stxt(language, 'Grid view', 'Vue grille', 'شبكة') },
               ]}
             />
           }
@@ -2895,7 +2897,7 @@ export const WorkspaceControlTab: React.FC<{
           'Journal des visites & audits',
           'سجل زيارات وتقييم الفروع'
         )}
-        icon={<ClipboardCheck size={16} />}
+        icon={<ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         rightControls={
           <LiveSegmentedControl
             size="sm"
@@ -2904,8 +2906,8 @@ export const WorkspaceControlTab: React.FC<{
             onValueChange={(m) => setVisitsViewMode(m as 'list' | 'grid')}
             onTransitionSettle={visitsTransition.notifySettled}
             options={[
-              { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': stxt(language, 'List view', 'Vue liste', 'قائمة') },
-              { value: 'grid', icon: <LayoutGrid className="w-4 h-4" />, 'aria-label': stxt(language, 'Grid view', 'Vue grille', 'شبكة') },
+              { value: 'list', icon: <List size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': stxt(language, 'List view', 'Vue liste', 'قائمة') },
+              { value: 'grid', icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />, 'aria-label': stxt(language, 'Grid view', 'Vue grille', 'شبكة') },
             ]}
           />
         }

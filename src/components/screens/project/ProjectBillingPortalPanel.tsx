@@ -264,7 +264,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
             <EmptyState
               variant="compact"
               tone="neutral"
-              icon={<FileText size={22} />}
+              icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={t('pm_depth_no_project_title')}
               description={t('pm_depth_no_project_desc')}
             />
@@ -345,7 +345,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
               className="p-3 bg-[var(--pod)] flex flex-wrap items-end gap-3"
             >
               <div className="flex items-center gap-2 t-cap font-semibold text-[var(--ink)] mr-2 self-center">
-                <Globe className="w-4 h-4 text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Globe size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{t('pm_depth_currency_fx')}</span>
               </div>
               <div className="w-28">
@@ -399,7 +399,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                     type="button"
                     variant="primary"
                     size="sm"
-                    icon={<Plus className="w-4 h-4" />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={handleOpenQuoteComposer}
                   >
                     {t('pm_depth_create_quote_btn')}
@@ -432,7 +432,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                   <EmptyState
                     variant="compact"
                     tone="neutral"
-                    icon={<FileText size={20} />}
+                    icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={t('pm_depth_no_milestones_title')}
                     description={t('pm_depth_no_milestones_desc')}
                   />
@@ -544,7 +544,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                   <EmptyState
                     variant="compact"
                     tone="neutral"
-                    icon={<FileText size={20} />}
+                    icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={t('pm_depth_no_docs_title')}
                     description={t('pm_depth_no_docs_desc')}
                   />
@@ -604,7 +604,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                               type="button"
                               variant="outline"
                               size="sm"
-                              icon={<Printer className="w-3.5 h-3.5" />}
+                              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                               onClick={() => setPrintDoc(doc)}
                             >
                               {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
@@ -617,7 +617,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                                   type="button"
                                   variant="primary"
                                   size="sm"
-                                  icon={<CreditCard className="w-3.5 h-3.5" />}
+                                  icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                                   onClick={() => setPaymentDoc(doc)}
                                 >
                                   {isAr ? 'تحصيل' : isEn ? 'Collect (6.2)' : 'Encaisser (6.2)'}
@@ -665,7 +665,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <ExternalLink className="w-4 h-4 text-[var(--brand-text)]" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ExternalLink size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <h3 className="t-label font-semibold text-[var(--ink)]">
                       {t('pm_depth_portal_heading')}
                     </h3>
@@ -693,7 +693,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                   <EmptyState
                     variant="compact"
                     tone="neutral"
-                    icon={<FileText size={20} />}
+                    icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={t('pm_depth_portal_empty_title')}
                     description={t('pm_depth_portal_empty_desc')}
                   />
@@ -740,7 +740,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
 
                         {bat.clientApprovedAt && (
                           <div className="p-3 bg-[var(--ok-bg)] text-[var(--ok-fg)] rounded-[var(--r-check,6px)] t-cap font-semibold flex items-center gap-2">
-                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                             <span>
                               {t('pm_depth_portal_signed_off', {
                                 name: bat.clientApprovedByName || activeProject.clientName,
@@ -751,7 +751,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
 
                         {blockedMsg && (
                           <div className="p-3 bg-[var(--danger-bg)] text-[var(--danger-fg)] rounded-[var(--r-check,6px)] t-cap font-semibold flex items-center gap-2">
-                            <ShieldAlert className="w-4 h-4 shrink-0" />
+                            <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                             <span>{blockedMsg}</span>
                           </div>
                         )}
@@ -772,7 +772,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                             type="button"
                             variant="primary"
                             size="sm"
-                            icon={<CheckCircle2 className="w-4 h-4" />}
+                            icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                             onClick={() => handlePortalAction(bat, 'approved')}
                           >
                             {t('pm_depth_portal_approve_btn')}
@@ -781,7 +781,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                             type="button"
                             variant="outline"
                             size="sm"
-                            icon={<AlertTriangle className="w-4 h-4" />}
+                            icon={<AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />}
                             onClick={() => handlePortalAction(bat, 'revision_requested')}
                           >
                             {t('pm_depth_portal_revision_btn')}
@@ -791,7 +791,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                               type="button"
                               variant="ghost"
                               size="sm"
-                              icon={<RotateCcw className="w-3.5 h-3.5" />}
+                              icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
                               onClick={() => handlePortalAction(bat, 'override_granted')}
                             >
                               {t('pm_depth_portal_override_btn')}

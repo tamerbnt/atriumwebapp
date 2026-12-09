@@ -159,7 +159,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                 type="button"
                 variant="primary"
                 size="sm"
-                icon={<Plus className="w-4 h-4" />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setShowAddMilestone((prev) => !prev)}
                 disabled={projects.length === 0}
               >
@@ -290,7 +290,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
               <EmptyState
                 variant="compact"
                 tone="neutral"
-                icon={<Calendar size={22} />}
+                icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={t('pm_depth_gantt_empty_title')}
                 description={t('pm_depth_gantt_empty_desc')}
               />
@@ -330,7 +330,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                       <div className="col-span-4 min-w-0">
                         <div className="flex items-center gap-2">
                           {isProject ? (
-                            <Calendar className="w-4 h-4 text-[var(--brand-text)] shrink-0" />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                           ) : msObj ? (
                             <button
                               type="button"
@@ -357,9 +357,9 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                               className="cursor-pointer shrink-0"
                             >
                               {msObj.isCompleted ? (
-                                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" /></span>
                               ) : (
-                                <Clock className="w-4 h-4 text-amber-600" />
+                                <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Clock size={16} strokeWidth={2} aria-hidden="true" /></span>
                               )}
                             </button>
                           ) : null}
@@ -382,7 +382,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                               )}
                               {depObj && (
                                 <span className="inline-flex items-center gap-0.5 text-blue-600 dark:text-blue-400">
-                                  <Link2 className="w-3 h-3" />
+                                  <Link2 size={20} strokeWidth={1.8} aria-hidden="true" />
                                   {depObj.title}
                                 </span>
                               )}
@@ -415,7 +415,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                           }}
                           title={`${item.title}: ${item.startDate} → ${item.endDate}`}
                         >
-                          {item.isOverdue && <AlertTriangle className="w-3 h-3 shrink-0 mr-1" />}
+                          {item.isOverdue && <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mr-1" />}
                           <span className="text-[10px] font-semibold truncate">
                             {item.progressPct}%
                           </span>

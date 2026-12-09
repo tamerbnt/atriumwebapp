@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Clock, Minus, Plus, ShoppingBag, UserCheck } from 'lucide-react';
+import { Clock, Minus, Plus, ShoppingBag, UserCheck, X } from 'lucide-react';
 import type { SiteCatalogItem, WebsiteLanguage } from '../../types';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
 import { useDialogFocusTrap } from './useDialogFocusTrap';
@@ -371,7 +371,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               <div className="flex items-center justify-between gap-3 text-xs font-bold uppercase tracking-wider">
                 <span style={{ color: 'var(--a)' }}>{item.day}</span>
                 <span className="inline-flex items-center gap-1.5 font-mono">
-                  <Clock size={13} />
+                  <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
                   {item.time}
                 </span>
               </div>
@@ -417,7 +417,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
                   className="w-8 h-8 flex items-center justify-center hover:opacity-75"
                 >
-                  <Minus size={14} />
+                  <Minus size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
                 <span className="w-8 text-center text-sm font-bold tabular-nums">{qty}</span>
                 <button
@@ -426,7 +426,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   onClick={() => setQty((q) => Math.min(99, q + 1))}
                   className="w-8 h-8 flex items-center justify-center hover:opacity-75"
                 >
-                  <Plus size={14} />
+                  <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <span className="text-xs font-bold tabular-nums opacity-85">
@@ -453,12 +453,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             >
               {showQtyStepper ? (
                 <>
-                  <ShoppingBag size={14} />
+                  <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{s.addToCart}</span>
                 </>
               ) : item.kind === 'team' ? (
                 <>
-                  <UserCheck size={14} />
+                  <UserCheck size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{s.bookWithSpecialist}</span>
                 </>
               ) : (
@@ -493,9 +493,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           onClick={onClose}
           className="xb"
         >
-          <svg viewBox="0 0 14 14" aria-hidden="true">
-            <path d="M2 2l10 10M12 2L2 12" />
-          </svg>
+          <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
         {renderBody()}
       </div>

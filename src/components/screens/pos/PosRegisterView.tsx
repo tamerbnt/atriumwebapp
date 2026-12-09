@@ -887,7 +887,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       tabs.push({
         id: 'tables_kds',
         label: L('Tables & KDS', 'Tables & KDS', 'الطاولات والمطبخ'),
-        icon: <UtensilsCrossed size={16} />,
+        icon: <UtensilsCrossed size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: activeKdsCount > 0 ? activeKdsCount : undefined,
         renderContent: () => (
           <PosTablesKdsPanel
@@ -911,7 +911,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       tabs.push({
         id: 'receipt_settings',
         label: L('Receipt Settings', 'Paramètres Ticket', 'إعدادات الوصل'),
-        icon: <Settings2 size={16} />,
+        icon: <Settings2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         renderContent: () => {
           const latestSale = sales[0];
           const previewLines = latestSale
@@ -1211,7 +1211,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
           variant="secondary"
           size="sm"
           onClick={() => handleQuickOpenCashDrawer(openingCashFloatDzd)}
-          icon={<LockOpen size={13} />}
+          icon={<LockOpen size={16} strokeWidth={2} aria-hidden="true" />}
         >
           {L('Open Drawer', 'Ouvrir Caisse', 'فتح الدرج')}
         </AtriumButton>
@@ -1231,7 +1231,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
           variant="outline"
           size="sm"
           onClick={() => setCompletedSale(lastCompletedSale)}
-          icon={<Printer size={13} />}
+          icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
         >
           {L('Last Ticket', 'Dernier Ticket', 'آخر وصل')}
         </AtriumButton>
@@ -1246,7 +1246,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         className="w-8 h-8 flex items-center justify-center bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
         aria-label={soundEnabled ? 'Mute POS sound' : 'Enable POS sound'}
       >
-        {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+        {soundEnabled ? <Volume2 size={16} strokeWidth={2} aria-hidden="true" /> : <VolumeX size={16} strokeWidth={2} aria-hidden="true" />}
       </button>
     </div>
   );
@@ -1262,10 +1262,10 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
               value={orderChannel}
               onChange={(v) => setOrderChannel(v as PosOrderChannel)}
               options={[
-                { value: 'counter', label: L('Counter', 'Comptoir', 'كاونتر'), icon: <Store size={12} /> },
-                { value: 'dine_in', label: L('Dine-In', 'Sur place', 'صالة'), icon: <UtensilsCrossed size={12} /> },
-                { value: 'takeaway', label: L('Takeaway', 'À emporter', 'سفري'), icon: <Package size={12} /> },
-                { value: 'delivery', label: L('Delivery', 'Livraison', 'توصيل'), icon: <Truck size={12} /> },
+                { value: 'counter', label: L('Counter', 'Comptoir', 'كاونتر'), icon: <Store size={16} strokeWidth={2} aria-hidden="true" /> },
+                { value: 'dine_in', label: L('Dine-In', 'Sur place', 'صالة'), icon: <UtensilsCrossed size={16} strokeWidth={2} aria-hidden="true" /> },
+                { value: 'takeaway', label: L('Takeaway', 'À emporter', 'سفري'), icon: <Package size={16} strokeWidth={2} aria-hidden="true" /> },
+                { value: 'delivery', label: L('Delivery', 'Livraison', 'توصيل'), icon: <Truck size={16} strokeWidth={2} aria-hidden="true" /> },
               ]}
             />
             {selectedTable && (
@@ -1274,7 +1274,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                 data-sq-border="solid"
                 className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold bg-[var(--atr-hl)] text-[var(--brand-text)]"
               >
-                <UtensilsCrossed size={12} />
+                <UtensilsCrossed size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>{selectedTable.label}</span>
                 <button
                   type="button"
@@ -1308,7 +1308,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         category="pos_inventory"
         headerTitle={t('shop_title')}
         headerSubtitle={currentBranch?.name}
-        headerIcon={<ShoppingBag size={22} />}
+        headerIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
         headerSecondaryActions={headerSecondaryActions}
         catalogItems={catalogItems}
         initialTab={mappedInitialTab}
@@ -1582,7 +1582,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                     type="button"
                     tone="soft"
                     size={40}
-                    leading={<Download size={14} />}
+                    leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={async () => {
                       const blob = await renderCardOrLabelPngBlob({
                         title: `${receiptConfig.headerTitle} · #${receiptCode}`,
@@ -1601,7 +1601,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                     type="button"
                     tone="soft"
                     size={40}
-                    leading={<FileCode2 size={14} />}
+                    leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       const svg = exportCompositeCardSvgMarkup({
                         title: `${receiptConfig.headerTitle} · #${receiptCode}`,
@@ -1623,7 +1623,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                     type="button"
                     tone="soft"
                     size={40}
-                    leading={<Share2 size={14} />}
+                    leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setShareCompletedSale(retainedCompletedSale)}
                   >
                     {L('Share', 'Partager', 'مشاركة')}
@@ -1632,7 +1632,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                     type="button"
                     tone="soft"
                     size={40}
-                    leading={<Printer size={14} />}
+                    leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => window.print()}
                   >
                     {t('shop_btn_print')}

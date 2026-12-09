@@ -161,7 +161,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               className="relative w-9 h-9 rounded-full border flex items-center justify-center text-white hover:border-[var(--a)]"
               style={{ borderColor: 'rgba(255,255,255,0.25)' }}
             >
-              <ShoppingBag size={16} />
+              <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />
               {cartCount > 0 && (
                 <span
                   key={badgeBumpTick}
@@ -198,7 +198,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               }`}
               style={{ borderColor: 'rgba(255,255,255,0.25)' }}
             >
-              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+              {mobileMenuOpen ? <X size={16} strokeWidth={2} aria-hidden="true" /> : <Menu size={16} strokeWidth={2} aria-hidden="true" />}
             </button>
           )}
         </div>

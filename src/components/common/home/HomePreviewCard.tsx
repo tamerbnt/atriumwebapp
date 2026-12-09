@@ -43,7 +43,7 @@ const BASE_CARD_TONE: Omit<ToneStyles, 'iconWell'> = {
   rowHover: 'hover:bg-[var(--hover)]',
   neButton:
     'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)]',
-  ring: 'focus-visible:ring-[var(--focus-ring)]',
+  ring: 'focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2',
   footerLink: 'text-[var(--brand-text)]',
 };
 
@@ -123,7 +123,7 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
             data-sq="row"
             data-sq-border="none"
             onClick={navigate}
-            className={`relative flex items-center gap-[var(--card-head-gap,12px)] min-w-0 flex-1 text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${styles.ring}`}
+            className={`relative flex items-center gap-[var(--card-head-gap,12px)] min-w-0 flex-1 text-start cursor-pointer ${styles.ring}`}
           >
             <span
               data-sq="ctl-sm"
@@ -160,13 +160,9 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
             onClick={navigate}
             aria-label={`${strings.openModule} ${config.title}`}
             title={`${strings.openModule} ${config.title}`}
-            className={`group/nav w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 ${styles.neButton} ${styles.ring}`}
+            className={`group/nav w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-150 ${styles.neButton} ${styles.ring}`}
           >
-            <ArrowUpRight
-              size={16}
-              strokeWidth={1.5}
-              className="rtl:-scale-x-100 transition-transform duration-200 ease-out ltr:group-hover/nav:translate-x-0.5 rtl:group-hover/nav:-translate-x-0.5 group-hover/nav:-translate-y-0.5 motion-reduce:transform-none"
-            />
+            <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100 transition-transform duration-200 ease-out ltr:group-hover/nav:translate-x-0.5 rtl:group-hover/nav:-translate-x-0.5 group-hover/nav:-translate-y-0.5 motion-reduce:transform-none" />
           </button>
         </div>
 
@@ -229,7 +225,7 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
                 title={config.emptyTitle}
                 secondaryAction={{
                   label: config.emptyCtaLabel,
-                  icon: <ArrowUpRight size={16} strokeWidth={1.5} className="rtl:-scale-x-100" />,
+                  icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100" />,
                   onClick: config.onEmptyAction || navigate,
                 }}
               />
@@ -250,14 +246,10 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
             type="button"
             data-no-liquid="true"
             onClick={navigate}
-            className={`group/foot inline-flex items-center gap-[var(--s1,4px)] t-btn font-semibold hover:underline cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 ${styles.ring} rounded-[var(--r-check,6px)] ${styles.footerLink}`}
+            className={`group/foot inline-flex items-center gap-[var(--s1,4px)] t-btn font-semibold hover:underline cursor-pointer whitespace-nowrap shrink-0 ${styles.ring} rounded-[var(--r-check,6px)] ${styles.footerLink}`}
           >
             <span>{config.viewAllLabel || strings.viewAll}</span>
-            <ArrowUpRight
-              size={16}
-              strokeWidth={1.5}
-              className="rtl:-scale-x-100 transition-transform duration-200 ltr:group-hover/foot:translate-x-0.5 rtl:group-hover/foot:-translate-x-0.5 group-hover/foot:-translate-y-0.5 motion-reduce:transform-none"
-            />
+            <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100 transition-transform duration-200 ltr:group-hover/foot:translate-x-0.5 rtl:group-hover/foot:-translate-x-0.5 group-hover/foot:-translate-y-0.5 motion-reduce:transform-none" />
           </button>
         </div>
       )}
@@ -308,7 +300,7 @@ export const HomeCompactStrip: React.FC<HomeCompactStripProps> = ({
       data-sq-border="solid"
       onClick={navigate}
       data-testid={`home-strip-${config.id}`}
-      className={`group/card sq-elev-card sq-elev-card-hover relative overflow-hidden w-full text-start px-[var(--card-pad,20px)] py-[var(--s3,12px)] flex items-center justify-between gap-[var(--card-head-gap,12px)] transition-colors duration-200 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 ${styles.card} ${styles.ring} ${className}`}
+      className={`group/card sq-elev-card sq-elev-card-hover relative overflow-hidden w-full text-start px-[var(--card-pad,20px)] py-[var(--s3,12px)] flex items-center justify-between gap-[var(--card-head-gap,12px)] transition-colors duration-200 cursor-pointer shrink-0 ${styles.card} ${styles.ring} ${className}`}
     >
       <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0 flex-1">
         <span
@@ -348,11 +340,7 @@ export const HomeCompactStrip: React.FC<HomeCompactStripProps> = ({
           title={`${strings.openModule} ${config.title}`}
           className={`w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${styles.neButton}`}
         >
-          <ArrowUpRight
-            size={16}
-            strokeWidth={1.5}
-            className="rtl:-scale-x-100 transition-transform duration-200 ltr:group-hover/card:translate-x-0.5 rtl:group-hover/card:-translate-x-0.5 group-hover/card:-translate-y-0.5 motion-reduce:transform-none"
-          />
+          <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100 transition-transform duration-200 ltr:group-hover/card:translate-x-0.5 rtl:group-hover/card:-translate-x-0.5 group-hover/card:-translate-y-0.5 motion-reduce:transform-none" />
         </span>
       </div>
     </button>

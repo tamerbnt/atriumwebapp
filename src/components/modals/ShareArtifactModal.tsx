@@ -178,7 +178,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
             aria-label={language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
             className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -210,7 +210,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={handleCopy}
-                icon={copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                icon={copied ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {copied
                   ? language === 'ar' ? 'تم النسخ' : language === 'fr' ? 'Copié' : 'Copied'
@@ -221,7 +221,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={handleCopyLink}
-                  icon={copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  icon={copiedLink ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Link2 size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   {copiedLink
                     ? language === 'ar' ? 'تم نسخ الرابط' : language === 'fr' ? 'Lien copié' : 'Link copied'
@@ -234,7 +234,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                   size="sm"
                   disabled={exportingPng}
                   onClick={() => void handleDownloadPng()}
-                  icon={<Download className="w-3.5 h-3.5" />}
+                  icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   PNG
                 </AtriumButton>
@@ -244,7 +244,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={handleDownloadSvg}
-                  icon={<FileCode2 className="w-3.5 h-3.5" />}
+                  icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   SVG
                 </AtriumButton>
@@ -253,7 +253,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={handleNativeShare}
-                icon={<Share2 className="w-3.5 h-3.5" />}
+                icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {language === 'ar' ? 'مشاركة' : language === 'fr' ? 'Partager' : 'Share'}
               </AtriumButton>
@@ -263,14 +263,14 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--ok-bg)] text-[var(--ok-fg)] text-xs font-semibold hover:opacity-90 transition-opacity"
               >
-                <MessageSquare className="w-3.5 h-3.5" />
+                <MessageSquare size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>WhatsApp</span>
               </a>
               <a
                 href={mailHref}
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--chip)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--hover)] transition-colors"
               >
-                <Mail className="w-3.5 h-3.5" />
+                <Mail size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>Email</span>
               </a>
             </div>
@@ -283,7 +283,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                   onClose();
                   onOpenPrintPdf();
                 }}
-                icon={<Printer className="w-3.5 h-3.5" />}
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {language === 'ar'
                   ? 'نسخة للطباعة / PDF'

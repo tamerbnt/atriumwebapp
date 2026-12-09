@@ -92,7 +92,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
     <DashboardPod
       title={title || strings.historiqueTitle}
       subtitle={subtitle || strings.historiqueSubtitle}
-      icon={<History size={17} />}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       badge={
         <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--chip)] text-[var(--ink)]">
           {filteredEvents.length} {strings.historiqueEventsCount}
@@ -101,10 +101,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
       rightControls={
         <div className="flex items-center gap-[var(--s2,8px)] flex-wrap">
           <div className="relative min-w-[200px] sm:min-w-[240px]">
-            <Search
-              size={14}
-              className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-            />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" /></span>
             <input
               type="search"
               value={searchQuery}
@@ -121,7 +118,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
               variant="outline"
               size="sm"
               onClick={resetFilters}
-              icon={<RotateCcw size={13} />}
+              icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
               className="whitespace-nowrap shrink-0"
             >
               {strings.historiqueReset}
@@ -183,7 +180,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
           <EmptyState
             variant="compact"
             tone="neutral"
-            icon={<History size={20} />}
+            icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={strings.historiqueEmptyTitle}
             secondaryAction={
               hasFilters
@@ -203,10 +200,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
               size="sm"
               onClick={() => setShowAll((prev) => !prev)}
               icon={
-                <ChevronDown
-                  size={14}
-                  className={`transition-transform duration-150 ${showAll ? 'rotate-180' : ''}`}
-                />
+                <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-150 ${showAll ? 'rotate-180' : ''}`} />
               }
               iconPosition="right"
               className="whitespace-nowrap"

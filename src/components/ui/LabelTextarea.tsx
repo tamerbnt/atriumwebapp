@@ -315,7 +315,7 @@ export function LabelTextarea({
           role="alert"
           className="t-small text-[var(--atr-danger)] flex items-center gap-[var(--s1,4px)]"
         >
-          <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" />
+          <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
           <span>{error}</span>
         </p>
       )}

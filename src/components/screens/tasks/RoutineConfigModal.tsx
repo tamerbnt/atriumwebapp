@@ -188,7 +188,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
               data-sq-border="none"
               className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0"
             >
-              <Settings2 size={20} />
+              <Settings2 size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2 className="t-card font-semibold text-[var(--ink)] truncate">
@@ -213,7 +213,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             aria-label={L('Close', 'Fermer', 'إغلاق')}
             className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -229,7 +229,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                 type="button"
                 tone="accent"
                 size="sm"
-                leading={<Plus size={14} />}
+                leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => hydrateFromTemplate(null)}
               >
                 {L('New', 'Nouveau', 'جديد')}
@@ -240,7 +240,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
               <KineticEmptyStateMotion motionKey="tpl_sidebar_empty">
                 <EmptyState
                   variant="compact"
-                  icon={<Repeat size={18} />}
+                  icon={<Repeat size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={L('No routine templates', 'Aucun modèle configuré', 'لا توجد قوالب')}
                   description={L(
                     'Create your first recurring daily checklist on the right.',
@@ -351,7 +351,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
               className="p-3.5 bg-[var(--chip)] flex flex-col gap-3"
             >
               <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
-                <CalendarClock size={15} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CalendarClock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{L('Recurrence & Schedule', 'Planification & Récurrence', 'الجدول والتكرار')}</span>
               </div>
 
@@ -412,7 +412,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             >
               <div className="flex items-center justify-between">
                 <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                  <ListChecks size={15} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ListChecks size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{L('Checklist Steps *', 'Étapes de contrôle *', 'خطوات الروتين *')}</span>
                 </span>
                 <span className="t-cap text-[var(--muted)] tabular-nums">{steps.length}</span>
@@ -421,7 +421,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
               {steps.length === 0 ? (
                 <EmptyState
                   variant="compact"
-                  icon={<ListChecks size={18} />}
+                  icon={<ListChecks size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={L('Add at least 1 step', 'Ajoutez au moins une étape', 'أضف خطوة واحدة على الأقل')}
                 />
               ) : (
@@ -441,7 +441,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                         className="text-rose-600 dark:text-rose-400 hover:opacity-80 cursor-pointer shrink-0"
                         aria-label={L('Remove step', 'Retirer', 'حذف')}
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                       </button>
                     </div>
                   ))}
@@ -464,7 +464,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                     }}
                   />
                 </div>
-                <Button type="button" tone="soft" size="md" leading={<Plus size={14} />} onClick={handleAddStep}>
+                <Button type="button" tone="soft" size="md" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleAddStep}>
                   {L('Add Step', 'Ajouter', 'إضافة')}
                 </Button>
               </div>
@@ -478,7 +478,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                  <Users size={15} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{L('Default Staff Assignment', 'Équipe par défaut', 'الفريق الافتراضي')}</span>
                 </span>
                 <Segmented
@@ -498,7 +498,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                 activeStaff.length === 0 ? (
                   <EmptyState
                     variant="compact"
-                    icon={<Users size={18} />}
+                    icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No active staff available', 'Aucun membre actif', 'لا يوجد موظفون')}
                   />
                 ) : (
@@ -530,7 +530,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                                 : 'border-[var(--atr-divider)] text-transparent'
                             }`}
                           >
-                            <Check size={12} strokeWidth={2.5} />
+                            <Check size={16} strokeWidth={2} aria-hidden="true" />
                           </span>
                         </button>
                       );
@@ -548,7 +548,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                     type="button"
                     tone="soft"
                     size={40}
-                    leading={<Trash2 size={14} className="text-rose-600" />}
+                    leading={<span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></span>}
                     onClick={() => {
                       onDeleteTemplate(selectedId);
                       hydrateFromTemplate(null);

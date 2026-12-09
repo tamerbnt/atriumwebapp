@@ -607,7 +607,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             style={{ '--sq-stroke': '#A7F3D0' } as React.CSSProperties}
             className="p-[var(--s3,12px)] bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 t-body flex items-center gap-[var(--icon-text-gap,8px)]"
           >
-            <CheckCircle2 size={16} strokeWidth={1.5} />
+            <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{actionSuccessMessage}</span>
           </div>
         )}
@@ -644,7 +644,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   size={32}
                   tone="accent"
                   onClick={handleStartService}
-                  leading={<Play size={14} strokeWidth={1.75} />}
+                  leading={<Play size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   {t('apt_seat_client', language)}
                 </Button>
@@ -656,7 +656,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   size={32}
                   tone="soft"
                   onClick={() => setShowCheckoutPanel((p) => !p)}
-                  leading={<CreditCard size={14} strokeWidth={1.75} />}
+                  leading={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   {t('apt_checkout_pos', language)}
                 </Button>
@@ -688,7 +688,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                     aria-label={t('action_cancel', language)}
                     className="p-[var(--s1,4px)] text-[var(--muted)] hover:text-[var(--ink)] rounded-full cursor-pointer"
                   >
-                    <X size={16} strokeWidth={1.5} />
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
               ) : (
@@ -699,7 +699,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] grid place-items-center text-[var(--muted)] hover:text-rose-600 dark:hover:text-rose-400 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
                   title={t('apt_action_delete_title', language)}
                 >
-                  <Trash2 size={16} strokeWidth={1.5} />
+                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -916,7 +916,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 </p>
               </div>
               <span className="t-cap text-[var(--muted)] flex items-center gap-[var(--s1,4px)] tabular-nums">
-                <Phone size={16} strokeWidth={1.5} /> {displayAppointment?.clientPhone}
+                <Phone size={20} strokeWidth={1.8} aria-hidden="true" /> {displayAppointment?.clientPhone}
               </span>
             </div>
           )}
@@ -1012,7 +1012,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small space-y-1"
             >
               <div className="flex items-center gap-2 font-semibold">
-                <AlertTriangle size={15} />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>
                   {availability.issues.includes('APPOINTMENT_OVERLAP')
                     ? isEn
@@ -1053,7 +1053,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 space-y-2"
             >
               <div className="flex items-center gap-2 t-small font-semibold">
-                <ShieldAlert size={16} />
+                <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>
                   {isEn ? 'Client Allergy Alert:' : 'Alerte Allergie Cliente :'}{' '}
                   {allergyConflict.matchedKeywords.join(', ')}
@@ -1078,7 +1078,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           {/* Consent Warning when service requires consent */}
           {activeService?.requiresConsent && !hasConsentSigned && (
             <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 t-small flex items-center gap-2">
-              <FileCheck2 size={15} />
+              <FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>
                 {isEn
                   ? 'This treatment requires a signed consent form (Services → Tattoo & Laser Consent).'
@@ -1191,7 +1191,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 onClick={handleCopyBookingLink}
                 className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-[var(--chip)] t-cap font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
               >
-                <Copy size={13} />
+                <Copy size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isEn ? 'Copy Online Link' : 'Copier lien RDV'}</span>
               </button>
               <a
@@ -1200,7 +1200,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 t-cap font-semibold hover:bg-emerald-500/25"
               >
-                <MessageCircle size={13} />
+                <MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>WhatsApp</span>
               </a>
             </div>

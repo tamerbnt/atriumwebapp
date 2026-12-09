@@ -12,7 +12,7 @@
   column-gap: var(--gap);
   padding: var(--inset, 12px);
   overflow: hidden;
-  contain: layout style;
+  contain: style;
   background: var(--atr-bg);
   color: var(--text-1, var(--atr-ink));
   font-family: var(--font-ui, inherit);
@@ -137,7 +137,7 @@
   letter-spacing: var(--tr-12);
   cursor: pointer;
 }
-.reveal:focus-visible { transform: translate(-50%, 0); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.reveal:focus-visible { transform: translate(-50%, 0); outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .floatingOverlay {
   position: absolute;

@@ -858,13 +858,13 @@ export const ContractorSitesView: React.FC = () => {
       {
         id: 'progress',
         label: '+5%',
-        icon: <TrendingUp size={14} />,
+        icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleQuickProgress(p),
       },
       {
         id: 'dailyLog',
         label: isAr ? 'يومية' : 'Journal',
-        icon: <BookOpen size={14} />,
+        icon: <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleCreateDailyLogQuick(p),
       },
     ],
@@ -876,19 +876,19 @@ export const ContractorSitesView: React.FC = () => {
       {
         id: 'progress',
         label: isAr ? 'تقديم +5%' : 'Avancer +5%',
-        icon: <TrendingUp size={14} />,
+        icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleQuickProgress(p),
       },
       {
         id: 'dailyLog',
         label: isAr ? 'تقرير يومي' : 'Journal Chantier',
-        icon: <BookOpen size={14} />,
+        icon: <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleCreateDailyLogQuick(p),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit size={14} />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleEdit(p),
       },
     ],
@@ -909,12 +909,12 @@ export const ContractorSitesView: React.FC = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
-              <HardHat size={16} />
+              <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                 {p.projectCode}
-                {pinnedIds.has(p.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
+                {pinnedIds.has(p.id) && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               </div>
               <div className="t-cap text-[var(--muted)]">
                 {p.startDate ? `ODS: ${p.startDate}` : 'BTP'}
@@ -934,7 +934,7 @@ export const ContractorSitesView: React.FC = () => {
               {p.projectName}
             </div>
             <div className="t-cap text-[var(--atr-ink-2)] flex items-center gap-1 truncate">
-              <Building size={11} className="text-[var(--muted)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Building size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{p.clientName}</span>
             </div>
           </div>
@@ -949,7 +949,7 @@ export const ContractorSitesView: React.FC = () => {
           const b = resolveRecordBranch(p, branchesById, currentBranch, language);
           return (
             <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -1053,7 +1053,7 @@ export const ContractorSitesView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<HardHat size={22} />}
+        icon={<HardHat size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الورشات' : isEn ? 'Sites' : 'Chantiers'}
         secondaryActions={
           projects.length > 0 && (capabilities.supportsStaffBadgeCard || capabilities.channels.barcodeLabels) ? (
@@ -1062,7 +1062,7 @@ export const ContractorSitesView: React.FC = () => {
                 <Button
                   size={36}
                   tone="soft"
-                  leading={<QrCode size={14} />}
+                  leading={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => openProjectSiteBadges(activeProject || projects[0])}
                 >
                   {isAr ? 'شارات NFC للورشة' : isEn ? 'NFC Site Badges' : 'Badges NFC'}
@@ -1072,7 +1072,7 @@ export const ContractorSitesView: React.FC = () => {
                 <Button
                   size={36}
                   tone="soft"
-                  leading={<Printer size={14} />}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => openProjectEquipmentLabels(activeProject || projects[0])}
                 >
                   {isAr ? 'ملصقات العتاد' : isEn ? 'Equipment Tags' : 'Tags Engins'}
@@ -1121,7 +1121,7 @@ export const ContractorSitesView: React.FC = () => {
           <div className="p-4 space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Briefcase size={18} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Briefcase size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h2 className="t-label font-semibold text-[var(--ink)]">
                   {isAr ? 'مناقصات المشاريع ودراسة الأسعار' : 'Appels d’Offres, Études de Prix & Avenants'}
                 </h2>
@@ -1136,7 +1136,7 @@ export const ContractorSitesView: React.FC = () => {
               <LabelInput field="tenderTitle" label={isAr ? 'عنوان المناقصة' : 'Objet du Marché'} value={newTenderTitle} onChange={setNewTenderTitle} placeholder="Lot Gros Œuvre" />
               <LabelInput field="tenderDry" label={isAr ? 'التكلفة المباشرة (دج)' : 'Déboursé Sec (DZD)'} type="number" value={newTenderDryCost} onChange={setNewTenderDryCost} placeholder="42000000" />
               <LabelInput field="tenderMargin" label={isAr ? 'الهامش %' : 'Marge %'} type="number" value={newTenderMarginPct} onChange={setNewTenderMarginPct} />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={14} />}>
+              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'حفظ المناقصة' : 'Soumettre AO'}
               </Button>
             </form>
@@ -1170,7 +1170,7 @@ export const ContractorSitesView: React.FC = () => {
                 <form onSubmit={handleCreateAvenant} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
                   <LabelInput field="avnTitle" label={isAr ? 'موضوع الملحق' : 'Objet avenant'} value={newAvenantTitle} onChange={setNewAvenantTitle} placeholder="Fondations spéciales" />
                   <LabelInput field="avnAmt" label={isAr ? 'الأثر المالي (دج)' : 'Delta (DZD)'} type="number" value={newAvenantAmount} onChange={setNewAvenantAmount} placeholder="2500000" />
-                  <Button tone="soft" size={40} type="submit" leading={<Plus size={14} />}>
+                  <Button tone="soft" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                     {isAr ? 'إضافة ملحق' : 'Ajouter Avenant'}
                   </Button>
                 </form>
@@ -1183,7 +1183,7 @@ export const ContractorSitesView: React.FC = () => {
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="tabular-nums font-semibold t-small text-emerald-700 dark:text-emerald-400">+{formatMoney(av.amountDeltaDzd, language)}</span>
                       {av.status !== 'Approved' && (
-                        <Button size={32} tone="accent" onClick={() => approveAvenant(av.id, 'Direction Générale')} leading={<Check size={12} />}>
+                        <Button size={32} tone="accent" onClick={() => approveAvenant(av.id, 'Direction Générale')} leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
                           {isAr ? 'اعتماد' : 'Approuver'}
                         </Button>
                       )}
@@ -1201,7 +1201,7 @@ export const ContractorSitesView: React.FC = () => {
           <div className="p-4 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <ShieldAlert size={18} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h2 className="t-label font-semibold text-[var(--ink)]">
                   {isAr ? 'الكفالات البنكية ومراحل التخطيط' : 'Cautions Bancaires & Jalons Planning'}
                 </h2>
@@ -1226,7 +1226,7 @@ export const ContractorSitesView: React.FC = () => {
                 ]}
               />
               <LabelInput field="bgAmt" label={isAr ? 'المبلغ (دج)' : 'Montant (DZD)'} type="number" value={newGuaranteeAmount} onChange={setNewGuaranteeAmount} placeholder="4250000" />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={14} />}>
+              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'تسجيل كفالة' : 'Ajouter Caution'}
               </Button>
             </form>
@@ -1254,7 +1254,7 @@ export const ContractorSitesView: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">{isAr ? 'مراحل الإنجاز' : 'Planning Gantt & Jalons Critiques'}</h3>
-                  <Button size={32} tone="soft" onClick={handleCreatePlanningMilestone} leading={<Plus size={12} />}>
+                  <Button size={32} tone="soft" onClick={handleCreatePlanningMilestone} leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                     {isAr ? 'مرحلة +' : 'Jalon +'}
                   </Button>
                 </div>
@@ -1282,7 +1282,7 @@ export const ContractorSitesView: React.FC = () => {
           <div className="p-4 space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Wrench size={18} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wrench size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h2 className="t-label font-semibold text-[var(--ink)]">
                   {isAr ? 'وضع التدخل السريع (كهرباء / سباكة)' : 'Mode Léger Électricité / Plomberie — Devis & Interventions Sans BOQ'}
                 </h2>
@@ -1303,7 +1303,7 @@ export const ContractorSitesView: React.FC = () => {
               />
               <LabelInput field="qqParts" label={isAr ? 'قطع الغيار (دج)' : 'Fournitures (DZD)'} type="number" value={newQuoteParts} onChange={setNewQuoteParts} placeholder="45000" />
               <LabelInput field="qqHours" label={isAr ? 'ساعات العمل' : 'Heures MO'} type="number" value={newQuoteHours} onChange={setNewQuoteHours} />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={14} />}>
+              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'إضافة عرض' : 'Nouveau Devis'}
               </Button>
             </form>
@@ -1440,7 +1440,7 @@ export const ContractorSitesView: React.FC = () => {
           onSelectionChange={setSelectedIds}
           bulkSecondaryAction={{
             label: isAr ? 'تصدير المشاريع' : 'Exporter Chantiers',
-            icon: <Download size={14} />,
+            icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: () => handleExportCsv(),
           }}
           onBulkDelete={(ids) => {
@@ -1501,13 +1501,13 @@ export const ContractorSitesView: React.FC = () => {
             {
               id: 'dailyLog',
               label: isAr ? 'تقرير يومي سريع' : 'Journal de Chantier',
-              icon: <BookOpen size={14} />,
+              icon: <BookOpen size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleCreateDailyLogQuick(p),
             },
             {
               id: 'progress',
               label: isAr ? 'تقديم الإنجاز (+5%)' : 'Avancer (+5%)',
-              icon: <TrendingUp size={14} />,
+              icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleQuickProgress(p),
             },
             ...(capabilities.supportsStaffBadgeCard
@@ -1515,7 +1515,7 @@ export const ContractorSitesView: React.FC = () => {
                   {
                     id: 'nfc_badges',
                     label: isAr ? 'شارة NFC للورشة' : isEn ? 'Site NFC Badge' : 'Badge NFC Chantier',
-                    icon: <QrCode size={14} />,
+                    icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openProjectSiteBadges(p),
                   },
                 ]
@@ -1525,7 +1525,7 @@ export const ContractorSitesView: React.FC = () => {
                   {
                     id: 'equip_tags',
                     label: isAr ? 'ملصقات العتاد' : isEn ? 'Equipment Tags' : 'Tags Équipements',
-                    icon: <Printer size={14} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openProjectEquipmentLabels(p),
                   },
                 ]
@@ -1669,7 +1669,7 @@ export const ContractorSitesView: React.FC = () => {
                   <KineticEmptyStateMotion motionKey={`ctr-boq-${p.id}`}>
                     <EmptyState
                       variant="compact"
-                      icon={<FileSpreadsheet />}
+                      icon={<FileSpreadsheet size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={isAr ? 'لا توجد مقايسة مسجلة' : 'Aucun article BOQ lié à ce chantier'}
                     />
                   </KineticEmptyStateMotion>
@@ -1698,7 +1698,7 @@ export const ContractorSitesView: React.FC = () => {
                     <KineticEmptyStateMotion motionKey={`ctr-log-${p.id}`}>
                       <EmptyState
                         variant="compact"
-                        icon={<BookOpen />}
+                        icon={<BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد تقارير مسجلة' : 'Aucun journal quotidien consigné'}
                         secondaryAction={{
                           label: isAr ? 'إضافة تقرير يومي' : 'Nouveau journal',
@@ -1738,20 +1738,20 @@ export const ContractorSitesView: React.FC = () => {
                     {
                       id: 'progress',
                       label: '+5% Avancement',
-                      icon: <TrendingUp className="w-[18px] h-[18px]" />,
+                      icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleQuickProgress(p),
                     },
                     {
                       id: 'journal',
                       label: 'Journal +',
-                      icon: <BookOpen className="w-[18px] h-[18px]" />,
+                      icon: <BookOpen size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleCreateDailyLogQuick(p),
                     },
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit className="w-[18px] h-[18px]" />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleEdit(p),
                     },
                     ...(capabilities.supportsStaffBadgeCard
@@ -1759,7 +1759,7 @@ export const ContractorSitesView: React.FC = () => {
                           {
                             id: 'nfc_badge',
                             label: isAr ? 'شارة NFC' : 'Badge NFC',
-                            icon: <QrCode className="w-[18px] h-[18px]" />,
+                            icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => openProjectSiteBadges(p),
                           },
                         ]
@@ -1769,7 +1769,7 @@ export const ContractorSitesView: React.FC = () => {
                           {
                             id: 'equip_labels',
                             label: isAr ? 'ملصقات العتاد' : 'Tags Engins',
-                            icon: <Printer className="w-[18px] h-[18px]" />,
+                            icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => openProjectEquipmentLabels(p),
                           },
                         ]
@@ -1777,7 +1777,7 @@ export const ContractorSitesView: React.FC = () => {
                     {
                       id: 'pin',
                       label: pinnedIds.has(p.id) ? 'Désépingler' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(p),
                     },
                   ]}

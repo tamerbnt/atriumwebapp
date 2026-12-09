@@ -60,7 +60,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
     {
       id: 'fan-view',
       tooltip: 'View',
-      icon: <Eye className="w-3.5 h-3.5 text-[var(--muted)]" />,
+      icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Eye size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
       iconColor: 'var(--muted)',
       onClick: (e) => {
         e.stopPropagation();
@@ -70,7 +70,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
     {
       id: 'fan-edit',
       tooltip: 'Edit',
-      icon: <Pencil className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+      icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pencil size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
       iconColor: 'var(--pri)',
       onClick: (e) => {
         e.stopPropagation();
@@ -80,7 +80,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
     {
       id: 'fan-pay',
       tooltip: 'Pay',
-      icon: <DollarSign className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+      icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><DollarSign size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
       iconColor: 'var(--pri)',
       onClick: (e) => {
         e.stopPropagation();
@@ -91,9 +91,9 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
       id: 'fan-status',
       tooltip: isActive ? 'Freeze' : 'Activate',
       icon: isActive ? (
-        <Snowflake className="w-3.5 h-3.5 text-[var(--info-fg)]" />
+        <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Snowflake size={16} strokeWidth={2} aria-hidden="true" /></span>
       ) : (
-        <RefreshCw className="w-3.5 h-3.5 text-[var(--ok-fg)]" />
+        <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><RefreshCw size={16} strokeWidth={2} aria-hidden="true" /></span>
       ),
       iconColor: isActive ? 'var(--info-fg)' : 'var(--ok-fg)',
       onClick: (e) => {
@@ -105,11 +105,9 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
       id: 'fan-pin',
       tooltip: isPinned ? 'Unpin' : 'Pin',
       icon: (
-        <Pin
-          className={`w-3.5 h-3.5 ${
-            isPinned ? 'fill-[var(--atr-warn)] text-[var(--atr-warn)]' : 'text-[var(--muted)]'
-          }`}
-        />
+        <span className={`inline-flex items-center justify-center shrink-0 ${isPinned ? 'text-[var(--atr-warn)]' : 'text-[var(--muted)]'}`}>
+          <Pin size={16} strokeWidth={2} aria-hidden="true" />
+        </span>
       ),
       iconColor: isPinned ? 'var(--atr-warn)' : 'var(--muted)',
       onClick: (e) => {
@@ -120,7 +118,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
     {
       id: 'fan-delete',
       tooltip: 'Delete',
-      icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+      icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></span>,
       iconColor: 'var(--atr-danger)',
       isSpecialDelete: true,
       onClick: (e) => {

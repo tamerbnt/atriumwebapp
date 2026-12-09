@@ -88,7 +88,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
               data-sq-border="none"
               className="w-10 h-10 bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center font-semibold"
             >
-              <Building2 size={22} />
+              <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h3 className="font-semibold t-card text-[var(--ink)]">
@@ -102,7 +102,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
             onClick={onClose}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -136,7 +136,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
             className="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-[var(--rad-ctl)] space-y-1.5 text-red-700 dark:text-red-300 t-cap"
           >
             <div className="font-semibold flex items-center gap-1.5">
-              <AlertTriangle size={15} />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>
                 {isAr
                   ? 'التصدير محظور: حسابات CCP غير صالحة (مفتاح Clé 97 خاطئ)'
@@ -176,7 +176,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
             size="sm"
             disabled={!validation.isValid}
             onClick={handleCopy}
-            icon={copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+            icon={copied ? <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Check size={16} strokeWidth={2} aria-hidden="true" /></span> : <Copy size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {copied ? (isAr ? 'تم النسخ!' : 'Copié !') : isAr ? 'نسخ النص' : 'Copier ASCII'}
           </AtriumButton>
@@ -190,7 +190,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
               size="sm"
               disabled={!validation.isValid}
               onClick={handleDownload}
-              icon={<Download size={14} />}
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isAr ? 'تحميل ملف TXT' : 'Télécharger Fichier .txt'}
             </AtriumButton>

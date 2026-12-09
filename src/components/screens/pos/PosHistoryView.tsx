@@ -434,11 +434,11 @@ export const PosHistoryView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<History size={22} />}
+        icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'السجل' : isEn ? 'History' : 'Historique'}
         primaryAction={{
           label: isAr ? 'طباعة السجل' : isEn ? 'Print Audit' : 'Imprimer Journal',
-          icon: <Printer size={15} />,
+          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => window.print(),
         }}
       />
@@ -581,7 +581,7 @@ export const PosHistoryView: React.FC = () => {
             {
               id: 'inspect',
               label: isAr ? 'معاينة' : 'Détails',
-              icon: <Eye className="w-[15px] h-[15px]" />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 setDrawerOpenerEl(e.currentTarget);
                 setInspectorTab('overview');
@@ -591,7 +591,7 @@ export const PosHistoryView: React.FC = () => {
             {
               id: 'print',
               label: isAr ? 'طباعة' : 'Imprimer',
-              icon: <Printer className="w-[15px] h-[15px]" />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => window.print(),
             },
           ]}
@@ -599,7 +599,7 @@ export const PosHistoryView: React.FC = () => {
             {
               id: 'inspect',
               label: isAr ? 'تفاصيل الحركة' : 'Ouvrir fiche',
-              icon: <Eye className="w-3.5 h-3.5" />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => {
                 setInspectorTab('overview');
                 setInspectingMovement(m);
@@ -608,7 +608,7 @@ export const PosHistoryView: React.FC = () => {
             {
               id: 'print',
               label: isAr ? 'طباعة' : 'Imprimer',
-              icon: <Printer className="w-3.5 h-3.5" />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => window.print(),
             },
           ]}
@@ -701,14 +701,14 @@ export const PosHistoryView: React.FC = () => {
                       {
                         id: 'print',
                         label: isAr ? 'طباعة السجل' : 'Imprimer Journal',
-                        icon: <Printer size={16} />,
+                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
                         onClick: () => window.print(),
                       },
                       {
                         id: 'csv',
                         label: isAr ? 'تصدير CSV' : 'Exporter CSV',
-                        icon: <ArrowDownUp size={16} />,
+                        icon: <ArrowDownUp size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: handleExportMovementsCSV,
                       },
                     ]}
@@ -717,7 +717,7 @@ export const PosHistoryView: React.FC = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label={isAr ? 'طباعة بطاقة الحركة' : 'Imprimer Fiche Mouvement'}
-                    icon={<Printer size={15} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => window.print()}
                   />
                 </InspectorSection>

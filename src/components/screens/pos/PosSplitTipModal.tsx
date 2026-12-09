@@ -250,7 +250,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
             className="p-3 bg-[var(--chip)] space-y-2.5"
           >
             <div className="flex items-center gap-1.5 t-small font-semibold text-[var(--ink)]">
-              <Truck size={14} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Truck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{L('Delivery Dispatch Details', 'Détails de livraison', 'بيانات التوصيل')}</span>
             </div>
             <LabelInput
@@ -354,8 +354,8 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
           value={settlementMode}
           onValueChange={(v) => setSettlementMode(v as 'single' | 'split')}
           options={[
-            { value: 'single', label: t('shop_mode_single'), icon: <Banknote size={14} /> },
-            { value: 'split', label: t('shop_mode_split'), icon: <Split size={14} /> },
+            { value: 'single', label: t('shop_mode_single'), icon: <Banknote size={16} strokeWidth={2} aria-hidden="true" /> },
+            { value: 'split', label: t('shop_mode_split'), icon: <Split size={16} strokeWidth={2} aria-hidden="true" /> },
           ]}
           fullWidth
         />
@@ -366,13 +366,13 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
               value={singleMethod}
               onValueChange={(v) => setSingleMethod(v as any)}
               options={[
-                { value: 'Cash', label: t('pos_tender_cash'), icon: <Banknote size={13} /> },
-                { value: 'Card', label: t('pos_tender_card'), icon: <CreditCard size={13} /> },
-                { value: 'BankTransfer', label: 'BaridiMob', icon: <Coins size={13} /> },
+                { value: 'Cash', label: t('pos_tender_cash'), icon: <Banknote size={16} strokeWidth={2} aria-hidden="true" /> },
+                { value: 'Card', label: t('pos_tender_card'), icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" /> },
+                { value: 'BankTransfer', label: 'BaridiMob', icon: <Coins size={16} strokeWidth={2} aria-hidden="true" /> },
                 ...(walletBalanceDzd > 0
-                  ? [{ value: 'MemberBalance', label: `Avoir (${walletBalanceDzd.toLocaleString('en-US')} DA)`, icon: <User size={13} /> }]
+                  ? [{ value: 'MemberBalance', label: `Avoir (${walletBalanceDzd.toLocaleString('en-US')} DA)`, icon: <User size={16} strokeWidth={2} aria-hidden="true" /> }]
                   : []),
-                { value: 'Credit', label: L('Carnet / Credit', 'Carnet crédit', 'كريدت الديون'), icon: <User size={13} /> },
+                { value: 'Credit', label: L('Carnet / Credit', 'Carnet crédit', 'كريدت الديون'), icon: <User size={16} strokeWidth={2} aria-hidden="true" /> },
               ]}
               fullWidth
             />
@@ -544,7 +544,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
         {usesCash && !hasOpenCashSession && (
           <div className="rounded-xl border border-amber-300/70 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/30 p-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 min-w-0 flex-1">
-              <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
               <div className="t-small text-amber-900 dark:text-amber-200 leading-snug">
                 {L(
                   'Open a cash drawer session before completing a cash checkout.',
@@ -567,7 +567,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                 type="button"
                 tone="soft"
                 size={32}
-                leading={<LockOpen size={14} />}
+                leading={<LockOpen size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   const val = quickFloatInput.trim() === '' ? NaN : parseFloat(quickFloatInput);
                   onQuickOpenCashDrawer(val);
@@ -621,7 +621,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
             tone="accent"
             size={40}
             disabled={(settlementMode === 'split' && !splitComputation.isBalanced) || (usesCash && !hasOpenCashSession)}
-            leading={<CheckCircle2 size={15} />}
+            leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={handleConfirmClick}
           >
             {t('shop_btn_complete_sale')}

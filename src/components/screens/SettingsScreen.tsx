@@ -472,76 +472,76 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {
         value: 'preferences',
         label: language === 'ar' ? 'التفضيلات' : language === 'fr' ? 'Préférences' : 'Preferences',
-        icon: <Globe size={15} strokeWidth={1.5} />,
+        icon: <Globe size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'business_fiscal',
         label: language === 'ar' ? 'منشأتي والضرائب' : language === 'fr' ? 'Mon Entreprise' : 'My Organization',
-        icon: <Building2 size={15} strokeWidth={1.5} />,
+        icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'formules',
         label: language === 'ar' ? 'الصيغ والباقات' : language === 'fr' ? 'Formules & Tarifs' : 'Formules & Catalog',
-        icon: <Layers size={15} strokeWidth={1.5} />,
+        icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'modules',
         label: t('settings_modules', language),
-        icon: <Blocks size={15} strokeWidth={1.5} />,
+        icon: <Blocks size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'reference_rates',
         label: t('settings_tab_reference_rates', language),
-        icon: <Scale size={15} strokeWidth={1.5} />,
+        icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'reminders',
         label: t('phase2_reminder_tab', language),
-        icon: <Bell size={15} strokeWidth={1.5} />,
+        icon: <Bell size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       ...(tasksAndNotifsOn
         ? [
             {
               value: 'notifications_pwa' as SettingsTabId,
               label: t('settings_tab_notifications_pwa', language),
-              icon: <Smartphone size={15} strokeWidth={1.5} />,
+              icon: <Smartphone size={20} strokeWidth={1.8} aria-hidden="true" />,
             },
           ]
         : []),
       {
         value: 'data_import',
         label: t('phase2_import_tab', language),
-        icon: <FileSpreadsheet size={15} strokeWidth={1.5} />,
+        icon: <FileSpreadsheet size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'security_rbac',
         label: t('phase2_sec_tab', language),
-        icon: <Lock size={15} strokeWidth={1.5} />,
+        icon: <Lock size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'platform_governance',
         label: t('phase2_plat_tab', language),
-        icon: <Sliders size={15} strokeWidth={1.5} />,
+        icon: <Sliders size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'branches_devices',
         label: language === 'ar' ? 'الفروع والأجهزة' : language === 'fr' ? 'Sites & Terminaux' : 'Branches & Terminals',
-        icon: <Monitor size={15} strokeWidth={1.5} />,
+        icon: <Monitor size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'license',
         label: language === 'ar' ? 'الترخيص والاشتراك' : language === 'fr' ? 'Licence & Offre' : 'License & Billing',
-        icon: <ShieldCheck size={15} strokeWidth={1.5} />,
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'cloud_backup',
         label: language === 'ar' ? 'السحابة والنسخ' : language === 'fr' ? 'Cloud & Sauvegardes' : 'Cloud & Backup',
-        icon: <Cloud size={15} strokeWidth={1.5} />,
+        icon: <Cloud size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'guide',
         label: language === 'ar' ? 'الدليل والوثائق' : language === 'fr' ? 'Guide & Docs' : 'Guide & Docs',
-        icon: <BookOpen size={15} strokeWidth={1.5} />,
+        icon: <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
     ];
 
@@ -764,7 +764,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
               className="w-[var(--ph-tile,48px)] h-[var(--ph-tile,48px)] flex items-center justify-center"
             >
-              <Settings size={24} strokeWidth={1.5} />
+              <Settings size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
           </div>
           <div className="flex flex-col gap-[var(--ph-sub-gap,4px)]">
@@ -856,7 +856,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             >
               {searchResults.length === 0 ? (
                 <div className="px-4 py-6 flex flex-col items-center gap-1.5 text-center text-[var(--muted)]">
-                  <Search size={18} strokeWidth={1.5} />
+                  <Search size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span className="t-small font-medium text-[var(--ink)]">
                     {language === 'ar'
                       ? 'لا توجد إعدادات مطابقة'
@@ -924,7 +924,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onClick={() => openDesktopUpgradeModal('general')}
                   className="h-[var(--btn-h,40px)] px-[var(--btn-px,14px)] bg-[var(--badge-bg)] hover:opacity-90 text-[var(--badge-fg)] t-btn flex items-center gap-[var(--btn-icon-gap,8px)] transition-opacity cursor-pointer"
                 >
-                  <Laptop size={16} strokeWidth={1.5} />
+                  <Laptop size={16} strokeWidth={2} aria-hidden="true" />
                   <span className="hidden md:inline">{t('topbar_desktop_app', language)}</span>
                 </button>
               </div>
@@ -936,7 +936,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 className="h-[var(--btn-h,40px)] px-[var(--btn-px,14px)] bg-[var(--tile)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn flex items-center gap-[var(--btn-icon-gap,8px)] transition-colors cursor-pointer"
                 title={t('action_relaunch_wizard', language)}
               >
-                <Sparkles size={16} strokeWidth={1.5} />
+                <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
                 <span className="hidden lg:inline">{t('action_relaunch_wizard', language)}</span>
               </button>
             </>
@@ -950,7 +950,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           data-sq="card"
           className="p-[var(--s3,12px)] bg-[var(--panel)] text-[var(--ink)] t-small flex items-center gap-[var(--s2,8px)]"
         >
-          <Globe size={16} strokeWidth={1.5} className="text-[var(--ink)] shrink-0" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><Globe size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
           <span>{t('settings_preferences_only_notice', language)}</span>
         </div>
       )}
@@ -961,7 +961,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           style={{ '--sq-stroke': 'var(--ok-fg)' } as React.CSSProperties}
           className="p-[var(--s4,16px)] bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small flex items-center gap-[var(--s2,8px)] animate-in fade-in"
         >
-          <CheckCircle2 size={16} strokeWidth={1.5} className="shrink-0" />
+          <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" className="shrink-0" />
           <span>{exportedStatus}</span>
         </div>
       )}
@@ -1061,7 +1061,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div data-guide-target="settings-lang-theme">
             <SettingsAccordionRow
               id="pref_language"
-              icon={<Globe size={18} strokeWidth={1.6} />}
+              icon={<Globe size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={t('settings_lang_title', language)}
               summary={
                 isLanguageAuto
@@ -1098,7 +1098,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <span className="t-unit">🌐</span>
                       {isLanguageAuto && (
                         <span className="w-[var(--s6,24px)] h-[var(--s6,24px)] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-small">
-                          <Check size={16} strokeWidth={1.5} />
+                          <Check size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                       )}
                     </div>
@@ -1131,7 +1131,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <span className="t-unit">🇺🇸</span>
                       {!isLanguageAuto && language === 'en' && (
                         <span className="w-[var(--s6,24px)] h-[var(--s6,24px)] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-small">
-                          <Check size={16} strokeWidth={1.5} />
+                          <Check size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                       )}
                     </div>
@@ -1160,7 +1160,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <span className="t-unit">🇫🇷</span>
                       {!isLanguageAuto && language === 'fr' && (
                         <span className="w-[var(--s6,24px)] h-[var(--s6,24px)] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-small">
-                          <Check size={16} strokeWidth={1.5} />
+                          <Check size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                       )}
                     </div>
@@ -1189,7 +1189,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <span className="t-unit">🇩🇿</span>
                       {!isLanguageAuto && language === 'ar' && (
                         <span className="w-[var(--s6,24px)] h-[var(--s6,24px)] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-small">
-                          <Check size={16} strokeWidth={1.5} />
+                          <Check size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                       )}
                     </div>
@@ -1204,7 +1204,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* 2. Theme Mode & Colour Palette */}
           <SettingsAccordionRow
             id="pref_theme"
-            icon={<Palette size={18} strokeWidth={1.6} />}
+            icon={<Palette size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={
               language === 'ar'
                 ? 'المظهر ولوحة الألوان'
@@ -1264,7 +1264,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 }}
               >
                 <span className="hidden sm:inline text-[var(--muted)]">
-                  {theme === 'dark' ? <Moon size={15} strokeWidth={1.6} /> : <Sun size={15} strokeWidth={1.6} />}
+                  {theme === 'dark' ? <Moon size={20} strokeWidth={1.8} aria-hidden="true" /> : <Sun size={20} strokeWidth={1.8} aria-hidden="true" />}
                 </span>
                 <Toggle
                   ref={darkToggleRef}
@@ -1308,7 +1308,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           : language === 'fr'
                           ? `Suit l’OS (${theme === 'dark' ? 'Sombre' : 'Clair'})`
                           : `Follows OS (${theme === 'dark' ? 'Dark' : 'Light'})`,
-                      icon: <Monitor size={18} strokeWidth={1.5} />,
+                      icon: <Monitor size={20} strokeWidth={1.8} aria-hidden="true" />,
                     },
                     {
                       mode: 'light' as AppThemeMode,
@@ -1324,7 +1324,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           : language === 'fr'
                           ? 'Interface claire et contrastée'
                           : 'Bright daytime canvas',
-                      icon: <Sun size={18} strokeWidth={1.5} />,
+                      icon: <Sun size={20} strokeWidth={1.8} aria-hidden="true" />,
                     },
                     {
                       mode: 'dark' as AppThemeMode,
@@ -1340,7 +1340,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           : language === 'fr'
                           ? 'Teintes sombres confortables'
                           : 'Low-light surfaces',
-                      icon: <Moon size={18} strokeWidth={1.5} />,
+                      icon: <Moon size={20} strokeWidth={1.8} aria-hidden="true" />,
                     },
                   ] as const
                 ).map((opt) => {
@@ -1378,7 +1378,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           </div>
                           {isSelected && (
                             <span className="w-[var(--s6,24px)] h-[var(--s6,24px)] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-small shadow-xs">
-                              <Check size={16} strokeWidth={1.5} />
+                              <Check size={16} strokeWidth={2} aria-hidden="true" />
                             </span>
                           )}
                         </div>
@@ -1546,7 +1546,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           </div>
                           {isSelected && (
                             <span className="w-[var(--s6,24px)] h-[var(--s6,24px)] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-small shadow-xs shrink-0">
-                              <Check size={16} strokeWidth={1.5} />
+                              <Check size={16} strokeWidth={2} aria-hidden="true" />
                             </span>
                           )}
                         </div>
@@ -1562,7 +1562,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div data-guide-target="settings-focus-layout">
             <SettingsAccordionRow
               id="pref_layout"
-              icon={<Layout size={18} strokeWidth={1.6} />}
+              icon={<Layout size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={
                 language === 'ar'
                   ? 'تخطيط الواجهة والكثافة'
@@ -1610,7 +1610,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <div data-sq="card" className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)] p-[var(--s4,16px)] bg-[var(--card)] card-opt">
                   <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                     <div data-sq="ctl-sm" data-sq-border="none" className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[var(--tile)] text-[var(--ink)] flex items-center justify-center">
-                      <Layout size={16} strokeWidth={1.5} />
+                      <Layout size={20} strokeWidth={1.8} aria-hidden="true" />
                     </div>
                     <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
                       <div className="t-card text-[var(--ink)]">
@@ -1634,17 +1634,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       {
                         value: 'compact',
                         label: language === 'ar' ? 'مكثف' : 'Compact',
-                        icon: <Rows4 size={14} strokeWidth={1.75} />,
+                        icon: <Rows4 size={16} strokeWidth={2} aria-hidden="true" />,
                       },
                       {
                         value: 'default',
                         label: language === 'ar' ? 'قياسي' : 'Standard',
-                        icon: <Rows3 size={14} strokeWidth={1.75} />,
+                        icon: <Rows3 size={16} strokeWidth={2} aria-hidden="true" />,
                       },
                       {
                         value: 'comfortable',
                         label: language === 'ar' ? 'مريح' : language === 'fr' ? 'Confortable' : 'Comfortable',
-                        icon: <Rows2 size={14} strokeWidth={1.75} />,
+                        icon: <Rows2 size={16} strokeWidth={2} aria-hidden="true" />,
                       },
                     ]}
                   />
@@ -1654,7 +1654,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <div data-sq="card" className="flex items-center justify-between p-[var(--s4,16px)] bg-[var(--card)] card-opt">
                   <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                     <div data-sq="ctl-sm" data-sq-border="none" className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[var(--tile)] text-[var(--ink)] flex items-center justify-center">
-                      <ChevronUp size={16} strokeWidth={1.5} />
+                      <ChevronUp size={20} strokeWidth={1.8} aria-hidden="true" />
                     </div>
                     <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
                       <div className="t-card text-[var(--ink)]">
@@ -1680,7 +1680,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <div data-sq="card" className="flex items-center justify-between gap-[var(--s3,12px)] p-[var(--s4,16px)] bg-[var(--card)] card-opt">
                   <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                     <div data-sq="ctl-sm" data-sq-border="none" className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[var(--tile)] text-[var(--ink)] flex items-center justify-center shrink-0">
-                      <Focus size={16} strokeWidth={1.5} />
+                      <Focus size={20} strokeWidth={1.8} aria-hidden="true" />
                     </div>
                     <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
                       <div className="t-card text-[var(--ink)]">
@@ -1730,7 +1730,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div data-guide-target="settings-motion-sound">
             <SettingsAccordionRow
               id="pref_motion_audio"
-              icon={<Zap size={18} strokeWidth={1.6} />}
+              icon={<Zap size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={
                 language === 'ar'
                   ? 'الحركة والأصوات والتنبيهات'
@@ -1783,7 +1783,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         data-sq-border="none"
                         className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[var(--tile)] text-[var(--ink)] flex items-center justify-center shrink-0"
                       >
-                        <Zap size={16} strokeWidth={1.5} />
+                        <Zap size={20} strokeWidth={1.8} aria-hidden="true" />
                       </div>
                       <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
                         <div className="t-card text-[var(--ink)]">
@@ -1855,7 +1855,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <AtriumButton
                         size="xs"
                         variant="secondary"
-                        icon={<RotateCcw size={13} strokeWidth={1.6} />}
+                        icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => clearPersonalMotionOverride()}
                         className="whitespace-nowrap shrink-0"
                       >
@@ -1908,9 +1908,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[var(--tile)] text-[var(--ink)] flex items-center justify-center shrink-0"
                       >
                         {soundMuted || soundVolume <= 0 ? (
-                          <VolumeX size={16} strokeWidth={1.5} />
+                          <VolumeX size={20} strokeWidth={1.8} aria-hidden="true" />
                         ) : (
-                          <Volume2 size={16} strokeWidth={1.5} />
+                          <Volume2 size={20} strokeWidth={1.8} aria-hidden="true" />
                         )}
                       </div>
                       <div className="t-card text-[var(--ink)]">
@@ -2037,7 +2037,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 data-sq-border="none"
                 className="w-10 h-10 bg-[var(--tile)] text-[var(--ink)] flex items-center justify-center shrink-0"
               >
-                <ShieldCheck size={20} strokeWidth={1.5} />
+                <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="flex flex-col gap-[2px]">
                 <div className="flex items-center gap-[var(--s2,8px)]">
@@ -2066,7 +2066,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
             <AtriumButton
               onClick={onOpenVoucherModal}
-              icon={<KeyRound size={16} strokeWidth={1.5} />}
+              icon={<KeyRound size={16} strokeWidth={2} aria-hidden="true" />}
               size="sm"
             >
               {t('settings_redeem_voucher', language)}
@@ -2076,7 +2076,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* 1. Plan Quotas & Activation Details */}
           <SettingsAccordionRow
             id="license_status"
-            icon={<KeyRound size={18} strokeWidth={1.6} />}
+            icon={<KeyRound size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={
               language === 'ar'
                 ? 'الحصص والترخيص الفعلي'
@@ -2144,7 +2144,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* 2. Desktop Edition */}
           <SettingsAccordionRow
             id="license_desktop"
-            icon={<Laptop size={18} strokeWidth={1.6} />}
+            icon={<Laptop size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={t('settings_get_desktop', language)}
             summary={t('settings_web_limit', language)}
             isExpanded={isCoreExpanded('license_desktop')}
@@ -2167,7 +2167,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 type="button"
                 variant="secondary"
                 size="xs"
-                icon={<Download size={14} strokeWidth={1.6} />}
+                icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => openDesktopUpgradeModal('general')}
                 className="shrink-0"
               >
@@ -2183,7 +2183,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* 1. Cloud Sync */}
           <SettingsAccordionRow
             id="cloud_sync"
-            icon={<Database size={18} strokeWidth={1.6} />}
+            icon={<Database size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={t('settings_supabase_title', language)}
             summary={`${
               supabaseStatus === 'connected'
@@ -2229,7 +2229,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onClick={() => setIsAuditLogOpen(true)}
                   className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-small font-semibold bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] hidden sm:flex items-center gap-[var(--btn-sm-gap,6px)] cursor-pointer transition-colors whitespace-nowrap"
                 >
-                  <History size={15} strokeWidth={1.5} />
+                  <History size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{language === 'ar' ? 'سجل التدقيق' : language === 'fr' ? 'Audit' : 'Audit Log'}</span>
                 </button>
                 <button
@@ -2237,9 +2237,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   data-sq="ctl-sm"
                   onClick={() => syncWithSupabase()}
                   disabled={isSyncing}
-                  className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-small font-semibold bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] flex items-center gap-[var(--btn-sm-gap,6px)] cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap"
+                  className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-small font-semibold bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] flex items-center gap-[var(--btn-sm-gap,6px)] cursor-pointer transition-colors disabled:opacity-40 whitespace-nowrap"
                 >
-                  <RotateCw size={15} strokeWidth={1.5} className={isSyncing ? 'animate-spin' : ''} />
+                  <RotateCw size={16} strokeWidth={2} aria-hidden="true" className={isSyncing ? 'animate-spin' : ''} />
                   <span>
                     {isSyncing
                       ? language === 'ar'
@@ -2301,7 +2301,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   style={{ '--sq-stroke': 'rgba(244,63,94,0.4)' } as React.CSSProperties}
                   className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/40 t-cap text-rose-700 dark:text-rose-300 flex items-center gap-[var(--s2,8px)]"
                 >
-                  <AlertTriangle size={16} strokeWidth={1.5} className="shrink-0" />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                   <span>{syncErrorMessage}</span>
                 </div>
               )}
@@ -2311,7 +2311,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* 2. Local JSON Backup & Restore */}
           <SettingsAccordionRow
             id="local_backup"
-            icon={<HardDrive size={18} strokeWidth={1.6} />}
+            icon={<HardDrive size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={language === 'ar' ? 'النسخ الاحتياطي واستعادة JSON' : language === 'fr' ? 'Sauvegarde & Restauration JSON' : 'JSON Backup & Restore'}
             summary={`${businesses.length} ${
               language === 'ar' ? 'منشأة' : language === 'fr' ? 'entité(s)' : 'business(es)'
@@ -2364,7 +2364,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   style={{ '--sq-stroke': 'var(--ok-fg)' } as React.CSSProperties}
                   className="p-[var(--s3,12px)] bg-[var(--ok-bg)] t-cap text-[var(--ok-fg)] flex items-center gap-[var(--s2,8px)]"
                 >
-                  <CheckCircle2 size={16} strokeWidth={1.5} className="shrink-0" />
+                  <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" className="shrink-0" />
                   <span>{exportedStatus}</span>
                 </div>
               )}
@@ -2374,7 +2374,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* 3. Payroll Ledger Migration Inspector */}
           <SettingsAccordionRow
             id="payroll_migration"
-            icon={<Database size={18} strokeWidth={1.6} />}
+            icon={<Database size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={
               language === 'ar'
                 ? 'فحص وترحيل بيانات الرواتب السحابي'
@@ -2410,7 +2410,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* Branches Management */}
           <SettingsAccordionRow
             id="branches_list"
-            icon={<Building2 size={18} strokeWidth={1.6} />}
+            icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={t('settings_branches_title', language)}
             summary={`${branches.length} / ${subscription.plan.maxBranches} · ${subscription.plan.name}`}
             isExpanded={isCoreExpanded('branches_list')}
@@ -2419,7 +2419,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             inlineControl={
               <AtriumButton
                 onClick={handleOpenAddBranch}
-                icon={<Plus size={15} strokeWidth={1.6} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 size="xs"
               >
                 {t('settings_add_branch', language)}
@@ -2430,7 +2430,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               {branches.length >= subscription.plan.maxBranches && (
                 <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
                   <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-                    <Building2 size={18} strokeWidth={1.5} className="text-[var(--ink)] shrink-0" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                     <span className="t-small font-semibold text-[var(--ink)]">
                       {language === 'ar'
                         ? 'إدارة الفروع المتعددة متاحة في Atrium Desktop'
@@ -2484,7 +2484,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* Authorized Devices & Terminals */}
           <SettingsAccordionRow
             id="devices_list"
-            icon={<Monitor size={18} strokeWidth={1.6} />}
+            icon={<Monitor size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={t('settings_terminals_title', language)}
             summary={`${devices.length} / ${subscription.plan.maxDevices} ${
               language === 'ar' ? 'أجهزة مسجلة' : language === 'fr' ? 'terminaux enregistrés' : 'terminals registered'
@@ -2495,7 +2495,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             inlineControl={
               <AtriumButton
                 onClick={() => setIsAddDeviceOpen(true)}
-                icon={<Plus size={15} strokeWidth={1.6} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 size="xs"
               >
                 {t('settings_register_terminal', language)}
@@ -2507,7 +2507,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <div key={dev.id} data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex items-center justify-between gap-[var(--s4,16px)]">
                   <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                     <div data-sq="tile" className="w-9 h-9 bg-[var(--tile)] flex items-center justify-center text-[var(--ink)] shrink-0">
-                      <Monitor size={18} strokeWidth={1.5} />
+                      <Monitor size={20} strokeWidth={1.8} aria-hidden="true" />
                     </div>
                     <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
                       <div className="t-card text-[var(--ink)]">{dev.label}</div>
@@ -2529,7 +2529,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center t-small text-rose-600 hover:text-rose-700 cursor-pointer rounded-full hover:bg-rose-50 transition-colors"
                         title={language === 'ar' ? 'حذف' : language === 'fr' ? 'Révoquer' : 'Revoke'}
                       >
-                        <Trash2 size={16} strokeWidth={1.5} />
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -2700,7 +2700,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             style={{ '--sq-stroke': 'rgba(245,158,11,0.4)' } as React.CSSProperties}
             className="p-[var(--s4,16px)] bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 flex items-start gap-[var(--s3,12px)]"
           >
-            <AlertTriangle size={20} strokeWidth={1.5} className="text-amber-600 shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <div className="flex flex-col gap-[var(--s1,4px)]">
               <p className="t-label font-semibold">
                 {language === 'ar' ? 'تنبيه: استبدال شامل لبيانات النظام' : language === 'fr' ? 'Attention : Remplacement des données' : 'Caution: State Overwrite'}

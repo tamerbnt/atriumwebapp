@@ -281,11 +281,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
           aria-label={isOpen ? "Focus search field" : "Open search field"}
           title={isOpen ? "Search" : "Open search"}
         >
-          <Search
-            size={16}
-            strokeWidth={1.5}
-            className="transition-transform duration-200"
-          />
+          <Search size={16} strokeWidth={2} aria-hidden="true" className="transition-transform duration-200" />
         </button>
 
         {/* Input Field: slides out from behind the lens */}
@@ -328,7 +324,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
             title="Clear search"
             aria-label="Clear search"
           >
-            <X size={16} strokeWidth={1.5} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         )}
 

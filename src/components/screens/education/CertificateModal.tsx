@@ -309,7 +309,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 <Button
                   tone="soft"
                   size={36}
-                  leading={<RefreshCw size={14} />}
+                  leading={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={handleReissue}
                   data-testid="cert-reissue-btn"
                 >
@@ -318,7 +318,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 <Button
                   tone="soft"
                   size={36}
-                  leading={<Ban size={14} />}
+                  leading={<Ban size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setIsRevokeInputOpen((v) => !v)}
                   data-testid="cert-revoke-toggle-btn"
                 >
@@ -369,7 +369,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 <Button
                   tone="soft"
                   size={32}
-                  leading={<Share2 size={14} />}
+                  leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setShareOpen(true)}
                 >
                   {L('Share', 'Partager', 'مشاركة')}
@@ -377,7 +377,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 <Button
                   tone="soft"
                   size={36}
-                  leading={<Printer size={14} />}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={handlePrint}
                 >
                   {t('edu_cert_print')}
@@ -389,7 +389,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               onClick={onClose}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -527,7 +527,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 <Button tone="soft" size={40} type="button" onClick={onClose}>
                   {t('common_cancel')}
                 </Button>
-                <Button tone="accent" size={40} leading={<FileCheck size={14} />} type="submit" disabled={!meetsCertEligibility}>
+                <Button tone="accent" size={40} leading={<FileCheck size={16} strokeWidth={2} aria-hidden="true" />} type="submit" disabled={!meetsCertEligibility}>
                   {t('edu_cert_generate')}
                 </Button>
               </div>
@@ -551,12 +551,12 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               )}
 
               <div className="absolute end-4 bottom-4 opacity-5 pointer-events-none text-[var(--brand-text)]">
-                <GraduationCap size={240} />
+                <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
 
               <div className="text-center space-y-4 relative z-10">
                 <div className="inline-flex items-center justify-center p-3 rounded-full bg-[#FCEEE8] text-[var(--brand-text)] mb-1">
-                  <ShieldCheck size={36} />
+                  <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
 
                 <div className="t-small font-semibold text-[var(--brand-text)] rtl:normal-case rtl:tracking-normal">

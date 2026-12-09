@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useContext, useEffect, useRef, useState, memo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { cx, useControllable, useIsoLayoutEffect } from '../../hooks';
 import { initMotionEnv } from '../../motion/env';
 import { SidebarBody, SidebarHoverBody, SidebarActiveBody } from './shellBodies';
@@ -49,9 +50,7 @@ const HOVER_ENTER_MS = 120;
 const HOVER_LEAVE_MS = 200;
 
 const Chevron = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M9 6l6 6-6 6" />
-  </svg>
+  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
 );
 
 /**

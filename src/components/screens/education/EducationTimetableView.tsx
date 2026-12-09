@@ -635,7 +635,7 @@ export const EducationTimetableView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedSession(s);
@@ -645,7 +645,7 @@ export const EducationTimetableView: React.FC = () => {
       {
         id: 'rollcall',
         label: isAr ? 'مناداة الحضور' : isEn ? 'Roll Call' : 'Émargement',
-        icon: <ClipboardList className="w-[15px] h-[15px]" />,
+        icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setRollCallSession(s);
           setIsRollCallOpen(true);
@@ -654,7 +654,7 @@ export const EducationTimetableView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => {
           deleteEduSession(s.id);
@@ -670,7 +670,7 @@ export const EducationTimetableView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح' : isEn ? 'Open' : 'Ouvrir',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedSession(s);
           setInspectorTab('seance');
@@ -679,7 +679,7 @@ export const EducationTimetableView: React.FC = () => {
       {
         id: 'rollcall',
         label: isAr ? 'مناداة الحضور' : 'Émargement',
-        icon: <ClipboardList className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => {
           setRollCallSession(s);
           setIsRollCallOpen(true);
@@ -688,7 +688,7 @@ export const EducationTimetableView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => {
           deleteEduSession(s.id);
           if (selectedSession?.id === s.id) setSelectedSession(null);
@@ -708,11 +708,11 @@ export const EducationTimetableView: React.FC = () => {
         renderCell: (s) => (
           <div className="space-y-0.5 tabular-nums">
             <div className="font-semibold t-small text-[var(--brand-text)] flex items-center gap-2">
-              <CalendarIcon size={12} />
+              <CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>{s.date}</span>
             </div>
             <div className="t-cap text-[var(--muted)] flex items-center gap-1">
-              <Clock size={11} />
+              <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>
                 {s.startTime} - {s.endTime}
               </span>
@@ -755,7 +755,7 @@ export const EducationTimetableView: React.FC = () => {
         width: '140px',
         renderCell: (s) => (
           <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1">
-            <MapPin size={12} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{s.classroomName || 'Non assignée'}</span>
           </span>
         ),
@@ -766,7 +766,7 @@ export const EducationTimetableView: React.FC = () => {
         width: '165px',
         renderCell: (s) => (
           <span className="t-small font-medium text-[var(--atr-ink-2)] flex items-center gap-1">
-            <User size={12} className="text-[var(--muted)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><User size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{s.instructorName || 'Formateur'}</span>
           </span>
         ),
@@ -778,12 +778,12 @@ export const EducationTimetableView: React.FC = () => {
         renderCell: (s) =>
           conflicts.has(s.id) ? (
             <span className="px-2 py-1 rounded-full t-small font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 inline-flex items-center gap-1">
-              <AlertTriangle size={10} />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               Conflit
             </span>
           ) : (
             <span className="px-2 py-1 rounded-full t-small font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 inline-flex items-center gap-1">
-              <CheckCircle2 size={10} />
+              <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
               Planifiée
             </span>
           ),
@@ -799,7 +799,7 @@ export const EducationTimetableView: React.FC = () => {
         <KineticEmptyStateMotion motionKey="edu-cal-empty">
           <EmptyState
             variant="island"
-            icon={<CalendarIcon />}
+            icon={<CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={isAr ? 'لا توجد حصص مجدولة حالياً' : isEn ? 'No sessions scheduled yet' : 'Aucune séance programmée dans le planning'}
           />
         </KineticEmptyStateMotion>
@@ -849,7 +849,7 @@ export const EducationTimetableView: React.FC = () => {
                     >
                       <div className="flex items-center justify-between gap-1 mb-2">
                         <span className="tabular-nums t-small font-semibold text-[var(--brand-text)] flex items-center gap-1">
-                          <Clock size={11} />
+                          <Clock size={16} strokeWidth={2} aria-hidden="true" />
                           {s.startTime} - {s.endTime}
                         </span>
                         {hasConflict && (
@@ -866,11 +866,11 @@ export const EducationTimetableView: React.FC = () => {
                       )}
                       <div className="mt-2 pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-[var(--muted)]">
                         <span className="flex items-center gap-1 truncate max-w-[110px]">
-                          <MapPin size={10} className="text-[var(--brand-text)]" />
+                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={16} strokeWidth={2} aria-hidden="true" /></span>
                           {s.classroomName || 'Salle'}
                         </span>
                         <span className="flex items-center gap-1 truncate max-w-[110px]">
-                          <User size={10} />
+                          <User size={16} strokeWidth={2} aria-hidden="true" />
                           {s.instructorName || 'Formateur'}
                         </span>
                       </div>
@@ -904,7 +904,7 @@ export const EducationTimetableView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<CalendarIcon size={22} />}
+        icon={<CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_timetable_title')}
         secondaryActions={
           conflicts.size > 0 ? (
@@ -913,14 +913,14 @@ export const EducationTimetableView: React.FC = () => {
               data-sq-border="none"
               className="flex items-center gap-2 px-3 py-2 bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-400 t-small font-semibold"
             >
-              <AlertTriangle size={14} />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>{conflicts.size} {isAr ? 'تعارضات مكتشفة' : isEn ? 'conflicts detected' : 'Conflits détectés'}</span>
             </div>
           ) : undefined
         }
         primaryAction={{
           label: t('edu_btn_add_session'),
-          icon: <Plus size={14} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsAddSessionModalOpen(true),
           dataAction: 'edu-session',
         }}
@@ -960,12 +960,12 @@ export const EducationTimetableView: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-3 lg:col-span-1">
               <div className="flex items-center gap-2 font-semibold text-[var(--ink)]">
-                <Car size={18} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Car size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{t('edu_tab_driving_school')}</span>
               </div>
               {drivingConflictPreview.hasConflict && (
                 <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-medium flex items-center gap-2">
-                  <AlertTriangle size={14} />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{drivingConflictPreview.reason}</span>
                 </div>
               )}
@@ -1198,7 +1198,7 @@ export const EducationTimetableView: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-3 lg:col-span-1">
               <div className="flex items-center gap-2 font-semibold text-[var(--ink)]">
-                {k12Form.serviceType === 'transport' ? <Bus size={18} /> : <Utensils size={18} />}
+                {k12Form.serviceType === 'transport' ? <Bus size={20} strokeWidth={1.8} aria-hidden="true" /> : <Utensils size={20} strokeWidth={1.8} aria-hidden="true" />}
                 <span>{t('edu_tab_k12_services')}</span>
               </div>
               <form onSubmit={handleSaveK12Service} noValidate className="space-y-3">
@@ -1290,7 +1290,7 @@ export const EducationTimetableView: React.FC = () => {
                     <div key={svc.id} data-sq="ctl" data-sq-border="solid" className="p-3 bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
-                          {svc.serviceType === 'transport' ? <Bus size={14} /> : <Utensils size={14} />}
+                          {svc.serviceType === 'transport' ? <Bus size={20} strokeWidth={1.8} aria-hidden="true" /> : <Utensils size={20} strokeWidth={1.8} aria-hidden="true" />}
                           <span>{svc.studentName}</span>
                           <span className="text-[var(--brand-text)]">· {svc.planName}</span>
                         </div>
@@ -1457,7 +1457,7 @@ export const EducationTimetableView: React.FC = () => {
             {
               id: 'rollcall',
               tooltip: isAr ? 'مناداة الحضور' : 'Feuille d’Émargement',
-              icon: <ClipboardList size={13} />,
+              icon: <ClipboardList size={16} strokeWidth={2} aria-hidden="true" />,
               iconColor: 'var(--pri)',
               onClick: () => {
                 setRollCallSession(s);
@@ -1467,13 +1467,13 @@ export const EducationTimetableView: React.FC = () => {
             {
               id: 'print',
               tooltip: isAr ? 'طباعة المحضر' : 'Imprimer Liste',
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => openAttendanceSheetPrint([s]),
             },
           ]}
           bulkSecondaryAction={{
             label: isAr ? 'مناداة الحضور' : 'Feuille d’émargement',
-            icon: <ClipboardList size={14} />,
+            icon: <ClipboardList size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: (ids) => {
               const resolved = resolveBatchSelection(Array.from(ids), sortedSessions, (s) => s.id, 100);
               if (resolved.selectedItems.length === 0) {
@@ -1606,7 +1606,7 @@ export const EducationTimetableView: React.FC = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label="Lancer l'Appel des Présences"
-                    icon={<ClipboardList size={15} />}
+                    icon={<ClipboardList size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => {
                       setRollCallSession(sess);
@@ -1617,7 +1617,7 @@ export const EducationTimetableView: React.FC = () => {
                 <InspectorSection index={2}>
                   <InspectorWideButton
                     label={isAr ? 'طباعة ورقة الحضور' : 'Imprimer Feuille d’Émargement'}
-                    icon={<Printer size={15} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="neutral"
                     onClick={() => openAttendanceSheetPrint([sess])}
                   />
@@ -1634,7 +1634,7 @@ export const EducationTimetableView: React.FC = () => {
                     {
                       id: 'rollcall',
                       label: isAr ? 'مناداة الحضور' : 'Faire l’Appel',
-                      icon: <ClipboardList size={16} />,
+                      icon: <ClipboardList size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => {
                         setRollCallSession(sess);
@@ -1644,7 +1644,7 @@ export const EducationTimetableView: React.FC = () => {
                     {
                       id: 'print',
                       label: isAr ? 'طباعة المحضر' : 'Imprimer',
-                      icon: <Printer size={16} />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => openAttendanceSheetPrint([sess]),
                     },
                   ]}
@@ -1687,7 +1687,7 @@ export const EducationTimetableView: React.FC = () => {
         >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2">
-                  <CalendarIcon size={20} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <h3 className="font-semibold t-card text-[var(--ink)]">{t('edu_btn_add_session')}</h3>
                 </div>
                 <button
@@ -1695,7 +1695,7 @@ export const EducationTimetableView: React.FC = () => {
                   onClick={() => setIsAddSessionModalOpen(false)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             <form onSubmit={handleCreateSession} noValidate className="space-y-4">
@@ -1706,7 +1706,7 @@ export const EducationTimetableView: React.FC = () => {
               )}
               {sessionConflictPreview.hasConflict && (
                 <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-semibold flex items-center gap-2">
-                  <AlertTriangle size={16} />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>
                     {sessionConflictPreview.reasonCode}
                     {sessionConflictPreview.conflictingSession

@@ -279,17 +279,17 @@ export const MandateModal: React.FC<MandateModalProps> = ({
       <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-[var(--ink)]">
         <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-6">
           <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><FileText className="w-5 h-5" /></div>
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>
             <div>
               <h2 className="t-dialog font-semibold">Nouveau Mandat d&apos;Agence (Décret 09-18)</h2>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
+          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
         </div>
 
         {overlapCheck.hasOverlap && (
           <div data-sq="card" data-sq-border="solid" className="mb-4 p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 flex items-center gap-2.5 t-small text-rose-700 dark:text-rose-300">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             <span>
               Un mandat exclusif actif ({overlapCheck.conflictingMandate?.mandateNumber}) couvre déjà ce bien sur cette période ({overlapCheck.conflictingMandate?.startDate} → {overlapCheck.conflictingMandate?.endDate}).
             </span>
@@ -331,7 +331,7 @@ export const MandateModal: React.FC<MandateModalProps> = ({
           </div>
           <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--pod)] space-y-4">
             <div className="flex items-center gap-2 t-small font-semibold text-[var(--brand-text)]">
-              <ShieldCheck className="w-4 h-4" />
+              <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>Identité Légale du Mandant (Propriétaire)</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -402,7 +402,7 @@ export const MandateModal: React.FC<MandateModalProps> = ({
 
           <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--atr-hl)] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center font-semibold"><Calculator className="w-5 h-5" /></div>
+              <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center font-semibold"><Calculator size={20} strokeWidth={1.8} aria-hidden="true" /></div>
               <div>
                 <div className="t-cap text-[var(--atr-ink-2)]">
                   {commissionMode === 'DecreeTranches' ? 'Honoraires Légaux Dégressifs (Décret 09-18 Art. 34)' : `Honoraires Forfaitaires (${commissionRatePercent}%)`}
@@ -445,7 +445,7 @@ export const MandateModal: React.FC<MandateModalProps> = ({
           <LabelInput label="Conditions Particulières / Observations (Optionnel)" value={notes} onChange={setNotes} placeholder="Ex: Clés remises à l'agence, visites le samedi après-midi uniquement..." />
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--atr-divider)]">
             <AtriumButton variant="secondary" onClick={onClose} type="button">Annuler</AtriumButton>
-            <AtriumButton variant="primary" icon={<CheckCircle size={14} />} type="submit" disabled={overlapCheck.hasOverlap}>Enregistrer au Registre Officiel</AtriumButton>
+            <AtriumButton variant="primary" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />} type="submit" disabled={overlapCheck.hasOverlap}>Enregistrer au Registre Officiel</AtriumButton>
           </div>
         </form>
       </div>

@@ -617,7 +617,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'double_lock',
         label: isAr ? 'فك القفل المزدوج' : 'Double-Verrou',
-        icon: <Unlock className="w-[15px] h-[15px]" />,
+        icon: <Unlock size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedEscrow(a);
@@ -627,7 +627,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'virement',
         label: isAr ? 'أمر التحويل' : 'Ordre Virement',
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedEscrow(a);
@@ -637,7 +637,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'pin',
         label: pinnedIds.has(a.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-[15px] h-[15px] ${pinnedIds.has(a.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(a.id),
       },
     ],
@@ -649,7 +649,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'double_lock',
         label: isAr ? 'القفل المزدوج' : 'Double-Verrou',
-        icon: <Unlock className="w-3.5 h-3.5" />,
+        icon: <Unlock size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedEscrow(a);
           setEscrowTab('double_lock');
@@ -658,7 +658,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'transactions',
         label: isAr ? 'المعاملات' : 'Historique',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedEscrow(a);
           setEscrowTab('transactions');
@@ -667,7 +667,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'virement',
         label: isAr ? 'أمر التحويل' : 'Ordre Virement',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedEscrow(a);
           setEscrowTab('virement');
@@ -676,7 +676,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'pin',
         label: pinnedIds.has(a.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-3.5 h-3.5 ${pinnedIds.has(a.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(a.id),
       },
     ],
@@ -720,7 +720,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'lignes',
         label: isAr ? 'تفصيل الأسطر' : 'Ventilation SCF',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (ev) => {
           setDrawerOpenerEl(ev.currentTarget);
           setSelectedSCFEntry(e);
@@ -730,7 +730,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'justif',
         label: isAr ? 'المرجع' : 'Justificatif',
-        icon: <FileCheck className="w-[15px] h-[15px]" />,
+        icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (ev) => {
           setDrawerOpenerEl(ev.currentTarget);
           setSelectedSCFEntry(e);
@@ -740,7 +740,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'pin',
         label: pinnedIds.has(e.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-[15px] h-[15px] ${pinnedIds.has(e.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(e.id),
       },
     ],
@@ -752,7 +752,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'lignes',
         label: isAr ? 'تفصيل الأسطر' : 'Ventilation SCF',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedSCFEntry(e);
           setScfTab('lignes');
@@ -761,7 +761,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'justif',
         label: isAr ? 'المرجع' : 'Justificatif',
-        icon: <FileCheck className="w-3.5 h-3.5" />,
+        icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedSCFEntry(e);
           setScfTab('justif');
@@ -770,7 +770,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'pin',
         label: pinnedIds.has(e.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-3.5 h-3.5 ${pinnedIds.has(e.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(e.id),
       },
     ],
@@ -814,7 +814,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'الوصل' : 'Quittance',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedReceipt(r);
@@ -824,13 +824,13 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'print',
         label: isAr ? 'طباعة' : 'Imprimer',
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openReceiptPrintSheet(r),
       },
       {
         id: 'pin',
         label: pinnedIds.has(r.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-[15px] h-[15px] ${pinnedIds.has(r.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(r.id),
       },
     ],
@@ -842,7 +842,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'الوصل الرسمي' : 'Quittance Art. 317',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedReceipt(r);
           setReceiptTab('quittance');
@@ -851,7 +851,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'timbre',
         label: isAr ? 'طابع م 317' : 'Calcul Timbre',
-        icon: <CreditCard className="w-3.5 h-3.5" />,
+        icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedReceipt(r);
           setReceiptTab('timbre');
@@ -860,13 +860,13 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'print',
         label: isAr ? 'طباعة' : 'Imprimer',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openReceiptPrintSheet(r),
       },
       {
         id: 'pin',
         label: pinnedIds.has(r.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-3.5 h-3.5 ${pinnedIds.has(r.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(r.id),
       },
     ],
@@ -913,7 +913,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'معاينة الحساب' : 'Consulter Compte',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedMatter(m);
@@ -925,7 +925,7 @@ export const LegalTrustView: React.FC<any> = () => {
             {
               id: 'release',
               label: isAr ? 'إفراج' : 'Débloquer',
-              icon: <Unlock className="w-[15px] h-[15px]" />,
+              icon: <Unlock size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleReleaseTrustFunds(m),
             },
           ]
@@ -933,7 +933,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'pin',
         label: pinnedIds.has(m.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-[15px] h-[15px] ${pinnedIds.has(m.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(m.id),
       },
     ],
@@ -945,7 +945,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'الوديعة' : 'Séquestre',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedMatter(m);
           setCarpaTab('sequestre');
@@ -956,7 +956,7 @@ export const LegalTrustView: React.FC<any> = () => {
             {
               id: 'release',
               label: isAr ? 'إفراج عن الوديعة' : 'Débloquer Séquestre',
-              icon: <Unlock className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Unlock size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => handleReleaseTrustFunds(m),
             },
           ]
@@ -964,13 +964,13 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'statement',
         label: isAr ? 'كشف CARPA' : 'Relevé CARPA',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setCarpaMatterToPrint(m),
       },
       {
         id: 'pin',
         label: pinnedIds.has(m.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className={`w-3.5 h-3.5 ${pinnedIds.has(m.id) ? 'fill-current' : ''}`} />,
+        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => handleTogglePin(m.id),
       },
     ],
@@ -1159,7 +1159,7 @@ export const LegalTrustView: React.FC<any> = () => {
         sortable: true,
         renderCell: (a) => (
           <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate">
               {resolveRecordBranch(a, branchesById, currentBranch, language).name}
             </span>
@@ -1178,7 +1178,7 @@ export const LegalTrustView: React.FC<any> = () => {
                 : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
             }`}
           >
-            {a.isLocked ? <Lock size={10} /> : <Unlock size={10} />}
+            {a.isLocked ? <Lock size={20} strokeWidth={1.8} aria-hidden="true" /> : <Unlock size={20} strokeWidth={1.8} aria-hidden="true" />}
             {a.isLocked ? (isAr ? 'مقفل' : 'Verrouillé') : isAr ? 'محرر' : 'Libéré'}
           </span>
         ),
@@ -1214,7 +1214,7 @@ export const LegalTrustView: React.FC<any> = () => {
     return (
       <div className="space-y-6 animate-in fade-in duration-200">
         <ScreenHeaderBar
-          icon={<Lock size={22} />}
+          icon={<Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'الودائع' : isEn ? 'Escrow' : 'Séquestre'}
           secondaryActions={
             <AtriumButton
@@ -1248,7 +1248,7 @@ export const LegalTrustView: React.FC<any> = () => {
                 });
                 emitGuideAction('legal_add_escrow');
               }}
-              icon={<Printer size={14} />}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               data-guide-action="legal-fee"
               className="whitespace-nowrap shrink-0"
             >
@@ -1385,7 +1385,7 @@ export const LegalTrustView: React.FC<any> = () => {
               {
                 id: 'double_lock',
                 label: isAr ? 'فك القفل المزدوج' : 'Double-Verrou',
-                icon: <Unlock size={14} />,
+                icon: <Unlock size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setSelectedEscrow(a);
                   setEscrowTab('double_lock');
@@ -1394,7 +1394,7 @@ export const LegalTrustView: React.FC<any> = () => {
               {
                 id: 'virement',
                 label: isAr ? 'أمر تحويل بنكي' : 'Ordre Virement',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setSelectedEscrow(a);
                   setEscrowTab('virement');
@@ -1505,7 +1505,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={isAr ? 'طباعة أمر التحويل' : 'Imprimer le Virement'}
-                      icon={<Printer size={14} />}
+                      icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() =>
                         setCustomPrintSheet({
                           title: isAr ? 'أمر التحويل البنكي من حساب الودائع' : 'Ordre de Virement Séquestre',
@@ -1560,7 +1560,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   action={
                     esc.cadastralClearanceProof?.volume ? (
                       <span className="t-small font-semibold text-[var(--ok-fg)] dark:text-[#5BE3A3] flex items-center gap-1">
-                        <CheckCircle2 size={12} />
+                        <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
                         {isAr ? 'تم التحقق' : 'Conforme'}
                       </span>
                     ) : undefined
@@ -1602,7 +1602,7 @@ export const LegalTrustView: React.FC<any> = () => {
                       {!isReadOnlyAuditor && (
                       <InspectorWideButton
                         label={isAr ? 'تأكيد الإشهار العقاري' : 'Valider la Publicité'}
-                        icon={<Building2 size={14} />}
+                        icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={handleVerifyCadastre}
                       />
                       )}
@@ -1644,7 +1644,7 @@ export const LegalTrustView: React.FC<any> = () => {
                     />
                     <InspectorWideButton
                       label={isAr ? 'فك القفل المزدوج وإصدار أمر التحويل' : 'Débloquer & Émettre Virement'}
-                      icon={<Key size={14} />}
+                      icon={<Key size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="dark"
                       disabled={esc.currentBalanceDzd <= 0}
                       onClick={handleExecuteDoubleLockRelease}
@@ -1798,7 +1798,7 @@ export const LegalTrustView: React.FC<any> = () => {
         sortable: true,
         renderCell: (e) => (
           <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate">
               {resolveRecordBranch(e, branchesById, currentBranch, language).name}
             </span>
@@ -1838,7 +1838,7 @@ export const LegalTrustView: React.FC<any> = () => {
     return (
       <div className="space-y-6 animate-in fade-in duration-200">
         <ScreenHeaderBar
-          icon={<Scale size={22} />}
+          icon={<Scale size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'المحاسبة' : isEn ? 'Ledger' : 'Comptabilité'}
           primaryAction={
             isReadOnlyAuditor
@@ -2156,7 +2156,7 @@ export const LegalTrustView: React.FC<any> = () => {
           >
             <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
               <div className="flex items-center gap-2">
-                <Scale size={20} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
                   {isAr
                     ? 'تسجيل قيد محاسبي مزدوج (SCF)'
@@ -2170,7 +2170,7 @@ export const LegalTrustView: React.FC<any> = () => {
                 onClick={() => setIsSCFModalOpen(false)}
                 className="p-2 rounded-full hover:bg-[var(--hover)] cursor-pointer"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSaveSCFEntry} className="space-y-3 t-cap">
@@ -2383,7 +2383,7 @@ export const LegalTrustView: React.FC<any> = () => {
         sortable: true,
         renderCell: (r) => (
           <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate">
               {resolveRecordBranch(r, branchesById, currentBranch, language).name}
             </span>
@@ -2419,14 +2419,14 @@ export const LegalTrustView: React.FC<any> = () => {
     return (
       <div className="space-y-6 animate-in fade-in duration-200">
         <ScreenHeaderBar
-          icon={<CreditCard size={22} />}
+          icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'الصندوق' : isEn ? 'Closing' : 'Caisse'}
           secondaryActions={
             !isReadOnlyAuditor ? (
               <AtriumButton
                 variant="outline"
                 onClick={() => setIsClosureModalOpen(true)}
-                icon={<ShieldCheck size={14} />}
+                icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {isAr ? 'محضر إغلاق الصندوق' : 'Arrêté de Caisse (PV)'}
               </AtriumButton>
@@ -2637,7 +2637,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={isAr ? 'طباعة وصل الموكل' : 'Imprimer Quittance Client'}
-                      icon={<Printer size={14} />}
+                      icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => openReceiptPrintSheet(rc)}
                     />
                   </InspectorSection>
@@ -2664,7 +2664,7 @@ export const LegalTrustView: React.FC<any> = () => {
                 <InspectorSection index={2}>
                   <InspectorWideButton
                     label={isAr ? 'طباعة وصل الموكل' : 'Imprimer Quittance Client'}
-                    icon={<Printer size={14} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => openReceiptPrintSheet(rc)}
                   />
                 </InspectorSection>
@@ -2688,7 +2688,7 @@ export const LegalTrustView: React.FC<any> = () => {
           >
             <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
               <div className="flex items-center gap-2">
-                <CreditCard size={20} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
                   {isAr
                     ? 'قبض مبلغ نقدي مع طابع المادة 317'
@@ -2702,7 +2702,7 @@ export const LegalTrustView: React.FC<any> = () => {
                 onClick={() => setIsNewReceiptModalOpen(false)}
                 className="p-2 rounded-full hover:bg-[var(--hover)] cursor-pointer"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSaveCashReceipt} className="space-y-3 t-cap">
@@ -2905,7 +2905,7 @@ export const LegalTrustView: React.FC<any> = () => {
       sortable: true,
       renderCell: (m) => (
         <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-          <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
           <span className="truncate">
             {resolveRecordBranch(m, branchesById, currentBranch, language).name}
           </span>
@@ -2943,7 +2943,7 @@ export const LegalTrustView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<CreditCard size={22} />}
+        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الأتعاب' : isEn ? 'Fees' : 'Honoraires'}
         secondaryActions={
           <AtriumButton
@@ -2977,7 +2977,7 @@ export const LegalTrustView: React.FC<any> = () => {
               });
               emitGuideAction('legal_add_escrow');
             }}
-            icon={<Printer size={14} />}
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
             data-guide-action="legal-fee"
             className="whitespace-nowrap shrink-0"
           >
@@ -3114,7 +3114,7 @@ export const LegalTrustView: React.FC<any> = () => {
             {
               id: 'inspect',
               label: isAr ? 'معاينة الحساب' : 'Consulter Compte',
-              icon: <Eye size={14} />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setSelectedMatter(m),
             },
             ...(!isReadOnlyAuditor
@@ -3122,7 +3122,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   {
                     id: 'release',
                     label: isAr ? 'إفراج عن الوديعة' : 'Débloquer Séquestre',
-                    icon: <Unlock size={14} />,
+                    icon: <Unlock size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleReleaseTrustFunds(m),
                   },
                 ]
@@ -3130,7 +3130,7 @@ export const LegalTrustView: React.FC<any> = () => {
             {
               id: 'statement',
               label: isAr ? 'كشف CARPA' : 'Relevé CARPA',
-              icon: <Printer size={14} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setCarpaMatterToPrint(m),
             },
           ]}
@@ -3240,7 +3240,7 @@ export const LegalTrustView: React.FC<any> = () => {
                           {
                             id: 'release',
                             label: isAr ? 'إفراج' : 'Débloquer',
-                            icon: <Unlock size={16} />,
+                            icon: <Unlock size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             disabled: !m.trustEscrowBalanceDzd || m.trustEscrowBalanceDzd === 0,
                             onClick: () => handleReleaseTrustFunds(m),
@@ -3250,7 +3250,7 @@ export const LegalTrustView: React.FC<any> = () => {
                     {
                       id: 'statement',
                       label: isAr ? 'كشف CARPA' : 'Relevé CARPA',
-                      icon: <Printer size={16} />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setCarpaMatterToPrint(m),
                     },
                   ]}

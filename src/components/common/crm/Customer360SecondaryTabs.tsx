@@ -111,7 +111,7 @@ const Customer360TasksTab: React.FC<{
     <div className="space-y-4">
       <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
         <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-          <StickyNote className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><StickyNote size={20} strokeWidth={1.8} aria-hidden="true" /></span>
           {L('Add Note / Call Log', 'Ajouter une note / compte-rendu', 'إضافة ملاحظة / مكالمة')}
         </h4>
         <LabelSelect
@@ -155,7 +155,7 @@ const Customer360TasksTab: React.FC<{
 
       <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
         <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-          <Clock className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
           {L('Schedule Follow-Up Task', 'Planifier une relance', 'جدولة مهمة متابعة')}
         </h4>
         <LabelInput
@@ -225,7 +225,7 @@ const Customer360TasksTab: React.FC<{
                     type="button"
                     tone="soft"
                     size={28}
-                    leading={<CheckCircle2 className="w-3.5 h-3.5" />}
+                    leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => completeCrmFollowUpTask(task.id, 'done')}
                   >
                     {L('Done', 'Fait', 'تم')}
@@ -396,7 +396,7 @@ const Customer360CommsTab: React.FC<{
             data-testid="crm-optout-alert"
             className="flex items-center gap-2 p-3 rounded-xl bg-rose-500/12 text-[var(--atr-danger)] t-small font-semibold"
           >
-            <ShieldBan className="w-4 h-4 shrink-0" />
+            <ShieldBan size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             <span>
               {L(
                 'Contact opted out of all messages. Outbound dispatch is blocked.',
@@ -417,7 +417,7 @@ const Customer360CommsTab: React.FC<{
             type="button"
             tone="soft"
             size={28}
-            leading={<Plus className="w-3.5 h-3.5" />}
+            leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => setShowTplForm((v) => !v)}
           >
             {L('New Template', 'Nouveau modèle', 'قالب جديد')}
@@ -564,7 +564,7 @@ const Customer360CommsTab: React.FC<{
                 href={`mailto:${encodeURIComponent(activeParty.email)}?subject=${encodeURIComponent(previewRender.subject)}&body=${encodeURIComponent(previewRender.body)}`}
                 className="px-3 py-1.5 rounded-xl bg-[var(--card)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5"
               >
-                <Mail className="w-3.5 h-3.5" />
+                <Mail size={20} strokeWidth={1.8} aria-hidden="true" />
                 {L('Email app', 'Client mail', 'تطبيق البريد')}
               </a>
             )}
@@ -575,7 +575,7 @@ const Customer360CommsTab: React.FC<{
                 rel="noopener noreferrer"
                 className="px-3 py-1.5 rounded-xl bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small font-semibold inline-flex items-center gap-1.5"
               >
-                <MessageSquare className="w-3.5 h-3.5" />
+                <MessageSquare size={20} strokeWidth={1.8} aria-hidden="true" />
                 WhatsApp Web
               </a>
             )}
@@ -585,7 +585,7 @@ const Customer360CommsTab: React.FC<{
               size={36}
               disabled={isDispatching}
               data-testid="crm-send-comm-btn"
-              leading={<Send className="w-3.5 h-3.5" />}
+              leading={<Send size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => void handleSend()}
             >
               {isDispatching
@@ -603,7 +603,7 @@ const Customer360CommsTab: React.FC<{
           className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-2"
         >
           <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-            <Phone className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             {L('Delivery Log', 'Journal d’envoi', 'سجل الإرسال')}
           </h4>
           {partyComms.length === 0 ? (
@@ -652,7 +652,7 @@ const Customer360CommsTab: React.FC<{
                     type="button"
                     tone="soft"
                     size={28}
-                    leading={<RefreshCw className="w-3 h-3" />}
+                    leading={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => retryCrmCommunication(log.id)}
                   >
                     {L('Retry', 'Relancer', 'إعادة')}
@@ -937,19 +937,19 @@ const Customer360VaultTab: React.FC<{
       <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Wallet size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             {isRegulatedLocked
               ? L('Prepaid Cash Avoir (Deposit Account)', 'Compte Avoir Cash Prépayé', 'حساب الرصيد النقدي المسبق')
               : L('Unified Wallet & Rewards', 'Portefeuille Unifié & Fidélité', 'المحفظة الموحدة والمكافآت')}
           </h4>
           {isRegulatedLocked ? (
             <span className="t-cap text-[var(--warn-fg)] flex items-center gap-1 font-medium">
-              <Lock className="w-3.5 h-3.5" />
+              <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
               {L('Promotional rewards locked', 'Fidélité promo verrouillée', 'المكافآت مقفلة مهنياً')}
             </span>
           ) : activeTier ? (
             <span className="t-cap font-semibold text-[var(--brand-text)] flex items-center gap-1">
-              <Award className="w-3.5 h-3.5" />
+              <Award size={20} strokeWidth={1.8} aria-hidden="true" />
               {activeTier.name} ({activeTier.pointsMultiplier}x)
             </span>
           ) : null}
@@ -987,7 +987,7 @@ const Customer360VaultTab: React.FC<{
         {!isRegulatedLocked && expiringSoonLots.length > 0 && (
           <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 t-cap text-[var(--warn-fg)] flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 font-medium">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <Clock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               {L(
                 `${expiringSoonLots.length} reward lot(s) expiring within ${rewardsPolicy.expiryNoticeDays} days`,
                 `${expiringSoonLots.length} lot(s) expirent sous ${rewardsPolicy.expiryNoticeDays} jours`,
@@ -1005,7 +1005,7 @@ const Customer360VaultTab: React.FC<{
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="t-cap font-semibold text-[var(--muted)] flex items-center gap-1">
-                <Ticket className="w-3.5 h-3.5" />
+                <Ticket size={20} strokeWidth={1.8} aria-hidden="true" />
                 {L('Personal Vouchers', 'Bons Personnels', 'القسائم الشخصية')}
               </span>
               <Button
@@ -1176,9 +1176,9 @@ const Customer360VaultTab: React.FC<{
             }`}
           >
             {grantFeedback.tone === 'error' ? (
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             ) : (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             )}
             <span>{grantFeedback.text}</span>
           </div>
@@ -1226,7 +1226,7 @@ const Customer360VaultTab: React.FC<{
       {hydrated && (
         <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
           <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             {L('Company, Family & Fleet Graph', 'Contacts Liés / Famille / Flotte', 'العلاقات والشركات المرتبطة')}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1309,7 +1309,7 @@ const Customer360VaultTab: React.FC<{
                       className="text-[var(--atr-danger)] hover:opacity-80 cursor-pointer"
                       aria-label="Remove relation"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 );
@@ -1323,7 +1323,7 @@ const Customer360VaultTab: React.FC<{
       {hydrated && (
         <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
           <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-            <FilePlus2 className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><FilePlus2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             {L('KYC & Client Document Vault', 'Coffre Documentaire KYC / Contrats', 'خزينة الوثائق والمرفقات')}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1366,7 +1366,7 @@ const Customer360VaultTab: React.FC<{
           {/* Custom Fields Section */}
           <div className="pt-3 border-t border-[var(--line)] space-y-2">
             <div className="t-small font-semibold flex items-center gap-1.5">
-              <CreditCard className="w-3.5 h-3.5 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               {L('Custom CRM Fields', 'Champs personnalisés CRM', 'حقول CRM مخصصة')}
             </div>
             <div className="flex items-end gap-2">

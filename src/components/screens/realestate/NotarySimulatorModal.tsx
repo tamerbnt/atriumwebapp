@@ -35,12 +35,12 @@ export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOp
 			<div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-[var(--ink)]">
 <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
 <div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Landmark className="w-5 h-5" /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Landmark size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div>
 <h2 className="t-dialog font-semibold">Simulateur de Frais de Notaire & Enregistrement</h2>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="print:hidden p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
+<button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="print:hidden p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
 <LabelInput type="number" label="Prix Déclaré du Bien (DZD)" value={priceDzd} onChange={(v) => setPriceDzd(Number(v))} required />
@@ -143,7 +143,7 @@ Taux Moyen: ~
 </span>
 <div className="flex items-center gap-2 print:hidden">
 <AtriumButton variant="secondary" onClick={onClose} type="button">Fermer</AtriumButton>
-<AtriumButton variant="primary" icon={<Printer size={14} />} onClick={() => {
+<AtriumButton variant="primary" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => {
 								if (typeof window !== "undefined") window.print();
 							}}>Imprimer Devis Acquéreur</AtriumButton>
 </div>

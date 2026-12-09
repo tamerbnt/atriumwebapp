@@ -587,19 +587,19 @@ export const ContractorBoqView: React.FC<any> = () => {
       {
         id: 'advance',
         label: '+10%',
-        icon: <TrendingUp className="w-[15px] h-[15px]" />,
+        icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleAdvanceExecution(item),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-[15px] h-[15px]" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openEditModal(item),
       },
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <ClipboardList className="w-[15px] h-[15px]" />,
+        icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => handleSelectItem(item, e.currentTarget),
       },
     ],
@@ -611,19 +611,19 @@ export const ContractorBoqView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'معاينة البند' : isEn ? 'Inspect' : 'Ouvrir fiche',
-        icon: <ClipboardList className="w-3.5 h-3.5" />,
+        icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleSelectItem(item),
       },
       {
         id: 'advance',
         label: isAr ? '+10% إنجاز' : '+10% Métré',
-        icon: <TrendingUp className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => handleAdvanceExecution(item),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-3.5 h-3.5" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openEditModal(item),
       },
     ],
@@ -644,11 +644,11 @@ export const ContractorBoqView: React.FC<any> = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
-              <ClipboardList size={16} />
+              <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
               {item.itemCode}
-              {pinnedIds.has(item.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
+              {pinnedIds.has(item.id) && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
             </div>
           </div>
         ),
@@ -678,7 +678,7 @@ export const ContractorBoqView: React.FC<any> = () => {
           const b = resolveRecordBranch(item, branchesById, currentBranch, language);
           return (
             <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -716,7 +716,7 @@ export const ContractorBoqView: React.FC<any> = () => {
               </div>
               {isOverrun && (
                 <div className="flex items-center gap-1 t-small font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1 py-1 rounded-[var(--r-check,6px)] w-fit">
-                  <AlertTriangle size={10} className="shrink-0" />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                   <span>+{pct - 100}% Dépassement</span>
                 </div>
               )}
@@ -771,7 +771,7 @@ export const ContractorBoqView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<ClipboardList size={22} />}
+        icon={<ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الكميات' : isEn ? 'Quantities' : 'Devis'}
         primaryAction={{
           label: isAr ? 'إضافة بند' : isEn ? 'New Item' : 'Nouveau Poste',
@@ -783,7 +783,7 @@ export const ContractorBoqView: React.FC<any> = () => {
             variant="secondary"
             size="sm"
             onClick={() => setIsPriceRevisionModalOpen(true)}
-            icon={<Calculator size={14} />}
+            icon={<Calculator size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'مراجعة الأسعار (CCAG)' : 'Révision Prix CCAG'}
           </AtriumButton>
@@ -887,7 +887,7 @@ export const ContractorBoqView: React.FC<any> = () => {
           onSelectionChange={setSelectedIds}
           bulkSecondaryAction={{
             label: isAr ? 'تصدير جدول المقايسة' : 'Exporter Postes BOQ',
-            icon: <TrendingUp size={14} />,
+            icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: () => handleExportCsv(),
           }}
           onBulkDelete={(ids) => {
@@ -945,7 +945,7 @@ export const ContractorBoqView: React.FC<any> = () => {
             {
               id: 'advance',
               label: isAr ? 'قيد إنجاز (+10%)' : 'Métré (+10%)',
-              icon: <TrendingUp size={14} />,
+              icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleAdvanceExecution(item),
             },
           ]}
@@ -1072,26 +1072,26 @@ export const ContractorBoqView: React.FC<any> = () => {
                     {
                       id: 'advance',
                       label: '+10% Métré',
-                      icon: <TrendingUp className="w-[18px] h-[18px]" />,
+                      icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleAdvanceExecution(item),
                     },
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit className="w-[18px] h-[18px]" />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => openEditModal(item),
                     },
                     {
                       id: 'pin',
                       label: pinnedIds.has(item.id) ? 'Désépingler' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(item),
                     },
                     {
                       id: 'revision',
                       label: 'Révision CCAG',
-                      icon: <Calculator className="w-[18px] h-[18px]" />,
+                      icon: <Calculator size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setIsPriceRevisionModalOpen(true),
                     },
                   ]}
@@ -1130,7 +1130,7 @@ export const ContractorBoqView: React.FC<any> = () => {
                     data-sq-border="none"
                     className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold"
                   >
-                    <ClipboardList size={20} />
+                    <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <div>
                     <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -1146,7 +1146,7 @@ export const ContractorBoqView: React.FC<any> = () => {
                   onClick={() => setIsModalOpen(false)}
                   className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             <form onSubmit={handleSaveModal} className="space-y-4">

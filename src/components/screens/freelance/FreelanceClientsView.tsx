@@ -453,7 +453,7 @@ export const FreelanceClientsView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isFr ? 'Détails' : 'Details',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedClient(client);
@@ -463,13 +463,13 @@ export const FreelanceClientsView: React.FC = () => {
       {
         id: 'timer',
         label: t('free_timer_start', language),
-        icon: <Play className="w-[15px] h-[15px]" />,
+        icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleQuickStartTimer(client),
       },
       {
         id: 'del',
         label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => setClientToDelete(client),
       },
@@ -484,7 +484,7 @@ export const FreelanceClientsView: React.FC = () => {
         {
           id: 'inspect',
           label: isAr ? 'فتح' : isFr ? 'Ouvrir' : 'Open',
-          icon: <Eye className="w-3.5 h-3.5" />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => {
             setSelectedClient(client);
             setInspectorTab('profile');
@@ -493,13 +493,13 @@ export const FreelanceClientsView: React.FC = () => {
         {
           id: 'timer',
           label: t('free_timer_start', language),
-          icon: <Play className="w-3.5 h-3.5" />,
+          icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleQuickStartTimer(client),
         },
         {
           id: 'edit',
           label: t('common_edit', language) || (isFr ? 'Modifier' : 'Edit'),
-          icon: <Edit2 className="w-3.5 h-3.5" />,
+          icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleOpenEditModal(client),
         },
         ...(unbilled.count > 0
@@ -507,7 +507,7 @@ export const FreelanceClientsView: React.FC = () => {
               {
                 id: 'bill',
                 label: `${t('free_clients_quick_bill', language)} (${unbilled.hours}h)`,
-                icon: <FileText className="w-3.5 h-3.5" />,
+                icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => handleQuickBill(client),
               },
             ]
@@ -515,7 +515,7 @@ export const FreelanceClientsView: React.FC = () => {
         {
           id: 'del',
           label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-          icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
           onClick: () => setClientToDelete(client),
         },
       ];
@@ -878,7 +878,7 @@ export const FreelanceClientsView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Users size={22} />}
+        icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('free_clients_crm_title', language)}
         primaryAction={
           isReadOnlyAuditor
@@ -886,7 +886,7 @@ export const FreelanceClientsView: React.FC = () => {
             : {
                 label: t('free_clients_add_new', language),
                 onClick: handleOpenAddModal,
-                icon: <Plus size={16} strokeWidth={2.2} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'add-freelance-client',
               }
         }
@@ -921,7 +921,7 @@ export const FreelanceClientsView: React.FC = () => {
               onClick={handleBatchSetRetainer}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
-              <CheckCircle size={13} />
+              <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'تحويل لعقد شهري' : isFr ? 'Passer en Retainer' : 'Set Active Retainer'}</span>
             </button>
             <button
@@ -932,7 +932,7 @@ export const FreelanceClientsView: React.FC = () => {
               onClick={handleBatchSetProject}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
-              <Briefcase size={13} />
+              <Briefcase size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'تحويل لمشروع' : isFr ? 'Passer au Projet' : 'Set Project Based'}</span>
             </button>
             {capabilities.supportsClientCardStudio && (
@@ -947,7 +947,7 @@ export const FreelanceClientsView: React.FC = () => {
                 }}
                 className="px-4 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
               >
-                <QrCode size={13} />
+                <QrCode size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges'}</span>
               </button>
             )}
@@ -959,7 +959,7 @@ export const FreelanceClientsView: React.FC = () => {
               onClick={handleBatchDelete}
               className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
-              <Trash2 size={13} />
+              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'حذف المحدد' : isFr ? 'Supprimer' : 'Delete'}</span>
             </button>
           </div>
@@ -1110,7 +1110,7 @@ export const FreelanceClientsView: React.FC = () => {
               {
                 id: 'timer',
                 tooltip: t('free_timer_start', language),
-                icon: <Play size={13} />,
+                icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                 iconColor: 'var(--pri)',
                 onClick: () => handleQuickStartTimer(client),
               },
@@ -1119,7 +1119,7 @@ export const FreelanceClientsView: React.FC = () => {
               actions.push({
                 id: 'bill',
                 tooltip: `${t('free_clients_quick_bill', language)} (${unbilled.hours}h)`,
-                icon: <FileText size={13} />,
+                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                 iconColor: '#10B981',
                 onClick: () => handleQuickBill(client),
               });
@@ -1331,7 +1331,7 @@ export const FreelanceClientsView: React.FC = () => {
                   <InspectorSection index={2}>
                     <InspectorWideButton
                       label={`${t('free_clients_gen_invoice', language)} (${unbilled.hours}h)`}
-                      icon={<FileText size={14} />}
+                      icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="accent"
                       onClick={() => handleQuickBill(client)}
                     />
@@ -1349,14 +1349,14 @@ export const FreelanceClientsView: React.FC = () => {
                     {
                       id: 'timer',
                       label: t('free_timer_start', language),
-                      icon: <Play size={16} />,
+                      icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleQuickStartTimer(client),
                     },
                     {
                       id: 'edit',
                       label: t('common_edit', language) || (isFr ? 'Modifier' : 'Edit'),
-                      icon: <Edit2 size={16} />,
+                      icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleOpenEditModal(client),
                     },
                     ...(capabilities.supportsClientCardStudio
@@ -1364,7 +1364,7 @@ export const FreelanceClientsView: React.FC = () => {
                           {
                             id: 'smartpass',
                             label: isAr ? 'بطاقة Smart Pass' : isFr ? 'Smart Pass' : 'Smart Pass',
-                            icon: <QrCode size={16} />,
+                            icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => setSmartPassClient(client),
                           },
                         ]
@@ -1374,7 +1374,7 @@ export const FreelanceClientsView: React.FC = () => {
                           {
                             id: 'bill',
                             label: t('free_clients_quick_bill', language),
-                            icon: <FileText size={16} />,
+                            icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => handleQuickBill(client),
                           },
                         ]
@@ -1390,21 +1390,21 @@ export const FreelanceClientsView: React.FC = () => {
                   <InspectorKeyValue
                     label={t('free_clients_email', language)}
                     value={client.email}
-                    icon={<Mail size={13} />}
+                    icon={<Mail size={20} strokeWidth={1.8} aria-hidden="true" />}
                     copyText={client.email}
                   />
                   {client.phone && (
                     <InspectorKeyValue
                       label={t('free_clients_phone', language)}
                       value={client.phone}
-                      icon={<Phone size={13} />}
+                      icon={<Phone size={20} strokeWidth={1.8} aria-hidden="true" />}
                       copyText={client.phone}
                     />
                   )}
                   <InspectorKeyValue
                     label={isAr ? 'البلد والعملة' : isFr ? 'Pays & Devise' : 'Country & Billing'}
                     value={`${client.country || 'Algeria'} · ${client.currency}`}
-                    icon={<Globe size={13} />}
+                    icon={<Globe size={20} strokeWidth={1.8} aria-hidden="true" />}
                     isLast={!client.crmPartyId}
                   />
                   {client.crmPartyId && (
@@ -1469,7 +1469,7 @@ export const FreelanceClientsView: React.FC = () => {
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close modal"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -1668,7 +1668,7 @@ export const FreelanceClientsView: React.FC = () => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0"
               >
-                <AlertTriangle size={20} />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('free_clients_delete', language)}

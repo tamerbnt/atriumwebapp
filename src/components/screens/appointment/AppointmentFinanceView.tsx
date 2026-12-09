@@ -413,7 +413,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             {
               id: 'approve',
               label: isAr ? 'اعتماد' : isEn ? 'Approve' : 'Valider',
-              icon: <Check className="w-[15px] h-[15px]" />,
+              icon: <Check size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
               onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
             },
           ]
@@ -422,7 +422,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             {
               id: 'pay',
               label: isAr ? 'دفع' : isEn ? 'Settle' : 'Régler',
-              icon: <CheckCircle2 className="w-[15px] h-[15px]" />,
+              icon: <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
               onClick: () => updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob'),
             },
           ]
@@ -430,7 +430,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
       {
         id: 'view',
         label: isAr ? 'معاينة' : isEn ? 'View' : 'Bordereau',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setInspectingPayout(payout);
@@ -445,7 +445,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
       {
         id: 'view',
         label: isAr ? 'معاينة' : isEn ? 'Inspect' : 'Bordereau',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setInspectingPayout(payout),
       },
       ...(!isReadOnlyAuditor && payout.status === 'Pending'
@@ -453,7 +453,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             {
               id: 'approve',
               label: 'Valider',
-              icon: <Check className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Check size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /></span>,
               onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
             },
           ]
@@ -462,7 +462,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             {
               id: 'pay',
               label: 'Régler',
-              icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /></span>,
               onClick: () => updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob'),
             },
           ]
@@ -498,13 +498,13 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
   return (
     <div className="w-full space-y-6 animate-in fade-in duration-200 relative">
       <ScreenHeaderBar
-        icon={<DollarSign size={22} />}
+        icon={<DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
         primaryAction={
           !isReadOnlyAuditor
             ? {
                 label: isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions',
-                icon: <CheckCircle2 size={15} />,
+                icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'finance-entry',
                 disabled: metrics.pendingCount === 0,
                 tooltip:
@@ -564,7 +564,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
           <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
             <div className="flex items-center justify-between text-[var(--muted)] mb-1">
               <span className="t-cap font-semibold">{isAr ? 'العربون المحجوز' : isEn ? 'Held Deposits' : 'Acomptes Détenus'}</span>
-              <Wallet size={15} />
+              <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <p className="t-card font-semibold tabular-nums text-[var(--ink)]">
               {formatMoney(salonDeepFinance.heldDepositsDzd)}
@@ -573,7 +573,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
           <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
             <div className="flex items-center justify-between text-[var(--muted)] mb-1">
               <span className="t-cap font-semibold">{isAr ? 'عربون ملغى / مصادَر' : isEn ? 'Forfeited / Refunded' : 'Acomptes Retenus / Remb.'}</span>
-              <Wallet size={15} />
+              <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <p className="t-card font-semibold tabular-nums text-[var(--ink)]">
               {formatMoney(salonDeepFinance.forfeitedDepositsDzd)}
@@ -585,7 +585,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
           <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
             <div className="flex items-center justify-between text-[var(--muted)] mb-1">
               <span className="t-cap font-semibold">{isAr ? 'إيراد الباقات المسبقة' : isEn ? 'Prepaid Packages' : 'Forfaits Prépayés'}</span>
-              <Package size={15} />
+              <Package size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <p className="t-card font-semibold tabular-nums text-[var(--brand-text)]">
               {formatMoney(salonDeepFinance.prepaidPackagesRevenueDzd)}
@@ -597,7 +597,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
           <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
             <div className="flex items-center justify-between text-[var(--muted)] mb-1">
               <span className="t-cap font-semibold">{isAr ? 'رصيد بطاقات الهدايا' : isEn ? 'Gift Card Liability' : 'Encours Cartes Cadeaux'}</span>
-              <Gift size={15} />
+              <Gift size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <p className="t-card font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
               {formatMoney(salonDeepFinance.giftCardLiabilityDzd)}
@@ -658,7 +658,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             !isReadOnlyAuditor
               ? {
                   label: isAr ? 'دفع الكل' : isEn ? 'Mark Paid' : 'Régler Sélection',
-                  icon: <CheckCircle2 size={13} />,
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: (ids) => {
                     if (ids.size === 0) return;
                     setConfirmBulkAction({ type: 'pay', ids: Array.from(ids) });
@@ -704,7 +704,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                   {
                     id: 'approve',
                     label: 'Valider',
-                    icon: <Check size={13} />,
+                    icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
                   },
                 ]
@@ -713,7 +713,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                   {
                     id: 'pay',
                     label: isAr ? 'صرف' : isEn ? 'Settle' : 'Régler',
-                    icon: <CheckCircle2 size={13} />,
+                    icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob'),
                   },
                 ]
@@ -799,7 +799,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label="Imprimer le bordereau"
-                    icon={<Printer className="w-4 h-4" />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() => setPrintPayout(payout)}
                   />
@@ -818,7 +818,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                           {
                             id: 'approve',
                             label: 'Approuver',
-                            icon: <Check className="w-[18px] h-[18px]" />,
+                            icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => {
                               updateStylistPayoutStatus(payout.id, 'Approved');
@@ -831,7 +831,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                           {
                             id: 'pay',
                             label: 'Régler BaridiMob',
-                            icon: <CheckCircle2 className="w-[18px] h-[18px]" />,
+                            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => {
                               updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob');
@@ -843,7 +843,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                     {
                       id: 'print',
                       label: 'Imprimer',
-                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setPrintPayout(payout),
                     },
                   ]}
@@ -881,7 +881,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
                   <InspectorKeyValue label="Période" value={`${payout.periodStart} → ${payout.periodEnd}`} />
                   <InspectorKeyValue label="Recette brute" value={formatMoney(payout.totalServiceRevenue, businessCurrency)} />
                   <InspectorKeyValue label="Mode" value={payout.paymentMethod || 'À définir'} mono={false} />
-                  <InspectorKeyValue label="Branche" icon={<Building2 className="w-[15px] h-[15px]" />} value={branchName} mono={false} isLast />
+                  <InspectorKeyValue label="Branche" icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />} value={branchName} mono={false} isLast />
                 </InspectorCard>
               </InspectorSection>
             </>

@@ -259,7 +259,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                 : 'text-[var(--brand-text)]'
             }`}
           >
-            <Search size={16} strokeWidth={isBusy ? 2 : 1.5} />
+            <Search size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <input
             ref={inputRef}
@@ -300,7 +300,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                   : 'Clear query'
               }
             >
-              <X size={16} strokeWidth={1.5} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           )}
           <button
@@ -477,7 +477,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           </div>
 
           <div className="flex items-center gap-[var(--s1,4px)] t-small text-[var(--brand-text)] shrink-0">
-            <Command size={16} strokeWidth={1.5} />
+            <Command size={20} strokeWidth={1.8} aria-hidden="true" />
             <span className="tabular-nums">{results.totalMatches}</span>
           </div>
         </div>

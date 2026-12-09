@@ -225,7 +225,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
       label: isNotary
         ? l3(language, 'Répertoire des Actes', 'Deeds Registry', 'سجل العقود')
         : l3(language, 'Dossiers & Affaires', 'Active Matters', 'الملفات والقضايا'),
-      icon: <Briefcase size={15} />,
+      icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
       targetScreen: 'members',
       onClick: () => setScreenAction('members'),
     },
@@ -236,7 +236,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
         : isAccountant
         ? l3(language, 'Échéances Fiscales G50', 'Tax Calendar', 'المواعيد الجبائية')
         : l3(language, 'Rôle des Audiences', 'Court Hearings', 'جدول الجلسات'),
-      icon: <Calendar size={15} />,
+      icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
       targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
@@ -245,7 +245,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
       label: isNotary
         ? l3(language, 'Comptes Séquestre', 'Escrow Accounts', 'حسابات الودائع')
         : l3(language, 'Honoraires & Caisse', 'Trust & Cashier', 'الأتعاب والصندوق'),
-      icon: <Scale size={15} />,
+      icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
       targetScreen: 'finance',
       onClick: () => setScreenAction('finance'),
     },
@@ -383,7 +383,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
               subtitle: isNotary
                 ? l3(language, 'Provisions & mainlevées', 'Client trust balances', 'الأرصدة المحجوزة')
                 : l3(language, 'Calcul automatique CPCA', 'Appeal & filing windows', 'المواعيد القضائية الحساسة'),
-              icon: isNotary ? <Lock size={18} /> : <Clock size={18} />,
+              icon: isNotary ? <Lock size={20} strokeWidth={1.8} aria-hidden="true" /> : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: isNotary ? escrowAccounts.length : deadlines.length,
               items: isNotary ? escrowRows : deadlineRows,
               targetScreen: isNotary ? 'finance' : 'scheduler',
@@ -405,7 +405,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
               ? l3(language, 'Mandats & Sociétés', 'Client Mandates', 'الشركات الموكلة')
               : l3(language, 'Dossiers & Contentieux', 'Matters & Cases', 'القضايا والملفات'),
             subtitle: l3(language, 'Affaires actives et parties', 'Active files & parties', 'الملفات النشطة والأطراف'),
-            icon: isNotary ? <BookOpen size={18} /> : <Briefcase size={18} />,
+            icon: isNotary ? <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" /> : <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: isNotary ? notaryDeeds.length : matters.length,
             items: isNotary ? deedRows : matterRows,
             targetScreen: 'members',
@@ -424,7 +424,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
               ? l3(language, 'Échéances G50 & Bilans', 'Tax & Audit Dates', 'مواعيد الجباية')
               : l3(language, 'Audiences & Rôles', 'Court Calendar', 'جدول الجلسات'),
             subtitle: l3(language, 'Juridictions et chambres', 'Chambers & dates', 'المحاكم والتواريخ'),
-            icon: isNotary ? <Landmark size={18} /> : <Calendar size={18} />,
+            icon: isNotary ? <Landmark size={20} strokeWidth={1.8} aria-hidden="true" /> : <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: hearings.length,
             items: hearingRows,
             targetScreen: 'scheduler',
@@ -443,7 +443,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
             subtitle: isSecretary
               ? l3(language, 'Dépôts clients, NIN/NIF et récépissés', 'Client deposits, IDs & receipts', 'ملفات الإيداع والوصولات')
               : l3(language, 'Actes signés & pièces justificatives', 'Verified legal archive', 'الوثائق الرسمية'),
-            icon: <FileText size={18} />,
+            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: isSecretary
               ? cashReceipts.length
               : isAccountant
@@ -472,7 +472,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
               ? l3(language, 'Grand Livre SCF', 'SCF General Ledger', 'اليومية العامة SCF')
               : l3(language, 'Honoraires, Séquestre & Caisse', 'Trust & Cashier', 'الأتعاب والصندوق'),
             subtitle: l3(language, 'Reçus Art. 317 & soldes', 'Receipts & client trust', 'الوصولات والأرصدة'),
-            icon: <Scale size={18} />,
+            icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: isAccountant ? scfEntries.length : cashReceipts.length,
             items: isAccountant ? scfRows : receiptRows,
             targetScreen: 'finance',
@@ -600,21 +600,21 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
     {
       id: 'log-scanner',
       label: l3(language, 'Scanner Hub & Sacs', 'Hub Scanner', 'ماسح الفرز'),
-      icon: <Boxes size={15} />,
+      icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
       targetScreen: 'registrations',
       onClick: () => setScreenAction('registrations'),
     },
     {
       id: 'log-manifests',
       label: l3(language, 'Tournées & Feuilles de Route', 'Driver Manifests', 'مسارات التوزيع'),
-      icon: <Truck size={15} />,
+      icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
       targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
     {
       id: 'log-shipments',
       label: l3(language, 'Colis & Expéditions', 'All Parcels', 'الطرود والشحنات'),
-      icon: <Package size={15} />,
+      icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
       targetScreen: 'members',
       onClick: () => setScreenAction('members'),
     },
@@ -723,7 +723,7 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
               tone: 'brown',
               title: l3(language, 'Sacs-Navette & Scanner', 'Shuttle Bags & Scanner', 'الأكياس والماسح'),
               subtitle: l3(language, 'Scellés de sécurité & tri hub', 'Sealed transit bags', 'الأختام الأمنية والفرز'),
-              icon: <Boxes size={18} />,
+              icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: bags.length,
               items: bagRows,
               targetScreen: 'registrations',
@@ -741,7 +741,7 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
             tone: 'terracotta',
             title: l3(language, 'Colis & Stop-Desk', 'Parcels & Stop-Desk', 'الطرود ونقاط الاستلام'),
             subtitle: l3(language, 'Suivi inter-wilayas & codes OTP', 'Live shipment tracking', 'متابعة الطرود والتسليم'),
-            icon: <Package size={18} />,
+            icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: shipments.length,
             countLabel: `${outForDeliveryCount} ${l3(language, 'en tournée', 'out', 'قيد التوصيل')}`,
             items: shipmentRows,
@@ -757,7 +757,7 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
             tone: 'lavender',
             title: l3(language, 'Feuilles de Route Chauffeurs', 'Driver Manifests', 'جداول السائقين'),
             subtitle: l3(language, 'Tournées assignées & chargements', 'Runs & expected COD', 'المسارات والمبالغ المتوقعة'),
-            icon: <Truck size={18} />,
+            icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: manifests.length,
             items: manifestRows,
             targetScreen: 'scheduler',
@@ -778,7 +778,7 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
                 `${discharges.length} cash discharges`,
                 `${discharges.length} تسويات مالية`
               ),
-              icon: <CreditCard size={18} />,
+              icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: remittances.length,
               items: remittanceRows,
               targetScreen: 'finance',
@@ -885,21 +885,21 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
     {
       id: 'btp-sites',
       label: l3(language, 'Marchés & Ordres de Service', 'Sites & Orders', 'المشاريع والأوامر'),
-      icon: <HardHat size={15} />,
+      icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
       targetScreen: 'members',
       onClick: () => setScreenAction('members'),
     },
     {
       id: 'btp-boq',
       label: l3(language, 'Métrés & DQE', 'BOQ & Quantities', 'جدول الكميات'),
-      icon: <ClipboardList size={15} />,
+      icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
       targetScreen: 'shop',
       onClick: () => setScreenAction('shop'),
     },
     {
       id: 'btp-logs',
       label: l3(language, 'Journal de Chantier & Béton', 'Daily Site Logs', 'اليومية والخرسانة'),
-      icon: <CheckCircle2 size={15} />,
+      icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
       targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
@@ -978,7 +978,7 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
                 `${serviceOrders.length} OS · ${concretePours.length} pours`,
                 `${serviceOrders.length} أوامر · ${concretePours.length} صب خرسانة`
               ),
-              icon: <FileText size={18} />,
+              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: serviceOrders.length + concretePours.length,
               items: serviceOrders.slice(0, 4).map((os) => ({
                 id: os.id,
@@ -1002,7 +1002,7 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
             tone: 'terracotta',
             title: l3(language, 'Chantiers & Marchés', 'Active Sites', 'الورشات الجارية'),
             subtitle: l3(language, 'Avancement & retenues de garantie', 'Progress & milestones', 'نسب التقدم والضمانات'),
-            icon: <HardHat size={18} />,
+            icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: projects.length,
             items: projectRows,
             targetScreen: 'members',
@@ -1017,7 +1017,7 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
             tone: 'lavender',
             title: l3(language, 'DQE & Attachements', 'BOQ & Quantities', 'جدول الكميات والأسعار'),
             subtitle: l3(language, 'Quantités réalisées vs marché', 'Executed vs planned', 'الكميات المنجزة والمخططة'),
-            icon: <ClipboardList size={18} />,
+            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: boqItems.length,
             items: boqRows,
             targetScreen: 'shop',
@@ -1032,7 +1032,7 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
             tone: 'brown',
             title: l3(language, 'Journal de Chantier & Météo', 'Daily Logs & CACOBATPH', 'يومية الورشة والأحوال'),
             subtitle: l3(language, 'Effectifs, arrêts intempéries & BET', 'Headcount & weather', 'العمال والتوقفات الجوية'),
-            icon: <CheckCircle2 size={18} />,
+            icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: dailyLogs.length,
             items: logRows,
             targetScreen: 'scheduler',
@@ -1047,7 +1047,7 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
             tone: 'sage',
             title: l3(language, 'Situations Mensuelles (DGP)', 'Progress Billings (DGP)', 'كشوف الأشغال الشهرية'),
             subtitle: l3(language, 'Décomptes & mandats Trésor', 'Monthly certificates', 'الفواتير والمستحقات'),
-            icon: <Wallet size={18} />,
+            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
             count: dgps.length,
             items: dgpRows,
             targetScreen: 'finance',
@@ -1206,14 +1206,14 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'agri-parcels',
             label: l3(language, 'Parcelles & Forage', 'Parcels & Land', 'القطع والسقي'),
-            icon: <Sprout size={15} />,
+            icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
             targetScreen: 'members' as const,
             onClick: () => setScreenAction('members'),
           },
           {
             id: 'agri-cycles',
             label: l3(language, 'Cultures & Phytosanitaire', 'Crop Cycles', 'المواسم والمعالجة'),
-            icon: <Calendar size={15} />,
+            icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
             targetScreen: 'scheduler' as const,
             onClick: () => setScreenAction('scheduler'),
           },
@@ -1224,7 +1224,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'agri-livestock',
             label: l3(language, 'Cheptel & Traite ONIL', 'Livestock & Dairy', 'القطيع والحلب'),
-            icon: <Layers size={15} />,
+            icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
             targetScreen: 'registrations' as const,
             onClick: () => setScreenAction('registrations'),
           },
@@ -1235,7 +1235,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'agri-weighbridge',
             label: l3(language, 'Pont-Bascule & Gros', 'Weighbridge & Sales', 'الميزان والتسويق'),
-            icon: <Wallet size={15} />,
+            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
             targetScreen: 'finance' as const,
             onClick: () => setScreenAction('finance'),
           },
@@ -1251,7 +1251,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         tone: 'terracotta',
         title: l3(language, 'Parcelles & Eau ANRH', 'Parcels & Irrigation', 'القطع الفلاحية والسقي'),
         subtitle: l3(language, 'Surface, sols & quotas hydriques', 'Hectares & water meters', 'المساحة وحصص المياه'),
-        icon: <Sprout size={18} />,
+        icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: parcels.length,
         countLabel: `${totalHectares.toFixed(1)} ha`,
         items: parcelRows,
@@ -1264,7 +1264,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         tone: 'lavender',
         title: l3(language, 'Cultures & Traitements DAR', 'Crops & Treatments', 'المواسم والمعالجة'),
         subtitle: l3(language, 'Phases végétatives & délais avant récolte', 'Crop stages & DAR locks', 'مراحل النمو وفترة الأمان'),
-        icon: <Calendar size={18} />,
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: cropCycles.length,
         items: cycleRows,
         targetScreen: 'scheduler',
@@ -1283,7 +1283,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           `${workers.length} seasonal workers`,
           `${workers.length} عامل موسمي`
         ),
-        icon: <Layers size={18} />,
+        icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: pointages.length,
         items: pointageRows,
         targetScreen: 'shop',
@@ -1302,7 +1302,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           `${milkingRecords.length} milking logs`,
           `${milkingRecords.length} سجلات حلب`
         ),
-        icon: <Layers size={18} />,
+        icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: dairyCows.length,
         items: cowRows,
         targetScreen: 'registrations',
@@ -1316,7 +1316,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         tone: 'terracotta',
         title: l3(language, 'Pont-Bascule & Mandataires', 'Weighbridge & Market', 'جسر الوزن والأسواق'),
         subtitle: l3(language, 'Pesées nettes & ventes gros', 'Net weight tickets', 'تذاكر الوزن والبيع بالجملة'),
-        icon: <Wallet size={18} />,
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: weighbridgeTickets.length,
         items: weighRows,
         targetScreen: 'finance',
@@ -1455,7 +1455,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
               subtitle: isZootech
                 ? l3(language, 'Litres conformes & subventions', 'Conforming tank yield', 'الكميات المقبولة والمنحة')
                 : l3(language, 'Dernières pesées commerciales', 'Latest harvest shipments', 'أحدث الشحنات المسوقة'),
-              icon: <Wallet size={18} />,
+              icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: isZootech ? milkingRecords.length : weighbridgeTickets.length,
               items: isZootech
                 ? milkingRecords.slice(0, 4).map((m) => ({

@@ -70,7 +70,7 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
                 data-sq="tile"
                 className="w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
               >
-                <DollarSign className="w-5 h-5" strokeWidth={1.75} />
+                <DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="t-dialog text-[var(--ink)] truncate">
                 {isAr ? 'سلفة راتب' : isEn ? 'Salary Advance' : 'Acompte Salaire'}
@@ -83,7 +83,7 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
               aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
               className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
             >
-              <X className="w-4 h-4" strokeWidth={1.5} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 

@@ -149,7 +149,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <UtensilsCrossed size={18} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><UtensilsCrossed size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {L('Floor Plan & Table Assignment', 'Plan de Salle & Tables', 'مخطط الصالة والطاولات')}
@@ -167,7 +167,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
             type="button"
             tone="accent"
             size={36}
-            leading={<Plus size={14} />}
+            leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => setIsAddTableOpen(true)}
           >
             {L('Add Table', 'Nouvelle table', 'إضافة طاولة')}
@@ -177,7 +177,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
         {floorTables.length === 0 ? (
           <div className="min-h-[350px] flex flex-col pt-2">
             <CollectionEmptyState
-              icon={<UtensilsCrossed size={24} />}
+              icon={<UtensilsCrossed size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={L('No floor tables configured', 'Aucune table configurée', 'لا توجد طاولات مسجلة')}
               description={L(
                 'Add tables to manage dine-in orders, split bills, and kitchen display routing.',
@@ -261,7 +261,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <ChefHat size={18} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ChefHat size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {L('Kitchen Display Queue (KDS) & Active Orders', 'Écran Cuisine (KDS) & Commandes Actives', 'شاشة المطبخ والطلبات النشطة')}
@@ -280,7 +280,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
               <EmptyState
                 variant="compact"
                 tone="neutral"
-                icon={<ChefHat />}
+                icon={<ChefHat size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={L('Kitchen queue is clear', 'Aucun ticket cuisine actif', 'لا توجد طلبات مطبخ حالياً')}
                 description={L(
                   'Build an order in Register and click "Send to Kitchen" to track prep status here.',
@@ -322,7 +322,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                         )}
                       </div>
                       <div className="t-cap text-[var(--muted)] flex items-center gap-1.5 mt-0.5">
-                        <Clock size={12} />
+                        <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
                         <span>{new Date(order.sentAt || order.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         <span>· {order.waiterName || 'Staff'}</span>
                       </div>
@@ -345,7 +345,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
 
                   {order.orderChannel === 'delivery' && order.deliveryAddress && (
                     <div className="p-2 rounded bg-[var(--chip)] t-cap flex items-start gap-1.5 text-[var(--ink)]/80">
-                      <Truck size={13} className="shrink-0 mt-0.5 text-[var(--brand-text)]" />
+                      <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--brand-text)]"><Truck size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
                       <div className="min-w-0">
                         <div className="truncate font-semibold">{order.deliveryAddress}</div>
                         {order.deliveryCourier && <div>{order.deliveryCourier}</div>}
@@ -357,7 +357,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                   {Array.isArray(order.deltaItems) && order.deltaItems.length > 0 && (
                     <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-300/60 space-y-1">
                       <div className="t-cap font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1">
-                        <Sparkles size={12} />
+                        <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />
                         <span>{L('Latest Kitchen Delta', 'Dernier Delta Cuisine', 'آخر تعديل للمطبخ')}</span>
                       </div>
                       {order.deltaItems.map((d) => (
@@ -423,7 +423,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                         type="button"
                         tone="soft"
                         size={32}
-                        leading={<CheckCircle2 size={13} />}
+                        leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => onUpdateKdsStatus(order.id, 'ready')}
                       >
                         {L('Ready', 'Prêt', 'جاهز')}
@@ -452,7 +452,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                         type="button"
                         tone="soft"
                         size={32}
-                        leading={<ArrowRightLeft size={13} />}
+                        leading={<ArrowRightLeft size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => {
                           setTransferOrder(order);
                           const free = floorTables.find(
@@ -473,7 +473,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                         tone="accent"
                         size={36}
                         className="flex-1"
-                        leading={<CreditCard size={14} />}
+                        leading={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => onOpenSettleOrder(order)}
                       >
                         {L('Settle / Split', 'Encaisser / Partager', 'دفع وتحصيل')}
@@ -491,7 +491,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                       data-sq-border="solid"
                       className="h-9 px-2.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1 t-cap font-semibold cursor-pointer"
                     >
-                      <ShieldAlert size={14} />
+                      <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{L('Void', 'Annuler', 'إلغاء')}</span>
                     </button>
                   </div>

@@ -964,7 +964,7 @@ export const AgricultureLivestockView: React.FC = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
-              <Tag size={15} />
+              <Tag size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="tabular-nums font-semibold t-small text-[var(--ink)] truncate">
@@ -1063,7 +1063,7 @@ export const AgricultureLivestockView: React.FC = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-blue-500/15 text-blue-600 flex items-center justify-center font-semibold shrink-0"
             >
-              <Milk size={16} />
+              <Milk size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
@@ -1101,10 +1101,7 @@ export const AgricultureLivestockView: React.FC = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="flex items-center gap-2 t-small tabular-nums font-semibold">
-            <Thermometer
-              size={14}
-              className={m.tankTemperatureCelsius <= 4 ? 'text-emerald-500' : 'text-amber-500'}
-            />
+            <span className={`inline-flex items-center justify-center shrink-0 ${m.tankTemperatureCelsius <= 4 ? 'text-[var(--ok-fg)]' : 'text-[var(--warn-fg)]'}`}><Thermometer size={20} strokeWidth={1.8} aria-hidden="true"  /></span>
             <span
               className={
                 m.tankTemperatureCelsius <= 4
@@ -1202,25 +1199,25 @@ export const AgricultureLivestockView: React.FC = () => {
       {
         id: 'health',
         label: isAr ? 'تبديل الصحة' : 'Statut santé',
-        icon: <AlertTriangle className="w-[15px] h-[15px]" />,
+        icon: <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleToggleHealth(a),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-[15px] h-[15px]" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openEditModal(a),
       },
       {
         id: 'label',
         label: isAr ? 'بطاقة الحلقة' : isEn ? 'Ear-Tag' : 'Boucle / RFID',
-        icon: <Tag className="w-[15px] h-[15px]" />,
+        icon: <Tag size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
       },
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Tag className="w-[15px] h-[15px]" />,
+        icon: <Tag size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedMilking(null);
@@ -1238,7 +1235,7 @@ export const AgricultureLivestockView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'بطاقة الحيوان' : isEn ? 'View Profile' : 'Ouvrir fiche',
-        icon: <Tag className="w-3.5 h-3.5" />,
+        icon: <Tag size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedMilking(null);
           setSelectedAnimal(a);
@@ -1249,13 +1246,13 @@ export const AgricultureLivestockView: React.FC = () => {
       {
         id: 'label',
         label: isAr ? 'ملصق الحلقة / RFID' : isEn ? 'Ear-Tag Label' : 'Étiquette Boucle',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-3.5 h-3.5" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openEditModal(a),
       },
     ],
@@ -1300,13 +1297,13 @@ export const AgricultureLivestockView: React.FC = () => {
       {
         id: 'onil',
         label: 'ONIL',
-        icon: <FileText className="w-[15px] h-[15px]" />,
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setIsOnilModalOpen(true),
       },
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Milk className="w-[15px] h-[15px]" />,
+        icon: <Milk size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedAnimal(null);
@@ -1323,7 +1320,7 @@ export const AgricultureLivestockView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل الجلسة' : isEn ? 'Inspect Session' : 'Ouvrir session',
-        icon: <Milk className="w-3.5 h-3.5" />,
+        icon: <Milk size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedAnimal(null);
           setSelectedMilking(m);
@@ -1333,7 +1330,7 @@ export const AgricultureLivestockView: React.FC = () => {
       {
         id: 'onil',
         label: 'Bordereau ONIL',
-        icon: <FileText className="w-3.5 h-3.5" />,
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setIsOnilModalOpen(true),
       },
     ],
@@ -1372,7 +1369,7 @@ export const AgricultureLivestockView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Layers size={22} />}
+        icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المواشي' : isEn ? 'Livestock' : 'Cheptel'}
         secondaryActions={
           <div className="flex items-center gap-2 flex-wrap">
@@ -1380,7 +1377,7 @@ export const AgricultureLivestockView: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => setIsScannerOpen(true)}
-              icon={<QrCode size={14} />}
+              icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isAr ? 'مسح حلقة الأذن / RFID' : isEn ? 'Scan Ear-Tag' : 'Scanner Boucle RFID'}
             </AtriumButton>
@@ -1388,7 +1385,7 @@ export const AgricultureLivestockView: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => setIsOnilModalOpen(true)}
-              icon={<Milk size={14} className="text-[var(--brand-text)]" />}
+              icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Milk size={16} strokeWidth={2} aria-hidden="true" /></span>}
             >
               {isAr ? 'جدول دعم ONIL' : `Bordereau ONIL (${onilSubsidyRate} ${businessCurrency}/L)`}
             </AtriumButton>
@@ -1405,7 +1402,7 @@ export const AgricultureLivestockView: React.FC = () => {
               : 'Session de Traite',
           onClick:
             activeTabMode === 'cheptel' ? openCreateModal : () => setIsMilkingModalOpen(true),
-          icon: <Plus size={14} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: activeTabMode === 'cheptel' ? 'add-animal' : 'add-milking',
         }}
       />
@@ -1478,7 +1475,7 @@ export const AgricultureLivestockView: React.FC = () => {
               style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties}
               className="flex items-center gap-3 px-4 py-3 bg-amber-500/10 text-amber-800 dark:text-amber-300 t-cap"
             >
-              <AlertTriangle size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <div className="flex-1">
                 <span className="font-semibold">
                   {isAr
@@ -1646,7 +1643,7 @@ export const AgricultureLivestockView: React.FC = () => {
               {
                 id: 'bulk-ear-tags',
                 label: isAr ? 'ملصقات الحلقات / RFID' : isEn ? 'Ear-Tag Labels' : 'Étiquettes Boucles',
-                icon: <Tag size={14} />,
+                icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (ids) => {
                   const selected = sortedAnimals.filter((a) => ids.has(a.id));
                   if (selected.length > 0) setEarTagLabels(selected.map(animalToLabelTarget));
@@ -1715,7 +1712,7 @@ export const AgricultureLivestockView: React.FC = () => {
               {
                 id: 'label',
                 label: isAr ? 'ملصق الحلقة' : isEn ? 'Ear-Tag' : 'Étiquette Boucle',
-                icon: <Tag size={14} />,
+                icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
               },
               {
@@ -1728,7 +1725,7 @@ export const AgricultureLivestockView: React.FC = () => {
                     : isAr
                     ? 'إنهاء الحجز'
                     : 'Rétablir Sain',
-                icon: <AlertTriangle size={14} />,
+                icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleToggleHealth(a),
               },
             ]}
@@ -1814,7 +1811,7 @@ export const AgricultureLivestockView: React.FC = () => {
               className="p-4 bg-[var(--card)] space-y-3"
             >
               <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
-                <Syringe size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Syringe size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {t('agri_depth_health_form_title', language)}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
@@ -1887,7 +1884,7 @@ export const AgricultureLivestockView: React.FC = () => {
                     type="button"
                     onClick={handleAddHealthEvent}
                   >
-                    <Plus size={14} className="me-1" />
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
                     {isAr ? 'جدولة' : 'Planifier'}
                   </Button>
                 </div>
@@ -1949,7 +1946,7 @@ export const AgricultureLivestockView: React.FC = () => {
                       <AtriumButton
                         variant="outline"
                         size="sm"
-                        icon={<CheckCircle2 size={14} />}
+                        icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() =>
                           updateHerdHealthEvent({
                             ...ev,
@@ -1971,7 +1968,7 @@ export const AgricultureLivestockView: React.FC = () => {
                       onClick={() => deleteHerdHealthEvent(ev.id)}
                       className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -1988,7 +1985,7 @@ export const AgricultureLivestockView: React.FC = () => {
               className="p-4 bg-[var(--card)] space-y-3"
             >
               <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
-                <Snowflake size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Snowflake size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {t('agri_depth_cold_add_title', language)}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
@@ -2061,7 +2058,7 @@ export const AgricultureLivestockView: React.FC = () => {
                     type="button"
                     onClick={handleAddChamber}
                   >
-                    <Plus size={14} className="me-1" />
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
                     {isAr ? 'إضافة' : 'Ajouter'}
                   </Button>
                 </div>
@@ -2148,7 +2145,7 @@ export const AgricultureLivestockView: React.FC = () => {
                         onClick={() => deleteColdStorageChamber(ch.id)}
                         className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -2189,7 +2186,7 @@ export const AgricultureLivestockView: React.FC = () => {
               className="p-4 bg-[var(--card)] space-y-3"
             >
               <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
-                <Wheat size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wheat size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {t('agri_depth_trade_batch_new', language)}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
@@ -2250,7 +2247,7 @@ export const AgricultureLivestockView: React.FC = () => {
                     type="button"
                     onClick={handleAddTradeBatch}
                   >
-                    <Plus size={14} className="me-1" />
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
                     {isAr ? 'حفظ' : 'Créer Lot'}
                   </Button>
                 </div>
@@ -2291,7 +2288,7 @@ export const AgricultureLivestockView: React.FC = () => {
                           onClick={() => deleteTradeBatch(batch.id)}
                           className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                       <div className="p-2.5 rounded-lg bg-[var(--panel)] space-y-1">
@@ -2427,14 +2424,14 @@ export const AgricultureLivestockView: React.FC = () => {
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                      icon: <Edit className="w-[18px] h-[18px]" />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => openEditModal(animal),
                     },
                     {
                       id: 'health',
                       label: !isLocked ? 'Soins / Retrait' : 'Rétablir Sain',
-                      icon: <AlertTriangle className="w-[18px] h-[18px]" />,
+                      icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleToggleHealth(animal),
                     },
                     {
@@ -2442,7 +2439,7 @@ export const AgricultureLivestockView: React.FC = () => {
                       label: pinnedIds.has(animal.id)
                         ? isAr ? 'إلغاء تثبيت' : 'Désépingler'
                         : isAr ? 'تثبيت' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handlePin(animal),
                     },
                   ]}
@@ -2506,14 +2503,14 @@ export const AgricultureLivestockView: React.FC = () => {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--atr-divider)]">
-                      <Button type="button" tone="soft" size={32} leading={<Printer size={13} />} onClick={() => setEarTagLabels([animalToLabelTarget(animal)])}>
+                      <Button type="button" tone="soft" size={32} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setEarTagLabels([animalToLabelTarget(animal)])}>
                         {isAr ? 'ملصق 50×30' : 'Boucle 50×30'}
                       </Button>
                       <Button
                         type="button"
                         tone="soft"
                         size={32}
-                        leading={<Download size={13} />}
+                        leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={async () => {
                           const blob = await renderCardOrLabelPngBlob({
                             title: `${animal.earTagNumber} · ${animal.nameOrNumber || animal.species}`,
@@ -2531,7 +2528,7 @@ export const AgricultureLivestockView: React.FC = () => {
                         type="button"
                         tone="soft"
                         size={32}
-                        leading={<Download size={13} />}
+                        leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => {
                           const svg = exportCompositeCardSvgMarkup({
                             title: `${animal.earTagNumber} · ${animal.nameOrNumber || animal.species}`,
@@ -2545,7 +2542,7 @@ export const AgricultureLivestockView: React.FC = () => {
                       >
                         SVG
                       </Button>
-                      <Button type="button" tone="soft" size={32} leading={<Share2 size={13} />} onClick={() => setShareAnimal(animal)}>
+                      <Button type="button" tone="soft" size={32} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareAnimal(animal)}>
                         {isAr ? 'مشاركة' : 'Partager'}
                       </Button>
                     </div>
@@ -2647,14 +2644,14 @@ export const AgricultureLivestockView: React.FC = () => {
                     {
                       id: 'onil',
                       label: isAr ? 'كشف ONIL' : 'Bordereau ONIL',
-                      icon: <FileText className="w-[18px] h-[18px]" />,
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => setIsOnilModalOpen(true),
                     },
                     {
                       id: 'export',
                       label: 'CSV',
-                      icon: <Milk className="w-[18px] h-[18px]" />,
+                      icon: <Milk size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: handleExportCsv,
                     },
                   ]}
@@ -2701,7 +2698,7 @@ export const AgricultureLivestockView: React.FC = () => {
                   onClick={() => setIsAnimalModalOpen(false)}
                   className="p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <X size={18} className="text-[var(--muted)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><X size={16} strokeWidth={2} aria-hidden="true" /></span>
                 </button>
               </div>
             <form onSubmit={handleSaveModal} className="space-y-4">

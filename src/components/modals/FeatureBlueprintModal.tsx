@@ -737,7 +737,7 @@ export const FeatureBlueprintModal: React.FC<FeatureBlueprintModalProps> = ({
             className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] shrink-0 rounded-full grid place-items-center bg-white/5 hover:bg-white/10 text-[var(--hero-m)] hover:text-[var(--hero-t)] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
-            <X size={16} strokeWidth={1.5} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -803,7 +803,7 @@ export const FeatureBlueprintModal: React.FC<FeatureBlueprintModalProps> = ({
             className="flex items-center gap-[var(--btn-icon-gap,8px)]"
           >
             <span>{isAr ? 'اعتماد هذا الهدف والمتابعة' : isFr ? 'Appliquer & Continuer' : 'Apply & Continue'}</span>
-            <ArrowRight size={16} strokeWidth={1.5} className="rtl:rotate-180" />
+            <ArrowRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
           </AtriumButton>
         </div>
 

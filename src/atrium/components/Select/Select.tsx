@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { cx, useControllable } from '../../hooks';
 import type { Size } from '../../hooks';
 import { Button } from '../Button/Button';
@@ -36,9 +37,7 @@ export interface SelectProps<T extends string = string> {
 }
 
 const Chevron = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" data-atr-chev="">
-    <path d="M6 9l6 6 6-6" />
-  </svg>
+  <ChevronDown data-atr-chev="" size={20} strokeWidth={1.8} aria-hidden="true" />
 );
 
 /**

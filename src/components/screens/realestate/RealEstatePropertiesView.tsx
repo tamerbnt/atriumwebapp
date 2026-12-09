@@ -529,7 +529,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                 />
               ) : (
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0">
-                  <Building2 size={18} />
+                  <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
               )}
               <div className="min-w-0">
@@ -577,7 +577,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           const b = resolveRecordBranch(p, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -656,14 +656,14 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Building2 size={22} />}
+        icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'العقارات' : isEn ? 'Properties' : 'Biens Immobiliers'}
         secondaryActions={
           <AtriumButton
             variant="outline"
             size="sm"
             onClick={() => setIsScannerOpen(true)}
-            icon={<QrCode size={14} />}
+            icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'مسح عقار / بطاقة' : isEn ? 'Scan Lot / QR' : 'Scanner Bien'}
           </AtriumButton>
@@ -671,7 +671,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         primaryAction={{
           label: isAr ? 'إضافة عقار' : isEn ? 'New Property' : 'Nouveau Bien',
           onClick: handleOpenAdd,
-          icon: <Plus size={16} strokeWidth={2.2} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 're-property',
         }}
       />
@@ -884,7 +884,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
             {
               id: 'lease',
               label: isAr ? 'عقد إيجار' : 'Nouveau Bail',
-              icon: <Key size={14} />,
+              icon: <Key size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleOpenNewLease(p);
@@ -893,7 +893,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
             {
               id: 'edit',
               label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit size={14} />,
+              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleOpenEdit(p);
@@ -902,7 +902,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
             {
               id: 'inspect',
               label: isAr ? 'عرض' : 'Détails',
-              icon: <Eye size={14} />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleSelectProperty(p, e.currentTarget);
@@ -913,13 +913,13 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
             {
               id: 'lease',
               label: isAr ? 'عقد إيجار' : 'Nouveau Bail',
-              icon: <Key size={14} />,
+              icon: <Key size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleOpenNewLease(p),
             },
             {
               id: 'edit',
               label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit size={14} />,
+              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleOpenEdit(p),
             },
           ]}
@@ -999,20 +999,20 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                     {
                       id: 'lease',
                       label: isAr ? 'عقد إيجار' : 'Nouveau Bail',
-                      icon: <Key size={16} />,
+                      icon: <Key size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleOpenNewLease(prop),
                     },
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit size={16} />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleOpenEdit(prop),
                     },
                     {
                       id: 'pin',
                       label: pinnedIds.has(prop.id) ? (isAr ? 'مثبت' : 'Épinglé') : (isAr ? 'تثبيت' : 'Épingler'),
-                      icon: <Pin size={16} />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(prop),
                     },
                   ]}
@@ -1119,7 +1119,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                         <AtriumButton
                           variant="outline"
                           size="sm"
-                          icon={<Share2 size={13} />}
+                          icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                           onClick={() => setShareProperty(prop)}
                         >
                           {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
@@ -1127,7 +1127,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                         <AtriumButton
                           variant="outline"
                           size="sm"
-                          icon={<Printer size={13} />}
+                          icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                           onClick={() => {
                             const token = `ATRIUM:PROP:${prop.id}:${prop.livretFoncierNumber || prop.cityWilaya}`;
                             setFlyerPrintPage({
@@ -1195,7 +1195,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                         <KineticEmptyStateMotion motionKey={`re-prop-${prop.id}`}>
                           <EmptyState
                             variant="compact"
-                            icon={<Key />}
+                            icon={<Key size={20} strokeWidth={1.8} aria-hidden="true" />}
                             title={isAr ? 'لا يوجد عقد إيجار' : 'Aucun bail actif'}
                             description={isAr ? 'يمكنك تحرير عقد جديد من الأعلى' : 'Créez un bail via les actions rapides'}
                           />

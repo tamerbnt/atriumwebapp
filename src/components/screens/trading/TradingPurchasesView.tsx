@@ -504,7 +504,7 @@ export const TradingPurchasesView: React.FC = () => {
               data-sq-border="none"
               className="p-2 text-[var(--muted)] hover:text-[var(--brand-text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <Printer size={14} />
+              <Printer size={16} strokeWidth={2} aria-hidden="true" />
             </button>
             {doc.type === 'po' && doc.status === 'Ordered' && (
               <button
@@ -517,7 +517,7 @@ export const TradingPurchasesView: React.FC = () => {
                 data-sq-border="none"
                 className="px-2.5 py-1 t-small font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1 transition-colors cursor-pointer"
               >
-                <CheckCircle2 size={13} />
+                <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('trading_purchases_receive_stock', 'Réceptionner à quai')}</span>
               </button>
             )}
@@ -564,11 +564,11 @@ export const TradingPurchasesView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Truck size={22} />}
+        icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_purchases_title', 'Achats')}
         primaryAction={{
           label: t('trading_purchases_new_po', 'Créer Bon de Commande Achat (PO)'),
-          icon: <Plus size={15} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsPoModalOpen(true),
           dataAction: 'trading-purchase',
         }}
@@ -735,7 +735,7 @@ export const TradingPurchasesView: React.FC = () => {
               {
                 id: 'print',
                 label: t('action_print', 'Imprimer'),
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setPrintDoc(commercialDocFromPurchase(doc)),
               },
             ];
@@ -743,7 +743,7 @@ export const TradingPurchasesView: React.FC = () => {
               actions.push({
                 id: 'receive',
                 label: t('trading_purchases_receive_stock', 'Réceptionner'),
-                icon: <CheckCircle2 size={14} />,
+                icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => receivePurchaseDoc(doc.id),
               });
             }
@@ -754,7 +754,7 @@ export const TradingPurchasesView: React.FC = () => {
               {
                 id: 'print',
                 label: t('action_print', 'Imprimer'),
-                icon: <Printer size={13} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setPrintDoc(commercialDocFromPurchase(doc)),
               },
             ];
@@ -762,7 +762,7 @@ export const TradingPurchasesView: React.FC = () => {
               actions.push({
                 id: 'receive',
                 label: t('trading_purchases_receive_stock', 'Réceptionner'),
-                icon: <CheckCircle2 size={13} />,
+                icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => receivePurchaseDoc(doc.id),
               });
             }
@@ -859,7 +859,7 @@ export const TradingPurchasesView: React.FC = () => {
                 {doc.type === 'po' && doc.status === 'Ordered' && (
                   <InspectorWideButton
                     label={t('trading_purchases_receive_stock', 'Réceptionner à quai')}
-                    icon={<CheckCircle2 size={14} />}
+                    icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => receivePurchaseDoc(doc.id)}
                   />
@@ -875,7 +875,7 @@ export const TradingPurchasesView: React.FC = () => {
                   {
                     id: 'print',
                     label: t('action_print', 'Imprimer'),
-                    icon: <Printer size={15} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setPrintDoc(commercialDocFromPurchase(doc)),
                   },
                   ...(doc.type === 'po' && doc.status === 'Ordered'
@@ -883,7 +883,7 @@ export const TradingPurchasesView: React.FC = () => {
                         {
                           id: 'receive',
                           label: t('trading_purchases_receive_stock', 'Réceptionner'),
-                          icon: <CheckCircle2 size={15} />,
+                          icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => receivePurchaseDoc(doc.id),
                         },
@@ -923,7 +923,7 @@ export const TradingPurchasesView: React.FC = () => {
         >
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Truck size={18} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Truck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>Nouvelle Commande d'Achat Fournisseur (PO)</span>
               </h2>
               <button
@@ -934,7 +934,7 @@ export const TradingPurchasesView: React.FC = () => {
                 data-sq-border="none"
                 className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleCreatePo} className="space-y-4 t-cap">

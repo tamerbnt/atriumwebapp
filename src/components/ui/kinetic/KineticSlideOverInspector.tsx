@@ -455,9 +455,9 @@ function KineticSlideOverInspectorInner<T>({
                   disabled={!hasPrev}
                   onClick={() => handleStep(-1)}
                   aria-label="Previous"
-                  className="w-8 h-8 rounded-full border-0 bg-[var(--chip)] grid place-items-center text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--atr-hl)] transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full border-0 bg-[var(--chip)] grid place-items-center text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--atr-hl)] transition-colors cursor-pointer"
                 >
-                  <ChevronUp className="w-4 h-4" />
+                  <ChevronUp size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -465,9 +465,9 @@ function KineticSlideOverInspectorInner<T>({
                   disabled={!hasNext}
                   onClick={() => handleStep(1)}
                   aria-label="Next"
-                  className="w-8 h-8 rounded-full border-0 bg-[var(--chip)] grid place-items-center text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--atr-hl)] transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full border-0 bg-[var(--chip)] grid place-items-center text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--atr-hl)] transition-colors cursor-pointer"
                 >
-                  <ChevronDown className="w-4 h-4" />
+                  <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </>
             )}
@@ -479,7 +479,7 @@ function KineticSlideOverInspectorInner<T>({
               aria-label={resolvedCloseLabel}
               className="w-8 h-8 rounded-full border-0 bg-[var(--chip)] grid place-items-center text-[var(--ink)] hover:bg-[var(--atr-hl)] transition-colors cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -528,7 +528,7 @@ function KineticSlideOverInspectorInner<T>({
                   ref={holdTextWrapRef}
                   className="relative z-10 inline-flex items-center transition-colors duration-75"
                 >
-                  <Trash2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                   <span className="atr-binder-fab-del-text-clip">
                     <span ref={holdLabelRef} className="atr-binder-fab-del-text-inner">
                       {defaultHoldIdle}
@@ -549,7 +549,7 @@ function KineticSlideOverInspectorInner<T>({
                 className="atr-binder-fab-del"
               >
                 <span className="relative z-10 inline-flex items-center">
-                  <Trash2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                   <span className="atr-binder-fab-del-text-clip">
                     <span className="atr-binder-fab-del-text-inner">
                       {deleteLabel ||

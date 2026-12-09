@@ -947,7 +947,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               <div className="min-w-0">
                 <div className="font-semibold text-[var(--ink)] t-small truncate max-w-[200px] flex items-center gap-1">
                   {proj.title}
-                  {isPinned && <Pin className="w-3 h-3 fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />}
+                  {isPinned && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>}
                 </div>
                 <div className="t-cap text-[var(--muted)] truncate">
                   {proj.clientName} · <span className="tabular-nums t-cap">{proj.id.slice(0, 8)}</span>
@@ -984,7 +984,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       : 'text-amber-700 dark:text-amber-300'
                   }`}
                 >
-                  <AlertTriangle className="w-3 h-3" />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{Math.round(prof.budgetUtilizationPct)}%</span>
                 </div>
               )}
@@ -1118,7 +1118,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             {
               id: 'field',
               label: isAr ? 'ميدان' : 'Terrain',
-              icon: <TrendingUp size={13} />,
+              icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 batchUpdatePmProjectStatus([proj.id], 'field_active');
               },
@@ -1126,7 +1126,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             {
               id: 'close',
               label: isAr ? 'إغلاق' : 'Clôturer',
-              icon: <CheckCircle size={13} />,
+              icon: <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
               onClick: () => {
                 batchUpdatePmProjectStatus([proj.id], 'closed');
               },
@@ -1136,7 +1136,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       {
         id: 'pin',
         label: pinnedProjectIds.has(proj.id) ? (isAr ? 'إلغاء' : 'Détacher') : isAr ? 'تثبيت' : 'Épingler',
-        icon: <Pin size={13} />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleTogglePinProject(proj),
       },
     ],
@@ -1151,7 +1151,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             {
               id: 'field',
               label: isAr ? 'تمرير للميدان' : 'Passer Terrain',
-              icon: <TrendingUp size={14} />,
+              icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 batchUpdatePmProjectStatus([proj.id], 'field_active');
               },
@@ -1159,7 +1159,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             {
               id: 'close',
               label: isAr ? 'إغلاق المشروع' : 'Clôturer',
-              icon: <CheckCircle size={14} />,
+              icon: <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
               onClick: () => {
                 batchUpdatePmProjectStatus([proj.id], 'closed');
               },
@@ -1293,13 +1293,13 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         <ScreenHeaderBar
           icon={
             currentScreen === 'projects' ? (
-              <FolderKanban size={22} />
+              <FolderKanban size={20} strokeWidth={1.8} aria-hidden="true" />
             ) : currentScreen === 'approvals' ? (
-              <ShieldCheck size={22} />
+              <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
             ) : currentScreen === 'reports' ? (
-              <Layers size={22} />
+              <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
             ) : (
-              <Plus size={22} />
+              <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
             )
           }
           title={
@@ -1331,7 +1331,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <AtriumButton
               variant="outline"
               size="md"
-              icon={<Download size={15} />}
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={currentScreen === 'projects' ? handleExportProjectsCsv : handleExportAuditCsv}
             >
               {isAr ? 'تصدير CSV' : isEn ? 'Export CSV' : 'Exporter CSV'}
@@ -1358,49 +1358,49 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           {
             value: 'dashboard',
             label: t('nav_dashboard', language),
-            icon: <TrendingUp className="w-4 h-4" />,
+            icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
           },
           {
             value: 'projects',
             label: localizeText(language, 'Portefeuille Projets', 'Projects Portfolio', 'محفظة المشاريع'),
-            icon: <FolderKanban className="w-4 h-4" />,
+            icon: <FolderKanban size={16} strokeWidth={2} aria-hidden="true" />,
             count: pmProjects.length,
           },
           {
             value: 'gantt',
             label: t('pm_depth_tab_gantt', language),
-            icon: <Calendar className="w-4 h-4" />,
+            icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
             count: pmMilestones.length,
           },
           {
             value: 'billing',
             label: t('pm_depth_tab_billing_portal', language),
-            icon: <FileCheck2 className="w-4 h-4" />,
+            icon: <FileCheck2 size={16} strokeWidth={2} aria-hidden="true" />,
             count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
           },
           {
             value: 'timesheets',
             label: t('pm_depth_tab_timesheets', language),
-            icon: <Clock className="w-4 h-4" />,
+            icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
             count: pmTimesheets.length,
           },
           {
             value: 'approvals',
             label: localizeText(language, 'Approbations & Décaissements', 'Approvals & Payouts', 'الموافقات والصرف'),
-            icon: <ShieldCheck className="w-4 h-4" />,
+            icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
             count: totalPendingApprovals,
           },
           {
             value: 'reports',
             label: localizeText(language, 'Rapports & Marges', 'Reports & Margins', 'التقارير والهوامش'),
-            icon: <Layers className="w-4 h-4" />,
+            icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
           },
           ...(!isReadOnlyAuditor
             ? [
                 {
                   value: 'new_project',
                   label: localizeText(language, '+ Nouveau Projet', '+ New Project', '+ مشروع جديد'),
-                  icon: <Plus className="w-4 h-4" />,
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 },
               ]
             : []),
@@ -1442,7 +1442,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <AtriumButton
                     variant="outline"
                     size="md"
-                    icon={<ShieldCheck size={15} />}
+                    icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setActivePmSubScreen('approvals')}
                   >
                     {localizeText(
@@ -1456,7 +1456,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 <AtriumButton
                   variant="primary"
                   size="md"
-                  icon={<Plus size={15} />}
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setActivePmSubScreen('new_project')}
                 >
                   {localizeText(language, 'Nouveau Projet', 'New Project', 'مشروع جديد')}
@@ -1840,7 +1840,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   ? undefined
                   : {
                       label: localizeText(language, 'Clôturer sélection', 'Close selected', 'إغلاق المحدد'),
-                      icon: <CheckCircle size={14} />,
+                      icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: (ids) => {
                         batchUpdatePmProjectStatus(Array.from(ids), 'closed');
                         setSelectedProjectIds(new Set<string>());
@@ -1913,7 +1913,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               : 'text-amber-700 dark:text-amber-300'
                           }`}
                         >
-                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                           <span>
                             {prof.alertLevel === 'overrun'
                               ? t('pm_depth_alert_overrun_short')
@@ -2044,7 +2044,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       <KineticEmptyStateMotion motionKey={`pm-ms-${proj.id}`}>
                         <EmptyState
                           variant="compact"
-                          icon={<Calendar />}
+                          icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
                           title="Aucun jalon configuré"
                         />
                       </KineticEmptyStateMotion>
@@ -2176,7 +2176,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               {
                                 id: 'prod',
                                 label: 'Production',
-                                icon: <Layers className="w-[18px] h-[18px]" />,
+                                icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
                                 onClick: () => {
                                   batchUpdatePmProjectStatus([proj.id], 'production');
                                 },
@@ -2184,7 +2184,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               {
                                 id: 'field',
                                 label: 'Terrain Live',
-                                icon: <TrendingUp className="w-[18px] h-[18px]" />,
+                                icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
                                 primary: true,
                                 onClick: () => {
                                   batchUpdatePmProjectStatus([proj.id], 'field_active');
@@ -2193,7 +2193,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               {
                                 id: 'close',
                                 label: 'Clôturer',
-                                icon: <CheckCircle className="w-[18px] h-[18px]" />,
+                                icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                                 onClick: () => {
                                   batchUpdatePmProjectStatus([proj.id], 'closed');
                                 },
@@ -2203,7 +2203,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                         {
                           id: 'pin',
                           label: pinnedProjectIds.has(proj.id) ? 'Détacher' : 'Épingler',
-                          icon: <Pin className="w-[18px] h-[18px]" />,
+                          icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleTogglePinProject(proj),
                         },
                       ]}
@@ -2220,10 +2220,10 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
                   <InspectorSection index={2} title={isAr ? 'بطاقة المشروع' : 'Fiche Gouvernance'}>
                     <InspectorCard>
-                      <InspectorKeyValue label="Client" value={proj.clientName} icon={<Briefcase size={14} />} mono={false} />
-                      <InspectorKeyValue label="Chef de Projet" value={proj.projectManagerName} icon={<UserCheck size={14} />} mono={false} />
-                      <InspectorKeyValue label="Directeur Artistique" value={proj.leadCreativeName} icon={<Palette size={14} />} mono={false} />
-                      <InspectorKeyValue label="Période" value={`${proj.startDate} → ${proj.endDate}`} icon={<Calendar size={14} />} isLast />
+                      <InspectorKeyValue label="Client" value={proj.clientName} icon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />} mono={false} />
+                      <InspectorKeyValue label="Chef de Projet" value={proj.projectManagerName} icon={<UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />} mono={false} />
+                      <InspectorKeyValue label="Directeur Artistique" value={proj.leadCreativeName} icon={<Palette size={20} strokeWidth={1.8} aria-hidden="true" />} mono={false} />
+                      <InspectorKeyValue label="Période" value={`${proj.startDate} → ${proj.endDate}`} icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />} isLast />
                     </InspectorCard>
                   </InspectorSection>
 
@@ -2296,7 +2296,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   data-sq-border="none"
                   className="p-4 bg-[var(--ok-bg)] text-[var(--ok-fg)] flex items-center gap-3 t-small font-semibold animate-in fade-in"
                 >
-                  <CheckCircle className="w-5 h-5 text-emerald-600" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   {t('pm_dir_screen_new_success')}
                 </div>
               )}
@@ -2503,7 +2503,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   type="submit"
                   variant="primary"
                   size="md"
-                  icon={<Sparkles className="w-4 h-4" />}
+                  icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
                   data-guide-action="pm-create-project"
                 >
                   Lancer le Projet & Dispatcher →
@@ -2603,7 +2603,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <EmptyState
                     variant="compact"
                     tone="positive"
-                    icon={<CheckCircle />}
+                    icon={<CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title="Aucun lot de paie en attente d'approbation"
                   />
                 </KineticEmptyStateMotion>
@@ -2655,7 +2655,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                             data-guide-action="pm-approve"
                             className="px-4 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center gap-2 cursor-pointer"
                           >
-                            <CheckCircle className="w-4 h-4" />
+                            <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
                             {t('pm_dir_btn_validate_ccp')}
                           </button>
                         )}
@@ -2686,7 +2686,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <EmptyState
                     variant="compact"
                     tone="positive"
-                    icon={<CheckCircle />}
+                    icon={<CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title="Aucun frais d'activation en attente d'arbitrage"
                   />
                 </KineticEmptyStateMotion>
@@ -2720,7 +2720,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                             )}
                             {compliance.missingReceiptFlagged && (
                               <span className="px-2 py-1 rounded-[var(--r-check,6px)] bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 t-small font-semibold inline-flex items-center gap-1">
-                                <AlertTriangle className="w-3.5 h-3.5" />
+                                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                                 {t('pm_depth_missing_receipt_badge')}
                               </span>
                             )}
@@ -2739,7 +2739,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               data-sq-border="none"
                               className="px-3 py-2 t-cap text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors flex items-center gap-2 cursor-pointer"
                             >
-                              <Eye className="w-3.5 h-3.5" />
+                              <Eye size={16} strokeWidth={2} aria-hidden="true" />
                               Justificatif
                             </button>
                           )}
@@ -2767,7 +2767,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                                 data-guide-action="pm-approve"
                                 className="px-4 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center gap-1 cursor-pointer"
                               >
-                                <CheckCircle className="w-3.5 h-3.5" />
+                                <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
                                 {compliance.missingReceiptFlagged
                                   ? t('pm_depth_override_approve_btn')
                                   : 'Valider'}
@@ -2838,7 +2838,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <AtriumButton
                     variant="primary"
                     size="md"
-                    icon={<Download size={15} />}
+                    icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={handleExportAuditCsv}
                     data-guide-action="pm-export"
                   >
@@ -3198,7 +3198,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           >
             <div className="flex items-center justify-between">
               <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Receipt size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 Justificatif Fiscal de Paiement
               </h3>
               <button
@@ -3207,7 +3207,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 data-sq="ctl-sm"
                 className="p-1 hover:bg-[var(--hover)] text-[var(--muted)] hover:text-black/80 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <div
@@ -3254,7 +3254,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         >
           <div className="flex items-center justify-between">
             <h3 className="t-label font-semibold text-red-600 flex items-center gap-2">
-              <Ban className="w-4 h-4" />
+              <Ban size={20} strokeWidth={1.8} aria-hidden="true" />
               Motif du Rejet de la Dépense
             </h3>
             <button
@@ -3263,7 +3263,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               data-sq="ctl-sm"
               className="p-1 hover:bg-[var(--hover)] text-[var(--muted)] hover:text-black/80 cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <p className="t-cap text-[var(--muted)]">
@@ -3311,7 +3311,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         >
           <div className="flex items-center justify-between">
             <h3 className="t-label font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4" />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               {t('pm_depth_override_modal_title')}
             </h3>
             <button
@@ -3320,7 +3320,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               data-sq="ctl-sm"
               className="p-1 hover:bg-[var(--hover)] text-[var(--muted)] hover:text-black/80 cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <p className="t-cap text-[var(--muted)]">
@@ -3354,7 +3354,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 }
               }}
               data-sq="ctl"
-              className="px-4 py-2 t-small font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-45 cursor-pointer"
+              className="px-4 py-2 t-small font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-40 cursor-pointer"
             >
               {t('pm_depth_override_confirm_btn')}
             </button>

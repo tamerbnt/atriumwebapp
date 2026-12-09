@@ -174,14 +174,14 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       {
         id: 'checkins',
         label: isRtl ? 'البوابة والتذاكر' : language === 'en' ? 'Turnstile & Passes' : 'Passages & Tourniquet',
-        icon: <Scan size={16} />,
+        icon: <Scan size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
     ];
     if (deskPerms.canUseCaisse) {
       opts.push({
         id: 'boutique',
         label: isRtl ? 'المتجر والصندوق' : language === 'en' ? 'Pro-Shop Caisse' : 'Boutique & Caisse',
-        icon: <ShoppingBag size={16} />,
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
     return opts;
@@ -677,7 +677,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       {kioskTabTransition.settledTab === 'boutique' && deskPerms.canUseCaisse ? (
         <BoutiqueWorkspace
           category="membership_session"
-          headerIcon={<ShoppingBag size={22} />}
+          headerIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
           headerTitle={
             isRtl ? 'صندوق الاستقبال والمتجر' : language === 'en' ? 'Front-Desk Boutique & Caisse' : 'Boutique & Caisse Accueil'
           }
@@ -691,11 +691,11 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           skeleton={<VerticalTabSkeleton preset="kiosk" />}
         >
       <ScreenHeaderBar
-        icon={<Scan size={22} />}
+        icon={<Scan size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isRtl ? 'الاستقبال' : language === 'en' ? 'Front Desk' : 'Accueil'}
         primaryAction={{
           label: isRtl ? 'بيع تذكرة حصة (Pass)' : 'Vendre Pass Séance',
-          icon: <Ticket size={16} />,
+          icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsWalkInModalOpen(true),
           dataAction: 'primary',
         }}
@@ -748,7 +748,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                 data-sq-border="none"
                 className="flex items-center gap-3 h-14 px-4 bg-[var(--panel)] focus-within:bg-[var(--card)] focus-within:ring-2 focus-within:ring-[var(--pri)]/30 transition-all"
               >
-                <Scan size={20} className="shrink-0 text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scan size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <input
                   id="barcodeInput"
                   ref={inputRef}
@@ -773,7 +773,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   title={isRtl ? 'مسح بالكاميرا / NFC / RFID' : 'Scanner Caméra / NFC / RFID'}
                   aria-label="Open front desk camera and NFC scanner"
                 >
-                  <QrCode size={16} />
+                  <QrCode size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
                 <button
                   type="submit"
@@ -852,11 +852,11 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                     }`}
                   >
                     {lastCheckInResult.status === 'Granted' ? (
-                      <CheckCircle2 size={24} />
+                      <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
                     ) : lastCheckInResult.status === 'Warning_Expiring' ? (
-                      <AlertTriangle size={24} />
+                      <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                     ) : (
-                      <XCircle size={24} />
+                      <XCircle size={20} strokeWidth={1.8} aria-hidden="true" />
                     )}
                   </div>
                   <div className="flex-1">
@@ -944,7 +944,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         <ScreenPod className="flex flex-col h-[520px]">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold tracking-[-0.018em] rtl:tracking-normal text-[var(--ink)] flex items-center gap-2 min-w-0">
-              <Clock size={16} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{isRtl ? 'سجل الدخول اللحظي' : 'Journal des Passages Direct'}</span>
             </h2>
             <div className="flex items-center gap-2 shrink-0">
@@ -967,7 +967,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                 <KineticEmptyStateMotion motionKey="kiosk-logs-empty">
                   <EmptyState
                     variant="compact"
-                    icon={<UserCheck />}
+                    icon={<UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={isRtl ? 'لا توجد عمليات دخول مسجلة اليوم بعد' : "Aucun passage enregistré aujourd'hui"}
                     description={isRtl ? 'امسح الباركود للبدء في التسجيل' : 'Scannez un badge pour voir les entrées en direct'}
                   />
@@ -1002,7 +1002,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                       <p className="t-cap text-[var(--muted)] truncate flex items-center gap-1">
                         <span>{log.planName}</span>
                         <span>·</span>
-                        <Building2 size={10} className="inline shrink-0" />
+                        <Building2 size={16} strokeWidth={2} aria-hidden="true" className="inline shrink-0" />
                         <span>{resolveRecordBranch(log, branchesById, currentBranch, language).name}</span>
                       </p>
                     </div>
@@ -1134,7 +1134,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                     {
                       id: 're-checkin',
                       label: isRtl ? 'تسجيل دخول' : 'Re-pointer',
-                      icon: <UserCheck className="w-[18px] h-[18px]" />,
+                      icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => {
                         if (inspectedMember) handleValidateCheckIn(inspectedMember);
@@ -1143,7 +1143,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                     {
                       id: 'walkin',
                       label: isRtl ? 'تذكرة' : 'Pass séance',
-                      icon: <Ticket className="w-[18px] h-[18px]" />,
+                      icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         setInspectedLogId(null);
                         setIsWalkInModalOpen(true);
@@ -1184,7 +1184,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                     data-sq-border="none"
                     className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] flex items-center justify-center shrink-0"
                   >
-                    <Ticket size={20} />
+                    <Ticket size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <div>
                     <h3 className="t-card font-semibold text-[var(--ink)]">
@@ -1261,9 +1261,9 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                     onValueChange={(v) => setWalkInPaymentMethod(v as 'cash' | 'baridimob' | 'cib')}
                     aria-label={isRtl ? 'طريقة الدفع' : 'Mode de Paiement'}
                     options={[
-                      { value: 'cash', label: isRtl ? 'نقداً' : 'Espèces', icon: <Banknote size={14} /> },
+                      { value: 'cash', label: isRtl ? 'نقداً' : 'Espèces', icon: <Banknote size={16} strokeWidth={2} aria-hidden="true" /> },
                       { value: 'baridimob', label: 'BaridiMob' },
-                      { value: 'cib', label: 'CIB', icon: <CreditCard size={14} /> },
+                      { value: 'cib', label: 'CIB', icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" /> },
                     ]}
                   />
                 </div>
@@ -1317,7 +1317,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                     type="submit"
                     tone="accent"
                     size={40}
-                    leading={<Printer size={14} />}
+                    leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   >
                     {isRtl ? 'تأكيد وطباعة التذكرة' : 'Valider & Imprimer'}
                   </Button>
@@ -1345,7 +1345,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
               data-sq-border="none"
               className="w-12 h-12 bg-[var(--ok-bg)] text-[var(--ok-fg)] mx-auto flex items-center justify-center mb-3 print:hidden"
             >
-              <CheckCircle2 size={24} />
+              <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <h3 className="t-card font-semibold text-[var(--ink)] print:text-black mb-1">
               {isRtl ? 'تذكرة الحصة جاهزة' : 'Pass Séance Validé'}
@@ -1405,7 +1405,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                 }}
                 className="flex-1 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <Printer size={14} />
+                <Printer size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isRtl ? 'طباعة' : 'Imprimer'}</span>
               </button>
             </div>

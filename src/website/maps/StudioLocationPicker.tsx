@@ -293,7 +293,7 @@ const PlacesAutocompleteField: React.FC<PlacesAutocompleteFieldProps> = ({
   return (
     <div ref={containerRef} className="relative space-y-1.5">
       <div className="relative flex items-center">
-        <Search size={14} className="absolute start-3 text-[var(--muted)] pointer-events-none" />
+        <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 pointer-events-none" /></span>
         <input
           type="text"
           value={query}
@@ -321,7 +321,7 @@ const PlacesAutocompleteField: React.FC<PlacesAutocompleteFieldProps> = ({
             onClick={retry}
             className="inline-flex items-center gap-1 font-semibold underline shrink-0"
           >
-            <RotateCw size={11} />
+            <RotateCw size={16} strokeWidth={2} aria-hidden="true" />
             <span>Retry</span>
           </button>
         </div>
@@ -469,7 +469,7 @@ export const StudioLocationPicker: React.FC<StudioLocationPickerProps> = ({
                     : 'border-[var(--atr-divider)] bg-[var(--chip)] text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
-                <MapPin size={12} />
+                <MapPin size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{loc.name || loc.address || 'Site'}</span>
               </button>
             );
@@ -479,7 +479,7 @@ export const StudioLocationPicker: React.FC<StudioLocationPickerProps> = ({
           type="button"
           tone="soft"
           size="sm"
-          leading={<Plus size={12} />}
+          leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
           onClick={addBranch}
         >
           {s.branchSwitcher}
@@ -633,7 +633,7 @@ export const StudioLocationPicker: React.FC<StudioLocationPickerProps> = ({
 
           <div className="flex items-center justify-between text-[11px] pt-1 text-[var(--muted)]">
             <span className="flex items-center gap-1 font-mono tabular-nums">
-              <Crosshair size={12} />
+              <Crosshair size={20} strokeWidth={1.8} aria-hidden="true" />
               {s.studioLocationCoords}: {center.lat.toFixed(5)}, {center.lng.toFixed(5)}
             </span>
             {locations.length > 1 && (
@@ -641,7 +641,7 @@ export const StudioLocationPicker: React.FC<StudioLocationPickerProps> = ({
                 type="button"
                 tone="soft"
                 size="sm"
-                leading={<Trash2 size={12} />}
+                leading={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => removeBranch(activeLocation.id)}
                 className="text-rose-600 dark:text-rose-400"
               >

@@ -154,14 +154,14 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
           <div className="flex items-center justify-between gap-[var(--s2)]">
             <div className="w-[var(--seg-m-h,32px)]" />
             <div data-sq="tile-lg" data-sq-border="none" className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center">
-              <Lock size={24} strokeWidth={2} />
+              <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <button
               type="button"
               onClick={onClose}
               className="w-[var(--seg-m-h,32px)] h-[var(--seg-m-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={16} strokeWidth={1.5} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -273,7 +273,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
               onClick={handleBackspace}
               className="h-[var(--tile-lg,48px)] bg-[var(--chip)] hover:bg-[var(--hover)] active:scale-95 text-[var(--muted)] t-btn transition-all flex items-center justify-center cursor-pointer"
             >
-              <Delete size={16} strokeWidth={1.5} />
+              <Delete size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 

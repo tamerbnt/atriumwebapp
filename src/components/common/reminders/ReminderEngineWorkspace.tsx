@@ -185,35 +185,35 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
       case 'sent':
         return (
           <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-medium whitespace-nowrap">
-            <CheckCircle2 size={14} strokeWidth={1.75} />
+            <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
             <span>{L('Sent', 'Envoyé', 'مرسل')}</span>
           </span>
         );
       case 'deferred_quiet_hours':
         return (
           <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300 font-medium whitespace-nowrap">
-            <Moon size={14} strokeWidth={1.75} />
+            <Moon size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{L('Quiet hours', 'Heures calmes', 'مؤجل للهدوء')}</span>
           </span>
         );
       case 'blocked_opt_out':
         return (
           <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-300 font-medium whitespace-nowrap">
-            <ShieldBan size={14} strokeWidth={1.75} />
+            <ShieldBan size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{L('Opt-out', 'Opt-out', 'محظور')}</span>
           </span>
         );
       case 'failed':
         return (
           <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-300 font-medium whitespace-nowrap">
-            <AlertTriangle size={14} strokeWidth={1.75} />
+            <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{L('Failed', 'Échec', 'فشل')}</span>
           </span>
         );
       default:
         return (
           <span className="inline-flex items-center gap-1.5 text-[var(--text-2)] font-medium whitespace-nowrap">
-            <Clock size={14} strokeWidth={1.75} />
+            <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{status}</span>
           </span>
         );
@@ -239,7 +239,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
             className="w-10 h-10 flex items-center justify-center shrink-0"
           >
-            <Bell size={20} strokeWidth={1.5} />
+            <Bell size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <h2 className="t-pod text-[var(--ink)] truncate">
@@ -259,7 +259,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             data-testid="reminder-run-scan-btn"
             onClick={() => runReminderEngineScan()}
           >
-            <Play size={14} strokeWidth={1.75} />
+            <Play size={16} strokeWidth={2} aria-hidden="true" />
             <span>{t('phase2_reminder_run_scan', language)}</span>
           </AtriumButton>
 
@@ -270,7 +270,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             data-testid="reminder-flush-deferred-btn"
             onClick={() => flushDeferredReminders()}
           >
-            <Send size={14} strokeWidth={1.5} />
+            <Send size={16} strokeWidth={2} aria-hidden="true" />
             <span className="tabular-nums">
               {t('phase2_reminder_flush_deferred', language)} ({deferredCount})
             </span>
@@ -283,7 +283,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             data-testid="reminder-reset-rules-btn"
             onClick={() => resetReminderSeedForBusiness()}
           >
-            <RotateCcw size={14} strokeWidth={1.5} />
+            <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
             <span>{L('Reset', 'Réinitialiser', 'إعادة ضبط')}</span>
           </Button>
         </div>
@@ -293,7 +293,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
       <SettingsAccordionRow
         id="reminder_quiet_hours"
         testId="reminder-quiet-hours-panel"
-        icon={<Moon size={18} strokeWidth={1.5} />}
+        icon={<Moon size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('phase2_reminder_quiet_hours', language)}
         summary={
           qhEnabled
@@ -392,7 +392,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
       <SettingsAccordionRow
         id="reminder_rules"
         testId="reminder-rules-list"
-        icon={<Clock size={18} strokeWidth={1.5} />}
+        icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('phase2_reminder_rules_title', language)}
         summary={L(
           'Per-event lead days, WhatsApp / SMS / Email / In-App channels & templates',
@@ -537,7 +537,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
       <SettingsAccordionRow
         id="reminder_logs"
         testId="reminder-delivery-log-panel"
-        icon={<FileText size={18} strokeWidth={1.5} />}
+        icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L('Delivery Log & Idempotency Audit', 'Journal de livraison', 'سجل إرسال التذكيرات')}
         summary={`${logCounts.sent} ${L('sent', 'envoyés', 'مرسل')} · ${deferredCount} ${L('deferred', 'différés', 'مؤجل')} · ${logCounts.failed} ${L('failed', 'échecs', 'فشل')}`}
         meta={`${logCounts.all}`}
@@ -582,11 +582,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             </div>
 
             <div className="relative w-full md:w-64">
-              <Search
-                size={14}
-                strokeWidth={1.5}
-                className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-              />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" /></span>
               <input
                 type="text"
                 value={logSearch}
@@ -600,7 +596,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
 
           {filteredLogs.length === 0 ? (
             <div className="p-6 text-center flex flex-col items-center gap-2">
-              <RefreshCw size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><RefreshCw size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <p className="t-small font-medium text-[var(--ink)]">
                 {L(
                   'No reminder dispatches recorded yet.',

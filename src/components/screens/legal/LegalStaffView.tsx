@@ -115,7 +115,7 @@ export const LegalStaffView: React.FC = () => {
         <div className="flex items-center gap-2">
           {member.swornClerkClearance ? (
             <span className="inline-flex items-center gap-1 t-small font-semibold text-emerald-600 dark:text-emerald-400">
-              <ShieldCheck size={13} />
+              <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>{isAr ? 'محلف ومفوض' : 'Clerc Assermenté'}</span>
             </span>
           ) : (

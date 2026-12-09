@@ -159,7 +159,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
         <ScreenPod>
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2">
-              <BookOpenCheck size={18} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><BookOpenCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <div>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
                   {L('Customer Credit Ledger (Carnet de dettes)', 'Carnet de Dettes Clients (Crédit Comptoir)', 'دفتر ديون الزبائن (الكريدت)')}
@@ -173,7 +173,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
               type="button"
               tone="accent"
               size={36}
-              leading={<Plus size={14} />}
+              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 setCarnetType('repayment');
                 setIsCarnetModalOpen(true);
@@ -186,7 +186,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
           {carnetSummaries.length === 0 ? (
             <div className="min-h-[350px] flex flex-col pt-2">
               <CollectionEmptyState
-                icon={<BookOpenCheck size={24} />}
+                icon={<BookOpenCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={L(
                   'No credit ledger entries yet',
                   'Aucune écriture de carnet',
@@ -262,7 +262,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                         type="button"
                         tone="soft"
                         size={32}
-                        leading={<Wallet size={13} />}
+                        leading={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => {
                           setCarnetCustomerId(c.customerId || '');
                           setCarnetCustomerName(c.customerName);
@@ -398,7 +398,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <Eye size={18} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Eye size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {L('Optical Prescriptions & Lab Order Tracking', 'Ordonnances Optiques & Suivi Montage Atelier', 'وصفات البصريات ومتابعة ورشة العدسات')}
@@ -412,7 +412,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
             type="button"
             tone="accent"
             size={36}
-            leading={<Plus size={14} />}
+            leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => setIsOpticalModalOpen(true)}
           >
             {L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة')}
@@ -422,7 +422,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
         {prescriptions.length === 0 ? (
           <div className="min-h-[350px] flex flex-col pt-2">
             <CollectionEmptyState
-              icon={<Eye size={24} />}
+              icon={<Eye size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={L(
                 'No optical prescriptions yet',
                 'Aucune ordonnance optique',
@@ -484,7 +484,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                       type="button"
                       tone="soft"
                       size={32}
-                      leading={<CheckCircle2 size={13} />}
+                      leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() =>
                         onUpsertOpticalRx({
                           ...rx,

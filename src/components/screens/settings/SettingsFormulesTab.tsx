@@ -436,12 +436,12 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
           options={[
             {
               value: 'formules',
-              icon: <Layers size={14} />,
+              icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
               label: L('Commercial Formules & Presets', 'Formules & Préréglages', 'الصيغ والإعدادات'),
             },
             {
               value: 'rewards',
-              icon: <Award size={14} />,
+              icon: <Award size={16} strokeWidth={2} aria-hidden="true" />,
               label: L('Rewards & Loyalty Studio', 'Studio Fidélité & Récompenses', 'استوديو الولاء والمكافآت'),
             },
           ]}
@@ -463,7 +463,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
           style={{ '--sq-stroke': 'rgba(245,158,11,0.45)' } as React.CSSProperties}
           className="p-[var(--s3,12px)] bg-amber-50/80 dark:bg-amber-950/30 flex items-center gap-[var(--s3,12px)] t-small text-amber-900 dark:text-amber-200"
         >
-          <Lock size={16} strokeWidth={1.5} className="shrink-0" />
+          <Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
           <span>
             {L(
               'Read-only catalog: only Owners or Managers can add, edit, archive, or delete formules.',
@@ -481,7 +481,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
           className="p-[var(--s4,16px)] bg-rose-50/90 dark:bg-rose-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
         >
           <div className="flex items-start gap-[var(--s3,12px)]">
-            <AlertTriangle size={18} strokeWidth={1.5} className="text-rose-600 shrink-0 mt-0.5" />
+            <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <div className="flex flex-col gap-[var(--s1,4px)]">
               <span className="t-label font-semibold text-rose-900 dark:text-rose-200">
                 {L(
@@ -507,7 +507,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
             >
               {L('Cancel', 'Annuler', 'إلغاء')}
             </button>
-            <AtriumButton variant="primary" size="xs" onClick={handleConfirmArchiveBlocked} icon={<Archive size={14} />}>
+            <AtriumButton variant="primary" size="xs" onClick={handleConfirmArchiveBlocked} icon={<Archive size={16} strokeWidth={2} aria-hidden="true" />}>
               {L('Archive Instead', 'Archiver maintenant', 'أرشفة بدلاً من الحذف')}
             </AtriumButton>
           </div>
@@ -518,7 +518,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
       {isPhase2_5Enabled() && (
         <SettingsAccordionRow
           id="trade_presets"
-          icon={<Sparkles size={18} strokeWidth={1.6} />}
+          icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={L('Trade Preset & Active Modules', 'Préréglage Métier & Modules Actifs', 'الإعداد المهني والوحدات المفعّلة')}
           summary={
             <span className="tabular-nums">
@@ -583,7 +583,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
 
       <SettingsAccordionRow
         id="formules_plans"
-        icon={<Layers size={18} strokeWidth={1.6} />}
+        icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={titleText}
         summary={
           <span className="tabular-nums">
@@ -622,7 +622,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
               </button>
             )}
             {canEdit && (
-              <AtriumButton size="sm" onClick={openCreateModal} icon={<Plus size={16} strokeWidth={1.5} />}>
+              <AtriumButton size="sm" onClick={openCreateModal} icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {L('New Formule', 'Nouvelle Formule', 'صيغة جديدة')}
               </AtriumButton>
             )}
@@ -640,7 +640,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                 label={L('Search by name or code...', 'Rechercher par nom ou code...', 'ابحث بالاسم أو الرمز...')}
                 value={searchQuery}
                 onChange={setSearchQuery}
-                prefix={<Search size={15} strokeWidth={1.5} className="text-[var(--text-2)]" />}
+                prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-2)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                 height={40}
                 corner={12}
               />
@@ -673,7 +673,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
               (filteredPlans.length === 0 ? (
                 <div className="min-h-[350px] flex flex-col">
                   <CollectionEmptyState
-                    icon={<Layers size={24} />}
+                    icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No membership formules', 'Aucune formule d’adhésion', 'لا توجد باقات اشتراك')}
                     description={L(
                       'Create your first membership plan to configure durations, session quotas, and pricing.',
@@ -746,7 +746,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                               title={L('Edit', 'Modifier', 'تعديل')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
-                              <Edit2 size={15} strokeWidth={1.5} />
+                              <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -754,7 +754,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                               title={plan.isActive ? L('Archive', 'Archiver', 'أرشفة') : L('Restore', 'Réactiver', 'استعادة')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
-                              {plan.isActive ? <Archive size={15} strokeWidth={1.5} /> : <RotateCcw size={15} strokeWidth={1.5} />}
+                              {plan.isActive ? <Archive size={16} strokeWidth={2} aria-hidden="true" /> : <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
                             </button>
                             <button
                               type="button"
@@ -762,7 +762,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                               title={L('Delete', 'Supprimer', 'حذف')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer transition-colors"
                             >
-                              <Trash2 size={15} strokeWidth={1.5} />
+                              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                             </button>
                           </div>
                         )}
@@ -776,7 +776,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
               (filteredServices.length === 0 ? (
                 <div className="min-h-[350px] flex flex-col">
                   <CollectionEmptyState
-                    icon={<Layers size={24} />}
+                    icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No salon service formules', 'Aucune prestation configurée', 'لا توجد خدمات مسجلة')}
                     description={L(
                       'Add salon treatments and service durations so staff can schedule appointments and settle at checkout.',
@@ -821,7 +821,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                               title={L('Edit', 'Modifier', 'تعديل')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
-                              <Edit2 size={15} strokeWidth={1.5} />
+                              <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -829,7 +829,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                               title={L('Delete', 'Supprimer', 'حذف')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer transition-colors"
                             >
-                              <Trash2 size={15} strokeWidth={1.5} />
+                              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                             </button>
                           </div>
                         )}
@@ -844,7 +844,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
               (filteredFormules.length === 0 ? (
                 <div className="min-h-[350px] flex flex-col">
                   <CollectionEmptyState
-                    icon={<Layers size={24} />}
+                    icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No formules recorded yet', 'Aucune formule enregistrée', 'لا توجد صيغ مسجلة بعد')}
                     description={L(
                       'Add pricing formules, bundles, or tariff rules tailored to this business category.',
@@ -911,7 +911,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                               title={L('Edit', 'Modifier', 'تعديل')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
-                              <Edit2 size={15} strokeWidth={1.5} />
+                              <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -919,7 +919,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                               title={L('Duplicate', 'Dupliquer', 'نسخ')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
-                              <Copy size={15} strokeWidth={1.5} />
+                              <Copy size={16} strokeWidth={2} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -927,7 +927,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                               title={frm.isActive ? L('Archive', 'Archiver', 'أرشفة') : L('Restore', 'Réactiver', 'استعادة')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
-                              {frm.isActive ? <Archive size={15} strokeWidth={1.5} /> : <RotateCcw size={15} strokeWidth={1.5} />}
+                              {frm.isActive ? <Archive size={16} strokeWidth={2} aria-hidden="true" /> : <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
                             </button>
                             <button
                               type="button"
@@ -935,7 +935,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                               title={L('Delete', 'Supprimer', 'حذف')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer transition-colors"
                             >
-                              <Trash2 size={15} strokeWidth={1.5} />
+                              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                             </button>
                           </div>
                         )}
@@ -1165,7 +1165,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
 
           {Object.keys(formErrors).length > 0 && (
             <div className="p-[var(--s2,8px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 t-cap flex items-center gap-[var(--s2,8px)]">
-              <AlertTriangle size={14} strokeWidth={1.5} className="shrink-0" />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               <span>{Object.values(formErrors)[0]}</span>
             </div>
           )}
@@ -1179,7 +1179,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
             >
               {L('Cancel', 'Annuler', 'إلغاء')}
             </Button>
-            <AtriumButton type="submit" size="md" icon={<CheckCircle2 size={15} />}>
+            <AtriumButton type="submit" size="md" icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
               {editingId ? L('Save Changes', 'Mettre à jour', 'حفظ التغييرات') : L('Create Formule', 'Créer la formule', 'إنشاء')}
             </AtriumButton>
           </div>

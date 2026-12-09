@@ -543,7 +543,7 @@ export const MedicalQueueView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Clock size={22} />}
+        icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الانتظار' : language === 'en' ? 'Queue' : 'Attente'}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
@@ -552,7 +552,7 @@ export const MedicalQueueView: React.FC<any> = () => {
               variant="secondary"
               size="sm"
               onClick={() => setScreen('agenda')}
-              icon={<Calendar size={14} className="text-[var(--pri)]" />}
+              icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--pri)]"><Calendar size={16} strokeWidth={2} aria-hidden="true" /></span>}
             >
               {isAr ? 'أجندة المواعيد' : isFr ? 'Agenda Multi-Médecins' : 'Multi-Doctor Agenda'}
             </AtriumButton>
@@ -561,7 +561,7 @@ export const MedicalQueueView: React.FC<any> = () => {
               variant="secondary"
               size="sm"
               onClick={() => setIsTvModalOpen(true)}
-              icon={<Tv size={14} className="text-[#0D9488]" />}
+              icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Tv size={16} strokeWidth={2} aria-hidden="true" /></span>}
             >
               {isAr ? 'شاشة الانتظار' : "Écran TV Salle d'Attente"}
             </AtriumButton>
@@ -570,7 +570,7 @@ export const MedicalQueueView: React.FC<any> = () => {
         primaryAction={{
           label: isAr ? 'قبول مريض جديد' : isFr ? 'Admettre un Patient' : 'Admit Patient',
           onClick: () => setIsConsultModalOpen(true),
-          icon: <Plus size={15} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 'med-checkin',
         }}
       />
@@ -620,12 +620,12 @@ export const MedicalQueueView: React.FC<any> = () => {
                 options={[
                   {
                     value: 'collection',
-                    icon: <List size={13} />,
+                    icon: <List size={16} strokeWidth={2} aria-hidden="true" />,
                     label: isAr ? 'الجدول' : 'Registre',
                   },
                   {
                     value: 'visual_queue',
-                    icon: <LayoutGrid size={13} />,
+                    icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />,
                     label: isAr ? 'لوحة الانتظار' : 'File Visuelle',
                   },
                 ]}
@@ -756,7 +756,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                         : isAr
                         ? 'إنهاء'
                         : 'Clôturer',
-                    icon: <Stethoscope size={13} />,
+                    icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       if (c.status === 'InWaitingQueue') handleStartExam(c);
                       else handleFinishExam(c);
@@ -765,7 +765,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                   {
                     id: 'pin',
                     label: pinnedIds.has(c.id) ? 'Détacher' : 'Prioriser',
-                    icon: <Pin size={13} />,
+                    icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleTogglePin(c.id),
                   },
                 ]}
@@ -780,7 +780,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                         : isAr
                         ? 'إنهاء'
                         : 'Clôturer',
-                    icon: <Stethoscope size={14} />,
+                    icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       if (c.status === 'InWaitingQueue') handleStartExam(c);
                       else handleFinishExam(c);
@@ -987,7 +987,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                                 {
                                   id: 'call',
                                   label: isAr ? 'استدعاء' : 'Appeler en salle',
-                                  icon: <Stethoscope size={15} />,
+                                  icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
                                   onClick: () => handleStartExam(cons),
                                 },
                               ]
@@ -996,7 +996,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                                 {
                                   id: 'finish',
                                   label: isAr ? 'إنهاء الفحص' : 'Clôturer',
-                                  icon: <CheckCircle2 size={15} />,
+                                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                                   onClick: () => handleFinishExam(cons),
                                 },
                               ]
@@ -1004,13 +1004,13 @@ export const MedicalQueueView: React.FC<any> = () => {
                           {
                             id: 'pin',
                             label: pinnedIds.has(cons.id) ? 'Détacher' : 'Prioriser',
-                            icon: <Pin size={15} />,
+                            icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => handleTogglePin(cons.id),
                           },
                           {
                             id: 'ticket',
                             label: isAr ? 'تذكرة' : 'Ticket',
-                            icon: <Printer size={15} />,
+                            icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => setTicketConsultToPrint(cons),
                           },
                         ]}
@@ -1135,7 +1135,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                         {!cons.isPaid && (
                           <InspectorWideButton
                             label="Encaisser la consultation"
-                            icon={<CreditCard size={15} />}
+                            icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                             tone="accent"
                             onClick={() => {
                               markConsultationPaid(cons.id);
@@ -1146,7 +1146,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                         {cons.status === 'InWaitingQueue' && (
                           <InspectorWideButton
                             label="Faire entrer le patient"
-                            icon={<Stethoscope size={15} />}
+                            icon={<Stethoscope size={16} strokeWidth={2} aria-hidden="true" />}
                             tone="accent"
                             onClick={() => handleStartExam(cons)}
                           />
@@ -1154,14 +1154,14 @@ export const MedicalQueueView: React.FC<any> = () => {
                         {cons.status === 'InConsultation' && (
                           <InspectorWideButton
                             label="Clôturer la consultation"
-                            icon={<CheckCircle2 size={15} />}
+                            icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                             tone="accent"
                             onClick={() => handleFinishExam(cons)}
                           />
                         )}
                         <InspectorWideButton
                           label="Imprimer ticket d'attente"
-                          icon={<Printer size={15} />}
+                          icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                           onClick={() => setTicketConsultToPrint(cons)}
                         />
                       </div>

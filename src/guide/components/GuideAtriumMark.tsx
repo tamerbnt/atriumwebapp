@@ -63,13 +63,16 @@ export const GuideAtriumMark: React.FC<GuideAtriumMarkProps> = React.memo(
         viewBox="0 0 44 44"
         width={size}
         height={size}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
         aria-hidden="true"
         className={`shrink-0 ${className}`}
       >
         {/* Base neutral corners & ring */}
-        <g fill="var(--gd-mark-base, #DDD3CA)">
+        <g fill="none" stroke="var(--gd-mark-base, #DDD3CA)" strokeWidth={2.2}>
           {CORNER_POSITIONS.map(([x, y], idx) => (
-            <rect key={`base-${idx}`} x={x} y={y} width={10.4} height={10.4} rx={1.5} />
+            <rect key={`base-${idx}`} x={x + 1.1} y={y + 1.1} width={8.2} height={8.2} rx={1.5} />
           ))}
         </g>
         <circle
@@ -82,17 +85,17 @@ export const GuideAtriumMark: React.FC<GuideAtriumMarkProps> = React.memo(
         />
 
         {/* Progressive Atrium orange overlay */}
-        <g fill="var(--brand-accent, #D5532F)">
+        <g fill="none" stroke="var(--brand-accent, #D5532F)" strokeWidth={2.2}>
           {CORNER_POSITIONS.map(([x, y], idx) => (
             <rect
               key={`active-${idx}`}
               ref={(el) => {
                 cornerRefs.current[idx] = el;
               }}
-              x={x}
-              y={y}
-              width={10.4}
-              height={10.4}
+              x={x + 1.1}
+              y={y + 1.1}
+              width={8.2}
+              height={8.2}
               rx={1.5}
               opacity={clamp01(p0 * 4 - idx)}
             />

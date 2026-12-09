@@ -311,7 +311,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
               data-sq-border="none"
               className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
             >
-              <Scale size={18} />
+              <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -332,7 +332,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
             className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -467,7 +467,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
             className="p-4 bg-[var(--panel)] space-y-3"
           >
             <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-              <Shield size={14} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Shield size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{isAr ? 'السرية، التحكيم وبوابة الموكل' : 'Confidentialité, Arbitrage & Portail Client'}</span>
             </div>
 
@@ -504,7 +504,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
                     className="rounded border-stone-300 accent-[var(--pri)] text-[var(--pri)]"
                   />
                   <span className="inline-flex items-center gap-1">
-                    <Globe size={12} />
+                    <Globe size={20} strokeWidth={1.8} aria-hidden="true" />
                     {isAr ? 'تفعيل رابط متابعة الموكل' : 'Activer Lien Portail Client'}
                   </span>
                 </label>
@@ -543,7 +543,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
               className="p-3.5 bg-red-500/10 border border-red-500/30 text-red-900 dark:text-red-200 space-y-2.5"
             >
               <div className="flex items-start gap-2">
-                <AlertTriangle size={16} className="shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
                 <div className="space-y-1">
                   <div className="font-semibold text-xs">
                     {isAr

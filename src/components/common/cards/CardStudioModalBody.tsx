@@ -827,7 +827,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         {/* Top Studio Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] shrink-0 print:hidden">
           <div className="flex items-center gap-2 min-w-0">
-            <CreditCard size={18} className="text-[var(--pri)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--pri)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <div className="min-w-0">
               <h3 className="t-small font-semibold truncate">
                 {isBatchMode
@@ -851,7 +851,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   disabled={isExporting}
                   onClick={() => void handleDownloadPng('front')}
                 >
-                  <Download className="w-3.5 h-3.5 mr-1" />
+                  <Download size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                   PNG ({exportDpi})
                 </Button>
                 <Button
@@ -861,7 +861,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   disabled={isExporting}
                   onClick={() => void handleDownloadPdf()}
                 >
-                  <FileText className="w-3.5 h-3.5 mr-1" />
+                  <FileText size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                   PDF CR80
                 </Button>
                 <Button
@@ -870,11 +870,11 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   size={30}
                   onClick={() => handleDownloadSvg(cardSide === 'back' ? 'back' : 'front')}
                 >
-                  <FileCode2 className="w-3.5 h-3.5 mr-1" />
+                  <FileCode2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                   SVG
                 </Button>
                 <Button type="button" tone="soft" size={30} onClick={() => setShareOpen(true)}>
-                  <Share2 className="w-3.5 h-3.5 mr-1" />
+                  <Share2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                   {L('Share', 'Partager', 'مشاركة')}
                 </Button>
               </>
@@ -887,12 +887,12 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
               disabled={isExporting}
               onClick={() => void handleBatchZipExport()}
             >
-              <FolderArchive className="w-3.5 h-3.5 mr-1" />
+              <FolderArchive size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
               {isBatchMode ? L('Batch ZIP + CSV', 'ZIP + CSV Lot', 'ملف ZIP + CSV') : 'ZIP + CSV'}
             </Button>
 
             <Button type="button" tone="accent" size={32} onClick={() => window.print()}>
-              <Printer className="w-3.5 h-3.5 mr-1.5" />
+              <Printer size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
               {L('Print', 'Imprimer', 'طباعة')}
             </Button>
 
@@ -902,7 +902,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
               aria-label={L('Close', 'Fermer', 'إغلاق')}
               className="p-1.5 text-[var(--hero-t)]/75 hover:text-[var(--hero-t)] cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -925,8 +925,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   size={30}
                   onClick={() => setActiveTab(t.id)}
                 >
-                  {t.id === 'templates' && <Layers className="w-3.5 h-3.5 mr-1" />}
-                  {t.id === 'hardware' && <Nfc className="w-3.5 h-3.5 mr-1" />}
+                  {t.id === 'templates' && <Layers size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />}
+                  {t.id === 'hardware' && <Nfc size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />}
                   {t.label}
                 </Button>
               ))}
@@ -1010,7 +1010,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         {includeFoilMask && activeTemplate.supportsFoil && (
           <div className="mx-5 mt-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2 print:hidden">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               <span>
                 {L(
                   'Conductive metallic foil blocks NFC signals if placed over the antenna. Our spot mask keeps the QR and NFC antenna zones clear; confirm placement with your card printer.',
@@ -1192,7 +1192,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         </div>
                         {isSuggested && (
                           <span className="px-1.5 py-0.5 rounded bg-[var(--tip-bg)] text-[var(--tip-fg)] text-[10px] font-semibold inline-flex items-center gap-0.5 shrink-0">
-                            <Sparkles className="w-2.5 h-2.5" />
+                            <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
                             {L('Suggested', 'Suggéré', 'مقترح')}
                           </span>
                         )}
@@ -1207,14 +1207,14 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
               <div className="rounded-xl border border-[var(--line)] p-4 bg-[var(--panel)] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Nfc className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Nfc size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <span className="t-small font-semibold">
                       {L('NFC / RFID Tag Binding & NDEF Encoding', 'Association NFC / RFID & Écriture NDEF', 'ربط NFC / RFID وكتابة NDEF')}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" tone="soft" size={30} onClick={handleCopyShortUrl}>
-                      {copied ? <Check className="w-3.5 h-3.5 mr-1" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
+                      {copied ? <Check size={16} strokeWidth={2} aria-hidden="true" className="mr-1" /> : <Copy size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />}
                       {L('Copy Short URL', 'Copier lien court', 'نسخ الرابط')}
                     </Button>
                     <Button
@@ -1224,7 +1224,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       disabled={!isWebNfcSupported() || nfcListening}
                       onClick={() => void handleTapNfcBind()}
                     >
-                      <Nfc className="w-3.5 h-3.5 mr-1" />
+                      <Nfc size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                       {nfcListening
                         ? L('Hold NFC Tag...', 'Approchez le tag...', 'قرّب البطاقة...')
                         : L('Tap NFC to Bind', 'Lier par NFC', 'ربط عبر NFC')}
@@ -1236,7 +1236,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       disabled={!isWebNfcSupported() || nfcWriting}
                       onClick={() => void handleWriteNfc()}
                     >
-                      <Nfc className="w-3.5 h-3.5 mr-1" />
+                      <Nfc size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                       {nfcWriting
                         ? L('Writing NFC...', 'Écriture...', 'جارٍ الكتابة...')
                         : L('Write URL to NFC', 'Écrire URL NFC', 'كتابة الرابط NFC')}
@@ -1248,7 +1248,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       disabled={!isWebSerialSupported() || serialListening}
                       onClick={() => void handleTapSerialRfid()}
                     >
-                      <Radio className="w-3.5 h-3.5 mr-1" />
+                      <Radio size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                       {serialListening
                         ? L('Waiting RFID...', 'Attente RFID...', 'بانتظار RFID...')
                         : L('Read USB RFID', 'Lire RFID USB', 'قراءة RFID USB')}
@@ -1462,7 +1462,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       </div>
                     </div>
                     <Button type="button" tone="soft" size={30} onClick={() => setActiveTab('templates')}>
-                      <Layers className="w-3.5 h-3.5 mr-1" />
+                      <Layers size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                       {L('Browse 80', 'Choisir (80)', 'تصفح 80')}
                     </Button>
                   </div>
@@ -1540,7 +1540,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   <div className="space-y-2 pt-2 border-t border-[var(--line)]">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold inline-flex items-center gap-1.5">
-                        <Palette className="w-3.5 h-3.5 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Palette size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {L('Brand Color', 'Couleur de marque', 'لون العلامة')}
                       </span>
                       <span
@@ -1603,7 +1603,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         size={28}
                         onClick={() => handleCommitColor(DEFAULT_ATRIUM_BRAND_HEX)}
                       >
-                        <RotateCcw className="w-3 h-3" />
+                        <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                       </Button>
                     </div>
 
@@ -1655,7 +1655,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         disabled={isUploadingLogo}
                         onClick={() => logoInputRef.current?.click()}
                       >
-                        <ImagePlus className="w-3.5 h-3.5 mr-1" />
+                        <ImagePlus size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                         {logoUrl ? L('Replace Logo', 'Changer Logo', 'تغيير الشعار') : L('Upload Logo', 'Logo', 'شعار')}
                       </Button>
                       {logoUrl && (
@@ -1668,7 +1668,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                             setLogoHasTransparency(false);
                           }}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </Button>
                       )}
                     </div>
@@ -1700,11 +1700,11 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                 <div className="rounded-xl border border-[var(--line)] p-3.5 space-y-2.5 bg-[var(--panel)]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-mono">
-                      <QrCode className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><QrCode size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                       <span className="truncate max-w-[230px]">{activeQrPayload}</span>
                     </div>
                     <Button type="button" tone="soft" size={28} onClick={handleCopyShortUrl}>
-                      {copied ? <Check className="w-3 h-3 mr-1" /> : <Copy className="w-3 h-3 mr-1" />}
+                      {copied ? <Check size={16} strokeWidth={2} aria-hidden="true" className="mr-1" /> : <Copy size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />}
                       {L('Copy', 'Copier', 'نسخ')}
                     </Button>
                   </div>
@@ -1717,7 +1717,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       disabled={isIssuing}
                       onClick={() => void handleIssueOrUpdateCard()}
                     >
-                      <Save className="w-3.5 h-3.5 mr-1.5" />
+                      <Save size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
                       {activeCard
                         ? L('Save Card Changes', 'Mettre à jour la carte', 'حفظ التعديلات')
                         : L('Issue Branded Card', 'Émettre carte client', 'إصدار البطاقة')}
@@ -1735,7 +1735,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                           size={34}
                           onClick={() => void handleReissueCard()}
                         >
-                          <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                          <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                           {L('Reissue (New QR)', 'Réémettre (Nouveau QR)', 'إعادة إصدار')}
                         </Button>
                         <Button
@@ -1744,7 +1744,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                           size={34}
                           onClick={() => void handleRevokeCard()}
                         >
-                          <Ban className="w-3.5 h-3.5 mr-1" />
+                          <Ban size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                           {L('Revoke', 'Révoquer', 'إلغاء')}
                         </Button>
                       </>
@@ -1757,7 +1757,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         size={34}
                         onClick={() => void handleReissueCard()}
                       >
-                        <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                        <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
                         {L('Reissue Active Card', 'Réémettre carte active', 'إعادة تفعيل وإصدار')}
                       </Button>
                     )}

@@ -41,7 +41,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   if (isInstalled) {
     return (
       <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ok-fg)]">
-        <CheckCircle2 size={15} strokeWidth={1.75} />
+        <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
         <span>{L('Installed as App', 'Installée en tant qu’app', 'مثبت كتطبيق')}</span>
       </div>
     );
@@ -54,7 +54,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         onClick={handleInstallClick}
         className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
       >
-        <Download size={14} strokeWidth={1.75} className="text-[var(--brand-text)]" />
+        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Download size={16} strokeWidth={2} aria-hidden="true" /></span>
         <span>{L('Install Atrium App', 'Installer l’app Atrium', 'تثبيت تطبيق Atrium')}</span>
       </button>
 
@@ -67,7 +67,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <div className="w-full max-w-md rounded-2xl bg-[var(--atr-pop)] border border-[var(--line)] p-5 shadow-xl flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-sm text-[var(--ink)]">
-                <Smartphone size={17} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Smartphone size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>
                   {L(
                     'Install Atrium & Enable Push Alerts',
@@ -82,7 +82,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 className="p-1.5 rounded-lg text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
                 aria-label="Close"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <p className="text-xs text-[var(--muted)] leading-relaxed">
@@ -93,7 +93,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               )}
             </p>
             <div className="flex items-center gap-2 text-xs text-[var(--muted)] bg-[var(--panel)] p-3 rounded-xl border border-[var(--line)]">
-              <Share2 size={15} className="shrink-0 text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Share2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span>
                 {L(
                   'Step 1: Add to Home Screen · Step 2: Open Atrium from Home Screen · Step 3: Click Enable Web Push.',

@@ -152,7 +152,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
               aria-label={L('Previous period', 'Période précédente', 'الفترة السابقة')}
               onClick={() => handleNavigate(-1)}
             >
-              <ChevronLeft size={16} className="rtl:rotate-180" />
+              <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
             </Button>
             <Button
               type="button"
@@ -162,7 +162,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
               aria-label={L('Next period', 'Période suivante', 'الفترة التالية')}
               onClick={() => handleNavigate(1)}
             >
-              <ChevronRight size={16} className="rtl:rotate-180" />
+              <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
             </Button>
           </div>
           <span className="t-label font-semibold text-[var(--ink)] capitalize">
@@ -200,7 +200,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
               variant="island"
               ghostRows={3}
               ghostTracks={4}
-              icon={<CalendarIcon size={22} />}
+              icon={<CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={
                 hasActiveFilters
                   ? L('No tasks match filters in this period', 'Aucune tâche pour cette période', 'لا توجد مهام مطابقة في هذه الفترة')
@@ -221,7 +221,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
               }
               primaryAction={{
                 label: L('Schedule Task', 'Planifier une tâche', 'جدولة مهمة'),
-                icon: <Plus size={16} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => onCreateForDate(todayStr),
               }}
               secondaryAction={
@@ -282,7 +282,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
                     title={L('Schedule task on this date', 'Ajouter pour cette date', 'إضافة مهمة لهذا اليوم')}
                     aria-label={L('Schedule task on this date', 'Ajouter pour cette date', 'إضافة مهمة لهذا اليوم')}
                   >
-                    <Plus size={13} />
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
 
@@ -321,11 +321,11 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
                           >
                             {task.title}
                           </span>
-                          {isDone && <CheckCircle2 size={12} className="shrink-0 mt-0.5" />}
+                          {isDone && <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5" />}
                         </div>
                         <div className="flex items-center justify-between gap-1 text-[10px] opacity-80 tabular-nums">
                           <span className="inline-flex items-center gap-0.5 truncate">
-                            <Clock size={10} />
+                            <Clock size={16} strokeWidth={2} aria-hidden="true" />
                             {task.dueAt
                               ? new Date(task.dueAt).toLocaleTimeString([], {
                                   hour: '2-digit',

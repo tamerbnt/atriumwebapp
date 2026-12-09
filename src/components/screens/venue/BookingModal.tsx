@@ -570,7 +570,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </h2>
             {durationMeta.spansMultipleDays && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full t-cap font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                <CalendarRange size={12} />
+                <CalendarRange size={20} strokeWidth={1.8} aria-hidden="true" />
                 {t('venue_depth_overnight_badge')}
               </span>
             )}
@@ -582,7 +582,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             data-sq-border="none"
             className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -594,7 +594,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               data-sq-border="solid"
               className="p-3.5 bg-red-50 dark:bg-red-950/50 [--sq-stroke:#ef4444] text-red-700 dark:text-red-200 flex items-start gap-3"
             >
-              <AlertTriangle size={18} className="shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
               <div className="space-y-0.5 t-cap">
                 <div className="font-semibold">
                   {overlapResult.bufferConflict
@@ -911,7 +911,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         onClick={() => handleRemoveAddon(a.id)}
                         className="text-[var(--muted)] hover:text-red-500 transition-colors cursor-pointer"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -952,7 +952,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 data-sq-border="none"
                 className="w-full sm:w-auto h-[40px] px-4 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-medium text-[var(--ink)] transition-colors flex items-center justify-center gap-2 shrink-0 mt-3 sm:mt-0 cursor-pointer"
               >
-                <Plus size={14} /> {t('venue_modal_btn_add_addon').replace(/^\+\s*/, '')}
+                <Plus size={16} strokeWidth={2} aria-hidden="true" /> {t('venue_modal_btn_add_addon').replace(/^\+\s*/, '')}
               </button>
             </div>
           </div>
@@ -1147,7 +1147,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between t-cap text-[var(--muted)]">
                     <span className="flex items-center gap-1.5 font-medium">
-                      <PenTool size={13} /> {t('venue_depth_signature_pad')}
+                      <PenTool size={20} strokeWidth={1.8} aria-hidden="true" /> {t('venue_depth_signature_pad')}
                     </span>
                     <button
                       type="button"
@@ -1199,7 +1199,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             variant="primary"
             glow
             disabled={overlapResult.hasOverlap}
-            icon={<Check size={15} />}
+            icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={handleSubmit}
           >
             {bookingToEdit ? t('action_save') : t('venue_reserve_space')}

@@ -207,7 +207,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-3">
               <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
-                <Factory size={20} />
+                <Factory size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h3 className="font-semibold t-card text-[var(--ink)]">
@@ -223,7 +223,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
               onClick={onClose}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -276,9 +276,9 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
             }`}
           >
             {stockCheck.canFulfill ? (
-              <PackageCheck size={18} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             ) : (
-              <AlertTriangle size={18} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             )}
             <div>
               <div className="font-semibold">
@@ -350,7 +350,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
             <Button type="button" tone="soft" size={40} onClick={onClose}>
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button type="submit" tone="accent" size={40} leading={<Factory size={15} />}>
+            <Button type="submit" tone="accent" size={40} leading={<Factory size={16} strokeWidth={2} aria-hidden="true" />}>
               {isAr ? 'إطلاق أمر التصنيع' : "Lancer l'Ordre de Fabrication"}
             </Button>
           </div>

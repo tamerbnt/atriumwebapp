@@ -152,8 +152,8 @@ export const SITE_MOTION_CSS = `
 [data-atrium-site="true"] input:focus-visible,
 [data-atrium-site="true"] select:focus-visible,
 [data-atrium-site="true"] textarea:focus-visible {
-  outline: 2px solid var(--a);
-  outline-offset: 3px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* Typography landmarks matching PDF 1440px grid */
@@ -451,8 +451,8 @@ export const SITE_MOTION_CSS = `
   transition: background var(--d2), transform var(--d2) var(--pop), border-color var(--d2), color var(--d2);
 }
 [data-atrium-site="true"] .ib svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -509,11 +509,11 @@ export const SITE_MOTION_CSS = `
   transition: background var(--d2), transform var(--d2) var(--pop), border-color var(--d2);
 }
 [data-atrium-site="true"] .cks {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   fill: none;
-  stroke: #FFFFFF;
-  stroke-width: 3;
+  stroke: currentColor;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 24;
@@ -928,12 +928,13 @@ export const SITE_MOTION_CSS = `
   transform: scale(1.06);
 }
 [data-atrium-site="true"] .xb svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   fill: none;
-  stroke: #14110F;
+  stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 [data-atrium-site="true"] .md2.dtl {
   width: min(740px, 100%);
@@ -951,11 +952,11 @@ export const SITE_MOTION_CSS = `
   transition-delay: 0s;
 }
 [data-atrium-site="true"] .okc {
-  width: 84px;
-  height: 84px;
+  width: 20px;
+  height: 20px;
   fill: none;
-  stroke: var(--a);
-  stroke-width: 4;
+  stroke: currentColor;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1128,9 +1129,15 @@ export const SITE_MOTION_CSS = `
 
 /* Reduced motion mode */
 [data-atrium-site="true"].rm *,
-[data-atrium-site="true"].rm *:after {
+[data-atrium-site="true"].rm *:after,
+[data-atrium-site="true"].rm svg,
+[data-atrium-site="true"].rm svg *,
+[data-atrium-site="true"].rm .ib:hover svg {
+  animation: none !important;
   animation-duration: .01ms !important;
+  transition: none !important;
   transition-duration: .01ms !important;
+  transform: none !important;
 }
 [data-atrium-site="true"].rm .rv {
   opacity: 1 !important;
@@ -1138,8 +1145,13 @@ export const SITE_MOTION_CSS = `
 }
 @media (prefers-reduced-motion: reduce) {
   [data-atrium-site="true"] *,
-  [data-atrium-site="true"] *:after {
+  [data-atrium-site="true"] *:after,
+  [data-atrium-site="true"] svg,
+  [data-atrium-site="true"] svg *,
+  [data-atrium-site="true"] .ib:hover svg {
+    animation: none !important;
     animation-duration: .01ms !important;
+    transition: none !important;
     transition-duration: .01ms !important;
   }
   [data-atrium-site="true"] .rv {

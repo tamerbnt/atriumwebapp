@@ -655,7 +655,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         renderCell: (talent) => (
           <div className="text-center">
             <div className="inline-flex items-center gap-1 font-semibold text-amber-500 tabular-nums">
-              <Star className="w-3.5 h-3.5 fill-amber-400" />
+              <Star size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>{talent.consolidatedScore}</span>
             </div>
             <span className="t-cap text-[var(--muted)] block font-normal">
@@ -732,7 +732,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       {
         id: 'dossier',
         label: 'Dossier',
-        icon: <FileText size={13} />,
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedTalent(talent);
           setActiveTab('dossier');
@@ -741,7 +741,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       {
         id: 'toggle',
         label: talent.status === 'active' ? 'Suspendre' : 'Activer',
-        icon: talent.status === 'active' ? <PauseCircle size={13} /> : <CheckCircle size={13} />,
+        icon: talent.status === 'active' ? <PauseCircle size={16} strokeWidth={2} aria-hidden="true" /> : <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
         onClick: () => {
           const next = talent.status === 'active' ? 'paused' : 'active';
           updatePmTalentStatus(talent.id, next);
@@ -750,7 +750,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       {
         id: 'pin',
         label: pinnedTalentIds.has(talent.id) ? 'Détacher' : 'Épingler',
-        icon: <Pin size={13} />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleTogglePin(talent),
       },
     ],
@@ -762,7 +762,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       {
         id: 'dossier',
         label: 'Dossier Complet',
-        icon: <FileText size={14} />,
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedTalent(talent);
           setInspectedTalent(null);
@@ -772,7 +772,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       {
         id: 'toggle',
         label: talent.status === 'active' ? 'Suspendre' : 'Activer',
-        icon: <CheckCircle size={14} />,
+        icon: <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
         onClick: () => {
           const next = talent.status === 'active' ? 'paused' : 'active';
           updatePmTalentStatus(talent.id, next);
@@ -820,7 +820,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Users size={22} />}
+        icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={
           activeTab === 'talents'
             ? t('pm_rh_title_talents')
@@ -832,7 +832,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
           <AtriumButton
             variant="outline"
             size="md"
-            icon={<Download size={15} />}
+            icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={handleExportTalents}
           >
             {t('pm_rh_btn_export_excel')}
@@ -854,18 +854,18 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
           {
             value: 'talents',
             label: isAr ? 'دليل الفريق' : isEn ? 'Team Pool' : 'Répertoire Équipe',
-            icon: <Users className="w-4 h-4" />,
+            icon: <Users size={16} strokeWidth={2} aria-hidden="true" />,
             count: pmTalents.length,
           },
           {
             value: 'dossier',
             label: selectedTalent ? `Dossier: ${selectedTalent.fullName}` : 'Dossier Candidat',
-            icon: <FileText className="w-4 h-4" />,
+            icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
           },
           {
             value: 'walkin',
             label: isAr ? 'تسجيل حضوري' : isEn ? 'Walk-In Intake' : 'Enrôlement Walk-In',
-            icon: <Plus className="w-4 h-4" />,
+            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           },
         ]}
       />
@@ -978,7 +978,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
               onViewDetails={handleSelectTalent}
               bulkSecondaryAction={{
                 label: 'Activer Profils',
-                icon: <CheckCircle size={14} />,
+                icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (ids) => {
                   batchUpdatePmTalentStatus(Array.from(ids), 'active');
                   setSelectedTalentIds(new Set<string>());
@@ -1025,7 +1025,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     {talent.wilayaName} ({talent.commune})
                   </span>
                   <div className="flex items-center gap-1 font-semibold text-amber-500 tabular-nums t-label mb-3">
-                    <Star className="w-4 h-4 fill-amber-400" />
+                    <Star size={20} strokeWidth={1.8} aria-hidden="true" />
                     <span>{talent.consolidatedScore}</span>
                     <span className="t-cap text-[var(--muted)] font-normal ml-1">
                       · {talent.completedMissionsCount} missions
@@ -1112,7 +1112,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                           </h2>
                           {selectedTalent.isHrVerified && (
                             <span className="px-2 py-1 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small font-semibold flex items-center gap-1">
-                              <CheckCircle className="w-3 h-3" /> Vérifié par RH
+                              <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /> Vérifié par RH
                             </span>
                           )}
                         </div>
@@ -1126,7 +1126,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                         {t('pm_rh_col_consolidated_score')}
                       </span>
                       <div className="flex items-center gap-2 t-dialog font-semibold tabular-nums text-amber-500 justify-end">
-                        <Star className="w-5 h-5 fill-amber-400" />
+                        <Star size={20} strokeWidth={1.8} aria-hidden="true" />
                         <span>{selectedTalent.consolidatedScore} / 5.0</span>
                       </div>
                     </div>
@@ -1138,7 +1138,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       className="p-4 bg-[var(--pod)] space-y-2"
                     >
                       <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
-                        <Users className="w-4 h-4 text-[var(--brand-text)]" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {t('pm_rh_pillar1_title')}
                       </h3>
                       <div className="t-cap space-y-1 text-[var(--atr-ink-2)]">
@@ -1163,7 +1163,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       className="p-4 bg-[var(--pod)] space-y-2"
                     >
                       <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-emerald-600" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {t('pm_rh_pillar2_title')}
                       </h3>
                       <div className="t-cap space-y-1 tabular-nums text-[var(--ink)]">
@@ -1184,7 +1184,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       className="p-4 bg-[var(--pod)] space-y-2"
                     >
                       <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-blue-600" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {t('pm_rh_pillar3_title')}
                       </h3>
                       <div className="t-cap space-y-2">
@@ -1216,7 +1216,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       className="p-4 bg-[var(--pod)] space-y-2"
                     >
                       <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
-                        <Star className="w-4 h-4 text-amber-500" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Star size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {t('pm_rh_pillar4_title')}
                       </h3>
                       <div className="t-cap text-[var(--atr-ink-2)] space-y-1">
@@ -1251,7 +1251,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                 <KineticEmptyStateMotion motionKey="pm-rh-no-talent">
                   <EmptyState
                     variant="island"
-                    icon={<Users />}
+                    icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={t('pm_rh_no_talent_selected')}
                     primaryAction={{
                       label: t('pm_rh_btn_back_pool'),
@@ -1569,7 +1569,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     {
                       id: 'toggle',
                       label: talent.status === 'active' ? 'Suspendre' : 'Activer',
-                      icon: talent.status === 'active' ? <PauseCircle className="w-[18px] h-[18px]" /> : <CheckCircle className="w-[18px] h-[18px]" />,
+                      icon: talent.status === 'active' ? <PauseCircle size={16} strokeWidth={2} aria-hidden="true" /> : <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: talent.status !== 'active',
                       onClick: () => {
                         const next = talent.status === 'active' ? 'paused' : 'active';
@@ -1579,7 +1579,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     {
                       id: 'dossier',
                       label: 'Dossier 4 Piliers',
-                      icon: <FileText className="w-[18px] h-[18px]" />,
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         setSelectedTalent(talent);
                         setInspectedTalent(null);
@@ -1589,7 +1589,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     {
                       id: 'pin',
                       label: pinnedTalentIds.has(talent.id) ? 'Détacher' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(talent),
                     },
                   ]}
@@ -1606,11 +1606,11 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
 
               <InspectorSection index={2} title="Coordonnées & Mobilité">
                 <InspectorCard>
-                  <InspectorKeyValue label="Wilaya" value={`${talent.wilayaName} (${talent.commune})`} icon={<MapPin size={14} />} mono={false} />
-                  <InspectorKeyValue label="Téléphone" value={talent.phone} icon={<Phone size={14} />} copyText={talent.phone} />
+                  <InspectorKeyValue label="Wilaya" value={`${talent.wilayaName} (${talent.commune})`} icon={<MapPin size={20} strokeWidth={1.8} aria-hidden="true" />} mono={false} />
+                  <InspectorKeyValue label="Téléphone" value={talent.phone} icon={<Phone size={20} strokeWidth={1.8} aria-hidden="true" />} copyText={talent.phone} />
                   <InspectorKeyValue label="Rôles" value={talent.desiredRoles.join(', ')} mono={false} />
-                  <InspectorKeyValue label="Permis & Véhicule" value={`${talent.hasDriverLicense ? 'Permis B' : 'Sans permis'} · ${talent.isVehicleOwner ? 'Véhiculé' : 'Non véhiculé'}`} icon={<Car size={14} />} mono={false} />
-                  <InspectorKeyValue label="Validation RH" value={talent.isHrVerified ? 'Conforme' : 'En attente'} icon={<ShieldCheck size={14} />} tone={talent.isHrVerified ? 'ok' : 'warn'} isLast />
+                  <InspectorKeyValue label="Permis & Véhicule" value={`${talent.hasDriverLicense ? 'Permis B' : 'Sans permis'} · ${talent.isVehicleOwner ? 'Véhiculé' : 'Non véhiculé'}`} icon={<Car size={20} strokeWidth={1.8} aria-hidden="true" />} mono={false} />
+                  <InspectorKeyValue label="Validation RH" value={talent.isHrVerified ? 'Conforme' : 'En attente'} icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />} tone={talent.isHrVerified ? 'ok' : 'warn'} isLast />
                 </InspectorCard>
               </InspectorSection>
 
@@ -1626,7 +1626,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
               <InspectorSection index={4}>
                 <InspectorWideButton
                   label="Ouvrir le Dossier Administratif Complet"
-                  icon={<FileText size={15} />}
+                  icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                   tone="dark"
                   onClick={() => {
                     setSelectedTalent(talent);

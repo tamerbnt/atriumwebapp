@@ -620,7 +620,7 @@ export const EducationStudentsView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedStudent(student);
@@ -632,13 +632,13 @@ export const EducationStudentsView: React.FC = () => {
             {
               id: 'edit',
               label: t('action_edit', 'Modifier'),
-              icon: <Edit2 className="w-[15px] h-[15px]" />,
+              icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleOpenEdit(student),
             },
             {
               id: 'del',
               label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               isDanger: true,
               onClick: () => {
                 deleteEduStudent(student.id);
@@ -656,7 +656,7 @@ export const EducationStudentsView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح' : isEn ? 'Open' : 'Ouvrir',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedStudent(student);
           setActiveDrawerTab('academic');
@@ -667,7 +667,7 @@ export const EducationStudentsView: React.FC = () => {
             {
               id: 'cert',
               label: t('edu_drawer_issue_certificate'),
-              icon: <Award className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Award size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => {
                 setSelectedStudent(student);
                 setActiveDrawerTab('certificates');
@@ -677,13 +677,13 @@ export const EducationStudentsView: React.FC = () => {
             {
               id: 'edit',
               label: t('action_edit', 'Modifier'),
-              icon: <Edit2 className="w-3.5 h-3.5" />,
+              icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleOpenEdit(student),
             },
             {
               id: 'del',
               label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => {
                 deleteEduStudent(student.id);
                 if (selectedStudent?.id === student.id) setSelectedStudent(null);
@@ -853,13 +853,13 @@ export const EducationStudentsView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Users size={22} />}
+        icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_students_title')}
         primaryAction={
           !isReadOnlyAuditor
             ? {
                 label: t('edu_modal_add_student'),
-                icon: <Plus size={15} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: handleOpenAdd,
                 dataAction: 'add-student',
               }
@@ -1016,7 +1016,7 @@ export const EducationStudentsView: React.FC = () => {
                   {
                     id: 'cert',
                     tooltip: t('edu_drawer_issue_certificate'),
-                    icon: <Award size={13} />,
+                    icon: <Award size={16} strokeWidth={2} aria-hidden="true" />,
                     iconColor: 'var(--pri)',
                     onClick: () => {
                       setSelectedStudent(st);
@@ -1031,7 +1031,7 @@ export const EducationStudentsView: React.FC = () => {
             !isReadOnlyAuditor
               ? {
                   label: isAr ? 'تفعيل الطلبة' : isEn ? 'Activate Selected' : 'Activer sélection',
-                  icon: <Check size={13} />,
+                  icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: (ids) => {
                     if (ids.size === 0) return;
                     runUndoBatch(
@@ -1059,7 +1059,7 @@ export const EducationStudentsView: React.FC = () => {
             {
               id: 'cr80_badges',
               label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
-              icon: <QrCode size={13} />,
+              icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const chosen = eduStudents.filter((s) => ids.has(s.id));
                 if (chosen.length > 0) setBulkQrCardStudents(chosen);
@@ -1238,14 +1238,14 @@ export const EducationStudentsView: React.FC = () => {
                     <InspectorKeyValue
                       label={t('edu_field_phone')}
                       value={st.phone}
-                      icon={<Phone size={13} />}
+                      icon={<Phone size={20} strokeWidth={1.8} aria-hidden="true" />}
                       copyText={st.phone}
                     />
                     {st.email && (
                       <InspectorKeyValue
                         label={t('edu_field_email')}
                         value={st.email}
-                        icon={<Mail size={13} />}
+                        icon={<Mail size={20} strokeWidth={1.8} aria-hidden="true" />}
                         mono={false}
                         copyText={st.email}
                         isLast={!st.guardianName}
@@ -1256,7 +1256,7 @@ export const EducationStudentsView: React.FC = () => {
                         <InspectorKeyValue
                           label={t('edu_field_guardian_name')}
                           value={st.guardianName}
-                          icon={<Shield size={13} />}
+                          icon={<Shield size={20} strokeWidth={1.8} aria-hidden="true" />}
                           mono={false}
                         />
                         <InspectorKeyValue
@@ -1306,7 +1306,7 @@ export const EducationStudentsView: React.FC = () => {
                         onClick={() => setIsCertModalOpen(true)}
                         className="px-2.5 py-1 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
                       >
-                        <Plus size={12} />
+                        <Plus size={16} strokeWidth={2} aria-hidden="true" />
                         <span>{t('edu_btn_issue_certificate')}</span>
                       </button>
                     ) : undefined
@@ -1316,13 +1316,13 @@ export const EducationStudentsView: React.FC = () => {
                     <KineticEmptyStateMotion motionKey={`edu-cert-${st.id}`}>
                       <EmptyState
                         variant="compact"
-                        icon={<Award />}
+                        icon={<Award size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد شهادات بعد' : isEn ? 'No certificates issued yet' : 'Aucun certificat délivré'}
                         secondaryAction={
                           !isReadOnlyAuditor
                             ? {
                                 label: t('edu_btn_issue_certificate'),
-                                icon: <Plus />,
+                                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                                 onClick: () => setIsCertModalOpen(true),
                               }
                             : undefined
@@ -1403,7 +1403,7 @@ export const EducationStudentsView: React.FC = () => {
                       />
                       <InspectorWideButton
                         label={isAr ? 'إرسال للولي' : isEn ? 'Send Notice' : 'Envoyer au Parent'}
-                        icon={<MessageSquare size={15} />}
+                        icon={<MessageSquare size={16} strokeWidth={2} aria-hidden="true" />}
                         tone="accent"
                         onClick={() => {
                           if (!parentMsgSubject.trim() || !parentMsgBody.trim()) return;
@@ -1458,7 +1458,7 @@ export const EducationStudentsView: React.FC = () => {
                           {
                             id: 'edit',
                             label: t('action_edit', 'Modifier'),
-                            icon: <Edit2 size={16} />,
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => handleOpenEdit(st),
                           },
@@ -1467,7 +1467,7 @@ export const EducationStudentsView: React.FC = () => {
                     {
                       id: 'qr_card',
                       label: t('edu_btn_issue_card_qr'),
-                      icon: <QrCode size={16} />,
+                      icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: isReadOnlyAuditor,
                       onClick: () => {
                         const updated = isReadOnlyAuditor ? st : issueStudentCardQr(st.id);
@@ -1477,7 +1477,7 @@ export const EducationStudentsView: React.FC = () => {
                     {
                       id: 'bulletin',
                       label: t('edu_btn_report_card'),
-                      icon: <FileText size={16} />,
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleOpenReportCard(st),
                     },
                     ...(!isReadOnlyAuditor && studentEnrollments.some((e) => e.status === 'Active')
@@ -1485,7 +1485,7 @@ export const EducationStudentsView: React.FC = () => {
                           {
                             id: 'transfer',
                             label: t('edu_btn_transfer_cohort'),
-                            icon: <ArrowRightLeft size={16} />,
+                            icon: <ArrowRightLeft size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               const activeEnr = studentEnrollments.find((e) => e.status === 'Active');
                               if (!activeEnr) return;
@@ -1501,7 +1501,7 @@ export const EducationStudentsView: React.FC = () => {
                           {
                             id: 'cert',
                             label: t('edu_btn_issue_certificate'),
-                            icon: <Award size={16} />,
+                            icon: <Award size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => setIsCertModalOpen(true),
                           },
                         ]
@@ -1532,7 +1532,7 @@ export const EducationStudentsView: React.FC = () => {
                     <EmptyState
                       variant="compact"
                       tone="neutral"
-                      icon={<Users size={20} />}
+                      icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={isAr ? 'لا يوجد تسجيل نشط' : isEn ? 'No current enrollments' : 'Aucune inscription active'}
                       description={
                         isAr
@@ -1564,7 +1564,7 @@ export const EducationStudentsView: React.FC = () => {
                     <EmptyState
                       variant="compact"
                       tone="neutral"
-                      icon={<Check size={20} />}
+                      icon={<Check size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={t('edu_no_sessions')}
                       description={
                         isAr
@@ -1599,7 +1599,7 @@ export const EducationStudentsView: React.FC = () => {
                     <EmptyState
                       variant="compact"
                       tone="neutral"
-                      icon={<Award size={20} />}
+                      icon={<Award size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={isAr ? 'لا توجد درجات مسجلة' : isEn ? 'No grades recorded' : 'Aucune note enregistrée'}
                       description={
                         isAr
@@ -1660,7 +1660,7 @@ export const EducationStudentsView: React.FC = () => {
                 className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
                 aria-label="Close"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSaveStudent} className="space-y-4 pt-4 t-cap">
@@ -1989,7 +1989,7 @@ export const EducationStudentsView: React.FC = () => {
                   onClick={() => setTransferSourceEnrollmentId(null)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <div className="space-y-3 t-cap">

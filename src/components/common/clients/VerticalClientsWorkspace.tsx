@@ -1146,7 +1146,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             {
               id: 'pass',
               label: L('Smart Pass', 'Badge QR / NFC', 'البطاقة الذكية'),
-              icon: <QrCode className="w-[15px] h-[15px]" />,
+              icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => setPassTarget(client),
             },
           ]
@@ -1156,13 +1156,13 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             {
               id: 'edit',
               label: L(`Edit ${client.fullName}`, `Modifier ${client.fullName}`, `تعديل ${client.fullName}`),
-              icon: <Edit className="w-[15px] h-[15px]" />,
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: (e: React.MouseEvent<HTMLElement>) => openEditModal(client, e.currentTarget),
             },
             {
               id: 'del',
               label: L(`Delete ${client.fullName}`, `Supprimer ${client.fullName}`, `حذف ${client.fullName}`),
-              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               isDanger: true,
               onClick: () => void deleteClientRecord(client),
             },
@@ -1177,7 +1177,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       {
         id: 'details',
         label: L('Open 360°', 'Ouvrir fiche', 'فتح الملف'),
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setInspectorTab('overview');
           setInspectedClient(client);
@@ -1188,7 +1188,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             {
               id: 'pass',
               label: L('QR / NFC Pass', 'Pass QR/NFC', 'بطاقة QR/NFC'),
-              icon: <QrCode className="w-3.5 h-3.5" />,
+              icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => setPassTarget(client),
             },
           ]
@@ -1196,7 +1196,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       {
         id: 'crm',
         label: 'CRM 360°',
-        icon: <Sparkles className="w-3.5 h-3.5" />,
+        icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setInspectorTab('crm360');
           setInspectedClient(client);
@@ -1207,13 +1207,13 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             {
               id: 'edit',
               label: L('Edit', 'Modifier', 'تعديل'),
-              icon: <Edit className="w-3.5 h-3.5" />,
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => openEditModal(client),
             },
             {
               id: 'delete',
               label: L('Delete', 'Supprimer', 'حذف'),
-              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => void deleteClientRecord(client),
             },
           ]
@@ -1534,13 +1534,13 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             {
               id: 'vip',
               label: L('Mark VIP', 'Passer VIP', 'ترقية VIP'),
-              icon: <Sparkles className="w-4 h-4" />,
+              icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: handleBulkVip,
             },
             {
               id: 'campaign',
               label: L('Campaign', 'Campagne CRM', 'حملة تواصل'),
-              icon: <Send className="w-4 h-4" />,
+              icon: <Send size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: handleOpenBulkCampaign,
             },
           ]
@@ -1550,7 +1550,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             {
               id: 'badges',
               label: L('CR80 Badges', 'Badges CR80', 'بطاقات CR80'),
-              icon: <Printer className="w-4 h-4" />,
+              icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleOpenBadgeSheet(),
             },
           ]
@@ -1711,7 +1711,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             : {
                 label: `${L('Add', 'Nouveau', 'إضافة')} ${singularLabel}`,
                 onClick: (originEl) => openCreateModal(originEl),
-                icon: <Plus size={16} strokeWidth={2.2} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'add-vertical-client',
               }
         }
@@ -1850,7 +1850,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 aria-label={L('Remove view', 'Supprimer vue', 'حذف العرض')}
                 className="text-[var(--muted)] hover:text-[var(--atr-danger)] cursor-pointer"
               >
-                <X className="w-3 h-3" />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </span>
           ))}
@@ -1876,7 +1876,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                   onClick={() => setIsSaveViewOpen(false)}
                   className="h-7 px-1.5 text-xs text-[var(--muted)] cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </form>
             ) : (
@@ -1897,7 +1897,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               data-sq-border="solid"
               className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold bg-[var(--panel)] text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <Printer className="w-3 h-3" />
+              <Printer size={16} strokeWidth={2} aria-hidden="true" />
               {L('Print CR80 Sheet', 'Planche Badges CR80', 'طباعة بطاقات CR80')}
             </button>
           )}
@@ -1968,7 +1968,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                   }
                 : undefined
             }
-            secondaryIcon={<QrCode className="w-[15px] h-[15px]" />}
+            secondaryIcon={<QrCode size={20} strokeWidth={1.8} aria-hidden="true" />}
             secondaryLabel={L('Smart Pass', 'Pass QR/NFC', 'البطاقة الذكية')}
             onDelete={
               isReadOnlyAuditor
@@ -2060,7 +2060,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                             {
                               id: 'pass',
                               label: L('Smart Pass', 'Pass QR/NFC', 'بطاقة QR/NFC'),
-                              icon: <QrCode className="w-[18px] h-[18px]" />,
+                              icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                               primary: true,
                               onClick: () => setPassTarget(client),
                             },
@@ -2071,7 +2071,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                             {
                               id: 'edit',
                               label: L('Edit', 'Modifier', 'تعديل'),
-                              icon: <Edit className="w-[18px] h-[18px]" />,
+                              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                               onClick: (e: React.MouseEvent<HTMLElement>) => openEditModal(client, e.currentTarget),
                             },
                           ]
@@ -2079,7 +2079,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                       {
                         id: 'pin',
                         label: pinnedIds.has(client.id) ? L('Unpin', 'Détacher', 'إلغاء التثبيت') : L('Pin VIP', 'Épingler VIP', 'تثبيت VIP'),
-                        icon: <ShieldCheck className="w-[18px] h-[18px]" />,
+                        icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => {
                           setPinnedIds((prev) => {
                             const next = new Set(prev);
@@ -2102,7 +2102,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                         : {
                             id: 'crm_go',
                             label: 'CRM 360°',
-                            icon: <Sparkles className="w-[18px] h-[18px]" />,
+                            icon: <Sparkles size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => setInspectorTab('crm360'),
                           },
                     ]}
@@ -2150,19 +2150,19 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                   <InspectorCard>
                     <InspectorKeyValue
                       label={L('Phone', 'Téléphone', 'الهاتف')}
-                      icon={<Phone className="w-3.5 h-3.5" />}
+                      icon={<Phone size={20} strokeWidth={1.8} aria-hidden="true" />}
                       value={client.phone || L('Not provided', 'Non renseigné', 'غير مسجل')}
                       copyText={client.phone}
                     />
                     <InspectorKeyValue
                       label={L('Email', 'E-mail', 'البريد')}
-                      icon={<Mail className="w-3.5 h-3.5" />}
+                      icon={<Mail size={20} strokeWidth={1.8} aria-hidden="true" />}
                       value={client.email || '—'}
                       copyText={client.email}
                     />
                     <InspectorKeyValue
                       label="Wilaya"
-                      icon={<Building2 className="w-3.5 h-3.5" />}
+                      icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
                       value={
                         client.wilayaCode
                           ? `${client.wilayaCode} — ${
@@ -2249,7 +2249,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                         type="button"
                         tone="accent"
                         size={32}
-                        leading={<Plus className="w-3.5 h-3.5" />}
+                        leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => setInvoiceComposerClient(client)}
                       >
                         {L('New', 'Nouvelle', 'جديدة')}
@@ -2336,7 +2336,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 data-sq-border="none"
                 className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] grid place-items-center"
               >
-                <Users className="w-4 h-4" />
+                <Users size={20} strokeWidth={1.8} aria-hidden="true" />
               </span>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {editingClient
@@ -2350,7 +2350,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] cursor-pointer"
               aria-label={L('Close', 'Fermer', 'إغلاق')}
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -2526,7 +2526,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               {L('Cancel', 'Annuler', 'إلغاء')}
             </Button>
             <Button type="submit" tone="accent" size={40}>
-              <CheckCircle2 className="w-4 h-4 mr-1.5" />
+              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
               {L('Save Client', 'Enregistrer', 'حفظ العميل')}
             </Button>
           </div>
@@ -2655,7 +2655,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 data-sq-border="none"
                 className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] grid place-items-center"
               >
-                <Send className="w-4 h-4" />
+                <Send size={20} strokeWidth={1.8} aria-hidden="true" />
               </span>
               <div>
                 <h3 className="t-card font-semibold text-[var(--ink)]">
@@ -2672,7 +2672,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] cursor-pointer"
               aria-label={L('Close', 'Fermer', 'إغلاق')}
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -2771,7 +2771,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               {L('Cancel', 'Annuler', 'إلغاء')}
             </Button>
             <Button type="submit" tone="accent" size={40} disabled={isCampaignSending || !campaignBody.trim()}>
-              <Send className="w-4 h-4 mr-1.5" />
+              <Send size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
               {isCampaignSending
                 ? L('Sending...', 'Envoi...', 'جاري الإرسال...')
                 : L('Send Campaign', 'Envoyer la campagne', 'إرسال الحملة')}

@@ -199,7 +199,7 @@ export const FreelanceDashboardView: React.FC = () => {
               <AtriumButton
                 variant="outline"
                 size="md"
-                icon={<FileText size={15} />}
+                icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setSelectedInvoice(freelanceInvoices[0])}
               >
                 {localizeText(language, 'Dernière facture', 'Latest Invoice', 'آخر فاتورة')}
@@ -209,7 +209,7 @@ export const FreelanceDashboardView: React.FC = () => {
               <AtriumButton
                 variant="primary"
                 size="md"
-                icon={timerActive ? <Pause size={15} /> : <Play size={15} />}
+                icon={timerActive ? <Pause size={16} strokeWidth={2} aria-hidden="true" /> : <Play size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={handleTimerToggle}
               >
                 {timerActive
@@ -299,18 +299,18 @@ export const FreelanceDashboardView: React.FC = () => {
                   data-testid="freelance-ae-unverified-badge"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-300/70 dark:border-amber-700/60 text-amber-800 dark:text-amber-200 t-small font-semibold"
                 >
-                  <AlertTriangle size={13} />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{t('free_depth_ae_unverified_warn', language)}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 t-small font-semibold">
-                  <ShieldCheck size={13} />
+                  <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{t('free_depth_ae_verified_badge', language)}</span>
                 </span>
               )}
               {data.autoEntrepreneur.isOverCeiling ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-semibold">
-                  <AlertTriangle size={13} />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{t('free_depth_ae_over_ceiling', language)}</span>
                 </span>
               ) : data.autoEntrepreneur.isApproachingCeiling ? (

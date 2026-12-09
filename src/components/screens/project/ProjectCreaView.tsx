@@ -464,13 +464,13 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 />
               ) : (
                 <div className="w-9 h-9 rounded-[var(--r-ctl-sm,10px)] shrink-0 bg-[var(--chip)] flex items-center justify-center text-[var(--muted)]">
-                  <FileText className="w-4 h-4" />
+                  <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
               )}
               <div className="min-w-0">
                 <div className="font-semibold t-small text-[var(--ink)] truncate max-w-[190px] flex items-center gap-1">
                   {bat.title}
-                  {isPinned && <Pin className="w-3 h-3 fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />}
+                  {isPinned && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>}
                 </div>
                 <div className="t-cap text-[var(--muted)] tabular-nums">
                   {bat.versionCode} · {bat.fileFormat.toUpperCase()}
@@ -563,7 +563,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       {
         id: 'preview',
         label: isAr ? 'معاينة' : 'Aperçu',
-        icon: <Eye size={13} />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedPreviewBat(bat),
       },
       ...(bat.approvalStatus !== 'approved'
@@ -571,7 +571,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             {
               id: 'approve',
               label: isAr ? 'اعتماد' : 'Valider BAT',
-              icon: <Check size={13} />,
+              icon: <Check size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 reviewPmBatDeliverable(bat.id, 'approved');
               },
@@ -581,7 +581,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       {
         id: 'pin',
         label: pinnedBatIds.has(bat.id) ? 'Détacher' : 'Épingler',
-        icon: <Pin size={13} />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleTogglePin(bat),
       },
     ],
@@ -593,13 +593,13 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       {
         id: 'preview',
         label: isAr ? 'فتح المعاينة' : 'Plein Écran',
-        icon: <Eye size={14} />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedPreviewBat(bat),
       },
       {
         id: 'approve',
         label: isAr ? 'اعتماد BAT' : 'Valider BAT',
-        icon: <CheckCircle size={14} />,
+        icon: <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           reviewPmBatDeliverable(bat.id, 'approved');
         },
@@ -827,7 +827,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Palette size={22} />}
+        icon={<Palette size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={
           activeTab === 'kanban'
             ? isAr
@@ -853,7 +853,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
           activeTab !== 'upload'
             ? {
                 label: isAr ? 'إيداع BAT' : isEn ? 'Upload Proof' : 'Déposer un BAT',
-                icon: <UploadCloud size={15} />,
+                icon: <UploadCloud size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setActiveTab('upload'),
                 dataAction: 'nav-upload-bat',
               }
@@ -871,26 +871,26 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             value: 'kanban',
             label: isAr ? 'كانبان' : 'Kanban',
             tooltip: isAr ? 'لوحة الاستوديو' : isEn ? 'Studio Kanban' : 'Kanban Studio',
-            icon: <Layers className="w-3.5 h-3.5" />,
+            icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
           },
           {
             value: 'production',
             label: isAr ? 'مخرجات' : isEn ? 'Deliverables' : 'Livrables',
             tooltip: isAr ? 'ملفات BAT' : isEn ? 'Artwork deliverables' : 'Livrables BAT',
-            icon: <FileCheck2 className="w-3.5 h-3.5" />,
+            icon: <FileCheck2 size={16} strokeWidth={2} aria-hidden="true" />,
             count: pmBatDeliverables.length,
           },
           {
             value: 'upload',
             label: isAr ? 'رفع' : isEn ? 'Upload' : 'Importer',
             tooltip: isAr ? 'رفع ملف مطابق' : isEn ? 'Compliant upload' : 'Uploader Conforme',
-            icon: <UploadCloud className="w-3.5 h-3.5" />,
+            icon: <UploadCloud size={16} strokeWidth={2} aria-hidden="true" />,
           },
           {
             value: 'briefs',
             label: isAr ? 'موجزات' : 'Briefs',
             tooltip: isAr ? 'موجزات وتصاميم رئيسية' : isEn ? 'Briefs & KV' : 'Briefs & Key Visuals',
-            icon: <FileText className="w-3.5 h-3.5" />,
+            icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
             count: pmProjects.length,
           },
         ]}
@@ -999,7 +999,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                         variant="primary"
                         className="w-full"
                         data-guide-action="pm-advance-task"
-                        icon={<UploadCloud className="w-3.5 h-3.5" />}
+                        icon={<UploadCloud size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => {
                           setSelectedOrderId(order.id);
                           setSelectedProjectId(order.projectId);
@@ -1051,7 +1051,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                           data-sq-border="none"
                           className="w-full h-28 bg-[var(--chip)] flex flex-col items-center justify-center gap-1 text-[var(--muted)]"
                         >
-                          <FileText className="w-6 h-6" />
+                          <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
                           <span className="t-cap font-semibold">{bat.fileFormat.toUpperCase()}</span>
                         </div>
                       )}
@@ -1110,7 +1110,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                           data-sq-border="none"
                           className="w-full h-28 bg-[var(--chip)] flex flex-col items-center justify-center gap-1 text-[var(--muted)]"
                         >
-                          <FileText className="w-6 h-6" />
+                          <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
                           <span className="t-cap font-semibold">{bat.fileFormat.toUpperCase()}</span>
                         </div>
                       )}
@@ -1203,7 +1203,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
               onViewDetails={handleSelectBat}
               bulkSecondaryAction={{
                 label: 'Valider BAT',
-                icon: <CheckCircle size={14} />,
+                icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (ids) => {
                   batchReviewPmBatDeliverables(Array.from(ids), 'approved');
                   setSelectedBatIds(new Set<string>());
@@ -1244,7 +1244,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                         />
                       ) : (
                         <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--muted)]">
-                          <FileText className="w-7 h-7" />
+                          <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
                           <span className="t-cap font-semibold">{bat.fileFormat.toUpperCase()}</span>
                         </div>
                       )}
@@ -1326,7 +1326,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   data-sq-border="none"
                   className="p-4 bg-[var(--ok-bg)] text-[var(--ok-fg)] flex items-center gap-3 t-small font-semibold"
                 >
-                  <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-[#4ADE80]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   Livrable BAT enregistré et transmis au Chef de Projet !
                 </div>
               )}
@@ -1500,7 +1500,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   (!isNonPrintMode &&
                     (colorSpace !== 'CMJN' || Number(resolutionDpi) < 300 || !hasBleedIncluded))
                 }
-                icon={<UploadCloud className="w-4 h-4" />}
+                icon={<UploadCloud size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {isUploadingBat
                   ? isAr
@@ -1600,7 +1600,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 />
               ) : (
                 <div className="w-full h-44 rounded-[var(--r-card,16px)] bg-[var(--chip)] flex flex-col items-center justify-center gap-2 text-[var(--muted)]">
-                  <FileText className="w-8 h-8" />
+                  <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span className="t-small font-semibold">{bat.fileFormat.toUpperCase()}</span>
                 </div>
               )}
@@ -1612,7 +1612,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   {
                     id: 'approve',
                     label: 'Valider BAT',
-                    icon: <CheckCircle className="w-[18px] h-[18px]" />,
+                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     disabled: bat.approvalStatus === 'approved',
                     onClick: () => {
@@ -1622,7 +1622,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   {
                     id: 'revision',
                     label: 'Correction',
-                    icon: <ShieldAlert className="w-[18px] h-[18px]" />,
+                    icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       reviewPmBatDeliverable(
                         bat.id,
@@ -1634,7 +1634,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   {
                     id: 'fullscreen',
                     label: 'Plein Écran',
-                    icon: <Eye className="w-[18px] h-[18px]" />,
+                    icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setSelectedPreviewBat(bat),
                   },
                 ]}
@@ -1675,7 +1675,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             <InspectorSection index={4}>
               <InspectorWideButton
                 label="Ouvrir l'Aperçu Haute Définition"
-                icon={<Eye size={15} />}
+                icon={<Eye size={16} strokeWidth={2} aria-hidden="true" />}
                 tone="dark"
                 onClick={() => setSelectedPreviewBat(bat)}
               />
@@ -1712,7 +1712,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 data-sq="ctl-sm"
                 className="p-1 hover:bg-[var(--hover)] cursor-pointer transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             {retainedPreviewBat.previewUrl ? (
@@ -1728,7 +1728,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
               />
             ) : (
               <div className="w-full h-64 rounded-[var(--r-ctl,12px)] bg-[var(--chip)] flex flex-col items-center justify-center gap-2 text-[var(--muted)]">
-                <FileText className="w-10 h-10" />
+                <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span className="t-small font-semibold">
                   {retainedPreviewBat.fileFormat.toUpperCase()} — {retainedPreviewBat.title}
                 </span>

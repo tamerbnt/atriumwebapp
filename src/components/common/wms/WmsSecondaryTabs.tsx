@@ -164,7 +164,7 @@ const WmsBinsSerialsTab: React.FC<{
               onChange={setBinZone}
             />
           </div>
-          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
             {L('Add Bin', 'Ajouter Emplacement', 'إضافة رف')}
           </AtriumButton>
         </form>
@@ -179,7 +179,7 @@ const WmsBinsSerialsTab: React.FC<{
                 <AtriumButton
                   size="xs"
                   variant="secondary"
-                  icon={<Barcode size={12} />}
+                  icon={<Barcode size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() =>
                     onPrintTarget({
                       code: `BIN-${b.code}`,
@@ -198,7 +198,7 @@ const WmsBinsSerialsTab: React.FC<{
                   <EmptyState
                     variant="compact"
                     tone="neutral"
-                    icon={<Barcode />}
+                    icon={<Barcode size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No bins configured yet', 'Aucun emplacement configuré', 'لا توجد رفوف مسجلة')}
                     description={L(
                       'Create a warehouse bin location above to print bin labels.',
@@ -240,7 +240,7 @@ const WmsBinsSerialsTab: React.FC<{
               onChange={setSerialLotId}
             />
           </div>
-          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
             {L('Register Serial', 'Enregistrer N° Série', 'تسجيل الرقم التسلسلي')}
           </AtriumButton>
         </form>
@@ -256,7 +256,7 @@ const WmsBinsSerialsTab: React.FC<{
                   <AtriumButton
                     size="xs"
                     variant="secondary"
-                    icon={<Barcode size={12} />}
+                    icon={<Barcode size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() =>
                       onPrintTarget({
                         code: sn.serialNumber,
@@ -286,7 +286,7 @@ const WmsBinsSerialsTab: React.FC<{
                   <EmptyState
                     variant="compact"
                     tone="neutral"
-                    icon={<Barcode />}
+                    icon={<Barcode size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No serial numbers registered', 'Aucun numéro de série enregistré', 'لا توجد أرقام تسلسلية')}
                     description={L(
                       'Register a product serial number above to track warranty and movements.',
@@ -371,7 +371,7 @@ const WmsTransfersCountsTab: React.FC<{
       <ScreenPod>
         <form onSubmit={handleCreateTransfer} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
           <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
-            <Truck size={15} />
+            <Truck size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{L('Inter-Warehouse Transfer in Transit', 'Transfert Inter-Dépôts en Transit', 'التحويل بين المستودعات')}</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -416,7 +416,7 @@ const WmsTransfersCountsTab: React.FC<{
             value={trfCarrier}
             onChange={setTrfCarrier}
           />
-          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
             {L('Create Transfer', 'Créer Transfert', 'إنشاء تحويل')}
           </AtriumButton>
         </form>
@@ -459,7 +459,7 @@ const WmsTransfersCountsTab: React.FC<{
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--atr-divider)]">
           <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
-            <ClipboardCheck size={15} />
+            <ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{L('Cycle Counts & Variance Posting', 'Inventaires Tournants & Écarts', 'الجرد الدوري وترحيل الفروقات')}</span>
           </div>
           <div className="flex items-center gap-2">
@@ -476,7 +476,7 @@ const WmsTransfersCountsTab: React.FC<{
             <AtriumButton
               size="sm"
               variant="primary"
-              icon={<Plus size={14} />}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => createWmsCycleCount({ warehouseId: ccWarehouseId || undefined })}
             >
               {L('Start Count', 'Démarrer Inventaire', 'بدء الجرد')}
@@ -708,7 +708,7 @@ const WmsRulesLandedTab: React.FC<{
             value={rrSupplier}
             onChange={setRrSupplier}
           />
-          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
             {L('Save Rule', 'Enregistrer Règle', 'حفظ القاعدة')}
           </AtriumButton>
         </form>
@@ -741,7 +741,7 @@ const WmsRulesLandedTab: React.FC<{
       <ScreenPod>
         <form onSubmit={handleCreateConversion} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
           <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
-            <Scale size={15} />
+            <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{L('Unit Conversions (Piece / Carton / Pallet)', 'Conversions d’Unités', 'تحويل الوحدات')}</span>
           </div>
           <LabelSelect
@@ -755,7 +755,7 @@ const WmsRulesLandedTab: React.FC<{
             <LabelInput field="convTo" label={L('Base Unit', 'Unité Base', 'إلى وحدة')} value={convTo} onChange={setConvTo} />
             <LabelInput field="convFactor" label={L('Factor', 'Facteur', 'المعامل')} type="number" step="0.01" value={convFactor} onChange={setConvFactor} />
           </div>
-          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+          <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
             {L('Save Conversion', 'Enregistrer Conversion', 'حفظ التحويل')}
           </AtriumButton>
         </form>
@@ -783,7 +783,7 @@ const WmsRulesLandedTab: React.FC<{
       <ScreenPod>
         <form onSubmit={handleApplyLandedCost} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
           <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
-            <Ship size={15} />
+            <Ship size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{L('Landed Cost Allocation', 'Coût d’Approche (Fret & Douane)', 'توزيع تكاليف الاستيراد')}</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -927,7 +927,7 @@ const WmsConsignmentTab: React.FC = () => {
               <LabelInput field="conDep" label={L('Deposit (DA)', 'Caution (DA)', 'الضمان')} type="number" min={0} value={conDepositDzd} onChange={setConDepositDzd} />
             </div>
             <LabelInput field="conRef" label={L('Doc Ref', 'Réf BL/Facture', 'مرجع الوثيقة')} value={conRefDoc} onChange={setConRefDoc} />
-            <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+            <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
               {L('Record Movement', 'Enregistrer', 'تسجيل الحركة')}
             </AtriumButton>
           </form>
@@ -945,7 +945,7 @@ const WmsConsignmentTab: React.FC = () => {
                 <EmptyState
                   variant="compact"
                   tone="neutral"
-                  icon={<Truck />}
+                  icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={L('No consignment movements yet', 'Aucun emballage consigné', 'لا توجد حركات عبوات مرتجعة')}
                   description={L(
                     'Record issued or returned returnable crates on the left to track deposits.',

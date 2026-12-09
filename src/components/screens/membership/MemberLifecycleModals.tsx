@@ -213,7 +213,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
               data-sq-border="none"
               className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
             >
-              {isFrozen ? <PlayCircle className="w-5 h-5" /> : <PauseCircle className="w-5 h-5" />}
+              {isFrozen ? <PlayCircle size={20} strokeWidth={1.8} aria-hidden="true" /> : <PauseCircle size={20} strokeWidth={1.8} aria-hidden="true" />}
             </div>
             <div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
@@ -230,7 +230,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
             aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -313,7 +313,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
                   className="bg-amber-50/90 dark:bg-amber-950/35 [--sq-stroke:#FCD34D] p-3.5 space-y-2.5"
                 >
                   <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200 t-small">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                     <span>
                       {pickL(
                         locale,
@@ -517,7 +517,7 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
               data-sq-border="none"
               className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
             >
-              <ArrowRightLeft className="w-5 h-5" />
+              <ArrowRightLeft size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
@@ -532,7 +532,7 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
             aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -704,7 +704,7 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
               data-sq-border="none"
               className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
             >
-              <RotateCcw className="w-5 h-5" />
+              <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
@@ -722,7 +722,7 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
             aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

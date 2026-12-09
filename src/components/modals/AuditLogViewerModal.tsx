@@ -135,7 +135,7 @@ export const AuditLogViewerModal: React.FC<AuditLogViewerModalProps> = ({ isOpen
             type="button"
             variant="secondary"
             size="md"
-            icon={<RefreshCw size={16} strokeWidth={1.5} />}
+            icon={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => loadPage(false)}
             disabled={isLoading}
           >
@@ -196,7 +196,7 @@ export const AuditLogViewerModal: React.FC<AuditLogViewerModalProps> = ({ isOpen
             <EmptyState
               variant="compact"
               tone={isSupabaseConfigured() ? 'neutral' : 'warning'}
-              icon={<Shield size={20} strokeWidth={1.75} />}
+              icon={<Shield size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={
                 isSupabaseConfigured()
                   ? isAr
@@ -236,9 +236,9 @@ export const AuditLogViewerModal: React.FC<AuditLogViewerModalProps> = ({ isOpen
                   >
                     <div className="flex items-center gap-[var(--s2,8px)] min-w-0">
                       {isExpanded ? (
-                        <ChevronDown size={16} strokeWidth={1.5} className="text-[var(--atr-ink-4)] shrink-0" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-ink-4)]"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
                       ) : (
-                        <ChevronRight size={16} strokeWidth={1.5} className="text-[var(--atr-ink-4)] shrink-0 rtl:rotate-180" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-ink-4)]"><ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 rtl:rotate-180" /></span>
                       )}
                       <span className="t-label font-semibold text-[var(--atr-ink)] truncate">
                         {entry.tableName}

@@ -266,7 +266,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
               data-sq-border="none"
               className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
             >
-              <MapPin size={18} />
+              <MapPin size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h3 className="font-semibold t-card text-[var(--ink)]">
@@ -280,7 +280,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
             onClick={onClose}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -353,7 +353,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
 
         {/* Footer */}
         <div className="flex items-center justify-between pt-3 border-t border-[var(--atr-divider)] shrink-0">
-          <AtriumButton variant="ghost" size="sm" onClick={handleReset} icon={<RotateCcw size={14} />}>
+          <AtriumButton variant="ghost" size="sm" onClick={handleReset} icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}>
             {isAr ? 'إعادة ضبط افتراضي' : 'Réinitialiser'}
           </AtriumButton>
 
@@ -361,7 +361,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
             <AtriumButton variant="outline" size="sm" onClick={onClose}>
               {isAr ? 'إلغاء' : 'Fermer'}
             </AtriumButton>
-            <AtriumButton variant="primary" size="sm" onClick={handleSave} icon={<Save size={14} />}>
+            <AtriumButton variant="primary" size="sm" onClick={handleSave} icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}>
               {isAr ? 'حفظ التسعيرات' : 'Enregistrer la Grille'}
             </AtriumButton>
           </div>

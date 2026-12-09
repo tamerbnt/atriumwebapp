@@ -36,12 +36,12 @@
 }
 
 .panel svg {
-  width: var(--icon-s, 16px);
-  height: var(--icon-s, 16px);
+  width: 16px;
+  height: 16px;
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -103,11 +103,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 .item:focus-visible {
-  outline: 2px solid var(--atr-acc-text);
-  outline-offset: -2px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .item:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 .item b {

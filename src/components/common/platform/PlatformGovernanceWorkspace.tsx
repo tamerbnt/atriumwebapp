@@ -182,22 +182,22 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
       {
         value: 'approvals',
         label: t('phase2_plat_approvals_tab', language),
-        icon: <ClipboardCheck size={14} />,
+        icon: <ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'attachments',
         label: t('phase2_plat_attachments_tab', language),
-        icon: <Paperclip size={14} />,
+        icon: <Paperclip size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'api_keys',
         label: t('phase2_plat_api_keys_tab', language),
-        icon: <KeyRound size={14} />,
+        icon: <KeyRound size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'webhooks',
         label: t('phase2_plat_webhooks_tab', language),
-        icon: <Webhook size={14} />,
+        icon: <Webhook size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
     ],
     [language]
@@ -225,7 +225,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
               data-sq-border="none"
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
             >
-              <Sliders size={20} strokeWidth={1.5} />
+              <Sliders size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h2 className="t-pod text-[var(--ink)]">
@@ -259,7 +259,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
           {/* Row 1: Approval Threshold Rules */}
           <SettingsAccordionRow
             id="plat_approvals"
-            icon={<Sliders size={18} strokeWidth={1.5} />}
+            icon={<Sliders size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={t('phase2_plat_rules_heading', language)}
             summary={t('phase2_plat_dual_control_label', language)}
             meta={`${rules.length}`}
@@ -349,7 +349,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
           {/* Row 2: Approval Requests Queue & Sandbox (collapsed by default) */}
           <SettingsAccordionRow
             id="plat_requests"
-            icon={<ClipboardCheck size={18} strokeWidth={1.5} />}
+            icon={<ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={t('phase2_plat_requests_heading', language)}
             summary={
               requests.length === 0
@@ -451,7 +451,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                             onClick={() => handleDecideRequest(r.id, 'approved')}
                             className="h-[32px] px-3 bg-emerald-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <CheckCircle2 size={14} />
+                            <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                             <span>{t('phase2_plat_approve_btn', language)}</span>
                           </button>
                           <button
@@ -460,7 +460,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                             onClick={() => handleDecideRequest(r.id, 'rejected')}
                             className="h-[32px] px-3 bg-rose-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <XCircle size={14} />
+                            <XCircle size={16} strokeWidth={2} aria-hidden="true" />
                             <span>{t('phase2_sec_reject_btn', language)}</span>
                           </button>
                         </div>

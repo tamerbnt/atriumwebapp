@@ -623,7 +623,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 data-sq-border="solid"
                 className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
               >
-                <Pill size={16} />
+                <Pill size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
@@ -675,7 +675,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         width: '1.4*',
         renderCell: () => (
           <div className="flex items-center gap-2 t-small text-emerald-600 font-medium">
-            <QrCode size={13} className="shrink-0" />
+            <QrCode size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             <span className="tabular-nums t-cap">{cnasEnabled ? 'Certifié Chifa' : 'Certifié QR'}</span>
           </div>
         ),
@@ -714,7 +714,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Pill size={20} />}
+        icon={<Pill size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الوصفات' : language === 'en' ? 'Prescriptions' : 'Ordonnances'}
         secondaryActions={
           <button
@@ -725,13 +725,13 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
             onClick={() => setIsPersonalizerOpen(true)}
             className="px-4 py-2 bg-[var(--card)] text-[var(--atr-ink-2)] hover:[--sq-stroke:var(--pri)] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
           >
-            <Settings size={14} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Settings size={16} strokeWidth={2} aria-hidden="true" /></span>
             <span>{isAr ? 'تخصيص الأوردونونس' : 'Studio Ordonnance'}</span>
           </button>
         }
         primaryAction={{
           label: isAr ? 'وصفة جديدة' : isFr ? 'Nouvelle Ordonnance' : 'New Prescription',
-          icon: <Plus size={15} strokeWidth={2.5} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsComposerOpen(true),
           dataAction: 'med-prescription',
         }}
@@ -776,7 +776,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
           <div className="space-y-4">
             <div>
               <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-                <Stethoscope size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>
                   {isAr
                     ? 'دليل الفحوصات والأعمال الطبية (NGAP)'
@@ -935,7 +935,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 {
                   id: 'deplete',
                   label: 'Consommer',
-                  icon: <CheckCircle2 size={13} />,
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => {
                     depleteForAct(act.code);
                   },
@@ -943,7 +943,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 {
                   id: 'pin',
                   label: pinnedNgapCodes.has(act.code) ? 'Détacher' : 'Épingler',
-                  icon: <Pin size={13} />,
+                  icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleTogglePinNgap(act.code),
                 },
               ]}
@@ -951,7 +951,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 {
                   id: 'deplete',
                   label: 'Consommer',
-                  icon: <CheckCircle2 size={14} />,
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => {
                     depleteForAct(act.code);
                   },
@@ -959,7 +959,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 {
                   id: 'pin',
                   label: pinnedNgapCodes.has(act.code) ? 'Détacher' : 'Épingler',
-                  icon: <Pin size={14} />,
+                  icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleTogglePinNgap(act.code),
                 },
               ]}
@@ -1086,7 +1086,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               onViewDetails={handleSelectRx}
               bulkSecondaryAction={{
                 label: isAr ? 'تصدير' : 'Exporter CSV',
-                icon: <Download size={14} />,
+                icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: handleExportCSV,
               }}
               getRowMeta={(rx): KineticRowMeta => ({
@@ -1110,19 +1110,19 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 {
                   id: 'print',
                   label: isAr ? 'طباعة' : 'Imprimer',
-                  icon: <Printer size={13} />,
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handlePrint(rx),
                 },
                 {
                   id: 'fiche',
                   label: isAr ? 'معاينة' : 'Aperçu',
-                  icon: <FileText size={13} />,
+                  icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleSelectRx(rx),
                 },
                 {
                   id: 'pin',
                   label: pinnedIds.has(rx.id) ? 'Détacher' : 'Épingler',
-                  icon: <Pin size={13} />,
+                  icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleTogglePin(rx.id),
                 },
               ]}
@@ -1130,13 +1130,13 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 {
                   id: 'print',
                   label: isAr ? 'طباعة' : 'Imprimer',
-                  icon: <Printer size={14} />,
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handlePrint(rx),
                 },
                 {
                   id: 'studio',
                   label: 'Studio',
-                  icon: <Settings size={14} />,
+                  icon: <Settings size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setIsPersonalizerOpen(true),
                 },
               ]}
@@ -1212,19 +1212,19 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                           {
                             id: 'print',
                             label: isAr ? 'طباعة' : 'Imprimer PDF',
-                            icon: <Printer size={15} />,
+                            icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => handlePrint(rx),
                           },
                           {
                             id: 'pin',
                             label: pinnedIds.has(rx.id) ? 'Détacher' : 'Épingler',
-                            icon: <Pin size={15} />,
+                            icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => handleTogglePin(rx.id),
                           },
                           {
                             id: 'studio',
                             label: 'Studio',
-                            icon: <Settings size={15} />,
+                            icon: <Settings size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => setIsPersonalizerOpen(true),
                           },
                         ]}
@@ -1283,7 +1283,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                     <div className="mt-2">
                       <InspectorWideButton
                         label="Configurer le Studio Ordonnance"
-                        icon={<Settings size={14} />}
+                        icon={<Settings size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => setIsPersonalizerOpen(true)}
                       />
                     </div>
@@ -1424,23 +1424,23 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                       <div className="space-y-2">
                         <InspectorWideButton
                           label="Aperçu & Impression Ordonnance"
-                          icon={<Printer size={15} />}
+                          icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                           tone="accent"
                           onClick={() => handlePrint(rx)}
                         />
                         <InspectorWideButton
                           label={isAr ? 'مشاركة (WhatsApp / QR)' : 'Partager (WhatsApp / QR)'}
-                          icon={<Share2 size={15} />}
+                          icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                           onClick={() => setShareRx(rx)}
                         />
                         <InspectorWideButton
                           label={pinnedIds.has(rx.id) ? 'Détacher' : 'Épingler au dossier'}
-                          icon={<Pin size={15} />}
+                          icon={<Pin size={16} strokeWidth={2} aria-hidden="true" />}
                           onClick={() => handleTogglePin(rx.id)}
                         />
                         <InspectorWideButton
                           label="Renouveler / Dupliquer traitement"
-                          icon={<FileText size={15} />}
+                          icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                           onClick={() => {
                             const renewed: MedicalPrescription = {
                               ...rx,
@@ -1492,7 +1492,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                     data-sq-border="none"
                     className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
                   >
-                    <Pill size={18} />
+                    <Pill size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <h3 className="font-semibold t-label text-[var(--ink)]">
                     Nouvelle Prescription Médicale Sécurisée
@@ -1504,7 +1504,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                   aria-label="Fermer"
                 >
-                  <X size={16} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <div className="p-5 space-y-4 t-cap">
@@ -1594,7 +1594,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   className="p-4 bg-rose-50 dark:bg-rose-950/40 [--sq-stroke:rgba(244,63,94,0.8)] text-rose-800 dark:text-rose-300 space-y-2"
                 >
                   <div className="flex items-center gap-2 font-semibold t-small">
-                    <ShieldAlert size={16} className="text-rose-600 animate-pulse" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="animate-pulse" /></span>
                     <span>ALERTE DE SÉCURITÉ PHARMACOLOGIQUE (CONTRE-INDICATION SÉVÈRE)</span>
                   </div>
                   <ul className="list-disc pl-5 space-y-1 t-cap">
@@ -1645,7 +1645,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                     type="button"
                     tone="accent"
                     size={36}
-                    leading={<Plus size={12} />}
+                    leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() =>
                       setCompItems((prev) => [
                         ...prev,
@@ -1698,7 +1698,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                           className="p-1.5 text-[var(--muted)] hover:text-rose-500 cursor-pointer shrink-0"
                           aria-label="Supprimer ligne"
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -1780,7 +1780,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   type="button"
                   tone="accent"
                   size={40}
-                  leading={<ShieldCheck size={14} />}
+                  leading={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={handleSaveComposer}
                 >
                   Signer &amp; Valider l&apos;Ordonnance
@@ -1896,7 +1896,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 tone="soft"
                 size={40}
                 type="button"
-                leading={<Download size={14} />}
+                leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={async () => {
                   const blob = await renderCardOrLabelPngBlob({
                     title: 'Ordonnance Médicale',
@@ -1916,7 +1916,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 tone="soft"
                 size={40}
                 type="button"
-                leading={<FileCode2 size={14} />}
+                leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   const svg = exportCompositeCardSvgMarkup({
                     title: 'Ordonnance Médicale',
@@ -1936,7 +1936,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 tone="soft"
                 size={40}
                 type="button"
-                leading={<Share2 size={14} />}
+                leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setShareRx(printRx)}
               >
                 {isAr ? 'مشاركة' : 'Partager'}
@@ -1945,7 +1945,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 tone="accent"
                 size={40}
                 onClick={() => window.print()}
-                leading={<Printer size={15} />}
+                leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {isAr ? 'طباعة' : "Lancer l'Impression"}
               </Button>

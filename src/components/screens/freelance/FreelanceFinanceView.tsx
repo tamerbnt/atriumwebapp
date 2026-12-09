@@ -471,7 +471,7 @@ export const FreelanceFinanceView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isFr ? 'Détails' : 'Details',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedExpense(exp);
@@ -483,7 +483,7 @@ export const FreelanceFinanceView: React.FC = () => {
             {
               id: 'del',
               label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               isDanger: true,
               onClick: () => {
                 deleteFreelanceExpense(exp.id);
@@ -501,7 +501,7 @@ export const FreelanceFinanceView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'عرض' : isFr ? 'Inspecter' : 'Inspect',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedExpense(exp);
           setInspectorTab('overview');
@@ -512,7 +512,7 @@ export const FreelanceFinanceView: React.FC = () => {
             {
               id: 'del',
               label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => {
                 deleteFreelanceExpense(exp.id);
                 if (selectedExpense?.id === exp.id) setSelectedExpense(null);
@@ -548,13 +548,9 @@ export const FreelanceFinanceView: React.FC = () => {
                 <div className="font-semibold t-label text-[var(--ink)] truncate flex items-center gap-2">
                   <span>{exp.vendor}</span>
                   {exp.receiptFileName && (
-                    <FileCheck2
-                      size={12}
-                      className="text-emerald-600 dark:text-emerald-400 shrink-0"
-                      aria-label={t('free_depth_exp_receipt_attached', language)}
-                    />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><FileCheck2 aria-label={t('free_depth_exp_receipt_attached', language)} size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                   )}
-                  {isPinned && <Pin size={11} className="text-[var(--brand-text)] shrink-0" />}
+                  {isPinned && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>}
                 </div>
                 <div className="t-cap text-[var(--muted)] truncate">
                   {exp.description}
@@ -624,7 +620,7 @@ export const FreelanceFinanceView: React.FC = () => {
         renderCell: (exp) =>
           exp.isTaxDeductible ? (
             <span className="inline-flex items-center gap-1 t-small font-semibold text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 size={13} />
+              <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>{isAr ? 'معفى' : isFr ? 'Oui' : 'Deductible'}</span>
             </span>
           ) : (
@@ -786,7 +782,7 @@ export const FreelanceFinanceView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Wallet size={22} />}
+        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('free_fin_title', language)}
         primaryAction={
           isReadOnlyAuditor
@@ -794,7 +790,7 @@ export const FreelanceFinanceView: React.FC = () => {
             : {
                 label: t('free_fin_btn_add_expense', language),
                 onClick: () => setIsAddExpenseModalOpen(true),
-                icon: <Plus size={16} strokeWidth={2.2} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'add-freelance-expense',
               }
         }
@@ -855,7 +851,7 @@ export const FreelanceFinanceView: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck size={16} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="t-label font-semibold text-[var(--ink)]">
                 {isAr
                   ? 'الاحتياطي الضريبي ومحاكاة الأرباح الصافية'
@@ -950,7 +946,7 @@ export const FreelanceFinanceView: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-2 flex-wrap">
-              <BadgeCheck size={16} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><BadgeCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="t-label font-semibold text-[var(--ink)]">
                 {t('free_depth_ae_pod_title', language)}
               </h3>
@@ -959,12 +955,12 @@ export const FreelanceFinanceView: React.FC = () => {
                   data-testid="finance-ae-unverified-badge"
                   className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full t-small font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
                 >
-                  <AlertTriangle size={12} />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{t('free_depth_ae_unverified_warn', language)}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full t-small font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 size={12} />
+                  <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
                   <span>{t('free_depth_ae_verified_badge', language)}</span>
                 </span>
               )}
@@ -976,7 +972,7 @@ export const FreelanceFinanceView: React.FC = () => {
                     type="button"
                     variant="primary"
                     size="sm"
-                    icon={<BadgeCheck size={14} />}
+                    icon={<BadgeCheck size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => markFreelanceAeConfigVerified(aeSummary.activeConfig.id)}
                   >
                     {t('free_depth_ae_verify_btn', language)}
@@ -986,7 +982,7 @@ export const FreelanceFinanceView: React.FC = () => {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  icon={<SlidersHorizontal size={14} />}
+                  icon={<SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     setAeEffectiveFrom(aeSummary.activeConfig.effectiveFrom);
                     setAeCeilingDzd(aeSummary.annualCeilingDzd);
@@ -1139,7 +1135,7 @@ export const FreelanceFinanceView: React.FC = () => {
                 onClick={handleBatchDeleteExpenses}
                 className="h-8 px-3 rounded-full bg-rose-600 hover:bg-rose-700 text-white t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
               >
-                <Trash2 size={13} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isAr ? 'حذف المحدد' : isFr ? 'Supprimer' : 'Batch Delete'}</span>
               </button>
             </div>
@@ -1353,7 +1349,7 @@ export const FreelanceFinanceView: React.FC = () => {
                           : isAr
                           ? 'تثبيت'
                           : 'Pin',
-                        icon: <Pin size={16} />,
+                        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
                         onClick: () =>
                           setPinnedExpenseIds((prev) => {
@@ -1366,7 +1362,7 @@ export const FreelanceFinanceView: React.FC = () => {
                       {
                         id: 'export',
                         label: 'CSV',
-                        icon: <Wallet size={16} />,
+                        icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: handleExportCSV,
                       },
                     ]}
@@ -1376,7 +1372,7 @@ export const FreelanceFinanceView: React.FC = () => {
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={t('common_delete', language)}
-                      icon={<Trash2 size={14} />}
+                      icon={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="neutral"
                       onClick={() => {
                         deleteFreelanceExpense(exp.id);
@@ -1430,7 +1426,7 @@ export const FreelanceFinanceView: React.FC = () => {
               {!isReadOnlyAuditor && (
                 <InspectorSection index={2} title={t('free_depth_exp_receipt', language)}>
                   <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--chip)] text-[var(--ink)] t-small font-semibold cursor-pointer hover:bg-[var(--hover)] transition-colors">
-                    <Upload size={14} />
+                    <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
                     <span>
                       {isUploadingReceipt
                         ? '...'
@@ -1481,7 +1477,7 @@ export const FreelanceFinanceView: React.FC = () => {
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleCreateExpense} className="space-y-4 t-cap">
@@ -1571,7 +1567,7 @@ export const FreelanceFinanceView: React.FC = () => {
             <div className="space-y-1.5">
               <label className="inline-flex items-center justify-between w-full gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--panel)] text-[var(--ink)] t-small font-medium cursor-pointer hover:bg-[var(--hover)] transition-colors">
                 <span className="flex items-center gap-2 truncate">
-                  <Upload size={14} />
+                  <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>
                     {pendingReceiptFile
                       ? pendingReceiptFile.name
@@ -1626,7 +1622,7 @@ export const FreelanceFinanceView: React.FC = () => {
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveAeConfig} className="space-y-4 t-cap">

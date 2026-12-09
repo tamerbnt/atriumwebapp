@@ -82,18 +82,18 @@ export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, 
 <div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[90vh] overflow-y-auto print:max-h-none print:overflow-visible">
 <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
 <div className="flex items-center gap-2">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><Calculator size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><Calculator size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div>
 <h2 className="t-card font-semibold text-[var(--ink)]">
 {isAr ? "حاسبة مراجعة الأسعار التعاقدية (CCAG المادة 54)" : "Calculateur de Révision des Prix (CCAG Art. 54)"}
 </h2>
 </div>
 </div>
-<button type="button" aria-label={isAr ? "إغلاق" : "Fermer"} onClick={onClose} className="print:hidden text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={18} /></button>
+<button type="button" aria-label={isAr ? "إغلاق" : "Fermer"} onClick={onClose} className="print:hidden text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] space-y-1">
 <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
-<Info size={14} className="text-[var(--brand-text)]" />
+<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Info size={20} strokeWidth={1.8} aria-hidden="true" /></span>
 <span>Formule Paramétrique Réglementaire Algérienne</span>
 </div>
 <p className="t-cap text-[var(--muted)] tabular-nums">P = P0 × [a + b × (S / S0) + c × (M / M0)]</p>
@@ -186,7 +186,7 @@ Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du
 </div>
 <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
 <Button tone="soft" size={40} onClick={onClose}>{isAr ? "إغلاق" : "Fermer"}</Button>
-<Button tone="accent" size={40} onClick={handlePrintNote} leading={<Printer size={14} />}>{isAr ? "طباعة مذكرة المراجعة" : "Imprimer Note CCAG"}</Button>
+<Button tone="accent" size={40} onClick={handlePrintNote} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة مذكرة المراجعة" : "Imprimer Note CCAG"}</Button>
 </div>
 </div>
 </div>

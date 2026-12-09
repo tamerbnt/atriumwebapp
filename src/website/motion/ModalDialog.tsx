@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { CheckCircle2, X } from 'lucide-react';
 import { getWebsiteStrings } from '../resources/i18n';
 import type { WebsiteLanguage } from '../../types';
 import { useDialogFocusTrap } from './useDialogFocusTrap';
@@ -119,16 +120,13 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
           aria-label={s.close}
           onClick={onClose}
         >
-          <svg viewBox="0 0 14 14" aria-hidden="true">
-            <path d="M2 2l10 10M12 2L2 12" />
-          </svg>
+          <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
         {!isCancel && (
-          <svg className="okc" viewBox="0 0 84 84" aria-hidden="true">
-            <circle cx="42" cy="42" r="34" />
-            <path d="M26 43l11 11 22-24" />
-          </svg>
+          <span className="inline-flex text-[var(--a)]" aria-hidden="true">
+            <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="okc" />
+          </span>
         )}
 
         <h3 id={isCancel ? 'm-del-title' : 't-ok'}>

@@ -404,7 +404,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
           const b = resolveRecordBranch(m, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -447,22 +447,22 @@ export const RealEstateMandatesView: React.FC<any> = () => {
           return (
             <div className="t-cap">
               <div className="text-[var(--ink)] flex items-center gap-1 tabular-nums">
-                <Calendar className="w-3.5 h-3.5 text-[var(--muted)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{m.endDate}</span>
               </div>
               {exp.derivedStatus === 'Expired' ? (
                 <span className="t-small font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1 mt-0.5">
-                  <AlertTriangle className="w-3 h-3" />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{isAr ? 'منتهية' : 'Expiré'}</span>
                 </span>
               ) : exp.derivedStatus === 'Expiring' ? (
                 <span className="t-small font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5 tabular-nums">
-                  <AlertTriangle className="w-3 h-3" />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{isAr ? `تنتهي خلال ${exp.daysRemaining} يوم` : `Expire ${exp.daysRemaining}j`}</span>
                 </span>
               ) : (
                 <span className="t-cap text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
-                  <CheckCircle className="w-3 h-3" />
+                  <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{isAr ? 'سارية' : 'Valide'}</span>
                 </span>
               )}
@@ -506,14 +506,14 @@ export const RealEstateMandatesView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<FileText size={22} />}
+        icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الوكالات' : isEn ? 'Mandates' : 'Mandats Décret 09-18'}
         primaryAction={
           !isReadOnlyAuditor
             ? {
                 label: isAr ? 'تحرير وكالة جديدة' : isEn ? 'New Mandate' : 'Nouveau Mandat',
                 onClick: () => setIsMandateModalOpen(true),
-                icon: <Plus size={16} strokeWidth={2.2} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 're-mandate',
               }
             : undefined
@@ -636,7 +636,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                   {
                     id: 'proroger',
                     label: isAr ? 'تمديد 3 أشهر' : 'Proroger',
-                    icon: <Clock size={14} />,
+                    icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (e: React.MouseEvent) => {
                       e.stopPropagation();
                       handleProrogation(item);
@@ -647,7 +647,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
             {
               id: 'print',
               label: isAr ? 'طباعة' : 'Imprimer',
-              icon: <Printer size={14} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 setMandatePrintPage({
@@ -678,7 +678,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
             {
               id: 'inspect',
               label: isAr ? 'عرض' : 'Détails',
-              icon: <Eye size={14} />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleOpenInspector(item, e.currentTarget);
@@ -691,7 +691,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                   {
                     id: 'proroger',
                     label: isAr ? 'تمديد 3 أشهر' : 'Proroger 3 mois',
-                    icon: <Clock size={14} />,
+                    icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleProrogation(item),
                   },
                 ]
@@ -699,7 +699,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
             {
               id: 'print',
               label: isAr ? 'طباعة العقد' : 'Imprimer Mandat',
-              icon: <Printer size={14} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => {
                 setMandatePrintPage({
                   id: item.id,
@@ -791,7 +791,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                         {
                           id: 'proroger',
                           label: isAr ? 'تمديد 3 أشهر' : 'Proroger 3M',
-                          icon: <Clock size={16} />,
+                          icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => handleProrogation(m),
                         },
@@ -800,7 +800,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                   {
                     id: 'print',
                     label: isAr ? 'طباعة العقد' : 'Imprimer',
-                    icon: <Printer size={16} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: isReadOnlyAuditor,
                     onClick: () => {
                       setMandatePrintPage({

@@ -154,7 +154,7 @@ export const AutoGarageDashboardView: React.FC = () => {
               <AtriumButton
                 variant="outline"
                 size="md"
-                icon={<Car size={15} />}
+                icon={<Car size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsVehicleModalOpen(true)}
               >
                 {localizeText(language, 'Véhicule', 'Vehicle', 'مركبة')}
@@ -162,7 +162,7 @@ export const AutoGarageDashboardView: React.FC = () => {
               <AtriumButton
                 variant="primary"
                 size="md"
-                icon={<Wrench size={15} />}
+                icon={<Wrench size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsOrderModalOpen(true)}
               >
                 {localizeText(language, 'Nouvel OR', 'New Repair', 'أمر إصلاح')}

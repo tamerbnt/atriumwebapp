@@ -421,7 +421,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (event) => (
           <div className="flex items-center gap-2 tabular-nums t-small font-semibold text-[var(--brand-text)]">
-            <Clock size={12} />
+            <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>
               {event.startTime} - {event.endTime}
             </span>
@@ -565,13 +565,13 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       {
         id: 'enroll',
         label: isAr ? 'تسجيل حضور' : isEn ? 'Enroll +1' : 'Inscrire +1',
-        icon: <UserPlus className="w-[15px] h-[15px]" />,
+        icon: <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openEnrollModal(ev),
       },
       {
         id: 'view',
         label: isAr ? 'معاينة' : isEn ? 'Inspect' : 'Fiche',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedEvent(ev);
@@ -580,7 +580,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => handleDeleteEvent(ev),
       },
@@ -593,13 +593,13 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       {
         id: 'view',
         label: isAr ? 'فتح البطاقة' : isEn ? 'Inspect Session' : 'Fiche complète',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedEvent(ev),
       },
       {
         id: 'enroll',
         label: isAr ? 'تسجيل مشترك' : isEn ? 'Enroll Member' : 'Inscrire adhérent',
-        icon: <UserPlus className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><UserPlus size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => openEnrollModal(ev),
       },
     ],
@@ -652,7 +652,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                 variant="island"
                 tone="neutral"
                 width={420}
-                icon={<Calendar size={24} />}
+                icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={
                   isAr
                     ? 'لا توجد حصص مجدولة لهذا اليوم'
@@ -694,7 +694,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                         {event.category}
                       </span>
                       <span className="t-small tabular-nums font-semibold text-[var(--brand-text)] flex items-center gap-1">
-                        <Clock size={12} />
+                        <Clock size={16} strokeWidth={2} aria-hidden="true" />
                         {event.startTime} - {event.endTime}
                       </span>
                     </div>
@@ -703,13 +703,13 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                     </h3>
                     <div className="space-y-1 t-cap text-[var(--muted)]">
                       <div className="flex items-center gap-2">
-                        <MapPin size={12} className="shrink-0" />
+                        <MapPin size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                         <span>
                           {event.roomOrArea} · {branchName}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Users size={12} className="shrink-0" />
+                        <Users size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                         <span>{event.trainerOrStaff}</span>
                       </div>
                     </div>
@@ -745,11 +745,11 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200 relative">
       <ScreenHeaderBar
-        icon={<Calendar size={22} />}
+        icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={terminology.scheduler}
         primaryAction={{
           label: t('schedule_new_session', language),
-          icon: <Plus size={15} strokeWidth={2.5} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => {
             setNewCapacity(studioCapacity);
             setIsAddModalOpen(true);
@@ -861,7 +861,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
               className="w-10 h-10 rounded-full bg-[var(--panel)] hover:bg-[var(--hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
               title="Toggle Fullscreen"
             >
-              <Maximize2 size={15} />
+              <Maximize2 size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           }
           activeChips={activeChips}
@@ -924,7 +924,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
           onDelete={handleDeleteEvent}
           bulkSecondaryAction={{
             label: isAr ? 'نسخ للأسبوع المقبل' : 'Dupliquer semaine',
-            icon: <Plus size={13} />,
+            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: (ids) => {
               setDuplicateTargetIds(Array.from(ids));
               setIsDuplicateWeekOpen(true);
@@ -1068,7 +1068,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                               }}
                               className="px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-semibold hover:bg-rose-100 cursor-pointer shrink-0 inline-flex items-center gap-1"
                             >
-                              <X size={12} />
+                              <X size={16} strokeWidth={2} aria-hidden="true" />
                               {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
                             </button>
                           </div>
@@ -1080,7 +1080,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                 <InspectorSection index={2}>
                   <InspectorWideButton
                     label={isAr ? 'تسجيل مشترك في الحصة' : isEn ? 'Enroll Member in Session' : 'Inscrire un adhérent'}
-                    icon={<UserPlus className="w-4 h-4" />}
+                    icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => openEnrollModal(ev)}
                   />
@@ -1121,14 +1121,14 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                     {
                       id: 'enroll',
                       label: isAr ? 'تسجيل مشترك' : isEn ? 'Enroll +1' : 'Inscrire adhérent',
-                      icon: <UserPlus className="w-[18px] h-[18px]" />,
+                      icon: <UserPlus size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => openEnrollModal(ev),
                     },
                     {
                       id: 'duplicate',
                       label: isAr ? 'نسخ الحصة' : isEn ? 'Duplicate' : 'Dupliquer',
-                      icon: <Plus className="w-[18px] h-[18px]" />,
+                      icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         const clone: ScheduleEvent = {
                           ...ev,
@@ -1142,7 +1142,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                     {
                       id: 'copy-slot',
                       label: isAr ? 'نسخ التوقيت' : isEn ? 'Copy Slot' : 'Copier créneau',
-                      icon: <Copy className="w-[18px] h-[18px]" />,
+                      icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         const txt = `${ev.title} · ${getDayName(ev.dayOfWeek)} ${ev.startTime}-${ev.endTime}`;
                         navigator.clipboard?.writeText(txt);
@@ -1154,7 +1154,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                       label: ev.coachConfirmed
                         ? t('step5_coach_confirmed_badge', language)
                         : t('step5_confirm_coach_action', language),
-                      icon: <CheckCircle2 className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+                      icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" /></span>,
                       disabled: Boolean(ev.coachConfirmed),
                       onClick: () => {
                         confirmScheduleCoach(ev.id);
@@ -1170,7 +1170,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                   <InspectorKeyValue label={isAr ? 'اليوم' : 'Jour'} value={getDayName(ev.dayOfWeek)} mono={false} />
                   <InspectorKeyValue
                     label={isAr ? 'التوقيت' : 'Horaire'}
-                    icon={<Clock className="w-[15px] h-[15px]" />}
+                    icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={`${ev.startTime} - ${ev.endTime}`}
                   />
                   <InspectorKeyValue

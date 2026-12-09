@@ -743,7 +743,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       isSelected ? 'bg-[var(--brand-fill,#C9461F)]' : 'bg-white/15'
                     }`}
                   >
-                    {isSelected && <Check className="w-[var(--s3,12px)] h-[var(--s3,12px)] text-white" strokeWidth={2} />}
+                    {isSelected && <span className="inline-flex items-center justify-center shrink-0 text-[var(--on-pri)]"><Check size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /></span>}
                   </div>
                 </div>
 
@@ -773,12 +773,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 <div className="flex flex-col gap-[clamp(2px,0.45dvh,4px)] pt-[clamp(4px,0.7dvh,8px)] border-t border-white/10">
                   {features.slice(0, visibleFeatureCount).map((feat, fIdx) => (
                     <div key={fIdx} className="flex items-center gap-[var(--s2,8px)] t-cap text-white/80 min-w-0">
-                      <CheckCircle2
-                        className={`w-[14px] h-[14px] shrink-0 ${
-                          isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-emerald-400'
-                        }`}
-                        strokeWidth={1.5}
-                      />
+                      <span className={`inline-flex items-center justify-center shrink-0 ${isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[var(--ok-fg)]'}`}>
+                        <CheckCircle2 size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />
+                      </span>
                       <span className="truncate">{feat}</span>
                     </div>
                   ))}
@@ -829,7 +826,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           className="px-[var(--s3,12px)] py-[clamp(6px,0.9dvh,8px)] rounded-[var(--r-ctl,12px)] bg-white/[0.03] [--sq-stroke:rgba(255,255,255,0.1)] flex items-center justify-between gap-[var(--s2,8px)] t-small"
         >
           <div className="flex items-center gap-[var(--s2,8px)] text-[var(--text-dark-2,#A99E92)]">
-            <Sparkles className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)] shrink-0" strokeWidth={1.5} />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="t-small">
               {isAr
                 ? 'اختر خطة أعلاه للمتابعة أو اطلب رمز ترخيص مخصص.'
@@ -846,7 +843,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           className="px-[var(--s3,12px)] py-[clamp(6px,0.9dvh,8px)] rounded-[var(--r-ctl,12px)] bg-emerald-500/10 [--sq-stroke:rgba(16,185,129,0.25)] flex items-center justify-between t-small"
         >
           <div className="flex items-center gap-[var(--s2,8px)] text-emerald-300">
-            <CheckCircle2 className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-emerald-400 shrink-0" strokeWidth={1.5} />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="t-small">
               {isAr
                 ? 'خطة Free Web مفعّلة فورياً • لا تتطلب أي رمز قسيمة أو دفع مالي لبدء التشغيل.'
@@ -863,7 +860,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           className="px-[var(--s3,12px)] py-[clamp(6px,0.9dvh,8px)] rounded-[var(--r-ctl,12px)] bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.1)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s2,8px)]"
         >
           <div className="flex items-center gap-[var(--s2,8px)] text-[#FFF5EE] t-small min-w-0">
-            <Sparkles className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)] shrink-0" strokeWidth={1.5} />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate">
               {isAr
                 ? `نمط تجريبي مجاني 14 يوماً (${selectedPlanTier.toUpperCase()}) • دخول مباشر دون دفع.`
@@ -887,7 +884,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   setVoucherCode(String(val).toUpperCase());
                   setPaidVoucherError(null);
                 }}
-                prefix={<KeyRound className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />}
+                prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><KeyRound size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                 height={32}
                 corner={10}
               />
@@ -900,7 +897,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               onClick={() => setShowLicenseModal(true)}
               className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/10 hover:bg-white/15 text-[#F0DACF] hover:text-white t-btn [--sq-stroke:rgba(255,255,255,0.12)] flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-all cursor-pointer whitespace-nowrap active:scale-95"
             >
-              <Sparkles className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Sparkles size={16} strokeWidth={2} aria-hidden="true" /></span>
               <span>
                 {isAr ? 'طلب ترخيص' : isFr ? 'Demander licence' : 'Request License'}
               </span>
@@ -962,7 +959,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             onClick={() => goToStepImmediate(Math.max(0, currentStep - 1))}
             className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] flex items-center gap-[var(--btn-sm-gap,6px)] rounded-[var(--r-ctl-sm,10px)] t-btn text-[var(--text-dark-2,#A99E92)] hover:text-[#FFF5EE] hover:bg-white/5 transition-colors cursor-pointer active:scale-95"
           >
-            <ChevronLeft className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />
+            <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
             <span>{isAr ? 'السابق' : isFr ? 'Précédent' : 'Back'}</span>
           </button>
         ) : (
@@ -1034,7 +1031,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     if (onSkipToDashboard) onSkipToDashboard();
                     else onComplete();
                   }}
-                  icon={<ArrowRight size={16} strokeWidth={1.5} className={isAr ? 'rotate-180' : ''} />}
+                  icon={<ArrowRight size={16} strokeWidth={2} aria-hidden="true" className={isAr ? 'rotate-180' : ''} />}
                   iconPosition="right"
                   className="shrink-0"
                 >
@@ -1087,7 +1084,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 data-sq-border="solid"
                 className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-btn text-[var(--text-dark-2,#A99E92)] hover:text-white bg-white/5 hover:bg-white/10 [--sq-stroke:rgba(255,255,255,0.1)] flex items-center gap-[var(--btn-sm-gap,6px)] transition-all cursor-pointer shrink-0"
               >
-                <ImageIcon className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><ImageIcon size={16} strokeWidth={2} aria-hidden="true" /></span>
                 <span>{isFr ? 'Vue avec carte visuelle' : isAr ? 'عرض مع البطاقة المرئية' : 'View with visual card'}</span>
               </button>
             </div>
@@ -1149,7 +1146,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         if (onSkipToDashboard) onSkipToDashboard();
                         else onComplete();
                       }}
-                      icon={<ArrowRight size={16} strokeWidth={1.5} className={isAr ? 'rotate-180' : ''} />}
+                      icon={<ArrowRight size={16} strokeWidth={2} aria-hidden="true" className={isAr ? 'rotate-180' : ''} />}
                       iconPosition="right"
                       className="shrink-0"
                     >
@@ -1195,7 +1192,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         data-sq-border="solid"
                         className="h-[28px] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] t-btn text-[var(--text-dark-2,#A99E92)] hover:text-white bg-white/5 hover:bg-white/10 [--sq-stroke:rgba(255,255,255,0.1)] flex items-center gap-[var(--btn-sm-gap,6px)] transition-all cursor-pointer shrink-0"
                       >
-                        <Maximize2 className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Maximize2 size={16} strokeWidth={2} aria-hidden="true" /></span>
                         <span className="hidden sm:inline">{isFr ? 'Plein écran (4 colonnes)' : isAr ? 'شاشة كاملة (4 أعمدة)' : 'Full screen (4 columns)'}</span>
                       </button>
                     )}
@@ -1226,7 +1223,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     data-sq-border="none"
                     onClick={handleGoogleLogin}
                     disabled={isGoogleLoading}
-                    className="w-full h-[clamp(34px,4.8dvh,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-all flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-75 active:scale-[0.99]"
+                    className="w-full h-[clamp(34px,4.8dvh,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-all flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-40 active:scale-[0.99]"
                   >
                     {isGoogleLoading ? (
                       <div className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] border-2 border-neutral-700 border-t-transparent rounded-full animate-spin" />
@@ -1274,7 +1271,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       label={isAr ? 'الاسم واللقب للمسؤول' : isFr ? 'Nom & prénom du responsable' : 'Full Name'}
                       value={fullName}
                       onChange={(val) => setFullName(String(val))}
-                      prefix={<User className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />}
+                      prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><User size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                       height={isCompactHeight ? 36 : 40}
                       corner={12}
                     />
@@ -1285,7 +1282,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       label={isAr ? 'البريد الإلكتروني المهني' : isFr ? 'E-mail professionnel' : 'Work Email'}
                       value={email}
                       onChange={(val) => setEmail(String(val))}
-                      prefix={<Mail className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />}
+                      prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Mail size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                       height={isCompactHeight ? 36 : 40}
                       corner={12}
                     />
@@ -1296,7 +1293,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       label={isAr ? 'كلمة المرور' : isFr ? 'Mot de passe sécurisé' : 'Secure Password'}
                       value={password}
                       onChange={(val) => setPassword(String(val))}
-                      prefix={<Lock className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />}
+                      prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                       height={isCompactHeight ? 36 : 40}
                       corner={12}
                     />
@@ -1388,14 +1385,14 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               isSelected ? 'bg-[var(--brand-on-dark)]/15 text-[var(--brand-on-dark)]' : 'bg-white/5 text-[#F0DACF] group-hover:text-white'
                             }`}
                           >
-                            <Icon className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />
+                            <Icon size={16} strokeWidth={2} aria-hidden="true" />
                           </div>
                           <div
                             className={`w-[var(--s4,16px)] h-[var(--s4,16px)] rounded-full flex items-center justify-center transition-colors ${
                               isSelected ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'bg-white/15 group-hover:bg-white/25'
                             }`}
                           >
-                            {isSelected && <Check className="w-[var(--s3,12px)] h-[var(--s3,12px)]" strokeWidth={2} />}
+                            {isSelected && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                           </div>
                         </div>
                         <div className="flex flex-col gap-[2px]">
@@ -1489,7 +1486,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                                   isSelected ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_18%,transparent)] text-[var(--brand-on-dark,#FF8F63)]' : 'bg-white/5 text-[#F0DACF] group-hover:text-white'
                                 }`}
                               >
-                                <Icon className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />
+                                <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
                               </div>
                               <span className="inline-flex items-center h-[var(--badge-h,22px)] px-[var(--pill-px,10px)] t-small text-[var(--text-dark-2,#A99E92)] rounded-full bg-white/[0.08] truncate">
                                 {goal.badge}
@@ -1518,7 +1515,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               }}
                               className="flex-1 h-[clamp(26px,3.6dvh,32px)] px-[var(--btn-sm-px,12px)] flex items-center justify-center gap-[var(--btn-sm-gap,6px)] rounded-[var(--r-ctl-sm,10px)] bg-white/5 hover:bg-white/10 text-[#F0DACF] hover:text-white t-btn [--sq-stroke:rgba(255,255,255,0.12)] hover:[--sq-stroke:rgba(255,255,255,0.25)] transition-all cursor-pointer group/btn"
                             >
-                              <Eye className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)] group-hover/btn:text-white shrink-0" strokeWidth={1.5} />
+                              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)] group-hover/btn:text-[var(--hero-t)]"><Eye size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
                               <span className="truncate">{isAr ? 'عرض المخطط التنفيذي' : isFr ? 'Voir le schéma directeur' : 'Inspect Blueprint'}</span>
                             </button>
                             <div
@@ -1527,7 +1524,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               }`}
                               title={isAr ? 'اختيار ومتابعة' : isFr ? 'Sélectionner & continuer' : 'Select & continue'}
                             >
-                              <ArrowRight className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] group-hover:translate-x-0.5 transition-transform" strokeWidth={1.5} />
+                              <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" className="group-hover:translate-x-0.5 transition-transform" />
                             </div>
                           </div>
                         </div>
@@ -1612,14 +1609,14 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               isSelected ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_18%,transparent)] text-[var(--brand-on-dark,#FF8F63)]' : 'bg-white/5 text-[#F0DACF] group-hover:text-white'
                             }`}
                           >
-                            <Icon className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />
+                            <Icon size={16} strokeWidth={2} aria-hidden="true" />
                           </div>
                           <div
                             className={`w-[var(--s4,16px)] h-[var(--s4,16px)] rounded-full flex items-center justify-center transition-colors ${
                               isSelected ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'bg-white/15 group-hover:bg-white/25'
                             }`}
                           >
-                            {isSelected && <Check className="w-[var(--s3,12px)] h-[var(--s3,12px)]" strokeWidth={2} />}
+                            {isSelected && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                           </div>
                         </div>
                         <div className="flex flex-col gap-[2px]">
@@ -1709,7 +1706,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                                   isSelected ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_18%,transparent)] text-[var(--brand-on-dark,#FF8F63)]' : 'bg-white/5 text-[#F0DACF] group-hover:text-white'
                                 }`}
                               >
-                                <Icon className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />
+                                <Icon size={16} strokeWidth={2} aria-hidden="true" />
                               </div>
                               <span
                                 className={`t-cap font-semibold tabular-nums transition-colors ${
@@ -1809,14 +1806,14 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               isSelected ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_18%,transparent)] text-[var(--brand-on-dark,#FF8F63)]' : 'bg-white/5 text-[#F0DACF] group-hover:text-white'
                             }`}
                           >
-                            <Icon className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />
+                            <Icon size={16} strokeWidth={2} aria-hidden="true" />
                           </div>
                           <div
                             className={`w-[var(--s4,16px)] h-[var(--s4,16px)] rounded-full flex items-center justify-center transition-colors ${
                               isSelected ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'bg-white/15 group-hover:bg-white/25'
                             }`}
                           >
-                            {isSelected && <Check className="w-[var(--s3,12px)] h-[var(--s3,12px)]" strokeWidth={2} />}
+                            {isSelected && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                           </div>
                         </div>
                         <div className="flex flex-col gap-[2px]">
@@ -1846,7 +1843,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     data-sq-border="solid"
                     className="relative h-[clamp(34px,4.8dvh,40px)] rounded-[var(--r-ctl,12px)] bg-white/[0.05] [--sq-stroke:rgba(255,255,255,0.15)] focus-within:[--sq-stroke:var(--pri)] flex items-center px-[var(--s3,12px)] gap-[var(--s2,8px)] shrink-0"
                   >
-                    <Search className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)] pointer-events-none shrink-0" strokeWidth={1.5} />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="pointer-events-none shrink-0" /></span>
                     <input
                       type="text"
                       value={catalogSearchQuery}
@@ -1919,7 +1916,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         className="p-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] bg-amber-500/10 [--sq-stroke:rgba(245,158,11,0.45)] flex items-start justify-between gap-[var(--s3,12px)] shrink-0"
                       >
                         <div className="flex items-start gap-[var(--s2,8px)] min-w-0">
-                          <Clock className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-amber-300 shrink-0 mt-0.5" strokeWidth={1.5} />
+                          <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
                           <div className="flex flex-col gap-[2px] min-w-0">
                             <div className="t-small font-semibold text-amber-200">
                               {noticeTitle} — {isAr ? 'قريباً' : isFr ? 'Bientôt disponible' : 'Coming soon'}
@@ -1938,7 +1935,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           aria-label={isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Dismiss'}
                           className="p-[var(--s1,4px)] text-amber-200/75 hover:text-white cursor-pointer shrink-0"
                         >
-                          <X className="w-[14px] h-[14px]" strokeWidth={1.5} />
+                          <X size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                     );
@@ -1994,8 +1991,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                                     : 'bg-white/15 group-hover:bg-white/25'
                                 }`}
                               >
-                                {isSelected && <Check className="w-[var(--s3,12px)] h-[var(--s3,12px)]" strokeWidth={2} />}
-                                {!isSelected && comingSoon && <Clock className="w-[10px] h-[10px] text-amber-300" strokeWidth={2} />}
+                                {isSelected && <Check size={16} strokeWidth={2} aria-hidden="true" />}
+                                {!isSelected && comingSoon && <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Clock size={16} strokeWidth={2} aria-hidden="true" /></span>}
                               </div>
                             </button>
                           );
@@ -2065,9 +2062,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] text-[#F0DACF] hover:[--sq-stroke:rgba(255,255,255,0.2)] hover:text-white'
                           }`}
                         >
-                          <Compass className={`w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] shrink-0 transition-colors ${isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[var(--brand-on-dark,#FF8F63)] opacity-80'}`} strokeWidth={1.5} />
+                          <Compass size={16} strokeWidth={2} aria-hidden="true" className={`shrink-0 transition-colors ${isSelected ? '' : 'opacity-80'}`} />
                           <span className="truncate">{label}</span>
-                          {isSelected && <Check className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] ms-auto shrink-0" strokeWidth={1.5} />}
+                          {isSelected && <Check size={16} strokeWidth={2} aria-hidden="true" className="ms-auto shrink-0" />}
                         </button>
                       );
                     })}
@@ -2093,7 +2090,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           data-sq-border="solid"
                           className="w-[clamp(28px,3.8dvh,32px)] h-[clamp(28px,3.8dvh,32px)] bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_12%,transparent)] [--sq-stroke:rgba(255,255,255,0.1)] flex items-center justify-center shrink-0"
                         >
-                          <Sparkles className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />
+                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         </div>
                         <div className="min-w-0 flex flex-col gap-[var(--name-sub-gap,2px)]">
                           <div className="t-small font-semibold text-[var(--brand-on-dark,#FF8F63)] truncate">
@@ -2114,7 +2111,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           className="p-[var(--s1,4px)] text-[var(--text-dark-2,#A99E92)] hover:text-white transition-colors cursor-pointer"
                           title={isAr ? 'تغيير يدوي' : isFr ? 'Changer' : 'Change'}
                         >
-                          {isOverrideSelectorOpen ? <ChevronUp className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} /> : <ChevronDown className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />}
+                          {isOverrideSelectorOpen ? <ChevronUp size={16} strokeWidth={2} aria-hidden="true" /> : <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />}
                         </button>
                       </div>
                     </div>
@@ -2147,7 +2144,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                                 }`}
                               >
                                 <span className="truncate">{meta.title}</span>
-                                {isPicked && <Check className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] shrink-0" strokeWidth={1.5} />}
+                                {isPicked && <Check size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />}
                               </button>
                             );
                           })}
@@ -2163,7 +2160,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       label={isAr ? 'اسم المؤسسة / مساحة العمل' : isFr ? "Nom de l'entreprise ou marque" : 'Workspace / Business Name'}
                       value={workspaceName}
                       onChange={(val) => setWorkspaceName(String(val))}
-                      prefix={<Building2 className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />}
+                      prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                       height={isCompactHeight ? 36 : 40}
                       corner={12}
                     />
@@ -2174,7 +2171,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       label={isAr ? 'رقم هاتف الاتصال' : isFr ? 'Téléphone de contact' : 'Contact Phone'}
                       value={phone}
                       onChange={(val) => setPhone(String(val))}
-                      prefix={<Phone className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />}
+                      prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                       height={isCompactHeight ? 36 : 40}
                       corner={12}
                     />
@@ -2197,7 +2194,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                             label={isAr ? 'عنوان الفرع الرئيسي' : isFr ? 'Adresse du siège / établissement' : 'Headquarters Address'}
                             value={branchAddress}
                             onChange={(val) => setBranchAddress(String(val))}
-                            prefix={<MapPin className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />}
+                            prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                             height={isCompactHeight ? 36 : 40}
                             corner={12}
                           />
@@ -2369,7 +2366,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   data-sq-border="solid"
                   className="w-[var(--tile,40px)] h-[var(--tile,40px)] rounded-[var(--r-tile,12px)] bg-white/10 [--sq-stroke:var(--hero-line)] flex items-center justify-center shrink-0"
                 >
-                  <Sparkles className="w-[var(--icon-m,20px)] h-[var(--icon-m,20px)] text-[var(--brand-on-dark)]" strokeWidth={1.75} />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 </div>
                 <h3 className="t-dialog font-medium text-[var(--hero-t)]">
                   {isAr ? 'الحصول على ترخيص Atrium OS' : isFr ? 'Obtenir une licence Atrium OS' : 'Get an Atrium OS License'}
@@ -2382,7 +2379,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 aria-label={isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Close'}
                 className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full bg-white/5 hover:bg-white/10 text-[var(--hero-m)] hover:text-[var(--hero-t)] flex items-center justify-center transition-colors cursor-pointer"
               >
-                <X className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
 
@@ -2418,7 +2415,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-white/[0.04] [--sq-stroke:var(--hero-line)] flex flex-col gap-[var(--s2,8px)]"
               >
                 <div className="t-small text-[var(--hero-m)] flex items-center gap-[var(--s2,8px)]">
-                  <CreditCard className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark)]" strokeWidth={1.5} />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{isAr ? 'قنوات الدفع المعتمدة بالدينار' : isFr ? 'Canaux de règlement en Algérie' : 'Algerian payment options'}</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s2,8px)] t-small text-[var(--hero-b)]">
@@ -2441,9 +2438,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   data-sq-border="solid"
                   className="flex-1 h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-emerald-600/20 hover:bg-emerald-600/30 [--sq-stroke:rgba(16,185,129,0.3)] text-emerald-300 t-btn flex items-center justify-center gap-[var(--btn-icon-gap,8px)] transition-all cursor-pointer"
                 >
-                  <MessageCircle className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-emerald-400" strokeWidth={1.5} />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{isAr ? 'مراسلة عبر واتساب' : isFr ? 'Commander via WhatsApp' : 'Order via WhatsApp'}</span>
-                  <ExternalLink className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] opacity-60" strokeWidth={1.5} />
+                  <ExternalLink size={20} strokeWidth={1.8} aria-hidden="true" className="opacity-60" />
                 </a>
 
                 <a
@@ -2452,7 +2449,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   data-sq-border="solid"
                   className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white/5 hover:bg-white/10 [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] t-btn flex items-center justify-center gap-[var(--btn-icon-gap,8px)] transition-all cursor-pointer tabular-nums"
                 >
-                  <Phone className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-[var(--brand-on-dark)]" strokeWidth={1.5} />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>+213 (0) 550 12 34 56</span>
                 </a>
               </div>

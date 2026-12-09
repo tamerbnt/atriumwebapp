@@ -51,7 +51,7 @@ export const OfflineRetryBanner: React.FC<OfflineRetryBannerProps> = ({
     >
       <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
         <div className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-full bg-amber-100 dark:bg-amber-900/60 flex items-center justify-center shrink-0 text-amber-700 dark:text-amber-300">
-          {isOffline ? <WifiOff size={16} strokeWidth={1.5} /> : <AlertCircle size={16} strokeWidth={1.5} />}
+          {isOffline ? <WifiOff size={20} strokeWidth={1.8} aria-hidden="true" /> : <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" />}
         </div>
         <div className="flex flex-wrap items-center gap-x-[var(--s2,8px)] gap-y-[var(--s1,4px)] min-w-0">
           <span className="t-small font-semibold whitespace-nowrap">
@@ -62,7 +62,7 @@ export const OfflineRetryBanner: React.FC<OfflineRetryBannerProps> = ({
           </span>
           {formattedTime && (
             <span className="inline-flex items-center gap-[var(--s1,4px)] t-cap text-amber-700/75 dark:text-amber-400/75">
-              <Clock size={12} strokeWidth={1.5} />
+              <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
               Cached at {formattedTime}
             </span>
           )}
@@ -76,9 +76,9 @@ export const OfflineRetryBanner: React.FC<OfflineRetryBannerProps> = ({
           data-sq-border="none"
           onClick={handleRetry}
           disabled={isRetrying}
-          className="inline-flex items-center gap-[var(--btn-sm-gap,6px)] h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-amber-200/80 hover:bg-amber-200 dark:bg-amber-900/80 dark:hover:bg-amber-800 text-amber-950 dark:text-amber-100 t-btn transition-colors shrink-0 disabled:opacity-60 cursor-pointer"
+          className="inline-flex items-center gap-[var(--btn-sm-gap,6px)] h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-amber-200/80 hover:bg-amber-200 dark:bg-amber-900/80 dark:hover:bg-amber-800 text-amber-950 dark:text-amber-100 t-btn transition-colors shrink-0 disabled:opacity-40 cursor-pointer"
         >
-          <RefreshCw size={16} strokeWidth={1.5} className={isRetrying ? 'animate-spin' : ''} />
+          <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className={isRetrying ? 'animate-spin' : ''} />
           <span>{isRetrying ? 'Syncing...' : 'Retry Now'}</span>
         </button>
       )}

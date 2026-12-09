@@ -25,7 +25,7 @@ export const AccessRestrictedView: React.FC<AccessRestrictedViewProps> = ({
     >
       <div className="max-w-lg w-full rounded-[24px] bg-[var(--card)] border border-[var(--line)] shadow-sm p-8 text-center space-y-5">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-500/12 text-[var(--atr-danger)] flex items-center justify-center">
-          <ShieldAlert size={28} strokeWidth={1.75} />
+          <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" />
         </div>
 
         <div className="space-y-2">
@@ -73,7 +73,7 @@ export const AccessRestrictedView: React.FC<AccessRestrictedViewProps> = ({
             onClick={() => setScreen('home')}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] font-semibold t-small transition-colors cursor-pointer"
           >
-            <Home size={16} />
+            <Home size={16} strokeWidth={2} aria-hidden="true" />
             <span>{t('access_restricted_return_home')}</span>
           </button>
 
@@ -83,7 +83,7 @@ export const AccessRestrictedView: React.FC<AccessRestrictedViewProps> = ({
             onClick={() => openFastSwitch()}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] border border-[var(--line)] text-[var(--ink)] font-semibold t-small transition-colors cursor-pointer"
           >
-            <ArrowLeftRight size={16} />
+            <ArrowLeftRight size={16} strokeWidth={2} aria-hidden="true" />
             <span>{t('access_restricted_switch_user')}</span>
           </button>
         </div>

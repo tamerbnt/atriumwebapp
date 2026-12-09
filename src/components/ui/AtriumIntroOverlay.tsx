@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ChevronsRight, Volume2, VolumeX } from 'lucide-react';
 import { getAppliedMotionTier } from '../../utils/motionCoordinator';
 
 declare global {
@@ -1380,9 +1381,13 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
         .atrium-ctl:active {
           transform: scale(.96);
         }
+        .atrium-ctl:focus-visible {
+          outline: 2px solid var(--ink);
+          outline-offset: 2px;
+        }
         .atrium-ctl svg {
-          width: 20px;
-          height: 20px;
+          width: 16px;
+          height: 16px;
           fill: none;
           stroke: currentColor;
           stroke-width: 2;
@@ -1421,11 +1426,8 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
           aria-label="Sound"
           aria-pressed="false"
         >
-          <svg viewBox="0 0 24 24">
-            <path d="M4 9v6h4l5 4V5L8 9H4z" />
-            <path className="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
-            <path className="off" d="M17 9l5 6M22 9l-5 6" />
-          </svg>
+          <Volume2 size={16} strokeWidth={2} aria-hidden="true" className="on" />
+          <VolumeX size={16} strokeWidth={2} aria-hidden="true" className="off" />
         </button>
         <button
           id="skip"
@@ -1434,9 +1436,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
           type="button"
           aria-label="Skip intro"
         >
-          <svg viewBox="0 0 24 24">
-            <path d="M6 6l6 6-6 6M13 6l6 6-6 6" />
-          </svg>
+          <ChevronsRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
     </>

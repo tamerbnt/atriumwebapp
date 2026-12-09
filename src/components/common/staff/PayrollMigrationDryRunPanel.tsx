@@ -209,7 +209,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <FileSearch size={18} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileSearch size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <h3 className="t-card font-semibold text-[var(--ink)]">
               {isAr
                 ? 'فحص وترحيل بيانات الرواتب السحابي (7أ / 7ب)'
@@ -232,7 +232,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
             type="button"
             tone="soft"
             size={36}
-            leading={<RefreshCw size={14} />}
+            leading={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={handleRefresh}
           >
             {isAr ? 'تحديث الفحص' : isEn ? 'Re-scan' : 'Réanalyser'}
@@ -241,7 +241,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
             type="button"
             tone="soft"
             size={36}
-            leading={<Download size={14} />}
+            leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={handleExportCsv}
           >
             CSV
@@ -250,7 +250,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
             type="button"
             tone="soft"
             size={36}
-            leading={<Download size={14} />}
+            leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={handleExportJson}
           >
             JSON
@@ -260,7 +260,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
             data-testid="step7b-execute-backfill-btn"
             tone="accent"
             size={36}
-            leading={<Database size={14} />}
+            leading={<Database size={16} strokeWidth={2} aria-hidden="true" />}
             disabled={!gate4BackfillApproved || !supabaseReady || isBackfilling || Boolean(completionMarker)}
             title={
               !gate4BackfillApproved
@@ -288,7 +288,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-testid="step7b-backfill-section">
         {completionMarker ? (
           <div className="rounded-xl border border-emerald-300/70 dark:border-emerald-800/70 bg-emerald-50/75 dark:bg-emerald-950/30 p-3.5 flex items-start gap-2.5">
-            <CheckCircle2 size={16} className="text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <div className="space-y-0.5 min-w-0">
               <div className="t-small font-semibold text-emerald-900 dark:text-emerald-200">
                 Step 7b backfill completed ({completionMarker.completedAt.slice(0, 10)})
@@ -300,7 +300,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           </div>
         ) : (
           <div className="rounded-xl border border-amber-300/70 dark:border-amber-800/70 bg-amber-50/75 dark:bg-amber-950/30 p-3.5 flex items-start gap-2.5">
-            <ShieldAlert size={16} className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+            <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <div className="space-y-0.5 min-w-0">
               <div className="t-small font-semibold text-amber-900 dark:text-amber-200">
                 {!gate4BackfillApproved
@@ -329,7 +329,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
         )}
 
         <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-3.5 flex items-start gap-2.5">
-          <AlertTriangle size={16} className="text-[var(--muted)] shrink-0 mt-0.5" />
+          <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--muted)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
           <div className="space-y-0.5 min-w-0">
             <div className="t-small font-semibold text-[var(--ink)]">
               {report.statutoryBasisBadge}
@@ -345,7 +345,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 space-y-2.5">
           <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
-            <Database size={14} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Database size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{isAr ? 'مفاتيح localStorage المفحوصة' : isEn ? 'Scanned localStorage Keys' : 'Clés localStorage analysées'}</span>
           </div>
           <div className="overflow-x-auto">
@@ -376,7 +376,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
 
         <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 space-y-2.5">
           <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
-            <Layers size={14} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{isAr ? 'ملخص الكيانات والفروقات' : isEn ? 'Entity Migration Breakdown' : 'Synthèse par Entité'}</span>
           </div>
           <div className="overflow-x-auto">
@@ -425,25 +425,25 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
               value: 'mappings',
               label: isEn ? 'UUID Mappings' : isAr ? 'تعيين UUID' : 'Mappings UUID',
               count: report.uuidMappings.length,
-              icon: <KeyRound size={13} />,
+              icon: <KeyRound size={16} strokeWidth={2} aria-hidden="true" />,
             },
             {
               value: 'diffs',
               label: isEn ? 'Field Diffs' : isAr ? 'اختلافات الحقول' : 'Écarts Champs',
               count: report.fieldDiffs.length,
-              icon: <GitCompare size={13} />,
+              icon: <GitCompare size={16} strokeWidth={2} aria-hidden="true" />,
             },
             {
               value: 'collisions',
               label: isEn ? 'Period Collisions' : isAr ? 'تعارضات الفترات' : 'Doublons Période',
               count: report.periodCollisions.length,
-              icon: <AlertTriangle size={13} />,
+              icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
             },
             {
               value: 'accounts',
               label: isEn ? 'CCP / RIB Warnings' : isAr ? 'نواقص CCP/RIB' : 'CCP / RIB Manquants',
               count: report.missingAccountWarnings.length,
-              icon: <Landmark size={13} />,
+              icon: <Landmark size={16} strokeWidth={2} aria-hidden="true" />,
             },
           ]}
         />
@@ -457,7 +457,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           <div className="rounded-xl border border-[var(--line)] p-3.5">
             {report.uuidMappings.length === 0 ? (
               <div className="flex items-center gap-2 t-cap text-[var(--muted)] py-2">
-                <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{isEn ? 'No legacy localStorage payroll IDs detected in this tenant scope.' : 'Aucun identifiant hérité détecté dans le cache local pour cette entreprise.'}</span>
               </div>
             ) : (
@@ -491,7 +491,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           <div className="rounded-xl border border-[var(--line)] p-3.5">
             {report.fieldDiffs.length === 0 ? (
               <div className="flex items-center gap-2 t-cap text-[var(--muted)] py-2">
-                <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{isEn ? 'No field drift detected between cached IDs and remote store.' : 'Aucune divergence de champs détectée entre cache et base.'}</span>
               </div>
             ) : (
@@ -522,7 +522,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           <div className="rounded-xl border border-[var(--line)] p-3.5">
             {report.periodCollisions.length === 0 ? (
               <div className="flex items-center gap-2 t-cap text-[var(--muted)] py-2">
-                <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{isEn ? 'Zero duplicate payroll period collisions detected.' : 'Aucun doublon de période de paie détecté.'}</span>
               </div>
             ) : (
@@ -549,7 +549,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           <div className="rounded-xl border border-[var(--line)] p-3.5">
             {report.missingAccountWarnings.length === 0 ? (
               <div className="flex items-center gap-2 t-cap text-[var(--muted)] py-2">
-                <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{isEn ? 'All CCP and bank transfer staff/slips have disbursement coordinates.' : 'Tous les dossiers CCP et virements possèdent leurs coordonnées.'}</span>
               </div>
             ) : (

@@ -352,31 +352,31 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : 'Détails',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => handleSelectShipment(s, e.currentTarget),
       },
       {
         id: 'deliver',
         label: isAr ? 'تحديث' : 'Statut',
-        icon: <Send className="w-[15px] h-[15px]" />,
+        icon: <Send size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleToggleDeliveryStatus(s),
       },
       {
         id: 'pod',
         label: isAr ? 'توقيع' : 'POD',
-        icon: <PenTool className="w-[15px] h-[15px]" />,
+        icon: <PenTool size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setPodShipment(s),
       },
       {
         id: 'track',
         label: isAr ? 'تتبع' : 'Suivi',
-        icon: <Share2 className="w-[15px] h-[15px]" />,
+        icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setTrackingShipment(s),
       },
       {
         id: 'del',
         label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => handleDelete(s),
       },
@@ -389,37 +389,37 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح البيان' : 'Ouvrir Bordereau',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleSelectShipment(s),
       },
       {
         id: 'pod',
         label: isAr ? 'توثيق التسليم POD' : 'Preuve POD / Signature',
-        icon: <PenTool className="w-3.5 h-3.5" />,
+        icon: <PenTool size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setPodShipment(s),
       },
       {
         id: 'awb',
         label: isAr ? 'ملصق AWB' : 'Étiquette AWB',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setAwbLabelShipments([s]),
       },
       {
         id: 'track',
         label: isAr ? 'تتبع وإشعار SMS' : 'Suivi & Avis SMS',
-        icon: <Share2 className="w-3.5 h-3.5" />,
+        icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setTrackingShipment(s),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit className="w-3.5 h-3.5" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenEdit(s),
       },
       {
         id: 'delete',
         label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => handleDelete(s),
       },
     ],
@@ -573,7 +573,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
               >
-                <Package size={18} />
+                <Package size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -616,7 +616,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
           const b = resolveRecordBranch(s, branchesById, currentBranch, language);
           return (
             <div className="flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -700,7 +700,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Truck size={22} />}
+        icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الطرود' : isEn ? 'Shipments' : 'Colis'}
         primaryAction={{
           label: isAr ? 'طرد جديد' : isEn ? 'New Shipment' : 'Nouveau Colis',
@@ -822,7 +822,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
             {
               id: 'batch_awb',
               label: isAr ? 'ملصقات AWB 100×150' : isEn ? 'AWB Labels (100×150)' : 'Étiquettes AWB (100×150)',
-              icon: <Printer size={14} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const selected = sortedShipments.filter((s) => ids.has(s.id));
                 if (selected.length > 0) setAwbLabelShipments(selected);
@@ -831,7 +831,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
           ]}
           bulkSecondaryAction={{
             label: isAr ? 'تحديث مرحلة التوصيل' : 'Mise à jour statut',
-            icon: <Truck size={14} />,
+            icon: <Truck size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: (ids) => {
               if (ids.size === 0) return;
               const batchCheck = resolveBatchSelection(Array.from(ids), shipments, (s) => s.id);
@@ -888,7 +888,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                     id: 'stopDeskOtp',
                     label: isAr ? 'تسليم OTP' : 'Retrait Stop-Desk',
                     tooltip: 'Remise au guichet avec code OTP et CNI',
-                    icon: <CheckCircle2 size={13} />,
+                    icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                     variant: 'primary' as const,
                     onClick: () => {
                       setShipmentForHandover(s);
@@ -901,28 +901,28 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
               id: 'pod',
               label: isAr ? 'إثبات POD' : 'Preuve POD / Signature',
               tooltip: isAr ? 'توقيع السائق أو رمز التأجيل' : 'Capture signature POD ou motif report/retour',
-              icon: <PenTool size={13} />,
+              icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setPodShipment(s),
             },
             {
               id: 'awb',
               label: isAr ? 'ملصق AWB' : 'Étiquette AWB',
               tooltip: isAr ? 'طباعة ملصق 100×150' : 'Imprimer étiquette 100×150 AWB',
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setAwbLabelShipments([s]),
             },
             {
               id: 'tracking',
               label: isAr ? 'تتبع وإشعار' : 'Suivi & Avis SMS',
               tooltip: isAr ? 'رابط التتبع العام وإشعار المستلم' : 'Lien tracking public et avis SMS/WhatsApp',
-              icon: <Share2 size={13} />,
+              icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setTrackingShipment(s),
             },
             {
               id: 'deliver',
               label: isAr ? 'توصيل / تحصيل' : 'Livrer / Encaissement',
               tooltip: isAr ? 'تحديث حالة التسليم' : 'Valider la livraison',
-              icon: <Send size={13} />,
+              icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
               variant: 'primary' as const,
               onClick: () => handleToggleDeliveryStatus(s),
             },
@@ -1060,7 +1060,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={isAr ? 'تسليم في الشباك (OTP)' : 'Valider Retrait Stop-Desk OTP'}
-                      icon={<CheckCircle2 size={14} />}
+                      icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="dark"
                       onClick={() => {
                         setShipmentForHandover(s);
@@ -1080,7 +1080,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                     {
                       id: 'status',
                       label: isAr ? 'تحديث الحالة' : 'Statut Suivant',
-                      icon: <Send size={16} />,
+                      icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleToggleDeliveryStatus(s),
                     },
@@ -1089,7 +1089,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                           {
                             id: 'stopdesk',
                             label: 'Stop-Desk OTP',
-                            icon: <CheckCircle2 size={16} />,
+                            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               setShipmentForHandover(s);
                               setIsHandoverModalOpen(true);
@@ -1100,31 +1100,31 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                     {
                       id: 'pod',
                       label: isAr ? 'توقيع POD' : 'Preuve POD',
-                      icon: <PenTool size={16} />,
+                      icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setPodShipment(s),
                     },
                     {
                       id: 'awb',
                       label: isAr ? 'ملصق AWB' : 'Étiquette AWB',
-                      icon: <Printer size={16} />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setAwbLabelShipments([s]),
                     },
                     {
                       id: 'tracking',
                       label: isAr ? 'تتبع وإشعار' : 'Suivi & SMS',
-                      icon: <Share2 size={16} />,
+                      icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setTrackingShipment(s),
                     },
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit size={16} />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleOpenEdit(s),
                     },
                     {
                       id: 'pin',
                       label: pinnedIds.has(s.id) ? (isAr ? 'إلغاء' : 'Désépingler') : isAr ? 'تثبيت' : 'Épingler',
-                      icon: <Pin size={16} />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(s),
                     },
                   ]}

@@ -226,16 +226,16 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                   80mm
                 </button>
               )}
-              <AtriumButton variant="secondary" size="xs" icon={<Download size={13} />} onClick={() => void handleDownloadPng()}>
+              <AtriumButton variant="secondary" size="xs" icon={<Download size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => void handleDownloadPng()}>
                 PNG
               </AtriumButton>
-              <AtriumButton variant="secondary" size="xs" icon={<FileCode2 size={13} />} onClick={handleDownloadSvg}>
+              <AtriumButton variant="secondary" size="xs" icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleDownloadSvg}>
                 SVG
               </AtriumButton>
-              <AtriumButton variant="secondary" size="xs" icon={<Share2 size={13} />} onClick={() => setShareOpen(true)}>
+              <AtriumButton variant="secondary" size="xs" icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOpen(true)}>
                 {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
               </AtriumButton>
-              <AtriumButton variant="primary" size="xs" icon={<Printer size={14} />} onClick={handlePrint}>
+              <AtriumButton variant="primary" size="xs" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={handlePrint}>
                 {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
               </AtriumButton>
               <button
@@ -244,7 +244,7 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                 className="p-1.5 text-[var(--hero-b)] hover:text-[var(--hero-t)] cursor-pointer"
                 aria-label="Close"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
           </div>

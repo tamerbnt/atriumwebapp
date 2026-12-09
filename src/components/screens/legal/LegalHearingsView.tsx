@@ -367,7 +367,7 @@ export const LegalHearingsView: React.FC<any> = () => {
               data-sq-border="none"
               className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
             >
-              <Calendar size={18} />
+              <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -421,7 +421,7 @@ export const LegalHearingsView: React.FC<any> = () => {
           const br = resolveRecordBranch(h, branchesById, currentBranch, language);
           return (
             <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{br.name}</span>
             </span>
           );
@@ -499,7 +499,7 @@ export const LegalHearingsView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل الجلسة' : 'Fiche Audience',
-        icon: <FileText className="w-[15px] h-[15px]" />,
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedHearing(h);
@@ -511,7 +511,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             {
               id: 'plead',
               label: isAr ? 'تمت المرافعة' : 'Plaidée',
-              icon: <Gavel className="w-[15px] h-[15px]" />,
+              icon: <Gavel size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 updateHearing({
                   ...h,
@@ -524,7 +524,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             {
               id: 'renvoi',
               label: isAr ? 'تأجيل RPP' : 'Renvoi RPP',
-              icon: <Clock className="w-[15px] h-[15px]" />,
+              icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 updateHearing({
                   ...h,
@@ -545,7 +545,7 @@ export const LegalHearingsView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل الجلسة' : 'Fiche Audience',
-        icon: <FileText className="w-3.5 h-3.5" />,
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedHearing(h);
           setActiveInspectorTab('audience');
@@ -556,7 +556,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             {
               id: 'plead',
               label: isAr ? 'تمت المرافعة' : 'Déclarer Plaidée',
-              icon: <Gavel className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Gavel size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => {
                 updateHearing({
                   ...h,
@@ -569,7 +569,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             {
               id: 'renvoi',
               label: isAr ? 'تأجيل (RPP)' : 'Reporter (RPP)',
-              icon: <Clock className="w-3.5 h-3.5 text-amber-600" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => {
                 updateHearing({
                   ...h,
@@ -582,7 +582,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             {
               id: 'delibere',
               label: isAr ? 'حجز للمداولة' : 'Mise en Délibéré',
-              icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+              icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 updateHearing({
                   ...h,
@@ -602,7 +602,7 @@ export const LegalHearingsView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل الجلسة' : 'Fiche Audience',
-        icon: <FileText size={14} />,
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedHearing(h),
       },
       ...(!isReadOnlyAuditor
@@ -610,7 +610,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             {
               id: 'renvoi',
               label: isAr ? 'تأجيل الجلسة (RPP)' : 'Reporter (Renvoi)',
-              icon: <Clock size={14} />,
+              icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 updateHearing({
                   ...h,
@@ -623,7 +623,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             {
               id: 'plead',
               label: isAr ? 'تمت المرافعة' : 'Déclarer Plaidée',
-              icon: <Gavel size={14} />,
+              icon: <Gavel size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 updateHearing({
                   ...h,
@@ -636,7 +636,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             {
               id: 'delibere',
               label: isAr ? 'حجز للمداولة' : 'Mise en Délibéré',
-              icon: <CheckCircle2 size={14} />,
+              icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 updateHearing({
                   ...h,
@@ -808,7 +808,7 @@ export const LegalHearingsView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Scale size={22} />}
+        icon={<Scale size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={screenTitle}
         secondaryActions={
           <div className="flex items-center gap-2 flex-wrap">
@@ -818,7 +818,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                 size="sm"
                 onClick={handleBulkRecalcCpca}
                 className="whitespace-nowrap shrink-0"
-                icon={<RefreshCw size={14} />}
+                icon={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 <span>{isAr ? 'تحديث الآجال' : 'Recalculer CPCA'}</span>
               </AtriumButton>
@@ -827,7 +827,7 @@ export const LegalHearingsView: React.FC<any> = () => {
               variant="outline"
               onClick={() => setIsCpcaModalOpen(true)}
               className="whitespace-nowrap shrink-0 t-cap"
-              icon={<Clock size={15} />}
+              icon={<Clock size={16} strokeWidth={2} aria-hidden="true" />}
             >
               <span>{isAr ? 'حساب ميعاد CPCA' : 'Calculer Délai CPCA'}</span>
             </AtriumButton>
@@ -961,7 +961,7 @@ export const LegalHearingsView: React.FC<any> = () => {
               <KineticEmptyStateMotion motionKey="legal-docket-empty">
                 <EmptyState
                   variant="island"
-                  icon={<Gavel />}
+                  icon={<Gavel size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={
                     isAr
                       ? 'لا توجد جلسات قضائية مطابقة لمعايير البحث'
@@ -988,7 +988,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                 >
                   <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)] flex-wrap gap-2">
                     <div className="flex items-center gap-2">
-                      <Calendar size={18} className="text-[var(--brand-text)]" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                       <h3 className="t-label font-semibold text-[var(--ink)]">
                         {isAr ? `جلسة يوم ${date}` : `Audience du ${date}`}
                       </h3>
@@ -1049,7 +1049,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                               </span>
                               <span>·</span>
                               <span className="inline-flex items-center gap-1">
-                                <MapPin size={10} className="text-[var(--brand-text)]" />
+                                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={16} strokeWidth={2} aria-hidden="true" /></span>
                                 {resolveRecordBranch(h, branchesById, currentBranch, language).name}
                               </span>
                             </div>
@@ -1075,7 +1075,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                             >
                               {h.isCompleted ? (isAr ? 'تمت' : 'Plaidée') : isAr ? 'مبرمجة' : 'Fixée'}
                             </span>
-                            <ArrowRight size={14} className="text-black/45 dark:text-white/45" />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)] dark:text-[var(--muted)]"><ArrowRight size={16} strokeWidth={2} aria-hidden="true" /></span>
                           </div>
                         </button>
                       </div>
@@ -1332,7 +1332,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label={isAr ? 'فتح حاسبة الآجال CPCA' : "Calculer Délai d'Appel CPCA"}
-                    icon={<Scale size={15} />}
+                    icon={<Scale size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setIsCpcaModalOpen(true)}
                   />
                 </InspectorSection>
@@ -1350,7 +1350,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                           {
                             id: 'plead',
                             label: isAr ? 'تمت المرافعة' : 'Plaidée',
-                            icon: <Check size={16} />,
+                            icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => {
                               updateHearing({
@@ -1364,7 +1364,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                           {
                             id: 'rpp',
                             label: isAr ? 'تأجيل RPP' : 'Renvoi RPP',
-                            icon: <Clock size={16} />,
+                            icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               updateHearing({
                                 ...h,
@@ -1377,7 +1377,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                           {
                             id: 'delib',
                             label: isAr ? 'مداولة' : 'Délibéré',
-                            icon: <Gavel size={16} />,
+                            icon: <Gavel size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               updateHearing({
                                 ...h,
@@ -1391,7 +1391,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                     {
                       id: 'cpca',
                       label: isAr ? 'حاسبة CPCA' : 'Délai CPCA',
-                      icon: <Scale size={16} />,
+                      icon: <Scale size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setIsCpcaModalOpen(true),
                     },
                   ]}
@@ -1435,7 +1435,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                 <InspectorSection index={2}>
                   <InspectorWideButton
                     label={isAr ? 'تجهيز تذكير الموكل (حماية الساعات الهادئة)' : 'Préparer Rappel Client (Heures Calmes)'}
-                    icon={<Bell size={14} />}
+                    icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       const linkedMatter = matters.find((m) => m.id === h.matterId);
                       const clientEntity = entities.find(
@@ -1524,7 +1524,7 @@ export const LegalHearingsView: React.FC<any> = () => {
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2">
-              <Gavel size={20} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Gavel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {isAr
                   ? 'برمجة جلسة جديدة برول المحكمة'
@@ -1538,7 +1538,7 @@ export const LegalHearingsView: React.FC<any> = () => {
               onClick={() => setIsNewHearingModalOpen(false)}
               className="p-2 rounded-full hover:bg-[var(--hover)] text-[var(--muted)] cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -1574,7 +1574,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                 data-sq="card"
                 className="p-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-2"
               >
-                <AlertTriangle size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <span>
                   {isAr
                     ? `تاريخ عطلة (${hearingDateCheck.reason}) — سيتم ترحيل الجلسة تلقائياً إلى ${hearingDateCheck.adjustedDate}`

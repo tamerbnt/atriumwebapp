@@ -69,7 +69,7 @@ export const Modal: React.FC<ModalProps> = ({
             className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] transition-colors cursor-pointer shrink-0"
             aria-label="Close modal"
           >
-            <X size={16} strokeWidth={1.5} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

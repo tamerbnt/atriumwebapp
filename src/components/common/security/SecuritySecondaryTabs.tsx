@@ -172,7 +172,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
       >
         <div className="flex items-center justify-between gap-[var(--s2,8px)]">
           <div className="flex items-center gap-[var(--s2,8px)]">
-            <Lock size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_session_policy_title', language)}
             </h3>
@@ -183,7 +183,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
             onClick={() => lockActiveSession('manual_lock')}
             className="h-[32px] px-[12px] bg-[var(--hero)] text-[var(--hero-t)] t-cap font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Lock size={13} />
+            <Lock size={16} strokeWidth={2} aria-hidden="true" />
             <span>{t('phase2_sec_lock_now', language)}</span>
           </button>
         </div>
@@ -276,7 +276,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
       >
         <div className="flex items-center justify-between gap-[var(--s2,8px)]">
           <div className="flex items-center gap-[var(--s2,8px)]">
-            <KeyRound size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><KeyRound size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_2fa_title', language)}
             </h3>
@@ -307,7 +307,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
                 onClick={handleBegin2fa}
                 className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn inline-flex items-center gap-2 cursor-pointer"
               >
-                <KeyRound size={15} />
+                <KeyRound size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('phase2_sec_2fa_begin_btn', language)}</span>
               </button>
             </div>
@@ -326,7 +326,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
                     onClick={handleCopyOtpUri}
                     className="t-cap font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Copy size={12} />
+                    <Copy size={16} strokeWidth={2} aria-hidden="true" />
                     <span>URI</span>
                   </button>
                 </div>
@@ -609,7 +609,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
         style={{ '--sq-stroke': 'rgba(245,158,11,0.45)' } as React.CSSProperties}
         className="p-[var(--s4,16px)] rounded-[var(--r-card,14px)] bg-amber-500/12 text-amber-950 dark:text-amber-200 flex items-start gap-[var(--s3,12px)]"
       >
-        <AlertTriangle size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+        <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
         <div className="flex flex-col gap-1">
           <div className="t-small font-semibold">
             {t('phase2_sec_law1807_disclaimer_title', language)}
@@ -626,7 +626,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Scale size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_counsel_card_title', language)}
             </h3>
@@ -708,7 +708,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
           className="bg-[var(--card)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-2">
-            <UserCheck size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><UserCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_consents_title', language)}
             </h3>
@@ -829,7 +829,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
           className="bg-[var(--card)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-2">
-            <FileText size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_dsr_title', language)}
             </h3>
@@ -914,7 +914,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                       onClick={() => handleProcessDsr(r.id, 'export')}
                       className="h-[28px] px-2 rounded-[8px] bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <FileDown size={12} />
+                      <FileDown size={16} strokeWidth={2} aria-hidden="true" />
                       <span>JSON</span>
                     </button>
                     {r.status === 'requested' && (
@@ -924,7 +924,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                           onClick={() => handleProcessDsr(r.id, 'erase')}
                           className="h-[28px] px-2 rounded-[8px] bg-rose-500/12 text-[var(--atr-danger)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                           <span>{t('phase2_sec_erase_btn', language)}</span>
                         </button>
                         <button
@@ -951,7 +951,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Eye size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Eye size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_sensitive_reads_title', language)}
             </h3>

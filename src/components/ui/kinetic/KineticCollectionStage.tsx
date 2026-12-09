@@ -180,13 +180,9 @@ function KineticCollectionStageInner<T>({
             : 'bg-[var(--card)] [--sq-stroke:var(--line)] hover:[--sq-stroke:var(--pri)] text-transparent'
         }`}
       >
-        <Check
-          size={12}
-          strokeWidth={2}
-          className={`transition-opacity duration-120 ${
-            selectedCount > 0 ? 'opacity-100 text-[var(--on-pri)]' : 'opacity-0'
-          }`}
-        />
+        <span className="inline-flex items-center justify-center shrink-0 text-[var(--on-pri)]">
+          <Check size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" className={`transition-opacity duration-120 ${selectedCount > 0 ? 'opacity-100' : 'opacity-0'}`} />
+        </span>
       </button>
 
       {columns.slice(0, 5).map((col, idx) => {

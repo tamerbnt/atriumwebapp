@@ -39,11 +39,11 @@ export const FiscalDateWarningBanner: React.FC<FiscalDateWarningBannerProps> = (
     >
       <div className="flex items-start gap-2.5 min-w-0">
         {isHard ? (
-          <Lock size={15} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+          <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
         ) : isFuture ? (
-          <CalendarClock size={15} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><CalendarClock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
         ) : (
-          <AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
         )}
         <div className="min-w-0">
           <p className="t-cap font-medium leading-snug">{evaluation.message}</p>
@@ -55,7 +55,7 @@ export const FiscalDateWarningBanner: React.FC<FiscalDateWarningBannerProps> = (
         className="shrink-0 inline-flex items-center gap-1 t-cap font-semibold underline underline-offset-2 opacity-85 hover:opacity-100 cursor-pointer"
       >
         <span>{isAr ? 'الإعدادات' : isFr ? 'Clôture' : 'Settings'}</span>
-        <ExternalLink size={12} />
+        <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
       </button>
     </div>
   );

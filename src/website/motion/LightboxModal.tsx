@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { WebsiteLanguage } from '../../types';
 import { getWebsiteStrings } from '../resources/i18n';
 import { useDialogFocusTrap } from './useDialogFocusTrap';
@@ -66,9 +66,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
           aria-label={s.close}
           onClick={onClose}
         >
-          <svg viewBox="0 0 14 14" aria-hidden="true">
-            <path d="M2 2l10 10M12 2L2 12" />
-          </svg>
+          <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
         {items.length > 1 && (
@@ -79,7 +77,11 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               onClick={() => onNavigate((activeIndex - 1 + items.length) % items.length)}
               className="ib pv start-4"
             >
-              {lang === 'ar' ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
+              {lang === 'ar' ? (
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
+              )}
             </button>
             <button
               type="button"
@@ -87,7 +89,11 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               onClick={() => onNavigate((activeIndex + 1) % items.length)}
               className="ib nx end-4"
             >
-              {lang === 'ar' ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+              {lang === 'ar' ? (
+                <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+              )}
             </button>
           </>
         )}

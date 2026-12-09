@@ -820,7 +820,7 @@ export const LegalVaultView: React.FC<any> = () => {
         {
           id: 'inspect',
           label: isAr ? 'معاينة' : 'Inspecter',
-          icon: <Eye className="w-[15px] h-[15px]" />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: (e) => {
             setDrawerOpenerEl(e.currentTarget);
             setSelectedItem(item);
@@ -833,13 +833,13 @@ export const LegalVaultView: React.FC<any> = () => {
           {
             id: 'edit',
             label: isAr ? 'تعديل' : 'Modifier',
-            icon: <Edit className="w-[15px] h-[15px]" />,
+            icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
             onClick: () => openEditModal(item),
           },
           {
             id: 'del',
             label: isAr ? 'سحب' : 'Retirer',
-            icon: <Trash2 className="w-[15px] h-[15px]" />,
+            icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
             isDanger: true,
             onClick: () => handleDelete(item),
           }
@@ -856,7 +856,7 @@ export const LegalVaultView: React.FC<any> = () => {
         {
           id: 'inspect',
           label: isAr ? 'بطاقة الوثيقة' : 'Fiche Pièce',
-          icon: <Eye className="w-3.5 h-3.5" />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => {
             setSelectedItem(item);
             setActiveTab('piece');
@@ -865,7 +865,7 @@ export const LegalVaultView: React.FC<any> = () => {
         {
           id: 'certify',
           label: isAr ? 'فحص SHA-256' : 'Empreinte SHA-256',
-          icon: <FileCheck className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><FileCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
           onClick: () => handleCertifyHash(item),
         },
       ];
@@ -874,13 +874,13 @@ export const LegalVaultView: React.FC<any> = () => {
           {
             id: 'edit',
             label: isAr ? 'تعديل' : 'Modifier',
-            icon: <Edit className="w-3.5 h-3.5" />,
+            icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
             onClick: () => openEditModal(item),
           },
           {
             id: 'delete',
             label: isAr ? 'سحب' : 'Retirer',
-            icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
             onClick: () => handleDelete(item),
           }
         );
@@ -1001,7 +1001,7 @@ export const LegalVaultView: React.FC<any> = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
-              {targetScope === 'notaire' ? <Scroll size={16} /> : <Lock size={16} />}
+              {targetScope === 'notaire' ? <Scroll size={20} strokeWidth={1.8} aria-hidden="true" /> : <Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
             </div>
 
             <div>
@@ -1024,7 +1024,7 @@ export const LegalVaultView: React.FC<any> = () => {
               <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                 {i.code}
                 {pinnedIds.has(i.id) && (
-                  <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 )}
               </div>
               <div className="t-cap text-[var(--muted)]">{i.depositDate}</div>
@@ -1069,7 +1069,7 @@ export const LegalVaultView: React.FC<any> = () => {
         sortable: true,
         renderCell: (i) => (
           <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate">
               {resolveRecordBranch(i, branchesById, currentBranch, language).name}
             </span>
@@ -1212,7 +1212,7 @@ export const LegalVaultView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={targetScope === 'notaire' ? <Scroll size={22} /> : <Lock size={22} />}
+        icon={targetScope === 'notaire' ? <Scroll size={20} strokeWidth={1.8} aria-hidden="true" /> : <Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={roleMetadata.title}
         secondaryActions={
           <div className="flex items-center gap-2 flex-wrap">
@@ -1220,7 +1220,7 @@ export const LegalVaultView: React.FC<any> = () => {
               variant="outline"
               size="sm"
               onClick={() => setIsScannerOpen(true)}
-              icon={<QrCode size={14} />}
+              icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
               className="whitespace-nowrap shrink-0"
             >
               {isAr ? 'مسح وثيقة' : isEn ? 'Scan Exhibit' : 'Scanner Pièce'}
@@ -1230,7 +1230,7 @@ export const LegalVaultView: React.FC<any> = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => setIsStudioModalOpen(true)}
-                icon={<FileSignature size={14} />}
+                icon={<FileSignature size={16} strokeWidth={2} aria-hidden="true" />}
                 className="whitespace-nowrap shrink-0"
               >
                 {isAr ? 'النماذج والتوقيع' : isEn ? 'Templates & Sign' : 'Modèles & Signature'}
@@ -1240,7 +1240,7 @@ export const LegalVaultView: React.FC<any> = () => {
               variant="ghost"
               size="sm"
               onClick={handleExportBordereau}
-              icon={<Download size={14} />}
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
               className="whitespace-nowrap shrink-0"
             >
               {isAr ? 'جدول الإرسال' : 'Bordereau'}
@@ -1271,7 +1271,7 @@ export const LegalVaultView: React.FC<any> = () => {
           data-sq="card"
           className="p-[var(--s3,12px)] bg-[var(--pod)] text-[var(--text-1)] dark:text-white t-small flex items-center gap-[var(--s2,8px)]"
         >
-          <Lock size={16} className="text-[var(--brand-text)] shrink-0" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
           <span>{t('legal_vault_filing_only_banner', language)}</span>
         </div>
       )}
@@ -1453,7 +1453,7 @@ export const LegalVaultView: React.FC<any> = () => {
             {
               id: 'certify',
               label: isAr ? 'فحص البصمة SHA-256' : 'Empreinte SHA-256',
-              icon: <FileCheck size={14} />,
+              icon: <FileCheck size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleCertifyHash(item),
             },
           ]}
@@ -1615,7 +1615,7 @@ export const LegalVaultView: React.FC<any> = () => {
                       <AtriumButton
                         variant="outline"
                         size="sm"
-                        icon={<Share2 size={13} />}
+                        icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => setShareVaultItem(item)}
                       >
                         {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
@@ -1627,7 +1627,7 @@ export const LegalVaultView: React.FC<any> = () => {
                 <InspectorSection index={2}>
                   <InspectorWideButton
                     label={isAr ? 'طباعة نسخة مع الختم الرسمي' : 'Imprimer avec Cachet Légal'}
-                    icon={<Printer size={14} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setSealPrintItem(item)}
                   />
                 </InspectorSection>
@@ -1674,7 +1674,7 @@ export const LegalVaultView: React.FC<any> = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label={isAr ? 'فحص البصمة الرقمية' : 'Vérifier Empreinte SHA-256'}
-                    icon={<FileCheck size={14} />}
+                    icon={<FileCheck size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() => handleCertifyHash(item)}
                   />
@@ -1691,7 +1691,7 @@ export const LegalVaultView: React.FC<any> = () => {
                     {
                       id: 'hash',
                       label: isAr ? 'فحص البصمة' : 'Vérifier SHA-256',
-                      icon: <FileCheck size={16} />,
+                      icon: <FileCheck size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleCertifyHash(item),
                     },
@@ -1700,7 +1700,7 @@ export const LegalVaultView: React.FC<any> = () => {
                           {
                             id: 'edit',
                             label: isAr ? 'تعديل' : 'Modifier',
-                            icon: <Edit size={16} />,
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => openEditModal(item),
                           },
                         ]
@@ -1708,7 +1708,7 @@ export const LegalVaultView: React.FC<any> = () => {
                     {
                       id: 'seal',
                       label: isAr ? 'الختم الرسمي' : 'Sceau Légal',
-                      icon: <Printer size={16} />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setActiveTab('sceau'),
                     },
                   ]}
@@ -1792,7 +1792,7 @@ export const LegalVaultView: React.FC<any> = () => {
                 data-sq-border="none"
                 className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
-                {targetScope === 'notaire' ? <Scroll size={20} /> : <Lock size={20} />}
+                {targetScope === 'notaire' ? <Scroll size={20} strokeWidth={1.8} aria-hidden="true" /> : <Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
               </div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {vaultToEdit
@@ -1811,7 +1811,7 @@ export const LegalVaultView: React.FC<any> = () => {
               onClick={() => setIsModalOpen(false)}
               className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 

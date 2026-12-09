@@ -320,13 +320,13 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
       {
         id: 'packages',
         label: L('Packages & Gift Cards', 'Forfaits & Cartes Cadeaux', 'الباقات والهدايا'),
-        icon: <Gift size={16} />,
+        icon: <Gift size={20} strokeWidth={1.8} aria-hidden="true" />,
         renderContent: () => <SalonPackagesConsentPanel mode="packages" />,
       },
       {
         id: 'consent',
         label: L('Tattoo & Laser Consent', 'Consentement & Photos', 'الموافقة الطبية'),
-        icon: <ShieldCheck size={16} />,
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         renderContent: () => <SalonPackagesConsentPanel mode="consent" />,
       },
     ];
@@ -336,7 +336,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
     <AtriumButton
       variant="secondary"
       size="md"
-      icon={<Plus size={15} />}
+      icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
       onClick={handleOpenCreateModal}
       data-guide-action="add-service"
     >
@@ -350,7 +350,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
         category="appointment_service"
         headerTitle={L('Services & Boutique', 'Soins & Boutique', 'الخدمات والمتجر')}
         headerSubtitle={currentBranch?.name}
-        headerIcon={<Scissors size={22} />}
+        headerIcon={<Scissors size={20} strokeWidth={1.8} aria-hidden="true" />}
         catalogItems={catalogItems}
         initialTab="catalogue"
         verticalTabs={verticalTabs}
@@ -400,7 +400,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
               aria-label={L('Close', 'Fermer', 'إغلاق')}
               className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveService} className="space-y-4">
@@ -566,7 +566,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
                     corner={10}
                   />
                   <Button type="button" tone="soft" size={36} onClick={handleAddConsumable}>
-                    <Plus size={14} />
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" />
                   </Button>
                 </div>
                 {formConsumables.length > 0 && (
@@ -586,7 +586,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
                           }
                           className="text-rose-600 hover:text-rose-700 cursor-pointer"
                         >
-                          <X size={12} />
+                          <X size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </span>
                     ))}

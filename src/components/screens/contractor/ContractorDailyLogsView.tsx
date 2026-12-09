@@ -941,19 +941,19 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       {
         id: 'print',
         label: isAr ? 'طباعة' : 'PV',
-        icon: <Printer size={14} />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setPvLogToPrint(log),
       },
       {
         id: 'hse',
         label: 'HSE',
-        icon: <ShieldCheck size={14} />,
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenHseAudit(log),
       },
       {
         id: 'pin',
         label: pinnedLogIds.has(log.id) ? (isAr ? 'إلغاء التثبيت' : 'Détacher') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin size={14} />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleTogglePinLog(log.id),
       },
     ],
@@ -965,13 +965,13 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       {
         id: 'print',
         label: isAr ? 'طباعة PV' : 'Imprimer PV',
-        icon: <Printer size={14} />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setPvLogToPrint(log),
       },
       {
         id: 'duplicate',
         label: isAr ? 'تكرار' : 'Dupliquer',
-        icon: <Copy size={14} />,
+        icon: <Copy size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           const dup: ContractorDailyLog = {
             ...log,
@@ -986,7 +986,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       {
         id: 'pin',
         label: pinnedLogIds.has(log.id) ? (isAr ? 'إلغاء التثبيت' : 'Détacher') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin size={14} />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleTogglePinLog(log.id),
       },
     ],
@@ -1002,7 +1002,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (log) => (
           <div className="flex items-center gap-2 tabular-nums font-semibold t-small text-[var(--ink)]">
-            <Calendar size={13} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{log.date}</span>
           </div>
         ),
@@ -1013,7 +1013,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         width: '1.2*',
         renderCell: (log) => (
           <span className="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 t-small font-semibold flex items-center gap-1 w-max">
-            <Sun size={12} />
+            <Sun size={20} strokeWidth={1.8} aria-hidden="true" />
             {log.weather}
           </span>
         ),
@@ -1025,7 +1025,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (log) => (
           <span className="px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 t-small font-semibold flex items-center gap-1 w-max">
-            <Users size={12} />
+            <Users size={20} strokeWidth={1.8} aria-hidden="true" />
             {log.headcountWorkers} ouvriers
           </span>
         ),
@@ -1049,7 +1049,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
           const b = resolveRecordBranch(log, branchesById, currentBranch, language);
           return (
             <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -1061,7 +1061,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         width: '1.4*',
         renderCell: (log) => (
           <div className="flex items-center gap-2 t-cap text-[var(--atr-ink-2)]">
-            <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate font-medium">{log.supervisorSignature}</span>
           </div>
         ),
@@ -1098,7 +1098,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Calendar size={22} />}
+        icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'اليومية' : isEn ? 'Site Log' : 'Journal'}
         primaryAction={{
           label:
@@ -1120,7 +1120,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               type="button"
               tone="soft"
               size={36}
-              leading={<QrCode size={14} />}
+              leading={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setIsScannerOpen(true)}
             >
               {isAr ? 'مسح مادة / آلية' : isEn ? 'Scan Material / Eq' : 'Scanner Matériel / BSM'}
@@ -1144,37 +1144,37 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         options={[
           {
             value: 'logs',
-            icon: <Calendar size={14} />,
+            icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
             label: isAr ? 'محاضر الورشة والحضور' : 'Journaux & Effectifs',
             count: projectLogs.length,
           },
           {
             value: 'concrete',
-            icon: <Layers size={14} />,
+            icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
             label: isAr ? 'صبات الخرسانة ومطابقة CTC' : 'Coulées Béton & CTC (28j)',
             count: projectConcretePours.length,
           },
           {
             value: 'equipment',
-            icon: <Fuel size={14} />,
+            icon: <Fuel size={16} strokeWidth={2} aria-hidden="true" />,
             label: isAr ? 'ساعات العتاد والوقود' : 'Parc Engins & Gasoil',
             count: projectEquipmentLogs.length,
           },
           {
             value: 'hse',
-            icon: <ShieldCheck size={14} />,
+            icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
             label: isAr ? 'حوادث السلامة HSE' : 'Incidents & Audits HSE',
             count: projectSafetyIncidents.length,
           },
           {
             value: 'materials',
-            icon: <PackageCheck size={14} />,
+            icon: <PackageCheck size={16} strokeWidth={2} aria-hidden="true" />,
             label: isAr ? 'مخزون المواد والطلبات' : 'Matériaux & Réquisitions',
             count: projectRequisitions.length,
           },
           {
             value: 'payroll',
-            icon: <HardHat size={14} />,
+            icon: <HardHat size={16} strokeWidth={2} aria-hidden="true" />,
             label: isAr ? 'العمال اليوميون' : 'Paie Journaliers',
             count: projectDailyPayrolls.length,
           },
@@ -1321,19 +1321,19 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: isAr ? 'طباعة PV' : 'Imprimer PV',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setPvLogToPrint(log),
               },
               {
                 id: 'hse',
                 label: isAr ? 'تأكيد السلامة' : 'Audit HSE',
-                icon: <ShieldCheck size={14} />,
+                icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleOpenHseAudit(log),
               },
               {
                 id: 'duplicate',
                 label: isAr ? 'تكرار المحضر' : 'Dupliquer Log',
-                icon: <Copy size={14} />,
+                icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   const dup: ContractorDailyLog = {
                     ...log,
@@ -1372,7 +1372,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             <AtriumButton
               variant="primary"
               onClick={() => setIsConcreteModalOpen(true)}
-              icon={<Plus size={14} />}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isAr ? 'صبة خرسانة جديدة' : 'Nouvelle Coulée'}
             </AtriumButton>
@@ -1408,7 +1408,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="tabular-nums t-small font-semibold text-[var(--ink)] flex items-center gap-2">
-                        <Calendar size={13} className="text-[var(--brand-text)]" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {pour.pourDate}
                       </span>
                       <span className="px-2 py-1 rounded-full t-small font-semibold bg-[var(--pri)]/15 text-[var(--brand-text)]">
@@ -1495,7 +1495,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                       className="p-3 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 space-y-1"
                     >
                       <div className="flex items-center gap-2 font-semibold t-small">
-                        <AlertOctagon size={13} className="text-rose-600 shrink-0" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><AlertOctagon size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                         <span>CRITICAL: Échec 28j — Signature bloquée</span>
                       </div>
                       <p className="t-cap leading-tight">{eval28.message}</p>
@@ -1508,7 +1508,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                       className="p-3 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 space-y-1"
                     >
                       <div className="flex items-center gap-2 font-semibold t-small">
-                        <AlertOctagon size={13} className="text-amber-600 shrink-0" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertOctagon size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                         <span>Alerte CTC : Lockout Décoffrage</span>
                       </div>
                       <p className="t-cap leading-tight">
@@ -1523,7 +1523,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                       style={{ '--sq-stroke': 'rgba(16, 185, 129, 0.35)' } as React.CSSProperties}
                       className="p-2 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 flex items-center gap-2 t-small font-semibold"
                     >
-                      <CheckCircle2 size={13} className="shrink-0" />
+                      <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" className="shrink-0" />
                       <span>{pour.signoffStatus === 'SignedOff' ? 'Signé CTC 28j · Conforme' : eval28.alertLevel === 'OK' ? 'Prêt pour signature CTC 28j' : 'Conforme 7j · En attente 28j'}</span>
                     </div>
                   )}
@@ -1541,7 +1541,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               <h2 className="t-label font-semibold text-[var(--ink)]">
                 {isAr ? 'سجل حوادث السلامة والتفتيش HSE' : 'Registre Incidents & Audits Sécurité HSE'}
               </h2>
-              <AtriumButton variant="primary" size="sm" onClick={() => setIsHseModalOpen(true)} icon={<Plus size={14} />}>
+              <AtriumButton variant="primary" size="sm" onClick={() => setIsHseModalOpen(true)} icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'تصريح حادث HSE' : 'Déclarer Incident / Audit HSE'}
               </AtriumButton>
             </div>
@@ -1582,7 +1582,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               <LabelInput field="reqMatName" label={isAr ? 'المادة' : 'Matériau'} value={reqMatName} onChange={setReqMatName} />
               <LabelInput field="reqQty" label={isAr ? 'الكمية' : 'Quantité'} type="number" value={reqQty} onChange={setReqQty} />
               <LabelInput field="reqCost" label={isAr ? 'التكلفة الأحادية (دج)' : 'Prix unitaire (DZD)'} type="number" value={reqUnitCost} onChange={setReqUnitCost} />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={14} />}>
+              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'طلب تموين BSM' : 'Émettre Réquisition'}
               </Button>
             </form>
@@ -1643,7 +1643,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               <LabelInput field="pwRole" label={isAr ? 'المهنة' : 'Qualification'} value={payrollRole} onChange={setPayrollRole} />
               <LabelInput field="pwDays" label={isAr ? 'الأيام' : 'Jours'} type="number" value={payrollDays} onChange={setPayrollDays} />
               <LabelInput field="pwRate" label={isAr ? 'الأجر اليومي' : 'Tarif/j (DZD)'} type="number" value={payrollRate} onChange={setPayrollRate} />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={14} />}>
+              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'تسجيل الأجر' : 'Enregistrer Paie'}
               </Button>
             </form>
@@ -1696,7 +1696,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 variant="primary"
                 size="sm"
                 onClick={() => setIsEquipmentModalOpen(true)}
-                icon={<Plus size={14} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {isAr ? 'تسجيل ساعات ووقود' : 'Nouveau Relevé'}
               </AtriumButton>
@@ -1844,13 +1844,13 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               {
                 id: 'audit-fuel',
                 label: isAr ? 'فحص' : 'Contrôle',
-                icon: <Eye size={14} />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setFuelAuditLog(log),
               },
               {
                 id: 'pin',
                 label: pinnedEquipmentIds.has(log.id) ? 'Détacher' : 'Épingler',
-                icon: <Pin size={14} />,
+                icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleTogglePinEquipment(log.id),
               },
             ]}
@@ -1858,13 +1858,13 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               {
                 id: 'new-log',
                 label: isAr ? 'إضافة' : 'Nouveau Relevé',
-                icon: <Plus size={14} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setIsEquipmentModalOpen(true),
               },
               {
                 id: 'pin',
                 label: pinnedEquipmentIds.has(log.id) ? 'Détacher' : 'Épingler',
-                icon: <Pin size={14} />,
+                icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleTogglePinEquipment(log.id),
               },
             ]}
@@ -1999,14 +1999,14 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                     {
                       id: 'print',
                       label: isAr ? 'طباعة' : 'Imprimer PV',
-                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => setPvLogToPrint(log),
                     },
                     {
                       id: 'duplicate',
                       label: isAr ? 'تكرار' : 'Dupliquer',
-                      icon: <Copy className="w-[18px] h-[18px]" />,
+                      icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         const dup: ContractorDailyLog = {
                           ...log,
@@ -2021,7 +2021,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                     {
                       id: 'hse',
                       label: 'Audit HSE',
-                      icon: <ShieldCheck className="w-[18px] h-[18px]" />,
+                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleOpenHseAudit(log),
                     },
                   ]}
@@ -2061,7 +2061,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2">
-                  <Calendar size={20} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <h3 className="font-semibold t-card text-[var(--ink)]">
                     {isAr ? 'محضر ورشة يومي وتعداد المهن' : 'Nouveau Rapport Journalier & Pointage'}
                   </h3>
@@ -2072,7 +2072,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   onClick={() => setIsLogModalOpen(false)}
                   className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             <form onSubmit={handleCreateLog} className="space-y-4">
@@ -2148,7 +2148,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                           data-sq-border="none"
                           className="w-6 h-6 bg-[var(--chip)] flex items-center justify-center text-[var(--atr-ink-2)] hover:bg-[var(--hover)] cursor-pointer"
                         >
-                          <Minus size={12} />
+                          <Minus size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                         <button
                           type="button"
@@ -2157,7 +2157,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                           data-sq-border="none"
                           className="w-6 h-6 bg-[var(--chip)] flex items-center justify-center text-[var(--atr-ink-2)] hover:bg-[var(--hover)] cursor-pointer"
                         >
-                          <Plus size={12} />
+                          <Plus size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -2239,7 +2239,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2">
-                  <Layers size={20} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <h3 className="font-semibold t-card text-[var(--ink)]">
                     {isAr
                       ? 'تسجيل صبة خرسانة وعينات مخبرية CTC'
@@ -2252,7 +2252,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   onClick={() => setIsConcreteModalOpen(false)}
                   className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             <form onSubmit={handleCreateConcretePour} className="space-y-4">
@@ -2411,7 +2411,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2">
-                  <Fuel size={20} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Fuel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <h3 className="font-semibold t-card text-[var(--ink)]">
                     {isAr ? 'تسجيل ساعات عمل الآلية والوقود' : 'Relevé Compteur Horaire & Plein Gasoil'}
                   </h3>
@@ -2422,7 +2422,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   onClick={() => setIsEquipmentModalOpen(false)}
                   className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             <form onSubmit={handleCreateEquipmentLog} className="space-y-4">
@@ -2616,7 +2616,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             >
               <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
                 <div className="flex items-center gap-2">
-                  <Fuel size={18} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Fuel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <h3 className="font-semibold t-label text-[var(--ink)]">
                     {isAr ? 'تدقيق استهلاك الوقود' : 'Contrôle Ratio Gasoil'}
                   </h3>
@@ -2627,7 +2627,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <div className="space-y-2 t-cap">
@@ -2694,7 +2694,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
-              <ShieldCheck size={18} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="font-semibold t-label text-[var(--ink)]">
                 {isAr ? 'تسجيل حادث / مراقبة السلامة HSE' : 'Audit & Déclaration Incident HSE'}
               </h3>
@@ -2705,7 +2705,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleCreateHseIncident} className="space-y-4">

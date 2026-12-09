@@ -252,7 +252,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                     onClick={() => onDeleteHeldTicket(h.id)}
                     className="w-7 h-7 rounded-[7px] grid place-items-center text-[var(--atr-danger)] hover:bg-[var(--atr-soft)] cursor-pointer shrink-0"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -280,7 +280,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                   discDrawerOpen || ticketDiscountPct > 0 ? 'bg-[var(--on-pri)]/15' : 'bg-[var(--chip)]'
                 }`}
               >
-                <Percent size={15} />
+                <Percent size={16} strokeWidth={2} aria-hidden="true" />
               </span>
               <span className="truncate">{strings.actDiscount}</span>
             </button>
@@ -292,7 +292,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[var(--ink)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
             >
               <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--chip)]">
-                <Gift size={15} />
+                <Gift size={16} strokeWidth={2} aria-hidden="true" />
               </span>
               <span className="truncate">{strings.actFree}</span>
             </button>
@@ -302,10 +302,10 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               data-no-liquid="true"
               disabled={!hasCartItems}
               onClick={onHoldTicket}
-              className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[var(--ink)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[var(--ink)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--chip)]">
-                <Pause size={15} />
+                <Pause size={16} strokeWidth={2} aria-hidden="true" />
               </span>
               <span className="truncate">{strings.actHold}</span>
             </button>
@@ -318,10 +318,10 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                 setDiscDrawerOpen(false);
                 handleRecallClick();
               }}
-              className="boutique-action-btn relative h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[var(--ink)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="boutique-action-btn relative h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[var(--ink)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--chip)]">
-                <RotateCcw size={15} />
+                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
               </span>
               <span className="truncate">{strings.actRecall}</span>
               {heldTickets.length > 0 && (
@@ -338,7 +338,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[var(--ink)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
             >
               <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--chip)]">
-                <FileText size={15} />
+                <FileText size={16} strokeWidth={2} aria-hidden="true" />
               </span>
               <span className="truncate">{strings.actNote}</span>
             </button>
@@ -350,7 +350,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[var(--ink)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
             >
               <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--chip)]">
-                <Hash size={15} />
+                <Hash size={16} strokeWidth={2} aria-hidden="true" />
               </span>
               <span className="truncate">{strings.actQuantity}</span>
             </button>
@@ -363,7 +363,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                 className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[var(--ink)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
               >
                 <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--chip)]">
-                  <Undo2 size={15} />
+                  <Undo2 size={16} strokeWidth={2} aria-hidden="true" />
                 </span>
                 <span className="truncate">{strings.actReturn}</span>
               </button>
@@ -376,7 +376,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[var(--ink)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
             >
               <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--chip)]">
-                <Printer size={15} />
+                <Printer size={16} strokeWidth={2} aria-hidden="true" />
               </span>
               <span className="truncate">{strings.actPrint}</span>
             </button>
@@ -407,12 +407,12 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                   {
                     value: 'Cash',
                     label: strings.payCash,
-                    icon: <Banknote size={15} />,
+                    icon: <Banknote size={16} strokeWidth={2} aria-hidden="true" />,
                   },
                   {
                     value: 'Card',
                     label: strings.payCib,
-                    icon: <CreditCard size={15} />,
+                    icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
                   },
                 ]}
               />
@@ -451,7 +451,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                       data-no-liquid="true"
                       disabled={!hasCartItems}
                       onClick={onOpenSplitModal}
-                      className="h-[28px] px-2 rounded-[8px] border border-[var(--line)] bg-[var(--app)] text-[12px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-45"
+                      className="h-[28px] px-2 rounded-[8px] border border-[var(--line)] bg-[var(--app)] text-[12px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-40"
                     >
                       {strings.paySplit}
                     </button>
@@ -481,7 +481,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                       }
                       className="h-[32px] px-2.5 rounded-[8px] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
                     >
-                      <LockOpen size={13} />
+                      <LockOpen size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{strings.openDrawerBtn}</span>
                     </button>
                   </div>
@@ -541,7 +541,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                 disabled={cantPay}
                 onClick={handleCheckoutSubmit}
                 data-guide-action="pos-checkout"
-                icon={<Check size={18} />}
+                icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
                 className="boutique-pay-cta w-full mt-auto !h-[52px] xl:!h-[56px] text-[15px] font-semibold"
               >
                 {strings.chargeCta(totalToPay.toLocaleString('fr-FR'))}
@@ -554,7 +554,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               disabled={!hasCartItems}
               onClick={handleCheckoutSubmit}
               data-guide-action="pos-checkout"
-              icon={<Check size={18} />}
+              icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
               className="boutique-pay-cta w-full mt-auto !h-[52px] xl:!h-[56px] text-[15px] font-semibold"
             >
               {strings.sendToKitchenCta}

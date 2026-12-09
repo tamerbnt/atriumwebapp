@@ -127,7 +127,7 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
             <AtriumButton
               variant="secondary"
               size="xs"
-              icon={<Download size={13} />}
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => void renderCardOrLabelPngBlob(buildCardParams()).then((b) => downloadBlobFile(b, `${reportCode.toLowerCase()}.png`))}
             >
               PNG
@@ -135,7 +135,7 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
             <AtriumButton
               variant="secondary"
               size="xs"
-              icon={<FileCode2 size={13} />}
+              icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `${reportCode.toLowerCase()}.svg`)}
             >
               SVG
@@ -143,7 +143,7 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
             <AtriumButton
               variant="secondary"
               size="xs"
-              icon={<Share2 size={13} />}
+              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setShareOpen(true)}
             >
               {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
@@ -151,7 +151,7 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
             <AtriumButton
               variant="primary"
               size="xs"
-              icon={<Printer size={14} />}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => window.print()}
             >
               {isAr ? 'طباعة A4' : isEn ? 'Print A4' : 'Imprimer A4'}
@@ -162,7 +162,7 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
               aria-label="Close"
               className="p-1.5 text-[var(--hero-m)] hover:text-[var(--hero-t)] cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -209,7 +209,7 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
           </div>
 
           <div className="flex items-start gap-2.5 p-3 rounded-lg border border-amber-400 bg-amber-50 text-amber-950 text-xs">
-            <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-700" />
+            <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <span className="font-medium">{disclaimer}</span>
           </div>
 

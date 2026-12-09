@@ -85,13 +85,13 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
 }) => {
   const viewSwitcherOptions = useMemo(() => {
     const opts: SegmentedOption[] = [
-      { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': 'List View' },
-      { value: 'grid', icon: <LayoutGrid className="w-4 h-4" />, 'aria-label': 'Grid View' },
+      { value: 'list', icon: <List size={20} strokeWidth={1.8} aria-hidden="true" />, 'aria-label': 'List View' },
+      { value: 'grid', icon: <LayoutGrid size={20} strokeWidth={1.8} aria-hidden="true" />, 'aria-label': 'Grid View' },
     ];
     if (showCalendarToggle) {
       opts.push({
         value: 'calendar',
-        icon: <Calendar className="w-4 h-4" />,
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
         'aria-label': 'Calendar View',
       });
     }
@@ -280,15 +280,9 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                 }
                 aria-expanded={isFilterModalOpen}
               >
-                <SlidersHorizontal
-                  size={16}
-                  strokeWidth={1.5}
-                  className={
-                    hasActiveAdvancedFilters
+                <span className={`inline-flex items-center justify-center shrink-0 ${hasActiveAdvancedFilters
                       ? 'text-[var(--brand-text)]'
-                      : 'text-[var(--muted)]'
-                  }
-                />
+                      : 'text-[var(--muted)]'}`}><SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" /></span>
                 <span>
                   {language === 'ar' ? 'مرشحات' : language === 'fr' ? 'Filtres' : 'Filters'}
                 </span>
@@ -297,13 +291,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                     {activeFiltersCount}
                   </span>
                 )}
-                <ChevronDown
-                  size={16}
-                  strokeWidth={1.5}
-                  className={`transition-transform duration-200 text-[var(--text-2)] dark:text-[var(--text-dark-2)] ${
-                    isFilterModalOpen ? 'rotate-180' : ''
-                  }`}
-                />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-2)] dark:text-[var(--text-dark-2)]"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-200 ${ isFilterModalOpen ? 'rotate-180' : '' }`} /></span>
               </button>
             </div>
           )}
@@ -377,7 +365,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                 }
                 aria-label={`Remove ${chip.label} filter`}
               >
-                <X size={12} strokeWidth={1.75} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </span>
           ))}

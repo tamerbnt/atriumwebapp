@@ -223,13 +223,13 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
 
   return (
     <VerticalHistoryScaffold<ContractorLedgerItem>
-      icon={<History size={22} />}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={l3('سجل الورشات والمشاريع BTP', 'Historique Chantiers & BTP', 'Construction History')}
       primaryAction={
         canOpenMembers
           ? {
               label: l3('المشاريع', 'Chantiers', 'Projects'),
-              icon: <HardHat size={16} />,
+              icon: <HardHat size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setScreen('members'),
             }
           : undefined
@@ -312,7 +312,7 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
         detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
-        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
+        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
       filterSections={
         stats.branchOptions.length > 0

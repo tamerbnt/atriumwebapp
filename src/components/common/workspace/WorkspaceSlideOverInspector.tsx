@@ -693,14 +693,14 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               {
                 id: 'switch_open',
                 label: dtxt(language, 'Open Business', 'Ouvrir activité', 'فتح المنشأة'),
-                icon: <ArrowUpRight className="w-4 h-4" />,
+                icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
                 primary: true,
                 onClick: () => onRequestSwitch(sc.businessId, undefined, 'home', sc.businessName),
               },
               {
                 id: 'finance',
                 label: dtxt(language, 'Open Finance', 'Finances', 'المالية'),
-                icon: <Sliders className="w-4 h-4" />,
+                icon: <Sliders size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () =>
                   onRequestSwitch(
                     sc.businessId,
@@ -714,7 +714,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               quickActions.push({
                 id: 'add_branch',
                 label: dtxt(language, 'Add Branch', 'Nouvelle agence', 'إضافة فرع'),
-                icon: <Plus className="w-4 h-4" />,
+                icon: <Plus size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () =>
                   onOpenLifecycleModal({ isOpen: true, mode: 'create_branch', businessId: sc.businessId }),
               });
@@ -757,7 +757,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               {
                 id: 'open_branch',
                 label: dtxt(language, 'Open Branch', 'Ouvrir site', 'فتح الفرع'),
-                icon: <ArrowUpRight className="w-4 h-4" />,
+                icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
                 primary: true,
                 onClick: () =>
                   onRequestSwitch(br.businessId, br.branchId, 'home', `${br.businessName} · ${br.branchName}`),
@@ -765,7 +765,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               {
                 id: 'log_visit',
                 label: dtxt(language, 'Log Visit', 'Visite audit', 'تسجيل زيارة'),
-                icon: <ClipboardCheck className="w-4 h-4" />,
+                icon: <ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => {
                   onClose();
                   onLogVisitTab();
@@ -776,7 +776,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               quickActions.push({
                 id: 'edit_branch',
                 label: dtxt(language, 'Edit Branch', 'Modifier', 'تعديل'),
-                icon: <Edit3 className="w-4 h-4" />,
+                icon: <Edit3 size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () =>
                   onOpenLifecycleModal({
                     isOpen: true,
@@ -820,7 +820,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               {
                 id: 'open_branch',
                 label: dtxt(language, 'Inspect Branch', 'Ouvrir site', 'معاينة الفرع'),
-                icon: <ArrowUpRight className="w-4 h-4" />,
+                icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
                 primary: true,
                 onClick: () => onRequestSwitch(al.businessId, al.branchId, 'home', al.title),
               },
@@ -829,7 +829,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               quickActions.push({
                 id: 'snooze',
                 label: dtxt(language, 'Snooze', 'Reporter', 'تأجيل'),
-                icon: <Clock className="w-4 h-4" />,
+                icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => onUpdateAlertStatus(al.id, 'snoozed'),
               });
             }
@@ -837,7 +837,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               quickActions.push({
                 id: 'resolve',
                 label: dtxt(language, 'Resolve', 'Résoudre', 'حل'),
-                icon: <CheckCircle2 className="w-4 h-4" />,
+                icon: <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
                 onClick: () => onUpdateAlertStatus(al.id, 'resolved', alertNoteDraft || 'Resolved in Workspace'),
               });
             }
@@ -866,7 +866,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'track',
                       label: dtxt(language, 'Log & Track', 'Suivre l’alerte', 'تتبع التنبيه'),
-                      icon: <BellRing className="w-4 h-4" />,
+                      icon: <BellRing size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () =>
                         onUpsertAlert({
@@ -881,7 +881,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'open_site',
                       label: dtxt(language, 'Open Branch', 'Ouvrir site', 'فتح الفرع'),
-                      icon: <ArrowUpRight className="w-4 h-4" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => onRequestSwitch(an.businessId, an.branchId, 'home', an.title),
                     },
                   ]}
@@ -908,7 +908,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                         tk.status === 'done'
                           ? dtxt(language, 'Reopen Task', 'Rouvrir', 'إعادة فتح')
                           : dtxt(language, 'Mark Done', 'Terminer', 'إنجاز'),
-                      icon: <Check className="w-4 h-4" />,
+                      icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => {
                         tasksService.updateTaskStatus({
@@ -924,7 +924,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'open_screen',
                       label: dtxt(language, 'Open Tasks', 'Ouvrir écran', 'فتح الشاشة'),
-                      icon: <ArrowUpRight className="w-4 h-4" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () =>
                         onRequestSwitch(tk.businessId, tk.branchId || undefined, targetScreen, tk.title),
                     },
@@ -953,7 +953,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'open_customer',
                       label: dtxt(language, 'Open Directory', 'Ouvrir fiche', 'فتح الملف'),
-                      icon: <ArrowUpRight className="w-4 h-4" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => onRequestSwitch(c.businessId, c.homeBranchId, screen, c.fullName),
                     },
@@ -984,7 +984,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'follow_up',
                       label: dtxt(language, 'Open Registrations', 'Suivre prospect', 'متابعة التسجيل'),
-                      icon: <ArrowUpRight className="w-4 h-4" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () =>
                         onRequestSwitch(activeItem.businessId, ld.facilityId, 'registrations', ld.fullName),
@@ -1010,7 +1010,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'open_sale',
                       label: dtxt(language, 'Open Sales Screen', 'Ouvrir ventes', 'فتح المبيعات'),
-                      icon: <ArrowUpRight className="w-4 h-4" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => onRequestSwitch(s.businessId, s.branchId, screen, `${s.number} · ${s.partyName}`),
                     },
@@ -1038,7 +1038,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'open_finance',
                       label: dtxt(language, 'Open Finance', 'Ouvrir finances', 'فتح المالية'),
-                      icon: <ArrowUpRight className="w-4 h-4" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => onRequestSwitch(cf.id, cf.defaultBranchId, 'finance', cf.name),
                     },
@@ -1067,7 +1067,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               actions.push({
                 id: 'dispatch',
                 label: dtxt(language, 'Dispatch Transfer', 'Expédier', 'إرسال التحويل'),
-                icon: <Send className="w-4 h-4" />,
+                icon: <Send size={20} strokeWidth={1.8} aria-hidden="true" />,
                 primary: true,
                 onClick: () => onTransitionTransfer(t.id, 'dispatch'),
               });
@@ -1076,7 +1076,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               actions.push({
                 id: 'receive',
                 label: dtxt(language, 'Mark Received', 'Réceptionner', 'تأكيد الاستلام'),
-                icon: <Package className="w-4 h-4" />,
+                icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
                 primary: true,
                 onClick: () => onTransitionTransfer(t.id, 'receive'),
               });
@@ -1085,7 +1085,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               actions.push({
                 id: 'open_stock',
                 label: dtxt(language, 'Open Warehouse', 'Ouvrir stock', 'فتح المخزون'),
-                icon: <ArrowUpRight className="w-4 h-4" />,
+                icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () =>
                   onRequestSwitch(
                     t.businessId,
@@ -1117,7 +1117,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'open_staff',
                       label: dtxt(language, 'Open Team Screen', 'Ouvrir équipe', 'فتح الفريق'),
-                      icon: <ArrowUpRight className="w-4 h-4" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () =>
                         onRequestSwitch(activeItem.businessId || '', activeItem.branchId, screen, m.fullName),
@@ -1143,7 +1143,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'website',
                       label: dtxt(language, 'Open Website', 'Site web', 'الموقع'),
-                      icon: <Globe className="w-4 h-4" />,
+                      icon: <Globe size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () =>
                         onRequestSwitch(
@@ -1156,7 +1156,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'crm',
                       label: 'CRM',
-                      icon: <Megaphone className="w-4 h-4" />,
+                      icon: <Megaphone size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () =>
                         onRequestSwitch(
                           mk.business.id,
@@ -1237,7 +1237,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'run',
                       label: dtxt(language, 'Run & Print A4', 'Exécuter A4', 'تشغيل وطباعة A4'),
-                      icon: <Printer className="w-4 h-4" />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => onGenerateSnapshotAndA4(rep.id, rep.title),
                     },
@@ -1261,7 +1261,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'download_a4',
                       label: 'A4 HTML',
-                      icon: <FileSpreadsheet className="w-4 h-4" />,
+                      icon: <FileSpreadsheet size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => onDownloadSnapshotHtml(snap),
                     },
@@ -1329,7 +1329,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'open_branch',
                       label: dtxt(language, 'Open Branch', 'Ouvrir site', 'فتح الفرع'),
-                      icon: <ArrowUpRight className="w-4 h-4" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () =>
                         onRequestSwitch(
@@ -1342,7 +1342,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'revoke',
                       label: dtxt(language, 'Revoke Scope', 'Révoquer', 'إلغاء الصلاحية'),
-                      icon: <X className="w-4 h-4" />,
+                      icon: <X size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         onRemoveRegionalAssignment(ra.id);
                         onClose();
@@ -1368,7 +1368,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'approve',
                       label: dtxt(language, 'Approve', 'Approuver', 'موافقة'),
-                      icon: <CheckCircle2 className="w-4 h-4" />,
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => {
                         onDecideApproval({
@@ -1382,7 +1382,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'reject',
                       label: dtxt(language, 'Reject', 'Refuser', 'رفض'),
-                      icon: <X className="w-4 h-4" />,
+                      icon: <X size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         onDecideApproval({
                           requestId: ap.id,
@@ -1412,7 +1412,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                     {
                       id: 'open_branch',
                       label: dtxt(language, 'Open Branch', 'Ouvrir site', 'فتح الفرع'),
-                      icon: <ArrowUpRight className="w-4 h-4" />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => onRequestSwitch(v.businessId, v.branchId, 'home', activeItem.branchName),
                     },
@@ -1524,13 +1524,13 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
             <InspectorSection index={0} title={dtxt(language, 'Workspace Switch & Management', 'Basculer & gérer', 'الانتقال والإدارة')}>
               <InspectorWideButton
                 label={dtxt(language, 'Switch & Open Business', 'Basculer vers cette activité', 'الانتقال إلى المنشأة')}
-                icon={<ArrowUpRight className="w-4 h-4" />}
+                icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => onRequestSwitch(sc.businessId, undefined, 'home', sc.businessName)}
               />
               {isOwnerOrExecutive && (
                 <InspectorWideButton
                   label={dtxt(language, 'Create New Branch', 'Ajouter une succursale', 'إضافة فرع جديد')}
-                  icon={<GitBranch className="w-4 h-4" />}
+                  icon={<GitBranch size={16} strokeWidth={2} aria-hidden="true" />}
                   tone="neutral"
                   onClick={() =>
                     onOpenLifecycleModal({ isOpen: true, mode: 'create_branch', businessId: sc.businessId })
@@ -1546,7 +1546,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
             <InspectorSection index={0} title={dtxt(language, 'Branch Operations', 'Actions succursale', 'عمليات الفرع')}>
               <InspectorWideButton
                 label={dtxt(language, 'Switch & Open Branch', 'Basculer vers cette succursale', 'الانتقال لهذا الفرع')}
-                icon={<ArrowUpRight className="w-4 h-4" />}
+                icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() =>
                   onRequestSwitch(br.businessId, br.branchId, 'home', `${br.businessName} · ${br.branchName}`)
                 }
@@ -1555,7 +1555,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                 <>
                   <InspectorWideButton
                     label={dtxt(language, 'Edit Branch Settings', 'Modifier la succursale', 'تعديل بيانات الفرع')}
-                    icon={<Edit3 className="w-4 h-4" />}
+                    icon={<Edit3 size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="neutral"
                     onClick={() =>
                       onOpenLifecycleModal({
@@ -1568,7 +1568,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                   />
                   <InspectorWideButton
                     label={dtxt(language, 'Archive or Delete Branch', 'Archiver / supprimer', 'أرشفة أو حذف الفرع')}
-                    icon={<Archive className="w-4 h-4" />}
+                    icon={<Archive size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() =>
                       onOpenLifecycleModal({
@@ -1597,7 +1597,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               {al.status !== 'resolved' && (
                 <InspectorWideButton
                   label={dtxt(language, 'Mark Resolved', 'Marquer résolue', 'تحديد كمحلول')}
-                  icon={<CheckCircle2 className="w-4 h-4" />}
+                  icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() =>
                     onUpdateAlertStatus(al.id, 'resolved', alertNoteDraft || 'Resolved in Workspace')
                   }
@@ -1605,7 +1605,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               )}
               <InspectorWideButton
                 label={dtxt(language, 'Open Facility Context', 'Ouvrir la succursale', 'الانتقال إلى الفرع')}
-                icon={<ArrowUpRight className="w-4 h-4" />}
+                icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
                 tone="neutral"
                 onClick={() => onRequestSwitch(al.businessId, al.branchId, 'home', al.title)}
               />
@@ -1617,7 +1617,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
             <InspectorSection index={0} title={dtxt(language, 'Manage Objective', 'Gérer l’objectif', 'إدارة الهدف')}>
               <InspectorWideButton
                 label={dtxt(language, 'Delete Objective', 'Supprimer l’objectif', 'حذف الهدف')}
-                icon={<Trash2 className="w-4 h-4" />}
+                icon={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                 tone="dark"
                 onClick={() => {
                   onDeleteGoal(activeItem.goal.id);
@@ -1632,12 +1632,12 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
             <InspectorSection index={0} title={dtxt(language, 'Report Actions', 'Actions rapport', 'إجراءات التقرير')}>
               <InspectorWideButton
                 label={dtxt(language, 'Run & Print A4 Pack', 'Exécuter et imprimer A4', 'تشغيل وطباعة A4')}
-                icon={<Printer className="w-4 h-4" />}
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => onGenerateSnapshotAndA4(activeItem.report.id, activeItem.report.title)}
               />
               <InspectorWideButton
                 label={dtxt(language, 'Delete Schedule', 'Supprimer planification', 'حذف الجدولة')}
-                icon={<Trash2 className="w-4 h-4" />}
+                icon={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                 tone="dark"
                 onClick={() => {
                   onDeleteScheduledReport(activeItem.report.id);
@@ -1741,7 +1741,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               {switchTarget ? (
                 <InspectorWideButton
                   label={dtxt(language, 'Switch & Open Facility', 'Basculer vers le site', 'الانتقال إلى الفرع')}
-                  icon={<ArrowUpRight className="w-4 h-4" />}
+                  icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() =>
                     onRequestSwitch(
                       switchTarget!.businessId,
@@ -1754,7 +1754,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               ) : (
                 <InspectorWideButton
                   label={dtxt(language, 'Close Inspector', 'Fermer la fiche', 'إغلاق اللوحة')}
-                  icon={<ShieldCheck className="w-4 h-4" />}
+                  icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
                   tone="neutral"
                   onClick={onClose}
                 />

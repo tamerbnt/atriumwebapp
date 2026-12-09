@@ -150,7 +150,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
                 data-sq-border="none"
                 className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
               >
-                <HardHat size={20} />
+                <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -166,7 +166,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
               onClick={onClose}
               className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 

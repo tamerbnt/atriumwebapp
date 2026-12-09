@@ -266,7 +266,7 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
               data-sq-border="none"
               className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"
             >
-              <Car size={20} />
+              <Car size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h3 className="font-semibold t-card text-[var(--ink)]">
@@ -282,7 +282,7 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -339,7 +339,7 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
               className="p-4 bg-orange-50/70 dark:bg-orange-950/30 space-y-2"
             >
               <div className="flex items-center gap-2 t-small font-semibold text-[var(--brand-text)]">
-                <Building2 size={15} />
+                <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>{isAr ? 'حساب أسطول الشركة المتعاقدة' : 'Compte Flotte Partenaire (Conventionné)'}</span>
               </div>
               <LabelSelect
@@ -529,7 +529,7 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
             <Button type="button" tone="soft" size={40} onClick={onClose}>
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button type="submit" tone="accent" size={40} leading={<Car size={15} />}>
+            <Button type="submit" tone="accent" size={40} leading={<Car size={16} strokeWidth={2} aria-hidden="true" />}>
               {vehicleToEdit
                 ? (isAr ? 'حفظ التعديلات' : 'Enregistrer les Modifications')
                 : (isAr ? 'تسجيل المركبة في الحظيرة' : 'Enregistrer le Véhicule')}

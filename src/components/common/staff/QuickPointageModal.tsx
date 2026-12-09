@@ -73,12 +73,12 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
             {
               value: 'in',
               label: isAr ? 'دخول' : isEn ? 'Clock In' : 'Entrée',
-              icon: <Clock size={16} strokeWidth={1.5} />,
+              icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
             },
             {
               value: 'out',
               label: isAr ? 'خروج' : isEn ? 'Clock Out' : 'Sortie',
-              icon: <Clock size={16} strokeWidth={1.5} />,
+              icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
             },
           ]}
         />
@@ -115,7 +115,7 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
             style={{ '--sq-stroke': 'var(--sq-css-card)' } as React.CSSProperties}
             className="p-[var(--s3,12px)] bg-[var(--ok-bg)] text-[var(--ok-fg)] t-label flex items-center gap-[var(--s2,8px)] animate-in fade-in"
           >
-            <CheckCircle2 size={16} strokeWidth={1.5} className="shrink-0" />
+            <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             <span>{successMessage}</span>
           </div>
         )}
@@ -149,7 +149,7 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
                 </div>
                 <span className="t-btn text-[var(--brand-text)] shrink-0 flex items-center gap-[var(--s1,4px)]">
                   <span>{punchType === 'in' ? (isAr ? 'دخول' : isEn ? 'In' : 'Entrée') : (isAr ? 'خروج' : isEn ? 'Out' : 'Sortie')}</span>
-                  <ArrowRight size={16} strokeWidth={1.5} className="rtl:rotate-180" />
+                  <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" className="rtl:rotate-180" />
                 </span>
               </div>
             ))}

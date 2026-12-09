@@ -114,19 +114,19 @@ export const MembershipStaffView: React.FC<any> = () => {
       {
         id: 'punch',
         label: isAr ? 'حضور' : isEn ? 'Punch In' : 'Pointer',
-        icon: <Fingerprint className="w-[15px] h-[15px]" />,
+        icon: <Fingerprint size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => foundation.handlePunchPointage(member.id),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit3 className="w-[15px] h-[15px]" />,
+        icon: <Edit3 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => foundation.handleOpenEdit(member),
       },
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => foundation.handleDeleteStaff(member),
       },
@@ -139,13 +139,13 @@ export const MembershipStaffView: React.FC<any> = () => {
       {
         id: 'punch',
         label: isAr ? 'تسجيل حضور' : isEn ? 'Clock In' : 'Pointer',
-        icon: <Fingerprint className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Fingerprint size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => foundation.handlePunchPointage(member.id),
       },
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit3 className="w-3.5 h-3.5" />,
+        icon: <Edit3 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => foundation.handleOpenEdit(member),
       },
       {
@@ -153,7 +153,7 @@ export const MembershipStaffView: React.FC<any> = () => {
         label: foundation.pinnedStaffIds.has(member.id)
           ? isAr ? 'إلغاء التثبيت' : isEn ? 'Unpin' : 'Détacher'
           : isAr ? 'تثبيت' : isEn ? 'Pin' : 'Épingler',
-        icon: <Pin className="w-3.5 h-3.5" />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           const next = new Set(foundation.pinnedStaffIds);
           if (next.has(member.id)) next.delete(member.id);
@@ -311,7 +311,7 @@ export const MembershipStaffView: React.FC<any> = () => {
         const b = resolveRecordBranch(member, branchesById, currentBranch, language);
         return (
           <div className="flex items-center gap-1 t-cap text-[var(--muted)] truncate">
-            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="truncate">{b.name}</span>
           </div>
         );
@@ -393,27 +393,27 @@ export const MembershipStaffView: React.FC<any> = () => {
                 value: 'directory',
                 label: isAr ? 'الفريق' : isEn ? 'Directory' : 'Annuaire',
                 tooltip: isAr ? 'دليل الفريق والمدربين' : isEn ? 'Staff Directory' : 'Annuaire & RH',
-                icon: <Users size={15} />,
+                icon: <Users size={16} strokeWidth={2} aria-hidden="true" />,
                 count: foundation.facilityStaff.length,
               },
               {
                 value: 'attendance',
                 label: isAr ? 'الحضور' : isEn ? 'Attendance' : 'Pointage',
                 tooltip: isAr ? 'الحضور والتوقيع اليومي' : isEn ? 'Attendance & Clock-in' : 'Pointage & Présence',
-                icon: <Clock size={15} />,
+                icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                 count: foundation.todayPresentCount,
               },
               {
                 value: 'payroll',
                 label: isAr ? 'الرواتب' : isEn ? 'Payroll' : 'Paie',
                 tooltip: isAr ? 'الرواتب والأجور وكشوف الأجر' : isEn ? 'Payroll & Slips' : 'Salaires & Paie',
-                icon: <DollarSign size={15} />,
+                icon: <DollarSign size={16} strokeWidth={2} aria-hidden="true" />,
               },
               {
                 value: 'history',
                 label: isAr ? 'الأرشيف' : isEn ? 'History' : 'Historique',
                 tooltip: isAr ? 'الأرشيف والسجلات الإدارية' : isEn ? 'History & Audits' : 'Historique & Audit',
-                icon: <History size={15} />,
+                icon: <History size={16} strokeWidth={2} aria-hidden="true" />,
               },
             ]}
           />

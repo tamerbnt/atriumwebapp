@@ -24,12 +24,12 @@
 }
 
 .root:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--atr-acc-text));
-  outline-offset: 3px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .root:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 

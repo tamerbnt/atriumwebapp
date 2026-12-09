@@ -222,9 +222,9 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] rounded-[var(--r-tile,12px)] bg-[var(--atr-hl)] [--sq-stroke:var(--sq-css-ctl)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
             >
               {pending2faPin ? (
-                <KeyRound size={20} strokeWidth={1.75} />
+                <KeyRound size={20} strokeWidth={1.8} aria-hidden="true" />
               ) : (
-                <Lock size={20} strokeWidth={1.75} />
+                <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
               )}
             </div>
             <div className="flex flex-col">
@@ -250,7 +250,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
               onClick={safeClose}
               className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full bg-[var(--chip)] border-0 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors"
             >
-              <X size={16} strokeWidth={1.5} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -262,7 +262,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
             data-sq-border="solid"
             className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-rose-500/10 [--sq-stroke:rgba(244,63,94,0.45)] flex items-center gap-[var(--s3,12px)] text-[var(--atr-danger)] t-small"
           >
-            <AlertCircle size={18} className="text-[var(--atr-danger)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <div className="flex flex-col">
               <span className="font-semibold text-[var(--ink)]">
                 {t('phase2_sec_pin_lockout_banner', language)}
@@ -295,7 +295,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
             </div>
           </div>
           <span className="inline-flex items-center gap-[var(--s1,4px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small shrink-0">
-            <UserCheck size={14} strokeWidth={1.75} /> {t('fast_switch_current_op', language)}
+            <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" /> {t('fast_switch_current_op', language)}
           </span>
         </div>
 
@@ -303,7 +303,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
           <form onSubmit={handleVerify2faSubmit} className="flex flex-col gap-[var(--s3,12px)]">
             <div className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-[var(--s2,8px)]">
               <div className="flex items-center gap-[var(--s2,8px)] text-[var(--brand-text)] t-small font-medium">
-                <Shield size={15} />
+                <Shield size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>
                   {pending2faName} — {t('phase2_sec_2fa_prompt_desc', language)}
                 </span>
@@ -336,7 +336,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                 }}
                 className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] t-btn flex items-center gap-[var(--s2,8px)] cursor-pointer"
               >
-                <ArrowLeft size={15} />
+                <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('phase2_sec_back_to_pin', language)}</span>
               </button>
 
@@ -459,7 +459,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
               }}
               className="t-btn text-[var(--brand-text)] hover:underline flex items-center gap-[var(--s1,4px)] cursor-pointer"
             >
-              <Sparkles size={16} strokeWidth={1.5} />
+              <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
               <span>{t('onboarding_title', language)}</span>
             </button>
           ) : (
@@ -478,7 +478,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
             }}
             className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] hover:bg-rose-500/15 text-[var(--ink)] hover:text-[var(--atr-danger)] t-btn flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
           >
-            <LogOut size={16} strokeWidth={1.5} />
+            <LogOut size={16} strokeWidth={2} aria-hidden="true" />
             <span>{t('topbar_logout', language)}</span>
           </button>
         </div>

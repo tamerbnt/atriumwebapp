@@ -559,7 +559,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
           style={{ '--sq-stroke': 'rgba(245,158,11,0.45)' } as React.CSSProperties}
           className="p-[var(--s3,12px)] bg-amber-50/80 dark:bg-amber-950/30 flex items-center gap-[var(--s3,12px)] t-small text-amber-900 dark:text-amber-200"
         >
-          <Lock size={16} strokeWidth={1.5} className="shrink-0" />
+          <Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
           <span>
             {L(
               'Read-only mode: fiscal parameters and business rules can only be modified by an Owner or Manager.',
@@ -606,7 +606,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       >
         <SettingsAccordionRow
           id="biz_identity"
-          icon={<Building2 size={18} strokeWidth={1.6} />}
+          icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={L('Business Identity & Logo', 'Identité du Commerce & Logo', 'هوية المنشأة والشعار')}
           summary={
             <span className="inline-flex items-center gap-1.5">
@@ -625,7 +625,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
           keepMounted={true}
           inlineControl={
             canEdit && expandGroup.isExpanded('biz_identity') ? (
-              <AtriumButton type="submit" size="sm" icon={<Save size={15} strokeWidth={1.5} />}>
+              <AtriumButton type="submit" size="sm" icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}>
                 {L('Save Identity', 'Enregistrer identité', 'حفظ الهوية')}
               </AtriumButton>
             ) : undefined
@@ -685,7 +685,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     )}
                     {logoError && (
                       <div className="t-cap text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1 pt-0.5">
-                        <AlertTriangle size={12} className="shrink-0" />
+                        <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                         <span>{logoError}</span>
                       </div>
                     )}
@@ -707,7 +707,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                       variant="secondary"
                       disabled={isUploadingLogo}
                       onClick={() => logoInputRef.current?.click()}
-                      icon={<ImagePlus size={15} strokeWidth={1.5} />}
+                      icon={<ImagePlus size={16} strokeWidth={2} aria-hidden="true" />}
                     >
                       {isUploadingLogo
                         ? L('Validating…', 'Validation…', 'جارٍ الفحص…')
@@ -721,7 +721,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                         size="sm"
                         variant="ghost"
                         onClick={handleRemoveLogo}
-                        icon={<Trash2 size={14} strokeWidth={1.5} />}
+                        icon={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                       >
                         {L('Remove', 'Retirer', 'إزالة')}
                       </AtriumButton>
@@ -812,7 +812,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
               <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="t-small font-semibold text-[var(--text-1)] inline-flex items-center gap-1.5">
-                    <Palette size={15} className="text-[var(--brand-text)]" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Palette size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     {L('Document & Tile Accent Color', "Couleur d'accent des documents", 'لون التمييز للمستندات والهوية')}
                   </span>
                   {canEdit && (
@@ -821,7 +821,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                       onClick={() => commitAccentHex(DEFAULT_ATRIUM_BRAND_HEX, true)}
                       className="inline-flex items-center gap-1 t-cap font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer"
                     >
-                      <RotateCcw size={12} />
+                      <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                       {L('Atrium Orange', 'Orange Atrium', 'البرتقالي الافتراضي')}
                     </button>
                   )}
@@ -846,7 +846,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                         }`}
                         style={{ backgroundColor: sw.hex, color: swText }}
                       >
-                        {active && <Check size={14} strokeWidth={2.4} />}
+                        {active && <Check size={16} strokeWidth={2} aria-hidden="true" />}
                       </button>
                     );
                   })}
@@ -887,7 +887,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 <div className="flex flex-wrap items-center gap-2">
                   {isAccentReadableOnPaper ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40 t-cap font-semibold tabular-nums">
-                      <CheckCircle2 size={13} className="shrink-0" />
+                      <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                       {L(
                         `Readable accent on paper · ${paperContrastFormatted}:1`,
                         `Accent lisible sur papier · ${paperContrastFormatted}:1`,
@@ -896,7 +896,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800/40 t-cap font-semibold tabular-nums">
-                      <AlertTriangle size={13} className="shrink-0" />
+                      <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                       {L(
                         `Light accent on paper (${paperContrastFormatted}:1) · Tile text adapted automatically`,
                         `Accent clair sur papier (${paperContrastFormatted}:1) · Texte sur la tuile adapté`,
@@ -982,7 +982,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         <div ref={fiscalRef}>
           <SettingsAccordionRow
             id="fiscal_profile"
-            icon={<Receipt size={18} strokeWidth={1.6} />}
+            icon={<Receipt size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('Tax Regime, Currency & Legal Identifiers', 'Régime Fiscal, Devise & Identifiants', 'النظام الضريبي والعملة والمعرفات')}
             summary={
               <span className="tabular-nums">
@@ -996,7 +996,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
             keepMounted={true}
             inlineControl={
               canEdit && expandGroup.isExpanded('fiscal_profile') ? (
-                <AtriumButton type="submit" size="sm" icon={<Save size={15} strokeWidth={1.5} />}>
+                <AtriumButton type="submit" size="sm" icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}>
                   {L('Save Changes', 'Enregistrer', 'حفظ التعديلات')}
                 </AtriumButton>
               ) : undefined
@@ -1067,7 +1067,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     </span>
                     {isCurrencyLocked && (
                       <span className="t-cap text-[var(--text-3)] inline-flex items-center gap-1">
-                        <Lock size={11} />
+                        <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
                         {L('Locked', 'Fixée', 'مثبتة')}
                       </span>
                     )}
@@ -1317,7 +1317,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         <div ref={rulesRef}>
           <SettingsAccordionRow
             id="category_rules"
-            icon={<Sliders size={18} strokeWidth={1.6} />}
+            icon={<Sliders size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('Category Operational Parameters', 'Paramètres Métier Spécifiques', 'معايير التشغيل الخاصة بالفئة')}
             summary={isAr ? blueprint.labelAr : isFr ? blueprint.labelFr : blueprint.labelEn}
             isExpanded={expandGroup.isExpanded('category_rules')}
@@ -1326,7 +1326,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
             keepMounted={true}
             inlineControl={
               canEdit ? (
-                <AtriumButton type="submit" size="sm" variant="primary" icon={<CheckCircle2 size={15} strokeWidth={1.5} />}>
+                <AtriumButton type="submit" size="sm" variant="primary" icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
                   {L('Apply Category Settings', 'Appliquer les règles', 'تطبيق القواعد')}
                 </AtriumButton>
               ) : undefined
@@ -1936,7 +1936,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
             {Object.keys(errors).length > 0 && (
               <div className="px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--atr-danger)]/10 [--sq-stroke:var(--atr-danger)] flex items-center gap-[var(--s2,8px)] t-small text-[var(--atr-danger)]" data-sq="ctl">
-                <AlertTriangle size={15} strokeWidth={1.5} className="shrink-0" />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                 <span>{Object.values(errors)[0]}</span>
               </div>
             )}

@@ -199,7 +199,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
               {
                 id: 'badge',
                 label: isAr ? 'بطاقة الموظف' : isEn ? 'Smart Badge' : 'Badge QR/NFC',
-                icon: <QrCode className="w-4 h-4" strokeWidth={1.5} />,
+                icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => setBadgeStaff(s),
               },
             ]
@@ -207,7 +207,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         {
           id: 'punch',
           label: isAr ? 'تسجيل الحضور' : isEn ? 'Clock In / Out' : 'Pointer entrée/sortie',
-          icon: <Clock className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => foundation.handlePunchPointage(s.id),
         },
       ];
@@ -215,13 +215,13 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         acts.push({
           id: 'edit',
           label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-          icon: <Edit className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => foundation.handleOpenEdit(s),
         });
         acts.push({
           id: 'del',
           label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-          icon: <Trash2 className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           isDanger: true,
           onClick: () => foundation.handleDeleteStaff(s),
         });
@@ -237,7 +237,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         {
           id: 'view',
           label: isAr ? 'عرض الملف' : isEn ? 'Full Profile' : 'Fiche complète',
-          icon: <Eye className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => foundation.handleOpenDrawer(s),
         },
         ...(capabilities.supportsStaffBadgeCard
@@ -245,7 +245,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
               {
                 id: 'badge',
                 label: isAr ? 'بطاقة QR/NFC' : isEn ? 'Smart Badge' : 'Badge Smart Pass',
-                icon: <QrCode className="w-4 h-4" strokeWidth={1.5} />,
+                icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => setBadgeStaff(s),
               },
             ]
@@ -263,7 +263,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
             : isEn
             ? 'Clock In'
             : 'Pointer',
-          icon: <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => foundation.handlePunchPointage(s.id),
         },
         {
@@ -271,7 +271,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
           label: foundation.pinnedStaffIds.has(s.id)
             ? isAr ? 'إلغاء التثبيت' : isEn ? 'Unpin' : 'Détacher'
             : isAr ? 'تثبيت' : isEn ? 'Pin' : 'Épingler',
-          icon: <Pin className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => {
             const next = new Set(foundation.pinnedStaffIds);
             if (next.has(s.id)) next.delete(s.id);
@@ -284,13 +284,13 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         acts.push({
           id: 'edit',
           label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-          icon: <Edit className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => foundation.handleOpenEdit(s),
         });
         acts.push({
           id: 'del',
           label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-          icon: <Trash2 className="w-4 h-4 text-[var(--atr-danger)]" strokeWidth={1.5} />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
           onClick: () => foundation.handleDeleteStaff(s),
         });
       }

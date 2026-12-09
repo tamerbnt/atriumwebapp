@@ -155,11 +155,11 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 <span className="t-small text-white/75 font-medium">Aperçu officiel & Format A4 conforme</span>
 </div>
 <div className="flex flex-wrap items-center gap-1.5">
-<AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={13} />}>PNG</AtriumButton>
-<AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={13} />}>SVG</AtriumButton>
-<AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={13} />}>Partager</AtriumButton>
-<AtriumButton variant="primary" size="xs" onClick={handlePrint} icon={<Printer size={14} />}>Imprimer (Ctrl+P)</AtriumButton>
-<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-white/75 hover:text-white transition-colors"><X size={18} /></button>
+<AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</AtriumButton>
+<AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</AtriumButton>
+<AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>Partager</AtriumButton>
+<AtriumButton variant="primary" size="xs" onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>Imprimer (Ctrl+P)</AtriumButton>
+<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-white/75 hover:text-white transition-colors"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 </div>
 <div ref={printRef} className="relative p-8 sm:p-12 overflow-y-auto flex-1 bg-white text-black font-sans print:p-0 print:overflow-visible t-cap leading-relaxed">

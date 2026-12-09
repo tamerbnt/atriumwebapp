@@ -62,24 +62,24 @@
 
 /* Icons: pass any inline SVG (Lucide works as is). Stroke style matches the brand sheets. */
 .root svg:not([data-sq-stroke]) {
-  width: var(--icon-s, 16px);
-  height: var(--icon-s, 16px);
+  width: 16px;
+  height: 16px;
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .root:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 3px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .root:disabled,
 .root[aria-disabled='true'] {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 

@@ -521,7 +521,7 @@ export const EducationAttendanceView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedStudent(st);
@@ -531,13 +531,13 @@ export const EducationAttendanceView: React.FC = () => {
       {
         id: 'rollcall',
         label: t('edu_btn_roll_call'),
-        icon: <CheckCircle2 className="w-[15px] h-[15px]" />,
+        icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setIsRollCallOpen(true),
       },
       {
         id: 'grade',
         label: t('edu_btn_record_grade'),
-        icon: <Award className="w-[15px] h-[15px]" />,
+        icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setGradeForm((prev) => ({ ...prev, studentId: st.id }));
           setIsGradeModalOpen(true);
@@ -546,7 +546,7 @@ export const EducationAttendanceView: React.FC = () => {
       {
         id: 'pin',
         label: pinnedStudentIds.has(st.id) ? (isAr ? 'إلغاء التثبيت' : 'Détacher') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className="w-[15px] h-[15px]" />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => toggleStudentPin(st.id),
       },
     ],
@@ -558,7 +558,7 @@ export const EducationAttendanceView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح' : isEn ? 'Open' : 'Ouvrir',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedStudent(st);
           setInspectorTab('overview');
@@ -567,13 +567,13 @@ export const EducationAttendanceView: React.FC = () => {
       {
         id: 'rollcall',
         label: t('edu_btn_roll_call'),
-        icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => setIsRollCallOpen(true),
       },
       {
         id: 'grade',
         label: t('edu_btn_record_grade'),
-        icon: <Award className="w-3.5 h-3.5" />,
+        icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setGradeForm((prev) => ({ ...prev, studentId: st.id }));
           setIsGradeModalOpen(true);
@@ -582,7 +582,7 @@ export const EducationAttendanceView: React.FC = () => {
       {
         id: 'pin',
         label: pinnedStudentIds.has(st.id) ? (isAr ? 'إلغاء التثبيت' : 'Détacher') : (isAr ? 'تثبيت' : 'Épingler'),
-        icon: <Pin className="w-3.5 h-3.5" />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => toggleStudentPin(st.id),
       },
     ],
@@ -763,19 +763,19 @@ export const EducationAttendanceView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Award size={22} />}
+        icon={<Award size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_attendance_title')}
         primaryAction={
           activeTab === 'attendance'
             ? {
                 label: t('edu_btn_roll_call'),
-                icon: <CheckCircle2 size={15} />,
+                icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setIsRollCallOpen(true),
                 dataAction: 'edu-rollcall',
               }
             : {
                 label: t('edu_btn_record_grade'),
-                icon: <Plus size={14} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setGradeForm((prev) => ({
                     ...prev,
@@ -884,7 +884,7 @@ export const EducationAttendanceView: React.FC = () => {
                   onClick={() => handleBatchMarkStatus('Present')}
                   className="px-3 py-2 bg-emerald-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-emerald-700 transition-colors cursor-pointer"
                 >
-                  <CheckCircle2 size={13} />
+                  <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
                   <span>Mark Present</span>
                 </button>
                 <button
@@ -894,7 +894,7 @@ export const EducationAttendanceView: React.FC = () => {
                   onClick={() => handleBatchMarkStatus('Late')}
                   className="px-3 py-2 bg-amber-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-amber-700 transition-colors cursor-pointer"
                 >
-                  <Clock size={13} />
+                  <Clock size={16} strokeWidth={2} aria-hidden="true" />
                   <span>Mark Late</span>
                 </button>
                 <button
@@ -904,7 +904,7 @@ export const EducationAttendanceView: React.FC = () => {
                   onClick={() => handleBatchMarkStatus('Absent')}
                   className="px-3 py-2 bg-rose-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-rose-700 transition-colors cursor-pointer"
                 >
-                  <XCircle size={13} />
+                  <XCircle size={16} strokeWidth={2} aria-hidden="true" />
                   <span>Mark Absent</span>
                 </button>
                 <button
@@ -1277,7 +1277,7 @@ export const EducationAttendanceView: React.FC = () => {
                       <EmptyState
                         variant="compact"
                         tone="neutral"
-                        icon={<Award size={20} />}
+                        icon={<Award size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد علامات مسجلة' : isEn ? 'No grades recorded' : 'Aucune note enregistrée'}
                         description={
                           isAr
@@ -1305,7 +1305,7 @@ export const EducationAttendanceView: React.FC = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label={t('edu_btn_record_grade')}
-                    icon={<Plus size={15} />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => {
                       setGradeForm((prev) => ({ ...prev, studentId: st.id }));
@@ -1325,14 +1325,14 @@ export const EducationAttendanceView: React.FC = () => {
                     {
                       id: 'rollcall',
                       label: t('edu_btn_roll_call'),
-                      icon: <CheckCircle2 size={16} />,
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => setIsRollCallOpen(true),
                     },
                     {
                       id: 'grade',
                       label: t('edu_btn_record_grade'),
-                      icon: <Award size={16} />,
+                      icon: <Award size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         setGradeForm((prev) => ({ ...prev, studentId: st.id }));
                         setIsGradeModalOpen(true);
@@ -1382,7 +1382,7 @@ export const EducationAttendanceView: React.FC = () => {
                 onClick={() => setIsGradeModalOpen(false)}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
 

@@ -310,7 +310,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Scale size={20} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <div>
               <h2 className={compactHeader ? 't-label font-semibold text-[var(--ink)]' : 't-card font-semibold text-[var(--ink)]'}>
                 {isAr
@@ -354,7 +354,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
               <AtriumButton
                 variant="primary"
                 size="sm"
-                icon={<Plus size={15} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsNewModalOpen(true)}
                 data-testid="scf-new-entry-btn"
               >
@@ -400,7 +400,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                   : 'text-[var(--ink)]'
               }`}
             >
-              {pendingFailuresCount > 0 && <AlertTriangle size={16} />}
+              {pendingFailuresCount > 0 && <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />}
               <span data-testid="scf-pending-queue-count">{pendingFailuresCount}</span>
             </div>
           </button>
@@ -471,7 +471,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
               <AtriumButton
                 variant="outline"
                 size="sm"
-                icon={<Download size={14} />}
+                icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={handleExportJournalCsv}
               >
                 CSV
@@ -481,7 +481,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
 
           {filteredEntries.length === 0 ? (
             <div className="py-10 text-center space-y-2 border border-dashed border-[var(--line)] rounded-xl">
-              <BookOpen size={24} className="mx-auto text-[var(--muted)]" />
+              <span className="inline-flex items-center justify-center shrink-0 mx-auto text-[var(--muted)]"><BookOpen size={20} strokeWidth={1.8} aria-hidden="true" className="mx-auto" /></span>
               <p className="t-small font-medium text-[var(--ink)]">
                 {isAr ? 'لا توجد قيود مسجلة بعد' : isEn ? 'No SCF entries recorded yet' : 'Aucune écriture SCF enregistrée'}
               </p>
@@ -537,7 +537,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                           <AtriumButton
                             variant="outline"
                             size="xs"
-                            icon={<ArrowLeftRight size={12} />}
+                            icon={<ArrowLeftRight size={16} strokeWidth={2} aria-hidden="true" />}
                             data-testid={`scf-reverse-btn-${entry.id}`}
                             onClick={(ev) => {
                               ev.stopPropagation();
@@ -654,7 +654,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                 className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Fermer"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <p className="t-cap text-[var(--muted)]">

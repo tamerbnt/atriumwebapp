@@ -93,7 +93,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 data-sq-border="solid"
                 className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] rounded-[var(--r-tile-lg,15px)] bg-[var(--warn-bg)] [--sq-stroke:var(--warn-bdr)] text-[var(--warn-fg)] flex items-center justify-center"
               >
-                <AlertTriangle className="w-6 h-6" strokeWidth={2} />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
 
               <div className="flex flex-col gap-[var(--s2,8px)]">
@@ -139,7 +139,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   variant="primary"
                   size="md"
                   className="w-full"
-                  icon={<RefreshCw className="w-4 h-4" strokeWidth={1.5} />}
+                  icon={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={this.handleReload}
                 >
                   {t('recovery_reload_btn', language)}
@@ -151,7 +151,7 @@ export class ErrorBoundary extends Component<Props, State> {
                     variant="secondary"
                     size="sm"
                     className="w-full"
-                    icon={<Download className="w-4 h-4" strokeWidth={1.5} />}
+                    icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={this.handleExportQueue}
                   >
                     {t('recovery_export_queue_btn', language)}
@@ -163,7 +163,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   variant="secondary"
                   size="sm"
                   className="w-full"
-                  icon={<Trash2 className="w-4 h-4" strokeWidth={1.5} />}
+                  icon={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={this.handleResetState}
                 >
                   {t('recovery_reset_cache_btn', language)}

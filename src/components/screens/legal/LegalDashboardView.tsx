@@ -162,7 +162,7 @@ export const LegalDashboardView: React.FC = () => {
               <AtriumButton
                 variant="outline"
                 size="md"
-                icon={<CalendarClock size={15} />}
+                icon={<CalendarClock size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsDeadlineModalOpen(true)}
               >
                 {localizeText(language, 'Délai CPCA', 'Deadline', 'أجل قضائي')}
@@ -170,7 +170,7 @@ export const LegalDashboardView: React.FC = () => {
               <AtriumButton
                 variant="primary"
                 size="md"
-                icon={<Plus size={15} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsMatterModalOpen(true)}
               >
                 {localizeText(language, 'Nouveau dossier', 'New Matter', 'ملف جديد')}

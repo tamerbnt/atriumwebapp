@@ -439,7 +439,7 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
         <ScreenPod>
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
-              <Users size={17} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="t-pod text-[var(--ink)]">
                 {isAr ? 'تقييم طلبات المنشطين' : isEn ? 'Recent Talent Signups' : 'Inscriptions Talents Récentes'}
               </h3>
@@ -480,10 +480,10 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-cap text-[var(--muted)]">
                     <span className="inline-flex items-center gap-1">
-                      <Phone size={11} /> {talent.phone}
+                      <Phone size={20} strokeWidth={1.8} aria-hidden="true" /> {talent.phone}
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <MapPin size={11} /> {talent.wilayaCode} - {talent.wilayaName}
+                      <MapPin size={20} strokeWidth={1.8} aria-hidden="true" /> {talent.wilayaCode} - {talent.wilayaName}
                     </span>
                   </div>
                   <div className="t-cap text-[var(--muted)] truncate">
@@ -499,7 +499,7 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                       className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                       title={isAr ? 'اعتماد' : 'Valider'}
                     >
-                      <CheckCircle size={12} />
+                      <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{isAr ? 'اعتماد' : isEn ? 'Approve' : 'Valider'}</span>
                     </button>
                   )}
@@ -511,12 +511,12 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                       className="p-1.5 bg-[var(--chip)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                       title={isAr ? 'إيقاف مؤقت' : 'Mettre en pause'}
                     >
-                      <PauseCircle size={14} />
+                      <PauseCircle size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   )}
                   {talent.isHrVerified && (
                     <span className="text-emerald-600 dark:text-emerald-400" title="RH Vérifié">
-                      <ShieldCheck size={15} />
+                      <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                   )}
                 </div>

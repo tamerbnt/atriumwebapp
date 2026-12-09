@@ -204,7 +204,7 @@ export const AgricultureDashboardView: React.FC = () => {
             <AtriumButton
               variant="primary"
               size="md"
-              icon={<Plus size={15} />}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setIsModalOpen(true)}
             >
               {localizeText(language, 'Nouvelle parcelle', 'New Parcel', 'قطعة فلاحية')}

@@ -151,7 +151,7 @@ export const MedicalDashboardView: React.FC = () => {
             <AtriumButton
               variant="outline"
               size="md"
-              icon={<Tv size={15} />}
+              icon={<Tv size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setIsTvModalOpen(true)}
             >
               {localizeText(language, 'Écran TV', 'Waiting TV', 'شاشة الانتظار')}
@@ -162,7 +162,7 @@ export const MedicalDashboardView: React.FC = () => {
                   id="dash-header-member-btn"
                   variant="outline"
                   size="md"
-                  icon={<UserPlus size={15} />}
+                  icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setIsPatientModalOpen(true)}
                 >
                   {localizeText(language, 'Patient', 'Patient', 'مريض')}
@@ -170,7 +170,7 @@ export const MedicalDashboardView: React.FC = () => {
                 <AtriumButton
                   variant="primary"
                   size="md"
-                  icon={<Stethoscope size={15} />}
+                  icon={<Stethoscope size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setIsConsultationModalOpen(true)}
                 >
                   {localizeText(language, 'Consultation', 'Consultation', 'استشارة')}

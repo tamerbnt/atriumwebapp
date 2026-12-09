@@ -322,7 +322,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
             data-sq-border="none"
             className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
           >
-            <FileSpreadsheet size={20} strokeWidth={1.5} />
+            <FileSpreadsheet size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <div className="flex flex-col gap-[2px] min-w-0">
             <h3 className="t-pod text-[var(--ink)] truncate">
@@ -344,7 +344,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
               triggerCsvDownload(`atrium_template_${entityType}.csv`, csv);
             }}
           >
-            <Download size={14} strokeWidth={1.5} />
+            <Download size={16} strokeWidth={2} aria-hidden="true" />
             <span>{t('phase2_import_download_sample', language)}</span>
           </Button>
           <Button
@@ -353,7 +353,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
             size={36}
             onClick={handleLoadSampleData}
           >
-            <Sparkles size={14} strokeWidth={1.5} />
+            <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
             <span>{t('phase2_import_load_sample', language)}</span>
           </Button>
         </div>
@@ -362,7 +362,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
       {/* Step 1: Target Entity & File Upload */}
       <SettingsAccordionRow
         id="import_source"
-        icon={<Upload size={18} strokeWidth={1.5} />}
+        icon={<Upload size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('phase2_import_step_1', language)}
         summary={`${getEntityLabel(entityType)} · ${
           fileName || L('CSV, .xlsx or Excel XML', 'CSV, .xlsx ou Excel XML', 'ملف CSV أو Excel')
@@ -462,7 +462,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                 data-sq="ctl-sm"
                 className="w-[38px] h-[38px] bg-[var(--chip)] flex items-center justify-center shrink-0 text-[var(--brand-text)]"
               >
-                <Upload size={18} strokeWidth={1.5} />
+                <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="flex flex-col gap-[2px]">
                 <span className="t-label font-semibold text-[var(--ink)]">
@@ -498,7 +498,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
               >
-                <Upload size={14} strokeWidth={1.5} />
+                <Upload size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('phase2_import_upload_file', language)}</span>
               </AtriumButton>
             </div>
@@ -519,7 +519,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
               />
               <div className="flex justify-end">
                 <AtriumButton type="button" size="sm" onClick={handleParsePasted}>
-                  <Play size={14} strokeWidth={1.5} />
+                  <Play size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{L('Parse Pasted Data', 'Analyser le texte', 'تحليل النص')}</span>
                 </AtriumButton>
               </div>
@@ -568,7 +568,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                           aria-label={L('Delete selected template', 'Supprimer modèle', 'حذف القالب')}
                           className="w-[34px] h-[34px] rounded-[8px] flex items-center justify-center text-[var(--atr-danger)] hover:bg-rose-500/12 cursor-pointer"
                         >
-                          <Trash2 size={15} strokeWidth={1.5} />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -580,7 +580,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                     size={34}
                     onClick={() => setColumnMap(suggestColumnMapping(parsedTable.headers, entityType))}
                   >
-                    <Sparkles size={14} strokeWidth={1.5} />
+                    <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{L('Auto-Map', 'Mappage auto', 'ربط تلقائي')}</span>
                   </Button>
                 </div>
@@ -592,7 +592,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                   style={{ '--sq-stroke': 'rgba(245,158,11,0.5)' } as React.CSSProperties}
                   className="p-[var(--s3,12px)] bg-amber-500/12 text-amber-700 dark:text-amber-300 t-small flex items-center gap-[var(--s2,8px)]"
                 >
-                  <AlertTriangle size={16} strokeWidth={1.5} className="shrink-0" />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                   <span>
                     {L('Unmapped required fields:', 'Champs obligatoires non mappés :', 'حقول إجبارية غير مربوطة:')}{' '}
                     {missingRequiredFields.map(getFieldLabel).join(', ')}
@@ -653,7 +653,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                   disabled={!templateNameInput.trim()}
                   onClick={handleSaveTemplate}
                 >
-                  <Save size={14} strokeWidth={1.5} />
+                  <Save size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{L('Save Mapping Template', 'Enregistrer le modèle', 'حفظ قالب الربط')}</span>
                 </Button>
               </div>
@@ -730,7 +730,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                         )
                       }
                     >
-                      <Download size={14} strokeWidth={1.5} />
+                      <Download size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{t('phase2_import_export_errors', language)}</span>
                     </Button>
                   )}
@@ -824,7 +824,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                     disabled={dryRun.toInsert + dryRun.toUpdate + dryRun.toMerge === 0}
                     onClick={handleCommitImport}
                   >
-                    <CheckCircle2 size={16} strokeWidth={1.5} />
+                    <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                     <span>
                       {t('phase2_import_commit_btn', language)} ({dryRun.toInsert + dryRun.toUpdate + dryRun.toMerge})
                     </span>
@@ -839,7 +839,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
       {/* Step 5: Job History & Rollback (collapsed by default) */}
       <SettingsAccordionRow
         id="import_history"
-        icon={<History size={18} strokeWidth={1.5} />}
+        icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('phase2_import_step_5', language)}
         summary={
           jobs.length === 0
@@ -854,7 +854,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
       >
         {jobs.length === 0 ? (
           <div data-sq="card" className="p-[var(--card-pad,20px)] bg-[var(--card)] flex items-center gap-[var(--s3,12px)] text-[var(--muted)] t-small">
-            <Database size={18} strokeWidth={1.5} className="shrink-0" />
+            <Database size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             <span>
               {L(
                 'No imports executed yet for this business. Load sample data or upload a spreadsheet above.',
@@ -913,7 +913,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                         )
                       }
                     >
-                      <FileWarning size={14} strokeWidth={1.5} />
+                      <FileWarning size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{t('phase2_import_export_errors', language)}</span>
                     </Button>
                   )}
@@ -925,7 +925,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                       size={32}
                       onClick={() => rollbackDataImportJob(job.id, 'UI rollback')}
                     >
-                      <RotateCcw size={14} strokeWidth={1.5} />
+                      <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{t('phase2_import_rollback_btn', language)}</span>
                     </Button>
                   )}

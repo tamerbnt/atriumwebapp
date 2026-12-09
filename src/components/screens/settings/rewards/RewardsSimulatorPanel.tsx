@@ -176,7 +176,7 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
       <div data-sq="card" className="p-[var(--s4,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-[var(--s3,12px)]">
         <div className="flex items-center justify-between gap-2 pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
           <h4 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-            <FlaskConical size={16} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FlaskConical size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             {L('Dry-Run Rule Simulator (No Wallet Mutation)', 'Testeur de Scénario à Blanc', 'محاكاة قاعدة المكافآت دون تعديل الرصيد')}
           </h4>
           <span className="t-cap text-[var(--muted)] tabular-nums">
@@ -288,7 +288,7 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
           <div>
             <h4 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-              <History size={16} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><History size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               {L('90-Day Historical Replay & Margin Forecast', 'Simulation Historique 90 Jours', 'محاكاة النشاط لآخر 90 يوماً')}
             </h4>
             <p className="t-cap text-[var(--muted)]">
@@ -315,7 +315,7 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
               size="sm"
               onClick={() => void handleRunReplay()}
               disabled={isReplaying}
-              icon={<Play size={14} />}
+              icon={<Play size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isReplaying ? L('Running…', 'Calcul…', 'جاري الحساب…') : L('Run Replay', 'Lancer Replay', 'تشغيل المحاكاة')}
             </AtriumButton>
@@ -353,7 +353,7 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
 
             {replayResult.wouldExceedBudget && (
               <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[var(--warn-fg)] t-small flex items-center gap-2">
-                <AlertTriangle size={15} className="shrink-0" />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                 <span>
                   {L(
                     'Projected liability exceeds active program budget caps—auto-pause would trigger.',

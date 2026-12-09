@@ -23,7 +23,7 @@ export const LegalClientsView: React.FC = () => {
       tableName="legal_clients"
       sourceVertical="legal_accounting"
       entityType="member"
-      headerIcon={<Briefcase size={22} />}
+      headerIcon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="Clients & Mandants Cabinet"
       subtitle="Personnes physiques, sociétés, contrôle conflit d'intérêts, séquestre CARPA & KYC"
       singularLabel="Mandant"
@@ -68,7 +68,7 @@ export const LegalClientsView: React.FC = () => {
           : {
               id: 'conflict_check',
               label: 'Contrôle Conflit',
-              icon: <ShieldCheck className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><ShieldCheck size={16} strokeWidth={2} aria-hidden="true" /></span>,
               onTrigger: (client, upsertClient) => {
                 const cur = String(client.meta?.conflict_check_status || 'clear');
                 const next = cur === 'clear' ? 'flagged' : 'clear';
@@ -167,7 +167,7 @@ export const LegalClientsView: React.FC = () => {
                 </InspectorCard>
               ) : (
                 <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
-                  <Gavel className="w-4 h-4" />
+                  <Gavel size={20} strokeWidth={1.8} aria-hidden="true" />
                   Aucune affaire contentieuse liée pour ce mandant.
                 </div>
               )}

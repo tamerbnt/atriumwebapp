@@ -74,7 +74,7 @@ export const StaffHeaderTray: React.FC<StaffHeaderTrayProps> = React.memo(({
   return (
     <div className="flex flex-col gap-[var(--ph-mb,24px)]">
       <ScreenHeaderBar
-        icon={headerIcon || <Users size={24} strokeWidth={2} />}
+        icon={headerIcon || <Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={resolvedPageTitle}
         primaryAction={
           onOpenCreate && canCreate
@@ -82,7 +82,7 @@ export const StaffHeaderTray: React.FC<StaffHeaderTrayProps> = React.memo(({
                 label:
                   newStaffButtonLabel ||
                   (isAr ? 'إضافة موظف' : isEn ? 'Add Staff' : 'Nouveau Collaborateur'),
-                icon: <Plus size={16} strokeWidth={1.5} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: onOpenCreate,
                 dataAction: 'add-staff',
               }

@@ -139,7 +139,7 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
       type="button"
       data-no-liquid="true"
       onClick={handleClick}
-      className={`h-full w-full flex flex-col text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-[var(--r-panel,28px)] ${className}`}
+      className={`h-full w-full flex flex-col text-start cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2 rounded-[var(--r-panel,28px)] ${className}`}
     >
       {cardBody}
     </button>

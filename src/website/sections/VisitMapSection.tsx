@@ -243,11 +243,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
 
           <div className="flex flex-col gap-2 text-sm">
             <div className="flex items-start gap-2 font-semibold">
-              <MapPin
-                size={16}
-                className="shrink-0 mt-0.5"
-                style={{ color: 'var(--a)' }}
-              />
+              <MapPin style={{ color: 'var(--a)' }} size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
               <span>{addressText}</span>
             </div>
             {phone && (
@@ -256,7 +252,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
                 className="inline-flex items-center gap-2 text-sm hover:underline"
                 style={{ color: 'inherit' }}
               >
-                <Phone size={14} className="shrink-0" style={{ color: 'var(--mod-muted, #4A443E)' }} />
+                <Phone style={{ color: 'var(--mod-muted, #4A443E)' }} size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                 <span>{phone}</span>
               </a>
             )}
@@ -296,7 +292,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
             rel="noopener noreferrer"
             className="btn b1 sm w-full inline-flex items-center justify-center gap-2 no-underline"
           >
-            <Navigation size={14} />
+            <Navigation size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{s.directionsCta}</span>
           </a>
         </div>
@@ -350,7 +346,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
               </svg>
               <div className="space-y-2 text-start relative z-10">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80">
-                  <MapPin size={15} />
+                  <MapPin size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{activePin?.label || s.addressLabel}</span>
                 </div>
                 <p className="text-sm leading-relaxed text-white">{addressText}</p>
@@ -361,7 +357,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
                 rel="noopener noreferrer"
                 className="btn b1 inv sm inline-flex items-center gap-2 self-start no-underline relative z-10"
               >
-                <Navigation size={14} />
+                <Navigation size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>{s.directionsCta}</span>
               </a>
             </div>

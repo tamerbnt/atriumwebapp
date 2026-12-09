@@ -120,7 +120,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
             data-sq-border="none"
             className="w-9 h-9 bg-[var(--pri)]/12 text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] grid place-items-center shrink-0"
           >
-            <Clock className="w-4 h-4" />
+            <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <div>
             <h4 className="t-pod text-[var(--text-1)] dark:text-white">
@@ -147,7 +147,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
               onClick={handlePostAllPending}
               data-testid="post-vacataire-payroll-btn"
             >
-              <Send className="w-3.5 h-3.5 me-1.5" />
+              <Send size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
               {L('Post to Payroll', 'Transférer en Paie', 'ترحيل للرواتب')}
             </Button>
           )}
@@ -162,7 +162,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
             }}
             data-testid="add-vacataire-log-btn"
           >
-            <Plus className="w-3.5 h-3.5 me-1" />
+            <Plus size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
             {L('Log Vacataire Hours', 'Saisir Vacations', 'تسجيل ساعات')}
           </Button>
         </div>
@@ -214,7 +214,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
                     }`}
                   >
-                    {log.status === 'posted_to_payroll' && <CheckCircle2 className="w-3 h-3" />}
+                    {log.status === 'posted_to_payroll' && <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />}
                     {log.status === 'posted_to_payroll'
                       ? L('Posted', 'En paie', 'مرحلة')
                       : log.status === 'cancelled'
@@ -249,7 +249,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
               onClick={() => setIsModalOpen(false)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-black/5 cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleRecord} className="space-y-4">

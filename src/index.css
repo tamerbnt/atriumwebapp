@@ -13,6 +13,33 @@ html[data-atr-motion='off'] *:not(.animate-spin):not([data-atr-loader='true'])::
   scroll-behavior: auto !important;
 }
 
+/* Reduced motion: never animate icons when reduced motion is enabled */
+html[data-atr-motion='off'] svg,
+html[data-atr-motion='off'] svg.lucide,
+html[data-atr-motion='off'] svg.lucide *,
+html[data-atr-motion='off'] svg.animate-spin,
+html[data-atr-motion='off'] svg.animate-pulse,
+html[data-atr-motion='off'] svg.animate-bounce,
+html[data-atr-motion='off'] svg[class*='animate-'],
+html[data-atr-motion='off'] [data-icon-role] {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  svg,
+  svg.lucide,
+  svg.lucide *,
+  svg.animate-spin,
+  svg.animate-pulse,
+  svg.animate-bounce,
+  svg[class*='animate-'],
+  [data-icon-role] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* GPU-Composited Circular Reveal for Theme & Palette Changes */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -2219,8 +2246,9 @@ div[tabindex],
   height: var(--icon-s, 16px);
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 2;
   stroke-linecap: round;
+  stroke-linejoin: round;
   pointer-events: none;
   transition: stroke 220ms ease, stroke-width 220ms ease;
 }
@@ -2263,8 +2291,8 @@ div[tabindex],
 }
 
 .sek-hit:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--atr-acc-text);
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* ══ Toast stack ═════════════════════════════════════════════ */
@@ -2386,7 +2414,7 @@ div[tabindex],
 
 .tst-x:hover { background: var(--tst-wash); color: var(--text-1); }
 
-.tst-act:focus-visible, .tst-x:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--atr-acc-text); }
+.tst-act:focus-visible, .tst-x:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* ══ Desktop-Spec Top-Center Undo Pill & Burning Fuse Bar ═════ */
 @keyframes toast-enter {
@@ -2582,7 +2610,7 @@ div[tabindex],
 }
 
 .atrium-undo-btn:focus-visible {
-  outline: 2px solid var(--on-pri);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -2610,8 +2638,8 @@ div[tabindex],
 
 .atrium-dismiss-btn:focus-visible {
   opacity: 1;
-  outline: 2px solid var(--on-pri);
-  outline-offset: 1px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .atrium-fuse-track {
@@ -2886,17 +2914,17 @@ div[tabindex],
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .a:focus-visible {
-  outline: 2px solid var(--atr-acc-text);
-  outline-offset: 3px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .a:disabled,
 .a[aria-disabled=true] {
-  opacity: .45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
@@ -3089,16 +3117,16 @@ div[tabindex],
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .z { padding: 0 var(--s2, 8px); }
 .e:focus-visible {
-  outline: 2px solid var(--atr-acc-text);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.e:disabled { opacity: .45; cursor: not-allowed; }
+.e:disabled { opacity: 0.4; cursor: not-allowed; }
 .d:not([data-live]) .e[aria-checked=true] {
   background: var(--atr-acc);
   color: var(--atr-onacc);
@@ -3150,7 +3178,7 @@ div[tabindex],
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -3205,10 +3233,10 @@ div[tabindex],
   -webkit-tap-highlight-color: transparent;
 }
 .r:focus-visible {
-  outline: 2px solid var(--atr-acc-text);
-  outline-offset: -2px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
-.r:disabled { opacity: .45; cursor: not-allowed; }
+.r:disabled { opacity: 0.4; cursor: not-allowed; }
 .r b { display: block; font-weight: 500; }
 .r small {
   display: block;
@@ -3335,8 +3363,9 @@ div[tabindex],
 }
 
 [data-sq]:not([data-sq="none"]):focus-visible {
-  outline: none !important;
-  --sq-stroke: var(--focus-ring, var(--atr-acc-text));
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  --sq-stroke: var(--ink);
   --sq-stroke-w: 2px;
 }
 
@@ -3688,12 +3717,12 @@ div[tabindex],
 }
 
 .atr-bead-tab:focus-visible {
-  outline: 2px solid var(--bead-ring);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
 .atr-bead-tab:disabled {
-  opacity: 0.42;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
@@ -3702,17 +3731,18 @@ div[tabindex],
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: calc(var(--h) * 0.38);
-  height: calc(var(--h) * 0.38);
+  width: 16px;
+  height: 16px;
   flex: none;
 }
 
 .atr-bead-ico > svg {
-  width: 100%;
-  height: 100%;
+  width: 16px;
+  height: 16px;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  fill: none;
 }
 
 .atr-bead-lab {
@@ -3876,7 +3906,7 @@ div[tabindex],
 
 .atr-binder-tb[data-disabled='true'],
 .atr-binder-hit:disabled {
-  opacity: 0.42;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
@@ -3896,23 +3926,26 @@ div[tabindex],
 }
 
 .atr-binder-hit:focus-visible {
-  outline: 2px solid var(--binder-ring);
-  outline-offset: -3px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .atr-binder-ico {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex: none;
 }
 
 .atr-binder-ico > svg {
-  width: 100%;
-  height: 100%;
+  width: 16px;
+  height: 16px;
   stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
 }
 
 .atr-binder-lb {
@@ -4069,6 +4102,11 @@ div[tabindex],
   border-color: color-mix(in srgb, var(--danger-solid) 64%, transparent);
   background: color-mix(in srgb, var(--danger-solid) 32%, var(--hero));
   transform: translateY(-1px);
+}
+
+.atr-binder-fab-del:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .atr-binder-fab-del-text-clip {
@@ -4561,7 +4599,7 @@ div[tabindex],
 
 .atrium-guide-cta:focus-visible,
 .atrium-guide-lnk:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -4980,7 +5018,7 @@ button.atr-edge-fab:focus-visible,
 .atr-edge-fab:focus-visible,
 button.atr-jump-fab:focus-visible,
 .atr-jump-fab:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -4998,8 +5036,12 @@ button.atr-edge-fab svg,
 .atr-edge-fab svg,
 button.atr-jump-fab svg,
 .atr-jump-fab svg {
-  width: var(--icon-s, 16px);
-  height: var(--icon-s, 16px);
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
   pointer-events: none;
 }
 
@@ -5066,5 +5108,97 @@ button.atr-jump-fab:focus-visible .atr-jump-fab-lab,
   scroll-snap-type: none !important;
   scroll-behavior: auto !important;
 }
+
+/* ============================================================
+   Global Lucide Icon, Focus Ring, and Disabled Control Standards
+   ============================================================ */
+svg.lucide {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: currentColor;
+  fill: none !important;
+  flex-shrink: 0;
+}
+
+svg.lucide * {
+  fill: none !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Buttons keep icons at 16px, strokeWidth 2, in parent text colour */
+button svg.lucide:not([data-icon-role='logo']):not([data-icon-role='status-check']):not([data-icon-role='checklist-check']),
+[role='button'] svg.lucide:not([data-icon-role='logo']):not([data-icon-role='status-check']):not([data-icon-role='checklist-check']),
+a[role='button'] svg.lucide:not([data-icon-role='logo']):not([data-icon-role='status-check']):not([data-icon-role='checklist-check']),
+[data-atr-liquid] svg.lucide,
+[data-atr-btn] svg.lucide,
+.es-btn svg.lucide {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+  color: currentColor;
+  fill: none !important;
+}
+
+/* Sidebar navigation icons preserve 20px, strokeWidth 1.8, currentColor */
+[data-sb-list] button svg.lucide {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+  color: currentColor;
+  fill: none !important;
+}
+
+/* Status pill check strokeWidth=2.2 */
+svg[data-icon-role='status-check'],
+[data-icon-role='status-check'],
+[data-status-pill] svg.lucide-check {
+  stroke-width: 2.2;
+}
+
+/* Checklist check strokeWidth=2.4 */
+svg[data-icon-role='checklist-check'],
+[data-icon-role='checklist-check'],
+[role='checkbox'] svg.lucide-check,
+[data-checklist-item] svg.lucide-check {
+  stroke-width: 2.4;
+}
+
+/* Brand Logo size=26, strokeWidth=2.2 */
+svg[data-icon-role='logo'],
+[data-icon-role='logo'] {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.2;
+  fill: none !important;
+}
+
+/* Standard disabled opacity & focus-visible rings */
+@layer base {
+  button:disabled,
+  [role='button'][aria-disabled='true'],
+  a[aria-disabled='true'],
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    opacity: 0.4;
+  }
+
+  button:focus-visible,
+  [role='button']:focus-visible,
+  a:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible,
+  input:not(.lbi-field):not(.sek-field):focus-visible,
+  select:not(.lbi-field):focus-visible,
+  textarea:not(.lbi-field):focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
 
 

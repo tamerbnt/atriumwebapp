@@ -477,7 +477,7 @@ export const TenantLifecycleModal: React.FC = () => {
           <AtriumButton
             variant="primary"
             size="sm"
-            icon={<Sparkles size={13} />}
+            icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => {
               closeTenantLifecycleModal();
               openDesktopUpgradeModal(kind === 'businesses' ? 'business_limit' : 'branch_limit');
@@ -498,7 +498,7 @@ export const TenantLifecycleModal: React.FC = () => {
             data-sq="card"
             className="p-4 bg-[var(--tile)] border border-[var(--line)] flex items-start gap-3"
           >
-            <CheckCircle2 size={22} className="text-[var(--ok)] shrink-0 mt-0.5" />
+            <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[var(--ink)]">{createdPrompt.label}</p>
               <p className="text-xs text-[var(--muted)] mt-0.5">{createdPrompt.sublabel}</p>
@@ -522,7 +522,7 @@ export const TenantLifecycleModal: React.FC = () => {
             </AtriumButton>
             <AtriumButton
               variant="primary"
-              icon={<ArrowRightLeft size={14} />}
+              icon={<ArrowRightLeft size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 switchFacility(createdPrompt.businessId, createdPrompt.branchId);
                 closeTenantLifecycleModal();
@@ -603,7 +603,7 @@ export const TenantLifecycleModal: React.FC = () => {
 
           {formError && (
             <p className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
-              <AlertTriangle size={14} /> {formError}
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> {formError}
             </p>
           )}
 
@@ -615,7 +615,7 @@ export const TenantLifecycleModal: React.FC = () => {
               type="submit"
               variant="primary"
               disabled={!bizEntitlement.allowed || !brEntitlement.allowed}
-              icon={<Building2 size={14} />}
+              icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {txt(language, 'Create Business', 'Créer l’établissement', 'إنشاء المنشأة')}
             </AtriumButton>
@@ -739,7 +739,7 @@ export const TenantLifecycleModal: React.FC = () => {
 
           {formError && (
             <p className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
-              <AlertTriangle size={14} /> {formError}
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> {formError}
             </p>
           )}
 
@@ -751,7 +751,7 @@ export const TenantLifecycleModal: React.FC = () => {
               type="submit"
               variant="primary"
               disabled={!brEntitlement.allowed}
-              icon={<GitBranch size={14} />}
+              icon={<GitBranch size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {txt(language, 'Add Branch', 'Ajouter la succursale', 'إضافة الفرع')}
             </AtriumButton>
@@ -823,7 +823,7 @@ export const TenantLifecycleModal: React.FC = () => {
       ) : mode === 'delete_or_archive' ? (
         <div className="space-y-4">
           <div data-sq="tile" className="p-3.5 bg-[var(--tile)] border border-[var(--line)] flex items-start gap-3">
-            <ShieldAlert size={20} className="text-[var(--warn)] shrink-0 mt-0.5" />
+            <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[var(--ink)]">{deletionTargetName}</p>
               <p className="text-xs text-[var(--muted)] mt-0.5">
@@ -908,7 +908,7 @@ export const TenantLifecycleModal: React.FC = () => {
                 {impact.canArchive && (
                   <AtriumButton
                     variant="secondary"
-                    icon={<Archive size={14} />}
+                    icon={<Archive size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => handleArchiveOrDelete('archive')}
                   >
                     {txt(language, 'Soft-Archive', 'Archiver (réversible)', 'أرشفة آمنة')}
@@ -917,7 +917,7 @@ export const TenantLifecycleModal: React.FC = () => {
                 {impact.canHardDelete && (
                   <AtriumButton
                     variant="danger"
-                    icon={<Trash2 size={14} />}
+                    icon={<Trash2 size={16} strokeWidth={2} aria-hidden="true" />}
                     disabled={confirmNameText.trim() !== deletionTargetName.trim()}
                     onClick={() => handleArchiveOrDelete('delete')}
                   >
@@ -949,7 +949,7 @@ export const TenantLifecycleModal: React.FC = () => {
                   <AtriumButton
                     size="sm"
                     variant="outline"
-                    icon={<ArchiveRestore size={13} />}
+                    icon={<ArchiveRestore size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => restoreTenantEntity('business', biz.id)}
                   >
                     {txt(language, 'Restore', 'Restaurer', 'استعادة')}
@@ -973,7 +973,7 @@ export const TenantLifecycleModal: React.FC = () => {
                     <AtriumButton
                       size="sm"
                       variant="outline"
-                      icon={<ArchiveRestore size={13} />}
+                      icon={<ArchiveRestore size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => restoreTenantEntity('branch', br.id)}
                     >
                       {txt(language, 'Restore', 'Restaurer', 'استعادة')}

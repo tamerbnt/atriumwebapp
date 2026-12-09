@@ -116,7 +116,7 @@ export const PosClientsView: React.FC = () => {
       tableName="pos_customers"
       sourceVertical="pos_inventory"
       entityType="member"
-      headerIcon={<Users size={22} />}
+      headerIcon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={L('POS Customers & Carnet CRM', 'Clients POS, Fidélité & Carnet', 'عملاء نقاط البيع ودفتر الديون')}
       subtitle={L(
         'Loyalty cards, Carnet debt ledger, optical prescriptions & Smart Pass',
@@ -155,7 +155,7 @@ export const PosClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'add_loyalty',
         label: L('+100 Points', '+100 Pts Fidélité', '+100 نقطة'),
-        icon: <Award className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Award size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client, upsertClient) => {
           if (rewardsPolicy.manualGrantPinRequired) {
             setPendingPointsGrant({ client, upsertClient });
@@ -259,7 +259,7 @@ export const PosClientsView: React.FC = () => {
                   type="button"
                   tone="accent"
                   size={38}
-                  leading={<Wallet className="w-3.5 h-3.5" />}
+                  leading={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     const amt = parseFloat(repayTargetId === client.id ? repayAmount : '0');
                     if (!Number.isFinite(amt) || amt <= 0) return;

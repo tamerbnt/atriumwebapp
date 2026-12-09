@@ -229,6 +229,53 @@ function computeAncestorLayerZ(el: HTMLElement, baseZ: number): number {
   return maxZ;
 }
 
+interface OverlayRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+function computeSidebarOverlayRect(): OverlayRect | null {
+  const sbRoot = document.querySelector<HTMLElement>('[data-sb-root][data-open]');
+  if (!sbRoot) return null;
+
+  const isDesktopOverlay = sbRoot.hasAttribute('data-overlay');
+  const isMobileDrawer = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1024;
+  if (!isDesktopOverlay && !isMobileDrawer) return null;
+
+  const capL = sbRoot.querySelector<HTMLElement>('[data-sq-cap="sidebar-l"]');
+  const capR = sbRoot.querySelector<HTMLElement>('[data-sq-cap="sidebar-r"]');
+  if (capL && capR) {
+    const lr = capL.getBoundingClientRect();
+    const rr = capR.getBoundingClientRect();
+    const left = Math.min(lr.left, rr.left);
+    const right = Math.max(lr.right, rr.right);
+    const top = Math.min(lr.top, rr.top);
+    const bottom = Math.max(lr.bottom, rr.bottom);
+    if (right - left > 0 && bottom - top > 0) {
+      return { left, right, top, bottom };
+    }
+  }
+
+  const panel = sbRoot.querySelector<HTMLElement>('[data-sb-panel="true"]') || sbRoot;
+  const pr = panel.getBoundingClientRect();
+  if (pr.width > 0 && pr.height > 0) {
+    return { left: pr.left, right: pr.right, top: pr.top, bottom: pr.bottom };
+  }
+  return null;
+}
+
+function isRectOccludedByOverlay(
+  x: number,
+  width: number,
+  centerY: number,
+  overlay: OverlayRect
+): boolean {
+  if (centerY < overlay.top || centerY > overlay.bottom) return false;
+  return x < overlay.right && x + width > overlay.left;
+}
+
 function computeSmartScrollStep(
   el: HTMLElement,
   visualDir: -1 | 1,
@@ -596,6 +643,8 @@ export function initHorizontalEdgeNav(): () => void {
       }
     });
 
+    const sbOverlayRect = computeSidebarOverlayRect();
+
     // Update active pairs (read layout first, then write)
     const updates: Array<{
       pair: ScrollerPair;
@@ -635,9 +684,6 @@ export function initHorizontalEdgeNav(): () => void {
       const centerInView =
         clip.visible && centerY >= clip.top && centerY <= clip.bottom;
 
-      const showLeft = centerInView && dirState.canScrollLeft;
-      const showRight = centerInView && dirState.canScrollRight;
-
       const maxX = Math.max(tokens.viewportMargin, window.innerWidth - btnW - tokens.viewportMargin);
       const leftX = Math.max(
         tokens.viewportMargin,
@@ -647,6 +693,20 @@ export function initHorizontalEdgeNav(): () => void {
         tokens.viewportMargin,
         Math.min(maxX, clip.right - btnW * (1 - tokens.insetRatio))
       );
+
+      const isInModal = Boolean(el.closest('[role="dialog"], [aria-modal="true"], [data-modal]'));
+      const leftOccluded =
+        !isInModal &&
+        sbOverlayRect !== null &&
+        isRectOccludedByOverlay(leftX, btnW, centerY, sbOverlayRect);
+      const rightOccluded =
+        !isInModal &&
+        sbOverlayRect !== null &&
+        isRectOccludedByOverlay(rightX, btnW, centerY, sbOverlayRect);
+
+      const showLeft = centerInView && dirState.canScrollLeft && !leftOccluded;
+      const showRight = centerInView && dirState.canScrollRight && !rightOccluded;
+
       const btnY = centerY - btnH / 2;
 
       updates.push({

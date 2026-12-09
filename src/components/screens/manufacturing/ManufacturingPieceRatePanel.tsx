@@ -154,7 +154,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-              <Award size={18} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Award size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>
                 {L(
                   'Operator Piece-Rate Earnings & Payroll Bridge',
@@ -172,13 +172,13 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <AtriumButton variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => setIsModalOpen(true)}>
+            <AtriumButton variant="secondary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
               {L('Record Piece Bonus', 'Saisir Prime Pièce', 'تسجيل مكافأة قطعة')}
             </AtriumButton>
             <AtriumButton
               variant="primary"
               size="sm"
-              icon={<Send size={14} />}
+              icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={handlePostAllAccrued}
               disabled={accruedEntries.length === 0}
             >
@@ -256,7 +256,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
                             : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                         }`}
                       >
-                        {(entry.status === 'posted_to_payroll' || entry.status === 'paid') && <CheckCircle2 size={12} />}
+                        {(entry.status === 'posted_to_payroll' || entry.status === 'paid') && <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />}
                         <span>
                           {entry.status === 'posted_to_payroll' || entry.status === 'paid'
                             ? L('Posted to Payroll', 'Transférée Paie', 'مرحّلة للرواتب')
@@ -277,7 +277,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('Record Operator Piece Earnings', 'Enregistrer Prime à la Pièce', 'تسجيل مكافأة قطعة')}</h2>
             <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleRecord} className="space-y-3 t-cap">

@@ -203,14 +203,14 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       {
         id: 'chairs',
         label: isRtl ? 'المحطات والفوتوي' : language === 'en' ? 'Chairs & Stations' : 'Fauteuils',
-        icon: <Scissors size={16} />,
+        icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
     ];
     if (boutiquePerms.canUseCaisse || boutiquePerms.canViewCatalogue) {
       list.push({
         id: 'boutique',
         label: isRtl ? 'المتجر والصندوق' : language === 'en' ? 'Boutique & POS' : 'Boutique & Caisse',
-        icon: <ShoppingBag size={16} />,
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
     return list;
@@ -812,7 +812,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       {kioskTransition.settledTab === 'boutique' ? (
         <BoutiqueWorkspace
           category="appointment_service"
-          headerIcon={<ShoppingBag size={22} />}
+          headerIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
           headerTitle={isRtl ? 'المتجر والصندوق' : language === 'en' ? 'Boutique & POS' : 'Boutique & Caisse'}
           headerSubtitle={currentBranch?.name}
           catalogItems={boutiqueCatalogItems}
@@ -826,14 +826,14 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       >
       <div className="space-y-6">
       <ScreenHeaderBar
-        icon={<Scissors size={22} />}
+        icon={<Scissors size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isRtl ? 'المحطات' : language === 'en' ? 'Stations' : 'Fauteuils'}
         secondaryActions={
           <Button
             type="button"
             tone="soft"
             size={40}
-            leading={<QrCode size={15} />}
+            leading={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => setIsChairScannerOpen(true)}
           >
             {isRtl ? 'مسح بطاقة' : language === 'en' ? 'Scan Pass' : 'Scanner Pass'}
@@ -841,7 +841,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         }
         primaryAction={{
           label: isRtl ? 'تسكين زبون جديد' : 'Installer un Client',
-          icon: <Plus size={15} strokeWidth={2.5} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsAddClientModalOpen(true),
         }}
       />
@@ -884,7 +884,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           </h2>
           <div className="flex items-center gap-2 shrink-0">
             <span className="t-small font-medium text-[var(--muted)] flex items-center gap-2">
-              <Building2 size={13} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               {resolveRecordBranch({}, branchesById, currentBranch, language).name}
             </span>
             <ListAdvancedMenuButton
@@ -963,7 +963,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                       <div className="mt-4 space-y-2 t-cap">
                         <div className="flex items-center gap-2">
                           <div className="w-7 h-7 rounded-full bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
-                            <User size={14} />
+                            <User size={16} strokeWidth={2} aria-hidden="true" />
                           </div>
                           <span className="font-semibold text-[var(--ink)] truncate">{active.clientName}</span>
                         </div>
@@ -986,7 +986,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                         {active.startTime && (
                           <div className="flex items-center justify-between text-[var(--muted)] tabular-nums">
                             <span className="flex items-center gap-1">
-                              <Clock size={12} />
+                              <Clock size={16} strokeWidth={2} aria-hidden="true" />
                               <span>{isRtl ? 'المدة' : 'Durée'}</span>
                             </span>
                             <span>
@@ -1003,7 +1003,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                           <EmptyState
                             variant="compact"
                             tone="neutral"
-                            icon={<Scissors size={20} />}
+                            icon={<Scissors size={16} strokeWidth={2} aria-hidden="true" />}
                             title={isRtl ? 'المحطة شاغرة حالياً' : 'Poste disponible'}
                             description={isRtl ? 'اضغط لتعيين عميل' : 'Cliquez pour affecter un client'}
                           />
@@ -1030,17 +1030,17 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                     >
                       {active.stage === 'waiting' ? (
                         <>
-                          <Play size={14} />
+                          <Play size={16} strokeWidth={2} aria-hidden="true" />
                           <span>{isRtl ? 'بدء الخدمة' : 'Démarrer'}</span>
                         </>
                       ) : active.stage === 'in_progress' ? (
                         <>
-                          <Check size={14} />
+                          <Check size={16} strokeWidth={2} aria-hidden="true" />
                           <span>{isRtl ? 'إنهاء الخدمة' : 'Terminer'}</span>
                         </>
                       ) : (
                         <>
-                          <CreditCard size={14} />
+                          <CreditCard size={16} strokeWidth={2} aria-hidden="true" />
                           <span>{isRtl ? 'تحصيل الفاتورة' : 'Encaisser'}</span>
                         </>
                       )}
@@ -1056,7 +1056,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                       data-sq-border="none"
                       className="w-full py-2 px-3 bg-[var(--chip)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--atr-ink-2)] hover:text-[var(--brand-text)] transition-all flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      <Plus size={14} />
+                      <Plus size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{isRtl ? 'إسناد زبون' : 'Assigner'}</span>
                     </button>
                   )}
@@ -1159,14 +1159,14 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                               : st.stage === 'in_progress'
                               ? 'Terminer'
                               : 'Encaisser',
-                          icon: <Play className="w-[18px] h-[18px]" />,
+                          icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => handleAdvanceStage(ws.id),
                         }
                       : {
                           id: 'assign',
                           label: 'Assigner Client',
-                          icon: <Plus className="w-[18px] h-[18px]" />,
+                          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => {
                             setInspectedStationId(null);
@@ -1188,7 +1188,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                 <InspectorSection index={2}>
                   <InspectorWideButton
                     label="Installer un Client au Fauteuil"
-                    icon={<Plus className="w-4 h-4" />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => {
                       setInspectedStationId(null);

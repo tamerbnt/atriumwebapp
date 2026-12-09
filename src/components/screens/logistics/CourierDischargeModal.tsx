@@ -190,7 +190,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
               data-sq-border="none"
               className="w-10 h-10 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-semibold"
             >
-              <ShieldCheck size={22} />
+              <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h3 className="font-semibold t-card text-[var(--ink)]">
@@ -207,7 +207,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
             onClick={onClose}
             className="print:hidden w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -256,7 +256,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
 
           {balance.requiresSupervisorReview && (
             <div className="p-3 rounded-[var(--rad-ctl)] bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-start gap-2 text-amber-800 dark:text-amber-200 t-cap">
-              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
               <span>
                 {isAr
                   ? 'تنبيه: يوجد فارق نقدي، أوراق مزورة/تالفة، أو عدم تطابق في عدد الطرود. يتطلب مراجعة المشرف.'
@@ -328,7 +328,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
                 showToast(isAr ? 'طباعة محضر التبرئة' : 'Impression du bon de décharge', 'info');
                 window.print();
               }}
-              icon={<Printer size={14} />}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isAr ? 'طباعة المحضر' : 'Imprimer Décharge'}
             </AtriumButton>
@@ -337,7 +337,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
               <AtriumButton variant="ghost" size="sm" type="button" onClick={onClose}>
                 {isAr ? 'إلغاء' : 'Annuler'}
               </AtriumButton>
-              <AtriumButton variant="primary" size="sm" type="submit" icon={<CheckCircle2 size={14} />}>
+              <AtriumButton variant="primary" size="sm" type="submit" icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'تأكيد وإغلاق العهدة' : 'Valider la Décharge'}
               </AtriumButton>
             </div>

@@ -274,7 +274,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
       <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-6 space-y-5">
         <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-3">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck size={18} className="text-emerald-700 dark:text-emerald-400" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">
               {t('legal_depth_vault_studio_title', language)}
             </h3>
@@ -285,7 +285,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
             aria-label="close-vault-studio"
             className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
           >
-            <X size={16} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -301,7 +301,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
             }`}
           >
             <span className="inline-flex items-center gap-1.5">
-              <FileSignature size={13} />
+              <FileSignature size={16} strokeWidth={2} aria-hidden="true" />
               {t('legal_depth_tab_template_sign', language)}
             </span>
           </button>
@@ -315,7 +315,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
             }`}
           >
             <span className="inline-flex items-center gap-1.5">
-              <UploadCloud size={13} />
+              <UploadCloud size={16} strokeWidth={2} aria-hidden="true" />
               {t('legal_depth_tab_file_upload', language)}
             </span>
           </button>
@@ -454,7 +454,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
                     onClick={() => setPaths([])}
                     className="inline-flex items-center gap-1 text-xs text-stone-500 hover:text-stone-800 whitespace-nowrap shrink-0"
                   >
-                    <Eraser size={12} />
+                    <Eraser size={16} strokeWidth={2} aria-hidden="true" />
                     {t('legal_depth_clear_sig', language)}
                   </button>
                 </div>
@@ -489,7 +489,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
               <AtriumButton
                 variant="primary"
                 onClick={handleSealTemplateDocument}
-                icon={<Check size={14} />}
+                icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {t('legal_depth_seal_into_vault', language)}
               </AtriumButton>
@@ -504,7 +504,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
                 onChange={handlePickFile}
                 className="hidden"
               />
-              <UploadCloud size={24} className="mx-auto mb-2 text-emerald-700 dark:text-emerald-400" />
+              <span className="inline-flex items-center justify-center shrink-0 mx-auto mb-2 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><UploadCloud size={20} strokeWidth={1.8} aria-hidden="true" className="mx-auto mb-2" /></span>
               <div className="text-xs font-medium text-stone-800 dark:text-stone-200">
                 {uploadFile
                   ? `${uploadFile.name} (${(uploadFile.size / 1024).toFixed(1)} Ko)`
@@ -538,7 +538,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
                 variant="primary"
                 disabled={!uploadFile || uploading}
                 onClick={handleUploadAndSeal}
-                icon={<ShieldCheck size={14} />}
+                icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {t('legal_depth_upload_seal_btn', language)}
               </AtriumButton>

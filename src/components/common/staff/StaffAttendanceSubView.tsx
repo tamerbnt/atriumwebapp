@@ -346,13 +346,13 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
       {
         id: 'punch',
         label: isAr ? 'تسجيل حضور' : isEn ? 'Clock In' : 'Pointer',
-        icon: <Fingerprint className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <Fingerprint size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => onPunchStaff(m.id),
       },
       {
         id: 'cycle',
         label: isAr ? 'تبديل حالة اليوم' : isEn ? 'Cycle Today' : 'Changer Statut Jour',
-        icon: <RotateCw className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <RotateCw size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => cycleDayStatus(m.id, todayStr),
       },
     ],
@@ -364,25 +364,25 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
       {
         id: 'inspect',
         label: isAr ? 'الجدول الأسبوعي' : isEn ? 'Weekly Sheet' : 'Grille Semaine',
-        icon: <Eye className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedStaff(m),
       },
       {
         id: 'punch',
         label: isAr ? 'تسجيل حضور' : isEn ? 'Clock In' : 'Pointer',
-        icon: <Fingerprint className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Fingerprint size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => onPunchStaff(m.id),
       },
       {
         id: 'cycle',
         label: isAr ? 'تبديل اليوم' : isEn ? 'Cycle Today' : 'Statut Jour',
-        icon: <RotateCw className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <RotateCw size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => cycleDayStatus(m.id, todayStr),
       },
       {
         id: 'pin',
         label: pinnedIds.has(m.id) ? (isAr ? 'إلغاء التثبيت' : isEn ? 'Unpin' : 'Détacher') : isAr ? 'تثبيت' : isEn ? 'Pin' : 'Épingler',
-        icon: <Pin className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () =>
           setPinnedIds((prev) => {
             const next = new Set(prev);
@@ -420,7 +420,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
                 data-sq-border="none"
                 className="w-[var(--seg-thumb-h,32px)] h-[var(--seg-thumb-h,32px)] flex items-center justify-center hover:bg-[var(--card)] text-[var(--ink)] transition-colors cursor-pointer"
               >
-                <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
+                <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
               </button>
               <span className="t-label font-semibold px-[var(--s2,8px)] text-[var(--ink)] tabular-nums">
                 {isAr ? 'أسبوع العمل' : isEn ? 'Week' : 'Semaine du'} {weekDays[0].labelFR} – {weekDays[5].labelFR}
@@ -432,7 +432,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
                 data-sq-border="none"
                 className="w-[var(--seg-thumb-h,32px)] h-[var(--seg-thumb-h,32px)] flex items-center justify-center hover:bg-[var(--card)] text-[var(--ink)] transition-colors cursor-pointer"
               >
-                <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             {currentWeekOffset !== 0 && (
@@ -451,7 +451,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
               variant="secondary"
               size="md"
               onClick={() => setIsManualModalOpen(true)}
-              icon={<Plus className="w-4 h-4 text-[var(--muted)]" strokeWidth={1.5} />}
+              icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Plus size={16} strokeWidth={2} aria-hidden="true" /></span>}
             >
               <span>{isAr ? 'تسجيل يدوي' : isEn ? 'Manual Log' : 'Saisie Manuelle'}</span>
             </AtriumButton>
@@ -460,7 +460,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
               variant="primary"
               size="md"
               onClick={onOpenKiosk}
-              icon={<QrCode className="w-4 h-4" strokeWidth={1.5} />}
+              icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
               className="shadow-xs"
             >
               <span>{isAr ? 'كشك الحضور' : isEn ? 'Clock Kiosk' : 'Borne Badge'}</span>
@@ -623,14 +623,14 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
                   {
                     id: 'punch',
                     label: isAr ? 'تسجيل حضور' : isEn ? 'Clock In' : 'Pointer',
-                    icon: <Fingerprint size={16} strokeWidth={1.5} />,
+                    icon: <Fingerprint size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => onPunchStaff(m.id),
                   },
                   {
                     id: 'manual',
                     label: isAr ? 'إدخال يدوي' : isEn ? 'Manual Log' : 'Saisie Manuelle',
-                    icon: <Clock size={16} strokeWidth={1.5} />,
+                    icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       setManualStaffId(m.id);
                       setIsManualModalOpen(true);
@@ -693,7 +693,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
                   aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
                   className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
                 >
-                  <X className="w-4 h-4" strokeWidth={1.5} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <form onSubmit={handleManualSubmit} className="flex flex-col gap-[var(--s4,16px)]">

@@ -191,19 +191,19 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <AtriumButton variant="outline" size="xs" icon={<Download size={13} />} onClick={() => void handleDownloadPng()}>
+            <AtriumButton variant="outline" size="xs" icon={<Download size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => void handleDownloadPng()}>
               PNG
             </AtriumButton>
-            <AtriumButton variant="outline" size="xs" icon={<FileCode2 size={13} />} onClick={handleDownloadSvg}>
+            <AtriumButton variant="outline" size="xs" icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleDownloadSvg}>
               SVG
             </AtriumButton>
-            <AtriumButton variant="outline" size="xs" icon={<Share2 size={13} />} onClick={() => setShareOpen(true)}>
+            <AtriumButton variant="outline" size="xs" icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOpen(true)}>
               {language === 'ar' ? 'مشاركة' : language === 'fr' ? 'Partager' : 'Share'}
             </AtriumButton>
             <AtriumButton
               variant="outline"
               size="sm"
-              icon={<Printer size={13} />}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={handlePrint}
             >
               <span>{t('free_inv_doc_print', language)}</span>
@@ -213,7 +213,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
               onClick={onClose}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -400,7 +400,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
             <div className="p-4 rounded-[var(--r-card,16px)] bg-[#F3EDE7] border border-black/[0.06] space-y-2">
               <div className="flex items-center justify-between">
                 <span className="t-small font-semibold text-black flex items-center gap-2">
-                  <CreditCard size={14} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   {t('free_inv_doc_rib_label', language)}
                 </span>
                 <button
@@ -408,7 +408,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
                   onClick={handleCopyRib}
                   className="t-small font-semibold text-[var(--brand-text)] hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  {copied ? <Check size={12} /> : <Copy size={12} />}
+                  {copied ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={2} aria-hidden="true" />}
                   <span>{copied ? t('free_inv_doc_rib_copied', language) : t('free_inv_doc_copy_rib', language)}</span>
                 </button>
               </div>

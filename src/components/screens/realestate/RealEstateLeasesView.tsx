@@ -485,12 +485,12 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         renderCell: (l) => (
           <div className="flex items-center gap-2 min-w-0">
             <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0">
-              <Key size={16} />
+              <Key size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                 <span className="truncate">{l.propertyTitle}</span>
-                {pinnedIds.has(l.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />}
+                {pinnedIds.has(l.id) && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>}
               </div>
               <div className="t-cap text-[var(--muted)] tabular-nums">
                 Du {l.startDate} au {l.endDate}
@@ -520,7 +520,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
           const b = resolveRecordBranch(l, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -593,14 +593,14 @@ export const RealEstateLeasesView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Key size={22} />}
+        icon={<Key size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'العقود' : isEn ? 'Leases' : 'Baux Locatifs'}
         secondaryActions={
           <AtriumButton
             type="button"
             variant="outline"
             size="sm"
-            icon={<Bell size={14} />}
+            icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => runReminderEngineScan({ externalSources: { leases, mandates }, showSummaryToast: true })}
           >
             {isAr ? 'تذكير الإيجارات' : isEn ? 'Rent Reminders' : 'Rappels Loyers'}
@@ -609,7 +609,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         primaryAction={{
           label: isAr ? 'تحرير عقد كراء' : isEn ? 'New Lease' : 'Nouveau Bail',
           onClick: () => setIsLeaseModalOpen(true),
-          icon: <Plus size={16} strokeWidth={2.2} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 're-lease',
         }}
       />
@@ -727,7 +727,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
             {
               id: 'receipt',
               label: isAr ? 'مخالصة' : 'Quittance',
-              icon: <FileText size={14} />,
+              icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleEmitReceipt(l);
@@ -736,7 +736,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
             {
               id: 'extend',
               label: isAr ? 'تمديد 12 شهراً' : isEn ? 'Renew 12M' : 'Reconduire 12M',
-              icon: <RefreshCw size={14} />,
+              icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleExtendLease(l);
@@ -745,7 +745,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
             {
               id: 'terminate',
               label: l.status === 'Active' ? (isAr ? 'فسخ' : 'Clôturer') : (isAr ? 'تفعيل' : 'Réactiver'),
-              icon: <ArrowRight size={14} />,
+              icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleTerminateLease(l);
@@ -754,7 +754,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
             {
               id: 'inspect',
               label: isAr ? 'عرض' : 'Détails',
-              icon: <Eye size={14} />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleSelectLease(l, e.currentTarget);
@@ -765,19 +765,19 @@ export const RealEstateLeasesView: React.FC<any> = () => {
             {
               id: 'receipt',
               label: isAr ? 'إصدار مخالصة' : 'Quittance de Loyer',
-              icon: <FileText size={14} />,
+              icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleEmitReceipt(l),
             },
             {
               id: 'extend',
               label: isAr ? 'تمديد 12 شهراً' : isEn ? 'Renew 12 Months' : 'Reconduire 12M',
-              icon: <RefreshCw size={14} />,
+              icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleExtendLease(l),
             },
             {
               id: 'index',
               label: isAr ? 'مراجعة الإيجار' : isEn ? 'Index Rent' : 'Indexer Loyer',
-              icon: <TrendingUp size={14} />,
+              icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleOpenIndexation(l),
             },
           ]}
@@ -849,32 +849,32 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                     {
                       id: 'receipt',
                       label: isAr ? 'مخالصة' : 'Quittance',
-                      icon: <FileText size={16} />,
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleEmitReceipt(lease),
                     },
                     {
                       id: 'extend',
                       label: isAr ? 'تمديد 12ش' : 'Reconduire 12M',
-                      icon: <RefreshCw size={16} />,
+                      icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleExtendLease(lease),
                     },
                     {
                       id: 'index',
                       label: isAr ? 'مراجعة' : 'Indexer',
-                      icon: <TrendingUp size={16} />,
+                      icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleOpenIndexation(lease),
                     },
                     {
                       id: 'terminate',
                       label: lease.status === 'Active' ? (isAr ? 'فسخ' : 'Clôturer') : (isAr ? 'تفعيل' : 'Réactiver'),
-                      icon: <ArrowRight size={16} />,
+                      icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTerminateLease(lease),
                     },
                     {
                       id: 'pin',
                       label: pinnedIds.has(lease.id) ? (isAr ? 'مثبت' : 'Épinglé') : (isAr ? 'تثبيت' : 'Épingler'),
-                      icon: <Pin size={16} />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(lease),
                     },
                   ]}
@@ -934,7 +934,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                       <KineticEmptyStateMotion motionKey={`re-quit-${lease.id}`}>
                         <EmptyState
                           variant="compact"
-                          icon={<FileText />}
+                          icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
                           title={isAr ? 'لا توجد مخالصات' : 'Aucune quittance émise'}
                           description="Émettez la première quittance ci-dessous"
                         />
@@ -958,7 +958,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                                 type="button"
                                 variant="outline"
                                 size="xs"
-                                icon={<Printer size={12} />}
+                                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                                 onClick={() => {
                                   const token = `ATRIUM:INV:QTC:${q.leaseId || lease.id}:${q.quittanceNumber}`;
                                   setQuittancePrintPage({
@@ -994,7 +994,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                                   type="button"
                                   variant="secondary"
                                   size="xs"
-                                  icon={<Wallet size={12} />}
+                                  icon={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
                                   onClick={() => {
                                     setQuittanceForPartial(q);
                                     setPartialAmountDzd(String(q.remainingDueDzd || 0));
@@ -1013,7 +1013,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                   <InspectorSection index={2}>
                     <InspectorWideButton
                       label={isAr ? 'تحصيل وإصدار مخالصة' : 'Encaisser Loyer & Émettre Quittance'}
-                      icon={<FileText size={15} />}
+                      icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="accent"
                       onClick={() => handleEmitReceipt(lease)}
                     />
@@ -1066,7 +1066,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
               {isAr ? 'مراجعة / تعديل الإيجار' : isEn ? 'Rent Indexation' : 'Révision / Indexation du Loyer'}
             </h2>
             <button type="button" onClick={() => setLeaseForIndexation(null)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           {leaseForIndexation && (
@@ -1123,7 +1123,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
               {isAr ? 'تحصيل دفعة إيجار متبقية' : isEn ? 'Collect Partial Rent Balance' : 'Encaisser Reliquat de Loyer'}
             </h2>
             <button type="button" onClick={() => setQuittanceForPartial(null)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           {quittanceForPartial && (

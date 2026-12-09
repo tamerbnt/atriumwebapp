@@ -224,14 +224,14 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
               aria-label={language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
               className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
           {/* Warning / Popup-blocked recovery banner */}
           {(warningBanner || printFallbackHint) && (
             <div className="px-5 py-2.5 bg-amber-50 dark:bg-amber-950/35 border-b border-amber-200 dark:border-amber-800/40 flex items-start gap-2.5 text-amber-900 dark:text-amber-200 text-xs print:hidden">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
               <div className="space-y-1">
                 {warningBanner && <p>{warningBanner}</p>}
                 {printFallbackHint && (
@@ -394,7 +394,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={handleCopyPlainText}
-                icon={copiedAll ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                icon={copiedAll ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {copiedAll
                   ? language === 'ar' ? 'تم النسخ' : language === 'fr' ? 'Copié' : 'Copied'
@@ -406,7 +406,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => void handleExportPng()}
-                    icon={<Download className="w-3.5 h-3.5" />}
+                    icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                   >
                     PNG
                   </AtriumButton>
@@ -414,7 +414,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={handleExportSvg}
-                    icon={<FileCode2 className="w-3.5 h-3.5" />}
+                    icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
                   >
                     SVG
                   </AtriumButton>
@@ -422,7 +422,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => setShareOpen(true)}
-                    icon={<Share2 className="w-3.5 h-3.5" />}
+                    icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                   >
                     {language === 'ar' ? 'مشاركة' : language === 'fr' ? 'Partager' : 'Share'}
                   </AtriumButton>
@@ -433,7 +433,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={onExportCsv}
-                  icon={<Download className="w-3.5 h-3.5" />}
+                  icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   CSV
                 </AtriumButton>
@@ -448,7 +448,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                 size="sm"
                 disabled={pages.length === 0}
                 onClick={handlePrint}
-                icon={<Printer className="w-3.5 h-3.5" />}
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {language === 'ar'
                   ? 'طباعة / PDF'

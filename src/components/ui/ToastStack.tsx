@@ -97,28 +97,28 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
 
   const renderStatusIcon = () => {
     if (activeToast.syncStatus === "saving") {
-      return <Loader2 size={13} strokeWidth={2.25} className="animate-spin" />;
+      return <Loader2 size={20} strokeWidth={1.8} aria-hidden="true" className="animate-spin" />;
     }
     if (activeToast.syncStatus === "local") {
-      return <HardDriveUpload size={13} strokeWidth={2.1} />;
+      return <HardDriveUpload size={20} strokeWidth={1.8} aria-hidden="true" />;
     }
     if (activeToast.syncStatus === "conflict") {
-      return <AlertTriangle size={13} strokeWidth={2.1} />;
+      return <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />;
     }
     if (activeToast.syncStatus === "error") {
-      return <AlertOctagon size={13} strokeWidth={2.2} />;
+      return <AlertOctagon size={20} strokeWidth={1.8} aria-hidden="true" />;
     }
 
     switch (activeToast.type) {
       case "success":
-        return <Check size={13} strokeWidth={2.25} />;
+        return <Check size={20} strokeWidth={1.8} aria-hidden="true" />;
       case "error":
-        return <X size={13} strokeWidth={2.25} />;
+        return <X size={20} strokeWidth={1.8} aria-hidden="true" />;
       case "warning":
-        return <AlertTriangle size={13} strokeWidth={2} />;
+        return <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />;
       case "info":
       default:
-        return <Info size={13} strokeWidth={2} />;
+        return <Info size={20} strokeWidth={1.8} aria-hidden="true" />;
     }
   };
 
@@ -176,7 +176,7 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
                 }
               }}
             >
-              <Undo2 size={13} strokeWidth={2.1} aria-hidden="true" />
+              <Undo2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>{undoText}</span>
             </button>
           ) : activeToast.action ? (
@@ -211,7 +211,7 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
             title={language === "ar" ? "إغلاق" : language === "fr" ? "Fermer" : "Dismiss"}
             aria-label={language === "ar" ? "إغلاق التنبيه" : language === "fr" ? "Fermer la notification" : "Dismiss notification"}
           >
-            <X size={10} strokeWidth={2.25} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

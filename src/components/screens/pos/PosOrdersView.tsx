@@ -583,11 +583,11 @@ export const PosOrdersView: React.FC = () => {
           return (
             <div className="flex items-center gap-2 t-cap">
               {isCash ? (
-                <Banknote size={14} className="text-emerald-500 shrink-0" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Banknote size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               ) : isCard ? (
-                <CreditCard size={14} className="text-blue-500 shrink-0" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               ) : (
-                <Coins size={14} className="text-[var(--brand-text)] shrink-0" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Coins size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               )}
               <span className="font-medium text-[var(--ink)] truncate">{label}</span>
             </div>
@@ -653,7 +653,7 @@ export const PosOrdersView: React.FC = () => {
               className="h-8 px-2.5 hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] flex items-center gap-1 cursor-pointer transition-colors"
               title="Ticket Thermique 80mm"
             >
-              <Printer size={13} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Printer size={16} strokeWidth={2} aria-hidden="true" /></span>
               <span>{isAr ? 'وصل' : 'Reçu'}</span>
             </button>
             {s.status !== 'Refunded' && (
@@ -668,7 +668,7 @@ export const PosOrdersView: React.FC = () => {
                 className="h-8 px-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
                 title="Refund / Avoir"
               >
-                <RotateCcw size={13} />
+                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -758,7 +758,7 @@ export const PosOrdersView: React.FC = () => {
               data-sq-border="none"
               className="h-8 px-3 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 hover:opacity-90 cursor-pointer"
             >
-              <PlayCircle size={13} />
+              <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'استئناف' : 'Reprendre'}</span>
             </button>
             <button
@@ -772,7 +772,7 @@ export const PosOrdersView: React.FC = () => {
               className="h-8 px-2 text-[var(--muted)] hover:text-rose-500 cursor-pointer"
               title="Supprimer le ticket"
             >
-              <Trash2 size={14} />
+              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         ),
@@ -827,11 +827,11 @@ export const PosOrdersView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
 
       <ScreenHeaderBar
-        icon={<ClipboardList size={22} />}
+        icon={<ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الطلبات' : isEn ? 'Orders' : 'Commandes'}
         primaryAction={{
           label: isAr ? 'نقطة البيع' : isEn ? 'Register' : 'Caisse',
-          icon: <Receipt size={15} />,
+          icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 'pos-open-register',
           onClick: () => setScreen('shop'),
         }}
@@ -846,19 +846,19 @@ export const PosOrdersView: React.FC = () => {
           {
             value: 'sales',
             label: isAr ? 'المبيعات' : isEn ? 'Sales' : 'Encaissés',
-            icon: <Receipt size={14} />,
+            icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
             count: branchSales.length,
           },
           {
             value: 'parked',
             label: isAr ? 'المعلقة' : isEn ? 'Parked' : 'En pause',
-            icon: <PauseCircle size={14} />,
+            icon: <PauseCircle size={16} strokeWidth={2} aria-hidden="true" />,
             count: parkedOrders.length,
           },
           {
             value: 'carnet',
             label: isAr ? 'دفتر الديون' : isEn ? 'Credit Carnet' : 'Carnet dettes',
-            icon: <BookOpenCheck size={14} />,
+            icon: <BookOpenCheck size={16} strokeWidth={2} aria-hidden="true" />,
             count: posCustomerCreditEntries.length,
           },
           {
@@ -866,7 +866,7 @@ export const PosOrdersView: React.FC = () => {
             label: isOpticalTrade
               ? (isAr ? 'وصفات البصريات' : isEn ? 'Optical Rx ★' : 'Optique Rx ★')
               : (isAr ? 'البصريات' : isEn ? 'Optical Rx' : 'Optique Rx'),
-            icon: <Eye size={14} />,
+            icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
             count: posOpticalPrescriptions.length,
           },
         ]}
@@ -1042,7 +1042,7 @@ export const PosOrdersView: React.FC = () => {
               {
                 id: 'receipt',
                 label: isAr ? 'طباعة الوصل' : 'Ticket 80mm',
-                icon: <Printer className="w-[15px] h-[15px]" />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   setSelectedSaleForReceipt(s);
@@ -1053,7 +1053,7 @@ export const PosOrdersView: React.FC = () => {
                     {
                       id: 'refund',
                       label: isAr ? 'استرجاع' : 'Avoir',
-                      icon: <RotateCcw className="w-[15px] h-[15px]" />,
+                      icon: <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
                         e.stopPropagation();
                         setSelectedSaleForRefund(s);
@@ -1062,7 +1062,7 @@ export const PosOrdersView: React.FC = () => {
                     {
                       id: 'void_pin',
                       label: isAr ? 'إلغاء PIN' : isEn ? 'Void (PIN)' : 'Annuler (PIN)',
-                      icon: <ShieldAlert className="w-[15px] h-[15px]" />,
+                      icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
                         e.stopPropagation();
                         setSaleToVoidWithPin(s);
@@ -1073,7 +1073,7 @@ export const PosOrdersView: React.FC = () => {
               {
                 id: 'archive',
                 label: isAr ? 'أرشفة' : 'Archiver',
-                icon: <Trash2 className="w-[15px] h-[15px]" />,
+                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                 isDanger: true,
                 onClick: () => {
                   batchDeleteSales([s.id]);
@@ -1085,7 +1085,7 @@ export const PosOrdersView: React.FC = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'تفاصيل الوصل' : 'Ouvrir ticket',
-                icon: <Eye className="w-3.5 h-3.5" />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setInspectorTab('overview');
                   setInspectingSale(s);
@@ -1094,7 +1094,7 @@ export const PosOrdersView: React.FC = () => {
               {
                 id: 'receipt',
                 label: isAr ? 'وصل 80 مم' : 'Reçu 80mm',
-                icon: <Printer className="w-3.5 h-3.5" />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setSelectedSaleForReceipt(s),
               },
               ...(s.status !== 'Refunded' && s.status !== 'Voided'
@@ -1102,13 +1102,13 @@ export const PosOrdersView: React.FC = () => {
                     {
                       id: 'refund',
                       label: isAr ? 'استرجاع' : 'Rembourser',
-                      icon: <RotateCcw className="w-3.5 h-3.5" />,
+                      icon: <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setSelectedSaleForRefund(s),
                     },
                     {
                       id: 'void_pin',
                       label: isAr ? 'إلغاء PIN' : isEn ? 'Void (PIN)' : 'Annuler (PIN)',
-                      icon: <ShieldAlert className="w-3.5 h-3.5" />,
+                      icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setSaleToVoidWithPin(s),
                     },
                   ]
@@ -1118,7 +1118,7 @@ export const PosOrdersView: React.FC = () => {
             onSelectionChange={setSelectedSaleIds}
             bulkSecondaryAction={{
               label: isAr ? 'طباعة الإيصالات' : isEn ? 'Print Receipts' : 'Imprimer reçus',
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const resolved = resolveBatchSelection(
                   Array.from(ids),
@@ -1288,7 +1288,7 @@ export const PosOrdersView: React.FC = () => {
               {
                 id: 'resume',
                 label: isAr ? 'استئناف في الكاشير' : 'Reprendre en caisse',
-                icon: <PlayCircle className="w-[15px] h-[15px]" />,
+                icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (e) => {
                   e.stopPropagation();
                   resumeParkedOrder(po.id);
@@ -1298,7 +1298,7 @@ export const PosOrdersView: React.FC = () => {
               {
                 id: 'del',
                 label: isAr ? 'حذف' : 'Supprimer',
-                icon: <Trash2 className="w-[15px] h-[15px]" />,
+                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                 isDanger: true,
                 onClick: () => deleteParkedOrder(po.id),
               },
@@ -1307,7 +1307,7 @@ export const PosOrdersView: React.FC = () => {
               {
                 id: 'resume',
                 label: isAr ? 'استئناف' : 'Reprendre',
-                icon: <PlayCircle className="w-3.5 h-3.5" />,
+                icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   resumeParkedOrder(po.id);
                   setScreen('shop');
@@ -1316,7 +1316,7 @@ export const PosOrdersView: React.FC = () => {
               {
                 id: 'inspect',
                 label: isAr ? 'معاينة' : 'Détails',
-                icon: <Eye className="w-3.5 h-3.5" />,
+                icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   setInspectorTab('overview');
                   setInspectingParked(po);
@@ -1327,7 +1327,7 @@ export const PosOrdersView: React.FC = () => {
             onSelectionChange={setSelectedParkedIds}
             bulkSecondaryAction={{
               label: isAr ? 'استئناف التذكرة' : 'Reprendre en caisse',
-              icon: <PlayCircle size={13} />,
+              icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const firstId = Array.from(ids)[0];
                 if (firstId) {
@@ -1449,7 +1449,7 @@ export const PosOrdersView: React.FC = () => {
                       {
                         id: 'print',
                         label: isAr ? 'وصل 80 مم' : 'Ticket 80mm',
-                        icon: <Printer size={16} />,
+                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
                         onClick: () => setSelectedSaleForReceipt(sale),
                       },
@@ -1458,7 +1458,7 @@ export const PosOrdersView: React.FC = () => {
                             {
                               id: 'refund',
                               label: isAr ? 'استرجاع' : 'Avoir / Remb.',
-                              icon: <RotateCcw size={16} />,
+                              icon: <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />,
                               onClick: () => {
                                 setInspectingSale(null);
                                 setSelectedSaleForRefund(sale);
@@ -1472,20 +1472,20 @@ export const PosOrdersView: React.FC = () => {
                 <InspectorSection index={1} className="space-y-2">
                   <InspectorWideButton
                     label={isAr ? 'معاينة وطباعة وصل 80 مم' : 'Imprimer Ticket Thermique 80mm'}
-                    icon={<Printer size={15} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setSelectedSaleForReceipt(sale)}
                   />
                   {isPhase2_5Enabled() && (
                     <>
                       <InspectorWideButton
                         label={isAr ? 'إصدار فاتورة رسمية' : isEn ? 'Issue Official Invoice' : 'Émettre Facture Officielle'}
-                        icon={<Receipt size={15} />}
+                        icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
                         tone="accent"
                         onClick={() => openUnifiedInvoiceForSale(sale)}
                       />
                       <InspectorWideButton
                         label={isAr ? 'تسجيل دفعة / آجل' : isEn ? 'Record Split / Deferred Payment' : 'Règlement Différé / Mixte'}
-                        icon={<CreditCard size={15} />}
+                        icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => setUnifiedPaymentSale(sale)}
                       />
                     </>
@@ -1518,7 +1518,7 @@ export const PosOrdersView: React.FC = () => {
               <InspectorSection index={2}>
                 <InspectorWideButton
                   label={isAr ? 'طباعة الوصل' : 'Imprimer Ticket 80mm'}
-                  icon={<Printer size={15} />}
+                  icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setSelectedSaleForReceipt(sale)}
                 />
               </InspectorSection>
@@ -1589,7 +1589,7 @@ export const PosOrdersView: React.FC = () => {
                       {
                         id: 'resume',
                         label: isAr ? 'استئناف' : 'Reprendre',
-                        icon: <PlayCircle size={16} />,
+                        icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
                         onClick: () => {
                           resumeParkedOrder(po.id);
@@ -1603,7 +1603,7 @@ export const PosOrdersView: React.FC = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label={isAr ? 'استئناف في نقطة البيع' : 'Reprendre en Caisse'}
-                    icon={<PlayCircle size={15} />}
+                    icon={<PlayCircle size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       resumeParkedOrder(po.id);
                       setInspectingParked(null);
@@ -1634,7 +1634,7 @@ export const PosOrdersView: React.FC = () => {
               <InspectorSection index={2}>
                 <InspectorWideButton
                   label={isAr ? 'استئناف في نقطة البيع' : 'Reprendre en Caisse'}
-                  icon={<PlayCircle size={15} />}
+                  icon={<PlayCircle size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     resumeParkedOrder(po.id);
                     setInspectingParked(null);
@@ -1747,7 +1747,7 @@ export const PosOrdersView: React.FC = () => {
                   type="button"
                   tone="soft"
                   size={40}
-                  leading={<Download size={14} />}
+                  leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={async () => {
                     const blob = await renderCardOrLabelPngBlob({
                       title: `${receiptConfig.headerTitle || currentBranch.name} · #${receiptCode}`,
@@ -1766,7 +1766,7 @@ export const PosOrdersView: React.FC = () => {
                   type="button"
                   tone="soft"
                   size={40}
-                  leading={<FileCode2 size={14} />}
+                  leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     const svg = exportCompositeCardSvgMarkup({
                       title: `${receiptConfig.headerTitle || currentBranch.name} · #${receiptCode}`,
@@ -1785,7 +1785,7 @@ export const PosOrdersView: React.FC = () => {
                   type="button"
                   tone="soft"
                   size={40}
-                  leading={<Share2 size={14} />}
+                  leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setShareSaleForReceipt(retainedSaleForReceipt)}
                 >
                   {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
@@ -1794,7 +1794,7 @@ export const PosOrdersView: React.FC = () => {
                   type="button"
                   tone="accent"
                   size={40}
-                  leading={<Printer size={14} />}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => window.print()}
                 >
                   {isAr ? 'طباعة الوصل' : isEn ? 'Print 80mm Receipt' : 'Imprimer Ticket 80mm'}

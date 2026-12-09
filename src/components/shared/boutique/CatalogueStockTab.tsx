@@ -494,7 +494,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
         {
           id: 'inspect',
           label: strings.inspectItem,
-          icon: <Eye size={14} />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setInspectingItem(it),
         },
       ];
@@ -503,7 +503,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
           fanActions.push({
             id: 'adjust',
             label: strings.adjustStock,
-            icon: <ArrowDownUp size={14} />,
+            icon: <ArrowDownUp size={20} strokeWidth={1.8} aria-hidden="true" />,
             onClick: () => setAdjustTarget(it.rawProduct!),
           });
         }
@@ -511,7 +511,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
           fanActions.push({
             id: 'edit',
             label: strings.editArticle,
-            icon: <Edit2 size={14} />,
+            icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
             onClick: () => openEditModal(it),
           });
         }
@@ -524,7 +524,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
         {
           id: 'inspect',
           label: strings.inspectItem,
-          icon: <Eye size={14} />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setInspectingItem(it),
         },
       ];
@@ -532,7 +532,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
         detailActions.push({
           id: 'adjust',
           label: strings.adjustStock,
-          icon: <ArrowDownUp size={14} />,
+          icon: <ArrowDownUp size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setAdjustTarget(it.rawProduct!),
         });
       }
@@ -550,7 +550,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
       <div className="flex flex-col gap-4">
         {!canManageCatalogue && (
           <div className="px-4 py-2.5 rounded-[12px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[13px] font-medium text-[var(--text-2)]">
-            <ShieldAlert size={16} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span>{strings.readOnlyBanner}</span>
           </div>
         )}
@@ -627,7 +627,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
                   <AtriumButton
                     variant="primary"
                     size="md"
-                    icon={<Plus size={15} />}
+                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={openAddModal}
                     data-guide-action="add-product"
                   >
@@ -660,7 +660,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
             isTimedOut={isSyncTimeout}
             lastSyncedAt={lastSyncedAt}
             onRetrySync={retryCloudSync}
-            emptyIcon={<ShoppingBag size={24} />}
+            emptyIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
             emptyTitle={strings.emptyCatalogTitle}
             emptyDescription={strings.emptyCatalogDesc}
             primaryActionLabel={canManageCatalogue ? strings.addArticle : undefined}
@@ -805,7 +805,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
               quickActions.push({
                 id: 'sell',
                 label: isAr ? 'إضافة للوصل' : isEn ? 'Add to Ticket' : 'Ajouter au ticket',
-                icon: <Plus size={15} />,
+                icon: <Plus size={20} strokeWidth={1.8} aria-hidden="true" />,
                 primary: true,
                 onClick: () => {
                   onQuickSellItem(it.id);
@@ -818,7 +818,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
               quickActions.push({
                 id: 'adjust',
                 label: strings.adjustStock,
-                icon: <ArrowDownUp size={15} />,
+                icon: <ArrowDownUp size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => setAdjustTarget(it.rawProduct!),
               });
             }
@@ -826,7 +826,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
               quickActions.push({
                 id: 'edit',
                 label: strings.editArticle,
-                icon: <Edit2 size={15} />,
+                icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => openEditModal(it),
               });
             }
@@ -834,7 +834,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
               quickActions.push({
                 id: 'label',
                 label: isAr ? 'ملصق الباركود' : isEn ? 'Print Label' : 'Étiquette',
-                icon: <Printer size={15} />,
+                icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () =>
                   setBarcodeTarget({
                     code: it.barcode || it.sku || it.id,

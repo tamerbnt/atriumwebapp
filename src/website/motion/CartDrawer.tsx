@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Plus, Minus, ShoppingBag, Trash2 } from 'lucide-react';
+import { Plus, Minus, ShoppingBag, Trash2, X } from 'lucide-react';
 import type { WebsiteLanguage } from '../../types';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
 import { useDialogFocusTrap } from './useDialogFocusTrap';
@@ -64,7 +64,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           style={{ borderColor: 'var(--site-line, #E4DCD5)' }}
         >
           <div className="flex items-center gap-2 font-semibold text-base">
-            <ShoppingBag size={18} />
+            <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{s.cartTitle}</span>
           </div>
           <button
@@ -74,9 +74,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             style={{ position: 'static' }}
             onClick={onClose}
           >
-            <svg viewBox="0 0 14 14" aria-hidden="true">
-              <path d="M2 2l10 10M12 2L2 12" />
-            </svg>
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -112,7 +110,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       backgroundColor: 'var(--site-card, #FFFFFF)',
                     }}
                   >
-                    <Minus size={13} />
+                    <Minus size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                   <span className="w-6 text-center text-sm font-semibold tabular-nums">
                     {item.qty}
@@ -127,15 +125,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       backgroundColor: 'var(--site-card, #FFFFFF)',
                     }}
                   >
-                    <Plus size={13} />
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     aria-label={s.close}
                     onClick={() => onRemoveItem(item.id)}
-                    className="w-7 h-7 rounded-md flex items-center justify-center text-[#C23B3B] hover:bg-[#C23B3B]/15"
+                    className="w-7 h-7 rounded-md flex items-center justify-center text-[var(--atr-danger,#C23B3B)] hover:bg-[#C23B3B]/15"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
               </div>

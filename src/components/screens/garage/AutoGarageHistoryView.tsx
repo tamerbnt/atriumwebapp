@@ -196,13 +196,13 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
 
   return (
     <VerticalHistoryScaffold<GarageLedgerItem>
-      icon={<History size={22} />}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={l3('سجل الورشة والمركبات', 'Historique Garage & Atelier', 'Auto Garage History')}
       primaryAction={
         canOpenScheduler
           ? {
               label: l3('أوامر الإصلاح', 'Ordres OR', 'Repair Orders'),
-              icon: <Wrench size={16} />,
+              icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setScreen('scheduler'),
             }
           : undefined
@@ -285,7 +285,7 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
         detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: formatMoney(it.amountDzd, businessCurrency), secondaryText: it.status },
       })}
       getFanActions={(it) => [
-        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
+        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
       filterSections={
         stats.branchOptions.length > 0

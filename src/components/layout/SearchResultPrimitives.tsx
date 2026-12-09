@@ -85,88 +85,88 @@ export const HighlightText: React.FC<{
 });
 HighlightText.displayName = 'HighlightText';
 
-export function renderSearchEntityIcon(icon: SearchIconKey, size = 15): React.ReactNode {
-  const props = { size, strokeWidth: 1.65 };
+export function renderSearchEntityIcon(icon: SearchIconKey, size = 20): React.ReactNode {
+  const props = { size, strokeWidth: 1.8, 'aria-hidden': true as const };
   switch (icon) {
     case 'home':
-      return <Home {...props} />;
+      return <Home {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'dashboard':
-      return <LayoutDashboard {...props} />;
+      return <LayoutDashboard {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'users':
-      return <Users {...props} />;
+      return <Users {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'user':
-      return <User {...props} />;
+      return <User {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'calendar':
-      return <Calendar {...props} />;
+      return <Calendar {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'shopping_bag':
-      return <ShoppingBag {...props} />;
+      return <ShoppingBag {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'package':
-      return <Package {...props} />;
+      return <Package {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'credit_card':
-      return <CreditCard {...props} />;
+      return <CreditCard {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'file_text':
-      return <FileText {...props} />;
+      return <FileText {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'history':
-      return <History {...props} />;
+      return <History {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'settings':
-      return <Settings {...props} />;
+      return <Settings {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'staff':
-      return <Users {...props} />;
+      return <Users {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'tasks':
-      return <CheckSquare {...props} />;
+      return <CheckSquare {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'website':
-      return <Globe {...props} />;
+      return <Globe {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'bi':
-      return <BarChart2 {...props} />;
+      return <BarChart2 {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'truck':
-      return <Truck {...props} />;
+      return <Truck {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'car':
-      return <Car {...props} />;
+      return <Car {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'building':
-      return <Building2 {...props} />;
+      return <Building2 {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'factory':
-      return <Factory {...props} />;
+      return <Factory {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'scale':
-      return <Scale {...props} />;
+      return <Scale {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'tractor':
-      return <Tractor {...props} />;
+      return <Tractor {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'stethoscope':
-      return <Stethoscope {...props} />;
+      return <Stethoscope {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'graduation_cap':
-      return <GraduationCap {...props} />;
+      return <GraduationCap {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'briefcase':
-      return <Briefcase {...props} />;
+      return <Briefcase {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'kanban':
-      return <Kanban {...props} />;
+      return <Kanban {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'sparkles':
-      return <Sparkles {...props} />;
+      return <Sparkles {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'theme':
-      return <Sun {...props} />;
+      return <Sun {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'globe':
-      return <Globe {...props} />;
+      return <Globe {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'layers':
-      return <Layers {...props} />;
+      return <Layers {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'focus':
-      return <Focus {...props} />;
+      return <Focus {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'layout':
-      return <Layout {...props} />;
+      return <Layout {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'plus':
-      return <Plus {...props} />;
+      return <Plus {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'play':
-      return <Play {...props} />;
+      return <Play {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'check':
-      return <Check {...props} />;
+      return <Check {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'printer':
-      return <Printer {...props} />;
+      return <Printer {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     case 'zap':
-      return <Zap {...props} />;
+      return <Zap {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
     default:
-      return <Activity {...props} />;
+      return <Activity {...props} size={20} strokeWidth={1.8} aria-hidden="true" />;
   }
 }
 
-export function renderTrailingVerbIcon(verb: QuickActionVerb, size = 14): React.ReactNode {
-  const props = { size, strokeWidth: 1.75 };
+export function renderTrailingVerbIcon(verb: QuickActionVerb, size = 16): React.ReactNode {
+  const props = { size, strokeWidth: 2, 'aria-hidden': true as const };
   switch (verb) {
     case 'inspect':
       return <Eye {...props} />;

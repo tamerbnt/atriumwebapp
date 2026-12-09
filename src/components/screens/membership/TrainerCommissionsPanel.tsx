@@ -115,7 +115,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
             data-sq-border="none"
             className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
           >
-            <Award className="w-4 h-4" />
+            <Award size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <div>
             <h4 className="t-pod text-[var(--ink)]">
@@ -135,7 +135,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
               onClick={handlePostAllPending}
               data-testid="post-trainer-commissions-btn"
             >
-              <Send className="w-3.5 h-3.5 mr-1.5" />
+              <Send size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
               {L('Post to Payroll', 'Intégrer à la paie', 'ترحيل للرواتب')}
             </Button>
           )}
@@ -149,7 +149,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
             }}
             data-testid="add-trainer-commission-btn"
           >
-            <Plus className="w-3.5 h-3.5 mr-1" />
+            <Plus size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
             {L('Record Commission', 'Nouvelle commission', 'تسجيل عمولة')}
           </Button>
         </div>
@@ -200,7 +200,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
                     }`}
                   >
-                    {comm.status === 'posted_to_payroll' && <CheckCircle2 className="w-3 h-3" />}
+                    {comm.status === 'posted_to_payroll' && <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />}
                     {comm.status === 'posted_to_payroll'
                       ? L('Posted', 'En paie', 'مرحلة')
                       : comm.status === 'cancelled'
@@ -235,7 +235,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
               onClick={() => setIsModalOpen(false)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleRecord} className="space-y-4">

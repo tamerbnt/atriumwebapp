@@ -86,7 +86,7 @@ export const CrmPartyMergeModal: React.FC<CrmPartyMergeModalProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] grid place-items-center">
-                <GitMerge className="w-5 h-5" />
+                <GitMerge size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h3 className="font-semibold t-title m-0 text-[var(--ink)]">
@@ -107,7 +107,7 @@ export const CrmPartyMergeModal: React.FC<CrmPartyMergeModalProps> = ({
               aria-label={L('Close', 'Fermer', 'إغلاق')}
               className="w-8 h-8 rounded-full bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] grid place-items-center cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -170,7 +170,7 @@ export const CrmPartyMergeModal: React.FC<CrmPartyMergeModalProps> = ({
 
           {plan.mergedTarget.optOutAll && (
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/12 border border-amber-500/30 text-[var(--ink)] t-small">
-              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0 mt-0.5" />
+              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
               <span>
                 {L(
                   'Opt-out preferences are strictly preserved on the merged profile.',
@@ -182,7 +182,7 @@ export const CrmPartyMergeModal: React.FC<CrmPartyMergeModalProps> = ({
           )}
 
           <div className="flex items-center gap-2 p-3 rounded-xl bg-[var(--panel)] t-small text-[var(--muted)]">
-            <AlertTriangle className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span>
               {L(
                 'An immutable audit log entry is recorded for this merge.',

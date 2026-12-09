@@ -336,19 +336,19 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
             {
               value: 'rbac',
               label: t('phase2_sec_rbac_tab', language),
-              icon: <Shield size={14} />,
+              icon: <Shield size={20} strokeWidth={1.8} aria-hidden="true" />,
             },
             {
               value: 'auth_policy',
               label: t('phase2_sec_policy_tab', language),
-              icon: <KeyRound size={14} />,
+              icon: <KeyRound size={20} strokeWidth={1.8} aria-hidden="true" />,
             },
           ]
         : []),
       {
         value: 'law_18_07',
         label: t('phase2_sec_law1807_tab', language),
-        icon: <Scale size={14} />,
+        icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
     ],
     [law1807Only, language]
@@ -376,7 +376,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
               style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
-              <Shield size={20} strokeWidth={1.5} />
+              <Shield size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-[2px]">
               <h2 className="t-pod text-[var(--ink)]">
@@ -494,7 +494,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
           {/* Row 1: Allowed Screens Preview (collapsed by default) */}
           <SettingsAccordionRow
             id="rbac_screens_preview"
-            icon={<Eye size={18} strokeWidth={1.5} />}
+            icon={<Eye size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={
               langKey === 'ar'
                 ? 'الشاشات المصرح بها لهذا الدور'
@@ -532,7 +532,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
           {/* Row 2: RBAC Permission Matrix */}
           <SettingsAccordionRow
             id="sec_rbac"
-            icon={<Shield size={18} strokeWidth={1.5} />}
+            icon={<Shield size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={t('phase2_sec_rbac_title', language)}
             summary={`${visibleRoleDefs.length} / ${allCategoryRoles.length} ${
               langKey === 'ar' ? 'أدوار ظاهرة' : langKey === 'fr' ? 'rôles affichés' : 'roles shown'
@@ -544,7 +544,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                 onClick={handleResetMatrix}
                 className="h-[32px] px-[10px] bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
-                <RotateCcw size={13} />
+                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('phase2_sec_reset_matrix', language)}</span>
               </button>
             }
@@ -591,7 +591,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                 </div>
 
                 <div className="t-cap text-[var(--muted)] flex items-center gap-1.5">
-                  <Lock size={13} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                   <span>{t('phase2_sec_owner_protected_note', language)}</span>
                 </div>
               </div>
@@ -625,10 +625,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                             <div className="flex items-center gap-2">
                               <span>{RESOURCE_LABEL_MAP[resource][langKey]}</span>
                               {isOwnerLocked && (
-                                <Lock
-                                  size={12}
-                                  className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
-                                />
+                                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                               )}
                             </div>
                           </td>
@@ -665,7 +662,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                                       : 'bg-[var(--chip)] text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer'
                                   }`}
                                 >
-                                  {allowed ? <Check size={14} /> : <X size={14} />}
+                                  {allowed ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <X size={16} strokeWidth={2} aria-hidden="true" />}
                                 </button>
                               </td>
                             );

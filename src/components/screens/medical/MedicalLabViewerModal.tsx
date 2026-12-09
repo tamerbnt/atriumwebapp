@@ -127,13 +127,13 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 				<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[88vh] overflow-hidden">
 <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--pod)]">
 <div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center font-semibold"><Microscope size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center font-semibold"><Microscope size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div className="flex items-center gap-2">
 <h2 className="t-card font-semibold text-[var(--ink)]">Dossier Biologique & Imagerie Médicale</h2>
 <span className="t-cap tabular-nums px-2 py-1 rounded-full bg-neutral-200 dark:bg-neutral-700 text-[var(--atr-ink-2)]">{patient.fullName}</span>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"><X size={18} /></button>
+<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 <div className="px-6 pt-2 bg-[var(--atr-pop)]">
 <BeadTabs
@@ -144,7 +144,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
   aria-label="Sections du bilan"
   options={[
     { value: "list", label: "Bilans", count: patientLabs.length },
-    { value: "create", label: "Saisir Résultats", icon: <Plus size={14} /> }
+    { value: "create", label: "Saisir Résultats", icon: <Plus size={16} strokeWidth={2} aria-hidden="true" /> }
   ]}
 />
 </div>
@@ -219,12 +219,12 @@ Rapport d'Imagerie (
   <EmptyState
     variant="compact"
     tone="neutral"
-    icon={<Microscope size={20} />}
+    icon={<Microscope size={20} strokeWidth={1.8} aria-hidden="true" />}
     title="Aucun bilan biologique"
     description="Aucun bilan biologique enregistré pour ce patient."
     secondaryAction={{
       label: 'Saisir le premier bilan',
-      icon: <Plus size={14} />,
+      icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
       onClick: () => setActiveTab('create'),
     }}
   />
@@ -254,7 +254,7 @@ Rapport d'Imagerie (
 <LabelTextarea field="clinicalConclusion" width="100%" corner={12} label="Conclusion & Interprétation Clinique" value={clinicalConclusion} onChange={setClinicalConclusion} rows={3} required />
 <div className="pt-3 border-t border-[var(--atr-divider)] flex justify-end gap-2 items-center">
 <Button tone="soft" size={40} type="button" onClick={() => setActiveTab("list")}>Annuler</Button>
-<Button tone="accent" size={40} type="submit" leading={<CheckCircle2 size={16} />}>Enregistrer le Bilan</Button>
+<Button tone="accent" size={40} type="submit" leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>Enregistrer le Bilan</Button>
 </div>
 </form>}
 </TabTransitionPanel>

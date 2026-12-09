@@ -574,7 +574,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                     )}
                     {hasAllergies && (
                       <span className="px-2 py-0.5 rounded-[var(--r-check,6px)] t-cap font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 flex items-center gap-0.5">
-                        <AlertTriangle size={10} />
+                        <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                       </span>
                     )}
                   </div>
@@ -611,7 +611,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           sortable: true,
           renderCell: (client) => (
             <div className="flex items-center gap-2 t-cap text-[var(--ink)] min-w-0">
-              <User size={13} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><User size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate font-medium">
                 {client.segmentData?.preferredStylistName || defaultStylistFallback}
               </span>
@@ -692,7 +692,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         {
           id: 'book',
           label: isAr ? 'حجز موعد' : isEn ? 'Book' : 'Prendre RDV',
-          icon: <Calendar className="w-[15px] h-[15px]" />,
+          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => {
             setBookingClientId(client.id);
             setIsNewBookingModalOpen(true);
@@ -701,7 +701,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         {
           id: 'view',
           label: isAr ? 'معاينة' : isEn ? 'Inspect' : 'Dossier',
-          icon: <Eye className="w-[15px] h-[15px]" />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: (e) => {
             setDrawerOpenerEl(e.currentTarget);
             setInspectingClient(client);
@@ -710,7 +710,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         {
           id: 'del',
           label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-          icon: <Trash2 className="w-[15px] h-[15px]" />,
+          icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           isDanger: true,
           onClick: () => {
             deleteMember(client.id);
@@ -726,13 +726,13 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         {
           id: 'view',
           label: isAr ? 'فتح الملف' : isEn ? 'Open Dossier' : 'Fiche complète',
-          icon: <Eye className="w-3.5 h-3.5" />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setInspectingClient(client),
         },
         {
           id: 'book',
           label: isAr ? 'حجز جديد' : isEn ? 'New Booking' : 'Nouveau RDV',
-          icon: <Calendar className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
           onClick: () => {
             setBookingClientId(client.id);
             setIsNewBookingModalOpen(true);
@@ -769,14 +769,14 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
     return (
       <div className="w-full space-y-6 animate-in fade-in duration-200 relative">
         <ScreenHeaderBar
-          icon={<Scissors size={22} />}
+          icon={<Scissors size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'العملاء' : 'Clients'}
           secondaryActions={
             onAddMember ? (
               <AtriumButton
                 variant="secondary"
                 size="md"
-                icon={<UserPlus size={15} />}
+                icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
                 data-guide-action="add-member"
                 onClick={onAddMember}
               >
@@ -786,7 +786,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           }
           primaryAction={{
             label: isAr ? 'حجز موعد' : isEn ? 'Book Appointment' : 'Prendre RDV',
-            icon: <Plus size={15} strokeWidth={2.5} />,
+            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
             dataAction: 'book-appointment',
             onClick: () => {
               setBookingClientId(undefined);
@@ -911,7 +911,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             }}
             bulkSecondaryAction={{
               label: isAr ? 'ترقية VIP' : 'Promouvoir VIP',
-              icon: <Star size={13} />,
+              icon: <Star size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: handleBatchSetVIP,
               variant: 'warning',
             }}
@@ -919,7 +919,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
               {
                 id: 'cr80_badges',
                 label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
-                icon: <QrCode size={13} />,
+                icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (ids) => {
                   const chosen = salonClients.filter((c) => ids.has(c.id));
                   if (chosen.length > 0) setBulkSmartPassClients(chosen);
@@ -1053,7 +1053,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       <KineticEmptyStateMotion motionKey={`apt-form-${client.id}`}>
                         <EmptyState
                           variant="compact"
-                          icon={<Scissors />}
+                          icon={<Scissors size={20} strokeWidth={1.8} aria-hidden="true" />}
                           title="Aucune formulation enregistrée"
                           description="Ajoutez le dosage couleur ci-dessus"
                         />
@@ -1099,7 +1099,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       <KineticEmptyStateMotion motionKey={`apt-hist-${client.id}`}>
                         <EmptyState
                           variant="compact"
-                          icon={<Calendar />}
+                          icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
                           title="Aucun rendez-vous récent"
                           description="Premier dossier enregistré"
                         />
@@ -1144,7 +1144,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       {
                         id: 'book',
                         label: isAr ? 'حجز موعد' : isEn ? 'Book Care' : 'Nouveau Soin',
-                        icon: <Calendar className="w-[18px] h-[18px]" />,
+                        icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
                         onClick: () => {
                           setBookingClientId(client.id);
@@ -1157,7 +1157,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                             {
                               id: 'edit',
                               label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                              icon: <Edit2 className="w-[18px] h-[18px]" />,
+                              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                               onClick: () => {
                                 setInspectingClient(null);
                                 onEditMember(client);
@@ -1168,7 +1168,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       {
                         id: 'vip',
                         label: client.segmentData?.isVip ? 'Retirer VIP' : 'Passer VIP',
-                        icon: <Star className="w-[18px] h-[18px] text-amber-500" />,
+                        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Star size={16} strokeWidth={2} aria-hidden="true" /></span>,
                         onClick: () => {
                           const nextVip = !client.segmentData?.isVip;
                           const nextSeg = { ...client.segmentData, isVip: nextVip };
@@ -1182,7 +1182,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       {
                         id: 'call',
                         label: isAr ? 'نسخ الهاتف' : isEn ? 'Copy Phone' : 'Copier Tél.',
-                        icon: <Phone className="w-[18px] h-[18px]" />,
+                        icon: <Phone size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => {
                           navigator.clipboard?.writeText(client.phoneNumber || '');
                           showToast?.({ type: 'success', title: 'Copié', message: client.phoneNumber || '—' });
@@ -1191,7 +1191,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       {
                         id: 'smartpass',
                         label: isAr ? 'بطاقة VIP' : isEn ? 'Smart Pass' : 'Carte Fidélité QR',
-                        icon: <QrCode className="w-[18px] h-[18px]" />,
+                        icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => setSmartPassClient(client),
                       },
                     ]}
@@ -1211,13 +1211,13 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                   <InspectorCard>
                     <InspectorKeyValue
                       label={isEn ? 'Loyalty Points' : 'Points Fidélité'}
-                      icon={<Sparkles className="w-[15px] h-[15px]" />}
+                      icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
                       value={`${Number(client.segmentData?.loyaltyPoints || 0)} pts`}
                       tone="accent"
                     />
                     <InspectorKeyValue
                       label={isEn ? 'Active Packages' : 'Forfaits Prépayés'}
-                      icon={<Package className="w-[15px] h-[15px]" />}
+                      icon={<Package size={20} strokeWidth={1.8} aria-hidden="true" />}
                       value={
                         clientPackages.length > 0
                           ? clientPackages.map((p) => `${p.packageName} (${p.remainingSessions}/${p.totalSessions})`).join(' · ')
@@ -1227,7 +1227,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                     />
                     <InspectorKeyValue
                       label={isEn ? 'Signed Consents' : 'Consentements Signés'}
-                      icon={<FileCheck2 className="w-[15px] h-[15px]" />}
+                      icon={<FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" />}
                       value={
                         clientConsents.length > 0
                           ? `${clientConsents.length} (${clientConsents[0].protocolType})`
@@ -1260,7 +1260,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 t-small font-semibold hover:bg-emerald-500/25"
                     >
-                      <MessageCircle size={15} />
+                      <MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" />
                       <span>{isEn ? 'Message on WhatsApp' : 'Contacter via WhatsApp'}</span>
                     </a>
                   </div>
@@ -1276,20 +1276,20 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                     />
                     <InspectorKeyValue
                       label="Boisson préférée"
-                      icon={<Coffee className="w-[15px] h-[15px]" />}
+                      icon={<Coffee size={20} strokeWidth={1.8} aria-hidden="true" />}
                       value={client.segmentData?.preferredDrink || '—'}
                       mono={false}
                     />
                     <InspectorKeyValue
                       label="Allergies"
-                      icon={<AlertTriangle className="w-[15px] h-[15px]" />}
+                      icon={<AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />}
                       value={allergies.length > 0 ? allergies.join(', ') : 'Aucune déclarée'}
                       tone={allergies.length > 0 ? 'danger' : 'ok'}
                       mono={false}
                     />
                     <InspectorKeyValue
                       label="Branche"
-                      icon={<Building2 className="w-[15px] h-[15px]" />}
+                      icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
                       value={branchName}
                       mono={false}
                       isLast

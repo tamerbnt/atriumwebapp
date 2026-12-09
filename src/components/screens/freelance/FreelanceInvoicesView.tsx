@@ -559,7 +559,7 @@ export const FreelanceInvoicesView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isFr ? 'Détails' : 'Details',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedInvoice(inv);
@@ -569,7 +569,7 @@ export const FreelanceInvoicesView: React.FC = () => {
       {
         id: 'print',
         label: t('free_inv_doc_print', language),
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setPreviewInvoice(inv),
       },
       ...(!isReadOnlyAuditor
@@ -577,7 +577,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             {
               id: 'del',
               label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               isDanger: true,
               onClick: () => setInvoiceToDelete(inv),
             },
@@ -592,7 +592,7 @@ export const FreelanceInvoicesView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح' : isFr ? 'Ouvrir' : 'Open',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedInvoice(inv);
           setInspectorTab('summary');
@@ -603,7 +603,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             {
               id: 'edit',
               label: t('free_depth_inv_edit_btn', language),
-              icon: <Edit2 className="w-3.5 h-3.5" />,
+              icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => openEditModal(inv),
             },
           ]
@@ -611,7 +611,7 @@ export const FreelanceInvoicesView: React.FC = () => {
       {
         id: 'print',
         label: t('free_inv_doc_print', language),
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setPreviewInvoice(inv),
       },
       ...(!isReadOnlyAuditor && inv.status !== 'Paid'
@@ -619,13 +619,13 @@ export const FreelanceInvoicesView: React.FC = () => {
             {
               id: 'record_payment',
               label: t('free_depth_inv_record_payment', language),
-              icon: <CreditCard className="w-3.5 h-3.5" />,
+              icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => openPaymentModal(inv),
             },
             {
               id: 'mark_paid',
               label: t('free_inv_doc_mark_paid_btn', language),
-              icon: <CheckCircle className="w-3.5 h-3.5" />,
+              icon: <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
               onClick: () => updateInvoiceStatus(inv.id, 'Paid'),
             },
           ]
@@ -635,7 +635,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             {
               id: 'gen_recurring',
               label: t('free_depth_inv_gen_recurring', language),
-              icon: <RefreshCw className="w-3.5 h-3.5" />,
+              icon: <RefreshCw size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => generateRecurringFreelanceInvoice(inv.id),
             },
           ]
@@ -645,7 +645,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             {
               id: 'remind',
               label: t('free_depth_inv_send_reminder', language),
-              icon: <BellRing className="w-3.5 h-3.5" />,
+              icon: <BellRing size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => sendFreelanceInvoiceReminder(inv.id),
             },
           ]
@@ -653,7 +653,7 @@ export const FreelanceInvoicesView: React.FC = () => {
       {
         id: 'share',
         label: t('free_depth_inv_share_btn', language),
-        icon: <Share2 className="w-3.5 h-3.5" />,
+        icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setInvoiceToShare(inv),
       },
       ...(!isReadOnlyAuditor
@@ -661,7 +661,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             {
               id: 'del',
               label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => setInvoiceToDelete(inv),
             },
           ]
@@ -696,7 +696,7 @@ export const FreelanceInvoicesView: React.FC = () => {
               data-sq-border="none"
               className="w-9 h-9 bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center font-semibold t-small shrink-0"
             >
-              <FileText size={16} />
+              <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="font-semibold text-[var(--ink)] tabular-nums hover:text-[var(--brand-text)] transition-colors flex items-center gap-1.5">
@@ -706,7 +706,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                     className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300"
                     title={inv.recurrenceInterval}
                   >
-                    <Repeat size={10} />
+                    <Repeat size={20} strokeWidth={1.8} aria-hidden="true" />
                     <span>{inv.recurrenceInterval}</span>
                   </span>
                 )}
@@ -715,7 +715,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                     className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
                     title="SCF 6.1"
                   >
-                    <Link2 size={10} />
+                    <Link2 size={20} strokeWidth={1.8} aria-hidden="true" />
                   </span>
                 )}
               </div>
@@ -1080,7 +1080,7 @@ export const FreelanceInvoicesView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<FileText size={22} />}
+        icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('free_inv_title', language)}
         secondaryActions={
           isReadOnlyAuditor ? undefined : (
@@ -1088,7 +1088,7 @@ export const FreelanceInvoicesView: React.FC = () => {
               type="button"
               variant="secondary"
               size="md"
-              icon={<Clock size={15} />}
+              icon={<Clock size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={handleBillAllUnbilled}
             >
               {isAr ? 'فوترة الساعات المتبقية' : isFr ? 'Facturer Heures' : 'Bill Unbilled Hours'}
@@ -1101,7 +1101,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             : {
                 label: t('free_inv_btn_new', language),
                 onClick: () => setIsCreateModalOpen(true),
-                icon: <Plus size={16} strokeWidth={2.2} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'add-freelance-invoice',
               }
         }
@@ -1222,7 +1222,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                 onClick={handleBatchMarkPaid}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
               >
-                <CheckCircle size={13} />
+                <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
                 <span>
                   {isAr ? 'تعليم كمدفوعة' : isFr ? 'Marquer Payé' : 'Mark Paid'}
                 </span>
@@ -1235,7 +1235,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                 onClick={handleBatchMarkSent}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
               >
-                <Send size={13} />
+                <Send size={16} strokeWidth={2} aria-hidden="true" />
                 <span>
                   {isAr ? 'تعليم كمرسلة' : isFr ? 'Marquer Envoyé' : 'Mark Sent'}
                 </span>
@@ -1248,7 +1248,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                 onClick={handleBatchDelete}
                 className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
               >
-                <Trash2 size={13} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isAr ? 'حذف المحدد' : isFr ? 'Supprimer' : 'Delete'}</span>
               </button>
             </div>
@@ -1332,7 +1332,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             {
               id: 'print',
               tooltip: t('free_inv_doc_print', language),
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               iconColor: 'var(--pri)',
               onClick: () => setPreviewInvoice(inv),
             },
@@ -1492,13 +1492,13 @@ export const FreelanceInvoicesView: React.FC = () => {
                     <div className="space-y-2">
                       <InspectorWideButton
                         label={t('free_depth_inv_record_payment', language)}
-                        icon={<CreditCard size={14} />}
+                        icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                         tone="accent"
                         onClick={() => openPaymentModal(inv)}
                       />
                       <InspectorWideButton
                         label={t('free_inv_doc_mark_paid_btn', language)}
-                        icon={<CheckCircle size={14} />}
+                        icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
                         tone="neutral"
                         onClick={() => updateInvoiceStatus(inv.id, 'Paid')}
                       />
@@ -1516,7 +1516,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                     {
                       id: 'print',
                       label: t('free_inv_doc_print', language),
-                      icon: <Printer size={16} />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => setPreviewInvoice(inv),
                     },
@@ -1525,7 +1525,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           {
                             id: 'edit',
                             label: t('free_depth_inv_edit_btn', language),
-                            icon: <Edit2 size={16} />,
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => openEditModal(inv),
                           },
                         ]
@@ -1533,7 +1533,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                     {
                       id: 'share',
                       label: t('free_depth_inv_share_btn', language),
-                      icon: <Share2 size={16} />,
+                      icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setInvoiceToShare(inv),
                     },
                     ...(!isReadOnlyAuditor && inv.status !== 'Paid'
@@ -1541,13 +1541,13 @@ export const FreelanceInvoicesView: React.FC = () => {
                           {
                             id: 'record_pay',
                             label: t('free_depth_inv_record_payment', language),
-                            icon: <CreditCard size={16} />,
+                            icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => openPaymentModal(inv),
                           },
                           {
                             id: 'paid',
                             label: t('free_inv_doc_mark_paid_btn', language),
-                            icon: <CheckCircle size={16} />,
+                            icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => updateInvoiceStatus(inv.id, 'Paid'),
                           },
                         ]
@@ -1557,7 +1557,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           {
                             id: 'sent',
                             label: t('free_invoice_status_sent', language),
-                            icon: <Send size={16} />,
+                            icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => updateInvoiceStatus(inv.id, 'Sent'),
                           },
                         ]
@@ -1567,7 +1567,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           {
                             id: 'gen_rec',
                             label: t('free_depth_inv_gen_recurring', language),
-                            icon: <RefreshCw size={16} />,
+                            icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => generateRecurringFreelanceInvoice(inv.id),
                           },
                         ]
@@ -1577,7 +1577,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           {
                             id: 'remind',
                             label: t('free_depth_inv_send_reminder', language),
-                            icon: <BellRing size={16} />,
+                            icon: <BellRing size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => sendFreelanceInvoiceReminder(inv.id),
                           },
                         ]
@@ -1587,7 +1587,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           {
                             id: 'sync_61',
                             label: t('free_depth_inv_sync_unified', language),
-                            icon: <Link2 size={16} />,
+                            icon: <Link2 size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => createFreelanceUnifiedInvoice(inv.id),
                           },
                         ]
@@ -1698,7 +1698,7 @@ export const FreelanceInvoicesView: React.FC = () => {
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleCreateInvoiceSubmit} className="space-y-4 t-cap">
@@ -1912,7 +1912,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                           className="p-2 text-[var(--muted)] hover:text-rose-500 cursor-pointer"
                           aria-label="Remove line"
                         >
-                          <X size={14} />
+                          <X size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                     )}
@@ -1964,7 +1964,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0"
               >
-                <AlertTriangle size={20} />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('common_delete', language)}
@@ -2040,13 +2040,13 @@ export const FreelanceInvoicesView: React.FC = () => {
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Close"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
 
             {invoiceToEdit.status !== 'Draft' && (
               <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 t-small">
-                <Lock size={15} className="shrink-0 mt-0.5" />
+                <Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                 <span>{t('free_depth_inv_fx_locked_msg', language)}</span>
               </div>
             )}
@@ -2212,7 +2212,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Close"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleRecordPaymentSubmit} className="space-y-4 t-cap">

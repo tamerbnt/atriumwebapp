@@ -210,7 +210,7 @@ export const CheckoutRewardsWidget: React.FC<CheckoutRewardsWidgetProps> = ({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="t-small font-semibold flex items-center gap-1.5">
-          <Award size={14} className="text-[var(--brand-text)]" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Award size={20} strokeWidth={1.8} aria-hidden="true" /></span>
           {L('Rewards, Vouchers & Avoir', 'Fidélité, Bons & Avoir', 'المكافآت والقسائم والرصيد')}
         </span>
         {resolvedParty && hasAnyBalance && (
@@ -226,7 +226,7 @@ export const CheckoutRewardsWidget: React.FC<CheckoutRewardsWidgetProps> = ({
       {promoEnabled && (
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
-            <Ticket size={13} className="absolute start-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Ticket size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-2.5 top-1/2 -translate-y-1/2" /></span>
             <input
               type="text"
               value={voucherInput}
@@ -297,7 +297,7 @@ export const CheckoutRewardsWidget: React.FC<CheckoutRewardsWidgetProps> = ({
 
       {errorMsg && (
         <div className="t-cap text-[var(--err-fg)] flex items-center gap-1.5">
-          <AlertTriangle size={12} />
+          <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -305,7 +305,7 @@ export const CheckoutRewardsWidget: React.FC<CheckoutRewardsWidgetProps> = ({
       {value.totalDiscountDzd > 0 && (
         <div className="flex items-center justify-between t-cap font-semibold text-[var(--ok-fg)] tabular-nums pt-1 border-t border-[var(--atr-divider)]">
           <span className="flex items-center gap-1">
-            <CheckCircle2 size={12} />
+            <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
             {L('Rewards / Avoir Applied', 'Déduction Fidélité / Avoir', 'الخصم المطبق')}
           </span>
           <span>-{value.totalDiscountDzd.toLocaleString('en-US')} DZD</span>

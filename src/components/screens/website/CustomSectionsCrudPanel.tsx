@@ -291,7 +291,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <ListChecks size={15} className="text-[var(--brand-text)]" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ListChecks size={20} strokeWidth={1.8} aria-hidden="true" /></span>
           <h3 className="t-small font-semibold text-[var(--ink)]">
             {lang === 'ar'
               ? 'محتوى الأقسام المخصصة'
@@ -353,7 +353,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                       )
                     }
                   >
-                    <Star size={12} />
+                    <Star size={16} strokeWidth={2} aria-hidden="true" />
                   </Button>
                   <Button
                     type="button"
@@ -365,7 +365,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                     aria-label={s.studioMoveUp}
                     onClick={() => patchKey('plans', reorderList(plans, idx, -1))}
                   >
-                    <ArrowUp size={12} />
+                    <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
                   </Button>
                   <Button
                     type="button"
@@ -377,7 +377,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                     aria-label={s.studioMoveDown}
                     onClick={() => patchKey('plans', reorderList(plans, idx, 1))}
                   >
-                    <ArrowDown size={12} />
+                    <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
                   </Button>
                   <Button
                     type="button"
@@ -394,7 +394,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                     }
                     className="text-rose-600 dark:text-rose-400"
                   >
-                    <Trash2 size={12} />
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   </Button>
                 </div>
               </div>
@@ -438,7 +438,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   type="button"
                   tone="accent"
                   size="sm"
-                  leading={<Plus size={12} />}
+                  leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     if (!newPlanTitle.trim()) return;
                     const priceNum = Number(newPlanPrice) || 0;
@@ -511,7 +511,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                       patchKey(featureTargetKey, reorderList(featureCards, idx, -1))
                     }
                   >
-                    <ArrowUp size={12} />
+                    <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
                   </Button>
                   <Button
                     type="button"
@@ -525,7 +525,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                       patchKey(featureTargetKey, reorderList(featureCards, idx, 1))
                     }
                   >
-                    <ArrowDown size={12} />
+                    <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
                   </Button>
                   <Button
                     type="button"
@@ -542,7 +542,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                     }
                     className="text-rose-600 dark:text-rose-400"
                   >
-                    <Trash2 size={12} />
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   </Button>
                 </div>
               </div>
@@ -577,7 +577,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 type="button"
                 tone="accent"
                 size="sm"
-                leading={<Plus size={12} />}
+                leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   if (!newCardTitle.trim()) return;
                   patchKey(featureTargetKey, [
@@ -627,7 +627,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 }
                 className="text-rose-600 dark:text-rose-400 shrink-0"
               >
-                <Trash2 size={12} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               </Button>
             </div>
           ))}
@@ -665,7 +665,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 type="button"
                 tone="accent"
                 size="sm"
-                leading={<Plus size={12} />}
+                leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   if (!newSlotActivity.trim()) return;
                   patchKey('scheduleSlots', [
@@ -714,7 +714,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 }
                 className="text-rose-600 dark:text-rose-400 shrink-0"
               >
-                <Trash2 size={12} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               </Button>
             </div>
           ))}
@@ -746,7 +746,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 type="button"
                 tone="accent"
                 size="sm"
-                leading={<Plus size={12} />}
+                leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   if (!newMileTitle.trim()) return;
                   patchKey('milestones', [
@@ -796,7 +796,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 }
                 className="text-rose-600 dark:text-rose-400 shrink-0"
               >
-                <Trash2 size={12} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               </Button>
             </div>
           ))}
@@ -821,7 +821,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
               type="button"
               tone="accent"
               size="sm"
-              leading={<Plus size={12} />}
+              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 if (!newTestiQuote.trim()) return;
                 patchKey('testimonials', [
@@ -867,7 +867,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 }
                 className="text-rose-600 dark:text-rose-400 shrink-0"
               >
-                <Trash2 size={12} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               </Button>
             </div>
           ))}
@@ -892,7 +892,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
               type="button"
               tone="accent"
               size="sm"
-              leading={<Plus size={12} />}
+              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 if (!newFaqQ.trim() || !newFaqA.trim()) return;
                 patchKey('faqs', [...faqs, { q: newFaqQ.trim(), a: newFaqA.trim() }]);
@@ -927,7 +927,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   aria-label={s.studioRemoveAvatar}
                   className="text-rose-600 dark:text-rose-400 hover:opacity-80"
                 >
-                  <X size={12} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </span>
             ))}
@@ -945,7 +945,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
               type="button"
               tone="accent"
               size="sm"
-              leading={<Plus size={12} />}
+              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 if (!newLogoName.trim()) return;
                 patchKey('logoStrip', [...logoStrip, newLogoName.trim()]);
@@ -962,7 +962,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
       {activeTab === 'blockedDays' && (
         <div className="space-y-2 text-xs">
           <div className="flex items-center gap-1.5 text-[var(--muted)]">
-            <Calendar size={13} />
+            <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>Click days to block/unblock availability</span>
           </div>
           <div className="grid grid-cols-7 gap-1.5">
@@ -1017,7 +1017,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   aria-label={s.studioMoveUp}
                   onClick={() => patchKey('steps', reorderList(steps, idx, -1))}
                 >
-                  <ArrowUp size={12} />
+                  <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -1029,7 +1029,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   aria-label={s.studioMoveDown}
                   onClick={() => patchKey('steps', reorderList(steps, idx, 1))}
                 >
-                  <ArrowDown size={12} />
+                  <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -1046,7 +1046,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   }
                   className="text-rose-600 dark:text-rose-400"
                 >
-                  <Trash2 size={12} />
+                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
               </div>
             </div>
@@ -1079,7 +1079,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 type="button"
                 tone="accent"
                 size="sm"
-                leading={<Plus size={12} />}
+                leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   if (!newStepTitle.trim()) return;
                   patchKey('steps', [
@@ -1127,7 +1127,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   aria-label={s.studioMoveUp}
                   onClick={() => patchKey('stats', reorderList(stats, idx, -1))}
                 >
-                  <ArrowUp size={12} />
+                  <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -1139,7 +1139,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   aria-label={s.studioMoveDown}
                   onClick={() => patchKey('stats', reorderList(stats, idx, 1))}
                 >
-                  <ArrowDown size={12} />
+                  <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -1156,7 +1156,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   }
                   className="text-rose-600 dark:text-rose-400"
                 >
-                  <Trash2 size={12} />
+                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
               </div>
             </div>
@@ -1192,7 +1192,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 type="button"
                 tone="accent"
                 size="sm"
-                leading={<Plus size={12} />}
+                leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   const num = Number(newStatNum);
                   if (!newStatLabel.trim() || !Number.isFinite(num)) return;
@@ -1245,7 +1245,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                     patchKey('priceRows', reorderList(priceRows, idx, -1))
                   }
                 >
-                  <ArrowUp size={12} />
+                  <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -1259,7 +1259,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                     patchKey('priceRows', reorderList(priceRows, idx, 1))
                   }
                 >
-                  <ArrowDown size={12} />
+                  <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -1276,7 +1276,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   }
                   className="text-rose-600 dark:text-rose-400"
                 >
-                  <Trash2 size={12} />
+                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
               </div>
             </div>
@@ -1310,7 +1310,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 type="button"
                 tone="accent"
                 size="sm"
-                leading={<Plus size={12} />}
+                leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   if (!newPriceTitle.trim()) return;
                   patchKey('priceRows', [
@@ -1355,7 +1355,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                   aria-label={s.studioRemoveAvatar}
                   className="text-rose-600 dark:text-rose-400 hover:opacity-80"
                 >
-                  <X size={12} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </span>
             ))}
@@ -1373,7 +1373,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
               type="button"
               tone="accent"
               size="sm"
-              leading={<Plus size={12} />}
+              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 if (!newGalleryLabel.trim()) return;
                 patchKey('galleryLabels', [...galleryLabels, newGalleryLabel.trim()]);
@@ -1487,7 +1487,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 }
                 className="text-rose-600 dark:text-rose-400 shrink-0"
               >
-                <Trash2 size={12} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               </Button>
             </div>
           ))}
@@ -1572,7 +1572,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                     setNewPinAddr('');
                   }}
                 >
-                  <Plus size={12} />
+                  <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 </Button>
               </div>
             </div>

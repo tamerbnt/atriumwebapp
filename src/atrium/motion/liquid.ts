@@ -327,7 +327,7 @@ function kickBody(el: Element, mode: KickMode): KickBody {
 
 /** A quick pop, e.g. when a badge count goes up. */
 export function kickScale(el: Element, velocity = 14): void {
-  if (motion.reduced) return;
+  if (motion.reduced || motion.instant) return;
   const k = kickBody(el, 'scale');
   k.s.v += velocity;
   wake(k);
@@ -335,7 +335,7 @@ export function kickScale(el: Element, velocity = 14): void {
 
 /** One slow turn, e.g. a refresh icon. Each call adds another turn. */
 export function kickSpin(el: Element, degrees = 360): void {
-  if (motion.reduced) return;
+  if (motion.reduced || motion.instant) return;
   const k = kickBody(el, 'rotate');
   k.s.t += degrees;
   wake(k);

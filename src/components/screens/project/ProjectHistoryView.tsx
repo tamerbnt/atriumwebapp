@@ -343,13 +343,13 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
 
   return (
     <VerticalHistoryScaffold<ProjectLedgerItem>
-      icon={<History size={22} />}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={l3('سجل المشاريع والوكالة', 'Historique Projets & Agence', 'Project & Agency History')}
       primaryAction={
         canOpenScheduler
           ? {
               label: l3('لوحة المشاريع', 'Vue Projets', 'Projects Hub'),
-              icon: <FolderKanban size={16} />,
+              icon: <FolderKanban size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setScreen('scheduler'),
             }
           : undefined
@@ -432,7 +432,7 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         detailCol3: { heading: l3('المبلغ', 'Budget / Montant', 'Amount'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
-        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
+        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
       filterSections={
         stats.branchOptions.length > 0

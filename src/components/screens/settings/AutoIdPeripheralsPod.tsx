@@ -184,7 +184,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
       {/* Auto-ID Hardware & Peripherals */}
       <SettingsAccordionRow
         id="hardware_autoid"
-        icon={<ScanBarcode size={18} strokeWidth={1.6} />}
+        icon={<ScanBarcode size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={
           showAnyAutoIdChannel
             ? L(
@@ -210,7 +210,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                   type="button"
                   tone="soft"
                   size={32}
-                  leading={<Nfc className="w-3.5 h-3.5" />}
+                  leading={<Nfc size={16} strokeWidth={2} aria-hidden="true" />}
                   disabled={!isWebNfcSupported() || nfcActive}
                   onClick={() => void handleTestNfc()}
                 >
@@ -222,7 +222,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                   type="button"
                   tone="soft"
                   size={32}
-                  leading={<Radio className="w-3.5 h-3.5" />}
+                  leading={<Radio size={16} strokeWidth={2} aria-hidden="true" />}
                   disabled={!isWebSerialSupported() || serialActive}
                   onClick={() => void handleConnectSerialRfid()}
                 >
@@ -250,7 +250,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                     type="button"
                     tone="soft"
                     size={32}
-                    leading={<Nfc className="w-3.5 h-3.5" />}
+                    leading={<Nfc size={16} strokeWidth={2} aria-hidden="true" />}
                     disabled={!isWebNfcSupported() || nfcActive}
                     onClick={() => void handleTestNfc()}
                   >
@@ -262,7 +262,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                     type="button"
                     tone="soft"
                     size={32}
-                    leading={<Radio className="w-3.5 h-3.5" />}
+                    leading={<Radio size={16} strokeWidth={2} aria-hidden="true" />}
                     disabled={!isWebSerialSupported() || serialActive}
                     onClick={() => void handleConnectSerialRfid()}
                   >
@@ -285,7 +285,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
               {(showUsbHid || showWebNfc || showSerialRfid || capabilities.channels.cameraQr) && (
                 <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
                   <span className="t-small font-medium inline-flex items-center gap-1.5">
-                    <Volume2 className="w-3.5 h-3.5" />
+                    <Volume2 size={20} strokeWidth={1.8} aria-hidden="true" />
                     {L('Scan Beep Tone', 'Bip sonore scan', 'صوت عند المسح')}
                   </span>
                   <LiveSwitch
@@ -362,7 +362,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
       {/* CRM Messaging Gateways */}
       <SettingsAccordionRow
         id="crm_gateways"
-        icon={<Send size={18} strokeWidth={1.6} />}
+        icon={<Send size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L(
           'CRM Outbound Messaging Gateways',
           'Passerelles d’envoi CRM (WhatsApp · SMS · Email)',
@@ -391,7 +391,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                   ch.ok ? 'text-[var(--ok-fg)]' : 'text-[var(--muted)]'
                 }`}
               >
-                {ch.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                {ch.ok ? <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /> : <XCircle size={20} strokeWidth={1.8} aria-hidden="true" />}
                 {ch.ok
                   ? L('Configured', 'Connecté', 'متصل')
                   : L('Handoff', 'Relai local', 'تحويل محلي')}

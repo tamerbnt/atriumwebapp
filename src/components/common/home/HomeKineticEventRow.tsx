@@ -268,12 +268,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
               aria-label={event.title}
               className="w-[32px] h-[32px] rounded-full bg-[var(--chip)] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
             >
-              <ChevronDown
-                size={15}
-                className={`transition-transform duration-200 motion-reduce:transition-none ${
-                  isExpanded ? 'rotate-180' : ''
-                }`}
-              />
+              <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-200 motion-reduce:transition-none ${ isExpanded ? 'rotate-180' : '' }`} />
             </button>
           </div>
         </div>
@@ -318,7 +313,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
                     variant="outline"
                     size="sm"
                     onClick={handleNavigate}
-                    icon={<ArrowUpRight size={14} className="rtl:-scale-x-100" />}
+                    icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100" />}
                     iconPosition="right"
                     className="whitespace-nowrap shrink-0"
                   >

@@ -1,4 +1,5 @@
 import React from 'react';
+import { LayoutGrid } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { LiquidButton } from '@/atrium/core';
@@ -69,12 +70,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             data-sq-border="solid"
             className="w-[var(--ph-tile,48px)] h-[var(--ph-tile,48px)] rounded-[var(--r-tile-lg,15px)] bg-[var(--tile)] flex items-center justify-center text-[var(--ink)] shrink-0"
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <rect x="3" y="3" width="7" height="7" rx="1.5" />
-              <rect x="14" y="3" width="7" height="7" rx="1.5" />
-              <rect x="14" y="14" width="7" height="7" rx="1.5" />
-              <rect x="3" y="14" width="7" height="7" rx="1.5" />
-            </svg>
+            <LayoutGrid size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="t-page text-[var(--ink)] truncate">

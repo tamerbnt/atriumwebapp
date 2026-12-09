@@ -422,7 +422,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
           const b = resolveRecordBranch(o, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -461,7 +461,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
             }`}
           >
-            <ShieldCheck size={11} />
+            <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
             {o.status === 'Completed' ? (isAr ? 'مقبول ومعتمد' : 'Libéré Conforme') : isAr ? 'قيد الفحص' : 'En Contrôle'}
           </span>
         ),
@@ -503,7 +503,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<ShieldCheck size={22} />}
+        icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الجودة' : isEn ? 'Quality' : 'Qualité'}
         subtitle={
           isAr
@@ -539,7 +539,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
               });
               emitGuideAction('mfg_record_qc');
             }}
-            icon={<Printer size={14} />}
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'تقرير الجودة' : 'Rapport Qualité'}
           </AtriumButton>
@@ -676,7 +676,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   {
                     id: 'release',
                     label: isAr ? 'تحرير' : 'Libérer',
-                    icon: <Check className="w-[15px] h-[15px]" />,
+                    icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (e: React.MouseEvent) => {
                       e.stopPropagation();
                       handleReleaseLot(o);
@@ -687,7 +687,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
             {
               id: 'cert',
               label: isAr ? 'شهادة' : 'Certificat',
-              icon: <Printer className="w-[15px] h-[15px]" />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 setOrderForCertificate(o);
@@ -696,7 +696,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
             {
               id: 'inspect',
               label: isAr ? 'فحص' : 'Détails',
-              icon: <Eye className="w-[15px] h-[15px]" />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleSelectOrder(o, e.currentTarget);
@@ -705,7 +705,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
             {
               id: 'pin',
               label: pinnedIds.has(o.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-              icon: <Pin className={`w-[15px] h-[15px] ${pinnedIds.has(o.id) ? 'fill-current' : ''}`} />,
+              icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleTogglePin(o.id);
@@ -716,7 +716,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
             {
               id: 'inspect',
               label: isAr ? 'فتح الفحص' : 'Inspecter',
-              icon: <Eye className="w-3.5 h-3.5" />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleSelectOrder(o),
             },
             ...(!isReadOnlyAuditor
@@ -724,7 +724,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   {
                     id: 'release',
                     label: isAr ? 'تحرير الدفعة' : 'Libérer Lot',
-                    icon: <Check className="w-3.5 h-3.5" />,
+                    icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleReleaseLot(o),
                   },
                 ]
@@ -732,13 +732,13 @@ export const ManufacturingQcView: React.FC<any> = () => {
             {
               id: 'cert',
               label: isAr ? 'شهادة المطابقة' : 'Certificat ISO',
-              icon: <Printer className="w-3.5 h-3.5" />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setOrderForCertificate(o),
             },
             {
               id: 'pin',
               label: pinnedIds.has(o.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-              icon: <Pin className={`w-3.5 h-3.5 ${pinnedIds.has(o.id) ? 'fill-current' : ''}`} />,
+              icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleTogglePin(o.id),
             },
             ...(!isReadOnlyAuditor
@@ -746,7 +746,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   {
                     id: 'scrap',
                     label: isAr ? 'تسجيل تالف' : 'Rebut',
-                    icon: <AlertCircle className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+                    icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><AlertCircle size={16} strokeWidth={2} aria-hidden="true" /></span>,
                     onClick: () => openScrapModal(o),
                   },
                 ]
@@ -758,7 +758,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   {
                     id: 'release',
                     label: isAr ? 'تحرير الدفعة' : 'Libérer Lot',
-                    icon: <Check size={13} />,
+                    icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                     variant: 'primary' as const,
                     onClick: () => handleReleaseLot(o),
                   },
@@ -767,7 +767,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
             {
               id: 'cert',
               label: isAr ? 'شهادة المطابقة' : 'Certificat ISO',
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               variant: 'outline',
               onClick: () => setOrderForCertificate(o),
             },
@@ -776,7 +776,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   {
                     id: 'scrap',
                     label: isAr ? 'تسجيل تالف' : 'Rebut',
-                    icon: <AlertCircle size={13} />,
+                    icon: <AlertCircle size={16} strokeWidth={2} aria-hidden="true" />,
                     variant: 'danger' as const,
                     onClick: () => openScrapModal(o),
                   },
@@ -875,7 +875,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   type="button"
                   variant="primary"
                   size="sm"
-                  icon={<Check size={13} />}
+                  icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => handleReleaseLot(ord)}
                 >
                   {isAr ? 'تحرير واعتماد الدفعة' : 'Libérer Lot ✓'}
@@ -885,7 +885,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 type="button"
                 variant="outline"
                 size="sm"
-                icon={<Printer size={13} />}
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setOrderForCertificate(ord)}
               >
                 {isAr ? 'شهادة المطابقة ISO' : 'Certificat ISO'}
@@ -1000,7 +1000,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
             <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold shrink-0">
-                  <ShieldCheck size={22} />
+                  <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
                 <h3 className="font-semibold t-card text-[var(--ink)]">
                   {isAr ? 'شهادة المطابقة الصناعية IANOR / ISO' : 'Certificat de Conformité & Libération Lot'}
@@ -1011,7 +1011,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   type="button"
                   tone="soft"
                   size={36}
-                  leading={<Share2 size={14} />}
+                  leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setShareCertOrder(retainedOrderForCertificate)}
                 >
                   {isAr ? 'مشاركة' : 'Partager'}
@@ -1020,7 +1020,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   type="button"
                   tone="success"
                   size={36}
-                  leading={<Printer size={14} />}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => window.print()}
                 >
                   {isAr ? 'طباعة' : 'Imprimer'}
@@ -1031,7 +1031,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   onClick={() => setOrderForCertificate(null)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -1147,7 +1147,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
               <div className="flex items-center gap-2.5">
-                <AlertCircle size={20} className="text-[var(--atr-danger)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <div>
                   <h3 className="font-semibold t-card text-[var(--ink)]">
                     {t('step5_mfg_scrap_ncr_title', language)}
@@ -1163,7 +1163,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 onClick={() => setScrapModalOrder(null)}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
 

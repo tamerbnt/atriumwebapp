@@ -193,13 +193,13 @@ export const VenueHistoryView: React.FC = React.memo(() => {
 
   return (
     <VerticalHistoryScaffold<VenueLedgerItem>
-      icon={<History size={22} />}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={l3('سجل الحجوزات والضمانات', 'Historique Locations & Cautions', 'Venue & Bookings History')}
       primaryAction={
         canOpenScheduler
           ? {
               label: l3('الجدول الزمني', 'Planning Salles', 'Timeline'),
-              icon: <Calendar size={16} />,
+              icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setScreen('scheduler'),
             }
           : undefined
@@ -282,7 +282,7 @@ export const VenueHistoryView: React.FC = React.memo(() => {
         detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: formatMoney(it.amount, it.currency), secondaryText: it.status },
       })}
       getFanActions={(it) => [
-        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
+        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
       filterSections={
         stats.branchOptions.length > 0

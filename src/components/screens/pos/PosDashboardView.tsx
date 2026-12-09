@@ -150,7 +150,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
             <AtriumButton
               variant="primary"
               size="md"
-              icon={<ShoppingCart size={15} />}
+              icon={<ShoppingCart size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => setScreen('shop')}
             >
               {localizeText(language, 'Ouvrir Caisse', 'Open Register', 'فتح الصندوق')}

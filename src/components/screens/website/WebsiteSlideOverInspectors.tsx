@@ -129,7 +129,7 @@ export const SubmissionSlideOverInspector: React.FC<SubmissionInspectorProps> = 
                   <KineticEmptyStateMotion motionKey={`sub_items_empty_${sub.id}`}>
                     <EmptyState
                       variant="compact"
-                      icon={<ShoppingBag size={18} />}
+                      icon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No itemized cart lines', 'Demande sans lignes panier', 'طلب استفسار بدون سلة')}
                       description={L(
                         'This visitor submitted a direct service or callback inquiry.',
@@ -187,7 +187,7 @@ export const SubmissionSlideOverInspector: React.FC<SubmissionInspectorProps> = 
                 {
                   id: 'accept',
                   label: L('Accept & Deduct', 'Accepter & Stock', 'قبول وخصم'),
-                  icon: <CheckCircle2 size={18} />,
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   primary: sub.status === 'new',
                   disabled: sub.status !== 'new',
                   onClick: () => void onAcceptAndDeduct(sub),
@@ -195,7 +195,7 @@ export const SubmissionSlideOverInspector: React.FC<SubmissionInspectorProps> = 
                 {
                   id: 'convert',
                   label: L('Convert ERP', 'Convertir ERP', 'تحويل للنظام'),
-                  icon: <ArrowUpRight size={18} />,
+                  icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                   primary: sub.status === 'confirmed',
                   disabled: sub.status === 'converted' || sub.status === 'rejected',
                   onClick: () => void onConvertToErp(sub),
@@ -203,7 +203,7 @@ export const SubmissionSlideOverInspector: React.FC<SubmissionInspectorProps> = 
                 {
                   id: 'reject',
                   label: L('Reject', 'Refuser', 'رفض'),
-                  icon: <XCircle size={18} />,
+                  icon: <XCircle size={16} strokeWidth={2} aria-hidden="true" />,
                   disabled: sub.status === 'rejected' || sub.status === 'converted',
                   onClick: () => void onReject(sub),
                 },
@@ -219,14 +219,14 @@ export const SubmissionSlideOverInspector: React.FC<SubmissionInspectorProps> = 
             <InspectorSection index={1} title={L('Customer & Delivery Details', 'Client & Livraison', 'بيانات العميل والتوصيل')}>
               <InspectorCard>
                 <InspectorKeyValue
-                  icon={<Phone size={14} />}
+                  icon={<Phone size={20} strokeWidth={1.8} aria-hidden="true" />}
                   label={L('Phone', 'Téléphone', 'الهاتف')}
                   value={sub.customerPhone}
                   copyText={sub.customerPhone}
                   onCopied={onCopied}
                 />
                 <InspectorKeyValue
-                  icon={<MapPin size={14} />}
+                  icon={<MapPin size={20} strokeWidth={1.8} aria-hidden="true" />}
                   label={L('Wilaya / Commune', 'Wilaya / Commune', 'الولاية / البلدية')}
                   value={
                     sub.wilayaCode
@@ -235,7 +235,7 @@ export const SubmissionSlideOverInspector: React.FC<SubmissionInspectorProps> = 
                   }
                 />
                 <InspectorKeyValue
-                  icon={<Package size={14} />}
+                  icon={<Package size={20} strokeWidth={1.8} aria-hidden="true" />}
                   label={L('Reference', 'Référence', 'المرجع')}
                   value={sub.referenceCode}
                   copyText={sub.referenceCode}
@@ -345,11 +345,11 @@ export const CatalogItemSlideOverInspector: React.FC<CatalogItemInspectorProps> 
 
           <InspectorSection index={1} title={L('Catalog Metadata', 'Détails Catalogue ERP', 'تفاصيل العنصر')}>
             <InspectorCard>
-              <InspectorKeyValue icon={<Tag size={14} />} label={L('French Title', 'Titre FR', 'الاسم بالفرنسية')} value={cur.titleFr} />
-              <InspectorKeyValue icon={<Tag size={14} />} label={L('Arabic Title', 'Titre AR', 'الاسم بالعربية')} value={cur.titleAr || '—'} />
-              <InspectorKeyValue icon={<Layers size={14} />} label={L('ERP Source', 'Source ERP', 'مصدر النظام')} value={cur.sourceTable} />
+              <InspectorKeyValue icon={<Tag size={20} strokeWidth={1.8} aria-hidden="true" />} label={L('French Title', 'Titre FR', 'الاسم بالفرنسية')} value={cur.titleFr} />
+              <InspectorKeyValue icon={<Tag size={20} strokeWidth={1.8} aria-hidden="true" />} label={L('Arabic Title', 'Titre AR', 'الاسم بالعربية')} value={cur.titleAr || '—'} />
+              <InspectorKeyValue icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />} label={L('ERP Source', 'Source ERP', 'مصدر النظام')} value={cur.sourceTable} />
               <InspectorKeyValue
-                icon={<Package size={14} />}
+                icon={<Package size={20} strokeWidth={1.8} aria-hidden="true" />}
                 label={L('Available Stock', 'Stock disponible', 'المخزون المتاح')}
                 value={cur.stockQty !== null && cur.stockQty !== undefined ? String(cur.stockQty) : L('Service / Unlimited', 'Service / Illimité', 'خدمة / غير محدود')}
                 isLast
@@ -359,7 +359,7 @@ export const CatalogItemSlideOverInspector: React.FC<CatalogItemInspectorProps> 
 
           <InspectorWideButton
             label={L('Resync ERP Price & Stock Now', 'Resynchroniser Prix & Stock ERP', 'مزامنة السعر والمخزون الآن')}
-            icon={<RefreshCw size={15} />}
+            icon={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={onResyncErp}
           />
         </div>
@@ -442,7 +442,7 @@ export const PreviewSlideOverInspector: React.FC<PreviewVersionInspectorProps> =
                   <KineticEmptyStateMotion motionKey="site_versions_empty">
                     <EmptyState
                       variant="compact"
-                      icon={<History size={18} />}
+                      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No published snapshots yet', 'Aucune version publiée pour l’instant', 'لا توجد نسخ منشورة بعد')}
                       description={L(
                         'Publish your storefront to save a version snapshot for instant rollback.',
@@ -490,14 +490,14 @@ export const PreviewSlideOverInspector: React.FC<PreviewVersionInspectorProps> =
                 {
                   id: 'publish',
                   label: L('Publish Draft', 'Publier', 'نشر التعديلات'),
-                  icon: <Rocket size={18} />,
+                  icon: <Rocket size={16} strokeWidth={2} aria-hidden="true" />,
                   primary: hasUnpublishedChanges,
                   onClick: onPublish,
                 },
                 {
                   id: 'copy-url',
                   label: L('Copy Link', 'Copier lien', 'نسخ الرابط'),
-                  icon: <Copy size={18} />,
+                  icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => {
                     void navigator.clipboard?.writeText(publicSiteUrl);
                     onCopied?.(publicSiteUrl);
@@ -506,7 +506,7 @@ export const PreviewSlideOverInspector: React.FC<PreviewVersionInspectorProps> =
                 {
                   id: 'open-site',
                   label: L('Open Live', 'Ouvrir site', 'فتح الموقع'),
-                  icon: <ExternalLink size={18} />,
+                  icon: <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => {
                     if (typeof document !== 'undefined') {
                       const a = document.createElement('a');
@@ -520,7 +520,7 @@ export const PreviewSlideOverInspector: React.FC<PreviewVersionInspectorProps> =
                 {
                   id: 'dl-qr',
                   label: L('Save QR PNG', 'QR Standee', 'تنزيل QR'),
-                  icon: <QrCode size={18} />,
+                  icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: onDownloadQrPng,
                 },
               ]}
@@ -529,14 +529,14 @@ export const PreviewSlideOverInspector: React.FC<PreviewVersionInspectorProps> =
             <InspectorSection index={1} title={L('Public URLs & Tracking', 'Liens Publics & Suivi', 'الروابط العامة')}>
               <InspectorCard>
                 <InspectorKeyValue
-                  icon={<Globe size={14} />}
+                  icon={<Globe size={20} strokeWidth={1.8} aria-hidden="true" />}
                   label={L('Storefront URL', 'Adresse boutique', 'رابط الموقع')}
                   value={`/s/${cur.slug}`}
                   copyText={publicSiteUrl}
                   onCopied={onCopied}
                 />
                 <InspectorKeyValue
-                  icon={<RotateCcw size={14} />}
+                  icon={<RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />}
                   label={L('Order Tracking', 'Suivi commandes', 'رابط التتبع')}
                   value={`/s/${cur.slug}/track`}
                   copyText={publicTrackUrl}
@@ -571,7 +571,7 @@ export const PreviewSlideOverInspector: React.FC<PreviewVersionInspectorProps> =
 
             <InspectorWideButton
               label={L('Download Countertop QR PNG', 'Télécharger QR Comptoir (PNG)', 'تحميل رمز QR للطباعة')}
-              icon={<Download size={15} />}
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
               tone="dark"
               onClick={onDownloadQrPng}
             />

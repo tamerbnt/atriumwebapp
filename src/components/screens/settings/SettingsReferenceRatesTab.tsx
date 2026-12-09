@@ -252,7 +252,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
       {capabilities.showsWilayaTariffs && (
       <SettingsAccordionRow
         id="wilaya_tariffs"
-        icon={<MapPin size={18} strokeWidth={1.6} />}
+        icon={<MapPin size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('ref_tenant_tariffs_title', language)}
         summary={
           <span className="tabular-nums">
@@ -270,7 +270,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
             variant="primary"
             size="sm"
             onClick={() => setIsTariffModalOpen(true)}
-            icon={<MapPin size={15} />}
+            icon={<MapPin size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {t('ref_tenant_tariffs_edit_btn', language)}
           </AtriumButton>
@@ -303,13 +303,13 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
       {/* 2. Global Statutory Rates (Effective-Dated + Platform Admin Verification) */}
       <SettingsAccordionRow
         id="statutory_rates"
-        icon={<Scale size={18} strokeWidth={1.6} />}
+        icon={<Scale size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={
           <span className="inline-flex items-center gap-2 flex-wrap">
             <span>{t('ref_statutory_title', language)}</span>
             {adminStatus.isAdmin && (
               <span className="inline-flex items-center gap-1 t-cap font-semibold text-emerald-700 dark:text-emerald-300">
-                <ShieldCheck size={13} />
+                <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                 {t('ref_admin_badge', language)}
               </span>
             )}
@@ -335,7 +335,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
               size="sm"
               onClick={() => void loadReferenceData()}
               disabled={isLoading}
-              icon={<RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />}
+              icon={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" className={isLoading ? 'animate-spin' : ''} />}
             >
               {t('ref_refresh_btn', language)}
             </AtriumButton>
@@ -348,7 +348,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
                   expandGroup.expand('statutory_rates');
                   setShowNewVersionForm((v) => !v);
                 }}
-                icon={<Plus size={14} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {t('ref_new_version_title', language)}
               </AtriumButton>
@@ -363,7 +363,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
               data-sq="card"
               className="p-[var(--s3,12px)] bg-[var(--card)] text-[var(--muted)] t-cap flex items-center gap-[var(--s2,8px)]"
             >
-              <ShieldAlert size={16} className="text-amber-600 shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span>{t('ref_readonly_notice', language)}</span>
             </div>
           )}
@@ -373,7 +373,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
               data-sq="card"
               className="p-[var(--s3,12px)] bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 t-small flex items-center gap-[var(--s2,8px)]"
             >
-              <AlertTriangle size={16} className="text-amber-600 shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span>{t('ref_unverified_banner', language, { date: todayIso })}</span>
             </div>
           )}
@@ -383,7 +383,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
               data-sq="card"
               className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 t-small flex items-center gap-[var(--s2,8px)]"
             >
-              <AlertTriangle size={16} className="text-rose-600 shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span>{t('ref_snmg_missing_banner', language)}</span>
             </div>
           )}
@@ -393,7 +393,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
             data-testid="ref-timbre-unverified-banner"
             className="p-[var(--s3,12px)] bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 t-small flex items-center gap-[var(--s2,8px)]"
           >
-            <AlertTriangle size={16} className="text-amber-600 shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span>{t('ref_timbre_unverified_banner', language)}</span>
           </div>
 
@@ -551,7 +551,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
                       size="xs"
                       disabled={isSubmitting}
                       onClick={() => void handleVerifyRate(rate.id, 'verified')}
-                      icon={<CheckCircle2 size={14} />}
+                      icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     >
                       {t('ref_verify_btn', language)}
                     </AtriumButton>
@@ -575,7 +575,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
       {/* 3. Wilaya Reference List (collapsed by default to keep tab clean) */}
       <SettingsAccordionRow
         id="wilaya_directory"
-        icon={<MapPin size={18} strokeWidth={1.6} />}
+        icon={<MapPin size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('ref_wilayas_title', language)}
         summary={
           <span className="tabular-nums">
@@ -592,7 +592,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
             <p className="t-cap text-[var(--muted)]">{t('ref_wilayas_desc', language)}</p>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <div className="relative">
-                <Search size={14} className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 top-1/2 -translate-y-1/2" /></span>
                 <input
                   type="text"
                   value={wilayaSearch}
@@ -608,7 +608,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
                   size="xs"
                   disabled={isSubmitting}
                   onClick={() => void handleVerifyAllWilayas()}
-                  icon={<CheckCircle2 size={14} />}
+                  icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   {t('ref_wilayas_verify_all_btn', language)}
                 </AtriumButton>

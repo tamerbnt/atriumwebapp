@@ -2506,11 +2506,11 @@ export default function App() {
                       data-sq-border="solid"
                       data-focus-exit-btn="true"
                       onClick={() => setFocusMode(false)}
-                      className="h-[var(--btn-sm-h,32px)] min-h-[32px] [@media(pointer:coarse)]:h-[36px] flex items-center gap-[var(--s1-5,6px)] px-[var(--s2-5,10px)] rounded-[8px] bg-[var(--atr-pop)]/85 backdrop-blur-md text-[var(--ink)] t-small font-medium opacity-75 hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-85 hover:text-[var(--brand-text)] [--sq-stroke:var(--sq-stroke-pop)] shadow-[0_4px_16px_rgba(23,19,15,0.08)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.48)] transition-[opacity,color,box-shadow,transform] duration-200 active:scale-95 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-fill)]"
+                      className="h-[var(--btn-sm-h,32px)] min-h-[32px] [@media(pointer:coarse)]:h-[36px] flex items-center gap-[var(--s1-5,6px)] px-[var(--s2-5,10px)] rounded-[8px] bg-[var(--atr-pop)]/85 backdrop-blur-md text-[var(--ink)] t-small font-medium opacity-75 hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-85 hover:text-[var(--brand-text)] [--sq-stroke:var(--sq-stroke-pop)] shadow-[0_4px_16px_rgba(23,19,15,0.08)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.48)] transition-[opacity,color,box-shadow,transform] duration-200 active:scale-95 cursor-pointer select-none focus:focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2"
                       title={`${t('focus_mode_exit', language)} (Esc)`}
                       aria-label={t('focus_mode_exit', language)}
                     >
-                      <Focus size={14} strokeWidth={1.75} className="text-[var(--brand-text)] shrink-0" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Focus size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
                       <span className="whitespace-nowrap">{t('focus_mode_exit', language)}</span>
                     </button>
                   </div>
@@ -2528,7 +2528,7 @@ export default function App() {
                 title={t('topbar_focus_restore', "Afficher l'en-tête")}
                 aria-label={t('topbar_focus_restore', "Afficher l'en-tête")}
               >
-                <ChevronDown size={16} strokeWidth={1.5} className="text-[var(--brand-text)] group-hover:translate-y-0.5 transition-transform" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="group-hover:translate-y-0.5 transition-transform" /></span>
                 <span>{t('topbar_focus_restore', "Afficher l'en-tête")}</span>
               </button>
             )}

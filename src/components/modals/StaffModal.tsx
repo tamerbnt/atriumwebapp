@@ -367,7 +367,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
             style={{ '--sq-stroke': 'rgba(239,68,68,0.25)' } as React.CSSProperties}
             className="p-[var(--s3)] t-cap bg-red-500/10 text-red-500 flex items-center gap-[var(--s2)]"
           >
-            <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" />
+            <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             <span>{errors.form}</span>
           </div>
         )}
@@ -375,7 +375,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
         {/* Section 1: Identity */}
         <div className="flex flex-col gap-[var(--s4)]">
           <div className="flex items-center gap-[var(--s2)] t-small font-semibold text-[var(--brand-text)]">
-            <User size={16} strokeWidth={1.5} />
+            <User size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{isAr ? 'الهوية والدور' : isEn ? 'Identity & Role' : 'Identité & Poste'}</span>
           </div>
 
@@ -386,7 +386,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 value={fullName}
                 onChange={(val) => setFullName(val)}
                 required
-                prefix={<User size={16} strokeWidth={1.5} className="text-[var(--text-3)]" />}
+                prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><User size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               />
               {errors.fullName && <p className="t-cap text-red-500">{errors.fullName}</p>}
             </div>
@@ -400,7 +400,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 defaultAdvancedExpanded={isRoleInAdvanced}
                 searchable
                 onChange={(val) => setRole(val as StaffRole)}
-                prefix={<Shield size={16} strokeWidth={1.5} className="text-[var(--text-3)]" />}
+                prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><Shield size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               />
             </div>
 
@@ -415,7 +415,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                     sublabel: b.code || b.address,
                   }))}
                   onChange={(val) => setBranchId(val)}
-                  prefix={<Building size={16} strokeWidth={1.5} className="text-[var(--text-3)]" />}
+                  prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><Building size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                 />
               </div>
             )}
@@ -427,7 +427,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 value={email}
                 onChange={(val) => setEmail(val)}
                 required
-                prefix={<Mail size={16} strokeWidth={1.5} className="text-[var(--text-3)]" />}
+                prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><Mail size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               />
               {errors.email && <p className="t-cap text-red-500">{errors.email}</p>}
             </div>
@@ -439,7 +439,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 onChange={(val) => setPhoneNumber(val)}
                 required
                 placeholder="0550 12 34 56"
-                prefix={<Phone size={16} strokeWidth={1.5} className="text-[var(--text-3)]" />}
+                prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               />
               {errors.phoneNumber && <p className="t-cap text-red-500">{errors.phoneNumber}</p>}
             </div>
@@ -486,7 +486,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-[var(--s3)]">
               <div className="flex items-center gap-[var(--s3)]">
                 <div data-sq="tile" data-sq-border="none" className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0">
-                  <QrCode size={20} strokeWidth={1.75} />
+                  <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
                 <div className="flex flex-col gap-[var(--s1)]">
                   <p className="t-small font-semibold text-[var(--ink)]">
@@ -532,15 +532,15 @@ export const StaffModal: React.FC<StaffModalProps> = ({
             className="w-full flex items-center justify-between p-[var(--s3)] bg-[var(--chip)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-[var(--s3)]">
-              <FileText size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileText size={16} strokeWidth={2} aria-hidden="true" /></span>
               <span className="t-small font-semibold text-[var(--ink)]">
                 {isAr ? 'خيارات إضافية' : isEn ? 'More Details' : 'Options Avancées'}
               </span>
             </div>
             {showAdvanced ? (
-              <ChevronUp size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronUp size={16} strokeWidth={2} aria-hidden="true" /></span>
             ) : (
-              <ChevronDown size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" /></span>
             )}
           </button>
 
@@ -549,7 +549,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
               {/* Contract & Compensation */}
               <div className="flex flex-col gap-[var(--s4)]">
                 <div className="flex items-center gap-[var(--s2)] t-small font-semibold text-[var(--brand-text)]">
-                  <CreditCard size={16} strokeWidth={1.5} />
+                  <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{isAr ? 'العقد والراتب' : isEn ? 'Pay & Contract' : 'Contrat & Paie'}</span>
                 </div>
 
@@ -649,7 +649,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
               {/* Multi-Credential Authentication Toggles */}
               <div data-sq="panel" data-sq-border="none" className="flex flex-col gap-[var(--s3)] p-[var(--s4)] bg-[var(--hover)]">
                 <div className="flex items-center gap-[var(--s2)] t-small font-semibold text-[var(--ink)]">
-                  <KeyRound size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><KeyRound size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{isAr ? 'بيانات الدخول' : isEn ? 'Login Access' : 'Accès Connexion'}</span>
                 </div>
 
@@ -720,7 +720,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                       tone="soft"
                       size={40}
                       onClick={handleGeneratePin}
-                      leading={<Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />}
+                      leading={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Sparkles size={16} strokeWidth={2} aria-hidden="true" /></span>}
                     >
                       {isAr ? 'توليد' : isEn ? 'Generate' : 'Générer'}
                     </Button>
@@ -732,7 +732,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
               {/* Medical & Emergency Contact */}
               <div className="flex flex-col gap-[var(--s4)]">
                 <div className="flex items-center gap-[var(--s2)] t-small font-semibold text-[var(--brand-text)]">
-                  <HeartPulse size={16} strokeWidth={1.5} />
+                  <HeartPulse size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{isAr ? 'الطوارئ والصحة' : isEn ? 'Emergency Info' : 'Urgences'}</span>
                 </div>
 
@@ -770,7 +770,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
               {/* Category-Specific Operational Details */}
               <div className="flex flex-col gap-[var(--s4)]">
                 <div className="flex items-center gap-[var(--s2)] t-small font-semibold text-[var(--brand-text)]">
-                  <Building size={16} strokeWidth={1.5} />
+                  <Building size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{getCategoryPropertiesTitle(currentCategory, isAr, isEn)}</span>
                 </div>
 

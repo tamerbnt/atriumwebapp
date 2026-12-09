@@ -1663,7 +1663,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       {
         id: 'bulk-accept',
         label: L('Accept & Deduct', 'Accepter & Stock', 'قبول وخصم'),
-        icon: <CheckCircle2 size={14} />,
+        icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         tone: 'accent',
         onClick: async () => {
           for (const id of selectedSubmissionIds) {
@@ -1676,7 +1676,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       {
         id: 'bulk-convert',
         label: L('Convert ERP', 'Convertir ERP', 'تحويل للنظام'),
-        icon: <ArrowUpRight size={14} />,
+        icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: async () => {
           for (const id of selectedSubmissionIds) {
             const sub = submissionsById.get(id);
@@ -1690,7 +1690,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       {
         id: 'bulk-reject',
         label: L('Reject', 'Refuser', 'رفض'),
-        icon: <XCircle size={14} />,
+        icon: <XCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
         tone: 'danger',
         onClick: async () => {
           for (const id of selectedSubmissionIds) {
@@ -1718,7 +1718,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       {
         id: 'cat-show',
         label: L('Show on Site', 'Afficher', 'إظهار'),
-        icon: <Eye size={14} />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         tone: 'accent',
         onClick: () => {
           if (!site) return;
@@ -1737,7 +1737,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       {
         id: 'cat-hide',
         label: L('Hide', 'Masquer', 'إخفاء'),
-        icon: <EyeOff size={14} />,
+        icon: <EyeOff size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           if (!site) return;
           let latest = site;
@@ -1789,7 +1789,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         <KineticEmptyStateMotion motionKey="site_uninitialized">
           <EmptyState
             variant="island"
-            icon={<Globe size={24} />}
+            icon={<Globe size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('Website Studio Ready to Initialize', 'Studio Web prêt à démarrer', 'استوديو الموقع جاهز للإنشاء')}
             description={L(
               'Initialize your public bilingual storefront with automatic ERP catalog & online order routing.',
@@ -1819,7 +1819,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       {/* 1. Branded Header Bar + Header Segmented Tabs */}
       <div className="flex flex-col gap-3">
         <ScreenHeaderBar
-          icon={<Globe size={22} />}
+          icon={<Globe size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={
             isScopedInboxOnly
               ? L('Registrations & Web Requests', 'Inscriptions & Demandes Web', 'التسجيلات وطلبات الموقع')
@@ -1833,7 +1833,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   type="button"
                   tone="soft"
                   size="md"
-                  leading={<PanelRightOpen size={15} />}
+                  leading={<PanelRightOpen size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={(e) => {
                     drawerOpenerRef.current = e.currentTarget;
                     setIsPreviewDrawerOpen(true);
@@ -1845,7 +1845,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   type="button"
                   tone="soft"
                   size="md"
-                  leading={<Power size={15} />}
+                  leading={<Power size={16} strokeWidth={2} aria-hidden="true" />}
                   disabled={site.status === 'suspended'}
                   onClick={handleToggleOnline}
                 >
@@ -1860,7 +1860,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             !isScopedInboxOnly
               ? {
                   label: L('Publish Changes', 'Publier', 'نشر التعديلات'),
-                  icon: <Rocket size={16} strokeWidth={2} />,
+                  icon: <Rocket size={16} strokeWidth={2} aria-hidden="true" />,
                   disabled: site.status === 'suspended',
                   onClick: handlePublish,
                   dataAction: 'publish-site',
@@ -1888,23 +1888,23 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             options={[
               {
                 value: 'overview',
-                icon: <Globe size={15} />,
+                icon: <Globe size={16} strokeWidth={2} aria-hidden="true" />,
                 label: L('Overview & Link', 'Aperçu & Lien', 'المعاينة والرابط'),
               },
               {
                 value: 'design',
-                icon: <Palette size={15} />,
+                icon: <Palette size={16} strokeWidth={2} aria-hidden="true" />,
                 label: L('Design & FR/AR', 'Design & FR/AR', 'التصميم والمحتوى'),
               },
               {
                 value: 'catalog',
-                icon: <Layers size={15} />,
+                icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
                 label: L('Catalog & Gallery', 'Catalogue & Galerie', 'الكتالوج والصور'),
                 count: visibleCatalogCount,
               },
               {
                 value: 'inbox',
-                icon: <ShoppingBag size={15} />,
+                icon: <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />,
                 label: supportsInscriptionsMerge
                   ? L('Requests & Signups', 'Demandes & Inscriptions', 'الطلبات والتسجيلات')
                   : L('Orders Inbox', 'Boîte Demandes', 'الطلبات الواردة'),
@@ -1912,7 +1912,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               },
               {
                 value: 'analytics',
-                icon: <BarChart2 size={15} />,
+                icon: <BarChart2 size={16} strokeWidth={2} aria-hidden="true" />,
                 label: L('Analytics', 'Statistiques', 'الإحصائيات'),
               },
             ]}
@@ -1927,7 +1927,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           data-sq-border="solid"
           className="p-3.5 bg-rose-50 dark:bg-rose-950/40 [--sq-stroke:rgba(225,29,72,0.35)] text-rose-800 dark:text-rose-200 t-small flex items-center gap-2.5"
         >
-          <ShieldAlert size={18} className="shrink-0" />
+          <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
           <span>
             {L(
               'This website was suspended by platform moderation.',
@@ -1945,14 +1945,14 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           className="p-3.5 bg-amber-50 dark:bg-amber-950/30 [--sq-stroke:rgba(217,119,6,0.35)] text-amber-900 dark:text-amber-200 t-small flex flex-wrap items-center justify-between gap-3"
         >
           <span className="flex items-center gap-2">
-            <AlertTriangle size={16} className="shrink-0" />
+            <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             {L(
               'Your website is currently a draft. Publish it once to make /s/' + site.slug + ' live for visitors.',
               'Votre site est encore en brouillon. Publiez-le une fois pour activer /s/' + site.slug + ' en ligne.',
               'موقعك لا يزال مسودة. انشره لتفعيل الرابط العام /s/' + site.slug + '.'
             )}
           </span>
-          <Button type="button" tone="accent" size="sm" leading={<Rocket size={14} />} onClick={handlePublish}>
+          <Button type="button" tone="accent" size="sm" leading={<Rocket size={16} strokeWidth={2} aria-hidden="true" />} onClick={handlePublish}>
             {L('Publish First Version', 'Publier le site', 'نشر الموقع الآن')}
           </Button>
         </div>
@@ -1965,14 +1965,14 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           className="p-3.5 bg-amber-50 dark:bg-amber-950/30 [--sq-stroke:rgba(217,119,6,0.35)] text-amber-900 dark:text-amber-200 t-small flex flex-wrap items-center justify-between gap-3"
         >
           <span className="flex items-center gap-2">
-            <AlertTriangle size={16} className="shrink-0" />
+            <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             {L(
               'Draft text or design edits are awaiting Publish. Prices & stock remain synced live.',
               'Des modifications texte/design attendent d’être publiées. Prix et stocks restent synchronisés en direct.',
               'توجد تعديلات غير منشورة بعد، بينما الأسعار والمخزون محدثة تلقائياً.'
             )}
           </span>
-          <Button type="button" tone="accent" size="sm" leading={<Rocket size={14} />} onClick={handlePublish}>
+          <Button type="button" tone="accent" size="sm" leading={<Rocket size={16} strokeWidth={2} aria-hidden="true" />} onClick={handlePublish}>
             {L('Publish Now', 'Publier maintenant', 'نشر الآن')}
           </Button>
         </div>
@@ -2091,14 +2091,14 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             <ScreenPod>
               <div className="flex items-center justify-between px-1">
                 <h2 className="t-pod text-[var(--ink)] flex items-center gap-2">
-                  <QrCode size={17} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><QrCode size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{L('Counter QR & Links', 'QR Comptoir & Liens', 'رمز QR والروابط')}</span>
                 </h2>
                 <Button
                   type="button"
                   tone="soft"
                   size="sm"
-                  leading={<Download size={13} />}
+                  leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => void handleDownloadQrPng()}
                 >
                   PNG
@@ -2138,7 +2138,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                       aria-label={L('Copy URL', 'Copier lien', 'نسخ الرابط')}
                       onClick={() => handleCopyLink(publicSiteUrl)}
                     >
-                      <Copy size={14} />
+                      <Copy size={16} strokeWidth={2} aria-hidden="true" />
                     </Button>
                     <a
                       href={publicSiteUrl}
@@ -2147,7 +2147,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                       data-sq="ctl-sm"
                       className="h-8 px-2.5 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold inline-flex items-center gap-1"
                     >
-                      <ExternalLink size={13} />
+                      <ExternalLink size={20} strokeWidth={1.8} aria-hidden="true" />
                     </a>
                   </div>
                 </div>
@@ -2165,7 +2165,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     aria-label={L('Copy tracking link', 'Copier suivi', 'نسخ رابط التتبع')}
                     onClick={() => handleCopyLink(publicTrackUrl)}
                   >
-                    <Copy size={13} />
+                    <Copy size={16} strokeWidth={2} aria-hidden="true" />
                   </Button>
                 </div>
               </div>
@@ -2174,7 +2174,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             <ScreenPod>
               <div className="flex items-center justify-between px-1">
                 <h3 className="t-pod text-[var(--ink)] flex items-center gap-2">
-                  <History size={16} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><History size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{L('Version Snapshots', 'Versions publiées', 'سجل النسخ')}</span>
                 </h3>
                 <button
@@ -2193,7 +2193,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 <KineticEmptyStateMotion motionKey="overview_versions_empty">
                   <EmptyState
                     variant="compact"
-                    icon={<History size={18} />}
+                    icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No published versions yet', 'Aucune version publiée', 'لم يتم النشر بعد')}
                     description={L(
                       'Publish your storefront to unlock instant version snapshots and rollback.',
@@ -2478,7 +2478,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                         type="button"
                         tone="soft"
                         size="sm"
-                        leading={<Upload size={14} />}
+                        leading={<Upload size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => logoInputRef.current?.click()}
                       >
                         {L('Upload Logo', 'Charger logo', 'رفع الشعار')}
@@ -2489,7 +2489,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
                 <SettingsAccordionRow
                   id="contact_social"
-                  icon={<PhoneCall size={16} />}
+                  icon={<PhoneCall size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={wsStrings.studioContactLinksTitle}
                   summary={site.settings.phone || site.settings.addressFr || '/s/' + site.slug}
                   isExpanded={brandAccordion.isExpanded('contact_social')}
@@ -2629,7 +2629,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   type="button"
                   tone="soft"
                   size="sm"
-                  leading={<RefreshCw size={14} className={isResyncingCatalog ? 'animate-spin' : ''} />}
+                  leading={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" className={isResyncingCatalog ? 'animate-spin' : ''} />}
                   onClick={handleResyncCatalog}
                 >
                   {L('Sync ERP', 'Synchro ERP', 'تحديث الأسعار')}
@@ -2709,7 +2709,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   {
                     id: 'inspect',
                     label: L('Details', 'Détails', 'التفاصيل'),
-                    icon: <Eye size={14} />,
+                    icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (e) => {
                       e.stopPropagation();
                       drawerOpenerRef.current = e.currentTarget;
@@ -2721,7 +2721,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     label: item.isVisible
                       ? L('Hide on site', 'Masquer du site', 'إخفاء')
                       : L('Show on site', 'Afficher sur le site', 'إظهار'),
-                    icon: item.isVisible ? <EyeOff size={14} /> : <CheckCircle2 size={14} />,
+                    icon: item.isVisible ? <EyeOff size={16} strokeWidth={2} aria-hidden="true" /> : <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (e) => {
                       e.stopPropagation();
                       handleToggleCatalogVisibility(item);
@@ -2732,7 +2732,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   {
                     id: 'inspect',
                     label: L('Open Drawer', 'Ouvrir fiche', 'فتح التفاصيل'),
-                    icon: <Eye size={13} />,
+                    icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       drawerOpenerRef.current = document.activeElement as HTMLElement | null;
                       setInspectedCatalogId(item.id);
@@ -2743,7 +2743,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     label: item.isVisible
                       ? L('Hide Item', 'Masquer', 'إخفاء')
                       : L('Make Visible', 'Rendre visible', 'إظهار'),
-                    icon: item.isVisible ? <EyeOff size={13} /> : <Eye size={13} />,
+                    icon: item.isVisible ? <EyeOff size={16} strokeWidth={2} aria-hidden="true" /> : <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleToggleCatalogVisibility(item),
                   },
                 ]}
@@ -2751,7 +2751,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   site.catalogItems.length === 0 ? (
                     <EmptyState
                       variant="island"
-                      icon={<Package size={22} />}
+                      icon={<Package size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No ERP Catalog Items Found Yet', 'Aucun élément ERP synchronisé', 'لا توجد عناصر متزامنة بعد')}
                       description={L(
                         'Add products, services, plans, courses, or rentable units in your ERP or run a live resync.',
@@ -2766,7 +2766,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   ) : (
                     <EmptyState
                       variant="island"
-                      icon={<Layers size={22} />}
+                      icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No Catalog Items Match Filters', 'Aucun article correspondant', 'لا توجد نتائج مطابقة')}
                       description={L(
                         'Reset your search or visibility filters to display all synced items.',
@@ -2811,7 +2811,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     data-sq-border="none"
                     className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0"
                   >
-                    <ImageIcon size={17} />
+                    <ImageIcon size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <div>
                     <h3 className="t-pod text-[var(--ink)]">
@@ -2857,7 +2857,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     type="button"
                     tone="accent"
                     size="sm"
-                    leading={<Upload size={14} />}
+                    leading={<Upload size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => showcaseInputRef.current?.click()}
                   >
                     {L('Add Photo', 'Ajouter photo', 'إضافة صورة')}
@@ -2869,7 +2869,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 <KineticEmptyStateMotion motionKey="showcase_empty">
                   <EmptyState
                     variant="island"
-                    icon={<ImageIcon size={22} />}
+                    icon={<ImageIcon size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('Showcase Gallery is Empty', 'Aucune photo en vitrine', 'معرض الصور فارغ')}
                     description={L(
                       'Upload high-resolution JPG, PNG, or HEIC photos to enrich your public website hero and gallery.',
@@ -2916,7 +2916,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                           className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10 cursor-pointer shrink-0"
                           aria-label={`Remove ${sh.titleFr}`}
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -2949,7 +2949,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   tone="soft"
                   size="sm"
                   onClick={() => handleCopyLink(publicSiteUrl)}
-                  leading={<Copy size={13} />}
+                  leading={<Copy size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   {L('Copy Public Link', 'Copier lien public', 'نسخ الرابط العام')}
                 </Button>
@@ -2996,7 +2996,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 {filteredInboxCatalogItems.length === 0 ? (
                   <EmptyState
                     variant="compact"
-                    icon={<Package size={20} />}
+                    icon={<Package size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No items in this category yet', 'Aucun article dans cette catégorie', 'لا توجد عناصر في هذا القسم')}
                     description={L(
                       'Add items in ERP inventory/services and run Sync ERP to display them here.',
@@ -3202,7 +3202,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     {
                       id: 'inspect',
                       label: L('Open Drawer', 'Ouvrir fiche', 'فتح التفاصيل'),
-                      icon: <Eye size={14} />,
+                      icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: (e) => {
                         e.stopPropagation();
                         drawerOpenerRef.current = e.currentTarget;
@@ -3214,7 +3214,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     actions.push({
                       id: 'accept',
                       label: L('Accept & Deduct Stock', 'Accepter & Déduire Stock', 'قبول وخصم'),
-                      icon: <CheckCircle2 size={14} />,
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: (e) => {
                         e.stopPropagation();
                         void handleAcceptSubmission(sub);
@@ -3225,7 +3225,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     actions.push({
                       id: 'convert',
                       label: L('Convert to ERP', 'Convertir en ERP', 'تحويل للنظام'),
-                      icon: <ArrowUpRight size={14} />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: (e) => {
                         e.stopPropagation();
                         void handleConvertSubmissionToErp(sub);
@@ -3239,7 +3239,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     {
                       id: 'inspect',
                       label: L('Details', 'Fiche complète', 'التفاصيل'),
-                      icon: <Eye size={13} />,
+                      icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         drawerOpenerRef.current = document.activeElement as HTMLElement | null;
                         setInspectedSubmissionId(sub.id);
@@ -3250,7 +3250,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     actions.push({
                       id: 'accept',
                       label: L('Accept & Deduct', 'Accepter & Stock', 'قبول وخصم'),
-                      icon: <CheckCircle2 size={13} />,
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => void handleAcceptSubmission(sub),
                     });
                   }
@@ -3258,7 +3258,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                     actions.push({
                       id: 'convert',
                       label: L('Convert ERP', 'Convertir ERP', 'تحويل للنظام'),
-                      icon: <ArrowUpRight size={13} />,
+                      icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => void handleConvertSubmissionToErp(sub),
                     });
                   }
@@ -3268,7 +3268,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   submissions.length === 0 ? (
                     <EmptyState
                       variant="island"
-                      icon={<ShoppingBag size={22} />}
+                      icon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No Online Orders or Inquiries Yet', 'Aucune demande reçue pour le moment', 'لا توجد طلبات واردة بعد')}
                       description={L(
                         'Share your storefront link or countertop QR code with customers to start receiving online orders and booking requests.',
@@ -3291,7 +3291,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   ) : (
                     <EmptyState
                       variant="island"
-                      icon={<ShoppingBag size={22} />}
+                      icon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No Submissions Match Active Filters', 'Aucune demande correspondante', 'لا توجد طلبات مطابقة')}
                       description={L(
                         'Clear status filters or search text to view all incoming website submissions.',
@@ -3347,7 +3347,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 type="button"
                 tone="soft"
                 size="sm"
-                leading={<Share2 size={14} />}
+                leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => handleCopyLink(publicSiteUrl)}
               >
                 {L('Share Site Link', 'Partager le lien', 'مشاركة الرابط')}
@@ -3356,11 +3356,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               {[
-                { label: L('Page Views', 'Vues page', 'المشاهدات'), val: site.analytics.views, icon: <Eye size={15} /> },
-                { label: L('Shares', 'Partages', 'المشاركات'), val: site.analytics.shares, icon: <Share2 size={15} /> },
-                { label: L('Submissions', 'Demandes reçues', 'الطلبات'), val: site.analytics.submissions, icon: <ShoppingBag size={15} /> },
-                { label: L('WhatsApp Clicks', 'Clics WhatsApp', 'نقرات واتساب'), val: site.analytics.whatsappClicks, icon: <MousePointerClick size={15} /> },
-                { label: L('Call Clicks', 'Clics Appel', 'نقرات الاتصال'), val: site.analytics.callClicks, icon: <PhoneCall size={15} /> },
+                { label: L('Page Views', 'Vues page', 'المشاهدات'), val: site.analytics.views, icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" /> },
+                { label: L('Shares', 'Partages', 'المشاركات'), val: site.analytics.shares, icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" /> },
+                { label: L('Submissions', 'Demandes reçues', 'الطلبات'), val: site.analytics.submissions, icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" /> },
+                { label: L('WhatsApp Clicks', 'Clics WhatsApp', 'نقرات واتساب'), val: site.analytics.whatsappClicks, icon: <MousePointerClick size={20} strokeWidth={1.8} aria-hidden="true" /> },
+                { label: L('Call Clicks', 'Clics Appel', 'نقرات الاتصال'), val: site.analytics.callClicks, icon: <PhoneCall size={20} strokeWidth={1.8} aria-hidden="true" /> },
               ].map((stat) => (
                 <div
                   key={stat.label}
@@ -3384,7 +3384,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               <KineticEmptyStateMotion motionKey="analytics_zero_traffic">
                 <EmptyState
                   variant="island"
-                  icon={<Sparkles size={22} />}
+                  icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={L('No Visitor Traffic Recorded Yet', 'Aucune visite enregistrée pour l’instant', 'لا توجد زيارات مسجلة بعد')}
                   description={L(
                     'Publish your storefront and share your direct URL or print the countertop QR code to start measuring customer visits and UTM attribution.',
@@ -3412,7 +3412,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               <KineticEmptyStateMotion motionKey="analytics_utm_empty">
                 <EmptyState
                   variant="compact"
-                  icon={<BarChart2 size={18} />}
+                  icon={<BarChart2 size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={L('No UTM campaigns detected yet', 'Aucune campagne UTM détectée', 'لا توجد حملات UTM بعد')}
                   description={L(
                     'Append ?utm_source=instagram or ?utm_source=facebook to your storefront link to compare social ad ROI.',

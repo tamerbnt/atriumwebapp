@@ -20,43 +20,32 @@ export const FiveCubesLogo: React.FC<{
   size?: number;
   cubeColor?: string;
   className?: string;
-}> = ({ size, cubeColor = '#000000', className = '' }) => {
-  const style = size ? { width: size, height: size } : undefined;
+}> = ({ size = 26, cubeColor = 'var(--logo, var(--ink))', className = '' }) => {
   return (
-    <svg
-      viewBox="0 0 100 100"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={style}
-      className={`shrink-0 ${
-        size ? '' : 'w-16 h-16 sm:w-22 sm:h-22 md:w-26 md:h-26'
-      } ${className}`}
-      aria-label="Atrium 5 Cubes Logo"
+    <span
+      className={`inline-flex items-center justify-center shrink-0 ${className}`}
+      style={{ color: cubeColor }}
     >
-      {/* Top-Left Cube (Solid, Bigger, Closer to center) */}
-      <rect x="2" y="2" width="26" height="26" rx="6.5" fill={cubeColor} />
-
-      {/* Top-Right Cube (Solid, Bigger, Closer to center) */}
-      <rect x="72" y="2" width="26" height="26" rx="6.5" fill={cubeColor} />
-
-      {/* Central Cube (Noticeably Bigger, Blank/Hollow from the Inside) */}
-      <rect
-        x="28.5"
-        y="28.5"
-        width="43"
-        height="43"
-        rx="9.5"
+      <svg
+        viewBox="0 0 100 100"
+        width={size}
+        height={size}
         fill="none"
-        stroke={cubeColor}
-        strokeWidth="6.5"
-      />
-
-      {/* Bottom-Left Cube (Solid, Bigger, Closer to center) */}
-      <rect x="2" y="72" width="26" height="26" rx="6.5" fill={cubeColor} />
-
-      {/* Bottom-Right Cube (Solid, Bigger, Closer to center) */}
-      <rect x="72" y="72" width="26" height="26" rx="6.5" fill={cubeColor} />
-    </svg>
+        stroke="currentColor"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        data-icon-role="logo"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-label="Atrium 5 Cubes Logo"
+      >
+        <rect x="6" y="6" width="18" height="18" rx="4.5" vectorEffect="non-scaling-stroke" />
+        <rect x="76" y="6" width="18" height="18" rx="4.5" vectorEffect="non-scaling-stroke" />
+        <rect x="31" y="31" width="38" height="38" rx="8" vectorEffect="non-scaling-stroke" />
+        <rect x="6" y="76" width="18" height="18" rx="4.5" vectorEffect="non-scaling-stroke" />
+        <rect x="76" y="76" width="18" height="18" rx="4.5" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </span>
   );
 };
 

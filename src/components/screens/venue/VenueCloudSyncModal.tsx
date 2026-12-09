@@ -337,7 +337,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
               data-sq-border="none"
               className="w-10 h-10 bg-purple-50 dark:bg-purple-950/50 flex items-center justify-center text-purple-600 dark:text-purple-400"
             >
-              <Cloud size={20} />
+              <Cloud size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h2 className="t-pod font-semibold text-[var(--ink)]">
@@ -351,7 +351,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
             data-sq-border="none"
             className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -385,7 +385,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
               data-sq-border="none"
               className="px-3 py-2 bg-[var(--card)] hover:bg-[var(--hover)] t-small font-medium text-[var(--atr-ink-2)] flex items-center gap-2 transition-colors self-start sm:self-auto cursor-pointer"
             >
-              <RefreshCw size={13} className={isLoading ? 'animate-spin' : ''} />
+              <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className={isLoading ? 'animate-spin' : ''} />
               Refresh Status
             </button>
           </div>
@@ -401,7 +401,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
                 disabled={isLoading}
                 className="t-small text-[var(--color-accent)] hover:underline font-semibold flex items-center gap-1"
               >
-                <Layers size={13} />
+                <Layers size={16} strokeWidth={2} aria-hidden="true" />
                 Upload All Local Data to Supabase
               </button>
             </div>
@@ -521,7 +521,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h4 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <Send size={15} className="text-purple-600 dark:text-purple-400" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)] dark:text-[var(--info-fg)]"><Send size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   Live Cloud Verification Test
                 </h4>
                 <p className="t-cap text-[var(--atr-ink-2)] mt-0.5">
@@ -538,12 +538,12 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
               >
                 {isLoading ? (
                   <>
-                    <RefreshCw size={13} className="animate-spin" />
+                    <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="animate-spin" />
                     Sending to Supabase...
                   </>
                 ) : (
                   <>
-                    <Send size={13} />
+                    <Send size={16} strokeWidth={2} aria-hidden="true" />
                     Send Test Booking Row
                   </>
                 )}
@@ -562,9 +562,9 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
                 }`}
               >
                 {testResult.success ? (
-                  <CheckCircle2 size={16} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                  <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
                 ) : (
-                  <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
                 )}
                 <div>
                   <p className="font-semibold">
@@ -584,7 +584,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
           >
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <Database size={15} className="text-[var(--muted)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Database size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h4 className="t-small font-semibold text-[var(--ink)]">
                   Supabase 10-Second SQL Fix (If no rows appear)
                 </h4>
@@ -597,12 +597,12 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
               >
                 {copied ? (
                   <>
-                    <Check size={13} className="text-emerald-600" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Check size={16} strokeWidth={2} aria-hidden="true" /></span>
                     Copied!
                   </>
                 ) : (
                   <>
-                    <Copy size={13} />
+                    <Copy size={16} strokeWidth={2} aria-hidden="true" />
                     Copy SQL
                   </>
                 )}

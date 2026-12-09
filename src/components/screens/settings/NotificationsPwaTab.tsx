@@ -181,7 +181,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
           style={{ '--sq-stroke': 'rgba(13,148,136,0.35)' } as React.CSSProperties}
           className="p-[var(--s3,12px)] bg-teal-50/70 dark:bg-teal-950/30 text-teal-900 dark:text-teal-200 t-cap flex items-center gap-[var(--s2,8px)]"
         >
-          <ShieldAlert size={16} strokeWidth={1.5} className="shrink-0" />
+          <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
           <span>
             {L(
               'Confidentiality Guard: External emails & Web Push payloads are automatically redacted.',
@@ -195,7 +195,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
       {/* Row 1: PWA Install & Web Push Activation */}
       <SettingsAccordionRow
         id="pwa_push"
-        icon={<Smartphone size={18} strokeWidth={1.5} />}
+        icon={<Smartphone size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L(
           'Mobile App (PWA) & Web Push',
           'Application (PWA) & Push Web',
@@ -212,7 +212,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
             <AtriumButton
               type="button"
               size="sm"
-              icon={<Bell size={14} strokeWidth={1.5} />}
+              icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => void handleEnableWebPush()}
             >
               {pushStatus === 'subscribed'
@@ -248,7 +248,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
       {/* Row 2: Alert Presets & Channel Matrix */}
       <SettingsAccordionRow
         id="notif_matrix"
-        icon={<Sparkles size={18} strokeWidth={1.5} />}
+        icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L(
           'Alert Presets & Channel Matrix',
           'Préréglages & Canaux par événement',
@@ -288,10 +288,10 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
                 <th className="py-3 px-4 font-semibold">{L('Notification Type', 'Événement', 'نوع التنبيه')}</th>
                 <th className="py-3 px-4 font-semibold text-center">{L('In-App', 'Interne', 'داخل التطبيق')}</th>
                 <th className="py-3 px-4 font-semibold text-center">
-                  <span className="inline-flex items-center gap-1"><Mail size={13} /> Email</span>
+                  <span className="inline-flex items-center gap-1"><Mail size={20} strokeWidth={1.8} aria-hidden="true" /> Email</span>
                 </th>
                 <th className="py-3 px-4 font-semibold text-center">
-                  <span className="inline-flex items-center gap-1"><Bell size={13} /> Web Push</span>
+                  <span className="inline-flex items-center gap-1"><Bell size={20} strokeWidth={1.8} aria-hidden="true" /> Web Push</span>
                 </th>
               </tr>
             </thead>
@@ -340,7 +340,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
         <SettingsAccordionRow
           id="dead_letters"
           tone="danger"
-          icon={<AlertTriangle size={18} strokeWidth={1.5} />}
+          icon={<AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={L(
             'Failed External Deliveries (Dead Letters)',
             'Échecs de livraison externes',

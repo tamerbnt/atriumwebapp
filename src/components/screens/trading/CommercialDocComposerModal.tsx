@@ -510,7 +510,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			<div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
 <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
 <div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold"><FileText size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div>
 <div className="flex items-center gap-2">
 <h2 className="t-pod font-semibold text-[var(--ink)]">{isEditDisplay ? t("trading_composer_edit_title") : t("trading_composer_title")}</h2>
@@ -518,7 +518,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 </div>
 </div>
 </div>
-<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"><X size={20} /></button>
+<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 <div className="p-6 overflow-y-auto space-y-6 flex-1 t-body">
 <FiscalDateWarningBanner dateIso={date} />
@@ -619,7 +619,7 @@ options={[
 										label: `${w.code} — ${w.name}`
 									}))} />
 <div className="mt-2 t-cap text-[var(--muted)] flex items-center gap-2">
-<Building2 size={13} className="text-[var(--brand-text)]" />
+<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
 <span>
 {selectedDepot?.address}
 {", "}
@@ -696,7 +696,7 @@ options={[
 )
 </h3>
 <button type="button" onClick={addItemRow} data-sq="ctl-sm" data-sq-border="none" className="inline-flex items-center gap-2 px-3 py-1 t-small font-medium bg-[var(--pri)]/10 text-[var(--brand-text)] hover:bg-[var(--pri)]/20 transition-colors">
-<Plus size={14} />
+<Plus size={16} strokeWidth={2} aria-hidden="true" />
 <span>{t("trading_composer_add_line")}</span>
 </button>
 </div>
@@ -791,7 +791,7 @@ options={[
 </td>
 <td className="p-2 text-end tabular-nums font-semibold text-[var(--ink)] align-top pt-3">{formatMoney(item.totalHt)}</td>
 <td className="p-2 text-center align-top pt-2.5">
-<button type="button" onClick={() => removeItemRow(idx)} disabled={items.length <= 1} className="p-1 text-[var(--muted)] hover:text-rose-600 disabled:opacity-30 disabled:hover:text-black/55 dark:disabled:hover:text-white/55 transition-colors"><Trash2 size={14} /></button>
+<button type="button" onClick={() => removeItemRow(idx)} disabled={items.length <= 1} className="p-1 text-[var(--muted)] hover:text-rose-600 disabled:opacity-40 disabled:hover:text-black/55 dark:disabled:hover:text-white/55 transition-colors"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>
 </td>
 </tr>)}
 </tbody>
@@ -804,7 +804,7 @@ options={[
 <span>{t("trading_composer_advanced_accordion")}</span>
 {(generalDiscountPercent > 0 || guaranteeRetentionPercent > 0 || isCashFiscalStampEnabled) && /* @__PURE__ */ <span className="px-2 py-1 rounded-full t-cap bg-[var(--pri)]/15 text-[var(--brand-text)] tabular-nums">{t("trading_composer_options_active")}</span>}
 </div>
-{showAdvancedOptions ? /* @__PURE__ */ <ChevronUp size={16} /> : /* @__PURE__ */ <ChevronDown size={16} />}
+{showAdvancedOptions ? /* @__PURE__ */ <ChevronUp size={16} strokeWidth={2} aria-hidden="true" /> : /* @__PURE__ */ <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />}
 </button>
 {showAdvancedOptions && /* @__PURE__ */ <div className="p-4 bg-[var(--card)] space-y-4 border-t border-[var(--atr-divider)]">
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -887,7 +887,7 @@ options={[
 {creditEvaluation.exceedsLimit && (
 <div data-sq="card" data-sq-border="solid" className="p-4 bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 space-y-3">
 <div className="flex items-start gap-2.5 text-rose-700 dark:text-rose-300">
-<AlertCircle size={18} className="shrink-0 mt-0.5" />
+<AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
 <div className="t-cap space-y-1 tabular-nums">
 <div className="t-small font-semibold">
 {t("trading_composer_credit_limit_title", "Plafond de crédit client dépassé")} (+{formatMoney(creditEvaluation.excessDzd)})
@@ -924,7 +924,7 @@ onChange={setOverrideReason}
 <AtriumButton type="button" variant="ghost" onClick={onClose}>{t("trading_composer_btn_cancel")}</AtriumButton>
 <div className="flex items-center gap-2">
 <AtriumButton type="button" variant="secondary" onClick={() => handleSubmit("Draft")}>{t("trading_composer_save_draft")}</AtriumButton>
-<AtriumButton type="button" variant="primary" onClick={() => handleSubmit("Validated")} icon={<CheckCircle size={15} />}>
+<AtriumButton type="button" variant="primary" onClick={() => handleSubmit("Validated")} icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}>
 {isEdit ? t("trading_composer_btn_save_changes") : t("trading_composer_btn_validate")}
 </AtriumButton>
 </div>

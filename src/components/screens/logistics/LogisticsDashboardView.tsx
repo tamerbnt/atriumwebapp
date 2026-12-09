@@ -133,7 +133,7 @@ export const LogisticsDashboardView: React.FC = () => {
               <AtriumButton
                 variant="outline"
                 size="md"
-                icon={<MapPin size={15} />}
+                icon={<MapPin size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsTariffModalOpen(true)}
               >
                 {localizeText(language, 'Tarifs Wilaya', 'Wilaya Rates', 'تعريفات الولايات')}
@@ -141,7 +141,7 @@ export const LogisticsDashboardView: React.FC = () => {
               <AtriumButton
                 variant="primary"
                 size="md"
-                icon={<Plus size={15} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsShipModalOpen(true)}
               >
                 {localizeText(language, 'Nouvel envoi', 'New Parcel', 'طرد جديد')}

@@ -210,7 +210,7 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
             transform: direction === 'up' ? 'rotate(180deg)' : 'rotate(0deg)',
           }}
         >
-          <ArrowDown size={16} strokeWidth={2.25} />
+          <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
         </span>
 
         {!compact && (

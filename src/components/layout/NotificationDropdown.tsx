@@ -151,7 +151,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
             className="hover:text-[var(--brand-text)] dark:hover:text-[var(--brand-on-dark)] t-small transition-colors cursor-pointer flex items-center gap-[var(--s1,4px)]"
             title={language === 'ar' ? 'قراءة الكل' : language === 'fr' ? 'Tout lire' : 'Mark all read'}
           >
-            <CheckCheck size={16} strokeWidth={1.5} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><CheckCheck size={16} strokeWidth={2} aria-hidden="true" /></span>
             <span>
               {language === 'ar' ? 'قراءة الكل' : language === 'fr' ? 'Tout lire' : 'Mark all read'}
             </span>
@@ -164,7 +164,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
             className="hover:text-rose-600 t-small transition-colors cursor-pointer flex items-center gap-[var(--s1,4px)]"
             title={language === 'ar' ? 'مسح الكل' : language === 'fr' ? 'Tout effacer' : 'Clear all'}
           >
-            <Trash2 size={16} strokeWidth={1.5} />
+            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
             <span>
               {language === 'ar' ? 'مسح' : language === 'fr' ? 'Effacer' : 'Clear all'}
             </span>
@@ -187,7 +187,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
               data-sq-border="solid"
             >
               <span className="tst-icon shrink-0">
-                <CheckCircle2 size={16} strokeWidth={1.75} />
+                <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
               </span>
               <span>
                 {language === 'ar'
@@ -220,7 +220,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
                 >
                   {/* Status Icon */}
                   <span className="tst-icon shrink-0">
-                    <Icon size={16} strokeWidth={1.75} />
+                    <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
                   </span>
 
                   {/* Text Content */}
@@ -275,7 +275,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
                     title="Dismiss"
                     aria-label="Dismiss notification"
                   >
-                    <X size={16} strokeWidth={2.2} />
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </motion.div>
               );
@@ -295,7 +295,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
           }}
           className="t-small font-medium text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline flex items-center gap-1.5 cursor-pointer"
         >
-          <Bell size={14} strokeWidth={1.75} />
+          <Bell size={16} strokeWidth={2} aria-hidden="true" />
           <span>
             {language === 'ar'
               ? 'إعدادات وقواعد التذكير'

@@ -477,7 +477,7 @@ export const EducationFinanceView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setDetailEnrollment(enr);
@@ -489,7 +489,7 @@ export const EducationFinanceView: React.FC = () => {
             {
               id: 'pay',
               label: isAr ? 'تحصيل' : isEn ? 'Collect' : 'Encaisser',
-              icon: <CreditCard className="w-[15px] h-[15px]" />,
+              icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleOpenPayment(enr, 0),
             },
           ]
@@ -497,7 +497,7 @@ export const EducationFinanceView: React.FC = () => {
             {
               id: 'receipt',
               label: isAr ? 'وصل' : isEn ? 'Receipt' : 'Reçu',
-              icon: <Printer className="w-[15px] h-[15px]" />,
+              icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () =>
                 setReceiptToPrint({
                   studentName: enr.studentName,
@@ -518,7 +518,7 @@ export const EducationFinanceView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح' : isEn ? 'Open' : 'Ouvrir',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setDetailEnrollment(enr);
           setInspectorTab('summary');
@@ -529,7 +529,7 @@ export const EducationFinanceView: React.FC = () => {
             {
               id: 'pay',
               label: t('edu_btn_log_payment'),
-              icon: <CreditCard className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => handleOpenPayment(enr, 0),
             },
           ]
@@ -537,7 +537,7 @@ export const EducationFinanceView: React.FC = () => {
       {
         id: 'receipt',
         label: 'Reçu',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () =>
           setReceiptToPrint({
             studentName: enr.studentName,
@@ -708,7 +708,7 @@ export const EducationFinanceView: React.FC = () => {
                 }}
                 className="px-2.5 py-2 text-[var(--atr-ink-2)] t-small font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer flex items-center gap-1"
               >
-                <Receipt size={12} />
+                <Receipt size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Reçu</span>
               </button>
             )}
@@ -749,7 +749,7 @@ export const EducationFinanceView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Wallet size={22} />}
+        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_finance_title')}
         secondaryActions={
           <div className="flex items-center gap-2">
@@ -757,14 +757,14 @@ export const EducationFinanceView: React.FC = () => {
               <AtriumButton
                 variant="outline"
                 size="sm"
-                icon={<Bell size={14} />}
+                icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => dispatchEducationDunningReminders()}
                 data-testid="edu-dunning-scan-btn"
               >
                 <span>{t('edu_btn_dunning_dispatch')}</span>
               </AtriumButton>
             )}
-            <AtriumButton variant="outline" size="sm" icon={<Printer size={14} />} onClick={() => window.print()}>
+            <AtriumButton variant="outline" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => window.print()}>
               <span>{isAr ? 'طباعة كشف الحساب' : isEn ? 'Print Ledger' : 'Grand Livre'}</span>
             </AtriumButton>
           </div>
@@ -773,7 +773,7 @@ export const EducationFinanceView: React.FC = () => {
           !isReadOnlyAuditor && eduEnrollments.length > 0
             ? {
                 label: t('edu_btn_log_payment'),
-                icon: <Plus size={14} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleOpenPayment(eduEnrollments[0], 0),
               }
             : undefined
@@ -809,7 +809,7 @@ export const EducationFinanceView: React.FC = () => {
               onClick={handleBatchMarkInstallmentPaid}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
-              <CheckCircle2 size={13} />
+              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'تسجيل سداد القسط' : 'Encaisser Versement'}</span>
             </button>
             <button
@@ -819,7 +819,7 @@ export const EducationFinanceView: React.FC = () => {
               onClick={handleBatchSendReminder}
               className="px-4 py-2 bg-[var(--pri)] hover:opacity-90 text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
-              <Bell size={13} />
+              <Bell size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'إرسال تذكير بالسداد' : 'Envoyer Rappel SMS'}</span>
             </button>
           </div>
@@ -1054,7 +1054,7 @@ export const EducationFinanceView: React.FC = () => {
                             {
                               id: 'pay',
                               label: t('edu_btn_log_payment'),
-                              icon: <Plus size={16} />,
+                              icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                               primary: true,
                               onClick: () => {
                                 handleOpenPayment(enr, 0);
@@ -1068,7 +1068,7 @@ export const EducationFinanceView: React.FC = () => {
                             {
                               id: 'discount',
                               label: t('edu_btn_discount_refund'),
-                              icon: <Percent size={16} />,
+                              icon: <Percent size={16} strokeWidth={2} aria-hidden="true" />,
                               onClick: () => {
                                 handleOpenDiscountModal(enr);
                                 setDetailEnrollment(null);
@@ -1077,7 +1077,7 @@ export const EducationFinanceView: React.FC = () => {
                             {
                               id: 'contract',
                               label: t('edu_btn_enrollment_contract'),
-                              icon: <FileSignature size={16} />,
+                              icon: <FileSignature size={16} strokeWidth={2} aria-hidden="true" />,
                               onClick: () => {
                                 handleOpenContractModal(enr);
                                 setDetailEnrollment(null);
@@ -1088,7 +1088,7 @@ export const EducationFinanceView: React.FC = () => {
                       {
                         id: 'print',
                         label: isAr ? 'طباعة الوصل' : isEn ? 'Print Receipt' : 'Imprimer Reçu',
-                        icon: <Printer size={16} />,
+                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: isReadOnlyAuditor || enr.balanceDue <= 0,
                         onClick: () =>
                           setReceiptToPrint({
@@ -1107,7 +1107,7 @@ export const EducationFinanceView: React.FC = () => {
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={t('edu_btn_log_payment')}
-                      icon={<CreditCard size={15} />}
+                      icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="accent"
                       onClick={() => {
                         handleOpenPayment(enr, 0);
@@ -1192,7 +1192,7 @@ export const EducationFinanceView: React.FC = () => {
                 onClick={() => setSelectedEnrollmentForPayment(null)}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleConfirmPayment} className="space-y-4 t-cap">
@@ -1314,7 +1314,7 @@ export const EducationFinanceView: React.FC = () => {
                   onClick={() => setReceiptToPrint(null)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <div className="printable-document print-format-80mm space-y-3 bg-white text-black p-3 rounded-xl border border-black/10">
@@ -1412,7 +1412,7 @@ export const EducationFinanceView: React.FC = () => {
                   <Button
                     tone="soft"
                     size={32}
-                    leading={<Share2 size={13} />}
+                    leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setShareReceiptOpen(true)}
                   >
                     {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
@@ -1421,7 +1421,7 @@ export const EducationFinanceView: React.FC = () => {
                 <Button
                   tone="accent"
                   size={36}
-                  leading={<Printer size={14} />}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => window.print()}
                 >
                   {isAr ? 'طباعة 80mm' : isEn ? 'Print 80mm' : 'Imprimer 80mm'}
@@ -1471,7 +1471,7 @@ export const EducationFinanceView: React.FC = () => {
                 onClick={() => setDiscountModalEnrollment(null)}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSaveDiscountOrRefund} className="space-y-3 t-cap">
@@ -1628,7 +1628,7 @@ export const EducationFinanceView: React.FC = () => {
                   onClick={() => setContractModalEnrollment(null)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <pre className="p-4 rounded-xl bg-[var(--panel)] text-xs whitespace-pre-wrap font-sans leading-relaxed text-[var(--ink)]">
@@ -1659,7 +1659,7 @@ export const EducationFinanceView: React.FC = () => {
                     tone="soft"
                     size={36}
                     type="button"
-                    leading={<Printer size={14} />}
+                    leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       setContractPrintPages([
                         {

@@ -166,7 +166,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
               className="p-5 bg-[var(--card)] space-y-4"
             >
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="t-label font-semibold text-[var(--ink)]">
                   {t('pm_depth_ts_log_title')}
                 </h3>
@@ -306,7 +306,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                 variant="primary"
                 size="md"
                 className="w-full justify-center"
-                icon={<Plus className="w-4 h-4" />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 disabled={!effectiveProject || !taskSummary.trim()}
               >
                 {t('pm_depth_ts_submit')}
@@ -324,7 +324,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-[var(--brand-text)]" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <h3 className="t-label font-semibold text-[var(--ink)]">
                       {t('pm_depth_ts_utilization_board')}
                     </h3>
@@ -338,7 +338,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                   <EmptyState
                     variant="compact"
                     tone="neutral"
-                    icon={<Clock size={20} />}
+                    icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={t('pm_depth_ts_empty_title')}
                     description={t('pm_depth_ts_empty_desc')}
                   />
@@ -461,7 +461,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                               data-sq="ctl-sm"
                               className="px-2.5 py-1 t-cap font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer flex items-center gap-1"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                               {isAr ? 'اعتماد' : isEn ? 'Approve' : 'Valider'}
                             </button>
                           )}
@@ -472,7 +472,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                             data-sq="ctl-sm"
                             className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                           </button>
                         </div>
                       </div>

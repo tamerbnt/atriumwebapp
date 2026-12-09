@@ -209,7 +209,7 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
               )}
               {isUnverifiedRate && (
                 <span className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300">
-                  <AlertTriangle className="w-3 h-3" />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   {unverifiedLabel}
                 </span>
               )}
@@ -225,16 +225,16 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-              <AtriumButton variant="secondary" size="sm" onClick={() => void handleExportPng()} icon={<Download className="w-3.5 h-3.5" />}>
+              <AtriumButton variant="secondary" size="sm" onClick={() => void handleExportPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>
                 PNG
               </AtriumButton>
-              <AtriumButton variant="secondary" size="sm" onClick={handleExportSvg} icon={<FileCode2 className="w-3.5 h-3.5" />}>
+              <AtriumButton variant="secondary" size="sm" onClick={handleExportSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>
                 SVG
               </AtriumButton>
-              <AtriumButton variant="secondary" size="sm" onClick={() => setShareOpen(true)} icon={<Share2 className="w-3.5 h-3.5" />}>
+              <AtriumButton variant="secondary" size="sm" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>
                 {L('Share', 'Partager', 'مشاركة')}
               </AtriumButton>
-              <AtriumButton onClick={handlePrint} icon={<Printer className="w-4 h-4" strokeWidth={1.5} />}>
+              <AtriumButton onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>
                 <span>{L('Print Payslip', 'Imprimer le Bulletin', 'طباعة القسيمة')}</span>
               </AtriumButton>
               <button
@@ -243,7 +243,7 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
                 aria-label={L('Close', 'Fermer', 'إغلاق')}
                 className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
               >
-                <X className="w-4 h-4" strokeWidth={1.5} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
           </div>

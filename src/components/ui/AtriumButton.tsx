@@ -74,15 +74,8 @@ export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(fun
     }
   }
 
-  const loaderSize =
-    typeof size === 'number'
-      ? (size >= 48 ? 20 : 16)
-      : size === 'lg'
-      ? 20
-      : 16;
-
   const leading = loading ? (
-    <Loader2 size={loaderSize} className="animate-spin" />
+    <Loader2 size={20} strokeWidth={1.8} aria-hidden="true" className="animate-spin" />
   ) : icon && iconPosition === 'left' ? (
     icon
   ) : undefined;

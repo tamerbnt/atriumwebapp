@@ -63,7 +63,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
             data-sq-border="none"
             className="w-[34px] h-[34px] bg-[var(--card)] flex items-center justify-center text-[var(--ok-fg)] shrink-0"
           >
-            <CheckCircle2 size={18} />
+            <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <div className="t-label font-semibold text-[var(--ok-fg)] truncate">
@@ -80,7 +80,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
             variant="outline"
             size="sm"
             onClick={() => openSettingsTabAction('business_fiscal')}
-            icon={<Settings size={14} />}
+            icon={<Settings size={16} strokeWidth={2} aria-hidden="true" />}
             className="whitespace-nowrap"
           >
             {strings.setupEditInSettings}
@@ -89,7 +89,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
             variant="ghost"
             size="sm"
             onClick={() => atriumActions.dismissSetupBanner()}
-            icon={<X size={14} />}
+            icon={<X size={16} strokeWidth={2} aria-hidden="true" />}
             className="whitespace-nowrap"
           >
             {strings.setupDismiss}
@@ -104,7 +104,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
       <DashboardPod
       title={strings.setupPodTitle}
       subtitle={strings.setupPodSubtitle}
-      icon={<Sparkles size={17} />}
+      icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
       badge={
         <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--chip)] text-[var(--brand-text)]">
           {progress.completedCount}/{progress.totalCount} ({progress.percent}%)
@@ -115,7 +115,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
           variant="outline"
           size="sm"
           onClick={() => openSettingsTabAction('business_fiscal')}
-          icon={<Settings size={14} />}
+          icon={<Settings size={16} strokeWidth={2} aria-hidden="true" />}
           className="whitespace-nowrap shrink-0"
         >
           {strings.setupEditInSettings}
@@ -159,7 +159,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
                         : 'text-[var(--brand-text)]'
                     }`}
                   >
-                    {step.completed ? <CheckCircle2 size={14} /> : <Circle size={13} />}
+                    {step.completed ? <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /> : <Circle size={16} strokeWidth={2} aria-hidden="true" />}
                     <span className="tabular-nums">{idx + 1}.</span>
                     <span>
                       {step.completed
@@ -179,10 +179,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
 
               <div className="pt-1 flex items-center justify-between gap-1 text-[var(--brand-text)] t-small font-semibold">
                 <span className="truncate">{step.actionLabel}</span>
-                <ArrowUpRight
-                  size={14}
-                  className="rtl:-scale-x-100 shrink-0 transition-transform duration-150 ltr:group-hover/step:translate-x-0.5 rtl:group-hover/step:-translate-x-0.5 group-hover/step:-translate-y-0.5 motion-reduce:transform-none"
-                />
+                <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100 shrink-0 transition-transform duration-150 ltr:group-hover/step:translate-x-0.5 rtl:group-hover/step:-translate-x-0.5 group-hover/step:-translate-y-0.5 motion-reduce:transform-none" />
               </div>
             </button>
           ))}

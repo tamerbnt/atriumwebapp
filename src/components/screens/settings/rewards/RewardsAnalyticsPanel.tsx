@@ -116,7 +116,7 @@ export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
       <div data-sq="card" className="p-[var(--s4,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-[var(--s3,12px)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
           <h4 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-            <Clock size={16} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             {L('Expiring FIFO Lots & Notice Guard', 'Lots Proches d’Expiration & Préavis', 'الحصص القريبة من الانتهاء')}
           </h4>
           {canEdit && (
@@ -125,7 +125,7 @@ export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
                 size="sm"
                 variant="ghost"
                 disabled={metrics.unnotifiedIds.length === 0}
-                icon={<BellRing size={14} />}
+                icon={<BellRing size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => onMarkExpiryNotified(metrics.unnotifiedIds)}
               >
                 {L(
@@ -185,7 +185,7 @@ export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
       <div data-sq="card" className="p-[var(--s4,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-[var(--s3,12px)]">
         <div className="flex items-center justify-between gap-2 pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
           <h4 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-            <BookOpen size={16} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><BookOpen size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             {L('Configured SCF Journal Mapping', 'Écritures Comptables SCF Configurées', 'التوجيه المحاسبي SCF')}
           </h4>
           <span className="t-cap text-[var(--muted)] tabular-nums">

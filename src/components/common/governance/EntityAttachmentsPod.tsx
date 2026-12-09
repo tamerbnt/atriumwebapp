@@ -188,7 +188,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
-          <Paperclip size={15} className="text-[var(--brand-text)] shrink-0" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Paperclip size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
           <span className="t-small font-semibold text-[var(--ink)] truncate">
             {title || L('Attachments', 'Pièces jointes', 'المرفقات')}
           </span>
@@ -210,7 +210,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
             variant="outline"
             size="sm"
             loading={isUploading}
-            icon={<Plus size={14} />}
+            icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => fileInputRef.current?.click()}
           >
             {L('Attach File', 'Joindre un fichier', 'إرفاق ملف')}
@@ -241,9 +241,9 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {isImg ? (
-                    <ImageIcon size={15} className="text-[var(--brand-text)] shrink-0" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ImageIcon size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                   ) : (
-                    <FileText size={15} className="text-[var(--muted)] shrink-0" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                   )}
                   <div className="min-w-0">
                     <p className="t-small font-medium text-[var(--ink)] truncate">{att.fileName}</p>
@@ -262,7 +262,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
                     onClick={() => handleOpenAttachment(att.id, previewUrl)}
                     className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"
                   >
-                    <ExternalLink size={14} />
+                    <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -278,16 +278,16 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
                         : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]'
                     }`}
                   >
-                    {att.legalHold ? <Lock size={14} /> : <Unlock size={14} />}
+                    {att.legalHold ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Unlock size={16} strokeWidth={2} aria-hidden="true" />}
                   </button>
                   <button
                     type="button"
                     disabled={removingId === att.id}
                     title={L('Remove Attachment', 'Supprimer', 'حذف')}
                     onClick={() => handleDeleteAttachment(att.id)}
-                    className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--atr-danger)] hover:bg-rose-500/12 transition-colors disabled:opacity-50"
+                    className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--atr-danger)] hover:bg-rose-500/12 transition-colors disabled:opacity-40"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
               </div>

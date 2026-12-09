@@ -158,13 +158,7 @@ export const SettingsAccordionRow: React.FC<SettingsAccordionRowProps> = ({
                 : 'bg-[var(--chip)] text-[var(--ink)]'
             }`}
           >
-            <ChevronDown
-              size={16}
-              strokeWidth={1.75}
-              className={`transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                isExpanded ? 'rotate-180' : 'rotate-0'
-              }`}
-            />
+            <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${ isExpanded ? 'rotate-180' : 'rotate-0' }`} />
           </span>
         </div>
       </div>

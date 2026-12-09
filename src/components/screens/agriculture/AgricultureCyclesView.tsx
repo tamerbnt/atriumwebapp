@@ -574,13 +574,13 @@ export const AgricultureCyclesView: React.FC = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
             >
-              <Sprout size={16} />
+              <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                 <span className="truncate">{c.cropName}</span>
                 {pinnedIds.has(c.id) && (
-                  <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 )}
               </div>
               <div className="t-cap text-[var(--muted)] truncate">
@@ -662,7 +662,7 @@ export const AgricultureCyclesView: React.FC = () => {
               </span>
               {c.activeDarLockoutUntil && (
                 <span className="t-small text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1">
-                  <AlertTriangle size={11} />
+                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   DAR jusqu&apos;au {c.activeDarLockoutUntil}
                 </span>
               )}
@@ -688,7 +688,7 @@ export const AgricultureCyclesView: React.FC = () => {
               data-sq-border="none"
               className="w-8 h-8 bg-amber-500/15 text-amber-600 flex items-center justify-center font-semibold shrink-0"
             >
-              <ShieldCheck size={16} />
+              <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="font-semibold t-small text-[var(--ink)] truncate">
@@ -846,19 +846,19 @@ export const AgricultureCyclesView: React.FC = () => {
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-[15px] h-[15px]" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenEditCycle(c),
       },
       {
         id: 'pin',
         label: isAr ? 'تثبيت' : isEn ? 'Pin' : 'Épingler',
-        icon: <Pin className="w-[15px] h-[15px]" />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleTogglePin(c),
       },
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Sprout className="w-[15px] h-[15px]" />,
+        icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedTreatment(null);
@@ -875,7 +875,7 @@ export const AgricultureCyclesView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'معاينة الدورة' : isEn ? 'Inspect Cycle' : 'Ouvrir fiche',
-        icon: <Sprout className="w-3.5 h-3.5" />,
+        icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedTreatment(null);
           setSelectedCycle(c);
@@ -885,7 +885,7 @@ export const AgricultureCyclesView: React.FC = () => {
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-3.5 h-3.5" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenEditCycle(c),
       },
     ],
@@ -935,13 +935,13 @@ export const AgricultureCyclesView: React.FC = () => {
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-[15px] h-[15px]" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenEditTreatment(t),
       },
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <ShieldCheck className="w-[15px] h-[15px]" />,
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedCycle(null);
@@ -958,7 +958,7 @@ export const AgricultureCyclesView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'معاينة السجل' : isEn ? 'Inspect Log' : 'Ouvrir fiche',
-        icon: <ShieldCheck className="w-3.5 h-3.5" />,
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedCycle(null);
           setSelectedTreatment(t);
@@ -968,7 +968,7 @@ export const AgricultureCyclesView: React.FC = () => {
       {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit className="w-3.5 h-3.5" />,
+        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleOpenEditTreatment(t),
       },
     ],
@@ -1007,14 +1007,14 @@ export const AgricultureCyclesView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Sprout size={22} />}
+        icon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المحاصيل' : isEn ? 'Crops' : 'Cultures'}
         secondaryActions={
           <AtriumButton
             variant="outline"
             size="sm"
             onClick={activeTabMode === 'cycles' ? handleOpenCreateTreatment : handleOpenCreateCycle}
-            icon={activeTabMode === 'cycles' ? <ShieldCheck size={14} /> : <Sprout size={14} />}
+            icon={activeTabMode === 'cycles' ? <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" /> : <Sprout size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {activeTabMode === 'cycles'
               ? isAr ? 'قيد معالجة DAR' : 'Traitement DAR'
@@ -1028,7 +1028,7 @@ export const AgricultureCyclesView: React.FC = () => {
               : isAr ? 'قيد معالجة جديدة' : 'Consigner Traitement Phyto',
           onClick:
             activeTabMode === 'cycles' ? handleOpenCreateCycle : handleOpenCreateTreatment,
-          icon: activeTabMode === 'cycles' ? <Plus size={14} /> : <ShieldCheck size={14} />,
+          icon: activeTabMode === 'cycles' ? <Plus size={16} strokeWidth={2} aria-hidden="true" /> : <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: activeTabMode === 'cycles' ? 'add-cycle' : 'add-treatment',
         }}
       />
@@ -1085,7 +1085,7 @@ export const AgricultureCyclesView: React.FC = () => {
               style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties}
               className="p-4 bg-amber-500/10 flex items-center gap-3 text-amber-800 dark:text-amber-300 t-cap"
             >
-              <AlertTriangle size={20} className="shrink-0 text-amber-600" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <div className="flex-1">
                 <span className="font-semibold">
                   {isAr
@@ -1240,7 +1240,7 @@ export const AgricultureCyclesView: React.FC = () => {
             onSelectionChange={setSelectedIds}
             bulkSecondaryAction={{
               label: isAr ? 'تصدير الدورات' : 'Exporter Cycles',
-              icon: <Download size={14} />,
+              icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleExportCsv(),
             }}
             onBulkDelete={(ids) => {
@@ -1314,7 +1314,7 @@ export const AgricultureCyclesView: React.FC = () => {
             onSelectionChange={setSelectedIds}
             bulkSecondaryAction={{
               label: isAr ? 'تصدير السجل الصحي' : 'Exporter Traitements',
-              icon: <Download size={14} />,
+              icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleExportCsv(),
             }}
             onBulkDelete={(ids) => {
@@ -1410,7 +1410,7 @@ export const AgricultureCyclesView: React.FC = () => {
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
-                      <Package size={16} className="text-[var(--brand-text)]" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Package size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                       {isAr
                         ? 'تخصيص مدخل من المخزون للدورة الزراعية'
                         : isEn
@@ -1487,7 +1487,7 @@ export const AgricultureCyclesView: React.FC = () => {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-                      <TrendingUp size={15} className="text-[var(--brand-text)]" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                       {rep.label}
                     </span>
                     <span
@@ -1708,14 +1708,14 @@ export const AgricultureCyclesView: React.FC = () => {
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                      icon: <Edit className="w-[18px] h-[18px]" />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleOpenEditCycle(cycle),
                     },
                     {
                       id: 'treat',
                       label: isAr ? 'معالجة DAR' : isEn ? 'Log DAR' : 'Traiter DAR',
-                      icon: <ShieldCheck className="w-[18px] h-[18px]" />,
+                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: handleOpenCreateTreatment,
                     },
                     {
@@ -1723,13 +1723,13 @@ export const AgricultureCyclesView: React.FC = () => {
                       label: pinnedIds.has(cycle.id)
                         ? isAr ? 'إلغاء تثبيت' : 'Désépingler'
                         : isAr ? 'تثبيت' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(cycle),
                     },
                     {
                       id: 'export',
                       label: 'CSV',
-                      icon: <Download className="w-[18px] h-[18px]" />,
+                      icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: handleExportCsv,
                     },
                   ]}
@@ -1871,14 +1871,14 @@ export const AgricultureCyclesView: React.FC = () => {
                     {
                       id: 'edit',
                       label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                      icon: <Edit className="w-[18px] h-[18px]" />,
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleOpenEditTreatment(treat),
                     },
                     {
                       id: 'export',
                       label: 'CSV',
-                      icon: <Download className="w-[18px] h-[18px]" />,
+                      icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: handleExportCsv,
                     },
                   ]}

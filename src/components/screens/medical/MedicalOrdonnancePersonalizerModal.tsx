@@ -154,7 +154,7 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 			<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] print:max-h-none [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden print:overflow-visible print:border-0">
 <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[var(--pod)] print:hidden">
 <div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Sliders size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Sliders size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div>
 <div className="flex items-center gap-2">
 <h2 className="t-card font-semibold text-[var(--ink)]">Studio de Personnalisation d'Ordonnance</h2>
@@ -164,10 +164,10 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 </div>
 <div className="flex items-center gap-2">
 {isSavedToast && /* @__PURE__ */ <span className="t-small font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in">
-<Check size={14} />
+<Check size={20} strokeWidth={1.8} aria-hidden="true" />
 {" Modèle enregistré"}
 </span>}
-<button type="button" onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={18} /></button>
+<button type="button" onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 </div>
 <div className="px-6 py-2 bg-[var(--pod)] border-b border-[var(--atr-divider)] flex items-center gap-2 overflow-x-auto shrink-0 print:hidden">
@@ -189,7 +189,7 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 <div className="col-span-12 lg:col-span-6 p-6 overflow-y-auto space-y-5 border-r border-[var(--atr-divider)] print:hidden">
 <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--pod)] space-y-3">
 <span className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
-<Printer size={14} className="text-[var(--brand-text)]" />
+<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Printer size={20} strokeWidth={1.8} aria-hidden="true" /></span>
 Format de Papier & Mode d'Impression
 </span>
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -214,7 +214,7 @@ Mode Pré-imprimé actif: L'en-tête et le logo ne seront pas imprimés pour lai
 </div>
 <div className="space-y-3">
 <span className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
-<Building size={14} className="text-[var(--brand-text)]" />
+<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building size={20} strokeWidth={1.8} aria-hidden="true" /></span>
 Identité & Titres Médicaux
 </span>
 <LabelInput field="doctorName" width="100%" height={40} corner={12} label="Nom et Prénom du Médecin" value={formData.doctorName} onChange={(v) => setFormData({
@@ -252,7 +252,7 @@ Identité & Titres Médicaux
 </div>
 <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--pod)] space-y-3">
 <span className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
-<Palette size={14} className="text-[var(--brand-text)]" />
+<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Palette size={20} strokeWidth={1.8} aria-hidden="true" /></span>
 Palette de Style & Sécurité
 </span>
 <div className="flex items-center justify-between">
@@ -306,7 +306,7 @@ Palette de Style & Sécurité
 <div className="col-span-12 lg:col-span-6 bg-[var(--pod)] p-6 print:p-0 print:bg-white flex flex-col items-center justify-center overflow-y-auto print:overflow-visible">
 <div className="w-full max-w-[430px] flex items-center justify-between mb-3 t-cap text-[var(--muted)] print:hidden">
 <span className="font-semibold flex items-center gap-2">
-<Eye size={14} className="text-[#0D9488]" />
+<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Eye size={20} strokeWidth={1.8} aria-hidden="true" /></span>
 Aperçu Réel Ordonnance (
 {formData.paperFormat}
 )
@@ -316,7 +316,7 @@ Aperçu Réel Ordonnance (
 </span>
 </div>
 <div className={`printable-document print-format-a4 w-full max-w-[430px] bg-white text-black rounded-[var(--r-card,16px)] shadow-xl border border-black/[0.14] dark:border-white/[0.14] p-6 flex flex-col justify-between relative overflow-hidden select-none transition-all ${formData.paperFormat === "A4" ? "min-h-[580px]" : "min-h-[460px]"}`}>
-{formData.showWatermark && /* @__PURE__ */ <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none" style={{ color: currentAccentHex }}><FileText size={220} /></div>}
+{formData.showWatermark && /* @__PURE__ */ <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none" style={{ color: currentAccentHex }}><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>}
 {formData.printMode === "full_digital" ? /* @__PURE__ */ <div className="border-b-2 pb-3" style={{ borderColor: currentAccentHex }}>
 <div className="flex justify-between items-start">
 <div>
@@ -382,8 +382,8 @@ Aperçu Réel Ordonnance (
 </div>
 <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2 shrink-0 bg-[var(--pod)] print:hidden">
 <Button tone="soft" size={40} type="button" onClick={onClose}>Annuler</Button>
-<Button tone="soft" size={40} type="button" onClick={() => window.print()} leading={<Printer size={16} />}>Imprimer</Button>
-<Button tone="accent" size={40} onClick={handleSave} leading={<Check size={16} />}>Enregistrer le Modèle d'Ordonnance</Button>
+<Button tone="soft" size={40} type="button" onClick={() => window.print()} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>Imprimer</Button>
+<Button tone="accent" size={40} onClick={handleSave} leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>Enregistrer le Modèle d'Ordonnance</Button>
 </div>
 			</div>
 		</KineticModalShell>

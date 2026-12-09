@@ -311,7 +311,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
       >
         <div className="flex items-center justify-between px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <QrCode size={18} className="text-[var(--brand-on-dark)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><QrCode size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span className="t-small font-semibold truncate">
               {title ||
                 L(
@@ -327,7 +327,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
             className="p-1.5 text-[var(--hero-m)] hover:text-[var(--hero-t)] cursor-pointer"
             aria-label={L('Close', 'Fermer', 'إغلاق')}
           >
-            <X size={18} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -355,7 +355,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
                     }}
                     className="px-2 py-1 rounded bg-black/70 text-white hover:bg-black/90 flex items-center gap-1 cursor-pointer"
                   >
-                    <RefreshCw size={12} />
+                    <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />
                     {L('Switch Cam', 'Changer Cam', 'تبديل الكاميرا')}
                   </button>
                 )}
@@ -366,14 +366,14 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
                     torchOn ? 'bg-amber-500 text-black' : 'bg-black/70 text-white'
                   }`}
                 >
-                  <Flashlight size={12} />
+                  <Flashlight size={16} strokeWidth={2} aria-hidden="true" />
                   {L('Torch', 'Flash', 'فلاش')}
                 </button>
               </div>
             </div>
             {cameraError && (
               <div className="absolute inset-0 bg-stone-950/90 flex flex-col items-center justify-center p-4 text-center text-white text-xs space-y-2">
-                <Camera size={28} className="text-amber-400" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Camera size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <p className="max-w-sm text-stone-200">{cameraError}</p>
               </div>
             )}
@@ -384,7 +384,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
               <AtriumButton
                 variant={nfcActive ? 'primary' : 'secondary'}
                 size="xs"
-                icon={<Nfc size={14} />}
+                icon={<Nfc size={16} strokeWidth={2} aria-hidden="true" />}
                 disabled={!isWebNfcSupported()}
                 onClick={() => void handleToggleNfc()}
               >
@@ -395,7 +395,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
               <AtriumButton
                 variant={serialActive ? 'primary' : 'secondary'}
                 size="xs"
-                icon={<Radio size={14} />}
+                icon={<Radio size={16} strokeWidth={2} aria-hidden="true" />}
                 disabled={!isWebSerialSupported()}
                 onClick={() => void handleToggleSerialRfid()}
               >
@@ -428,7 +428,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
                 placeholder="6130001234567 / ATRIUM:CLI:... / 04A1B2C3"
               />
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm" icon={<Keyboard size={14} />}>
+            <AtriumButton type="submit" variant="primary" size="sm" icon={<Keyboard size={16} strokeWidth={2} aria-hidden="true" />}>
               {L('Scan', 'Valider', 'تأكيد')}
             </AtriumButton>
           </form>
@@ -444,7 +444,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
                   className="flex items-center justify-between text-xs gap-2 py-1 border-b border-[var(--line)] last:border-b-0"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <CheckCircle2 size={13} className="text-[var(--ok-fg)] shrink-0" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                     <span className="font-mono truncate">{ev.raw}</span>
                   </div>
                   <span className="text-[11px] text-[var(--muted)] shrink-0">

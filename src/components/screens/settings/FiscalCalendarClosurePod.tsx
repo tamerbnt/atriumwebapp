@@ -149,7 +149,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
               style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
-              <Lock size={20} strokeWidth={1.5} />
+              <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-[var(--s1,4px)]">
               <div className="flex items-center gap-2 flex-wrap">
@@ -170,7 +170,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
             </div>
           </div>
           {canEdit && (
-            <AtriumButton type="submit" size="sm" icon={<Save size={15} strokeWidth={1.5} />}>
+            <AtriumButton type="submit" size="sm" icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}>
               {L('Save Changes', 'Enregistrer les modifications', 'حفظ التعديلات')}
             </AtriumButton>
           )}
@@ -268,7 +268,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
 
             {initialCal.hardClosedUntil && (
               <div className="p-3 rounded-[12px] bg-[var(--panel)] border border-[var(--line)] flex items-center gap-3">
-                <Calendar size={18} className="text-[var(--atr-danger)] shrink-0" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <div>
                   <p className="t-small font-semibold text-[var(--ink)] tabular-nums">
                     {L(
@@ -295,7 +295,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
             className="p-4 rounded-[14px] border border-rose-300/70 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-start gap-2.5">
-              <ShieldAlert size={18} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
               <div className="flex flex-col gap-0.5">
                 <h4 className="t-small font-semibold text-rose-800 dark:text-rose-200">
                   {L('Definitive Closure', 'Clôture définitive', 'الإغلاق المحاسبي النهائي')}
@@ -330,7 +330,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
       >
         <div className="flex flex-col gap-4">
           <div className="p-3 rounded-[12px] bg-rose-50 dark:bg-rose-950/35 border border-rose-300/60 flex items-start gap-2.5 text-rose-900 dark:text-rose-200">
-            <AlertTriangle size={16} className="shrink-0 mt-0.5 text-rose-600" />
+            <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <p className="t-cap">
               {L(
                 'Sealing a fiscal cutoff cannot be undone. Future edits before this date will always raise a definitive closure audit alert.',

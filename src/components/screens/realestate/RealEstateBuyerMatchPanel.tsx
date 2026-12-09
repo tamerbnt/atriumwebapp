@@ -104,7 +104,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-              <Sparkles size={18} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{L('Smart Buyer Match & WhatsApp Alerts', 'Rapprochement Acquéreurs & Alertes WhatsApp', 'مطابقة المشترين وإشعارات واتساب')}</span>
             </h2>
             <p className="t-cap text-[var(--muted)] mt-0.5">
@@ -115,7 +115,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
               )}
             </p>
           </div>
-          <AtriumButton variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setIsModalOpen(true)}>
+          <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
             {L('Add Buyer Demand', 'Nouvel Acquéreur', 'إضافة طلب مشتري')}
           </AtriumButton>
         </div>
@@ -148,7 +148,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
         {matches.length === 0 ? (
           <EmptyState
             variant="compact"
-            icon={<Sparkles />}
+            icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('No matching buyers above threshold', 'Aucun acquéreur compatible au-dessus du seuil', 'لا يوجد مشترون مطابقون')}
             description={L('Lower the score threshold or register additional buyer searches.', 'Abaissez le seuil ou ajoutez une nouvelle recherche acquéreur.', 'خفض عتبة النتيجة أو أضف طلباً جديداً.')}
           />
@@ -189,7 +189,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366]/15 text-[#0b6e35] dark:text-[#6ee7a8] t-small font-semibold hover:bg-[#25D366]/25 transition-colors"
                   >
-                    <MessageSquare size={14} />
+                    <MessageSquare size={20} strokeWidth={1.8} aria-hidden="true" />
                     <span>{L('Send WhatsApp Alert', 'Alerte WhatsApp', 'إرسال واتساب')}</span>
                   </a>
                 </div>
@@ -204,7 +204,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('New Buyer Search Profile', 'Nouveau Profil Acquéreur', 'طلب مشتري جديد')}</h2>
             <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveBuyer} className="space-y-3 t-cap">

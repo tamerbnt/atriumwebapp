@@ -424,7 +424,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-              <Briefcase size={18} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Briefcase size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{L('Sales Closing Pipeline (Notary 6 Stages)', 'Pipeline Ventes & Étapes Notariales', 'مسار صفقات البيع والتوثيق')}</span>
             </h2>
             <p className="t-cap text-[var(--muted)] mt-0.5">
@@ -435,7 +435,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
               )}
             </p>
           </div>
-          <AtriumButton variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => setIsNewModalOpen(true)}>
+          <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsNewModalOpen(true)}>
             {L('New Sale Deal', 'Nouveau Dossier Vente', 'صفقة بيع جديدة')}
           </AtriumButton>
         </div>
@@ -493,7 +493,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
         {filteredDeals.length === 0 ? (
           <EmptyState
             variant="compact"
-            icon={<Briefcase />}
+            icon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={L('No sale deals in this stage', 'Aucun dossier de vente', 'لا توجد صفقات بيع')}
             description={L('Create a transaction dossier to track notary progression and fees.', 'Créez un dossier transaction pour suivre les étapes notariales.', 'أنشئ ملف بيع لمتابعة التوثيق والأتعاب.')}
           />
@@ -565,7 +565,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                   <div className="p-3 rounded-lg bg-[var(--card)] border border-[var(--atr-divider)] space-y-2">
                     <div className="flex items-center justify-between t-cap">
                       <span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                        <ClipboardCheck size={14} className="text-[var(--brand-text)]" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {L('Notarial Closing Checklist', 'Contrôle Pièces Notariales', 'قائمة ضوابط التوثيق')}
                       </span>
                       <span className={`font-semibold tabular-nums ${chk.allCleared ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
@@ -601,14 +601,14 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                       <AtriumButton
                         variant={blockedNext ? 'outline' : 'primary'}
                         size="sm"
-                        icon={blockedNext ? <ShieldAlert size={14} /> : <ChevronRight size={14} />}
+                        icon={blockedNext ? <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" /> : <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => handleAdvanceDeal(deal)}
                       >
                         {L(`Advance -> ${stageLabel(nextStage)}`, `Passer -> ${stageLabel(nextStage)}`, `ترقية -> ${stageLabel(nextStage)}`)}
                       </AtriumButton>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
-                        <FileCheck2 size={14} />
+                        <FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" />
                         {L('Finalized & Posted', 'Finalisé & Comptabilisé', 'مكتمل ومرحل')}
                       </span>
                     )}
@@ -625,7 +625,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('New Sale Transaction', 'Nouveau Dossier de Vente', 'صفقة بيع عقارية جديدة')}</h2>
             <button type="button" onClick={() => setIsNewModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleCreateDeal} className="space-y-3 t-cap">
@@ -695,7 +695,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                 <span className="font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(previewComm.totalTtc, language)}</span>
               </div>
               <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 pt-1">
-                <CheckCircle2 size={13} />
+                <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>
                   {hasSecondary
                     ? `${L('Split', 'Partage', 'تقسيم')}: ${previewSplit.primarySplitBps / 100}% / ${previewSplit.secondarySplitBps / 100}%`

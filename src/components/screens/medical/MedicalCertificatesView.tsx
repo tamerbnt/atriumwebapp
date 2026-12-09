@@ -578,11 +578,11 @@ export const MedicalCertificatesView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<FileBadge size={22} />}
+        icon={<FileBadge size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الشهادات' : language === 'en' ? 'Certificates' : 'Certificats'}
         primaryAction={{
           label: isAr ? 'إصدار شهادة' : 'Établir un Certificat',
-          icon: <Plus size={15} strokeWidth={2.5} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsCreateModalOpen(true),
         }}
       />
@@ -684,7 +684,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
           onViewDetails={handleSelectCert}
           bulkSecondaryAction={{
             label: isAr ? 'تصدير' : 'Exporter CSV',
-            icon: <Download size={14} />,
+            icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: handleExportCSV,
           }}
           isPinned={(c) => pinnedIds.has(c.id)}
@@ -713,13 +713,13 @@ export const MedicalCertificatesView: React.FC<any> = () => {
             {
               id: 'print',
               label: isAr ? 'طباعة' : 'Imprimer',
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setActivePrintCert(cert),
             },
             {
               id: 'pin',
               label: pinnedIds.has(cert.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-              icon: <Pin size={13} className={pinnedIds.has(cert.id) ? 'fill-current' : ''} />,
+              icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
               onClick: () => handleTogglePin(cert.id),
             },
           ]}
@@ -727,13 +727,13 @@ export const MedicalCertificatesView: React.FC<any> = () => {
             {
               id: 'print',
               label: isAr ? 'طباعة الشهادة' : 'Imprimer',
-              icon: <Printer size={14} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setActivePrintCert(cert),
             },
             {
               id: 'pin',
               label: pinnedIds.has(cert.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-              icon: <Pin size={14} className={pinnedIds.has(cert.id) ? 'fill-current' : ''} />,
+              icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
               onClick: () => handleTogglePin(cert.id),
             },
           ]}
@@ -798,13 +798,13 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                       {
                         id: 'print',
                         label: isAr ? 'طباعة' : 'Imprimer PDF',
-                        icon: <Printer size={15} />,
+                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => setActivePrintCert(cert),
                       },
                       {
                         id: 'export',
                         label: isAr ? 'تصدير CSV' : 'Exporter CSV',
-                        icon: <Download size={15} />,
+                        icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: handleExportCSV,
                       },
                     ]}
@@ -914,13 +914,13 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 <div className="space-y-2">
                   <InspectorWideButton
                     label={isAr ? 'فتح وطباعة الشهادة الرسمية' : 'Ouvrir & Imprimer Certificat Officiel'}
-                    icon={<Printer size={15} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => setActivePrintCert(cert)}
                   />
                   <InspectorWideButton
                     label={isAr ? 'تصدير السجل CSV' : 'Exporter le Registre CSV'}
-                    icon={<Download size={15} />}
+                    icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={handleExportCSV}
                   />
                 </div>
@@ -949,7 +949,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
               <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
                 <div className="flex items-center gap-3">
                   <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
-                    <FileBadge size={20} />
+                    <FileBadge size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <h2 className="t-card font-semibold text-[var(--ink)]">
                     Établir un Certificat Médical
@@ -961,7 +961,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
                   aria-label="Fermer"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
 
@@ -1062,7 +1062,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                   </div>
                   {certFormError && (
                     <div data-sq="ctl" data-sq-border="none" className="p-3 bg-rose-500/10 text-rose-600 dark:text-rose-400 t-cap font-semibold flex items-center gap-2">
-                      <AlertTriangle size={14} className="shrink-0" />
+                      <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                       <span>{certFormError}</span>
                     </div>
                   )}
@@ -1071,7 +1071,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                     if (!schedule.ok) {
                       return (
                         <div data-sq="ctl" data-sq-border="none" className="p-3 bg-rose-500/10 text-rose-600 dark:text-rose-400 t-cap font-medium flex items-center gap-2">
-                          <AlertTriangle size={14} className="shrink-0" />
+                          <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                           <span>{schedule.errorMessage}</span>
                         </div>
                       );
@@ -1081,10 +1081,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                       return (
                         <div data-sq="ctl" data-sq-border="none" className="p-3 bg-amber-500/10 text-amber-800 dark:text-amber-300 t-cap space-y-1 animate-in fade-in">
                           <div className="flex items-center gap-2 font-semibold">
-                            <AlertTriangle
-                              size={14}
-                              className="shrink-0 text-amber-600 dark:text-amber-400"
-                            />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                             <span>Avertissement Réglementaire CNAS ({diffDays} jours)</span>
                           </div>
                           <p className="t-cap leading-relaxed">
@@ -1154,7 +1151,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 >
                   Annuler
                 </Button>
-                <Button tone="accent" size={40} type="submit" leading={<CheckCircle2 size={16} />}>
+                <Button tone="accent" size={40} type="submit" leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
                   Générer le Document Officiel
                 </Button>
               </div>
@@ -1296,7 +1293,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 tone="soft"
                 size={40}
                 type="button"
-                leading={<Download size={14} />}
+                leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={async () => {
                   const blob = await renderCardOrLabelPngBlob({
                     title: getCertTypeLabel(retainedActivePrintCert.certificateType),
@@ -1315,7 +1312,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 tone="soft"
                 size={40}
                 type="button"
-                leading={<FileCode2 size={14} />}
+                leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   const svg = exportCompositeCardSvgMarkup({
                     title: getCertTypeLabel(retainedActivePrintCert.certificateType),
@@ -1334,7 +1331,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 tone="soft"
                 size={40}
                 type="button"
-                leading={<Share2 size={14} />}
+                leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setShareCert(retainedActivePrintCert)}
               >
                 {isAr ? 'مشاركة' : 'Partager'}
@@ -1343,7 +1340,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 tone="accent"
                 size={40}
                 onClick={() => window.print()}
-                leading={<Printer size={15} />}
+                leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 Lancer l&apos;Impression
               </Button>

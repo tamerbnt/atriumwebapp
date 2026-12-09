@@ -197,7 +197,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
       {
         id: 'inspect',
         label: isAr ? 'عرض التفاصيل' : isEn ? 'Inspect' : 'Détails',
-        icon: <Eye className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedLog(log);
@@ -206,7 +206,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
       {
         id: 'pin',
         label: pinnedLogIds.has(log.id) ? (isAr ? 'إلغاء التثبيت' : isEn ? 'Unpin' : 'Détacher') : isAr ? 'تثبيت' : isEn ? 'Pin' : 'Épingler',
-        icon: <Pin className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () =>
           setPinnedLogIds((prev) => {
             const next = new Set(prev);
@@ -224,13 +224,13 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
       {
         id: 'inspect',
         label: isAr ? 'عرض السجل' : isEn ? 'Inspect Log' : 'Fiche Pointage',
-        icon: <Eye className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedLog(log),
       },
       {
         id: 'pin',
         label: pinnedLogIds.has(log.id) ? (isAr ? 'إلغاء التثبيت' : isEn ? 'Unpin' : 'Détacher') : isAr ? 'تثبيت' : isEn ? 'Pin' : 'Épingler',
-        icon: <Pin className="w-4 h-4" strokeWidth={1.5} />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () =>
           setPinnedLogIds((prev) => {
             const next = new Set(prev);
@@ -265,21 +265,21 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
               value: 'salaires',
               label: isAr ? 'الرواتب' : isEn ? 'Payroll' : 'Salaires',
               tooltip: isAr ? 'سجل دفعات الرواتب' : isEn ? 'Payroll runs & slips' : 'Historique des salaires',
-              icon: <FileText className="w-4 h-4" strokeWidth={1.5} />,
+              icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
               count: payrollRuns.length,
             },
             {
               value: 'pointages',
               label: isAr ? 'الحضور' : isEn ? 'Logs' : 'Pointages',
               tooltip: isAr ? 'سجل الحضور والانصراف' : isEn ? 'Attendance punch logs' : 'Journal des pointages',
-              icon: <Clock className="w-4 h-4" strokeWidth={1.5} />,
+              icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
               count: attendanceLogs.length,
             },
             {
               value: 'annulations',
               label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations',
               tooltip: isAr ? 'سجل التراجع عن عمليات الموظفين' : isEn ? 'Staff undo & rollback log' : 'Annulations équipe & RH',
-              icon: <Undo2 className="w-4 h-4" strokeWidth={1.5} />,
+              icon: <Undo2 size={16} strokeWidth={2} aria-hidden="true" />,
               count: staffUndoCount,
             },
           ]}
@@ -328,7 +328,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
               <EmptyState
                 variant="compact"
                 tone="neutral"
-                icon={<FileText className="w-4 h-4" strokeWidth={1.5} />}
+                icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={isAr ? 'لا يوجد أرشيف' : isEn ? 'No payroll history' : 'Aucun historique de paie'}
                 description={
                   isAr
@@ -357,7 +357,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
                           data-sq="tile"
                           className="w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[var(--ok-bg)] text-[var(--ok-fg)] flex items-center justify-center shrink-0"
                         >
-                          <CheckCircle2 className="w-5 h-5" strokeWidth={1.75} />
+                          <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
                         </div>
                         <div className="flex flex-col gap-[var(--title-cap-gap,2px)]">
                           <h4 className="t-card text-[var(--ink)] flex items-center gap-[var(--s2,8px)]">
@@ -407,7 +407,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
                             data-sq-border="none"
                             className="flex items-center h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] gap-[var(--btn-sm-gap,6px)] t-btn bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] hover:text-[var(--brand-text)] transition-all cursor-pointer shrink-0"
                           >
-                            <Printer className="w-4 h-4" strokeWidth={1.5} />
+                            <Printer size={16} strokeWidth={2} aria-hidden="true" />
                             <span>{isAr ? 'قسيمة' : isEn ? 'Slip' : 'Fiche'}</span>
                           </button>
                         </div>

@@ -77,7 +77,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'view',
             tooltip: 'View',
-            icon: <Eye className="w-4 h-4 text-[var(--muted)]" strokeWidth={1.5} />,
+            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Eye size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
             iconColor: 'var(--muted)',
             onClick: (e: React.MouseEvent) => {
               e.stopPropagation();
@@ -91,7 +91,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'edit',
             tooltip: 'Edit',
-            icon: <Pencil className="w-4 h-4 text-[var(--brand-text)]" strokeWidth={1.5} />,
+            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pencil size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
             iconColor: 'var(--pri)',
             onClick: (e: React.MouseEvent) => {
               e.stopPropagation();
@@ -106,9 +106,9 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             id: 'status',
             tooltip: isActive ? 'Freeze' : 'Activate',
             icon: isActive ? (
-              <Snowflake className="w-4 h-4 text-[var(--info-fg)]" strokeWidth={1.5} />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Snowflake size={16} strokeWidth={2} aria-hidden="true" /></span>
             ) : (
-              <RefreshCw className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><RefreshCw size={16} strokeWidth={2} aria-hidden="true" /></span>
             ),
             iconColor: isActive ? 'var(--info-fg)' : 'var(--ok-fg)',
             onClick: (e: React.MouseEvent) => {
@@ -124,12 +124,9 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             id: 'pin',
             tooltip: isPinned ? 'Unpin' : 'Pin',
             icon: (
-              <Pin
-                strokeWidth={1.5}
-                className={`w-4 h-4 ${
-                  isPinned ? 'fill-[var(--atr-warn)] text-[var(--atr-warn)]' : 'text-[var(--muted)]'
-                }`}
-              />
+              <span className={`inline-flex items-center justify-center shrink-0 ${isPinned ? 'text-[var(--atr-warn)]' : 'text-[var(--muted)]'}`}>
+                <Pin size={16} strokeWidth={2} aria-hidden="true" />
+              </span>
             ),
             iconColor: isPinned ? 'var(--atr-warn)' : 'var(--muted)',
             onClick: (e: React.MouseEvent) => {
@@ -145,7 +142,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'delete',
             tooltip: 'Delete',
-            icon: <Trash2 className="w-4 h-4 text-[var(--atr-danger)]" strokeWidth={1.5} />,
+            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></span>,
             iconColor: 'var(--atr-danger)',
             isSpecialDelete: true,
             onClick: (e: React.MouseEvent) => {
@@ -164,7 +161,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'kebab-view',
             label: 'View',
-            icon: <Eye className="w-4 h-4 text-[var(--muted)]" />,
+            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Eye size={16} strokeWidth={2} aria-hidden="true" /></span>,
             onClick: () => onViewDetails(),
           },
         ]
@@ -174,7 +171,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'kebab-edit',
             label: 'Edit',
-            icon: <Pencil className="w-4 h-4 text-[var(--brand-text)]" />,
+            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pencil size={16} strokeWidth={2} aria-hidden="true" /></span>,
             onClick: () => onEdit(),
           },
         ]
@@ -186,11 +183,9 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             id: 'kebab-pin',
             label: isPinned ? 'Unpin' : 'Pin',
             icon: (
-              <Pin
-                className={`w-4 h-4 ${
-                  isPinned ? 'fill-[var(--atr-warn)] text-[var(--atr-warn)]' : 'text-[var(--muted)]'
-                }`}
-              />
+              <span className={`inline-flex items-center justify-center shrink-0 ${isPinned ? 'text-[var(--atr-warn)]' : 'text-[var(--muted)]'}`}>
+                <Pin size={16} strokeWidth={2} aria-hidden="true" />
+              </span>
             ),
             onClick: () => onTogglePin(),
           },
@@ -202,9 +197,9 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             id: 'kebab-status',
             label: isActive ? 'Freeze' : 'Activate',
             icon: isActive ? (
-              <Snowflake className="w-4 h-4 text-[var(--info-fg)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Snowflake size={16} strokeWidth={2} aria-hidden="true" /></span>
             ) : (
-              <RefreshCw className="w-4 h-4 text-[var(--ok-fg)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><RefreshCw size={16} strokeWidth={2} aria-hidden="true" /></span>
             ),
             onClick: () => onToggleStatus(),
           },
@@ -215,7 +210,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'kebab-delete',
             label: 'Delete',
-            icon: <Trash2 className="w-4 h-4 text-[var(--atr-danger)]" />,
+            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
             isSpecialDelete: true,
             isSeparatorBefore: true,
             onClick: () => onDelete(),
@@ -270,7 +265,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] transition-colors cursor-pointer"
             title="Options"
           >
-            <MoreVertical className="w-4 h-4" strokeWidth={1.5} />
+            <MoreVertical size={16} strokeWidth={2} aria-hidden="true" />
           </button>
 
           {/* Floating Context Menu */}
@@ -320,7 +315,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
                     : 'cubic-bezier(0.4, 0, 1, 1)',
                   transitionDelay: `${isHovered ? enterDelay : exitDelay}ms`,
                 }}
-                className={`w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] rounded-full bg-[var(--card)] border-0 shadow-[0_4px_14px_rgba(23,19,15,0.09)] dark:shadow-[0_6px_16px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center transition-all disabled:opacity-45 disabled:cursor-not-allowed ${
+                className={`w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] rounded-full bg-[var(--card)] border-0 shadow-[0_4px_14px_rgba(23,19,15,0.09)] dark:shadow-[0_6px_16px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
                   action.disabled
                     ? ''
                     : action.isSpecialDelete

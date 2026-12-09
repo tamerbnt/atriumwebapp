@@ -317,14 +317,14 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       opts.push({
         id: 'caisse',
         label: strings.tabCaisse,
-        icon: <ShoppingBag size={16} />,
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
     if (perms.canViewCatalogue) {
       opts.push({
         id: 'catalogue',
         label: strings.tabCatalogue,
-        icon: <Boxes size={16} />,
+        icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: lowStockAlertCount > 0 ? lowStockAlertCount : undefined,
       });
     }
@@ -332,7 +332,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       opts.push({
         id: 'fournisseurs',
         label: strings.tabSuppliers,
-        icon: <Truck size={16} />,
+        icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
     verticalTabs.forEach((vt) => {
@@ -1292,7 +1292,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
         }
       >
         <ScreenHeaderBar
-          icon={headerIcon || <ShoppingBag size={22} />}
+          icon={headerIcon || <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={headerTitle || strings.boutiqueTitle}
           subtitle={headerSubtitle}
           secondaryActions={headerSecondaryActions}
@@ -1525,7 +1525,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
                     onClick={() => handleCharge(totalToPay, 0)}
                     className="h-[42px] px-4 rounded-[11px] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                   >
-                    <CheckCircle2 size={16} />
+                    <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{strings.chargeCta(totalToPay.toLocaleString('fr-FR'))}</span>
                   </button>
                 </div>
@@ -1653,7 +1653,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
 
       {networkMode === 'offline' && (
         <span className="sr-only">
-          <WifiOff size={12} />
+          <WifiOff size={20} strokeWidth={1.8} aria-hidden="true" />
         </span>
       )}
     </div>

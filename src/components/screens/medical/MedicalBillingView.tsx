@@ -604,7 +604,7 @@ export const MedicalBillingView: React.FC<any> = () => {
           return (
             <div className="flex items-center gap-3 min-w-0">
               <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-semibold t-small shrink-0">
-                <Receipt size={16} />
+                <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
@@ -716,7 +716,7 @@ export const MedicalBillingView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<CreditCard size={22} />}
+        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الفوترة' : language === 'en' ? 'Billing' : 'Facturation'}
         secondaryActions={
           <div data-sq="ctl" data-sq-border="none" className="flex flex-wrap items-center p-[3px] bg-[var(--pod)] gap-1">
@@ -864,7 +864,7 @@ export const MedicalBillingView: React.FC<any> = () => {
             onViewDetails={handleSelectConsultation}
             bulkSecondaryAction={{
               label: isAr ? 'تصدير' : 'Exporter CSV',
-              icon: <Download size={14} />,
+              icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: handleExportCSV,
             }}
             getRowMeta={(c): KineticRowMeta => ({
@@ -896,7 +896,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                     {
                       id: 'pay',
                       label: isAr ? 'تحصيل' : 'Encaisser',
-                      icon: <CheckCircle2 size={13} />,
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handlePay(c),
                     },
                   ]
@@ -904,13 +904,13 @@ export const MedicalBillingView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: isAr ? 'إيصال' : 'Quittance',
-                icon: <Printer size={13} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handlePrintReceipt(c),
               },
               {
                 id: 'pin',
                 label: pinnedIds.has(c.id) ? 'Détacher' : 'Épingler',
-                icon: <Pin size={13} />,
+                icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleTogglePin(c.id),
               },
             ]}
@@ -920,7 +920,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                     {
                       id: 'pay',
                       label: isAr ? 'تحصيل' : 'Encaisser',
-                      icon: <CheckCircle2 size={14} />,
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handlePay(c),
                     },
                   ]
@@ -928,7 +928,7 @@ export const MedicalBillingView: React.FC<any> = () => {
               {
                 id: 'print',
                 label: isAr ? 'إيصال' : 'Quittance',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handlePrintReceipt(c),
               },
             ]}
@@ -951,7 +951,7 @@ export const MedicalBillingView: React.FC<any> = () => {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-[var(--atr-divider)]">
               <div>
                 <h2 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <Building2 size={16} className="text-blue-600" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>Bordereau Mensuel de Télétransmission Chifa / CNAS</span>
                 </h2>
                 <p className="t-cap text-[var(--muted)]">
@@ -993,13 +993,13 @@ export const MedicalBillingView: React.FC<any> = () => {
                   }}
                   className="px-3 py-2 bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors t-small font-semibold flex items-center gap-2 cursor-pointer"
                 >
-                  <Download size={13} />
+                  <Download size={16} strokeWidth={2} aria-hidden="true" />
                   <span>Exporter PDF CNAS</span>
                 </button>
                 <AtriumButton
                   variant="primary"
                   size="md"
-                  icon={<Send size={14} />}
+                  icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={handleTransmitBordereau}
                 >
                   <span>Télétransmettre à la CNAS</span>
@@ -1283,13 +1283,13 @@ export const MedicalBillingView: React.FC<any> = () => {
                 {
                   id: 'transmit',
                   label: 'Télétransmettre',
-                  icon: <Send size={13} />,
+                  icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: handleTransmitBordereau,
                 },
                 {
                   id: 'pdf-cnas',
                   label: 'PDF CNAS',
-                  icon: <Download size={13} />,
+                  icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => {
                     const rate = claim.coverageRate ?? claim.chifaCoveragePercent ?? 80;
                     const cnasShare = claim.cnasShareDzd ?? claim.chifaShareDzd ?? 0;
@@ -1336,7 +1336,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                 {
                   id: 'pin',
                   label: pinnedClaimIds.has(claim.id) ? 'Détacher' : 'Épingler',
-                  icon: <Pin size={13} />,
+                  icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleTogglePinClaim(claim.id),
                 },
               ]}
@@ -1344,13 +1344,13 @@ export const MedicalBillingView: React.FC<any> = () => {
                 {
                   id: 'transmit',
                   label: 'Télétransmettre',
-                  icon: <Send size={14} />,
+                  icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: handleTransmitBordereau,
                 },
                 {
                   id: 'pdf-cnas',
                   label: 'PDF CNAS',
-                  icon: <Download size={14} />,
+                  icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => {
                     const rate = claim.coverageRate ?? claim.chifaCoveragePercent ?? 80;
                     const cnasShare = claim.cnasShareDzd ?? claim.chifaShareDzd ?? 0;
@@ -1397,7 +1397,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                 {
                   id: 'pin',
                   label: pinnedClaimIds.has(claim.id) ? 'Détacher' : 'Épingler',
-                  icon: <Pin size={14} />,
+                  icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleTogglePinClaim(claim.id),
                 },
               ]}
@@ -1416,7 +1416,7 @@ export const MedicalBillingView: React.FC<any> = () => {
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-[var(--atr-divider)]">
               <h2 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Users size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>Rétrocession des Honoraires Médicaux &amp; Quotes-parts Polyclinique</span>
               </h2>
               <div className="flex items-center gap-2 shrink-0">
@@ -1428,7 +1428,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                   onClick={handleExportCSV}
                   className="px-3 py-2 bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors t-small font-semibold flex items-center gap-2 cursor-pointer"
                 >
-                  <Download size={13} />
+                  <Download size={16} strokeWidth={2} aria-hidden="true" />
                   <span>Bordereau Comptable CSV</span>
                 </button>
                 <ListAdvancedMenuButton language={language} />
@@ -1526,7 +1526,7 @@ export const MedicalBillingView: React.FC<any> = () => {
           <div className="space-y-5">
             <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--atr-divider)]">
               <h2 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Coins size={16} className="text-amber-500" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Coins size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>Feuille de Caisse Journalière &amp; Clôture Secrétariat</span>
               </h2>
               <ListAdvancedMenuButton language={language} />
@@ -1626,7 +1626,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                     <Button
                       tone="accent"
                       size={40}
-                      leading={<Check size={14} />}
+                      leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={handleSaveCashClosure}
                     >
                       Valider &amp; Signer la Clôture de Caisse
@@ -1698,7 +1698,7 @@ export const MedicalBillingView: React.FC<any> = () => {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-                  <Building2 size={16} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>
                     {isAr
                       ? 'المخزون والمستهلكات السريرية'
@@ -1949,7 +1949,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                             {
                               id: 'pay',
                               label: isAr ? 'تحصيل' : `Encaisser (${paymentMethod})`,
-                              icon: <CheckCircle2 size={15} />,
+                              icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                               onClick: () => handlePay(consultation),
                             },
                           ]
@@ -1957,13 +1957,13 @@ export const MedicalBillingView: React.FC<any> = () => {
                       {
                         id: 'print',
                         label: isAr ? 'إيصال' : 'Quittance',
-                        icon: <Printer size={15} />,
+                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => handlePrintReceipt(consultation),
                       },
                       {
                         id: 'pin',
                         label: pinnedIds.has(consultation.id) ? 'Détacher' : 'Épingler',
-                        icon: <Pin size={15} />,
+                        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => handleTogglePin(consultation.id),
                       },
                     ]}
@@ -2027,7 +2027,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                     <div className="mt-3">
                       <InspectorWideButton
                         label={`Encaisser via ${paymentMethod}`}
-                        icon={<CheckCircle2 size={15} />}
+                        icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                         tone="accent"
                         onClick={() => handlePay(consultation)}
                       />
@@ -2078,13 +2078,13 @@ export const MedicalBillingView: React.FC<any> = () => {
                 <div className="space-y-2">
                   <InspectorWideButton
                     label="Imprimer quittance patient"
-                    icon={<Printer size={15} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => handlePrintReceipt(consultation)}
                   />
                   <InspectorWideButton
                     label={pinnedIds.has(consultation.id) ? 'Détacher' : 'Épingler la facture'}
-                    icon={<Pin size={15} />}
+                    icon={<Pin size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => handleTogglePin(consultation.id)}
                   />
                 </div>

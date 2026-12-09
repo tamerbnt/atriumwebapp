@@ -111,7 +111,7 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[94vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4">
 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 print:hidden">
 <div className="flex items-center gap-2">
-<div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><FileText size={18} /></div>
+<div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div>
 <h3 className="font-semibold t-label text-[var(--ink)]">
 {isAr ? "الكشف المالي المؤقت الرسمي (Décret 15-247)" : "Bordereau Officiel de Décompte Provisoire"}
@@ -119,11 +119,11 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 </div>
 </div>
 <div className="flex flex-wrap items-center gap-1.5">
-<Button tone="soft" size={32} onClick={() => void handleDownloadPng()} leading={<Download size={13} />}>PNG</Button>
-<Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={13} />}>SVG</Button>
-<Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={13} />}>{isAr ? "مشاركة" : "Partager"}</Button>
-<Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={15} />}>{isAr ? "طباعة الكشف" : "Imprimer le Décompte"}</Button>
-<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={18} /></button>
+<Button tone="soft" size={32} onClick={() => void handleDownloadPng()} leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</Button>
+<Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</Button>
+<Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "مشاركة" : "Partager"}</Button>
+<Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة الكشف" : "Imprimer le Décompte"}</Button>
+<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 </div>
 <div className="printable-document p-6 border border-black/[0.14] rounded-[var(--r-card,16px)] bg-white text-black t-cap space-y-6 shadow-xs">
@@ -163,7 +163,7 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 <div className="flex items-center gap-3 shrink-0">
 <div className="text-right">
 <span className="inline-flex items-center gap-1 bg-[var(--pri)]/10 text-[var(--brand-text)] px-2.5 py-1 rounded-full t-small font-semibold">
-<ShieldCheck size={13} />
+<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
 Décret Présidentiel 15-247
 </span>
 <p className="t-cap text-black/55 mt-1">CCAG Travaux (Art. 93-100)</p>

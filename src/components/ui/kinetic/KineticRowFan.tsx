@@ -43,7 +43,7 @@ export const KineticRowFan: React.FC<KineticRowFanProps> = React.memo(({
       defaultActions.push({
         id: 'edit',
         label: recordTitle ? `Modifier ${recordTitle}` : 'Modifier',
-        icon: <Pencil className="w-4 h-4" />,
+        icon: <Pencil size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: false,
         onClick: onEdit,
       });
@@ -52,7 +52,7 @@ export const KineticRowFan: React.FC<KineticRowFanProps> = React.memo(({
       defaultActions.push({
         id: 'secondary',
         label: secondaryLabel || (recordTitle ? `Action pour ${recordTitle}` : 'Action'),
-        icon: secondaryIcon || <Mail className="w-4 h-4" />,
+        icon: secondaryIcon || <Mail size={16} strokeWidth={2} aria-hidden="true" />,
         isDanger: false,
         onClick: onSecondaryAction,
       });
@@ -61,7 +61,7 @@ export const KineticRowFan: React.FC<KineticRowFanProps> = React.memo(({
       defaultActions.push({
         id: 'del',
         label: recordTitle ? `Supprimer ${recordTitle}` : 'Supprimer',
-        icon: <Trash2 className="w-4 h-4" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: onDelete,
       });
@@ -82,7 +82,7 @@ export const KineticRowFan: React.FC<KineticRowFanProps> = React.memo(({
             data-a={action.id}
             disabled={action.disabled}
             style={{ '--i': staggerIdx } as React.CSSProperties}
-            className={`act border-0 bg-[var(--chip)] text-[var(--ink)] disabled:opacity-45 disabled:cursor-not-allowed ${
+            className={`act border-0 bg-[var(--chip)] text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed ${
               action.disabled ? 'cursor-not-allowed' : 'cursor-pointer'
             } ${
               action.isDanger ? 'act-danger' : ''

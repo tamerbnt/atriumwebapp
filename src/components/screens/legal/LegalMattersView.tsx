@@ -294,7 +294,7 @@ export const LegalMattersView: React.FC<any> = () => {
               data-sq-border="none"
               className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
             >
-              <BookOpen size={18} />
+              <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -354,7 +354,7 @@ export const LegalMattersView: React.FC<any> = () => {
           const br = resolveRecordBranch(d, branchesById, currentBranch, language);
           return (
             <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{br.name}</span>
             </span>
           );
@@ -401,7 +401,7 @@ export const LegalMattersView: React.FC<any> = () => {
               data-sq-border="none"
               className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
             >
-              <Gavel size={18} />
+              <Gavel size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -432,7 +432,7 @@ export const LegalMattersView: React.FC<any> = () => {
             </div>
             {m.nextHearingDate && (
               <div className="t-cap text-amber-600 dark:text-amber-400 tabular-nums mt-0.5 flex items-center gap-1">
-                <Calendar size={10} />
+                <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />
                 <span>
                   {isAr ? 'جلسة: ' : 'Audience : '}
                   {m.nextHearingDate}
@@ -466,7 +466,7 @@ export const LegalMattersView: React.FC<any> = () => {
           const br = resolveRecordBranch(m, branchesById, currentBranch, language);
           return (
             <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{br.name}</span>
             </span>
           );
@@ -535,7 +535,7 @@ export const LegalMattersView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'معاينة العقد' : 'Consulter Acte',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedMatter(null);
@@ -546,7 +546,7 @@ export const LegalMattersView: React.FC<any> = () => {
       {
         id: 'print_grosse',
         label: isAr ? 'طباعة النسخة الرسمية' : 'Imprimer Grosse',
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setDeedToPrint(d),
       },
     ],
@@ -558,7 +558,7 @@ export const LegalMattersView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'التفاصيل والتعريفة' : 'Décompte 08-243',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedMatter(null);
           setSelectedDeed(d);
@@ -568,7 +568,7 @@ export const LegalMattersView: React.FC<any> = () => {
       {
         id: 'parties',
         label: isAr ? 'الأطراف' : 'Parties',
-        icon: <BookOpen className="w-3.5 h-3.5" />,
+        icon: <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedMatter(null);
           setSelectedDeed(d);
@@ -578,7 +578,7 @@ export const LegalMattersView: React.FC<any> = () => {
       {
         id: 'print_grosse',
         label: isAr ? 'طباعة النسخة الرسمية' : 'Imprimer Grosse',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setDeedToPrint(d),
       },
     ],
@@ -637,7 +637,7 @@ export const LegalMattersView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح الملف' : 'Ouvrir Dossier',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedDeed(null);
@@ -650,7 +650,7 @@ export const LegalMattersView: React.FC<any> = () => {
             {
               id: 'edit',
               label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit className="w-[15px] h-[15px]" />,
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 setMatterToEdit(m);
                 setIsMatterModalOpen(true);
@@ -659,7 +659,7 @@ export const LegalMattersView: React.FC<any> = () => {
             {
               id: 'del',
               label: isAr ? 'حذف' : 'Supprimer',
-              icon: <Trash2 className="w-[15px] h-[15px]" />,
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               isDanger: true,
               onClick: () => {
                 deleteMatter(m.id);
@@ -677,7 +677,7 @@ export const LegalMattersView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'ملف القضية' : 'Ouvrir Fiche',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedDeed(null);
           setSelectedMatter(m);
@@ -689,7 +689,7 @@ export const LegalMattersView: React.FC<any> = () => {
             {
               id: 'edit',
               label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit className="w-3.5 h-3.5" />,
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 setMatterToEdit(m);
                 setIsMatterModalOpen(true);
@@ -700,7 +700,7 @@ export const LegalMattersView: React.FC<any> = () => {
       {
         id: 'carpa',
         label: 'CARPA',
-        icon: <Scale className="w-3.5 h-3.5" />,
+        icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedDeed(null);
           setSelectedMatter(m);
@@ -712,7 +712,7 @@ export const LegalMattersView: React.FC<any> = () => {
             {
               id: 'delete',
               label: isAr ? 'حذف' : 'Supprimer',
-              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => {
                 deleteMatter(m.id);
                 if (activeMatter?.id === m.id) setSelectedMatter(null);
@@ -976,7 +976,7 @@ export const LegalMattersView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={isNotary ? <BookOpen size={22} /> : <Scale size={22} />}
+        icon={isNotary ? <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" /> : <Scale size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={headerTitle}
         primaryAction={
           isReadOnlyAuditor
@@ -1175,7 +1175,7 @@ export const LegalMattersView: React.FC<any> = () => {
               {
                 id: 'print_grosse',
                 label: isAr ? 'طباعة النسخة الرسمية' : 'Imprimer Grosse',
-                icon: <Printer size={14} />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setDeedToPrint(d),
               },
             ]}
@@ -1432,7 +1432,7 @@ export const LegalMattersView: React.FC<any> = () => {
                 <InspectorSection index={2}>
                   <InspectorWideButton
                     label={isAr ? 'طباعة النسخة الرسمية' : 'Imprimer Grosse Authentique'}
-                    icon={<Printer size={14} />}
+                    icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() => setDeedToPrint(d)}
                   />
@@ -1571,7 +1571,7 @@ export const LegalMattersView: React.FC<any> = () => {
                             {
                               id: 'edit',
                               label: isAr ? 'تعديل' : 'Modifier',
-                              icon: <Edit size={16} />,
+                              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                               primary: true,
                               onClick: () => {
                                 setMatterToEdit(m);
@@ -1583,13 +1583,13 @@ export const LegalMattersView: React.FC<any> = () => {
                       {
                         id: 'carpa',
                         label: 'CARPA',
-                        icon: <Scale size={16} />,
+                        icon: <Scale size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => setActiveTab('carpa'),
                       },
                       {
                         id: 'parties',
                         label: isAr ? 'الأطراف' : 'Parties',
-                        icon: <BookOpen size={16} />,
+                        icon: <BookOpen size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => setActiveTab('parties'),
                       },
                     ]}
@@ -1662,7 +1662,7 @@ export const LegalMattersView: React.FC<any> = () => {
                 <InspectorSection index={3}>
                   <InspectorWideButton
                     label={isAr ? 'تعديل ملف القضية' : 'Modifier le Dossier'}
-                    icon={<Edit size={14} />}
+                    icon={<Edit size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="neutral"
                     onClick={() => {
                       setMatterToEdit(m);

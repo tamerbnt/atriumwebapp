@@ -122,7 +122,7 @@ export const KineticFloatingBulkBar: React.FC<KineticFloatingBulkBarProps> = ({
           title={act.tooltip || act.label}
           tabIndex={selectedCount > 0 ? 0 : -1}
           onClick={act.onClick}
-          className={`h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
+          className={`h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
             act.disabled
               ? 'bg-[var(--hero-line)] text-[var(--hero-m)] cursor-not-allowed'
               : act.tone === 'danger'
@@ -145,7 +145,7 @@ export const KineticFloatingBulkBar: React.FC<KineticFloatingBulkBarProps> = ({
           onClick={onExport}
           className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full bg-[var(--hero-line)] hover:bg-white/20 text-[var(--hero-t)] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors cursor-pointer whitespace-nowrap"
         >
-          <Download className="w-4 h-4" strokeWidth={1.5} />
+          <Download size={16} strokeWidth={2} aria-hidden="true" />
           <span>{language === 'ar' ? 'تصدير' : language === 'fr' ? 'Exporter' : 'Export'}</span>
         </button>
       )}
@@ -158,7 +158,7 @@ export const KineticFloatingBulkBar: React.FC<KineticFloatingBulkBarProps> = ({
           onClick={onDelete}
           className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full bg-[var(--hero-line)] hover:bg-[var(--pri)] text-[var(--hero-t)] hover:text-[var(--on-pri)] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors cursor-pointer whitespace-nowrap"
         >
-          <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
           <span>{language === 'ar' ? 'حذف' : language === 'fr' ? 'Supprimer' : 'Delete'}</span>
         </button>
       )}
@@ -171,7 +171,7 @@ export const KineticFloatingBulkBar: React.FC<KineticFloatingBulkBarProps> = ({
         aria-label={language === 'ar' ? 'مسح التحديد' : language === 'fr' ? 'Effacer la sélection' : 'Clear selection'}
         className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] p-0 border-0 rounded-full bg-[var(--hero-line)] hover:bg-white/20 text-[var(--hero-t)] grid place-items-center transition-colors cursor-pointer shrink-0"
       >
-        <X className="w-4 h-4" strokeWidth={1.5} />
+        <X size={16} strokeWidth={2} aria-hidden="true" />
       </button>
     </div>
   );

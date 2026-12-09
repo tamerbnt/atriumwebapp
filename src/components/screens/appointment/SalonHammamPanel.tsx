@@ -193,7 +193,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
       >
         <div className="flex items-center justify-between pb-2 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <Sparkles size={16} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'حجز مقصورة الحمام والسبا' : isEn ? 'Book Hammam / Spa Cabin' : 'Réserver Cabine Hammam'}
             </h3>
@@ -375,7 +375,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
             role="alert"
             className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small flex items-start gap-2"
           >
-            <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+            <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
             <span>
               {slotCheck.reason === 'GENDER_BLOCK_CONFLICT'
                 ? isAr
@@ -401,7 +401,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
               {formatMoney(Math.max(0, Number(basePriceDzd || 0)) + addonsTotalDzd)}
             </span>
           </div>
-          <Button type="submit" tone="accent" disabled={!slotCheck.allowed} leading={<Plus size={14} />}>
+          <Button type="submit" tone="accent" disabled={!slotCheck.allowed} leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
             {isAr ? 'تأكيد الحجز' : isEn ? 'Book Cabin' : 'Réserver'}
           </Button>
         </div>
@@ -410,7 +410,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
       <div data-sq="card" className="p-4 bg-[var(--card)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <Users size={16} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'جلسات الحمام والسبا' : isEn ? 'Hammam & Spa Cabin Sessions' : 'Planning Cabines Hammam & Spa'}
             </h3>
@@ -436,7 +436,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
         {filteredSessions.length === 0 ? (
           <EmptyState
             variant="compact"
-            icon={<Sparkles />}
+            icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={isAr ? 'لا توجد جلسات حمام مجدولة' : isEn ? 'No Hammam sessions yet' : 'Aucune séance Hammam planifiée'}
             description={
               isAr
@@ -490,7 +490,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
                       size={32}
                       tone="soft"
                       onClick={() => updateHammamSessionStatus(sess.id, 'InSession')}
-                      leading={<Play size={13} />}
+                      leading={<Play size={16} strokeWidth={2} aria-hidden="true" />}
                     >
                       {isEn ? 'Start' : 'Démarrer'}
                     </Button>
@@ -501,7 +501,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
                       size={32}
                       tone="accent"
                       onClick={() => updateHammamSessionStatus(sess.id, 'Completed')}
-                      leading={<CheckCircle2 size={13} />}
+                      leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     >
                       {isEn ? 'Complete' : 'Terminer'}
                     </Button>
@@ -513,7 +513,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
                       aria-label={isEn ? 'Cancel Hammam session' : 'Annuler séance Hammam'}
                       className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                     >
-                      <XCircle size={15} />
+                      <XCircle size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   )}
                 </div>

@@ -359,13 +359,13 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         options={[
           {
             value: 'orders',
-            icon: <FileText size={15} />,
+            icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
             label: strings.poTabTitle,
             count: purchaseDocs.length,
           },
           {
             value: 'suppliers',
-            icon: <Building2 size={15} />,
+            icon: <Building2 size={16} strokeWidth={2} aria-hidden="true" />,
             label: strings.suppliersTabTitle,
             count: b2bSuppliers.length,
           },
@@ -418,7 +418,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         >
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-10 h-10 rounded-[11px] bg-[var(--wbg)] text-[var(--atr-warn)] dark:text-[#F0C25A] grid place-items-center shrink-0">
-              <AlertTriangle size={18} />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <strong className="block text-[14px] font-semibold text-[var(--text-1)]">
@@ -436,7 +436,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
           <AtriumButton
             variant="primary"
             size="sm"
-            icon={<Truck size={15} />}
+            icon={<Truck size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={handleGenerateReorderPos}
           >
             {strings.generateReorderPos}
@@ -450,7 +450,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
             <AtriumButton
               variant="secondary"
               size="sm"
-              icon={<Plus size={14} />}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 setEditingSupplier(null);
                 setIsSupplierModalOpen(true);
@@ -461,7 +461,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
             <AtriumButton
               variant="primary"
               size="sm"
-              icon={<Plus size={14} />}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 setPoSupplierId(b2bSuppliers[0]?.id || '');
                 setPoProductId(lowStockProducts[0]?.id || products[0]?.id || '');
@@ -500,7 +500,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
             isTimedOut={isSyncTimeout}
             lastSyncedAt={lastSyncedAt}
             onRetrySync={retryCloudSync}
-            emptyIcon={<FileText size={24} />}
+            emptyIcon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
             emptyTitle={strings.emptyPoTitle}
             emptyDescription={strings.emptyPoDesc}
             primaryActionLabel={canManageSuppliers ? strings.newPurchaseOrder : undefined}
@@ -542,7 +542,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
             isTimedOut={isSyncTimeout}
             lastSyncedAt={lastSyncedAt}
             onRetrySync={retryCloudSync}
-            emptyIcon={<Building2 size={24} />}
+            emptyIcon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
             emptyTitle={strings.emptySuppliersTitle}
             emptyDescription={strings.emptySuppliersDesc}
             primaryActionLabel={canManageSuppliers ? strings.newSupplier : undefined}
@@ -594,7 +594,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
                   {
                     id: 'receive',
                     label: strings.receiveBr,
-                    icon: <PackageCheck size={15} />,
+                    icon: <PackageCheck size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => {
                       receivePurchaseDoc(po.id);

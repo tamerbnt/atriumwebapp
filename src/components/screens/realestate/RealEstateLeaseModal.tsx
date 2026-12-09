@@ -142,10 +142,10 @@ export const RealEstateLeaseModal: React.FC<RealEstateLeaseModalProps> = ({
       <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5">
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
           <div className="flex items-center gap-2">
-            <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Key size={16} /></div>
+            <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Key size={20} strokeWidth={1.8} aria-hidden="true" /></div>
             <h3 className="font-semibold t-label text-[var(--ink)]">{language === 'ar' ? 'تحرير عقد كراء جديد' : 'Nouveau Bail de Location'}</h3>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <LabelSelect label={language === 'ar' ? 'العقار المؤجر' : 'Bien loué'} value={propertyId} onChange={setPropertyId} options={propOptions} />
@@ -199,7 +199,7 @@ export const RealEstateLeaseModal: React.FC<RealEstateLeaseModalProps> = ({
           </div>
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
             <AtriumButton type="button" variant="secondary" onClick={onClose}>{language === 'ar' ? 'إلغاء' : 'Annuler'}</AtriumButton>
-            <AtriumButton type="submit" variant="primary" icon={<Key size={14} />}>{language === 'ar' ? 'تحرير العقد' : 'Établir le Contrat'}</AtriumButton>
+            <AtriumButton type="submit" variant="primary" icon={<Key size={16} strokeWidth={2} aria-hidden="true" />}>{language === 'ar' ? 'تحرير العقد' : 'Établir le Contrat'}</AtriumButton>
           </div>
         </form>
       </div>

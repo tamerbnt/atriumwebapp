@@ -228,12 +228,12 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
   );
 
   const navButtons: Array<{ id: OpSection; label: string; icon: React.ReactNode }> = [
-    { id: 'fleet', label: isAr ? 'الأسطول والوقود' : isEn ? 'Fleet & Fuel' : 'Flotte & Carburant', icon: <Fuel className="w-3.5 h-3.5" /> },
-    { id: 'merchants', label: isAr ? 'التجار و API' : isEn ? 'Merchant SCF & Webhooks' : 'Factures Marchands & API', icon: <Webhook className="w-3.5 h-3.5" /> },
-    { id: 'freight', label: isAr ? 'نقل البضائع LTL/FTL' : isEn ? 'Freight Waybills' : 'Fret & LTL/FTL', icon: <Truck className="w-3.5 h-3.5" /> },
-    { id: 'moving', label: isAr ? 'النقل والتأثيث m³' : isEn ? 'Moving m³' : 'Déménagement m³', icon: <Package className="w-3.5 h-3.5" /> },
-    { id: 'coldchain', label: isAr ? 'سلسلة التبريد' : isEn ? 'Cold Chain' : 'Chaîne du Froid', icon: <ThermometerSnowflake className="w-3.5 h-3.5" /> },
-    { id: 'customs_towing', label: isAr ? 'الجمارك والقطر' : isEn ? 'Customs D10 & Towing' : 'Douane D10 & Dépannage', icon: <Ship className="w-3.5 h-3.5" /> },
+    { id: 'fleet', label: isAr ? 'الأسطول والوقود' : isEn ? 'Fleet & Fuel' : 'Flotte & Carburant', icon: <Fuel size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    { id: 'merchants', label: isAr ? 'التجار و API' : isEn ? 'Merchant SCF & Webhooks' : 'Factures Marchands & API', icon: <Webhook size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    { id: 'freight', label: isAr ? 'نقل البضائع LTL/FTL' : isEn ? 'Freight Waybills' : 'Fret & LTL/FTL', icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    { id: 'moving', label: isAr ? 'النقل والتأثيث m³' : isEn ? 'Moving m³' : 'Déménagement m³', icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    { id: 'coldchain', label: isAr ? 'سلسلة التبريد' : isEn ? 'Cold Chain' : 'Chaîne du Froid', icon: <ThermometerSnowflake size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    { id: 'customs_towing', label: isAr ? 'الجمارك والقطر' : isEn ? 'Customs D10 & Towing' : 'Douane D10 & Dépannage', icon: <Ship size={20} strokeWidth={1.8} aria-hidden="true" /> },
   ];
 
   return (
@@ -277,7 +277,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
             <h3 className="t-label font-semibold flex items-center gap-2">
-              <Fuel className="w-4 h-4 text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Fuel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{isAr ? 'تسجيل وقود / صيانة مركبة' : isEn ? 'Add Fuel / Maintenance Log' : 'Saisir Plein Carburant / Entretien'}</span>
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
@@ -313,7 +313,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </div>
             {!isReadOnlyAuditor && (
               <AtriumButton type="submit" variant="primary" size="sm">
-                <Plus className="w-3.5 h-3.5" />
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isAr ? 'إضافة للسجل' : isEn ? 'Save Vehicle Log' : 'Enregistrer Frais Flotte'}</span>
               </AtriumButton>
             )}
@@ -341,7 +341,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3">
             <h3 className="t-label font-semibold flex items-center gap-2">
-              <FileSpreadsheet className="w-4 h-4 text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileSpreadsheet size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{isAr ? 'فاتورة رسوم التاجر والربط المحاسبي SCF' : isEn ? 'Merchant Fee Invoice (SCF)' : 'Facture Frais Marchand & Écritures SCF'}</span>
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
@@ -386,7 +386,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                   showToast(isAr ? 'تم إصدار فاتورة التاجر' : 'Facture frais marchand générée', 'success');
                 }}
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isAr ? 'إصدار وحفظ الفاتورة' : isEn ? 'Issue SCF Fee Invoice' : 'Émettre Facture Marchand'}</span>
               </AtriumButton>
             )}
@@ -404,7 +404,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
 
           <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3">
             <h3 className="t-label font-semibold flex items-center gap-2">
-              <Webhook className="w-4 h-4 text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Webhook size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{isAr ? 'ربط متاجر التجارة الإلكترونية (Webhook)' : isEn ? 'E-Commerce Store Webhooks' : 'Webhooks E-Commerce (Shopify / WooCommerce / YouCan)'}</span>
             </h3>
             {!isReadOnlyAuditor && (
@@ -433,7 +433,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                 </select>
                 <input type="url" placeholder="https://..." value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
                 <AtriumButton type="submit" variant="secondary" size="sm" className="sm:col-span-3">
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{isAr ? 'ربط متجر جديد' : isEn ? 'Add Webhook Bridge' : 'Connecter Boutique Webhook'}</span>
                 </AtriumButton>
               </form>
@@ -449,7 +449,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                     type="button"
                     disabled={isReadOnlyAuditor}
                     onClick={() => !isReadOnlyAuditor && onToggleIntegration(c.id)}
-                    className={`px-2.5 py-1 rounded-[var(--rad-ctl)] text-xs font-semibold shrink-0 disabled:opacity-60 ${
+                    className={`px-2.5 py-1 rounded-[var(--rad-ctl)] text-xs font-semibold shrink-0 disabled:opacity-40 ${
                       c.isActive ? 'bg-emerald-600 text-white' : 'bg-zinc-300 dark:bg-zinc-700 text-zinc-800 dark:text-zinc-200'
                     }`}
                   >
@@ -507,7 +507,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </div>
             {!isReadOnlyAuditor && (
               <AtriumButton type="submit" variant="primary" size="sm">
-                <Plus className="w-3.5 h-3.5" />
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Émettre Lettre de Voiture FRT</span>
               </AtriumButton>
             )}
@@ -575,7 +575,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </div>
             {!isReadOnlyAuditor && (
               <AtriumButton type="submit" variant="primary" size="sm">
-                <Plus className="w-3.5 h-3.5" />
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Créer Devis Déménagement</span>
               </AtriumButton>
             )}
@@ -629,12 +629,12 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               <label className="block"><span className="t-cap text-[var(--text-3)]">Max autorisé (°C)</span><input type="number" step="0.1" value={coldMax} onChange={(e) => setColdMax(e.target.value)} className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" /></label>
             </div>
             <div className={`p-2.5 rounded-[var(--rad-ctl)] flex items-center gap-2 t-cap font-semibold ${coldPreview.requiresQuarantine ? 'bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300' : 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'}`}>
-              {coldPreview.requiresQuarantine ? <AlertTriangle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+              {coldPreview.requiresQuarantine ? <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> : <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />}
               <span>Statut : {coldPreview.status} {coldPreview.requiresQuarantine ? '— QUARANTAINE REQUISE' : ''}</span>
             </div>
             {!isReadOnlyAuditor && (
               <AtriumButton type="submit" variant="primary" size="sm">
-                <Plus className="w-3.5 h-3.5" />
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Enregistrer Relevé Thermique</span>
               </AtriumButton>
             )}
@@ -681,7 +681,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             }}
             className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
-            <h3 className="t-label font-semibold flex items-center gap-2"><Ship className="w-4 h-4 text-[var(--brand-text)]" /><span>Transit Douane D10 (CIF + Droits & TVA)</span></h3>
+            <h3 className="t-label font-semibold flex items-center gap-2"><span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Ship size={20} strokeWidth={1.8} aria-hidden="true" /></span><span>Transit Douane D10 (CIF + Droits & TVA)</span></h3>
             <div className="grid grid-cols-2 gap-2">
               <input type="text" placeholder="Importateur" value={custImporter} onChange={(e) => setCustImporter(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="text" placeholder="N° BL / LTA" value={custBl} onChange={(e) => setCustBl(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
@@ -696,7 +696,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </div>
             {!isReadOnlyAuditor && (
               <AtriumButton type="submit" variant="primary" size="sm">
-                <Plus className="w-3.5 h-3.5" />
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Ouvrir Dossier D10</span>
               </AtriumButton>
             )}
@@ -729,7 +729,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             }}
             className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
-            <h3 className="t-label font-semibold flex items-center gap-2"><Wrench className="w-4 h-4 text-[var(--brand-text)]" /><span>Dispatch Dépannage & Remorquage</span></h3>
+            <h3 className="t-label font-semibold flex items-center gap-2"><span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wrench size={20} strokeWidth={1.8} aria-hidden="true" /></span><span>Dispatch Dépannage & Remorquage</span></h3>
             <div className="grid grid-cols-2 gap-2">
               <input type="text" placeholder="Conducteur demandeur" value={towCaller} onChange={(e) => setTowCaller(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="text" placeholder="Téléphone" value={towPhone} onChange={(e) => setTowPhone(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
@@ -750,7 +750,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </div>
             {!isReadOnlyAuditor && (
               <AtriumButton type="submit" variant="primary" size="sm">
-                <Plus className="w-3.5 h-3.5" />
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Envoyer Dépanneuse TOW</span>
               </AtriumButton>
             )}

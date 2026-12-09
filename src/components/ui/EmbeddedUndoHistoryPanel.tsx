@@ -138,7 +138,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                 color: 'var(--facility-accent, var(--pri))',
               }}
             >
-              <Undo2 size={15} strokeWidth={1.8} />
+              <Undo2 size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="t-label font-semibold text-[var(--ink)] truncate">
@@ -181,7 +181,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                       : 'text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  <Layers size={12} />
+                  <Layers size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{l3('كامل المؤسسة', "Tout l'établissement", 'Whole facility')}</span>
                 </button>
               </div>
@@ -195,7 +195,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                 className="h-8 px-2.5 t-small text-[var(--text-2)] hover:text-rose-600 hover:bg-rose-500/10 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                 title={l3('مسح السجل', "Vider l'historique", 'Clear history')}
               >
-                <Trash2 size={13} strokeWidth={1.6} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{l3('مسح السجل', "Vider l'historique", 'Clear log')}</span>
               </button>
             )}
@@ -227,11 +227,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
           <div className="flex flex-wrap items-center gap-2 ms-auto">
             {!usesExternalSearch && (
               <div className="relative min-w-[190px]">
-                <Search
-                  size={13}
-                  strokeWidth={1.6}
-                  className="absolute left-2.5 rtl:left-auto rtl:right-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-                />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute left-2.5 rtl:left-auto rtl:right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" /></span>
                 <input
                   type="text"
                   value={effectiveSearch}
@@ -246,7 +242,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                     className="absolute right-1.5 rtl:right-auto rtl:left-1.5 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                     aria-label="Clear filter search"
                   >
-                    <X size={12} />
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -286,7 +282,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
           <EmptyState
             variant="compact"
             tone="neutral"
-            icon={<Clock className="w-4 h-4" strokeWidth={1.5} />}
+            icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={l3('لا توجد عمليات مسجلة', 'Aucune annulation correspondante', 'No matching undo operations')}
             description={l3(
               'ستظهر عمليات الإنشاء والتعديل والحذف هنا للتراجع أو الإعادة فوراً.',
@@ -351,7 +347,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1 text-[var(--ok-fg)] font-medium">
-                          <CheckCircle2 size={11} />
+                          <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
                           {l3('تم التراجع', 'Annulé', 'Undone')}
                         </span>
                       </>
@@ -363,7 +359,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                           title={entry.lastError}
                           className="inline-flex items-center gap-1 text-[var(--atr-danger)] font-medium"
                         >
-                          <AlertCircle size={11} />
+                          <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" />
                           {l3('خطأ', 'Erreur', 'Error')}
                         </span>
                       </>
@@ -394,13 +390,13 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                             setBusyId(null);
                           }
                         }}
-                        className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-semibold cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
+                        className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-semibold cursor-pointer transition-colors disabled:opacity-40 whitespace-nowrap"
                         style={{
                           color: 'var(--facility-accent, var(--brand-text))',
                           background: 'var(--facility-accent-dim, var(--atr-hl))',
                         }}
                       >
-                        <Undo2 size={13} strokeWidth={2} />
+                        <Undo2 size={16} strokeWidth={2} aria-hidden="true" />
                         <span>{getUndoButtonLabel(language)}</span>
                       </button>
                     ) : entry.canRedo && entry.redo ? (
@@ -415,9 +411,9 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                             setBusyId(null);
                           }
                         }}
-                        className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
+                        className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer transition-colors disabled:opacity-40 whitespace-nowrap"
                       >
-                        <Redo2 size={13} strokeWidth={1.8} />
+                        <Redo2 size={16} strokeWidth={2} aria-hidden="true" />
                         <span>{getRedoButtonLabel(language)}</span>
                       </button>
                     ) : null}

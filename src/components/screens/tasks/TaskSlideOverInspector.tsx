@@ -240,7 +240,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                       height={38}
                     />
                   </div>
-                  <AtriumButton type="submit" size="sm" icon={<Plus size={14} />}>
+                  <AtriumButton type="submit" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                     {L('Add', 'Ajouter', 'إضافة')}
                   </AtriumButton>
                 </form>
@@ -249,7 +249,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                   <KineticEmptyStateMotion motionKey={`chk_empty_${item.id}`}>
                     <EmptyState
                       variant="compact"
-                      icon={<ListChecks size={20} />}
+                      icon={<ListChecks size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No subtasks yet', 'Aucune sous-tâche définie', 'لا توجد مهام فرعية')}
                       description={L(
                         'Break this task down into actionable steps above.',
@@ -279,7 +279,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                                 : 'border-[var(--atr-divider)] bg-[var(--chip)] text-transparent'
                             }`}
                           >
-                            <Check size={12} strokeWidth={2.5} />
+                            <Check size={16} strokeWidth={2} aria-hidden="true" />
                           </span>
                           <span
                             className={`t-small truncate ${
@@ -297,7 +297,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                           className="text-[var(--text-3)] hover:text-[var(--atr-danger)] cursor-pointer shrink-0 p-1"
                           aria-label={L('Remove subtask', 'Supprimer étape', 'حذف الخطوة')}
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                     ))}
@@ -341,7 +341,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                         ]}
                       />
                     </div>
-                    <AtriumButton type="submit" size="sm" icon={<Send size={14} />}>
+                    <AtriumButton type="submit" size="sm" icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}>
                       {L('Post', 'Publier', 'إرسال')}
                     </AtriumButton>
                   </div>
@@ -351,7 +351,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                   <KineticEmptyStateMotion motionKey={`cmt_empty_${item.id}`}>
                     <EmptyState
                       variant="compact"
-                      icon={<MessageSquare size={20} />}
+                      icon={<MessageSquare size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No comments yet', 'Aucun commentaire', 'لا توجد تعليقات')}
                       description={L(
                         'Start a conversation or notify teammates with @mentions.',
@@ -391,7 +391,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                 {item.activity.length === 0 ? (
                   <EmptyState
                     variant="compact"
-                    icon={<Clock size={18} />}
+                    icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
                     title={L('No activity recorded', 'Aucune activité enregistrée', 'لا يوجد سجل')}
                   />
                 ) : (
@@ -429,27 +429,27 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                     item.status === 'done'
                       ? L('Reopen Task', 'Réouvrir', 'إعادة فتح')
                       : L('Mark Done', 'Terminer', 'إنجاز'),
-                  icon: <CheckCircle2 size={18} />,
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   primary: item.status !== 'done',
                   onClick: () => onStatusChange(item, item.status === 'done' ? 'todo' : 'done'),
                 },
                 {
                   id: 'edit-full',
                   label: L('Full Edit', 'Modifier', 'تعديل كامل'),
-                  icon: <Pencil size={18} />,
+                  icon: <Pencil size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: (e) => onEditModal(item, e.currentTarget),
                 },
                 item.assignees.length === 0
                   ? {
                       id: 'claim',
                       label: L('Claim Pool', 'Prendre', 'استلام'),
-                      icon: <UserPlus size={18} />,
+                      icon: <UserPlus size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => onClaimTask(item),
                     }
                   : {
                       id: 'block',
                       label: L('Block', 'Bloquer', 'تعليق'),
-                      icon: <ShieldAlert size={18} />,
+                      icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => onStatusChange(item, 'blocked'),
                     },
                 ...(canJumpToLink(item)
@@ -457,7 +457,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                       {
                         id: 'open-link',
                         label: L('Open Record', 'Dossier lié', 'فتح السجل'),
-                        icon: <ArrowUpRight size={18} />,
+                        icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => onJumpToLink(item),
                       },
                     ]
@@ -471,7 +471,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                 data-sq-border="solid"
                 className="p-3 bg-[var(--danger-bg)] [--sq-stroke:var(--danger-bdr)] text-[var(--danger-fg)] t-small flex items-start gap-2"
               >
-                <ShieldAlert size={16} className="shrink-0 mt-0.5" />
+                <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold">{L('Blocked Reason', 'Motif du blocage', 'سبب التوقف')}</div>
                   <div>{item.blockedReason}</div>
@@ -515,7 +515,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
             >
               <InspectorCard>
                 <InspectorKeyValue
-                  icon={<Calendar size={14} />}
+                  icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
                   label={L('Due Date', 'Échéance', 'تاريخ الاستحقاق')}
                   value={
                     item.dueAt
@@ -528,7 +528,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                   tone={isOverdue ? 'danger' : 'default'}
                 />
                 <InspectorKeyValue
-                  icon={<Users size={14} />}
+                  icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
                   label={L('Assignment Mode', 'Mode', 'طريقة الإسناد')}
                   value={
                     item.shiftAssignmentMode === 'team_pool'
@@ -539,7 +539,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                   }
                 />
                 <InspectorKeyValue
-                  icon={<Link2 size={14} />}
+                  icon={<Link2 size={20} strokeWidth={1.8} aria-hidden="true" />}
                   label={L('Linked Record', 'Référence liée', 'السجل المرتبط')}
                   value={item.linkLabel || item.linkType || L('None', 'Aucun', 'لا يوجد')}
                   copyText={item.linkLabel || item.linkId || undefined}
@@ -561,7 +561,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
               {activeStaff.length === 0 ? (
                 <EmptyState
                   variant="compact"
-                  icon={<Users size={18} />}
+                  icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
                   title={L('No active staff', 'Aucun personnel actif', 'لا يوجد موظفون')}
                 />
               ) : (
@@ -593,7 +593,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                               : 'border-[var(--atr-divider)] text-transparent'
                           }`}
                         >
-                          <Check size={12} strokeWidth={2.5} />
+                          <Check size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
                       </button>
                     );
@@ -619,7 +619,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
 
             <InspectorWideButton
               label={L('Edit All Task Fields', 'Ouvrir l’éditeur complet', 'فتح التعديل الكامل')}
-              icon={<Pencil size={15} />}
+              icon={<Pencil size={16} strokeWidth={2} aria-hidden="true" />}
               tone="dark"
               onClick={() => onEditModal(item)}
             />

@@ -25,7 +25,7 @@ export const LogisticsClientsView: React.FC = () => {
       tableName="logistics_clients"
       sourceVertical="logistics_delivery"
       entityType="member"
-      headerIcon={<Store size={22} />}
+      headerIcon={<Store size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="E-Commerçants, Expéditeurs & Destinataires"
       subtitle="Boutiques COD, tarifs retour/commissions, RIB/CCP de reversement & pass guichet QR"
       singularLabel="Expéditeur / Client"
@@ -87,7 +87,7 @@ export const LogisticsClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'cod_audit',
         label: 'Synthèse COD',
-        icon: <Banknote className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Banknote size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client, upsertClient) => {
           const nameLower = client.fullName.trim().toLowerCase();
           const delivered = safeShipments.filter(
@@ -190,7 +190,7 @@ export const LogisticsClientsView: React.FC = () => {
                 </InspectorCard>
               ) : (
                 <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
-                  <Package className="w-4 h-4" />
+                  <Package size={20} strokeWidth={1.8} aria-hidden="true" />
                   Aucun colis rattaché à ce client.
                 </div>
               )}

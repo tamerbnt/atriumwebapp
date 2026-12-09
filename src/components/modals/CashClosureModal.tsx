@@ -149,7 +149,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
           >
             <div className="flex items-center justify-between pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
               <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-[var(--icon-text-gap,8px)]">
-                <Coins size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Coins size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {isAr ? 'عد الأوراق' : isEn ? 'Cash Count' : 'Comptage Billets'}
               </span>
               <span className={`t-small font-semibold tabular-nums ${isBalanced ? 'text-[var(--ok-fg)]' : 'text-[var(--atr-danger)]'}`}>

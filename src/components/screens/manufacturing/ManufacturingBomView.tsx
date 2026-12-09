@@ -513,7 +513,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
           return (
           <div className="flex items-center gap-2 min-w-0">
             <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0">
-              <Layers size={16} />
+              <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-1.5 flex-wrap">
@@ -523,10 +523,10 @@ export const ManufacturingBomView: React.FC<any> = () => {
                 </span>
                 {locked && (
                   <span title={isAr ? 'مقفلة بأوامر تصنيع' : 'Verrouillée par OF actif'} className="inline-flex items-center text-amber-600 dark:text-amber-400">
-                    <Lock size={11} />
+                    <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
                   </span>
                 )}
-                {pinnedIds.has(b.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
+                {pinnedIds.has(b.id) && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               </div>
               <div className="t-cap text-[var(--muted)]">
                 Rendement: {b.batchYield} {b.unit}
@@ -557,7 +557,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
           const b = resolveRecordBranch(bom, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -570,7 +570,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
         sortable: true,
         renderCell: (b) => (
           <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)]">
-            <Clock size={13} className="text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="tabular-nums font-semibold">{b.standardLaborHours} h</span>
           </div>
         ),
@@ -636,7 +636,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Layers size={22} />}
+        icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الوصفات' : isEn ? 'Recipes' : 'Recettes'}
         subtitle={
           isAr
@@ -649,7 +649,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
             : {
                 label: isAr ? 'تركيبة جديدة' : 'Nouvelle BOM',
                 onClick: openCreateModal,
-                icon: <Plus size={16} strokeWidth={2.2} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'mfg-bom',
               }
         }
@@ -687,7 +687,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <Scissors size={18} className="text-[var(--brand-text)]" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scissors size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>
                     {isAr
                       ? 'محرك تحسين التقطيع والتسعير (خشب / ألمنيوم / رخام / نسيج)'
@@ -702,11 +702,11 @@ export const ManufacturingBomView: React.FC<any> = () => {
               </div>
               {!isReadOnlyAuditor && (
                 <div className="flex items-center gap-2 flex-wrap">
-                  <AtriumButton type="button" variant="outline" size="sm" icon={<Save size={14} />} onClick={handleSaveCutPlan}>
+                  <AtriumButton type="button" variant="outline" size="sm" icon={<Save size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleSaveCutPlan}>
                     {isAr ? 'حفظ مخطط التقطيع' : 'Enregistrer Plan'}
                   </AtriumButton>
                   {isPhase2_5Enabled() && (
-                    <AtriumButton type="button" variant="primary" size="sm" icon={<FileText size={14} />} onClick={handleLaunchDimensionQuote}>
+                    <AtriumButton type="button" variant="primary" size="sm" icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleLaunchDimensionQuote}>
                       {isAr ? 'إنشاء عرض سعر 6.1' : 'Créer Devis m²/ml (6.1)'}
                     </AtriumButton>
                   )}
@@ -824,7 +824,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                             onClick={() => setCutParts((prev) => prev.filter((p) => p.id !== part.id))}
                             className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded cursor-pointer"
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -844,7 +844,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                         type="button"
                         variant="secondary"
                         size="sm"
-                        icon={<Plus size={13} />}
+                        icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                         onClick={() => {
                           const len = parseFloat(newPartLength) || 0;
                           const wid = parseFloat(newPartWidth) || 500;
@@ -1076,7 +1076,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
             {
               id: 'inspect',
               label: isAr ? 'عرض' : isEn ? 'Details' : 'Détails',
-              icon: <Eye className="w-[15px] h-[15px]" />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (e) => {
                 e.stopPropagation();
                 handleSelectBom(b, e.currentTarget);
@@ -1087,7 +1087,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                   {
                     id: 'edit',
                     label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                    icon: <Edit className="w-[15px] h-[15px]" />,
+                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (e: React.MouseEvent) => {
                       e.stopPropagation();
                       openEditModal(b);
@@ -1096,7 +1096,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                   {
                     id: 'del',
                     label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-                    icon: <Trash2 className="w-[15px] h-[15px]" />,
+                    icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                     isDanger: true,
                     onClick: (e: React.MouseEvent) => {
                       e.stopPropagation();
@@ -1110,7 +1110,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
             {
               id: 'inspect',
               label: isAr ? 'فتح البطاقة' : isEn ? 'Open' : 'Fiche BOM',
-              icon: <Eye className="w-3.5 h-3.5" />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleSelectBom(b),
             },
             ...(!isReadOnlyAuditor
@@ -1118,19 +1118,19 @@ export const ManufacturingBomView: React.FC<any> = () => {
                   {
                     id: 'edit',
                     label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                    icon: <Edit className="w-3.5 h-3.5" />,
+                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openEditModal(b),
                   },
                   {
                     id: 'toggleActive',
                     label: isAr ? 'تبديل الحالة' : b.isActive ? 'Suspendre' : 'Activer',
-                    icon: <ShieldCheck className="w-3.5 h-3.5" />,
+                    icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleToggleActive(b),
                   },
                   {
                     id: 'del',
                     label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-                    icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+                    icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></span>,
                     onClick: () => handleDelete(b),
                   },
                 ]
@@ -1143,7 +1143,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                   {
                     id: 'toggleActive',
                     label: isAr ? 'تبديل الحالة' : b.isActive ? 'Suspendre' : 'Activer',
-                    icon: <ShieldCheck size={14} />,
+                    icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleToggleActive(b),
                   },
                 ]
@@ -1252,7 +1252,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     type="button"
                     variant="primary"
                     size="sm"
-                    icon={<GitBranch size={13} />}
+                    icon={<GitBranch size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       const next = forkBom(bom, {});
                       if (next) setSelectedBom(next);
@@ -1264,7 +1264,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     type="button"
                     variant="outline"
                     size="sm"
-                    icon={<ShieldCheck size={13} />}
+                    icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => handleToggleActive(bom)}
                   >
                     {bom.isActive ? (isAr ? 'تعطيل' : 'Désactiver') : isAr ? 'تفعيل' : 'Activer'}
@@ -1273,7 +1273,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     type="button"
                     variant="outline"
                     size="sm"
-                    icon={<Edit size={13} />}
+                    icon={<Edit size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => openEditModal(bom)}
                   >
                     {isAr ? 'تعديل' : 'Modifier'}
@@ -1284,7 +1284,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                 type="button"
                 variant="ghost"
                 size="sm"
-                icon={<Pin size={13} />}
+                icon={<Pin size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => handlePin(bom)}
               >
                 {pinnedIds.has(bom.id) ? (isAr ? 'مثبت' : 'Épinglé') : isAr ? 'تثبيت' : 'Épingler'}
@@ -1388,7 +1388,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     tone="accent"
                     size={36}
                     className="w-full justify-center"
-                    leading={noteSaved ? <Check size={14} /> : <Save size={14} />}
+                    leading={noteSaved ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Save size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={handleSaveNotes}
                   >
                     {noteSaved ? (isAr ? 'تم الحفظ' : 'Consignes enregistrées') : isAr ? 'حفظ' : 'Enregistrer'}
@@ -1411,7 +1411,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2.5">
               <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
-                <Layers size={20} />
+                <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {bomToEdit
@@ -1425,7 +1425,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
               onClick={() => setIsModalOpen(false)}
               className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveModal} className="space-y-4">

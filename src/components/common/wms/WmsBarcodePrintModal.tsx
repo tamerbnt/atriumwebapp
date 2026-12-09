@@ -175,7 +175,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
         >
           <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] border-b border-[var(--hero-line)] shrink-0 print:hidden">
             <div className="flex items-center gap-2 min-w-0">
-              <Barcode size={18} />
+              <Barcode size={20} strokeWidth={1.8} aria-hidden="true" />
               <span className="t-small font-semibold truncate">
                 {normalizedTargets.length > 1
                   ? `${L('Batch Labels', 'Étiquettes en lot', 'ملصقات دفعة')} (${normalizedTargets.length})`
@@ -189,7 +189,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
               <AtriumButton
                 variant="secondary"
                 size="xs"
-                icon={<Download size={13} />}
+                icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => void handleDownloadPng()}
               >
                 PNG
@@ -197,7 +197,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
               <AtriumButton
                 variant="secondary"
                 size="xs"
-                icon={<FileCode2 size={13} />}
+                icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={handleDownloadSvg}
               >
                 SVG
@@ -205,7 +205,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
               <AtriumButton
                 variant="secondary"
                 size="xs"
-                icon={<Share2 size={13} />}
+                icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setShareOpen(true)}
               >
                 {L('Share', 'Partager', 'مشاركة')}
@@ -213,7 +213,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
               <AtriumButton
                 variant="primary"
                 size="xs"
-                icon={<Printer size={14} />}
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => window.print()}
               >
                 {L('Print / PDF', 'Imprimer / PDF', 'طباعة / PDF')}
@@ -224,7 +224,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
                 aria-label={L('Close', 'Fermer', 'إغلاق')}
                 className="p-1.5 text-[var(--hero-b)] hover:text-[var(--hero-t)] cursor-pointer"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -267,7 +267,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
                   checked={includeQr}
                   onChange={(e) => setIncludeQr(e.target.checked)}
                 />
-                <QrCode size={13} />
+                <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />
                 QR
               </label>
               <div className="w-28">

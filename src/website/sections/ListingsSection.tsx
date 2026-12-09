@@ -385,7 +385,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
               >
                 {canAddCart && !item.priceOnRequest ? (
                   <>
-                    <Plus size={14} />
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{s.addToCart}</span>
                   </>
                 ) : (
@@ -440,11 +440,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   <option value="price_desc">{s.sortPriceDesc}</option>
                 </select>
                 <div className="relative atr-cq-search shrink-0">
-                  <Search
-                    size={15}
-                    className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    style={{ color: 'var(--mod-muted, #4A443E)' }}
-                  />
+                  <Search style={{ color: 'var(--mod-muted, #4A443E)' }} size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="search"
                     value={searchQuery}
@@ -609,7 +605,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                         >
                           {canAddCart && !item.priceOnRequest ? (
                             <>
-                              <Plus size={14} />
+                              <Plus size={16} strokeWidth={2} aria-hidden="true" />
                               <span>{s.addToCart}</span>
                             </>
                           ) : (
@@ -654,7 +650,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 className="btn sm gh disabled:cursor-not-allowed"
               >
-                <ChevronLeft size={14} />
+                <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{s.previous}</span>
               </button>
               <button
@@ -664,7 +660,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 className="btn sm gh disabled:cursor-not-allowed"
               >
                 <span>{s.next}</span>
-                <ChevronRight size={14} />
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
           </div>

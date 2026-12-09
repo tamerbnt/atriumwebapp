@@ -182,7 +182,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
                   className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-[var(--ok-fg)] hover:bg-[var(--ok-bg)] cursor-pointer"
                   title={t('topbar_tt_resume_timer', language)}
                 >
-                  <Play size={16} strokeWidth={1.5} className="fill-current" />
+                  <Play size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               ) : (
                 <button
@@ -193,7 +193,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
                   className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-[var(--warn-fg)] hover:bg-[var(--warn-bg)] cursor-pointer"
                   title={t('topbar_tt_pause_timer', language)}
                 >
-                  <Pause size={16} strokeWidth={1.5} />
+                  <Pause size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               )}
               <button
@@ -204,7 +204,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
                 className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] cursor-pointer"
                 title={t('topbar_tt_stop_timer', language)}
               >
-                <Square size={16} strokeWidth={1.5} className="fill-current" />
+                <Square size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
           </>
@@ -215,7 +215,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
             className="flex items-center gap-[var(--s2,8px)] t-small text-[var(--ink)] hover:text-[var(--brand-text)] transition-colors cursor-pointer"
             title={t('topbar_tt_open_timer', language)}
           >
-            <Clock size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Clock size={16} strokeWidth={2} aria-hidden="true" /></span>
             <span>{t('topbar_btn_start_timer', language)}</span>
           </button>
         )}
@@ -579,12 +579,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
           return (
             <React.Fragment key={node.id}>
               {idx > 0 && (
-                <ChevronRight
-                  size={16}
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                  className="text-[var(--text-3)] dark:text-[var(--text-dark-2)] shrink-0 rtl:rotate-180"
-                />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)] dark:text-[var(--text-dark-2)]"><ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 rtl:rotate-180" /></span>
               )}
               {isLast ? (
                 <span
@@ -608,7 +603,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   onClick={node.onClick}
                   className="inline-flex items-center gap-[var(--s2,8px)] h-[var(--btn-sm-h,32px)] px-[var(--s2,8px)] rounded-[8px] t-small text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--atr-ghost-hover)] active:scale-[0.98] transition-all duration-150 cursor-pointer min-w-0 shrink-0"
                 >
-                  {node.isHome && <Home size={16} strokeWidth={1.5} className="shrink-0" />}
+                  {node.isHome && <Home size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />}
                   <span className="truncate max-w-[120px] sm:max-w-[160px]">{node.label}</span>
                 </button>
               )}
@@ -1188,7 +1183,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
           className="lg:hidden w-[var(--top-ctl-h,40px)] h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
           aria-label="Toggle mobile navigation menu"
         >
-          <MenuIcon size={20} strokeWidth={1.5} />
+          <MenuIcon size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
         <div className="min-w-0 flex items-center">
@@ -1291,7 +1286,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
         <div data-guide-target="topbar-tools" className="flex items-center gap-[var(--top-gap,8px)] shrink-0">
         {/* Focus Mode / Collapse Header Button */}
         <LiveIconButton
-          icon={<ChevronUp size={20} strokeWidth={1.5} />}
+          icon={<ChevronUp size={16} strokeWidth={2} aria-hidden="true" />}
           tone="ghost"
           shape="squircle"
           data-sq="bar-ctl"
@@ -1304,7 +1299,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
         {/* Universal Auto-ID Camera / NFC / RFID Scanner */}
         {topBarCapabilities.hasAnyCaptureChannel && (
           <LiveIconButton
-            icon={<QrCode size={18} strokeWidth={1.5} />}
+            icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
             tone="ghost"
             shape="squircle"
             data-sq="bar-ctl"
@@ -1325,7 +1320,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
         <div ref={taskMenuRef} className="relative">
           <LiveIconButton
             ref={taskButtonRef}
-            icon={<CheckSquare size={18} strokeWidth={1.5} />}
+            icon={<CheckSquare size={16} strokeWidth={2} aria-hidden="true" />}
             badge={openUserTasksCount > 0 ? (openUserTasksCount > 9 ? '9+' : openUserTasksCount) : null}
             tone={tasksOpen ? 'accent' : 'ghost'}
             shape="squircle"
@@ -1349,7 +1344,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
         {/* TopBar Notification Bell & Center Trigger */}
         <div ref={notificationMenuRef} className="relative">
           <LiveIconButton
-            icon={<Bell size={20} strokeWidth={1.5} />}
+            icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
             badge={unreadNotificationCount > 0 ? (unreadNotificationCount > 9 ? '9+' : unreadNotificationCount) : null}
             tone={notificationsOpen ? 'accent' : 'ghost'}
             shape="squircle"
@@ -1386,28 +1381,28 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 id: 'lock',
                 label: language === 'ar' ? 'تبديل المستخدم' : language === 'fr' ? 'Changer Agent' : 'Switch Staff',
                 description: language === 'ar' ? 'دخول سريع بالرمز' : language === 'fr' ? 'Accès rapide PIN' : 'Quick PIN switch',
-                icon: <Lock size={16} strokeWidth={1.5} />,
+                icon: <Lock size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => openFastSwitch(),
               },
               {
                 id: 'lock_session',
                 label: t('phase2_sec_lock_now', language),
                 description: t('phase2_sec_lock_now_desc', language),
-                icon: <Shield size={16} strokeWidth={1.5} />,
+                icon: <Shield size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => atriumActions.lockActiveSession('manual_lock'),
               },
               {
                 id: 'wizard',
                 label: language === 'ar' ? 'إعداد النشاط' : language === 'fr' ? 'Assistant Début' : 'Setup Wizard',
                 description: language === 'ar' ? 'تخصيص النشاط' : language === 'fr' ? 'Configuration' : 'Setup guide',
-                icon: <Sparkles size={16} strokeWidth={1.5} />,
+                icon: <Sparkles size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => openOnboarding(),
               },
               {
                 id: 'voucher',
                 label: language === 'ar' ? 'تفعيل قسيمة' : language === 'fr' ? 'Code Licence' : 'Redeem Key',
                 description: language === 'ar' ? 'ترخيص دائم' : language === 'fr' ? 'Licence à vie' : 'Lifetime key',
-                icon: <Rocket size={16} strokeWidth={1.5} />,
+                icon: <Rocket size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => onOpenVoucherModal?.(),
               },
               {
@@ -1418,7 +1413,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 description: isTopBarAutoHide
                   ? (language === 'ar' ? 'شريط عائم' : language === 'fr' ? 'Barre flottante' : 'Floating bar')
                   : (language === 'ar' ? 'شريط ثابت' : language === 'fr' ? 'Toujours visible' : 'Always visible'),
-                icon: <ChevronUp size={16} strokeWidth={1.5} />,
+                icon: <ChevronUp size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => toggleTopBarAutoHide(),
               },
               {
@@ -1427,7 +1422,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   ? t('focus_mode_exit', language)
                   : t('focus_mode_label', language),
                 description: `${isFocusMode ? t('focus_mode_active_desc', language) : t('focus_mode_desc', language)} · ⌘⇧F`,
-                icon: <Focus size={16} strokeWidth={1.5} />,
+                icon: <Focus size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => {
                   const entering = !isFocusMode;
                   setNotificationsOpen(false);
@@ -1447,7 +1442,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 description: isFullscreen
                   ? (language === 'ar' ? 'نافذة عادية' : language === 'fr' ? 'Fenêtre normale' : 'Standard view')
                   : (language === 'ar' ? 'توسيع العرض' : language === 'fr' ? 'Affichage complet' : 'Full display'),
-                icon: isFullscreen ? <Minimize2 size={16} strokeWidth={1.5} /> : <Maximize2 size={16} strokeWidth={1.5} />,
+                icon: isFullscreen ? <Minimize2 size={16} strokeWidth={2} aria-hidden="true" /> : <Maximize2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => toggleFullscreen(),
               },
               {
@@ -1459,7 +1454,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                     : language === 'fr'
                     ? 'Français → English → العربية'
                     : 'English → العربية → Français',
-                icon: <Globe size={16} strokeWidth={1.5} />,
+                icon: <Globe size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => {
                   const nextLang =
                     language === 'fr' ? 'en' : language === 'en' ? 'ar' : 'fr';
@@ -1475,7 +1470,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                     : density === 'comfortable'
                     ? (language === 'ar' ? 'مريح' : language === 'fr' ? 'Confortable' : 'Comfortable')
                     : (language === 'ar' ? 'قياسي' : language === 'fr' ? 'Standard' : 'Standard'),
-                icon: <Layout size={16} strokeWidth={1.5} />,
+                icon: <Layout size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () =>
                   setDensity(
                     density === 'compact'
@@ -1491,7 +1486,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                       id: 'settings',
                       label: t('settings_title', language),
                       description: language === 'ar' ? 'التفضيلات والمظهر' : language === 'fr' ? 'Préférences' : 'Preferences',
-                      icon: <Settings size={16} strokeWidth={1.5} />,
+                      icon: <Settings size={16} strokeWidth={2} aria-hidden="true" />,
                       onSelect: () => setScreen('settings'),
                     },
                   ]
@@ -1501,7 +1496,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                       id: 'preferences',
                       label: t('nav_preferences', language),
                       description: t('topbar_language_switch_desc', language),
-                      icon: <Settings size={16} strokeWidth={1.5} />,
+                      icon: <Settings size={16} strokeWidth={2} aria-hidden="true" />,
                       onSelect: () => setScreen('preferences'),
                     },
                   ]
@@ -1511,7 +1506,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 id: 'logout',
                 label: language === 'ar' ? 'خروج' : language === 'fr' ? 'Déconnexion' : 'Sign Out',
                 description: currentUser.email,
-                icon: <LogOut size={16} strokeWidth={1.5} />,
+                icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
                 danger: true,
                 onSelect: () => logout(),
               },
@@ -1541,11 +1536,9 @@ const TopBarInner: React.FC<TopBarProps> = ({
                     {(actingStaffSession?.staffName || currentUser.fullName).split(' ')[0]}
                   </span>
                 </div>
-                <ChevronDown
-                  size={16}
-                  strokeWidth={1.5}
-                  className={`text-[var(--text-2)] dark:text-[var(--text-dark-2)] transition-transform ${open ? 'rotate-180' : ''}`}
-                />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                  <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+                </span>
               </LiveButton>
             )}
           />

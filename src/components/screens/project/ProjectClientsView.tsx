@@ -71,7 +71,7 @@ export const ProjectClientsView: React.FC = () => {
       tableName="pm_clients"
       sourceVertical="project_milestone"
       entityType="pm_client"
-      headerIcon={<Briefcase size={22} />}
+      headerIcon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="Annonceurs & Clients Agence"
       subtitle="Comptes annonceurs, contrats Retainer mensuels, projets & validation BAT"
       singularLabel="Annonceur"
@@ -110,7 +110,7 @@ export const ProjectClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'sync_portal',
         label: 'Portail BAT',
-        icon: <FolderKanban className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><FolderKanban size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client) => {
           const count = pmProjects.filter((p) => p.clientId === client.id).length;
           showToast({

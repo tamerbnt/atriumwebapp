@@ -232,7 +232,7 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
           <div className="flex items-center gap-3">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold">
-              <Building2 size={20} />
+              <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h2 className="t-pod font-semibold text-[var(--ink)]">
@@ -252,7 +252,7 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
             data-sq-border="none"
             className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"
           >
-            <X size={20} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -261,7 +261,7 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
           {/* Identity & Contact */}
           <div>
             <h3 className="t-small font-semibold text-[var(--atr-ink-2)] mb-3 flex items-center gap-2">
-              <Building2 size={14} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{t('trading_entity_company_identity')}</span>
             </h3>
 
@@ -330,7 +330,7 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
           <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-4">
             <h3 className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center justify-between">
               <span className="flex items-center gap-2">
-                <FileText size={14} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{t('trading_entity_fiscal_ids')}</span>
               </span>
               <span className="t-cap text-[var(--muted)] font-normal">
@@ -389,7 +389,7 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
           {/* Primary Contact Person */}
           <div>
             <h3 className="t-small font-semibold text-[var(--atr-ink-2)] mb-3 flex items-center gap-2">
-              <User size={14} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><User size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{t('trading_entity_primary_contact')}</span>
             </h3>
 
@@ -437,7 +437,7 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
           {/* Commercial & Financial Conditions */}
           <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-4">
             <h3 className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
-              <CreditCard size={14} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{t('trading_entity_commercial_terms')}</span>
             </h3>
 
@@ -516,7 +516,7 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
               type="submit"
               variant="primary"
               size="sm"
-              icon={<CheckCircle size={15} />}
+              icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isEdit ? t('trading_composer_btn_save_changes') : t('trading_entity_btn_create')}
             </AtriumButton>

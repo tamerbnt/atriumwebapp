@@ -410,7 +410,7 @@ export const EducationCohortsView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedCohort(cohort);
@@ -420,13 +420,13 @@ export const EducationCohortsView: React.FC = () => {
       {
         id: 'start',
         label: isAr ? 'تفعيل' : isEn ? 'Launch' : 'Lancer',
-        icon: <Play className="w-[15px] h-[15px]" />,
+        icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => updateEduCohort(cohort.id, { status: 'InProgress' }),
       },
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () => {
           deleteEduCohort(cohort.id);
@@ -442,7 +442,7 @@ export const EducationCohortsView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح' : isEn ? 'Open' : 'Ouvrir',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedCohort(cohort);
           setInspectorTab('overview');
@@ -453,7 +453,7 @@ export const EducationCohortsView: React.FC = () => {
             {
               id: 'start',
               label: isAr ? 'تفعيل الفوج' : isEn ? 'Start Cycle' : 'Lancer Cycle',
-              icon: <Play className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Play size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => updateEduCohort(cohort.id, { status: 'InProgress' }),
             },
           ]
@@ -461,7 +461,7 @@ export const EducationCohortsView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () => {
           deleteEduCohort(cohort.id);
           if (selectedCohort?.id === cohort.id) setSelectedCohort(null);
@@ -485,7 +485,7 @@ export const EducationCohortsView: React.FC = () => {
               data-sq-border="solid"
               className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
             >
-              <BookOpen size={16} />
+              <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="font-semibold text-[var(--ink)] truncate">{cohort.name}</div>
@@ -622,11 +622,11 @@ export const EducationCohortsView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<GraduationCap size={22} />}
+        icon={<GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_cohorts_title')}
         primaryAction={{
           label: t('edu_modal_add_cohort'),
-          icon: <Plus size={15} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsAddCohortModalOpen(true),
           dataAction: 'add-course',
         }}
@@ -760,7 +760,7 @@ export const EducationCohortsView: React.FC = () => {
           }}
           bulkSecondaryAction={{
             label: isAr ? 'بدء الدراسة' : isEn ? 'Start Term' : 'Lancer',
-            icon: <Play size={13} />,
+            icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: (ids) => {
               if (ids.size === 0) return;
               runUndoBatch(
@@ -904,7 +904,7 @@ export const EducationCohortsView: React.FC = () => {
                             milestone.completed ? 'bg-emerald-600 text-white' : 'bg-[var(--card)]'
                           }`}
                         >
-                          {milestone.completed && <Check size={12} />}
+                          {milestone.completed && <Check size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />}
                         </span>
                         <div className="min-w-0">
                           <span
@@ -937,7 +937,7 @@ export const EducationCohortsView: React.FC = () => {
                     <EmptyState
                       variant="compact"
                       tone="neutral"
-                      icon={<GraduationCap size={20} />}
+                      icon={<GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={isAr ? 'لا يوجد طلبة مسجلون' : isEn ? 'No students enrolled' : 'Aucun étudiant inscrit'}
                       description={
                         isAr
@@ -976,14 +976,14 @@ export const EducationCohortsView: React.FC = () => {
                     {
                       id: 'start',
                       label: isAr ? 'بدء الدورة' : isEn ? 'Mark In Progress' : 'Démarrer',
-                      icon: <Play size={16} />,
+                      icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: cohort.status !== 'InProgress',
                       onClick: () => updateEduCohort(cohort.id, { status: 'InProgress' }),
                     },
                     {
                       id: 'complete',
                       label: isAr ? 'إنهاء الفوج' : isEn ? 'Mark Completed' : 'Clôturer',
-                      icon: <CheckCircle2 size={16} />,
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => updateEduCohort(cohort.id, { status: 'Completed' }),
                     },
                   ]}
@@ -1045,7 +1045,7 @@ export const EducationCohortsView: React.FC = () => {
                 <InspectorSection index={3}>
                   <InspectorWideButton
                     label={isAr ? 'تبديل حالة الفوج إلى مكتمل' : isEn ? 'Complete Cohort Cycle' : 'Clôturer la Cohorte'}
-                    icon={<CheckCircle2 size={15} />}
+                    icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() => updateEduCohort(cohort.id, { status: 'Completed' })}
                   />
@@ -1078,7 +1078,7 @@ export const EducationCohortsView: React.FC = () => {
                 className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
                 aria-label="Close"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleCreateCohort} className="space-y-4 pt-4 t-cap">

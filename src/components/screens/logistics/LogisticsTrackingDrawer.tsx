@@ -182,7 +182,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
       <div className="bg-[var(--card)] text-[var(--ink)] border-s border-[var(--atr-divider)] w-full max-w-lg h-full flex flex-col shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Share2 className="w-5 h-5 text-[var(--brand-text)] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Share2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <div className="min-w-0">
               <h2 className="t-card font-semibold text-[var(--ink)] truncate">
                 {shipment.trackingCode} · {shareCode}
@@ -198,7 +198,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
             aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -213,16 +213,16 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <AtriumButton variant="secondary" size="xs" onClick={handleCopyShareLink}>
-                  {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={2} aria-hidden="true" />}
                   <span>{copied ? (isAr ? 'تم النسخ' : 'Copié') : isAr ? 'نسخ' : isEn ? 'Copy' : 'Copier'}</span>
                 </AtriumButton>
-                <AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download className="w-3.5 h-3.5" />}>
+                <AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>
                   PNG
                 </AtriumButton>
-                <AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 className="w-3.5 h-3.5" />}>
+                <AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>
                   SVG
                 </AtriumButton>
-                <AtriumButton variant="primary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 className="w-3.5 h-3.5" />}>
+                <AtriumButton variant="primary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>
                   {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
                 </AtriumButton>
               </div>
@@ -261,7 +261,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
                       {isAr ? step.titleAr : isEn ? step.titleEn : step.titleFr}
                     </div>
                     <div className="t-cap text-[var(--muted)] flex items-center gap-1.5">
-                      <MapPin className="w-3 h-3 shrink-0" />
+                      <MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                       <span>{step.location}</span>
                     </div>
                     {step.notes && (
@@ -271,7 +271,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
                     )}
                   </div>
                   <div className="text-[11px] font-mono text-[var(--muted)] flex items-center gap-1 shrink-0">
-                    <Clock className="w-3 h-3" />
+                    <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
                     <span>{step.timestamp ? step.timestamp.slice(0, 16).replace('T', ' ') : '—'}</span>
                   </div>
                 </div>
@@ -281,7 +281,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
 
           <form onSubmit={handleSendNotice} className="space-y-3 border-t border-[var(--atr-divider)] pt-4">
             <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MessageSquare size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>
                 {isAr ? 'إرسال إشعار للمستلم (SMS / WhatsApp)' : isEn ? 'Send Recipient Notification' : 'Notifier le Destinataire (SMS / WhatsApp)'}
               </span>
@@ -319,7 +319,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
               />
             </label>
             <AtriumButton type="submit" variant="primary" size="md" className="w-full justify-center">
-              <MessageSquare className="w-4 h-4" />
+              <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />
               <span>
                 {isAr ? 'إرسال وتسجيل الإشعار' : isEn ? 'Send & Log Notification' : 'Envoyer & Journaliser l’Avis'}
               </span>

@@ -171,7 +171,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
               style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
-              <Paperclip size={20} strokeWidth={1.5} />
+              <Paperclip size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-0.5">
               <h3 className="t-pod text-[var(--ink)]">
@@ -233,7 +233,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
               type="button"
               size="md"
               loading={isUploading}
-              icon={<Plus size={15} />}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => fileInputRef.current?.click()}
               className="w-full"
             >
@@ -245,10 +245,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
         {/* Search & Filter */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1">
           <div className="relative w-full sm:max-w-xs">
-            <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-            />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" /></span>
             <input
               type="text"
               value={query}
@@ -300,9 +297,9 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {isImg ? (
-                      <ImageIcon size={16} className="text-[var(--brand-text)] shrink-0" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ImageIcon size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                     ) : (
-                      <FileText size={16} className="text-[var(--muted)] shrink-0" />
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                     )}
                     <div className="min-w-0">
                       <p className="t-small font-semibold text-[var(--ink)] truncate">
@@ -334,7 +331,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                       className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]"
                       title={L('Copy Signed Link', 'Copier lien signé', 'نسخ الرابط الموقّع')}
                     >
-                      <ExternalLink size={15} />
+                      <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -346,7 +343,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                       }`}
                       title={L('Toggle Legal Hold', 'Gel légal', 'الحفظ القانوني')}
                     >
-                      {att.legalHold ? <Lock size={15} /> : <Unlock size={15} />}
+                      {att.legalHold ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Unlock size={16} strokeWidth={2} aria-hidden="true" />}
                     </button>
                     <button
                       type="button"
@@ -366,7 +363,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                       className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--atr-danger)] hover:bg-rose-500/10"
                       title={L('Delete', 'Supprimer', 'حذف')}
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>

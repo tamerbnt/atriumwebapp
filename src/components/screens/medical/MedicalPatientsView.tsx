@@ -494,7 +494,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                   )}
                   {hasVigilance && (
                     <span className="t-small text-rose-500 font-semibold flex items-center gap-0.5">
-                      <ShieldAlert size={11} />
+                      <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                   )}
                 </div>
@@ -556,7 +556,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                 </span>
                 {hasAllergies && p.allergies && (
                   <span className="t-small font-semibold text-rose-500 flex items-center gap-1 bg-rose-50/50 dark:bg-rose-950/30 px-2 py-1 rounded-full">
-                    <AlertCircle size={10} />
+                    <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" />
                     {p.allergies[0]}
                   </span>
                 )}
@@ -619,12 +619,12 @@ export const MedicalPatientsView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<UserCheck size={22} />}
+        icon={<UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المرضى' : 'Patients'}
         primaryAction={{
           label: isAr ? 'مريض جديد' : isFr ? 'Nouveau Patient' : 'New Patient',
           onClick: handleOpenAdd,
-          icon: <UserPlus size={15} strokeWidth={2.5} />,
+          icon: <UserPlus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 'med-patient',
         }}
       />
@@ -736,14 +736,14 @@ export const MedicalPatientsView: React.FC<any> = () => {
           onTogglePin={(p) => handleTogglePin(p.id)}
           bulkSecondaryAction={{
             label: isAr ? 'تصدير السجلات' : 'Exporter Dossiers',
-            icon: <Download size={14} />,
+            icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: handleExportCSV,
           }}
           bulkCustomActions={[
             {
               id: 'cr80_badges',
               label: isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges',
-              icon: <QrCode size={14} />,
+              icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const chosen = patients.filter((p) => ids.has(p.id));
                 if (chosen.length > 0) setBulkSmartPassPatients(chosen);
@@ -802,13 +802,13 @@ export const MedicalPatientsView: React.FC<any> = () => {
             {
               id: 'consult',
               label: isAr ? 'فحص سريري' : 'Consultation',
-              icon: <Stethoscope size={13} />,
+              icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleOpenConsultation(p),
             },
             {
               id: 'edit',
               label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit size={13} />,
+              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleOpenEdit(p),
             },
             {
@@ -820,7 +820,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                 : isAr
                 ? 'تثبيت'
                 : 'Épingler VIP',
-              icon: <Pin size={13} />,
+              icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleTogglePin(p.id),
             },
           ]}
@@ -828,13 +828,13 @@ export const MedicalPatientsView: React.FC<any> = () => {
             {
               id: 'consult',
               label: isAr ? 'فحص سريري' : 'Consulter',
-              icon: <Stethoscope size={14} />,
+              icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleOpenConsultation(p),
             },
             {
               id: 'edit',
               label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit size={14} />,
+              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleOpenEdit(p),
             },
           ]}
@@ -945,13 +945,13 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         {
                           id: 'consult',
                           label: isAr ? 'فحص سريري' : 'Consulter',
-                          icon: <Stethoscope size={15} />,
+                          icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleOpenConsultation(patient),
                         },
                         {
                           id: 'edit',
                           label: isAr ? 'تعديل الملف' : 'Modifier',
-                          icon: <Edit size={15} />,
+                          icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleOpenEdit(patient),
                         },
                         {
@@ -963,7 +963,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                             : isAr
                             ? 'تثبيت VIP'
                             : 'Épingler VIP',
-                          icon: <Pin size={15} />,
+                          icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleTogglePin(patient.id),
                         },
                         {
@@ -975,7 +975,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                             : isAr
                             ? 'ربط بالعملاء CRM'
                             : 'Sync CRM',
-                          icon: <UserCheck size={15} />,
+                          icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => {
                             const res = atriumActions.ensurePartyForEntity({
                               businessId: patient.businessId,
@@ -1007,7 +1007,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         {
                           id: 'smartpass',
                           label: isAr ? 'بطاقة المريض QR' : isFr ? 'Bracelet / Pass' : 'Patient Smart Pass',
-                          icon: <QrCode size={15} />,
+                          icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => setSmartPassPatient(patient),
                         },
                       ]}
@@ -1117,7 +1117,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         data-sq-border="solid"
                         className="mt-2 px-3 py-2 bg-[var(--danger-bg)] [--sq-stroke:var(--danger-bdr)] t-small font-semibold text-[var(--danger-fg)] flex items-center gap-2"
                       >
-                        <ShieldAlert size={13} className="shrink-0" />
+                        <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                         <span>
                           {isAr
                             ? 'تنبيه دوائي نشط عند تحرير الوصفات'
@@ -1203,7 +1203,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         >
                         <div className="flex items-center justify-between mb-2">
                           <div className="flex items-center gap-2">
-                            <Activity size={13} className="text-[var(--brand-text)]" />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Activity size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                             <span className="t-small font-semibold text-[var(--ink)]">
                               {isAr ? 'منحنى ضغط الدم (mmHg)' : 'Courbe Tension Artérielle (mmHg)'}
                             </span>
@@ -1325,7 +1325,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         <div className="mt-3">
                           <InspectorWideButton
                             label={isAr ? 'تسجيل قراءة جديدة' : 'Prendre de nouvelles constantes'}
-                            icon={<Plus size={14} />}
+                            icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                             onClick={() => {
                               setNewSys('');
                               setNewDia('');
@@ -1522,7 +1522,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         <KineticEmptyStateMotion motionKey={`med-lab-${patient.id}`}>
                           <EmptyState
                             variant="compact"
-                            icon={<Microscope />}
+                            icon={<Microscope size={20} strokeWidth={1.8} aria-hidden="true" />}
                             title={isAr ? 'لا توجد تحاليل بيولوجية مسجلة' : 'Aucun bilan biologique pour ce patient.'}
                             secondaryAction={{
                               label: isAr ? 'تحليل مخبري جديد' : 'Ouvrir / Nouveau Bilan Labo',
@@ -1535,7 +1535,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         <div className="mt-3">
                           <InspectorWideButton
                             label={isAr ? 'تحليل مخبري جديد' : 'Ouvrir / Nouveau Bilan Labo'}
-                            icon={<Microscope size={14} />}
+                            icon={<Microscope size={16} strokeWidth={2} aria-hidden="true" />}
                             tone="accent"
                             onClick={() => setIsLabModalOpen(true)}
                           />
@@ -1575,7 +1575,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                       <div className="mt-3">
                         <InspectorWideButton
                           label={isAr ? 'إضافة فحص سريري' : 'Nouvelle Consultation'}
-                          icon={<Stethoscope size={14} />}
+                          icon={<Stethoscope size={16} strokeWidth={2} aria-hidden="true" />}
                           tone="accent"
                           onClick={() => handleOpenConsultation(patient)}
                         />
@@ -1585,7 +1585,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                     <KineticEmptyStateMotion motionKey={`med-hist-${patient.id}`}>
                       <EmptyState
                         variant="compact"
-                        icon={<Stethoscope />}
+                        icon={<Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد فحوصات سابقة لهذا المريض' : 'Aucune consultation enregistrée.'}
                         secondaryAction={{
                           label: isAr ? 'إضافة فحص سريري' : 'Nouvelle Consultation',

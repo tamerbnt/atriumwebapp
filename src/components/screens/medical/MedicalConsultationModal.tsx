@@ -245,7 +245,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
               <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
-                <Stethoscope size={16} />
+                <Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="font-semibold t-label text-[var(--ink)]">
                 {language === 'ar' ? 'فحص واستشارة جديدة' : 'Nouvelle Consultation & Triage'}
@@ -257,7 +257,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
               onClick={onClose}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -265,7 +265,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
             <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
             {errorMessage && (
               <div data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2 animate-in fade-in">
-                <AlertTriangle size={16} className="shrink-0" />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                 <span>{errorMessage}</span>
               </div>
             )}
@@ -447,7 +447,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
             <Button type="button" tone="soft" size={40} onClick={onClose}>
               {language === 'ar' ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button type="submit" tone="accent" size={40} leading={<Stethoscope size={14} />}>
+            <Button type="submit" tone="accent" size={40} leading={<Stethoscope size={16} strokeWidth={2} aria-hidden="true" />}>
               {language === 'ar' ? 'إحالة إلى غرفة الفحص' : 'Admettre en consultation'}
             </Button>
           </div>

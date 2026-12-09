@@ -584,7 +584,7 @@ export const ContractorBillingView: React.FC<any> = () => {
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handlePrintDgp(d),
       },
       ...(d.status !== 'Paid'
@@ -592,7 +592,7 @@ export const ContractorBillingView: React.FC<any> = () => {
             {
               id: 'mark-paid',
               label: isAr ? 'تسديد' : isEn ? 'Settle' : 'Régler',
-              icon: <CheckCircle2 className="w-[15px] h-[15px]" />,
+              icon: <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
               onClick: () => {
                 updateDgpStatus(d.id, 'Paid');
               },
@@ -602,7 +602,7 @@ export const ContractorBillingView: React.FC<any> = () => {
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
-        icon: <ShieldCheck className="w-[15px] h-[15px]" />,
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => handleSelectDgp(d, e.currentTarget),
       },
     ],
@@ -614,13 +614,13 @@ export const ContractorBillingView: React.FC<any> = () => {
       {
         id: 'inspect',
         label: isAr ? 'معاينة الكشف' : isEn ? 'Inspect' : 'Ouvrir fiche',
-        icon: <ShieldCheck className="w-3.5 h-3.5" />,
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleSelectDgp(d),
       },
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handlePrintDgp(d),
       },
       ...(d.status !== 'Paid'
@@ -628,7 +628,7 @@ export const ContractorBillingView: React.FC<any> = () => {
             {
               id: 'settle',
               label: isAr ? 'تأكيد الدفع' : isEn ? 'Mark Paid' : 'Marquer réglée',
-              icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /></span>,
               onClick: () => {
                 updateDgpStatus(d.id, 'Paid');
               },
@@ -655,12 +655,12 @@ export const ContractorBillingView: React.FC<any> = () => {
                 data-sq-border="solid"
                 className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
               >
-                <Building2 size={16} />
+                <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                   {d.dgpNumber}
-                  {isPinned && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
+                  {isPinned && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Pin size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                 </div>
                 <div className="t-cap text-[var(--muted)] truncate max-w-[180px]">
                   {d.periodLabel}
@@ -679,7 +679,7 @@ export const ContractorBillingView: React.FC<any> = () => {
           const b = resolveRecordBranch(d, branchesById, currentBranch, language);
           return (
             <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -765,7 +765,7 @@ export const ContractorBillingView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Wallet size={22} />}
+        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الفواتير' : isEn ? 'Billings' : 'Décomptes'}
         primaryAction={{
           label: isAr ? 'كشف جديد (DGP)' : isEn ? 'New DGP' : 'Nouvelle Situation DGP',
@@ -782,7 +782,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                 setReleaseAmountDzd(avail > 0 ? String(avail) : '');
                 setIsReleaseModalOpen(true);
               }}
-              icon={<ShieldCheck size={14} />}
+              icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isAr ? 'تحرير الضمان' : 'Mainlevée Retenue'}
             </AtriumButton>
@@ -790,7 +790,7 @@ export const ContractorBillingView: React.FC<any> = () => {
               variant="outline"
               size="sm"
               onClick={() => setIsCacobatphModalOpen(true)}
-              icon={<Cloud size={14} />}
+              icon={<Cloud size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isAr ? 'ملف CACOBATPH' : 'Dossier CACOBATPH 48h'}
             </AtriumButton>
@@ -892,7 +892,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                 onChange={setSubClaimGross}
                 placeholder="3800000"
               />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={14} />}>
+              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'تحرير كشف فرعي' : 'Établir Décompte ST'}
               </Button>
             </form>
@@ -1023,14 +1023,14 @@ export const ContractorBillingView: React.FC<any> = () => {
             {
               id: 'print',
               label: isAr ? 'طباعة' : 'Imprimer',
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               variant: 'primary',
               onClick: () => handlePrintDgp(d),
             },
             {
               id: 'cert',
               label: isAr ? 'شهادة الدفع' : 'Certificat',
-              icon: <ShieldCheck size={13} />,
+              icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleSelectDgp(d),
             },
           ]}
@@ -1144,7 +1144,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                     {
                       id: 'print',
                       label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer DGP',
-                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handlePrintDgp(d),
                     },
@@ -1153,7 +1153,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                           {
                             id: 'settle',
                             label: isAr ? 'تأكيد الدفع' : isEn ? 'Mark Paid' : 'Marquer réglée',
-                            icon: <CheckCircle2 className="w-[18px] h-[18px]" />,
+                            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
                               updateDgpStatus(d.id, 'Paid');
                               setSelectedDgp({ ...d, status: 'Paid' });
@@ -1164,13 +1164,13 @@ export const ContractorBillingView: React.FC<any> = () => {
                     {
                       id: 'pin',
                       label: pinnedIds.has(d.id) ? 'Désépingler' : 'Épingler',
-                      icon: <Pin className="w-[18px] h-[18px]" />,
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(d),
                     },
                     {
                       id: 'cacobatph',
                       label: 'CACOBATPH',
-                      icon: <Cloud className="w-[18px] h-[18px]" />,
+                      icon: <Cloud size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setIsCacobatphModalOpen(true),
                     },
                   ]}
@@ -1238,7 +1238,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                     data-sq-border="none"
                     className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"
                   >
-                    <Plus size={16} />
+                    <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <h3 className="font-semibold t-label text-[var(--ink)]">
                     {isAr ? 'تحرير كشف حساب جديد (DGP)' : 'Établir une Nouvelle Situation DGP'}
@@ -1250,7 +1250,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                   onClick={() => setIsModalOpen(false)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             <form onSubmit={handleCreateDgp} className="space-y-4">
@@ -1426,7 +1426,7 @@ export const ContractorBillingView: React.FC<any> = () => {
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleReleaseRetention} className="space-y-4">

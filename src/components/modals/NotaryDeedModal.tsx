@@ -164,7 +164,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
           className="p-[var(--s3,12px)] bg-[var(--atr-hl)] flex items-center justify-between"
         >
           <div className="flex items-center gap-[var(--icon-text-gap,8px)]">
-            <BookOpen size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><BookOpen size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span className="t-small font-semibold text-[var(--ink)]">
               {isAr ? 'رقم الفهرس' : isEn ? 'Registry No.' : 'N° Répertoire'}
             </span>
@@ -285,7 +285,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
           <div data-sq="panel" className="p-[var(--pod-pad,12px)] bg-[var(--pod)] flex flex-col gap-[var(--card-gap,12px)]">
             <div className="flex items-center justify-between pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
               <div className="flex items-center gap-[var(--icon-text-gap,8px)]">
-                <Scale size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span className="t-small font-semibold text-[var(--ink)]">
                   {isAr ? 'التعريفة والرسوم' : isEn ? 'Fees & Taxes' : 'Tarifs & Taxes'}
                 </span>
@@ -320,7 +320,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
           <AtriumButton variant="secondary" onClick={onClose} type="button">
             {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
           </AtriumButton>
-          <AtriumButton variant="primary" type="submit" icon={<FileCheck size={16} strokeWidth={1.5} />}>
+          <AtriumButton variant="primary" type="submit" icon={<FileCheck size={16} strokeWidth={2} aria-hidden="true" />}>
             {isAr ? 'تسجيل العقد' : isEn ? 'Save Deed' : 'Signer Acte'}
           </AtriumButton>
         </div>

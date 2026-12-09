@@ -18,7 +18,7 @@ export const AgricultureClientsView: React.FC = () => {
       tableName="agri_clients"
       sourceVertical="agriculture_farming"
       entityType="member"
-      headerIcon={<Sprout size={22} />}
+      headerIcon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="Acheteurs, Coopératives, Abattoirs & Laiteries"
       subtitle="Carte Fellaḥ, agréments sanitaires, chaîne du froid, pesées pont-bascule & pass QR tare"
       singularLabel="Partenaire Agricole"
@@ -69,7 +69,7 @@ export const AgricultureClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'weighbridge_summary',
         label: 'Pesées Pont',
-        icon: <Scale className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Scale size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client) => {
           const nameLower = client.fullName.trim().toLowerCase();
           const matched = safeTickets.filter(
@@ -100,7 +100,7 @@ export const AgricultureClientsView: React.FC = () => {
             <InspectorKeyValue label="Agrément Sanitaire" value={String(client.meta?.sanitary_agrement_no || '—')} />
             <InspectorKeyValue
               label="Température Requise"
-              icon={<ThermometerSnowflake className="w-3.5 h-3.5" />}
+              icon={<ThermometerSnowflake size={20} strokeWidth={1.8} aria-hidden="true" />}
               value={String(client.meta?.cold_storage_pref || 'Ambient')}
               isLast
             />

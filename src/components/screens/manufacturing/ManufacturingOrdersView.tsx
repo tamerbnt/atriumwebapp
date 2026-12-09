@@ -642,7 +642,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
           return (
             <div className="flex items-center gap-3 min-w-0 pr-2">
               <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0">
-                <Factory size={18} />
+                <Factory size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -691,7 +691,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
           const b = resolveRecordBranch(o, branchesById, currentBranch, language);
           return (
             <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -776,7 +776,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Factory size={22} />}
+        icon={<Factory size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'التصنيع' : isEn ? 'Orders' : 'Production'}
         subtitle={
           isAr
@@ -788,7 +788,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
             variant="outline"
             size="sm"
             onClick={() => setIsScannerOpen(true)}
-            icon={<QrCode size={14} />}
+            icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'مسح OF / دفعة' : isEn ? 'Scan WO / Lot' : 'Scanner OF / Lot'}
           </AtriumButton>
@@ -799,7 +799,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
             : {
                 label: isAr ? 'أمر تصنيع جديد' : 'Nouvel OF',
                 onClick: handleOpenAdd,
-                icon: <Plus size={16} strokeWidth={2.2} />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'mfg-order',
               }
         }
@@ -894,7 +894,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
             {
               id: 'bulk-lot-labels',
               label: isAr ? 'ملصقات الدفعات' : isEn ? 'Lot Labels (50×30)' : 'Étiquettes Lots (50×30)',
-              icon: <Tag size={14} />,
+              icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: (ids) => {
                 const selected = sortedOrders.filter((o) => ids.has(o.id));
                 if (selected.length > 0) setLotLabelTargets(selected.map(orderToLotLabelTarget));
@@ -954,7 +954,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   {
                     id: 'advance',
                     label: isAr ? 'تقديم الحالة' : isEn ? 'Advance' : 'Avancer',
-                    icon: <Play className="w-[15px] h-[15px]" />,
+                    icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (e) => {
                       e.stopPropagation();
                       handleAdvanceStatus(o);
@@ -963,7 +963,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   {
                     id: 'edit',
                     label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                    icon: <Edit className="w-[15px] h-[15px]" />,
+                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (e) => {
                       e.stopPropagation();
                       handleOpenEdit(o);
@@ -972,7 +972,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   {
                     id: 'del',
                     label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-                    icon: <Trash2 className="w-[15px] h-[15px]" />,
+                    icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
                     isDanger: true,
                     onClick: (e) => {
                       e.stopPropagation();
@@ -985,7 +985,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
             {
               id: 'inspect',
               label: isAr ? 'فتح الأمر' : isEn ? 'Open' : 'Fiche OF',
-              icon: <Eye className="w-3.5 h-3.5" />,
+              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleSelectOrder(o),
             },
             ...(!isReadOnlyAuditor
@@ -993,7 +993,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   {
                     id: 'advance',
                     label: isAr ? 'تقديم الحالة' : isEn ? 'Advance' : 'Avancer Étape',
-                    icon: <Play className="w-3.5 h-3.5" />,
+                    icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleAdvanceStatus(o),
                   },
                 ]
@@ -1001,13 +1001,13 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
             {
               id: 'print',
               label: isAr ? 'بطاقة التتبع' : 'Fiche Suiveuse',
-              icon: <Printer className="w-3.5 h-3.5" />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setOrderForFiche(o),
             },
             {
               id: 'lot-label',
               label: isAr ? 'ملصق الدفعة' : 'Étiquette Lot',
-              icon: <Tag className="w-3.5 h-3.5" />,
+              icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setLotLabelTargets([orderToLotLabelTarget(o)]),
             },
             ...(!isReadOnlyAuditor
@@ -1015,13 +1015,13 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   {
                     id: 'edit',
                     label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                    icon: <Edit className="w-3.5 h-3.5" />,
+                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleOpenEdit(o),
                   },
                   {
                     id: 'del',
                     label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-                    icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+                    icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></span>,
                     onClick: () => handleDelete(o),
                   },
                 ]
@@ -1032,14 +1032,14 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               id: 'print',
               label: isAr ? 'بطاقة التتبع' : 'Fiche Suiveuse',
               tooltip: isAr ? 'طباعة بطاقة تتبع الورشة' : 'Imprimer la Fiche Suiveuse Atelier',
-              icon: <Printer size={13} />,
+              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               variant: 'outline',
               onClick: () => setOrderForFiche(o),
             },
             {
               id: 'lot-label',
               label: isAr ? 'ملصق' : 'Étiquette Lot',
-              icon: <Tag size={13} />,
+              icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
               variant: 'outline',
               onClick: () => setLotLabelTargets([orderToLotLabelTarget(o)]),
             },
@@ -1049,7 +1049,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                     id: 'advance',
                     label: isAr ? 'تقديم الحالة' : 'Avancer Étape',
                     tooltip: isAr ? 'تقديم حالة التصنيع' : "Passer à l'étape suivante",
-                    icon: <Play size={13} />,
+                    icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                     variant: 'primary' as const,
                     onClick: () => handleAdvanceStatus(o),
                   },
@@ -1064,7 +1064,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
             return (
               <div className="flex flex-col items-center justify-center w-full">
                 <div className="w-20 h-20 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center t-dialog font-semibold mb-3 select-none tabular-nums">
-                  <Factory size={32} />
+                  <Factory size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
                 <div className="flex items-center gap-2 max-w-[210px] mb-0.5">
                   <h3 className="t-card font-semibold text-[var(--ink)] truncate">{o.productName}</h3>
@@ -1188,7 +1188,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                     type="button"
                     variant="primary"
                     size="sm"
-                    icon={<Play size={13} />}
+                    icon={<Play size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => handleAdvanceStatus(ord)}
                   >
                     {isAr ? 'تقديم الخطوة' : 'Avancer Étape'}
@@ -1198,7 +1198,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                       type="button"
                       variant="outline"
                       size="sm"
-                      icon={<FileText size={13} />}
+                      icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => handleOpenSalesDoc(ord, ord.status === 'Completed' ? 'facture' : 'devis')}
                     >
                       {isAr ? 'فاتورة / عرض سعر' : ord.status === 'Completed' ? 'Facturer / BL (6.1)' : 'Devis Client (6.1)'}
@@ -1209,7 +1209,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                       type="button"
                       variant="outline"
                       size="sm"
-                      icon={<PackageCheck size={13} />}
+                      icon={<PackageCheck size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => handleProduceFinishedGoods(ord)}
                     >
                       {isAr ? 'إدخال للمنتج النهائي' : 'Entrée Stock PF'}
@@ -1221,7 +1221,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                 type="button"
                 variant="outline"
                 size="sm"
-                icon={<Printer size={13} />}
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setOrderForFiche(ord)}
               >
                 {isAr ? 'بطاقة التتبع' : 'Fiche Suiveuse'}
@@ -1230,7 +1230,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                 type="button"
                 variant="outline"
                 size="sm"
-                icon={<Tag size={13} />}
+                icon={<Tag size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setLotLabelTargets([orderToLotLabelTarget(ord)])}
               >
                 {isAr ? 'ملصق الدفعة' : 'Étiquette Lot'}
@@ -1240,7 +1240,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   type="button"
                   variant="outline"
                   size="sm"
-                  icon={<Edit size={13} />}
+                  icon={<Edit size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => handleOpenEdit(ord)}
                 >
                   {isAr ? 'تعديل' : 'Modifier'}
@@ -1250,7 +1250,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                 type="button"
                 variant="ghost"
                 size="sm"
-                icon={<Pin size={13} />}
+                icon={<Pin size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => handleTogglePin(ord)}
               >
                 {pinnedIds.has(ord.id) ? (isAr ? 'مثبت' : 'Épinglé') : isAr ? 'تثبيت' : 'Épingler'}
@@ -1322,10 +1322,10 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    <Button type="button" tone="soft" size={32} leading={<Tag size={13} />} onClick={() => setLotLabelTargets([orderToLotLabelTarget(ord)])}>
+                    <Button type="button" tone="soft" size={32} leading={<Tag size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setLotLabelTargets([orderToLotLabelTarget(ord)])}>
                       {isAr ? 'ملصق 50×30' : 'Étiquette 50×30'}
                     </Button>
-                    <Button type="button" tone="soft" size={32} leading={<Share2 size={13} />} onClick={() => setShareOrder(ord)}>
+                    <Button type="button" tone="soft" size={32} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOrder(ord)}>
                       {isAr ? 'مشاركة' : 'Partager'}
                     </Button>
                   </div>
@@ -1383,7 +1383,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                     data-sq-border="none"
                     className="p-3 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 flex items-start gap-2"
                   >
-                    <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                     <div>
                       <div className="font-semibold">
                         {isAr ? 'تنبيه إعادة تقييم PMP المتأخر' : 'Impact Réévaluation CMUP (Réception BR tardive)'}
@@ -1409,7 +1409,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                       <KineticEmptyStateMotion motionKey={`mfg-bom-${ord.id}`}>
                         <EmptyState
                           variant="compact"
-                          icon={<Boxes />}
+                          icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
                           title={isAr ? 'لا توجد تركيبة مرتبطة' : 'Aucune nomenclature liée.'}
                         />
                       </KineticEmptyStateMotion>
@@ -1454,7 +1454,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               <div className="space-y-3 t-cap" data-testid="mfg-order-traceability-panel">
                 <div data-sq="card" data-sq-border="none" className="bg-[var(--panel)] p-3 space-y-2">
                   <div className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-1.5">
-                    <GitBranch size={14} className="text-[var(--brand-text)]" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><GitBranch size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <span>{isAr ? 'المواد الأولية المستهلكة (BSM/BR)' : `Amont Matières & Lots Fournisseurs (${trace.upstreamMaterials.length})`}</span>
                   </div>
                   {trace.upstreamMaterials.length === 0 ? (
@@ -1528,12 +1528,12 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   <span className="t-cap text-[var(--muted)]">
                     {noteSaved && (
                       <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                        <Check size={12} /> {isAr ? 'تم الحفظ' : 'Enregistré'}
+                        <Check size={20} strokeWidth={1.8} aria-hidden="true" /> {isAr ? 'تم الحفظ' : 'Enregistré'}
                       </span>
                     )}
                   </span>
                   {!isReadOnlyAuditor && (
-                    <Button type="button" tone="accent" size={36} leading={<Save size={13} />} onClick={handleSaveNotes}>
+                    <Button type="button" tone="accent" size={36} leading={<Save size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleSaveNotes}>
                       {isAr ? 'حفظ الملاحظات' : 'Enregistrer'}
                     </Button>
                   )}
@@ -1597,7 +1597,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
-                  <Printer size={20} />
+                  <Printer size={20} strokeWidth={1.8} aria-hidden="true" />
                 </div>
                 <h3 className="font-semibold t-card text-[var(--ink)]">
                   {isAr ? 'بطاقة التتبع المرافقة للورشة (Fiche Suiveuse)' : "Fiche Suiveuse d'Atelier & Ordre de Travail"}
@@ -1608,7 +1608,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   type="button"
                   tone="soft"
                   size={36}
-                  leading={<Download size={14} />}
+                  leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={async () => {
                     const blob = await renderCardOrLabelPngBlob({
                       title: `${retainedOrderForFiche.orderNumber} · ${retainedOrderForFiche.productName}`,
@@ -1626,7 +1626,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   type="button"
                   tone="soft"
                   size={36}
-                  leading={<Download size={14} />}
+                  leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => {
                     const svg = exportCompositeCardSvgMarkup({
                       title: `${retainedOrderForFiche.orderNumber} · ${retainedOrderForFiche.productName}`,
@@ -1644,7 +1644,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   type="button"
                   tone="soft"
                   size={36}
-                  leading={<Share2 size={14} />}
+                  leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setShareOrder(retainedOrderForFiche)}
                 >
                   {isAr ? 'مشاركة' : 'Partager'}
@@ -1653,7 +1653,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   type="button"
                   tone="accent"
                   size={36}
-                  leading={<Printer size={14} />}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => window.print()}
                 >
                   {isAr ? 'طباعة' : 'Imprimer'}
@@ -1664,7 +1664,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   onClick={() => setOrderForFiche(null)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             </div>

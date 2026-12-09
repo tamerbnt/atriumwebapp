@@ -230,7 +230,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
           <div className="flex items-center gap-3">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold">
-              <Boxes size={20} />
+              <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h2 className="t-pod font-semibold text-[var(--ink)]">
@@ -244,7 +244,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
             data-sq-border="none"
             className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"
           >
-            <X size={20} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -275,17 +275,17 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
                 {
                   value: 'entree',
                   label: t('trading_stock_be'),
-                  icon: <TrendingUp size={15} />,
+                  icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
                 },
                 {
                   value: 'sortie',
                   label: t('trading_stock_bs'),
-                  icon: <TrendingDown size={15} />,
+                  icon: <TrendingDown size={16} strokeWidth={2} aria-hidden="true" />,
                 },
                 {
                   value: 'transfert',
                   label: t('trading_stock_bt'),
-                  icon: <ArrowRight size={15} />,
+                  icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
                 },
               ]}
             />
@@ -374,7 +374,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
                 data-sq-border="none"
                 className="inline-flex items-center gap-1 px-2.5 py-1 t-small font-medium bg-[var(--pri)]/10 text-[var(--brand-text)] hover:bg-[var(--pri)]/20 transition-colors"
               >
-                <Plus size={13} />
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('trading_stock_add_item')}</span>
               </button>
             </div>
@@ -417,9 +417,9 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
                       type="button"
                       onClick={() => removeItemRow(idx)}
                       disabled={items.length <= 1}
-                      className="p-2 text-[var(--muted)] hover:text-rose-600 disabled:opacity-30 transition-colors cursor-pointer"
+                      className="p-2 text-[var(--muted)] hover:text-rose-600 disabled:opacity-40 transition-colors cursor-pointer"
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -473,7 +473,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
               type="submit"
               variant="primary"
               size="sm"
-              icon={<CheckCircle size={15} />}
+              icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {t('trading_stock_btn_validate')}
             </AtriumButton>

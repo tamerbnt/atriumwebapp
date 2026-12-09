@@ -540,11 +540,11 @@ export const VenueRentersView: React.FC = () => {
         renderCell: (renter) => (
           <div className="space-y-0.5 t-cap">
             <div className="flex items-center gap-2 text-[var(--atr-ink-2)] tabular-nums t-cap">
-              <Phone size={12} className="text-[var(--muted)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span>{renter.phone}</span>
             </div>
             <div className="flex items-center gap-2 text-[var(--muted)] truncate t-cap">
-              <Mail size={12} className="text-[var(--muted)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Mail size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{renter.email}</span>
             </div>
           </div>
@@ -608,12 +608,12 @@ export const VenueRentersView: React.FC = () => {
   return (
     <div className="space-y-6">
       <ScreenHeaderBar
-        icon={<Users size={22} />}
+        icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('venue_renters_page_title')}
         primaryAction={{
           label: t('venue_renters_btn_add'),
           onClick: handleOpenAdd,
-          icon: <Plus size={15} strokeWidth={2.5} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 'new-venue-renter',
         }}
       />
@@ -756,7 +756,7 @@ export const VenueRentersView: React.FC = () => {
                   {
                     id: 'cr80_badges',
                     label: isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges',
-                    icon: <QrCode size={14} />,
+                    icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (ids) => {
                       const chosen = rentalRenters.filter((r) => ids.has(r.id));
                       if (chosen.length > 0) setBulkSmartPassRenters(chosen);
@@ -822,7 +822,7 @@ export const VenueRentersView: React.FC = () => {
             {
               id: 'book',
               label: isAr ? 'حجز قاعة' : isFr ? 'Réserver' : 'Book',
-              icon: <Calendar size={14} />,
+              icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => {
                 setBookingRenterId(r.id);
                 setIsBookingModalOpen(true);
@@ -831,7 +831,7 @@ export const VenueRentersView: React.FC = () => {
             {
               id: 'edit',
               label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={14} />,
+              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleOpenEdit(r),
             },
           ]}
@@ -839,7 +839,7 @@ export const VenueRentersView: React.FC = () => {
             {
               id: 'book',
               label: isAr ? 'حجز قاعة' : isFr ? 'Réserver' : 'Book',
-              icon: <Calendar size={13} />,
+              icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => {
                 setBookingRenterId(r.id);
                 setIsBookingModalOpen(true);
@@ -848,7 +848,7 @@ export const VenueRentersView: React.FC = () => {
             {
               id: 'edit',
               label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={13} />,
+              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleOpenEdit(r),
             },
           ]}
@@ -943,7 +943,7 @@ export const VenueRentersView: React.FC = () => {
                     <KineticEmptyStateMotion motionKey={`venue-renter-${renter.id}`}>
                       <EmptyState
                         variant="compact"
-                        icon={<Calendar />}
+                        icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={
                           isAr
                             ? 'لا توجد حجوزات حالياً'
@@ -972,7 +972,7 @@ export const VenueRentersView: React.FC = () => {
 
                 <InspectorWideButton
                   label={isAr ? 'حجز قاعة جديدة' : isFr ? 'Nouvelle réservation' : 'New Booking'}
-                  icon={<Calendar size={14} />}
+                  icon={<Calendar size={16} strokeWidth={2} aria-hidden="true" />}
                   tone="accent"
                   onClick={() => {
                     setBookingRenterId(renter.id);
@@ -1061,7 +1061,7 @@ export const VenueRentersView: React.FC = () => {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <InspectorWideButton
                       label={isAr ? 'طباعة وصل الكفالة' : isFr ? 'Imprimer Reçu Caution (A4)' : 'Print Caution Receipt (A4)'}
-                      icon={<Printer size={14} />}
+                      icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="accent"
                       onClick={() => {
                         setCautionPrintFormat('a4');
@@ -1070,7 +1070,7 @@ export const VenueRentersView: React.FC = () => {
                     />
                     <InspectorWideButton
                       label={isAr ? 'تذكرة حرارية 80mm' : isFr ? 'Ticket Caution 80mm' : '80mm Caution Ticket'}
-                      icon={<Printer size={14} />}
+                      icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => {
                         setCautionPrintFormat('80mm');
                         setCautionPrintRenter(renter);
@@ -1089,7 +1089,7 @@ export const VenueRentersView: React.FC = () => {
                   {
                     id: 'book',
                     label: isAr ? 'حجز قاعة' : isFr ? 'Réserver' : 'Book',
-                    icon: <Calendar size={15} />,
+                    icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: true,
                     onClick: () => {
                       setBookingRenterId(renter.id);
@@ -1099,13 +1099,13 @@ export const VenueRentersView: React.FC = () => {
                   {
                     id: 'edit',
                     label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-                    icon: <Edit2 size={15} />,
+                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleOpenEdit(renter),
                   },
                   {
                     id: 'caution_print',
                     label: isAr ? 'وصل الكفالة' : isFr ? 'Reçu Caution' : 'Caution Receipt',
-                    icon: <Printer size={15} />,
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => {
                       setCautionPrintFormat('a4');
                       setCautionPrintRenter(renter);
@@ -1116,7 +1116,7 @@ export const VenueRentersView: React.FC = () => {
                         {
                           id: 'smartpass',
                           label: isAr ? 'بطاقة الدخول' : isFr ? 'Badge / Pass QR' : 'Smart Access Pass',
-                          icon: <QrCode size={15} />,
+                          icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => setSmartPassRenter(renter),
                         },
                       ]
@@ -1220,7 +1220,7 @@ export const VenueRentersView: React.FC = () => {
                 onClick={() => setIsAddModalOpen(false)}
                 className="w-8 h-8 rounded-full bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
               >
-                <X size={15} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSaveRenter} className="p-6 space-y-4">
@@ -1318,7 +1318,7 @@ export const VenueRentersView: React.FC = () => {
                 >
                   {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
                 </button>
-                <AtriumButton type="submit" variant="primary" icon={<Check size={14} />}>
+                <AtriumButton type="submit" variant="primary" icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
                   {renterToEdit
                     ? isAr
                       ? 'تحديث البيانات'

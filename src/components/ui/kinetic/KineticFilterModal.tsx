@@ -74,7 +74,7 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
         <div className="flex items-center justify-between pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] shrink-0">
           <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
             <div className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-full bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)] shadow-2xs shrink-0">
-              <SlidersHorizontal size={16} strokeWidth={1.5} />
+              <SlidersHorizontal size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <span className="t-dialog text-[var(--text-1)] truncate">
               {dialogTitle}
@@ -90,7 +90,7 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
                 onClick={onResetFilters}
                 className="t-small font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline flex items-center gap-[var(--s1,4px)] cursor-pointer transition-colors px-[var(--s2,8px)] h-[var(--btn-sm-h,32px)]"
               >
-                <RotateCcw size={16} strokeWidth={1.5} />
+                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                 <span>
                   {language === 'ar' ? 'إعادة ضبط' : language === 'fr' ? 'Réinitialiser' : 'Reset'}
                 </span>
@@ -103,7 +103,7 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
               className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors"
               aria-label="Close filters"
             >
-              <X size={16} strokeWidth={1.5} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>

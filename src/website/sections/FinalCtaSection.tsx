@@ -65,7 +65,7 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({
               rel="noopener noreferrer"
               className="btn b1 sm gh-dark no-underline inline-flex items-center gap-2"
             >
-              <MessageCircle size={15} />
+              <MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>WhatsApp</span>
             </a>
           )}

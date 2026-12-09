@@ -235,7 +235,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
               </span>
               {staff.status === 'active' && (
                 <span className="pill inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--ok-bg)] text-[var(--ok-fg)]">
-                  <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
+                  <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                   {isAr ? 'في الخدمة' : isEn ? 'In Service' : 'En Poste'}
                 </span>
               )}
@@ -314,7 +314,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                           ? 'Clock In Now'
                           : "Pointer l'entrée"
                       }
-                      icon={<Clock className="w-4 h-4" strokeWidth={1.5} />}
+                      icon={<Clock size={16} strokeWidth={2} aria-hidden="true" />}
                       tone={activeStaff.isClockedInToday ? 'dark' : 'accent'}
                       onClick={() => punchStaffAttendance(activeStaff.id)}
                     />
@@ -393,7 +393,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                   ) : (
                     <InspectorCard>
                       <div className="py-[var(--s5,20px)] text-center flex flex-col items-center gap-[var(--s2,8px)]">
-                        <Lock className="w-5 h-5 text-[var(--text-2)]" strokeWidth={1.75} />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-2)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         <p className="t-small font-semibold text-[var(--text-1)]">
                           {isAr ? 'بيانات مقيدة للإدارة' : isEn ? 'Restricted Compensation Data' : 'Données salariales restreintes'}
                         </p>
@@ -444,21 +444,21 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                         {
                           id: 'freeze',
                           label: isAr ? 'تجميد' : isEn ? 'Pause' : 'Suspendre accès',
-                          icon: <PauseCircle className="w-4 h-4 text-[var(--atr-warn)]" strokeWidth={1.5} />,
+                          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-warn)]"><PauseCircle size={16} strokeWidth={2} aria-hidden="true" /></span>,
                           disabled: activeStaff.status === 'frozen',
                           onClick: () => handleLifecycleAction('freeze', activeStaff.id),
                         },
                         {
                           id: 'leave',
                           label: isAr ? 'عطلة' : isEn ? 'Leave' : 'Mettre en congé',
-                          icon: <Plane className="w-4 h-4 text-[var(--info-fg)]" strokeWidth={1.5} />,
+                          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Plane size={16} strokeWidth={2} aria-hidden="true" /></span>,
                           disabled: activeStaff.status === 'vacation' || activeStaff.status === 'on_leave',
                           onClick: () => handleLifecycleAction('vacation', activeStaff.id),
                         },
                         {
                           id: 'end',
                           label: isAr ? 'إنهاء العقد' : isEn ? 'Terminate' : 'Fin de contrat',
-                          icon: <AlertTriangle className="w-4 h-4 text-[var(--atr-danger)]" strokeWidth={1.5} />,
+                          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><AlertTriangle size={16} strokeWidth={2} aria-hidden="true" /></span>,
                           disabled: activeStaff.status === 'terminated',
                           onClick: () => handleLifecycleAction('terminate', activeStaff.id),
                         },
@@ -474,7 +474,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
             {
               id: 'punch',
               label: isAr ? 'تسجيل الحضور' : isEn ? 'Clock In' : 'Pointer présence',
-              icon: <Clock className="w-4 h-4" strokeWidth={1.5} />,
+              icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
               primary: true,
               onClick: () => punchStaffAttendance(activeStaff.id),
             },
@@ -483,20 +483,20 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                   {
                     id: 'edit',
                     label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                    icon: <Edit className="w-4 h-4" strokeWidth={1.5} />,
+                    icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
                     onClick: () => onEdit(activeStaff),
                   },
                   {
                     id: 'leave',
                     label: isAr ? 'عطلة' : isEn ? 'Set Leave' : 'Congé',
-                    icon: <Plane className="w-4 h-4 text-[var(--info-fg)]" strokeWidth={1.5} />,
+                    icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Plane size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
                     disabled: activeStaff.status === 'vacation' || activeStaff.status === 'on_leave',
                     onClick: () => handleLifecycleAction('vacation', activeStaff.id),
                   },
                   {
                     id: 'freeze',
                     label: isAr ? 'تجميد' : isEn ? 'Pause' : 'Suspendre',
-                    icon: <PauseCircle className="w-4 h-4 text-[var(--atr-warn)]" strokeWidth={1.5} />,
+                    icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-warn)]"><PauseCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
                     disabled: activeStaff.status === 'frozen',
                     onClick: () => handleLifecycleAction('freeze', activeStaff.id),
                   },
@@ -505,7 +505,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                   {
                     id: 'badge',
                     label: isAr ? 'البادج' : isEn ? 'Verified' : 'Badge actif',
-                    icon: <BadgeCheck className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />,
+                    icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><BadgeCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
                     onClick: () =>
                       handleCopyToast(
                         activeStaff.badgeToken || activeStaff.cardId || activeStaff.id.slice(0, 8)
@@ -527,7 +527,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                 <InspectorCard>
                   <InspectorKeyValue
                     label={isAr ? 'الوظيفة' : isEn ? 'Role' : 'Poste / Fonction'}
-                    icon={<Briefcase className="w-4 h-4" strokeWidth={1.5} />}
+                    icon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={activeStaff.role || 'Staff'}
                   />
                   <InspectorKeyValue
@@ -569,21 +569,21 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                 <InspectorCard>
                   <InspectorKeyValue
                     label={isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone'}
-                    icon={<Phone className="w-4 h-4" strokeWidth={1.5} />}
+                    icon={<Phone size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={activeStaff.phoneNumber || '—'}
                     copyText={activeStaff.phoneNumber}
                     onCopied={handleCopyToast}
                   />
                   <InspectorKeyValue
                     label={isAr ? 'البريد' : isEn ? 'Email' : 'E-mail'}
-                    icon={<Mail className="w-4 h-4" strokeWidth={1.5} />}
+                    icon={<Mail size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={activeStaff.email || '—'}
                     copyText={activeStaff.email}
                     onCopied={handleCopyToast}
                   />
                   <InspectorKeyValue
                     label={isAr ? 'العنوان' : isEn ? 'Address' : 'Adresse'}
-                    icon={<MapPin className="w-4 h-4" strokeWidth={1.5} />}
+                    icon={<MapPin size={20} strokeWidth={1.8} aria-hidden="true" />}
                     value={activeStaff.address || staffBranch?.name || '—'}
                     mono={false}
                     isLast={!activeStaff.emergencyContactName}

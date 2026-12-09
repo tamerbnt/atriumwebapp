@@ -93,7 +93,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
               </span>
             </div>
             <div data-sq="tile" data-sq-border="none" className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0">
-              <Shield size={20} strokeWidth={1.75} />
+              <Shield size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
           </div>
         </div>
@@ -120,7 +120,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
             type="submit"
             variant="primary"
             size="md"
-            icon={<Sparkles size={16} strokeWidth={1.5} />}
+            icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
             className="w-full"
           >
             {t('voucher_redeem_btn', language)}
@@ -141,9 +141,9 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
             }`}
           >
             {resultMessage.success ? (
-              <CheckCircle2 size={16} strokeWidth={1.5} className="shrink-0 text-emerald-500" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             ) : (
-              <AlertCircle size={16} strokeWidth={1.5} className="shrink-0 text-rose-500" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             )}
             <span>{resultMessage.text}</span>
           </div>

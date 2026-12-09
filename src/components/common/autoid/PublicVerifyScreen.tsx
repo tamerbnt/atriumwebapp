@@ -221,13 +221,13 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
         >
           <div className="flex items-center gap-3 min-w-0">
             {loading ? (
-              <QrCode className="w-6 h-6 text-[var(--muted)] animate-pulse shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><QrCode size={20} strokeWidth={1.8} aria-hidden="true" className="animate-pulse shrink-0" /></span>
             ) : isSignedValid ? (
-              <ShieldCheck className="w-6 h-6 text-[var(--ok-fg)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             ) : isExpired ? (
-              <Clock className="w-6 h-6 text-amber-700 dark:text-amber-400 shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             ) : (
-              <ShieldAlert className="w-6 h-6 text-[var(--atr-danger)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             )}
             <div className="min-w-0">
               <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--muted)]">
@@ -370,7 +370,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
               variant="secondary"
               size="sm"
               onClick={handleCopyUrl}
-              icon={copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              icon={copied ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {copied
                 ? language === 'ar' ? 'تم النسخ' : language === 'fr' ? 'Lien copié' : 'Link copied'
@@ -380,7 +380,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
               variant="secondary"
               size="sm"
               onClick={handleDownloadPng}
-              icon={<Download className="w-3.5 h-3.5" />}
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
             >
               PNG
             </AtriumButton>
@@ -388,7 +388,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
               variant="secondary"
               size="sm"
               onClick={handleDownloadSvg}
-              icon={<FileCode2 className="w-3.5 h-3.5" />}
+              icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
             >
               SVG
             </AtriumButton>
@@ -396,7 +396,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
               variant="secondary"
               size="sm"
               onClick={handlePrint}
-              icon={<Printer className="w-3.5 h-3.5" />}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {language === 'ar' ? 'طباعة' : language === 'fr' ? 'Imprimer' : 'Print'}
             </AtriumButton>
@@ -408,7 +408,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={() => onOpenInWorkspace(parsed)}
-                icon={<ArrowRight className="w-3.5 h-3.5" />}
+                icon={<ArrowRight size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {language === 'ar' ? 'فتح في مساحة العمل' : language === 'fr' ? 'Ouvrir dans l’espace' : 'Open in workspace'}
               </AtriumButton>

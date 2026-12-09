@@ -391,7 +391,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
       />
 
       <ScreenHeaderBar
-        icon={<GraduationCap size={22} />}
+        icon={<GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isRtl ? 'الحضور السريع' : isEn ? 'Roll Call Kiosk' : 'Appel Rapide'}
         secondaryActions={
           <div className="flex items-center gap-2 flex-wrap">
@@ -415,7 +415,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 onClick={() => setIsPinModalOpen(true)}
                 className="h-10 px-4 [--sq-stroke:#fcd34d] dark:[--sq-stroke:#b45309] bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 t-small font-semibold flex items-center gap-2 hover:bg-amber-100 cursor-pointer"
               >
-                <Unlock size={14} />
+                <Unlock size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isRtl ? 'إلغاء القفل (PIN)' : 'Déverrouiller (PIN)'}</span>
               </button>
             ) : null}
@@ -425,7 +425,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
           !isSessionLocked
             ? {
                 label: isRtl ? 'تأكيد وقفل ورقة الحضور' : "Valider & Verrouiller l'Appel",
-                icon: <CheckCircle2 size={16} />,
+                icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: handleSubmitRollCall,
                 dataAction: 'edu-rollcall',
               }
@@ -472,7 +472,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
               className="bg-[var(--pod)] p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 t-cap"
             >
               <div className="flex items-center gap-2">
-                <BookOpen size={16} className="text-[var(--brand-text)] shrink-0" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><BookOpen size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <div>
                   <span className="t-cap text-[var(--muted)] block">
                     {isRtl ? 'الفوج / الدورة' : 'Promotion'}
@@ -483,7 +483,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <MapPin size={16} className="text-emerald-600 shrink-0" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <div>
                   <span className="t-cap text-[var(--muted)] block">
                     {isRtl ? 'القاعة' : 'Salle'}
@@ -494,7 +494,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Clock size={16} className="text-blue-600 shrink-0" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <div>
                   <span className="t-cap text-[var(--muted)] block">
                     {isRtl ? 'التوقيت' : 'Horaires'}
@@ -505,7 +505,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Users size={16} className="text-indigo-600 shrink-0" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <div>
                   <span className="t-cap text-[var(--muted)] block">
                     {isRtl ? 'الأستاذ المعين' : 'Formateur'}
@@ -530,9 +530,9 @@ export const AcademyRollCallKiosk: React.FC = () => {
             data-sq-border="none"
             disabled={isSessionLocked}
             onClick={handleMarkAllPresent}
-            className="h-10 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white t-small font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+            className="h-10 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white t-small font-semibold flex items-center gap-2 cursor-pointer transition-colors"
           >
-            <Check size={16} />
+            <Check size={16} strokeWidth={2} aria-hidden="true" />
             <span>{isRtl ? 'تحديد الكل حاضرون بلمسة واحدة' : 'Tout Marquer Présent (1 Clic)'}</span>
           </button>
           <span className="t-cap text-[var(--muted)] hidden sm:inline">
@@ -548,7 +548,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
               data-sq-border="solid"
               className="relative h-10 bg-[var(--card)]"
             >
-              <Search size={15} className="absolute start-3 top-3 text-[var(--muted)] pointer-events-none" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 top-3 pointer-events-none" /></span>
               <input
                 type="text"
                 value={searchQuery}
@@ -566,7 +566,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
             className="h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-90 shrink-0"
             title={isRtl ? 'مسح بطاقة الطالب QR / NFC' : 'Scanner Badge Étudiant QR / NFC / RFID'}
           >
-            <QrCode size={15} />
+            <QrCode size={16} strokeWidth={2} aria-hidden="true" />
             <span className="hidden md:inline">{isRtl ? 'مسح البطاقات' : isEn ? 'Scan Cards' : 'Scanner Badges'}</span>
           </button>
           <ListAdvancedMenuButton
@@ -702,7 +702,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     onClick={() => setNotifyingStudent(student)}
                     className="flex items-center gap-1 px-2 py-1 bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 font-semibold cursor-pointer transition-colors"
                   >
-                    <MessageCircle size={12} />
+                    <MessageCircle size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{isRtl ? 'إشعار الولي' : "Avis d'absence"}</span>
                   </button>
                 </div>
@@ -792,7 +792,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-rose-100 text-rose-700 flex items-center justify-center"
               >
-                <MessageCircle size={20} />
+                <MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="t-label font-semibold text-[var(--ink)]">
                 {isRtl ? 'إشعار فوري بغياب الطالب' : "Notification d'Absence Immédiate"}
@@ -829,7 +829,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 type="button"
                 tone="success"
                 size={40}
-                leading={<Send size={14} />}
+                leading={<Send size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => handleSendGuardianAlert(retainedNotifyingStudent)}
               >
                 {isRtl ? 'إرسال عبر واتساب' : 'Envoyer WhatsApp'}

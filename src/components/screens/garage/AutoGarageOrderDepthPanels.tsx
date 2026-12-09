@@ -214,7 +214,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               variant="primary"
               size="sm"
               className="w-full"
-              icon={<CheckCircle2 size={15} />}
+              icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
               disabled={isApproved}
               onClick={() => {
                 approveWorkOrderEstimate(order.id, approverName);
@@ -249,7 +249,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               corner={12}
             />
             <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold cursor-pointer">
-              <Camera size={15} />
+              <Camera size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>{L('Attach Inspection Photo', 'Joindre Photo Diagnostic', 'إرفاق صورة تشخيص')}</span>
               <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
             </label>
@@ -257,7 +257,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               variant="secondary"
               size="sm"
               className="w-full"
-              icon={<Plus size={14} />}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => {
                 if (!photoCaption.trim()) return;
                 attachEstimatePhoto(order.id, {
@@ -292,7 +292,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
                       className="text-black/50 hover:text-rose-500 p-0.5 cursor-pointer"
                       aria-label="Remove photo"
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -327,7 +327,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               variant="primary"
               size="sm"
               className="w-full"
-              icon={<Wrench size={14} />}
+              icon={<Wrench size={16} strokeWidth={2} aria-hidden="true" />}
               disabled={!selectedCatalog || Boolean(order.isLockedInvoiced)}
               onClick={() => {
                 if (!selectedCatalog) return;
@@ -390,7 +390,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
                 variant="secondary"
                 size="sm"
                 className="w-full bg-rose-600 text-white hover:bg-rose-700"
-                icon={<Square size={14} />}
+                icon={<Square size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={handleStopBayTimer}
               >
                 {L(
@@ -404,7 +404,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
                 variant="secondary"
                 size="sm"
                 className="w-full"
-                icon={<Play size={14} />}
+                icon={<Play size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={handleStartBayTimer}
               >
                 {L('Start Bay Time Clock', 'Démarrer Chrono Atelier', 'بدء توقيت العمل')}
@@ -467,7 +467,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
             variant="secondary"
             size="sm"
             className="w-full"
-            icon={<Sparkles size={14} />}
+            icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
             disabled={!detailingPackages.find((p) => p.id === selectedDetailingId) || Boolean(order.isLockedInvoiced)}
             onClick={() => {
               const pkg = detailingPackages.find((p) => p.id === selectedDetailingId);
@@ -548,7 +548,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
             variant="secondary"
             size="sm"
             className="w-full"
-            icon={<ShieldAlert size={14} />}
+            icon={<ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => {
               if (!claimNumber.trim()) {
                 showToast({
@@ -622,7 +622,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
             variant="primary"
             size="sm"
             className="w-full"
-            icon={<ClipboardCheck size={14} />}
+            icon={<ClipboardCheck size={16} strokeWidth={2} aria-hidden="true" />}
             onClick={() => {
               const pvNumber = `PV-${new Date().getFullYear()}-${String(inspectionPvs.length + 1).padStart(4, '0')}`;
               createInspectionPv({

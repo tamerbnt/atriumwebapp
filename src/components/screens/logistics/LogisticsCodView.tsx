@@ -454,7 +454,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         {
           id: 'inspect',
           label: isAr ? 'تفاصيل' : 'Détails',
-          icon: <Eye className="w-[15px] h-[15px]" />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: (e) => handleSelectShipment(s, e.currentTarget),
         },
         ...(!isSettled && !isReadOnlyAuditor
@@ -462,7 +462,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               {
                 id: 'settle',
                 label: isAr ? 'تحويل' : 'Virer',
-                icon: <Send className="w-[15px] h-[15px]" />,
+                icon: <Send size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => handleSettle(s.id, s.merchantName || s.recipientName, net),
               },
             ]
@@ -470,13 +470,13 @@ export const LogisticsCodView: React.FC<any> = () => {
         {
           id: 'receipt',
           label: isAr ? 'وصل' : 'Reçu',
-          icon: <Printer className="w-[15px] h-[15px]" />,
+          icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setReceiptShipment(s),
         },
         {
           id: 'pin',
           label: pinnedIds.has(s.id) ? 'Détacher' : 'Épingler',
-          icon: <Pin className="w-[15px] h-[15px]" />,
+          icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleTogglePin(s),
         },
       ];
@@ -492,7 +492,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         {
           id: 'inspect',
           label: isAr ? 'فتح الكشف' : 'Décompte COD',
-          icon: <Eye className="w-3.5 h-3.5" />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleSelectShipment(s),
         },
         ...(!isSettled && !isReadOnlyAuditor
@@ -500,7 +500,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               {
                 id: 'settle',
                 label: isAr ? 'تحويل للمتجر' : 'Virer Net',
-                icon: <Send className="w-3.5 h-3.5" />,
+                icon: <Send size={20} strokeWidth={1.8} aria-hidden="true" />,
                 onClick: () => handleSettle(s.id, s.merchantName || s.recipientName, net),
               },
             ]
@@ -508,13 +508,13 @@ export const LogisticsCodView: React.FC<any> = () => {
         {
           id: 'sms',
           label: isAr ? 'إشعار التاجر' : 'Avis SMS',
-          icon: <Share2 className="w-3.5 h-3.5" />,
+          icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setTrackingShipment(s),
         },
         {
           id: 'pin',
           label: pinnedIds.has(s.id) ? 'Détacher' : 'Épingler',
-          icon: <Pin className="w-3.5 h-3.5" />,
+          icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleTogglePin(s),
         },
       ];
@@ -663,7 +663,7 @@ export const LogisticsCodView: React.FC<any> = () => {
           const b = resolveRecordBranch(s, branchesById, currentBranch, language);
           return (
             <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
-              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -753,11 +753,11 @@ export const LogisticsCodView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<CreditCard size={22} />}
+        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'تحصيل COD' : isEn ? 'COD Cash' : 'Caisse COD'}
         primaryAction={{
           label: isAr ? 'بريد الجزائر SFP 01 / B1' : 'Export CCP SFP 01',
-          icon: <Building2 size={14} />,
+          icon: <Building2 size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => setIsSfp01ModalOpen(true),
           dataAction: 'open-sfp01-modal',
         }}
@@ -766,7 +766,7 @@ export const LogisticsCodView: React.FC<any> = () => {
             variant="outline"
             size="sm"
             onClick={handleExportCsv}
-            icon={<ArrowUpRight size={14} />}
+            icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'تصدير كشف التسوية' : 'Bordereau Marchands'}
           </AtriumButton>
@@ -942,7 +942,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                 ? undefined
                 : {
                     label: isAr ? 'تحويل المستحقات' : 'Virer Net',
-                    icon: <Send size={14} />,
+                    icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (ids) => {
                       const prevSettled = cloneSnapshot(settledIds);
                       const nextSettled = Array.from(new Set([...prevSettled, ...Array.from(ids)]));
@@ -981,7 +981,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                       {
                         id: 'settle',
                         label: isAr ? 'تحويل للمتجر' : 'Virer Net',
-                        icon: <Send size={14} />,
+                        icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                         variant: 'primary' as const,
                         onClick: () => handleSettle(s.id, s.merchantName || s.recipientName, net),
                       },
@@ -990,13 +990,13 @@ export const LogisticsCodView: React.FC<any> = () => {
                 {
                   id: 'receipt',
                   label: isAr ? 'وصل التحويل' : 'Reçu Virement',
-                  icon: <Printer size={14} />,
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setReceiptShipment(s),
                 },
                 {
                   id: 'sms',
                   label: isAr ? 'إشعار التاجر' : 'Avis SMS',
-                  icon: <Share2 size={14} />,
+                  icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setTrackingShipment(s),
                 },
               ];
@@ -1147,7 +1147,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               {
                 id: 'receipt',
                 label: 'Reçu',
-                icon: <Printer className="w-[15px] h-[15px]" />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   showToast(isAr ? 'طباعة محضر التبرئة' : 'Impression décharge', 'info');
                   window.print();
@@ -1156,7 +1156,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               {
                 id: 'pin',
                 label: pinnedDischargeIds.has(d.id) ? 'Détacher' : 'Épingler',
-                icon: <Pin className="w-[15px] h-[15px]" />,
+                icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleTogglePinDischarge(d.id),
               },
             ]}
@@ -1164,7 +1164,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               {
                 id: 'receipt',
                 label: 'Reçu',
-                icon: <Printer className="w-3.5 h-3.5" />,
+                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
                   showToast(isAr ? 'طباعة محضر التبرئة' : 'Impression décharge', 'info');
                   window.print();
@@ -1173,7 +1173,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               {
                 id: 'pin',
                 label: pinnedDischargeIds.has(d.id) ? 'Détacher' : 'Épingler',
-                icon: <Pin className="w-3.5 h-3.5" />,
+                icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleTogglePinDischarge(d.id),
               },
             ]}
@@ -1208,7 +1208,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                 variant="primary"
                 size="sm"
                 onClick={() => setIsSfp01ModalOpen(true)}
-                icon={<Building2 size={14} />}
+                icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
               >
                 {isAr ? 'تصدير SFP 01' : 'Générer Fichier ASCII'}
               </AtriumButton>
@@ -1329,7 +1329,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                     {
                       id: 'execute',
                       label: 'Exécuter',
-                      icon: <Send className="w-[15px] h-[15px]" />,
+                      icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleExecuteRemittance(r.id),
                     },
                   ]
@@ -1337,7 +1337,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               {
                 id: 'pin',
                 label: pinnedRemittanceIds.has(r.id) ? 'Détacher' : 'Épingler',
-                icon: <Pin className="w-[15px] h-[15px]" />,
+                icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleTogglePinRemittance(r.id),
               },
             ]}
@@ -1347,7 +1347,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                     {
                       id: 'execute',
                       label: 'Exécuter',
-                      icon: <Send className="w-3.5 h-3.5" />,
+                      icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleExecuteRemittance(r.id),
                     },
                   ]
@@ -1355,7 +1355,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               {
                 id: 'pin',
                 label: pinnedRemittanceIds.has(r.id) ? 'Détacher' : 'Épingler',
-                icon: <Pin className="w-3.5 h-3.5" />,
+                icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleTogglePinRemittance(r.id),
               },
             ]}
@@ -1406,7 +1406,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                               : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
-                          {driver.employmentType === 'salaried' ? <Truck size={18} /> : <UserCheck size={18} />}
+                          {driver.employmentType === 'salaried' ? <Truck size={20} strokeWidth={1.8} aria-hidden="true" /> : <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
                         </div>
                         <div className="min-w-0">
                           <h3 className="font-semibold t-label text-[var(--ink)] truncate">
@@ -1611,7 +1611,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                             {
                               id: 'settle',
                               label: isAr ? 'تحويل للمتجر' : 'Virer Net',
-                              icon: <Send size={16} />,
+                              icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                               primary: true,
                               onClick: () => handleSettle(s.id, s.merchantName || s.recipientName, net),
                             },
@@ -1620,13 +1620,13 @@ export const LogisticsCodView: React.FC<any> = () => {
                       {
                         id: 'receipt',
                         label: isAr ? 'وصل التحويل' : 'Reçu Virement',
-                        icon: <Printer size={16} />,
+                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => setReceiptShipment(s),
                       },
                       {
                         id: 'sms',
                         label: isAr ? 'إشعار التاجر' : 'Avis SMS',
-                        icon: <Share2 size={16} />,
+                        icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => setTrackingShipment(s),
                       },
                     ]}
@@ -1635,7 +1635,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label={isAr ? 'تصدير بريد الجزائر SFP 01' : 'Exporter Bordereau CCP SFP 01'}
-                    icon={<Building2 size={14} />}
+                    icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() => setIsSfp01ModalOpen(true)}
                   />

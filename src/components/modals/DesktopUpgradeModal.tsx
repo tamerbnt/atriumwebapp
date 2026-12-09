@@ -328,7 +328,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
           aria-label={closeLabel}
           className="absolute top-3.5 right-3.5 rtl:right-auto rtl:left-3.5 z-20 w-10 h-10 rounded-full flex items-center justify-center text-[#CFC6BC] hover:text-[#FBF8F5] bg-[#100D0B]/70 hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
         >
-          <X size={18} strokeWidth={1.75} />
+          <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
         {networkMode === 'force_skeleton' ? (
@@ -386,9 +386,9 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                     color: '#100D0B',
                     boxShadow: `0 0 34px -4px ${ctx.accentHex}85, 0 12px 26px -10px rgba(0, 0, 0, 0.85)`,
                   }}
-                  className="min-h-[44px] px-7 py-2.5 rounded-full text-[14.5px] font-semibold tracking-[0.01em] inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-4"
+                  className="min-h-[44px] px-7 py-2.5 rounded-full text-[14.5px] font-semibold tracking-[0.01em] inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
                 >
-                  <Sparkles size={15} strokeWidth={2} style={{ color: '#100D0B' }} />
+                  <Sparkles style={{ color: '#100D0B' }} size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{ctx.primaryCtaLabel}</span>
                 </button>
 
@@ -400,11 +400,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                   className="min-h-[40px] px-3 inline-flex items-center justify-center gap-1.5 text-[13px] font-medium text-[#B9AFA4] hover:text-[#FBF8F5] transition-colors cursor-pointer"
                 >
                   <span>{ctx.secondaryLinkLabel}</span>
-                  <ChevronDown
-                    size={14}
-                    strokeWidth={1.8}
-                    className={`transition-transform duration-150 ${isDrawerOpen ? 'rotate-180' : ''}`}
-                  />
+                  <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-150 ${isDrawerOpen ? 'rotate-180' : ''}`} />
                 </button>
               </div>
 
@@ -525,12 +521,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                         {(activeTierSpec.unlockBullets[language] || activeTierSpec.unlockBullets.en).map(
                           (item) => (
                             <li key={item} className="flex items-center gap-2">
-                              <Check
-                                size={14}
-                                strokeWidth={2.2}
-                                style={{ color: activeTierSpec.hex }}
-                                className="shrink-0"
-                              />
+                              <Check style={{ color: activeTierSpec.hex }} size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                               <span>{item}</span>
                             </li>
                           )
@@ -546,7 +537,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                         htmlFor="atrium-upgrade-voucher-input"
                         className="text-[12px] font-medium text-[#CFC6BC] flex items-center gap-1.5"
                       >
-                        <KeyRound size={13} strokeWidth={1.8} style={{ color: ctx.tierHex }} />
+                        <KeyRound style={{ color: ctx.tierHex }} size={20} strokeWidth={1.8} aria-hidden="true" />
                         <span>
                           {language === 'ar'
                             ? 'تفعيل قسيمة الترخيص (20 خانة)'
@@ -595,7 +586,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                           backgroundColor: activeTierSpec.hex,
                           color: '#100D0B',
                         }}
-                        className="min-h-[42px] px-4 rounded-[12px] text-[13px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-opacity shrink-0"
+                        className="min-h-[42px] px-4 rounded-[12px] text-[13px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shrink-0"
                       >
                         {language === 'ar'
                           ? 'تفعيل'
@@ -647,9 +638,9 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                         }`}
                       >
                         {voucherStatus.success ? (
-                          <CheckCircle2 size={16} strokeWidth={1.8} className="shrink-0 text-emerald-400 mt-0.5" />
+                          <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" className="shrink-0 mt-0.5" /></span>
                         ) : (
-                          <AlertCircle size={16} strokeWidth={1.8} className="shrink-0 text-rose-400 mt-0.5" />
+                          <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
                         )}
                         <span>{voucherStatus.text}</span>
                       </div>
@@ -665,7 +656,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                       className="w-full min-h-[40px] flex items-center justify-between gap-2 text-[12.5px] font-medium text-[#CFC6BC] hover:text-[#FBF8F5] cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <Laptop size={15} strokeWidth={1.7} style={{ color: ctx.tierHex }} />
+                        <Laptop style={{ color: ctx.tierHex }} size={16} strokeWidth={2} aria-hidden="true" />
                         <span>
                           {language === 'ar'
                             ? 'تطبيق سطح المكتب والنسخ الاحتياطي السحابي'
@@ -674,11 +665,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                             : 'Desktop App & Cloud Sync'}
                         </span>
                       </span>
-                      <ChevronDown
-                        size={15}
-                        strokeWidth={1.8}
-                        className={`transition-transform duration-150 ${showDesktopTools ? 'rotate-180' : ''}`}
-                      />
+                      <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-150 ${showDesktopTools ? 'rotate-180' : ''}`} />
                     </button>
 
                     {showDesktopTools && (
@@ -688,9 +675,9 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                             type="button"
                             onClick={() => handleDownload('windows')}
                             disabled={downloadingPlatform !== null}
-                            className="min-h-[42px] px-3.5 rounded-[12px] bg-white/10 hover:bg-white/15 border border-white/10 text-[12.5px] font-medium text-[#FBF8F5] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                            className="min-h-[42px] px-3.5 rounded-[12px] bg-white/10 hover:bg-white/15 border border-white/10 text-[12.5px] font-medium text-[#FBF8F5] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
                           >
-                            <Download size={14} strokeWidth={1.8} />
+                            <Download size={16} strokeWidth={2} aria-hidden="true" />
                             <span>
                               {downloadingPlatform === 'windows'
                                 ? language === 'ar'
@@ -706,9 +693,9 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                             type="button"
                             onClick={() => handleDownload('mac')}
                             disabled={downloadingPlatform !== null}
-                            className="min-h-[42px] px-3.5 rounded-[12px] bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[12.5px] font-medium text-[#E6DFD7] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                            className="min-h-[42px] px-3.5 rounded-[12px] bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[12.5px] font-medium text-[#E6DFD7] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
                           >
-                            <Download size={14} strokeWidth={1.8} />
+                            <Download size={16} strokeWidth={2} aria-hidden="true" />
                             <span>
                               {downloadingPlatform === 'mac'
                                 ? language === 'ar'
@@ -735,14 +722,14 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                             className="min-h-[36px] px-2.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:underline"
                             style={{ color: ctx.tierHex }}
                           >
-                            <FileDown size={14} strokeWidth={1.8} />
+                            <FileDown size={16} strokeWidth={2} aria-hidden="true" />
                             <span>JSON</span>
                           </button>
                         </div>
 
                         {exportedStatus && (
                           <div className="px-3 py-2 rounded-[10px] bg-emerald-950/50 border border-emerald-500/30 text-[12px] text-emerald-200 flex items-center gap-2">
-                            <CheckCircle2 size={14} strokeWidth={1.8} className="text-emerald-400 shrink-0" />
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" className="shrink-0" /></span>
                             <span>{exportedStatus}</span>
                           </div>
                         )}

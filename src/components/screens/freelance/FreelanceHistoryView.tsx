@@ -222,13 +222,13 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
 
   return (
     <VerticalHistoryScaffold<FreelanceLedgerItem>
-      icon={<History size={22} />}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={l3('سجل النشاط المستقل', 'Historique Solo & Facturation', 'Freelance Activity History')}
       primaryAction={
         canOpenShop
           ? {
               label: l3('الفواتير', 'Factures', 'Invoices'),
-              icon: <FileText size={16} />,
+              icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setScreen('shop'),
             }
           : undefined
@@ -311,7 +311,7 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
         detailCol3: { heading: l3('المبلغ', 'Montant', 'Amount'), primaryText: it.amountValue > 0 ? formatMoney(it.amountValue, it.currency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
-        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
+        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
       filterSections={
         stats.branchOptions.length > 0

@@ -526,7 +526,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
       />
 
       <ScreenHeaderBar
-        icon={<Wrench size={22} />}
+        icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المحطة 03' : isEn ? 'Station 03' : 'Poste 03'}
         secondaryActions={
           <LiveSelect
@@ -565,9 +565,9 @@ export const ManufacturingWorkstationView: React.FC = () => {
             ? 'Workshop Andon Alert'
             : "Appel Chef d'Atelier (Andon)",
           icon: andonActive ? (
-            <BellRing size={16} className="animate-spin" />
+            <BellRing size={16} strokeWidth={2} aria-hidden="true" className="animate-spin" />
           ) : (
-            <AlertTriangle size={16} />
+            <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />
           ),
           onClick: () => (andonActive ? handleCancelAndon() : handleTriggerAndon('AndonStop')),
           dataAction: 'andon-alert',
@@ -583,7 +583,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
             className="bg-red-600 text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3">
-              <BellRing size={20} className="animate-bounce shrink-0" />
+              <BellRing size={20} strokeWidth={1.8} aria-hidden="true" className="animate-bounce shrink-0" />
               <div>
                 <p className="t-small font-semibold">
                   {openAlerts[0]?.alertNumber || 'ANDN'} — {openAlerts[0]?.workstationName || 'Poste 03 CNC'}
@@ -750,7 +750,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                         }}
                         className="w-full py-2 px-3 bg-[var(--card)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
-                        <Eye size={14} className="text-[var(--brand-text)]" />
+                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Eye size={16} strokeWidth={2} aria-hidden="true" /></span>
                         <span>
                           {isAr ? 'معاينة أمر التصنيع والمواصفات' : isEn ? 'Inspect MO & Specs' : 'Inspecter OF / Specs'}
                         </span>
@@ -769,7 +769,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
               <div data-sq="card" data-sq-border="none" className="bg-[var(--card)] p-3 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <KeyRound size={17} className="text-[var(--brand-text)] shrink-0" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><KeyRound size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                     <h3 className="t-label font-semibold text-[var(--ink)]">
                       {isAr ? 'تعريف المشغل (PIN)' : isEn ? 'Operator PIN Login' : 'Authentification Opérateur (PIN)'}
                     </h3>
@@ -837,7 +837,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
               <div data-sq="card" data-sq-border="none" className="bg-[var(--card)] p-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck size={18} className="text-[var(--brand-text)] shrink-0" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                   <h3 className="t-label font-semibold text-[var(--ink)]">
                     {isAr
                       ? 'إجراءات السلامة والوقاية (قانون 88-07)'
@@ -931,7 +931,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
             <div className="sq-elev-card">
               <div data-sq="card" data-sq-border="none" className="bg-[var(--card)] p-6 sm:p-8 flex flex-col items-center justify-center text-center space-y-6">
               <div className="flex items-center gap-2 t-small font-semibold text-[var(--muted)]">
-                <Clock size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>
                   {isAr
                     ? 'عداد وقت التشغيل النشط'
@@ -974,7 +974,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                       onClick={handleStartTimer}
                       className="w-full h-16 bg-[var(--pri)] hover:bg-[var(--pri-h)] active:scale-[0.98] text-[var(--on-pri)] font-semibold t-card flex items-center justify-center gap-3 transition-all cursor-pointer"
                     >
-                      <Play size={22} fill="currentColor" />
+                      <Play size={16} strokeWidth={2} aria-hidden="true" />
                       <span>
                         {isAr ? 'بدء تشغيل الدورة' : isEn ? 'Start Cycle' : 'Démarrer Cycle'}
                       </span>
@@ -990,7 +990,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                       onClick={handlePauseTimer}
                       className="w-full h-16 bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-semibold t-card flex items-center justify-center gap-3 transition-all cursor-pointer"
                     >
-                      <Pause size={22} fill="currentColor" />
+                      <Pause size={16} strokeWidth={2} aria-hidden="true" />
                       <span>{isAr ? 'إيقاف مؤقت' : isEn ? 'Pause Cycle' : 'Mettre en Pause'}</span>
                     </button>
                   </div>
@@ -1009,7 +1009,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                         : 'bg-[var(--chip)] text-black/45 dark:text-white/40 cursor-not-allowed'
                     }`}
                   >
-                    <CheckCircle2 size={22} />
+                    <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                     <span>
                       {isAr
                         ? 'إنهاء وتسجيل القطع'
@@ -1061,7 +1061,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                 type="button"
                 variant="outline"
                 size="sm"
-                icon={<PackageX size={14} />}
+                icon={<PackageX size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => handleTriggerAndon('MaterialShortage')}
               >
                 {isAr ? 'إبلاغ عن نقص مادة أولية' : isEn ? 'Report Material Shortage' : 'Signaler Rupture Matière'}
@@ -1074,7 +1074,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <h2 className="t-pod text-[var(--text-1)] dark:text-white flex items-center gap-2">
-            <CalendarClock size={18} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CalendarClock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>
               {isAr ? 'الصيانة الوقائية للآلات GMAO' : isEn ? 'Preventive Machine Maintenance' : 'Maintenance Préventive Machines (GMAO)'}
             </span>
@@ -1132,7 +1132,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                       type="button"
                       size="sm"
                       variant="primary"
-                      icon={<Check size={13} />}
+                      icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
                       className="w-full justify-center"
                       onClick={() => {
                         completeMaintenanceTicket({
@@ -1152,7 +1152,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                       type="button"
                       size="sm"
                       variant="outline"
-                      icon={<CalendarClock size={13} />}
+                      icon={<CalendarClock size={16} strokeWidth={2} aria-hidden="true" />}
                       className="w-full justify-center"
                       onClick={() => {
                         const ticket = scheduleMaintenanceTicket({
@@ -1191,7 +1191,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-3">
                   <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold">
-                    <CheckCircle2 size={22} />
+                    <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
                   </div>
                   <div>
                     <h3 className="t-pod font-semibold text-[var(--ink)]">
@@ -1212,7 +1212,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                   onClick={() => setIsFinishModalOpen(false)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
 
@@ -1271,7 +1271,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                   data-testid="mfg-excess-scrap-alert"
                   className="p-3 rounded-[var(--r-ctl,12px)] bg-red-50 dark:bg-red-950/35 border border-red-400/50 text-red-800 dark:text-red-200 t-cap flex items-start gap-2"
                 >
-                  <ShieldAlert size={16} className="shrink-0 mt-0.5" />
+                  <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                   <div>
                     <div className="font-semibold">
                       {isAr
@@ -1445,7 +1445,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                         ? isAr ? 'إلغاء نداء أندون' : isEn ? 'Resolve Andon Alert' : 'Résoudre Alerte Andon'
                         : isAr ? 'إرسال نداء أندون' : isEn ? 'Trigger Andon Alert' : 'Déclencher Appel Andon'
                     }
-                    icon={<AlertTriangle size={14} />}
+                    icon={<AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />}
                     tone={andonActive ? 'dark' : 'accent'}
                     onClick={() => (andonActive ? handleCancelAndon() : handleTriggerAndon('AndonStop'))}
                   />
@@ -1472,7 +1472,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                 <InspectorSection index={1}>
                   <InspectorWideButton
                     label={isAr ? 'تصريح الإنتاج والخردة' : isEn ? 'Declare Output & Scrap' : 'Déclarer Pièces & Rebuts'}
-                    icon={<CheckCircle2 size={14} />}
+                    icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={handleOpenFinishModal}
                   />
@@ -1489,26 +1489,26 @@ export const ManufacturingWorkstationView: React.FC = () => {
                       ? {
                           id: 'pause',
                           label: isAr ? 'إيقاف مؤقت' : isEn ? 'Pause' : 'Pause',
-                          icon: <Pause size={15} />,
+                          icon: <Pause size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: handlePauseTimer,
                         }
                       : {
                           id: 'start',
                           label: isAr ? 'تشغيل' : isEn ? 'Start' : 'Démarrer',
-                          icon: <Play size={15} />,
+                          icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: handleStartTimer,
                         },
                     {
                       id: 'declare',
                       label: isAr ? 'تسجيل' : isEn ? 'Declare' : 'Déclarer',
-                      icon: <CheckCircle2 size={15} />,
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: handleOpenFinishModal,
                     },
                     {
                       id: 'andon',
                       label: andonActive ? 'Clôturer' : 'Andon',
-                      icon: <AlertTriangle size={15} />,
+                      icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => (andonActive ? handleCancelAndon() : handleTriggerAndon('AndonStop')),
                     },
                   ]}

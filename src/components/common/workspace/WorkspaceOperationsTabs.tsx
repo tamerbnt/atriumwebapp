@@ -323,7 +323,7 @@ export const WorkspaceCustomersTab: React.FC<{
       {
         id: 'open',
         label: otxt(language, 'Open Customer', 'Ouvrir', 'فتح'),
-        icon: <ArrowUpRight className="w-4 h-4" />,
+        icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () =>
           onDrilldown(
             r.businessId,
@@ -340,7 +340,7 @@ export const WorkspaceCustomersTab: React.FC<{
       {
         id: 'open',
         label: otxt(language, 'Open Customer', 'Ouvrir dossier', 'فتح الملف'),
-        icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+        icon: <ArrowUpRight size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () =>
           onDrilldown(
             r.businessId,
@@ -400,7 +400,7 @@ export const WorkspaceCustomersTab: React.FC<{
           'Périmètre Client Isolé par Établissement',
           'نطاق العملاء المعزول لكل منشأة'
         )}
-        icon={<Users size={16} />}
+        icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
       >
         <div
           data-sq="card"
@@ -441,7 +441,7 @@ export const WorkspaceCustomersTab: React.FC<{
                 'السر المهني مفعل: تم إخفاء بيانات الاتصال الحساسة في العرض الموحد.'
               )}
             >
-              <Lock size={14} className="shrink-0" />
+              <Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               <span>
                 {otxt(language, 'Privacy sealed', 'Secret pro actif', 'السر المهني مفعل')}
               </span>
@@ -785,7 +785,7 @@ export const WorkspaceCustomersTab: React.FC<{
               {
                 id: 'follow',
                 label: otxt(language, 'Follow up', 'Suivre', 'متابعة'),
-                icon: <ArrowUpRight className="w-4 h-4" />,
+                icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => activeBiz && onDrilldown(activeBiz.id, ld.facilityId, 'registrations', ld.fullName),
               },
             ]}
@@ -793,7 +793,7 @@ export const WorkspaceCustomersTab: React.FC<{
               {
                 id: 'follow',
                 label: otxt(language, 'Open Registrations', 'Ouvrir inscriptions', 'فتح التسجيلات'),
-                icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => activeBiz && onDrilldown(activeBiz.id, ld.facilityId, 'registrations', ld.fullName),
               },
             ]}
@@ -804,7 +804,7 @@ export const WorkspaceCustomersTab: React.FC<{
       {displaySubView === 'segments' && (
         <DashboardPod
           title={otxt(language, 'Customer Segments Breakdown', 'Segmentation Clientèle', 'شرائح العملاء')}
-          icon={<Users size={16} />}
+          icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
             <DashboardMetricCard
@@ -838,7 +838,7 @@ export const WorkspaceCustomersTab: React.FC<{
             'Consentement & Canaux (Loi 18-07)',
             'الموافقات وقنوات التواصل'
           )}
-          icon={<ShieldCheck size={16} />}
+          icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
             <DashboardMetricCard
@@ -1255,7 +1255,7 @@ export const WorkspaceSalesTab: React.FC<{
               {
                 id: 'open',
                 label: otxt(language, 'Open', 'Ouvrir', 'فتح'),
-                icon: <ArrowUpRight className="w-4 h-4" />,
+                icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () =>
                   onDrilldown(r.businessId, r.branchId, resolveWorkspaceDrilldownScreen(r.category, 'sale'), r.number),
               },
@@ -1264,7 +1264,7 @@ export const WorkspaceSalesTab: React.FC<{
               {
                 id: 'open',
                 label: otxt(language, 'Open Screen', 'Ouvrir écran', 'فتح الشاشة'),
-                icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () =>
                   onDrilldown(r.businessId, r.branchId, resolveWorkspaceDrilldownScreen(r.category, 'sale'), r.number),
               },
@@ -1522,7 +1522,7 @@ export const WorkspaceFinanceTab: React.FC<{
 
       <DashboardPod
         title={otxt(language, 'Receivables Aging Buckets', 'Détail de la Balance Âgée', 'تفصيل أعمار الذمم')}
-        icon={<Wallet size={16} />}
+        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
       >
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-[var(--card-gap,12px)]">
           <DashboardMetricCard
@@ -1668,7 +1668,7 @@ export const WorkspaceFinanceTab: React.FC<{
               {
                 id: 'finance',
                 label: otxt(language, 'Open Finance', 'Finances', 'المالية'),
-                icon: <ArrowUpRight className="w-4 h-4" />,
+                icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => onDrilldown(r.id, r.defaultBranchId, 'finance', r.name),
               },
             ]}
@@ -1676,7 +1676,7 @@ export const WorkspaceFinanceTab: React.FC<{
               {
                 id: 'finance',
                 label: otxt(language, 'Open Business Finance', 'Ouvrir finances', 'فتح المالية'),
-                icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => onDrilldown(r.id, r.defaultBranchId, 'finance', r.name),
               },
             ]}
@@ -1830,7 +1830,7 @@ export const WorkspaceStockTab: React.FC<{
             'Transfert de stock inter-succursales',
             'تحويل مخزون بين الفروع'
           )}
-          icon={<ArrowRightLeft size={16} />}
+          icon={<ArrowRightLeft size={20} strokeWidth={1.8} aria-hidden="true" />}
         >
           <form
             onSubmit={handleSubmitTransfer}
@@ -1874,7 +1874,7 @@ export const WorkspaceStockTab: React.FC<{
                   onChange={setTrfQty}
                 />
               </div>
-              <AtriumButton type="submit" size="md" variant="primary" icon={<Plus size={14} />}>
+              <AtriumButton type="submit" size="md" variant="primary" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {otxt(language, 'Create', 'Créer', 'إنشاء')}
               </AtriumButton>
             </div>
@@ -1996,7 +1996,7 @@ export const WorkspaceStockTab: React.FC<{
                 acts.push({
                   id: 'dispatch',
                   label: otxt(language, 'Dispatch', 'Expédier', 'إرسال'),
-                  icon: <Send className="w-4 h-4" />,
+                  icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onTransitionTransfer(trf.id, 'dispatch'),
                 });
               }
@@ -2004,7 +2004,7 @@ export const WorkspaceStockTab: React.FC<{
                 acts.push({
                   id: 'receive',
                   label: otxt(language, 'Receive', 'Réceptionner', 'استلام'),
-                  icon: <Package className="w-4 h-4" />,
+                  icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onTransitionTransfer(trf.id, 'receive'),
                 });
               }
@@ -2016,7 +2016,7 @@ export const WorkspaceStockTab: React.FC<{
                 acts.push({
                   id: 'dispatch',
                   label: otxt(language, 'Dispatch', 'Expédier', 'إرسال'),
-                  icon: <Send className="w-3.5 h-3.5" />,
+                  icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onTransitionTransfer(trf.id, 'dispatch'),
                 });
               }
@@ -2024,7 +2024,7 @@ export const WorkspaceStockTab: React.FC<{
                 acts.push({
                   id: 'receive',
                   label: otxt(language, 'Receive', 'Réceptionner', 'استلام'),
-                  icon: <Package className="w-3.5 h-3.5" />,
+                  icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => onTransitionTransfer(trf.id, 'receive'),
                 });
               }
@@ -2326,7 +2326,7 @@ export const WorkspaceStaffTab: React.FC<{
                 {
                   id: 'open',
                   label: otxt(language, 'Open', 'Ouvrir', 'فتح'),
-                  icon: <ArrowUpRight className="w-4 h-4" />,
+                  icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () =>
                     onDrilldown(biz.id, br.id, resolveWorkspaceDrilldownScreen(biz.category, 'staff'), s.fullName),
                 },
@@ -2340,7 +2340,7 @@ export const WorkspaceStaffTab: React.FC<{
                 {
                   id: 'open',
                   label: otxt(language, 'Open Staff Screen', 'Ouvrir équipe', 'فتح شاشة الفريق'),
-                  icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                  icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () =>
                     onDrilldown(biz.id, br.id, resolveWorkspaceDrilldownScreen(biz.category, 'staff'), s.fullName),
                 },

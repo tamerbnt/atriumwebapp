@@ -179,7 +179,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
         <div className="flex items-center gap-2.5">
-          <Clock size={18} className="text-emerald-700 dark:text-emerald-400" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
           <div>
             <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">
               {t('legal_depth_time_billing_title', language)}
@@ -271,7 +271,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
           <AtriumButton
             type="submit"
             variant="primary"
-            icon={<Plus size={14} />}
+            icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
             className="w-full justify-center whitespace-nowrap shrink-0"
           >
             {t('legal_depth_log_time_btn', language)}
@@ -309,9 +309,9 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 dark:text-stone-200 hover:text-emerald-700 whitespace-nowrap shrink-0"
           >
             {selectedIds.length > 0 && selectedIds.length === unbilledEntries.length ? (
-              <CheckSquare size={14} className="text-emerald-600" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckSquare size={16} strokeWidth={2} aria-hidden="true" /></span>
             ) : (
-              <Square size={14} />
+              <Square size={16} strokeWidth={2} aria-hidden="true" />
             )}
             <span>{t('legal_depth_select_all_unbilled', language)}</span>
           </button>
@@ -362,7 +362,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
               size="sm"
               disabled={isReadOnlyAuditor || selectedIds.length === 0}
               onClick={handleConvertToInvoice}
-              icon={<Receipt size={14} />}
+              icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
               className="whitespace-nowrap shrink-0"
             >
               {t('legal_depth_generate_invoice_btn', language)} ({formatMoney(previewTotalTtcDzd, businessCurrency)})
@@ -454,7 +454,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
                             aria-label={`delete-${entry.id}`}
                             className="p-1 text-stone-400 hover:text-red-600"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                           </button>
                         )}
                       </td>
@@ -479,7 +479,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
                   className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-xs"
                 >
                   <div className="flex items-center gap-2.5">
-                    <FileText size={14} className="text-emerald-700 dark:text-emerald-400" />
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <span className="font-mono font-semibold text-stone-900 dark:text-stone-100">
                       {inv.invoiceNumber}
                     </span>
@@ -499,7 +499,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
                       variant="outline"
                       size="sm"
                       onClick={() => setInvoiceToPrint(inv)}
-                      icon={<Printer size={13} />}
+                      icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                       className="whitespace-nowrap shrink-0"
                     >
                       {t('legal_depth_print_invoice', language)}

@@ -189,31 +189,31 @@ export const WmsWorkspace: React.FC = () => {
       {
         value: 'lots',
         label: t('phase2_wms_tab_lots', L('Lots & FEFO', 'Lots & FEFO', 'الدفعات وFEFO')),
-        icon: <Layers size={14} />,
+        icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: lots.length,
       },
       {
         value: 'bins_serials',
         label: t('phase2_wms_tab_bins_serials', L('Bins & Serials', 'Emplacements & Séries', 'الرفوف والتسلسل')),
-        icon: <Barcode size={14} />,
+        icon: <Barcode size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: binsSerialsCount,
       },
       {
         value: 'transfers_counts',
         label: t('phase2_wms_tab_transfers_counts', L('Transfers & Counts', 'Transferts & Inventaires', 'التحويلات والجرد')),
-        icon: <ArrowLeftRight size={14} />,
+        icon: <ArrowLeftRight size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: transfersCountsCount,
       },
       {
         value: 'rules_landed',
         label: t('phase2_wms_tab_rules_landed', L('Reorder, Units & Landed Cost', 'Réassort, Unités & Approche', 'التموين والوحدات والتكلفة')),
-        icon: <Ship size={14} />,
+        icon: <Ship size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: reorderRulesCount,
       },
       {
         value: 'consignment',
         label: t('phase2_wms_tab_consignment', L('Returnable Packaging', 'Emballages Consignés', 'العبوات المرتجعة')),
-        icon: <RefreshCw size={14} />,
+        icon: <RefreshCw size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: consignmentCount,
       },
     ],
@@ -239,7 +239,7 @@ export const WmsWorkspace: React.FC = () => {
               data-sq-border="none"
               className="w-9 h-9 bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)]"
             >
-              <Boxes size={18} />
+              <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div>
               <h3 className="t-small font-bold text-[var(--ink)]">
@@ -296,7 +296,7 @@ export const WmsWorkspace: React.FC = () => {
             <ScreenPod>
               <form onSubmit={handleCreateLot} className="space-y-3">
                 <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
-                  <Plus size={15} />
+                  <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{L('Register Lot / Batch', 'Enregistrer un Lot / Batch', 'تسجيل دفعة / مخزون')}</span>
                 </div>
                 <LabelSelect
@@ -357,7 +357,7 @@ export const WmsWorkspace: React.FC = () => {
                   value={lotSupplier}
                   onChange={setLotSupplier}
                 />
-                <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+                <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                   {L('Save Lot', 'Enregistrer le Lot', 'حفظ الدفعة')}
                 </AtriumButton>
               </form>
@@ -366,7 +366,7 @@ export const WmsWorkspace: React.FC = () => {
             <ScreenPod>
               <form onSubmit={handleFefoConsume} className="space-y-3">
                 <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
-                  <PackageCheck size={15} />
+                  <PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{L('Atomic FEFO Stock Dispatch', 'Sortie Stock Atomique FEFO', 'إخراج مخزون FEFO')}</span>
                 </div>
                 <LabelSelect
@@ -399,7 +399,7 @@ export const WmsWorkspace: React.FC = () => {
                     onChange={setConsumeRef}
                   />
                 </div>
-                <AtriumButton type="submit" variant="secondary" size="sm" icon={<PackageCheck size={14} />}>
+                <AtriumButton type="submit" variant="secondary" size="sm" icon={<PackageCheck size={16} strokeWidth={2} aria-hidden="true" />}>
                   {L('Consume FEFO', 'Déduire selon FEFO', 'خصم وفق FEFO')}
                 </AtriumButton>
                 {lastConsumeMsg && (
@@ -425,7 +425,7 @@ export const WmsWorkspace: React.FC = () => {
                     <AtriumButton
                       size="xs"
                       variant="secondary"
-                      icon={<Barcode size={12} />}
+                      icon={<Barcode size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() =>
                         setBatchPrintTargets(
                           fefoSortedLots.map((lot) => ({
@@ -450,7 +450,7 @@ export const WmsWorkspace: React.FC = () => {
                     <EmptyState
                       variant="compact"
                       tone="neutral"
-                      icon={<Layers />}
+                      icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
                       title={L('No active lots yet', 'Aucun lot actif', 'لا توجد دفعات نشطة')}
                       description={L(
                         'Register a lot on the left to enable FEFO expiry tracking.',
@@ -477,7 +477,7 @@ export const WmsWorkspace: React.FC = () => {
                         <AtriumButton
                           size="xs"
                           variant="secondary"
-                          icon={<Barcode size={13} />}
+                          icon={<Barcode size={16} strokeWidth={2} aria-hidden="true" />}
                           onClick={() =>
                             setPrintTarget({
                               code: `${lot.sku || lot.productId.slice(0, 8)}-${lot.lotNumber}`,
@@ -494,7 +494,7 @@ export const WmsWorkspace: React.FC = () => {
                         <AtriumButton
                           size="xs"
                           variant="secondary"
-                          icon={<ShieldAlert size={13} />}
+                          icon={<ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />}
                           onClick={() => setWmsLotRecallStatus(lot.id, 'quarantined', 'Manual quarantine')}
                         >
                           {L('Quarantine', 'Quarantaine', 'حجر')}
@@ -515,7 +515,7 @@ export const WmsWorkspace: React.FC = () => {
               {nonSellableLots.length > 0 && (
                 <div className="mt-4 pt-3 border-t border-[var(--atr-divider)]">
                   <div className="t-cap font-semibold text-[var(--atr-danger)] mb-2 flex items-center gap-1.5">
-                    <AlertTriangle size={14} />
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                     <span>{L('Blocked / Expired / Recalled Lots', 'Lots Bloqués / Expirés / Rappelés', 'دفعات محظورة / منتهية / مسترجعة')}</span>
                   </div>
                   <div className="space-y-2">

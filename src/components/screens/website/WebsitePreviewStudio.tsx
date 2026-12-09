@@ -162,11 +162,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
           </div>
 
           <div className="flex-1 max-w-md mx-auto px-3 py-1 rounded-[8px] border border-[var(--atr-divider)] bg-[var(--chip)] text-[var(--ink)] text-[11px] font-medium flex items-center justify-center gap-1.5 truncate">
-            <Globe
-              size={11}
-              style={{ color: site.draftContent.accentHex }}
-              className="shrink-0"
-            />
+            <Globe style={{ color: site.draftContent.accentHex }} size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             <span className="truncate">/s/{site.slug}</span>
             <span className="opacity-50">·</span>
             <span className="text-[10px] font-semibold opacity-75 uppercase shrink-0">
@@ -189,7 +185,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
               }
               onClick={() => setIsExpanded((prev) => !prev)}
             >
-              {isExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              {isExpanded ? <Minimize2 size={16} strokeWidth={2} aria-hidden="true" /> : <Maximize2 size={16} strokeWidth={2} aria-hidden="true" />}
             </Button>
 
             <a
@@ -200,7 +196,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
               style={{ color: site.draftContent.accentHex }}
               aria-label={publicSiteUrl}
             >
-              <ExternalLink size={12} />
+              <ExternalLink size={20} strokeWidth={1.8} aria-hidden="true" />
             </a>
           </div>
         </div>
@@ -341,7 +337,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                 data-sq-border="none"
                 className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0"
               >
-                <Eye size={17} />
+                <Eye size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <h2 className="t-pod text-[var(--ink)] truncate">
@@ -384,17 +380,17 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                 options={[
                   {
                     value: 'desktop',
-                    icon: <Monitor size={14} />,
+                    icon: <Monitor size={16} strokeWidth={2} aria-hidden="true" />,
                     label: L('Desktop', 'Bureau', 'حاسوب'),
                   },
                   {
                     value: 'tablet',
-                    icon: <Tablet size={14} />,
+                    icon: <Tablet size={16} strokeWidth={2} aria-hidden="true" />,
                     label: L('Tablet', 'Tablette', 'لوحي'),
                   },
                   {
                     value: 'mobile',
-                    icon: <Smartphone size={14} />,
+                    icon: <Smartphone size={16} strokeWidth={2} aria-hidden="true" />,
                     label: L('Mobile', 'Mobile', 'هاتف'),
                   },
                 ]}
@@ -421,7 +417,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                 type="button"
                 tone={qaMode === 'wireframe' ? 'accent' : 'soft'}
                 size="sm"
-                leading={<Palette size={14} />}
+                leading={<Palette size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() =>
                   setQaMode((prev) =>
                     prev === 'theme' ? 'wireframe' : 'theme'
@@ -442,9 +438,9 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                 size="sm"
                 leading={
                   isExpanded ? (
-                    <Minimize2 size={14} />
+                    <Minimize2 size={16} strokeWidth={2} aria-hidden="true" />
                   ) : (
-                    <Maximize2 size={14} />
+                    <Maximize2 size={16} strokeWidth={2} aria-hidden="true" />
                   )
                 }
                 onClick={() => setIsExpanded((prev) => !prev)}
@@ -456,7 +452,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                 type="button"
                 tone="soft"
                 size="sm"
-                leading={<PanelRightOpen size={14} />}
+                leading={<PanelRightOpen size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={(e) => onInspectPreviewDrawer(e.currentTarget)}
                 data-testid="website-inspect-preview-btn"
               >
@@ -476,7 +472,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
               className="px-3.5 py-2.5 bg-[var(--card)] border border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2.5"
             >
               <div className="flex items-center gap-2 text-xs text-[var(--ink)] min-w-0">
-                <Sparkles size={14} className="shrink-0 text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <span className="font-medium">
                   {emptyFillableCount} {s.hiddenSectionsNotice}
                 </span>
@@ -485,7 +481,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                 type="button"
                 tone="accent"
                 size="sm"
-                leading={<Sparkles size={13} />}
+                leading={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={onFillAllEmptySections}
               >
                 {s.fillEmptySections}
@@ -538,17 +534,17 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                       options={[
                         {
                           value: 'desktop',
-                          icon: <Monitor size={14} />,
+                          icon: <Monitor size={16} strokeWidth={2} aria-hidden="true" />,
                           label: L('Desktop', 'Bureau', 'حاسوب'),
                         },
                         {
                           value: 'tablet',
-                          icon: <Tablet size={14} />,
+                          icon: <Tablet size={16} strokeWidth={2} aria-hidden="true" />,
                           label: L('Tablet', 'Tablette', 'لوحي'),
                         },
                         {
                           value: 'mobile',
-                          icon: <Smartphone size={14} />,
+                          icon: <Smartphone size={16} strokeWidth={2} aria-hidden="true" />,
                           label: L('Mobile', 'Mobile', 'هاتف'),
                         },
                       ]}
@@ -575,7 +571,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                     type="button"
                     tone="accent"
                     size="sm"
-                    leading={<Minimize2 size={14} />}
+                    leading={<Minimize2 size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setIsExpanded(false)}
                   >
                     {s.studioCollapsePreview}

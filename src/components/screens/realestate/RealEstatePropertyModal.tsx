@@ -228,14 +228,14 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
       <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 md:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 text-[var(--ink)]">
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-4">
           <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Building2 className="w-5 h-5" /></div>
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></div>
             <div>
               <h3 className="font-semibold t-pod text-[var(--ink)]">
                 {propertyToEdit ? 'Modifier le Bien & Passeport Foncier' : 'Nouveau Bien Immobilier & Passeport Cadastral'}
               </h3>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 flex items-center justify-center text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
+          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 flex items-center justify-center text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
         </div>
         <div className="pb-1">
           <BeadTabs
@@ -249,13 +249,13 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
               {
                 value: 'cadastre',
                 label: '2. Cadastre & Titre',
-                icon: <ShieldCheck className="w-3.5 h-3.5" />,
+                icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
                 count: `${titleStrength.score}/100`,
               },
               {
                 value: 'media',
                 label: '3. Photos & Portails',
-                icon: <Globe className="w-3.5 h-3.5" />,
+                icon: <Globe size={16} strokeWidth={2} aria-hidden="true" />,
                 count: `${portalPreview.score}%`,
               },
             ]}
@@ -410,7 +410,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
                       placeholder="https://images.example.com/salon-hydra.jpg"
                     />
                   </div>
-                  <AtriumButton type="button" variant="secondary" icon={<ImagePlus size={14} />} onClick={handleAddPhotoUrl}>
+                  <AtriumButton type="button" variant="secondary" icon={<ImagePlus size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleAddPhotoUrl}>
                     Ajouter
                   </AtriumButton>
                 </div>
@@ -426,7 +426,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
                             onClick={() => setFeaturedPhotoUrl(url)}
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--r-check,6px)] cursor-pointer ${featuredPhotoUrl === url ? 'bg-[var(--pri)]/15 text-[var(--brand-text)] font-semibold' : 'text-[var(--muted)]'}`}
                           >
-                            <Star size={12} />
+                            <Star size={16} strokeWidth={2} aria-hidden="true" />
                             <span>{featuredPhotoUrl === url ? 'Principale' : 'Définir'}</span>
                           </button>
                           <button
@@ -435,7 +435,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
                             aria-label="Supprimer photo"
                             className="p-1 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded cursor-pointer"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -490,7 +490,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
             )}
             <div className="flex items-center gap-2">
               <AtriumButton variant="secondary" onClick={onClose} type="button">Annuler</AtriumButton>
-              <AtriumButton variant="primary" icon={<CheckCircle size={14} />} type="submit">Enregistrer le Bien</AtriumButton>
+              <AtriumButton variant="primary" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />} type="submit">Enregistrer le Bien</AtriumButton>
             </div>
           </div>
         </form>

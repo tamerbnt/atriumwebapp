@@ -495,7 +495,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
         sortable: true,
         renderCell: (a) => (
           <div className="flex items-center gap-2 min-w-0">
-            <Stethoscope size={12} className="text-[#0D9488] shrink-0" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span className="t-small font-semibold text-[var(--ink)] truncate">
               {a.doctorName}
             </span>
@@ -554,7 +554,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
-        icon={<Calendar size={22} />}
+        icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الأجندة' : 'Agenda'}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
@@ -569,7 +569,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                 title={isAr ? 'اليوم السابق' : 'Jour précédent'}
                 aria-label={isAr ? 'اليوم السابق' : 'Jour précédent'}
               >
-                <ChevronLeft size={16} />
+                <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
               </button>
               <input
                 type="date"
@@ -588,7 +588,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                 title={isAr ? 'اليوم التالي' : 'Jour suivant'}
                 aria-label={isAr ? 'اليوم التالي' : 'Jour suivant'}
               >
-                <ChevronRight size={16} />
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <div data-sq="ctl" data-sq-border="none" className="flex items-center gap-1 bg-[var(--pod)] p-[3px] t-cap">
@@ -614,7 +614,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
         }
         primaryAction={{
           label: isAr ? 'موعد جديد' : isFr ? 'Nouveau RDV' : 'New Appointment',
-          icon: <Plus size={15} strokeWidth={2.5} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => handleOpenBooking(undefined, undefined),
           dataAction: 'med-appointment',
         }}
@@ -745,28 +745,28 @@ export const MedicalAgendaView: React.FC<any> = () => {
               actions.push({
                 id: 'arrived',
                 label: isAr ? 'وصل' : 'Arrivé',
-                icon: <UserCheck size={13} />,
+                icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleStatusChange(apt, 'Arrived'),
               });
             } else if (apt.status === 'Arrived') {
               actions.push({
                 id: 'inroom',
                 label: isAr ? 'دخول' : 'En Salle',
-                icon: <Stethoscope size={13} />,
+                icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleStatusChange(apt, 'InRoom'),
               });
             } else if (apt.status === 'InRoom') {
               actions.push({
                 id: 'complete',
                 label: isAr ? 'إنهاء' : 'Terminer',
-                icon: <CheckCircle2 size={13} />,
+                icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleStatusChange(apt, 'Completed'),
               });
             }
             actions.push({
               id: 'pin',
               label: pinnedIds.has(apt.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-              icon: <Pin size={13} className={pinnedIds.has(apt.id) ? 'fill-current' : ''} />,
+              icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
               onClick: () => handleTogglePin(apt.id),
             });
             return actions;
@@ -777,21 +777,21 @@ export const MedicalAgendaView: React.FC<any> = () => {
               actions.push({
                 id: 'arrived',
                 label: isAr ? 'تسجيل الوصول' : 'Marquer Arrivé',
-                icon: <UserCheck size={14} />,
+                icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleStatusChange(apt, 'Arrived'),
               });
             } else if (apt.status === 'Arrived') {
               actions.push({
                 id: 'inroom',
                 label: isAr ? 'إدخال الغرفة' : 'Entrée en Salle',
-                icon: <Stethoscope size={14} />,
+                icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleStatusChange(apt, 'InRoom'),
               });
             }
             actions.push({
               id: 'pin',
               label: pinnedIds.has(apt.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
-              icon: <Pin size={14} className={pinnedIds.has(apt.id) ? 'fill-current' : ''} />,
+              icon: <Pin size={16} strokeWidth={2} aria-hidden="true"  />,
               onClick: () => handleTogglePin(apt.id),
             });
             return actions;
@@ -1023,19 +1023,19 @@ export const MedicalAgendaView: React.FC<any> = () => {
                         {
                           id: 'arrived',
                           label: isAr ? 'وصل' : 'Marquer Arrivé',
-                          icon: <UserCheck size={15} />,
+                          icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleStatusChange(apt, 'Arrived'),
                         },
                         {
                           id: 'inroom',
                           label: isAr ? 'في الغرفة' : 'En Salle',
-                          icon: <Stethoscope size={15} />,
+                          icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleStatusChange(apt, 'InRoom'),
                         },
                         {
                           id: 'new',
                           label: isAr ? 'حجز جديد' : 'Nouveau RDV',
-                          icon: <Plus size={15} />,
+                          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleOpenBooking(apt.doctorId, undefined),
                         },
                       ]}
@@ -1130,7 +1130,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                             ? 'Clôturer Consultation'
                             : 'Annuler le Rendez-vous'
                         }
-                        icon={nextSt === 'Cancelled' ? <XCircle size={15} /> : <CheckCircle2 size={15} />}
+                        icon={nextSt === 'Cancelled' ? <XCircle size={16} strokeWidth={2} aria-hidden="true" /> : <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                         tone={
                           nextSt === 'Cancelled' ? 'dark' : nextSt === 'InRoom' ? 'accent' : 'neutral'
                         }

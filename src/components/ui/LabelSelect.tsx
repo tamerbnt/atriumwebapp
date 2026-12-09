@@ -456,12 +456,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
             </span>
           </div>
 
-          <ChevronDown
-            size={16}
-            data-atr-chev=""
-            style={{ transition: 'none' }}
-            className="shrink-0 text-[var(--text-2)] dark:text-[var(--text-dark-2)]"
-          />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-2)] dark:text-[var(--text-dark-2)]"><ChevronDown data-atr-chev="" style={{ transition: 'none' }} size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
         </button>
 
         {name && <input type="hidden" name={name} value={controlledValue !== undefined ? String(controlledValue) : ''} />}
@@ -480,10 +475,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
           {showSearch && (
             <div className="pb-[var(--s2,8px)] mb-[var(--s1,4px)] border-b border-[var(--atr-line)]">
               <div className="relative flex items-center rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] focus-within:bg-[var(--card)] border border-[var(--line)] transition-colors">
-                <Search
-                  size={14}
-                  className="absolute start-3 text-[var(--muted)] pointer-events-none"
-                />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 pointer-events-none" /></span>
                 <input
                   ref={searchInputRef}
                   type="text"
@@ -511,7 +503,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
                     className="absolute end-2 text-[var(--muted)] hover:text-[var(--ink)] p-1 cursor-pointer"
                     aria-label="Clear search"
                   >
-                    <X size={12} />
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -555,7 +547,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
                 }}
               >
                 <span className="shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
-                  {advancedExpanded ? <ChevronUp size={15} /> : <Plus size={15} />}
+                  {advancedExpanded ? <ChevronUp size={16} strokeWidth={2} aria-hidden="true" /> : <Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 </span>
                 <span className={popoverClasses.text}>
                   <b>

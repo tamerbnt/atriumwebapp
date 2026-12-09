@@ -164,7 +164,7 @@ export const ManufacturingDashboardView: React.FC = () => {
                   : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
               }`}
             >
-              <Wrench size={13} />
+              <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>
                 {pmDueCount} {localizeText(language, 'PM à planifier', 'PM Due/Alert', 'صيانة وقائية')}
               </span>
@@ -173,7 +173,7 @@ export const ManufacturingDashboardView: React.FC = () => {
               data-testid="mfg-fg-released-badge"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--r-ctl-sm,10px)] t-cap font-semibold tabular-nums bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
             >
-              <PackageCheck size={13} />
+              <PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" />
               <span>
                 {releasedFgCount} {localizeText(language, 'Lots PF libérés', 'Released FG', 'منتج نهائي محرر')}
               </span>
@@ -182,7 +182,7 @@ export const ManufacturingDashboardView: React.FC = () => {
               <AtriumButton
                 variant="primary"
                 size="md"
-                icon={<Plus size={15} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsOrderModalOpen(true)}
               >
                 {localizeText(language, 'Nouvel OF', 'New Order', 'أمر تصنيع')}
@@ -202,7 +202,7 @@ export const ManufacturingDashboardView: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-red-700 dark:text-red-300 font-semibold t-small">
-              <AlertTriangle size={17} className="shrink-0" />
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               <span>
                 {localizeText(
                   language,
@@ -248,7 +248,7 @@ export const ManufacturingDashboardView: React.FC = () => {
                       type="button"
                       variant="primary"
                       size="sm"
-                      icon={<CheckCircle2 size={13} />}
+                      icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                       onClick={() => resolveAndonAlert(al.id, 'resolve', actorName)}
                     >
                       {localizeText(language, 'Résoudre', 'Resolve', 'حل التنبيه')}

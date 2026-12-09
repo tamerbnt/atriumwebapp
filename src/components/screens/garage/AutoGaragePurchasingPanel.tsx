@@ -175,7 +175,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-                <ShieldCheck size={18} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{L('Part Supplier Warranties & Expiration', 'Suivi Garanties Pièces Fournisseurs', 'ضمانات قطع الغيار')}</span>
               </h3>
               <p className="t-cap text-[var(--muted)] mt-0.5">
@@ -193,7 +193,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
               <EmptyState
                 variant="compact"
                 tone="neutral"
-                icon={<ShieldCheck size={20} />}
+                icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={L(
                   'No tracked part warranties yet',
                   'Aucune garantie pièce suivie',
@@ -270,18 +270,18 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Truck size={18} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Truck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{L('Approved Parts Suppliers', 'Fournisseurs Pièces Agréés', 'موردو قطع الغيار المعتمدون')}</span>
               </h3>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <AtriumButton variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => setIsSupplierModalOpen(true)}>
+              <AtriumButton variant="secondary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsSupplierModalOpen(true)}>
                 {L('New Supplier', 'Nouveau Fournisseur', 'مورد جديد')}
               </AtriumButton>
               <AtriumButton
                 variant="primary"
                 size="sm"
-                icon={<Package size={14} />}
+                icon={<Package size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   const firstPart = parts[0];
                   if (firstPart) {
@@ -301,7 +301,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
               <EmptyState
                 variant="compact"
                 tone="neutral"
-                icon={<Truck size={20} />}
+                icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={L(
                   'No parts suppliers added yet',
                   'Aucun fournisseur enregistré',
@@ -314,7 +314,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                 )}
                 primaryAction={{
                   label: L('New Supplier', 'Nouveau Fournisseur', 'مورد جديد'),
-                  icon: <Plus size={14} />,
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setIsSupplierModalOpen(true),
                 }}
               />
@@ -341,7 +341,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
       <ScreenPod>
         <div className="space-y-4">
           <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-            <FileCheck2 size={18} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{L('Purchase Orders & BL Goods Receipts', 'Bons de Commande & Réceptions BL', 'طلبيات الشراء ووصلات الاستلام')}</span>
           </h3>
           {purchaseOrders.length === 0 ? (
@@ -349,7 +349,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
               <EmptyState
                 variant="compact"
                 tone="neutral"
-                icon={<FileCheck2 size={20} />}
+                icon={<FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={L(
                   'No purchase orders recorded yet',
                   'Aucun bon de commande émis',
@@ -364,7 +364,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                   suppliers.length > 0 && parts.length > 0
                     ? {
                         label: L('New Supplier PO', 'Nouveau BC Fournisseur', 'أمر شراء جديد'),
-                        icon: <Package size={14} />,
+                        icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => {
                           const firstPart = parts[0];
                           if (firstPart) {
@@ -418,7 +418,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                           <AtriumButton
                             variant="primary"
                             size="sm"
-                            icon={<Check size={13} />}
+                            icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
                             onClick={() => {
                               setPoToReceive(po);
                               setBlNumber(`BL-${new Date().getFullYear()}-${String(purchaseOrders.length + 10).padStart(3, '0')}`);
@@ -443,7 +443,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
         <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">{L('Add Supplier', 'Nouveau Fournisseur', 'إضافة مورد')}</h3>
-            <button type="button" onClick={() => setIsSupplierModalOpen(false)} className="p-1 cursor-pointer"><X size={18} /></button>
+            <button type="button" onClick={() => setIsSupplierModalOpen(false)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
           </div>
           <form onSubmit={handleSaveSupplier} className="space-y-3">
             <LabelInput label={L('Company Name *', 'Raison Sociale *', 'اسم المورد *')} value={supName} onChange={setSupName} required />
@@ -464,7 +464,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
         <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">{L('Create Supplier PO', 'Émettre Bon de Commande', 'إنشاء طلبية شراء')}</h3>
-            <button type="button" onClick={() => setIsCreatePoOpen(false)} className="p-1 cursor-pointer"><X size={18} /></button>
+            <button type="button" onClick={() => setIsCreatePoOpen(false)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
           </div>
           <form onSubmit={handleSavePo} className="space-y-3">
             <LabelSelect
@@ -503,7 +503,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {L('Goods Receipt (BL)', 'Réception Marchandise (BL)', 'استلام وصل التسليم (BL)')} — {poToReceive.poNumber}
               </h3>
-              <button type="button" onClick={() => setPoToReceive(null)} className="p-1 cursor-pointer"><X size={18} /></button>
+              <button type="button" onClick={() => setPoToReceive(null)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleConfirmBlReceipt} className="space-y-3">
               <LabelInput
@@ -529,7 +529,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setPoToReceive(null)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm" icon={<Check size={14} />}>
+                <AtriumButton type="submit" variant="primary" size="sm" icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
                   {L('Confirm Stock Receipt', 'Valider Réception Stock', 'تأكيد الاستلام في المخزن')}
                 </AtriumButton>
               </div>

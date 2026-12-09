@@ -190,7 +190,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
           <div className="px-5 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
               <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--pri)]/12 text-[var(--brand-text)] flex items-center justify-center">
-                <PenTool className="w-4.5 h-4.5" />
+                <PenTool size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -209,7 +209,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
               aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -285,7 +285,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
                   onClick={handleClearCanvas}
                   className="t-cap text-[var(--brand-text)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{isAr ? 'مسح' : isEn ? 'Clear' : 'Effacer'}</span>
                 </button>
               </div>
@@ -311,13 +311,13 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
 
             <div data-sq="card" data-sq-border="none" className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]">
               <div className="t-cap text-[var(--atr-ink-2)] flex items-center gap-2 min-w-0">
-                <MapPin className="w-4 h-4 shrink-0 text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <span className="truncate">
                   {gpsStatus || (isAr ? 'إحداثيات GPS اختيارية' : isEn ? 'Optional GPS stamp' : 'Horodatage GPS optionnel')}
                 </span>
               </div>
               <AtriumButton type="button" variant="secondary" size="sm" onClick={handleCaptureGps}>
-                <MapPin className="w-3.5 h-3.5" />
+                <MapPin size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isAr ? 'التقاط GPS' : isEn ? 'Tag GPS' : 'Capturer GPS'}</span>
               </AtriumButton>
             </div>
@@ -340,7 +340,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
                 {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
               </AtriumButton>
               <AtriumButton type="submit" variant="primary" size="md">
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
                 <span>{isAr ? 'حفظ إثبات التسليم' : isEn ? 'Save POD & Update Status' : 'Valider POD & Mettre à jour'}</span>
               </AtriumButton>
             </div>

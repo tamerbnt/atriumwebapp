@@ -204,13 +204,13 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
 
   return (
     <VerticalHistoryScaffold<MfgLedgerItem>
-      icon={<History size={22} />}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={l3('سجل التصنيع والجودة', 'Historique Usine & Production', 'Manufacturing History')}
       primaryAction={
         canOpenScheduler
           ? {
               label: l3('أوامر التصنيع', 'Ordres OF', 'Production Orders'),
-              icon: <Factory size={16} />,
+              icon: <Factory size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setScreen('scheduler'),
             }
           : undefined
@@ -293,7 +293,7 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
         detailCol3: { heading: l3('التكلفة', 'Coût', 'Cost'), primaryText: it.amountDzd > 0 ? formatMoney(it.amountDzd, businessCurrency) : '—', secondaryText: it.status },
       })}
       getFanActions={(it) => [
-        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye className="w-[15px] h-[15px]" />, onClick: () => setSelectedItem(it) },
+        { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
       filterSections={
         stats.branchOptions.length > 0

@@ -572,7 +572,7 @@ export const VenueTimelineView: React.FC = () => {
               data-sq-border="none"
               className="p-2 text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <ChevronLeft size={16} className="rtl:rotate-180" />
+              <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
             </button>
             <button
               type="button"
@@ -598,7 +598,7 @@ export const VenueTimelineView: React.FC = () => {
               data-sq-border="none"
               className="p-2 text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <ChevronRight size={16} className="rtl:rotate-180" />
+              <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
             </button>
           </div>
           <span className="t-small font-semibold text-[var(--muted)]">
@@ -768,7 +768,7 @@ export const VenueTimelineView: React.FC = () => {
   return (
     <div className="space-y-6">
       <ScreenHeaderBar
-        icon={<CalendarIcon size={22} />}
+        icon={<CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('venue_timeline_matrix_title')}
         secondaryActions={
           <div className="flex items-center gap-2">
@@ -779,7 +779,7 @@ export const VenueTimelineView: React.FC = () => {
               data-sq-border="none"
               className="h-10 px-3 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <Download size={14} />
+              <Download size={16} strokeWidth={2} aria-hidden="true" />
               <span>{t('venue_depth_ical_export')}</span>
             </button>
             <button
@@ -792,7 +792,7 @@ export const VenueTimelineView: React.FC = () => {
               data-sq-border="none"
               className="h-10 px-3 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <Upload size={14} />
+              <Upload size={16} strokeWidth={2} aria-hidden="true" />
               <span>{t('venue_depth_ical_import')}</span>
             </button>
             {canAccessCloudDiagnostics && (
@@ -805,7 +805,7 @@ export const VenueTimelineView: React.FC = () => {
                 title="Inspect Supabase live tables and row writes"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <Cloud size={14} className="text-purple-600 dark:text-purple-400" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)] dark:text-[var(--info-fg)]"><Cloud size={16} strokeWidth={2} aria-hidden="true" /></span>
                 <span className="hidden sm:inline">Supabase</span>
               </button>
             )}
@@ -819,7 +819,7 @@ export const VenueTimelineView: React.FC = () => {
             setModalInitialHour(undefined);
             setIsBookingModalOpen(true);
           },
-          icon: <Plus size={16} strokeWidth={2.5} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction: 'new-timeline-booking',
         }}
       />
@@ -1008,7 +1008,7 @@ export const VenueTimelineView: React.FC = () => {
                   {
                     id: 'checkin',
                     label: t('venue_btn_checkin_guest'),
-                    icon: <LogIn size={14} />,
+                    icon: <LogIn size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => checkInBooking(b.id),
                   },
                 ]
@@ -1017,7 +1017,7 @@ export const VenueTimelineView: React.FC = () => {
                   {
                     id: 'checkout',
                     label: t('venue_btn_checkout_space'),
-                    icon: <LogOut size={14} />,
+                    icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openCheckoutModal(b),
                   },
                 ]
@@ -1025,7 +1025,7 @@ export const VenueTimelineView: React.FC = () => {
             {
               id: 'edit',
               label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={14} />,
+              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => {
                 setBookingToEdit(b);
                 setIsBookingModalOpen(true);
@@ -1038,7 +1038,7 @@ export const VenueTimelineView: React.FC = () => {
                   {
                     id: 'checkin',
                     label: t('venue_btn_checkin_guest'),
-                    icon: <LogIn size={13} />,
+                    icon: <LogIn size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => checkInBooking(b.id),
                   },
                 ]
@@ -1047,7 +1047,7 @@ export const VenueTimelineView: React.FC = () => {
                   {
                     id: 'checkout',
                     label: t('venue_btn_checkout_space'),
-                    icon: <LogOut size={13} />,
+                    icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => openCheckoutModal(b),
                   },
                 ]
@@ -1055,7 +1055,7 @@ export const VenueTimelineView: React.FC = () => {
             {
               id: 'edit',
               label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={13} />,
+              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => {
                 setBookingToEdit(b);
                 setIsBookingModalOpen(true);
@@ -1220,7 +1220,7 @@ export const VenueTimelineView: React.FC = () => {
                         {
                           id: 'checkin',
                           label: t('venue_btn_checkin_guest'),
-                          icon: <LogIn size={15} />,
+                          icon: <LogIn size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => checkInBooking(booking.id),
                         },
@@ -1230,7 +1230,7 @@ export const VenueTimelineView: React.FC = () => {
                         {
                           id: 'checkout',
                           label: t('venue_btn_checkout_space'),
-                          icon: <LogOut size={15} />,
+                          icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => openCheckoutModal(booking),
                         },
@@ -1239,7 +1239,7 @@ export const VenueTimelineView: React.FC = () => {
                   {
                     id: 'edit',
                     label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-                    icon: <Edit2 size={15} />,
+                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                     primary: booking.status !== 'Confirmed' && booking.status !== 'CheckedIn',
                     onClick: () => {
                       setBookingToEdit(booking);
@@ -1311,7 +1311,7 @@ export const VenueTimelineView: React.FC = () => {
               onClick={() => setIsIcsModalOpen(false)}
               className="text-[var(--muted)] hover:text-[var(--ink)] p-1"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <input
@@ -1396,7 +1396,7 @@ export const VenueTimelineView: React.FC = () => {
                   onClick={() => setCheckoutTarget(null)}
                   className="text-[var(--muted)] p-1"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
               <LabelInput
@@ -1438,7 +1438,7 @@ export const VenueTimelineView: React.FC = () => {
               </div>
               <div className="flex items-center justify-between px-3 py-2 bg-[var(--panel)]">
                 <span className="t-cap font-medium flex items-center gap-1.5">
-                  <AlertTriangle size={14} className="text-amber-500" />
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   {t('venue_depth_damage_detected')}
                 </span>
                 <LiveSwitch

@@ -177,9 +177,9 @@ export const InspectorKeyValue: React.FC<InspectorKeyValueProps> = ({
             aria-label={typeof label === 'string' ? `Copy ${label}` : 'Copy'}
           >
             {copied ? (
-              <Check className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Check size={16} strokeWidth={2} aria-hidden="true" /></span>
             ) : (
-              <Copy className="w-4 h-4" strokeWidth={1.5} />
+              <Copy size={16} strokeWidth={2} aria-hidden="true" />
             )}
           </button>
         )}

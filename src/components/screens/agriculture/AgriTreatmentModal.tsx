@@ -239,7 +239,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
                 data-sq-border="none"
                 className="w-10 h-10 bg-amber-500/15 text-amber-600 flex items-center justify-center font-semibold shrink-0"
               >
-                <ShieldCheck size={20} />
+                <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
@@ -255,7 +255,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
               onClick={onClose}
               className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -267,7 +267,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
           >
             <div className="flex items-center justify-between mb-2">
               <span className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
-                <Zap size={13} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Zap size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {isAr ? 'مواد معتمدة ومطابقة لوزارة الفلاحة (INPV)' : 'Produits Homologués INPV Algérie (Pré-remplissage 1-clic)'}
               </span>
             </div>
@@ -418,7 +418,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
             style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties}
             className="p-3 bg-amber-500/10 flex items-start gap-2 t-cap text-amber-800 dark:text-amber-300"
           >
-            <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+            <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <div>
               <span className="font-semibold">
                 {isAr
@@ -448,7 +448,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
               style={{ '--sq-stroke': 'rgba(220, 38, 38, 0.45)' } as React.CSSProperties}
               className="p-3 bg-red-500/10 flex items-start gap-2 t-cap text-red-800 dark:text-red-300"
             >
-              <AlertTriangle size={16} className="text-red-600 shrink-0 mt-0.5" />
+              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
               <div>
                 <span className="font-semibold">
                   {isAr
@@ -492,7 +492,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
             <Button tone="soft" size={40} onClick={onClose} type="button">
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button tone="accent" size={40} type="submit" leading={<Check size={14} />}>
+            <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
               {logToEdit
                 ? (isAr ? 'حفظ التعديلات' : 'Enregistrer')
                 : (isAr ? 'تأكيد وقيد المعالجة' : 'Consigner le Traitement Phyto')}

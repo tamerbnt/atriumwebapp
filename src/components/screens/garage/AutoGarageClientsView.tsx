@@ -30,7 +30,7 @@ export const AutoGarageClientsView: React.FC = () => {
       tableName="garage_clients"
       sourceVertical="auto_garage"
       entityType="member"
-      headerIcon={<Car size={22} />}
+      headerIcon={<Car size={20} strokeWidth={1.8} aria-hidden="true" />}
       title={L('Garage Clients & Fleets', 'Clients Atelier & Flottes', 'عملاء الورشة والأساطيل')}
       subtitle={L(
         'Owners, corporate fleets, insurers, linked vehicles & NFC keyfob badges',
@@ -77,7 +77,7 @@ export const AutoGarageClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'keyfob_verify',
         label: L('Keyfob Ready', 'Clé RFID Prête', 'تأكيد المفتاح'),
-        icon: <Key className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Key size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client, upsertClient) => {
           void upsertClient({
             ...client,
@@ -200,7 +200,7 @@ export const AutoGarageClientsView: React.FC = () => {
                 </InspectorCard>
               ) : (
                 <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
-                  <Wrench className="w-4 h-4" />
+                  <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />
                   {L('No repair history yet.', 'Aucun ordre de réparation enregistré.', 'لا توجد أوامر إصلاح مسجلة.')}
                 </div>
               )}

@@ -257,7 +257,7 @@ export const PosInventoryView: React.FC = () => {
       {
         id: 'wms',
         label: 'WMS / FEFO',
-        icon: <Layers size={16} />,
+        icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
         renderContent: () => <WmsWorkspace />,
       },
     ];
@@ -267,7 +267,7 @@ export const PosInventoryView: React.FC = () => {
     <AtriumButton
       variant="outline"
       size="sm"
-      icon={<Barcode size={14} />}
+      icon={<Barcode size={16} strokeWidth={2} aria-hidden="true" />}
       onClick={() =>
         setBarcodePrintTargets(
           products.slice(0, 24).map((p) => ({
@@ -290,7 +290,7 @@ export const PosInventoryView: React.FC = () => {
         category="pos_inventory"
         headerTitle={L('Inventory & Register', 'Stock & Boutique', 'المخزون والكتالوج')}
         headerSubtitle={currentBranch?.name}
-        headerIcon={<Boxes size={22} />}
+        headerIcon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         catalogItems={catalogItems}
         initialTab="catalogue"
         verticalTabs={verticalTabs}

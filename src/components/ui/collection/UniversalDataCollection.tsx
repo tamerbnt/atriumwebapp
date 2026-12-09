@@ -906,14 +906,14 @@ export function UniversalDataCollection<T>({
         acts.push({
           id: 'edit',
           label: `${storeLanguage === 'ar' ? 'تعديل' : storeLanguage === 'fr' ? 'Modifier' : 'Edit'} ${titleLabel}`,
-          icon: <Pencil className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Pencil size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: (e) => onEdit(item, e.currentTarget),
         });
       } else if (onViewDetails) {
         acts.push({
           id: 'view',
           label: `${storeLanguage === 'ar' ? 'عرض' : storeLanguage === 'fr' ? 'Détails' : 'View'} ${titleLabel}`,
-          icon: <Eye className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: (e) => onViewDetails(item, e.currentTarget),
         });
       }
@@ -922,7 +922,7 @@ export function UniversalDataCollection<T>({
         acts.push({
           id: 'pay',
           label: storeLanguage === 'ar' ? 'دفع' : storeLanguage === 'fr' ? 'Encaisser' : 'Pay',
-          icon: <CreditCard className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onPay(item),
         });
       } else if (onToggleStatus) {
@@ -930,7 +930,7 @@ export function UniversalDataCollection<T>({
           id: 'toggle',
           label:
             storeLanguage === 'ar' ? 'تبديل الحالة' : storeLanguage === 'fr' ? 'Changer statut' : 'Toggle status',
-          icon: <Power className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Power size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onToggleStatus(item),
         });
       } else if (custom && custom[0]) {
@@ -949,7 +949,7 @@ export function UniversalDataCollection<T>({
         acts.push({
           id: 'del',
           label: `${storeLanguage === 'ar' ? 'حذف' : storeLanguage === 'fr' ? 'Supprimer' : 'Delete'} ${titleLabel}`,
-          icon: <Trash2 className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           isDanger: true,
           onClick: () => onDelete(item),
         });
@@ -973,7 +973,7 @@ export function UniversalDataCollection<T>({
               label: pinned
                 ? storeLanguage === 'ar' ? 'إلغاء التثبيت' : storeLanguage === 'fr' ? 'Détacher' : 'Unpin'
                 : storeLanguage === 'ar' ? 'تثبيت' : storeLanguage === 'fr' ? 'Épingler' : 'Pin',
-              icon: <Pin className="w-4 h-4" strokeWidth={1.5} />,
+              icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleTogglePin(item),
             },
           ];
@@ -986,7 +986,7 @@ export function UniversalDataCollection<T>({
           id: 'details',
           label:
             storeLanguage === 'ar' ? 'التفاصيل' : storeLanguage === 'fr' ? 'Fiche complète' : 'Details',
-          icon: <Eye className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => (onViewDetails || onItemClick)?.(item),
         });
       }
@@ -994,7 +994,7 @@ export function UniversalDataCollection<T>({
         actionsList.push({
           id: 'edit',
           label: storeLanguage === 'ar' ? 'تعديل' : storeLanguage === 'fr' ? 'Modifier' : 'Edit',
-          icon: <Pencil className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Pencil size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onEdit(item),
         });
       }
@@ -1002,7 +1002,7 @@ export function UniversalDataCollection<T>({
         actionsList.push({
           id: 'pay',
           label: storeLanguage === 'ar' ? 'دفع' : storeLanguage === 'fr' ? 'Encaisser' : 'Pay',
-          icon: <CreditCard className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onPay(item),
         });
       }
@@ -1010,7 +1010,7 @@ export function UniversalDataCollection<T>({
         actionsList.push({
           id: 'status',
           label: storeLanguage === 'ar' ? 'الحالة' : storeLanguage === 'fr' ? 'Statut' : 'Status',
-          icon: <Power className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Power size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => onToggleStatus(item),
         });
       }
@@ -1021,7 +1021,7 @@ export function UniversalDataCollection<T>({
           label: pinned
             ? storeLanguage === 'ar' ? 'إلغاء التثبيت' : storeLanguage === 'fr' ? 'Détacher' : 'Unpin'
             : storeLanguage === 'ar' ? 'تثبيت' : storeLanguage === 'fr' ? 'Épingler' : 'Pin',
-          icon: <Pin className="w-4 h-4" strokeWidth={1.5} />,
+          icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleTogglePin(item),
         });
       }
@@ -1042,7 +1042,7 @@ export function UniversalDataCollection<T>({
         actionsList.push({
           id: 'delete',
           label: storeLanguage === 'ar' ? 'حذف' : storeLanguage === 'fr' ? 'Supprimer' : 'Delete',
-          icon: <Trash2 className="w-4 h-4 text-[var(--atr-danger)]" strokeWidth={1.5} />,
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
           onClick: () => onDelete(item),
         });
       }
@@ -1416,7 +1416,7 @@ export function UniversalDataCollection<T>({
               data-sq-border="solid"
               disabled={isLoadingMore}
               onClick={() => void handleLoadMore()}
-              className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] bg-[var(--card)] border border-[var(--line)] hover:bg-[var(--hover)] t-btn text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] bg-[var(--card)] border border-[var(--line)] hover:bg-[var(--hover)] t-btn text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
             >
               {isLoadingMore
                 ? storeLanguage === 'ar'

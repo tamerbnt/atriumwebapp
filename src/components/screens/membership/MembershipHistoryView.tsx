@@ -287,10 +287,10 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       sortable: true,
       renderCell: (sale) => (
         <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold bg-[var(--chip)] text-[var(--ink)]">
-          {sale.paymentMethod === 'Cash' && <Banknote size={12} className="text-emerald-600" />}
-          {sale.paymentMethod === 'Card' && <CreditCard size={12} className="text-blue-600" />}
-          {sale.paymentMethod === 'Split' && <CreditCard size={12} className="text-purple-600" />}
-          {sale.paymentMethod === 'MemberBalance' && <User size={12} className="text-[var(--brand-text)]" />}
+          {sale.paymentMethod === 'Cash' && <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Banknote size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
+          {sale.paymentMethod === 'Card' && <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
+          {sale.paymentMethod === 'Split' && <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
+          {sale.paymentMethod === 'MemberBalance' && <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><User size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
           <span>{getLocalizedPaymentMethod(sale.paymentMethod)}</span>
         </span>
       ),
@@ -444,7 +444,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       {
         id: 'print',
         label: language === 'ar' ? 'طباعة' : language === 'fr' ? 'Imprimer ticket' : 'Print Receipt',
-        icon: <Printer className="w-[15px] h-[15px]" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => window.print(),
       },
       ...(!isReadOnlyAuditor && sale.status !== 'Refunded'
@@ -452,7 +452,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
             {
               id: 'refund',
               label: language === 'ar' ? 'استرجاع' : language === 'fr' ? 'Rembourser' : 'Refund',
-              icon: <RotateCcw className="w-[15px] h-[15px]" />,
+              icon: <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />,
               isDanger: true,
               onClick: () => {
                 setSelectedSale(sale);
@@ -470,13 +470,13 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       {
         id: 'view',
         label: language === 'ar' ? 'التفاصيل' : language === 'fr' ? 'Fiche ticket' : 'Receipt',
-        icon: <Receipt className="w-3.5 h-3.5" />,
+        icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedSale(sale),
       },
       {
         id: 'print',
         label: language === 'ar' ? 'طباعة' : language === 'fr' ? 'Imprimer' : 'Print',
-        icon: <Printer className="w-3.5 h-3.5" />,
+        icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => window.print(),
       },
       ...(!isReadOnlyAuditor && sale.status !== 'Refunded'
@@ -484,7 +484,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
             {
               id: 'refund',
               label: language === 'ar' ? 'استرجاع' : language === 'fr' ? 'Rembourser' : 'Refund',
-              icon: <RotateCcw className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
               onClick: () => {
                 setSelectedSale(sale);
                 setIsRefundModalOpen(true);
@@ -532,25 +532,25 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
             className="p-4 bg-rose-50 dark:bg-rose-950/80 [--sq-stroke:#FDA4AF] dark:[--sq-stroke:#BE123C] text-rose-800 dark:text-rose-200 t-small font-semibold flex items-center justify-between"
           >
             <div className="flex items-center gap-2">
-              <Check size={16} className="text-rose-600" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><Check size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{refundSuccessToast}</span>
             </div>
             <button type="button" onClick={() => setRefundSuccessToast(null)} className="text-rose-600 cursor-pointer rounded-full">
-              <X size={14} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
       )}
 
       <ScreenHeaderBar
-        icon={<History size={22} />}
+        icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('history_sales_ledger', language)}
         primaryAction={
           !isReadOnlyAuditor && canOpenShop
             ? {
                 label: t('shop_title', language),
                 onClick: () => setScreen('shop'),
-                icon: <Receipt size={16} strokeWidth={2.2} />,
+                icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'open-shop',
               }
             : undefined
@@ -822,7 +822,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                           ? 'Rembourser & Réintégrer au stock'
                           : 'Process Refund & Restock Items'
                       }
-                      icon={<RotateCcw className="w-4 h-4" />}
+                      icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
                       tone="dark"
                       onClick={() => setIsRefundModalOpen(true)}
                     />
@@ -840,7 +840,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                     {
                       id: 'print',
                       label: language === 'ar' ? 'طباعة الوصل' : language === 'fr' ? 'Ticket thermique' : 'Print Receipt',
-                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => window.print(),
                     },
@@ -849,7 +849,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                           {
                             id: 'shop',
                             label: language === 'ar' ? 'نقطة البيع' : language === 'fr' ? 'Nouvelle vente' : 'Open Shop',
-                            icon: <Receipt className="w-[18px] h-[18px]" />,
+                            icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => setScreen('shop'),
                           },
                         ]
@@ -859,7 +859,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                           {
                             id: 'refund',
                             label: language === 'ar' ? 'استرجاع' : language === 'fr' ? 'Rembourser' : 'Refund',
-                            icon: <RotateCcw className="w-[18px] h-[18px] text-[var(--atr-danger)]" />,
+                            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><RotateCcw size={16} strokeWidth={2} aria-hidden="true" /></span>,
                             onClick: () => setIsRefundModalOpen(true),
                           },
                         ]
@@ -923,7 +923,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center shrink-0"
               >
-                <RotateCcw size={20} />
+                <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div>
                 <h3 className="t-card font-semibold text-[var(--ink)]">
@@ -939,7 +939,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
               data-sq-border="solid"
               className="p-4 bg-amber-50 dark:bg-amber-950/40 [--sq-stroke:#FDE68A] dark:[--sq-stroke:#92400E] t-cap text-amber-800 dark:text-amber-200 flex items-start gap-2"
             >
-              <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
               <span>
                 {language === 'ar'
                   ? 'سيؤدي الاسترجاع إلى إعادة جميع الأصناف إلى مخزون الفرع.'

@@ -72,7 +72,7 @@ describe('Sidebar 1B Layout, Contextual Groups, Live Badges & Bottom Switcher', 
     // Brand wordmark + original edge expand/collapse chevron button
     expect(html).toContain('ATRIUM');
     expect(html).toContain('aria-label="Collapse sidebar"');
-    expect(html).toContain('d="M9 6l6 6-6 6"');
+    expect(html).toContain('lucide-chevron-right');
 
     // Exact 4 groups in 1B order
     const idxPrincipal = html.indexOf('PRINCIPAL');
@@ -200,6 +200,23 @@ describe('Focus Mode State, Shell Contract & Localization', () => {
     expect(css).toContain(".root[data-focus='true'][data-settled] .side");
     expect(css).toContain(".root[data-focus='true'][data-settled] .bar");
     expect(css).toContain(".root[data-focus='true'] .mainFrame");
+  });
+
+  it('keeps sidebar z-index above document-body edge-nav FABs and suppresses occluded edge buttons during sidebar overlay', () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/atrium/components/Shell/AppShell.module.css'),
+      'utf8',
+    );
+    const rootRule = css.match(/\.root\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rootRule).not.toMatch(/\bcontain:\s*[^;]*\blayout\b/);
+    expect(css).toMatch(/\.side\s*\{[^}]*z-index:\s*45;/);
+
+    const edgeNavSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/utils/horizontalEdgeNav.ts'),
+      'utf8',
+    );
+    expect(edgeNavSrc).toContain('computeSidebarOverlayRect');
+    expect(edgeNavSrc).toContain('isRectOccludedByOverlay');
   });
 
   it('provides localized Focus Mode labels in EN, FR, and AR', () => {

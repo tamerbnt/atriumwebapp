@@ -63,7 +63,7 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
               data-sq-border="none"
               className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-[var(--r-tile,12px)] bg-white/[0.08] text-[var(--brand-on-dark,var(--logo))] flex items-center justify-center shrink-0"
             >
-              <Shield size={16} strokeWidth={1.5} />
+              <Shield size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <h4 className="t-card text-[var(--hero-t)]">
               {title}

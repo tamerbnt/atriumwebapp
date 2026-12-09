@@ -1,4 +1,5 @@
 import React from 'react';
+import { Check } from 'lucide-react';
 
 interface LoadingMorphButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -25,15 +26,7 @@ export const LoadingMorphButton: React.FC<LoadingMorphButtonProps> = ({
     >
       <span className="t">{label}</span>
       <span className="spn" aria-hidden="true" />
-      <svg
-        className="cks"
-        viewBox="0 0 24 24"
-        width="20"
-        height="20"
-        aria-hidden="true"
-      >
-        <path d="M5 13l4 4L19 7" />
-      </svg>
+      <Check size={16} strokeWidth={2} aria-hidden="true" className="cks" />
     </button>
   );
 };

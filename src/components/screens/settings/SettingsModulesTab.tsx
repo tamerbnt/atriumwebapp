@@ -203,7 +203,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       {/* 1. Core Trade Capabilities (Locked Active) */}
       <SettingsAccordionRow
         id="core_modules"
-        icon={<ShieldCheck size={18} strokeWidth={1.6} />}
+        icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L(
           'Core Trade Capabilities (Always Active)',
           'Socle Métier Essentiel (Toujours Actif)',
@@ -233,7 +233,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
                   {L('Required for sector', 'Requis par le secteur', 'مطلوب للنشاط')}
                 </span>
               </div>
-              <Lock size={15} className="text-[var(--muted)] shrink-0" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             </div>
           ))}
         </div>
@@ -242,7 +242,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       {/* 2. Cross-App Optional Modules */}
       <SettingsAccordionRow
         id="cross_app_modules"
-        icon={<Blocks size={18} strokeWidth={1.6} />}
+        icon={<Blocks size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L(
           'Cross-App Workspace Modules',
           'Modules Transverses & Extension',
@@ -294,7 +294,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       {/* 3. Hardware Capture, Cards CR80 & Print Channels */}
       <SettingsAccordionRow
         id="capture_channels"
-        icon={<ScanBarcode size={18} strokeWidth={1.6} />}
+        icon={<ScanBarcode size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L(
           'Capture Peripherals, Cards CR80 & Print Formats',
           'Capture Matérielle, Cartes CR80 & Formats Impression',
@@ -364,7 +364,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       {catalog.verticalPacks.length > 0 && (
         <SettingsAccordionRow
           id="vertical_packs"
-          icon={<Sparkles size={18} strokeWidth={1.6} />}
+          icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={L(
             'Sector Operational Packs',
             'Packs Opérationnels du Secteur',
@@ -418,7 +418,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       {categoryRoles.length > 0 && (
         <SettingsAccordionRow
           id="role_overrides"
-          icon={<Users size={18} strokeWidth={1.6} />}
+          icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={L(
             'Per-Role Module Visibility Overrides',
             'Visibilité des Modules par Rôle',
@@ -453,7 +453,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  icon={<RotateCcw size={14} />}
+                  icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={resetRoleOverrides}
                 >
                   {L('Reset Role Overrides', 'Réinitialiser ce rôle', 'استعادة الافتراضي')}

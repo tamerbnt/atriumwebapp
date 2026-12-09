@@ -506,7 +506,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'تفاصيل' : isFr ? 'Détails' : 'Details',
-        icon: <Eye className="w-[15px] h-[15px]" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedDeliverableItem(item);
@@ -516,13 +516,13 @@ export const FreelanceDeliverablesView: React.FC = () => {
       {
         id: 'timer',
         label: t('free_timer_start', language),
-        icon: <Play className="w-[15px] h-[15px]" />,
+        icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
       },
       {
         id: 'del',
         label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         isDanger: true,
         onClick: () =>
           setDeliverableToDelete({
@@ -540,7 +540,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
       {
         id: 'inspect',
         label: isAr ? 'فتح' : isFr ? 'Ouvrir' : 'Open',
-        icon: <Eye className="w-3.5 h-3.5" />,
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setSelectedDeliverableItem(item);
           setInspectorTab('details');
@@ -549,13 +549,13 @@ export const FreelanceDeliverablesView: React.FC = () => {
       {
         id: 'timer',
         label: t('free_timer_start', language),
-        icon: <Play className="w-3.5 h-3.5" />,
+        icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
       },
       {
         id: 'edit',
         label: t('free_deliv_edit', language),
-        icon: <Edit2 className="w-3.5 h-3.5" />,
+        icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => {
           setDeliverableToEdit({ project: item.project, deliverable: item.deliverable });
           setEditDeliverableForm({
@@ -569,7 +569,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
         onClick: () =>
           setDeliverableToDelete({
             projectId: item.projectId,
@@ -600,7 +600,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                   : 'bg-[var(--chip)] text-[var(--ink)]'
               }`}
             >
-              {item.isCompleted ? <CheckCircle2 size={16} /> : <FileCheck size={16} />}
+              {item.isCompleted ? <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /> : <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
             </div>
             <div className="min-w-0">
               <div className="font-semibold text-[var(--ink)] truncate hover:text-[var(--brand-text)] transition-colors">
@@ -696,7 +696,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
         sortable: true,
         renderCell: (item) => (
           <div className="flex items-center gap-2 t-cap text-[var(--atr-ink-2)]">
-            <Calendar size={12} className="text-[var(--muted)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{item.dueDate}</span>
           </div>
         ),
@@ -1023,11 +1023,11 @@ export const FreelanceDeliverablesView: React.FC = () => {
       <ScreenHeaderBar
         icon={
           workspaceTab === 'translator' ? (
-            <Languages size={22} />
+            <Languages size={20} strokeWidth={1.8} aria-hidden="true" />
           ) : displayWorkspaceTab === 'photo' ? (
-            <Camera size={22} />
+            <Camera size={20} strokeWidth={1.8} aria-hidden="true" />
           ) : (
-            <Kanban size={22} />
+            <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />
           )
         }
         title={
@@ -1044,7 +1044,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 type="button"
                 variant="secondary"
                 size="md"
-                icon={<Clock size={15} />}
+                icon={<Clock size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setScreen('analytics')}
               >
                 {isAr ? 'الميقاتي' : isFr ? 'Minuteur' : 'Timer'}
@@ -1053,7 +1053,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 type="button"
                 variant="secondary"
                 size="md"
-                icon={<Layers size={15} />}
+                icon={<Layers size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsAddProjectModalOpen(true)}
               >
                 {t('free_deliv_field_project', language)}
@@ -1079,7 +1079,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
               setIsAddDeliverableModalOpen(true);
             }
           },
-          icon: <Plus size={16} strokeWidth={2.2} />,
+          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
           dataAction:
             workspaceTab === 'translator'
               ? 'add-translation-entry'
@@ -1117,7 +1117,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <Award size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Award size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="t-label font-semibold text-[var(--ink)]">
                   {t('free_depth_tab_translator', language)} ({translationEntries.length})
                 </h3>
@@ -1126,7 +1126,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 type="button"
                 variant="primary"
                 size="sm"
-                icon={<Plus size={14} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   if (!trClientId && freelanceClients[0]?.id) setTrClientId(freelanceClients[0].id);
                   setIsNewTranslationOpen(true);
@@ -1153,7 +1153,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                   type="button"
                   variant="primary"
                   size="sm"
-                  icon={<Languages size={14} />}
+                  icon={<Languages size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setIsNewTranslationOpen(true)}
                 >
                   {t('free_depth_tr_new', language)}
@@ -1204,7 +1204,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                             type="button"
                             variant="primary"
                             size="sm"
-                            icon={<Receipt size={13} />}
+                            icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
                             onClick={() => billTranslationEntry(entry.id)}
                           >
                             {t('free_depth_tr_bill', language)}
@@ -1216,7 +1216,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                           className="p-2 rounded-lg text-[var(--muted)] hover:text-rose-600 cursor-pointer"
                           aria-label={`${t('common_delete', language)} ${entry.registerNumber}`}
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -1237,7 +1237,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <Camera size={16} className="text-[var(--brand-text)]" />
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Camera size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="t-label font-semibold text-[var(--ink)]">
                   {t('free_depth_tab_photo', language)} ({photoShoots.length})
                 </h3>
@@ -1246,7 +1246,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 type="button"
                 variant="primary"
                 size="sm"
-                icon={<Plus size={14} />}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   if (!phClientId && freelanceClients[0]?.id) setPhClientId(freelanceClients[0].id);
                   setIsNewShootOpen(true);
@@ -1273,7 +1273,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                   type="button"
                   variant="primary"
                   size="sm"
-                  icon={<Camera size={14} />}
+                  icon={<Camera size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setIsNewShootOpen(true)}
                 >
                   {t('free_depth_ph_new', language)}
@@ -1327,7 +1327,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                               type="button"
                               variant="primary"
                               size="sm"
-                              icon={<Receipt size={13} />}
+                              icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
                               onClick={() => billPhotoShoot(shoot.id)}
                             >
                               {t('free_depth_ph_bill', language)}
@@ -1339,7 +1339,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                             className="p-2 rounded-lg text-[var(--muted)] hover:text-rose-600 cursor-pointer"
                             aria-label={`${t('common_delete', language)} ${shoot.shootTitle}`}
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -1386,7 +1386,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                         </div>
                         {shoot.galleryUrl && (
                           <span className="inline-flex items-center gap-1 t-small text-[var(--muted)] truncate max-w-[160px]">
-                            <ExternalLink size={12} />
+                            <ExternalLink size={20} strokeWidth={1.8} aria-hidden="true" />
                             <span className="truncate">{shoot.galleryUrl}</span>
                           </span>
                         )}
@@ -1505,7 +1505,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 className="h-10 px-3 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 t-small font-semibold flex items-center gap-1 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer shrink-0"
                 title={t('common_delete', language)}
               >
-                <Trash2 size={13} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             ) : undefined
           }
@@ -1552,7 +1552,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 onClick={() => handleBatchSetStage('InProgress')}
                 className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
               >
-                <Clock size={12} />
+                <Clock size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('free_deliv_stage_in_progress', language)}</span>
               </button>
               <button
@@ -1563,7 +1563,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 onClick={() => handleBatchSetStage('ClientReview')}
                 className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
               >
-                <Layers size={12} />
+                <Layers size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('free_deliv_stage_review', language)}</span>
               </button>
               <button
@@ -1574,7 +1574,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 onClick={() => handleBatchSetStage('Approved')}
                 className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
               >
-                <CheckCircle size={12} />
+                <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('free_deliv_stage_delivered', language)}</span>
               </button>
               <button
@@ -1585,7 +1585,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 onClick={handleBatchDeleteDeliverables}
                 className="px-3 py-2 bg-red-600 hover:bg-red-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
               >
-                <Trash2 size={12} />
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isAr ? 'حذف المحدد' : isFr ? 'Supprimer' : 'Delete'}</span>
               </button>
             </div>
@@ -1614,12 +1614,12 @@ export const FreelanceDeliverablesView: React.FC = () => {
           <KineticEmptyStateMotion motionKey="free-deliv-empty">
             <EmptyState
               variant="island"
-              icon={<Kanban />}
+              icon={<Kanban size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={t('free_deliv_empty_column', language)}
               description={t('free_deliv_modal_add_desc', language)}
               primaryAction={{
                 label: t('free_deliv_field_project', language),
-                icon: <Plus />,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setIsAddProjectModalOpen(true),
               }}
               width={500}
@@ -1697,7 +1697,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
               {
                 id: 'timer',
                 tooltip: t('free_timer_start', language),
-                icon: <Play size={13} />,
+                icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                 iconColor: 'var(--pri)',
                 onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
               },
@@ -1772,7 +1772,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                           <div className="pt-2 border-t border-[var(--atr-divider)] space-y-2 t-cap">
                             <div className="flex items-center justify-between">
                               <span className="text-[var(--muted)] flex items-center gap-1">
-                                <Clock size={11} />
+                                <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
                                 {t('free_clients_ph_hours_label', language)}
                               </span>
                               <span
@@ -1788,7 +1788,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
 
                             {isCreep && (
                               <div className="px-2 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 t-small font-semibold flex items-center gap-1">
-                                <AlertTriangle size={10} />
+                                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                                 <span>
                                   {t('free_clients_ph_over_est_label', language)} (+
                                   {(item.loggedHours - item.estimatedHours).toFixed(1)}h)
@@ -1798,7 +1798,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
 
                             <div className="flex items-center justify-between text-[var(--muted)]">
                               <span className="flex items-center gap-1">
-                                <Calendar size={11} />
+                                <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />
                                 {t('free_clients_ph_due_label', language)}
                               </span>
                               <span>{item.dueDate}</span>
@@ -1818,7 +1818,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                                 className="h-7 px-2 bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                                 title={t('free_btn_log_time', language)}
                               >
-                                <Play size={10} />
+                                <Play size={16} strokeWidth={2} aria-hidden="true" />
                                 <span>{t('free_btn_log_time', language)}</span>
                               </button>
                               <button
@@ -1838,7 +1838,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                                 className="h-7 w-7 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] flex items-center justify-center transition-colors cursor-pointer"
                                 aria-label={t('free_deliv_edit', language)}
                               >
-                                <Edit2 size={12} />
+                                <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
@@ -1852,7 +1852,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                                 className="h-7 w-7 rounded-full text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center transition-colors cursor-pointer"
                                 aria-label={t('free_deliv_delete', language)}
                               >
-                                <Trash2 size={12} />
+                                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                               </button>
                             </div>
 
@@ -2038,14 +2038,14 @@ export const FreelanceDeliverablesView: React.FC = () => {
                     {
                       id: 'timer',
                       label: t('free_timer_start', language),
-                      icon: <Play size={16} />,
+                      icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
                       onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
                     },
                     {
                       id: 'edit',
                       label: t('free_deliv_edit', language),
-                      icon: <Edit2 size={16} />,
+                      icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => {
                         setDeliverableToEdit({ project: item.project, deliverable: item.deliverable });
                         setEditDeliverableForm({
@@ -2103,7 +2103,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleCreateDeliverable} className="space-y-4 t-cap">
@@ -2205,7 +2205,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleCreateProject} className="space-y-4 t-cap">
@@ -2363,7 +2363,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Close"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleEditDeliverableSubmit} className="space-y-4 t-cap">
@@ -2460,7 +2460,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0"
               >
-                <AlertTriangle size={20} />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('free_deliv_delete', language)}
@@ -2522,7 +2522,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 data-sq-border="none"
                 className="w-10 h-10 bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0"
               >
-                <AlertTriangle size={20} />
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {isAr ? 'حذف المشروع' : isFr ? 'Supprimer le Projet' : 'Delete Project'}
@@ -2581,7 +2581,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form onSubmit={handleSaveTranslationSubmit} className="space-y-4 t-cap">
@@ -2762,12 +2762,12 @@ export const FreelanceDeliverablesView: React.FC = () => {
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           {phOverlapCheck.hasConflict && (
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-medium">
-              <ShieldAlert size={15} className="shrink-0 mt-0.5" />
+              <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
               <span>
                 {t('free_depth_ph_overlap_err', language)}
                 {phOverlapCheck.conflictingShoot

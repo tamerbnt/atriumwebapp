@@ -169,7 +169,7 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
                 data-sq-border="none"
                 className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
-                <UserPlus size={16} />
+                <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="font-semibold t-label text-[var(--ink)]">
                 {displayPatientToEdit
@@ -183,7 +183,7 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
               onClick={onClose}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
             >
-              <X size={16} />
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
@@ -376,7 +376,7 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
             <Button type="button" tone="soft" size={40} onClick={onClose}>
               {language === 'ar' ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button type="submit" tone="accent" size={40} leading={<UserPlus size={14} />}>
+            <Button type="submit" tone="accent" size={40} leading={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}>
               {displayPatientToEdit
                 ? (language === 'ar' ? 'تحديث الملف الطبي' : 'Enregistrer Modifications')
                 : (language === 'ar' ? 'حفظ الملف الطبي' : 'Créer le Dossier')}

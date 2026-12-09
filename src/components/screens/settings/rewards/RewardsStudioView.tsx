@@ -122,9 +122,9 @@ export const RewardsStudioView: React.FC = () => {
             className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
           >
             {isRegulated && !rewardsPolicy.regulatedVerticalUnlocked ? (
-              <Lock size={19} strokeWidth={1.5} />
+              <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
             ) : (
-              <Award size={20} strokeWidth={1.5} />
+              <Award size={20} strokeWidth={1.8} aria-hidden="true" />
             )}
           </div>
           <div>
@@ -160,22 +160,22 @@ export const RewardsStudioView: React.FC = () => {
           options={[
             {
               value: 'programs',
-              icon: <Award size={14} />,
+              icon: <Award size={16} strokeWidth={2} aria-hidden="true" />,
               label: L('Programs & Rules', 'Programmes & Règles', 'البرامج والقواعد'),
             },
             {
               value: 'policy',
-              icon: <ShieldCheck size={14} />,
+              icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
               label: L('Owner Policy', 'Politique & Contrôles', 'سياسة المالك'),
             },
             {
               value: 'simulator',
-              icon: <FlaskConical size={14} />,
+              icon: <FlaskConical size={16} strokeWidth={2} aria-hidden="true" />,
               label: L('Simulator & Replay', 'Simulateur 90j', 'المحاكاة 90 يوم'),
             },
             {
               value: 'analytics',
-              icon: <BarChart3 size={14} />,
+              icon: <BarChart3 size={16} strokeWidth={2} aria-hidden="true" />,
               label: L('Liability & SCF', 'Engagement & SCF', 'الالتزامات والمحاسبة'),
             },
           ]}

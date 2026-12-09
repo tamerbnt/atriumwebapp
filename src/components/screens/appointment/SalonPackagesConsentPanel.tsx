@@ -299,7 +299,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div data-sq="card" className="p-4 bg-[var(--card)] space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b border-[var(--atr-divider)]">
-            <Package size={16} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Package size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'الباقات المدفوعة مسبقاً' : isEn ? 'Prepaid Treatment Packages' : 'Forfaits & Cures Prépayées'}
             </h3>
@@ -377,7 +377,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
                 height={38}
                 corner={10}
               />
-              <Button type="submit" tone="accent" leading={<Plus size={14} />}>
+              <Button type="submit" tone="accent" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'إصدار الباقة' : isEn ? 'Issue Package' : 'Créer Forfait'}
               </Button>
             </div>
@@ -387,7 +387,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
             {packages.length === 0 ? (
               <EmptyState
                 variant="compact"
-                icon={<Package />}
+                icon={<Package size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={isEn ? 'No prepaid packages issued' : 'Aucun forfait actif'}
                 description={isEn ? 'Create a multi-session bundle above.' : 'Créez un forfait multi-séances ci-dessus.'}
               />
@@ -420,7 +420,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
 
         <div data-sq="card" className="p-4 bg-[var(--card)] space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b border-[var(--atr-divider)]">
-            <Gift size={16} className="text-[var(--brand-text)]" />
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Gift size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'بطاقات الهدايا والقسائم' : isEn ? 'Gift Cards & Vouchers' : 'Cartes Cadeaux Salon'}
             </h3>
@@ -470,7 +470,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
                 height={40}
                 corner={12}
               />
-              <Button type="submit" tone="accent" leading={<Plus size={14} />}>
+              <Button type="submit" tone="accent" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'إصدار' : isEn ? 'Issue Card' : 'Émettre'}
               </Button>
             </div>
@@ -480,7 +480,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
             {giftCards.length === 0 ? (
               <EmptyState
                 variant="compact"
-                icon={<Gift />}
+                icon={<Gift size={20} strokeWidth={1.8} aria-hidden="true" />}
                 title={isEn ? 'No gift cards issued' : 'Aucune carte cadeau émise'}
                 description={isEn ? 'Issue a gift card balance above.' : 'Émettez une carte cadeau ci-dessus.'}
               />
@@ -510,7 +510,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
                         aria-label={`Void ${gc.code}`}
                         className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                       >
-                        <Ban size={14} />
+                        <Ban size={16} strokeWidth={2} aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -531,7 +531,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
         className="p-4 bg-[var(--card)] space-y-3"
       >
         <div className="flex items-center gap-2 pb-2 border-b border-[var(--atr-divider)]">
-          <FileCheck2 size={16} className="text-[var(--brand-text)]" />
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
           <h3 className="t-label font-semibold text-[var(--ink)]">
             {isAr ? 'موافقة التجميل بالليزر والوشم' : isEn ? 'Tattoo, Laser & Chemical Consent' : 'Consentement Tatouage, Laser & Protocole'}
           </h3>
@@ -640,7 +640,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
               onClick={handleClearCanvas}
               className="inline-flex items-center gap-1 t-cap text-[var(--muted)] hover:text-black cursor-pointer"
             >
-              <Eraser size={12} /> {isEn ? 'Clear' : 'Effacer'}
+              <Eraser size={16} strokeWidth={2} aria-hidden="true" /> {isEn ? 'Clear' : 'Effacer'}
             </button>
           </div>
           <canvas
@@ -668,7 +668,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
 
         <div className="grid grid-cols-2 gap-2">
           <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--chip)] t-cap font-medium cursor-pointer hover:bg-[#EAE3DB]">
-            <Upload size={13} />
+            <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{beforePhotoPath ? 'Avant ✓' : isEn ? 'Before Photo' : 'Photo Avant'}</span>
             <input
               type="file"
@@ -678,7 +678,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
             />
           </label>
           <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--chip)] t-cap font-medium cursor-pointer hover:bg-[#EAE3DB]">
-            <Upload size={13} />
+            <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>{afterPhotoPath ? 'Après ✓' : isEn ? 'After Photo' : 'Photo Après'}</span>
             <input
               type="file"
@@ -689,7 +689,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
           </label>
         </div>
 
-        <Button type="submit" tone="accent" leading={<CheckCircle2 size={14} />}>
+        <Button type="submit" tone="accent" leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
           {isAr ? 'حفظ التوقيع والموافقة' : isEn ? 'Sign & Archive Consent' : 'Valider le consentement'}
         </Button>
       </form>
@@ -701,7 +701,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
         {consentForms.length === 0 ? (
           <EmptyState
             variant="compact"
-            icon={<FileCheck2 />}
+            icon={<FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={isEn ? 'No signed consent forms yet' : 'Aucun consentement archivé'}
             description={isEn ? 'Signed laser, tattoo, or chemical peel forms appear here.' : 'Les décharges signées apparaîtront ici.'}
           />

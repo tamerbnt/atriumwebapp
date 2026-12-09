@@ -338,10 +338,10 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
   };
 
   const tabs: Array<{ id: typeof modeTab; label: string; icon: React.ReactNode }> = [
-    { id: 'syndic', label: L('Syndic Co-Ownership', 'Syndic Copropriété', 'اتحاد الملاك'), icon: <Building size={14} /> },
-    { id: 'vefa', label: L('VEFA Developers', 'Promoteurs VEFA', 'الترقية العقارية VEFA'), icon: <HardHat size={14} /> },
-    { id: 'student', label: L('Student Housing', 'Résidences Étudiantes', 'الإقامات الطلابية'), icon: <GraduationCap size={14} /> },
-    { id: 'vacation', label: L('Vacation Rentals', 'Locations Saisonnières', 'الإيجار الموسمي'), icon: <Palmtree size={14} /> },
+    { id: 'syndic', label: L('Syndic Co-Ownership', 'Syndic Copropriété', 'اتحاد الملاك'), icon: <Building size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    { id: 'vefa', label: L('VEFA Developers', 'Promoteurs VEFA', 'الترقية العقارية VEFA'), icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    { id: 'student', label: L('Student Housing', 'Résidences Étudiantes', 'الإقامات الطلابية'), icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    { id: 'vacation', label: L('Vacation Rentals', 'Locations Saisonnières', 'الإيجار الموسمي'), icon: <Palmtree size={20} strokeWidth={1.8} aria-hidden="true" /> },
   ];
 
   return (
@@ -350,7 +350,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
         <div className="space-y-3">
           <div>
             <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-              <Users size={18} className="text-[var(--brand-text)]" />
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{L('Specialized Real Estate Trade Modes', 'Modes Métiers Spécialisés', 'أنماط النشاط العقاري المتخصصة')}</span>
             </h2>
             <p className="t-cap text-[var(--muted)] mt-0.5">
@@ -385,7 +385,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
                 <LabelInput type="number" label={L('Total Tantièmes', 'Tantièmes', 'الأسهم')} value={bldgTotalTantiemes} onChange={setBldgTotalTantiemes} />
                 <LabelInput type="number" label={L('Budget (DZD)', 'Budget (DA)', 'الميزانية (دج)')} value={callBudgetDzd} onChange={setCallBudgetDzd} />
               </div>
-              <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+              <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {L('Generate Exact Centimes Allocation', 'Émettre Appel de Fonds', 'توزيع الميزانية')}
               </AtriumButton>
               {syndicFundCalls.slice(0, 2).map((c) => (
@@ -440,7 +440,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
               <LabelInput type="number" label={L('Price (DZD)', 'Prix (DA)', 'السعر (دج)')} value={lotPriceDzd} onChange={setLotPriceDzd} />
               <LabelInput label={L('Milestones % (sum=100)', 'Paliers % (somme=100)', 'المراحل %')} value={milestonePctStr} onChange={setMilestonePctStr} />
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm" icon={<CheckCircle2 size={14} />}>
+            <AtriumButton type="submit" variant="primary" size="sm" icon={<CheckCircle2 size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />}>
               {L('Validate & Save VEFA Lot', 'Valider & Créer Lot VEFA', 'التحقق وحفظ الوحدة')}
             </AtriumButton>
             {devLots.length > 0 && (
@@ -475,7 +475,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
                 <LiveSwitch checked={depositPaid} onCheckedChange={setDepositPaid} />
                 <span>{L('Semester deposit collected', 'Caution semestrielle encaissée', 'تم تحصيل ضمان الفصل')}</span>
               </label>
-              <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+              <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {L('Save Bed Assignment', 'Enregistrer Lit', 'حفظ السرير')}
               </AtriumButton>
             </div>
@@ -510,7 +510,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
               <LabelInput type="date" label={L('Check-Out', 'Départ', 'تاريخ المغادرة')} value={checkOutDate} onChange={setCheckOutDate} required />
               <LabelInput type="number" label={L('Nightly Rate (DZD)', 'Tarif Nuitée (DA)', 'سعر الليلة')} value={nightlyRateDzd} onChange={setNightlyRateDzd} />
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={14} />}>
+            <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
               {L('Confirm Seasonal Stay', 'Confirmer Séjour', 'تأكيد الإقامة')}
             </AtriumButton>
             {vacationStays.length > 0 && (

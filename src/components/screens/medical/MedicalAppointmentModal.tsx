@@ -139,16 +139,16 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
 			<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-y-auto">
 <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
 <div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center font-semibold"><Calendar size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center font-semibold"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div>
 <h2 className="t-card font-semibold text-[var(--ink)]">Nouveau Rendez-vous Médical</h2>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={18} /></button>
+<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 <form onSubmit={handleSubmit} className="p-6 space-y-4">
 {errorMsg && /* @__PURE__ */ <div data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2">
-<AlertTriangle size={16} />
+<AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
 <span>{errorMsg}</span>
 </div>}
 <LabelSelect field="doctorId" width="100%" height={40} corner={12} label="Médecin / Spécialiste" value={doctorId} onChange={setDoctorId} options={practitioners.map((p: any) => ({
@@ -200,7 +200,7 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
 </div>
 <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
 <Button tone="soft" size={40} type="button" onClick={onClose}>Annuler</Button>
-<Button tone="accent" size={40} type="submit" leading={<Check size={16} />}>Confirmer le Rendez-vous</Button>
+<Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>Confirmer le Rendez-vous</Button>
 </div>
 </form>
 			</div>
