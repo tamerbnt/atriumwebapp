@@ -67,7 +67,6 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     currentUser,
     language,
     motionTier,
-    rbacPermissions,
     activePmRole,
     activeGarageRole,
     activeRealEstateRole,
@@ -93,7 +92,6 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       currentUser: s.currentUser,
       language: s.language,
       motionTier: s.motionTier || 'full',
-      rbacPermissions: s.rbacPermissions,
       activePmRole: s.activePmRole || 'direction',
       activeGarageRole: s.activeGarageRole || 'gerant',
       activeRealEstateRole: s.activeRealEstateRole || 'direction',
@@ -140,9 +138,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       activeMedicalRole,
       activeRentalRole,
       activeFreelanceRole,
-      rbacMatrix: (rbacPermissions || []).filter(
-        (r) => r.businessId === currentBusiness?.id && !r.deletedAt
-      ),
+      activeScreen,
       businessConfig,
     }),
     [
@@ -165,7 +161,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       activeMedicalRole,
       activeRentalRole,
       activeFreelanceRole,
-      rbacPermissions,
+      activeScreen,
       businessConfig,
     ]
   );

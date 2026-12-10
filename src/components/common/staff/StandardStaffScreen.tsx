@@ -130,12 +130,16 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         ? `${formatMoney(s.salary || 0)} DZD`
         : s.badgeToken || s.cardId || contractType;
 
+      const roleDisplay = s.customJobTitle
+        ? `${s.role || contractType} · ${s.customJobTitle}`
+        : s.role || contractType;
+
       return {
         title: s.fullName,
-        subline: s.phoneNumber || s.email || s.role,
+        subline: s.phoneNumber || s.email || roleDisplay,
         avatarText: extractInitials(s.fullName),
         avatarColor: computeInitialsColor(s.fullName),
-        categoryLabel: s.role || contractType,
+        categoryLabel: roleDisplay,
         statusLabel: st.label,
         statusVariant: st.variant,
         metricPrimary: foundation.isOwnerViewer ? `${formatMoney(s.salary || 0)} DZD` : String(score),
@@ -152,7 +156,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         detailCol1: {
           heading: isAr ? 'بيانات الاتصال والوظيفة' : isEn ? 'Contact & Role' : 'Contact & Poste',
           primaryText: s.phoneNumber || '—',
-          secondaryText: s.email || s.role || '—',
+          secondaryText: s.email || roleDisplay || '—',
           tertiaryText: s.badgeToken ? `RFID: ${s.badgeToken}` : branch.name,
         },
         detailCol2: {

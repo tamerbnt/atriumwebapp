@@ -14,6 +14,7 @@ export interface RoleDefinition {
   tier: BusinessSize;
   rank: number;
   isExecutive?: boolean;
+  isOtherRole?: boolean;
   isBranchScoped?: boolean;
   isReadOnlyAuditor?: boolean;
   canAccessStaff?: boolean;
@@ -231,7 +232,7 @@ const MEMBERSHIP_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'members', 'scheduler', 'shop', 'tasks', 'website', 'preferences'],
     label: { en: 'Front Desk & Check-In', fr: 'Accueil & Tourniquet', ar: 'الاستقبال والدخول' },
     description: { en: 'Check-in kiosk, member lookup, class booking & shop counter', fr: 'Borne accueil, adhérents, planning et boutique comptoir', ar: 'استقبال الأعضاء، تسجيل الحضور والمبيعات البسيطة' },
-    aliases: ['reception', 'receptionist'],
+    aliases: ['reception', 'receptionist', 'staff'],
   },
   {
     key: 'coach',
@@ -2095,7 +2096,113 @@ const AGRI_ROLES: RoleDefinition[] = [
   },
 ];
 
-export const ROLE_DEFINITIONS_BY_CATEGORY: Record<BusinessCategory, RoleDefinition[]> = {
+function createOtherRoleDefinition(
+  category: BusinessCategory,
+  roles: RoleDefinition[]
+): RoleDefinition {
+  const execScreens = new Set<string>(['home', 'settings', 'preferences']);
+  for (const r of roles) {
+    if (r.isExecutive) {
+      for (const s of r.allowedScreens) execScreens.add(s);
+    }
+  }
+  return {
+    key: 'other',
+    category,
+    tier: 'solo',
+    rank: 2,
+    isOtherRole: true,
+    canAccessStaff: true,
+    canCreateStaff: false,
+    biReportsDefault: true,
+    websiteMode: 'full',
+    settingsScope: 'full',
+    switcherRole: 'other',
+    staffRoleValue: 'other',
+    allowedScreens: Array.from(execScreens),
+    label: {
+      en: 'Other (Custom Role)',
+      fr: 'Autre (Rôle personnalisé)',
+      ar: 'أخرى (دور مخصص)',
+    },
+    description: {
+      en: 'Custom role · full access by default until configured in Settings',
+      fr: 'Rôle personnalisé · accès complet par défaut jusqu’à configuration dans Paramètres',
+      ar: 'دور مخصص · وصول كامل افتراضياً حتى يتم ضبطه في الإعدادات',
+    },
+    aliases: ['custom', 'autre', 'custom_role'],
+  };
+}
+
+export const EXECUTIVE_ROLE_KEYS = new Set<string>([
+  'owner',
+  'gerant',
+  'directeur_general',
+  'admin',
+  'direction',
+  'agency_director',
+  'agencydirector',
+  'avocat_associe',
+  'notaire_titulaire',
+  'expert_comptable',
+  'managing_partner',
+  'medecin_chef',
+  '__executive__',
+]);
+
+const NON_EXECUTIVE_EXPLICIT_KEYS = new Set<string>([
+  'manager',
+  'directeur',
+  'club_manager',
+  'salon_manager',
+  'branch_manager',
+  'branch_director',
+  'other',
+  'chef_projet',
+  'chef_atelier',
+  'conducteur',
+  'conducteur_travaux',
+]);
+
+export function isExecutiveRole(
+  role?: string | null,
+  roleRank?: number,
+  category?: BusinessCategory | string
+): boolean {
+  const raw = String(role || '').trim();
+  const normalized = raw.toLowerCase().replace(/[\s-]+/g, '_');
+  const compact = normalized.replace(/[^a-z0-9]/g, '');
+
+  if (normalized === 'other') return false;
+
+  if (
+    EXECUTIVE_ROLE_KEYS.has(normalized) ||
+    compact === 'medecinchef' ||
+    compact === 'agencydirector' ||
+    compact === 'managingpartner'
+  ) {
+    return true;
+  }
+
+  if (category) {
+    const def = getRoleDefinition(category, raw);
+    if (def) {
+      return Boolean(def.isExecutive);
+    }
+  }
+
+  if (NON_EXECUTIVE_EXPLICIT_KEYS.has(normalized)) {
+    return false;
+  }
+
+  if (typeof roleRank === 'number' && roleRank >= 8 && (!normalized || normalized === 'staff')) {
+    return true;
+  }
+
+  return false;
+}
+
+const RAW_ROLE_DEFINITIONS_BY_CATEGORY: Record<BusinessCategory, RoleDefinition[]> = {
   membership_session: MEMBERSHIP_ROLES,
   appointment_service: APPOINTMENT_ROLES,
   pos_inventory: POS_ROLES,
@@ -2114,6 +2221,14 @@ export const ROLE_DEFINITIONS_BY_CATEGORY: Record<BusinessCategory, RoleDefiniti
   agriculture_farming: AGRI_ROLES,
 };
 
+export const ROLE_DEFINITIONS_BY_CATEGORY: Record<BusinessCategory, RoleDefinition[]> = Object.fromEntries(
+  (Object.keys(RAW_ROLE_DEFINITIONS_BY_CATEGORY) as BusinessCategory[]).map((cat) => {
+    const base = RAW_ROLE_DEFINITIONS_BY_CATEGORY[cat];
+    const hasOther = base.some((r) => r.key === 'other');
+    return [cat, hasOther ? base : [...base, createOtherRoleDefinition(cat, base)]];
+  })
+) as Record<BusinessCategory, RoleDefinition[]>;
+
 export const CATALOG_ROLES_BY_CATEGORY: Record<BusinessCategory, string[]> = Object.fromEntries(
   (Object.keys(ROLE_DEFINITIONS_BY_CATEGORY) as BusinessCategory[]).map((cat) => [
     cat,
@@ -2123,7 +2238,20 @@ export const CATALOG_ROLES_BY_CATEGORY: Record<BusinessCategory, string[]> = Obj
 
 export function getAllRolesForCategory(category: BusinessCategory | string | undefined): RoleDefinition[] {
   const cat = normalizeCategoryKey(category);
-  return ROLE_DEFINITIONS_BY_CATEGORY[cat] || POS_ROLES;
+  return ROLE_DEFINITIONS_BY_CATEGORY[cat] || ROLE_DEFINITIONS_BY_CATEGORY.pos_inventory;
+}
+
+export function normalizeCategoryRoleKey(
+  category: BusinessCategory | string | undefined,
+  rawRole: string | undefined | null
+): string {
+  const needle = (rawRole || '').toString().trim().toLowerCase();
+  if (!needle) return '';
+  if (needle === 'other' || needle === 'custom' || needle === 'autre' || needle === 'custom_role') {
+    return 'other';
+  }
+  const def = getRoleDefinition(category, rawRole);
+  return def ? def.key : needle;
 }
 
 export function getRoleDefinition(
@@ -2242,7 +2370,11 @@ export function mapStaffRoleToSwitcherState(
 ): RoleSwitcherMapping {
   const cat = normalizeCategoryKey(category);
   const def = getRoleDefinition(cat, rawRole);
-  const key = def?.switcherRole || def?.key || (rawRole || '').toString().trim().toLowerCase() || 'staff';
+  const normalizedNeedle = (rawRole || '').toString().trim().toLowerCase();
+  const isOther = def?.key === 'other' || normalizedNeedle === 'other';
+  const key = isOther
+    ? 'other'
+    : def?.switcherRole || def?.key || normalizedNeedle || 'staff';
 
   switch (cat) {
     case 'membership_session':

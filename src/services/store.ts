@@ -247,9 +247,7 @@ import {
   ImportRowError,
   ImportColumnMapping,
   ImportJob,
-  RbacAction,
-  RbacPermissionRule,
-  RbacResource,
+  ScreenAccessMode,
   SecurityWorkspacePolicy,
   DataConsentSubjectType,
   DataProtectionConsent,
@@ -451,7 +449,14 @@ import {
   hydrateCurrentUserSafe,
   normalizeBusinessCategory,
 } from '../utils/staffRules';
-import { resolveSemanticRoute } from '../utils/routePermissions';
+import {
+  buildResetAllRoleScreenAccessSettings,
+  buildResetRoleScreenAccessSettings,
+  buildUpdatedRoleScreenAccessSettings,
+  getScreenAccessMode,
+  isLaw1807OnlySettingsRole,
+  resolveSemanticRoute,
+} from '../utils/routePermissions';
 import {
   allocateNextStaffMatricule,
   buildStatutoryRateSnapshot,
@@ -485,6 +490,7 @@ import {
   getDefaultRoleForCategorySize,
   getRoleDefinition,
   mapStaffRoleToSwitcherState,
+  normalizeCategoryRoleKey,
 } from '../utils/roleCatalog';
 import {
   applyTradePresetToBusinessConfig,
@@ -863,23 +869,19 @@ import {
   type NormalizedImportRecord,
 } from '../utils/dataImportEngine';
 import {
-  buildDefaultPermissionMatrix,
   buildOtpAuthUri,
   buildPersonalDataExportPayload,
-  can as rbacCan,
   consumeRecoveryCode,
   createDefaultSecurityPolicy,
   evaluatePinAttemptLockout,
   generateRecoveryCodes,
   generateTotpSecretBase32,
   hashSecurityCode,
-  isExecutiveRbacRole,
   isSensitiveVerticalScreen,
   maskTotpSecret,
-  normalizeRbacRole,
   recordFailedPinAttempt,
   verifyTotpToken,
-} from '../utils/rbacEngine';
+} from '../utils/securityPolicy';
 import {
   buildDefaultApprovalRules,
   buildDefaultPrintTemplate,
@@ -1224,8 +1226,7 @@ export interface AppState {
   // Phase 2 Section 6.7: CSV / Excel Import
   importColumnMappings: ImportColumnMapping[];
   importJobs: ImportJob[];
-  // Phase 2 Section 6.8: RBAC, 2FA Policy & Law 18-07 Data Protection
-  rbacPermissions: RbacPermissionRule[];
+  // Phase 2 Section 6.8: 2FA Policy & Law 18-07 Data Protection
   securityPolicyByBusiness: Record<string, SecurityWorkspacePolicy>;
   dataProtectionConsents: DataProtectionConsent[];
   dataSubjectRequests: DataSubjectRequest[];
@@ -1629,7 +1630,6 @@ const DEFAULT_STATE: AppState = {
   wmsConsignmentEntries: [],
   importColumnMappings: [],
   importJobs: [],
-  rbacPermissions: [],
   securityPolicyByBusiness: {},
   dataProtectionConsents: [],
   dataSubjectRequests: [],
@@ -2085,7 +2085,6 @@ let globalState: AppState = backfillTraceability((() => {
             ? parsed.importColumnMappings
             : [],
           importJobs: Array.isArray(parsed.importJobs) ? parsed.importJobs : [],
-          rbacPermissions: Array.isArray(parsed.rbacPermissions) ? parsed.rbacPermissions : [],
           securityPolicyByBusiness:
             parsed.securityPolicyByBusiness && typeof parsed.securityPolicyByBusiness === 'object'
               ? parsed.securityPolicyByBusiness
@@ -3385,21 +3384,6 @@ export function selectCurrentImportMappingsFromState(
 export function selectCurrentImportJobsFromState(state: AppState): ImportJob[] {
   const bizId = state.currentBusinessId || '';
   return (state.importJobs || []).filter((j) => j.businessId === bizId && !j.deletedAt);
-}
-
-export function selectCurrentRbacPermissionsFromState(state: AppState): RbacPermissionRule[] {
-  const bizId = state.currentBusinessId || '';
-  const biz = (state.businesses || []).find((b) => b.id === bizId);
-  const rules = (state.rbacPermissions || []).filter(
-    (r) => r.businessId === bizId && !r.deletedAt
-  );
-  if (rules.length > 0) return rules;
-  return buildDefaultPermissionMatrix({
-    accountId: state.account?.id || '',
-    businessId: bizId,
-    branchId: state.currentBranchId || undefined,
-    category: biz?.category || 'pos_inventory',
-  });
 }
 
 export function selectCurrentSecurityPolicyFromState(state: AppState): SecurityWorkspacePolicy {
@@ -4707,11 +4691,14 @@ function resolveSubRolesForUserGlobal(user: CurrentUser) {
     isExecutiveRole(user.role, user.roleRank);
   const rawRole = (user.role || '').trim();
   const isGenericStaff = rawRole.toLowerCase() === 'staff';
+  const isOtherRole = rawRole.toLowerCase() === 'other';
   const result: Record<string, any> = {};
 
   for (const cat of ALL_SWITCHER_CATEGORIES) {
     if (isOwner) {
       Object.assign(result, mapStaffRoleToSwitcherState(cat, 'owner'));
+    } else if (isOtherRole) {
+      Object.assign(result, mapStaffRoleToSwitcherState(cat, 'other'));
     } else if (isGenericStaff) {
       if (cat === 'membership_session') result.activeMembershipRole = 'staff';
       else if (cat === 'appointment_service') result.activeAppointmentRole = 'staff';
@@ -6350,7 +6337,6 @@ function pruneDeletedRecords(
     wms_consignment_ledger: 'wmsConsignmentEntries',
     import_column_mappings: 'importColumnMappings',
     import_jobs: 'importJobs',
-    rbac_role_permissions: 'rbacPermissions',
     data_protection_consents: 'dataProtectionConsents',
     data_subject_requests: 'dataSubjectRequests',
     platform_approval_rules: 'platformApprovalRules',
@@ -6973,19 +6959,12 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
     }
 
     if (
-      shouldSyncTable('rbac_role_permissions') ||
       shouldSyncTable('security_workspace_policies') ||
       shouldSyncTable('data_protection_consents') ||
       shouldSyncTable('data_subject_requests')
     ) {
       tasks.push(async () => {
         const sec = await securityService.fetchSecurityDataForBusiness(businessId);
-        if (sec.rules.length > 0) {
-          const others = (globalState.rbacPermissions || []).filter(
-            (r) => r.businessId !== businessId
-          );
-          updates.rbacPermissions = [...sec.rules, ...others];
-        }
         if (sec.policy) {
           const prevLocal = globalState.securityPolicyByBusiness?.[businessId];
           updates.securityPolicyByBusiness = {
@@ -31814,7 +31793,6 @@ function createAtriumActions() {
         ? parsed.importColumnMappings
         : [],
       importJobs: Array.isArray(parsed.importJobs) ? parsed.importJobs : [],
-      rbacPermissions: Array.isArray(parsed.rbacPermissions) ? parsed.rbacPermissions : [],
       securityPolicyByBusiness:
         parsed.securityPolicyByBusiness && typeof parsed.securityPolicyByBusiness === 'object'
           ? parsed.securityPolicyByBusiness
@@ -32794,8 +32772,17 @@ function createAtriumActions() {
     return canViewSensitivePayroll(effectiveRole);
   };
 
+  const hasSettingsEditAccess = (state: AppState): boolean => {
+    if (isExecutiveRole(state.currentUser?.role, state.currentUser?.roleRank)) {
+      return true;
+    }
+    const biz = selectCurrentBusinessFromState(state);
+    const permState = buildPermissionStateFromAppState(state);
+    return getScreenAccessMode(biz?.category || 'membership_session', permState, 'settings') === 'full';
+  };
+
   const ensureExecutiveGuard = (): boolean => {
-    const allowed = isExecutiveRole(globalState.currentUser?.role, globalState.currentUser?.roleRank);
+    const allowed = hasSettingsEditAccess(globalState);
     if (!allowed) {
       const lang = globalState.language || 'fr';
       showToast({
@@ -38733,237 +38720,70 @@ function createAtriumActions() {
   };
 
   // =========================================================================
-  // Phase 2 Section 6.8: Configurable RBAC, 2FA, PIN Lockout & Law 18-07 Aid
+  // Phase 2 Section 6.8: Unified 3-State Screen Access, 2FA Policy & Law 18-07
   // =========================================================================
   const recentSensitiveReadDedupe = new Map<string, number>();
 
-  const canPerformRbacAction = (resource: RbacResource, action: RbacAction): boolean => {
-    const biz = selectCurrentBusinessFromState(globalState);
-    const category = normalizeBusinessCategory(biz?.category);
-    const effectiveRole = getEffectiveUserRole(category, globalState);
-    return rbacCan(
-      globalState.currentUser
-        ? {
-            id: globalState.currentUser.id,
-            role: effectiveRole,
-            roleRank: globalState.currentUser.roleRank,
-          }
-        : null,
-      resource,
-      action,
-      {
-        category,
-        businessId: biz?.id || globalState.currentBusinessId,
-        rbacMatrix: selectCurrentRbacPermissionsFromState(globalState),
-      }
-    );
-  };
-
-  const ensureBusinessRbacRulesMaterialized = (bizId: string, category: string): RbacPermissionRule[] => {
-    const existing = (globalState.rbacPermissions || []).filter(
-      (r) => r.businessId === bizId && !r.deletedAt
-    );
-    if (existing.length > 0) return existing;
-    return buildDefaultPermissionMatrix({
-      accountId: globalState.account?.id || '',
-      businessId: bizId,
-      branchId: globalState.currentBranchId || undefined,
-      category,
-    });
-  };
-
-  const saveRbacPermissionCell = (input: {
+  const setRoleScreenAccess = (input: {
     roleKey: string;
-    resource: RbacResource;
-    action: RbacAction;
-    allowed: boolean;
+    screenId: string;
+    mode: ScreenAccessMode;
   }): { ok: boolean; error?: string } => {
-    if (!canPerformRbacAction('rbac', 'edit')) {
-      return { ok: false, error: 'FORBIDDEN_RBAC_EDIT' };
+    if (!hasSettingsEditAccess(globalState)) {
+      return { ok: false, error: 'FORBIDDEN_ROLES_ACCESS_EDIT' };
     }
-    const roleNorm = normalizeRbacRole(input.roleKey);
-    const isProtectedOwnerRole = isExecutiveRbacRole(roleNorm);
-    if (isProtectedOwnerRole && !input.allowed) {
-      return { ok: false, error: 'CANNOT_LOCK_OUT_OWNER' };
-    }
-
-    const accountId = requireTenantAccountId(globalState.account?.id);
-    const businessId = globalState.currentBusinessId || '';
-    if (!businessId) throw new Error('MULTI_TENANT_VIOLATION: active businessId is required.');
-    const ctx = { accountId, businessId };
     const biz = selectCurrentBusinessFromState(globalState);
-    const category = normalizeBusinessCategory(biz?.category);
-    const nowIso = new Date().toISOString();
-    const currentBizRules = ensureBusinessRbacRulesMaterialized(ctx.businessId, category);
-    const existingRule = currentBizRules.find(
-      (r) =>
-        normalizeRbacRole(r.roleKey) === roleNorm &&
-        r.resource === input.resource &&
-        r.action === input.action
-    );
-
-    const nextRule: RbacPermissionRule = existingRule
-      ? {
-          ...existingRule,
-          allowed: input.allowed,
-          updatedByStaffId: globalState.currentUser?.id,
-          version: (existingRule.version ?? 1) + 1,
-          updatedAt: nowIso,
-        }
-      : {
-          id: generateClientUuid(),
-          accountId: ctx.accountId,
-          businessId: ctx.businessId,
-          branchId: globalState.currentBranchId || undefined,
-          category,
-          roleKey: roleNorm,
-          resource: input.resource,
-          action: input.action,
-          allowed: input.allowed,
-          updatedByStaffId: globalState.currentUser?.id,
-          version: 1,
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        };
-
-    const nextBizRules = existingRule
-      ? currentBizRules.map((r) => (r.id === existingRule.id ? nextRule : r))
-      : [...currentBizRules, nextRule];
-    const otherRules = (globalState.rbacPermissions || []).filter(
-      (r) => r.businessId !== ctx.businessId
-    );
-
-    globalState = {
-      ...globalState,
-      rbacPermissions: [...nextBizRules, ...otherRules],
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      securityService.upsertRbacRule(nextRule, globalState.currentUser?.id).catch(() => {});
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const updated = buildUpdatedRoleScreenAccessSettings({
+      category: biz.category,
+      businessConfig: current,
+      accountId: globalState.account?.id,
+      roleKey: input.roleKey,
+      screenId: input.screenId,
+      mode: input.mode,
+    });
+    if (!updated.ok || !updated.categorySettings) {
+      return { ok: false, error: updated.error || 'FORBIDDEN_ROLES_ACCESS_EDIT' };
     }
+    updateBusinessConfigAction({
+      categorySettings: updated.categorySettings,
+    });
     return { ok: true };
   };
 
-  const applyRbacRolePreset = (input: {
-    roleKey: string;
-    preset: 'full' | 'operational' | 'readonly' | 'defaults';
-  }): { ok: boolean } => {
-    if (!canPerformRbacAction('rbac', 'edit')) return { ok: false };
-    const accountId = requireTenantAccountId(globalState.account?.id);
-    const businessId = globalState.currentBusinessId || '';
-    if (!businessId) throw new Error('MULTI_TENANT_VIOLATION: active businessId is required.');
-    const ctx = { accountId, businessId };
-    const biz = selectCurrentBusinessFromState(globalState);
-    const category = normalizeBusinessCategory(biz?.category);
-    const roleNorm = normalizeRbacRole(input.roleKey);
-    const nowIso = new Date().toISOString();
-    const existingRules = ensureBusinessRbacRulesMaterialized(ctx.businessId, category);
-    const defaults = buildDefaultPermissionMatrix({
-      accountId: ctx.accountId,
-      businessId: ctx.businessId,
-      branchId: globalState.currentBranchId || undefined,
-      category,
-    });
-    const missingDefaults = defaults.filter(
-      (d) =>
-        normalizeRbacRole(d.roleKey) === roleNorm &&
-        !existingRules.some(
-          (r) =>
-            normalizeRbacRole(r.roleKey) === roleNorm &&
-            r.resource === d.resource &&
-            r.action === d.action
-        )
-    );
-    const baseRules = [...existingRules, ...missingDefaults];
-
-    const touched: RbacPermissionRule[] = [...missingDefaults];
-    const nextBizRules = baseRules.map((rule) => {
-      if (normalizeRbacRole(rule.roleKey) !== roleNorm) return rule;
-      const isProtectedOwnerCell = isExecutiveRbacRole(roleNorm);
-      let nextAllowed = rule.allowed;
-      if (input.preset === 'defaults') {
-        const def = defaults.find(
-          (d) => d.roleKey === rule.roleKey && d.resource === rule.resource && d.action === rule.action
-        );
-        nextAllowed = isProtectedOwnerCell ? true : (def ? def.allowed : rule.allowed);
-      } else if (input.preset === 'full') {
-        nextAllowed = true;
-      } else if (input.preset === 'readonly') {
-        nextAllowed = isProtectedOwnerCell ? true : rule.action === 'view';
-      } else if (input.preset === 'operational') {
-        const restricted =
-          rule.resource === 'rbac' ||
-          rule.resource === 'data_protection' ||
-          rule.resource === 'settings';
-        nextAllowed = isProtectedOwnerCell
-          ? true
-          : !restricted && rule.action !== 'delete' && rule.action !== 'approve';
-      }
-      if (nextAllowed === rule.allowed) return rule;
-      const updated: RbacPermissionRule = {
-        ...rule,
-        allowed: nextAllowed,
-        updatedByStaffId: globalState.currentUser?.id,
-        version: (rule.version ?? 1) + 1,
-        updatedAt: nowIso,
-      };
-      touched.push(updated);
-      return updated;
-    });
-
-    const otherRules = (globalState.rbacPermissions || []).filter(
-      (r) => r.businessId !== ctx.businessId
-    );
-    globalState = {
-      ...globalState,
-      rbacPermissions: [...nextBizRules, ...otherRules],
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      for (const r of touched) {
-        securityService.upsertRbacRule(r, globalState.currentUser?.id).catch(() => {});
-      }
+  const resetRoleScreenAccess = (roleKey: string): { ok: boolean } => {
+    if (!hasSettingsEditAccess(globalState)) {
+      return { ok: false };
     }
+    const biz = selectCurrentBusinessFromState(globalState);
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const nextSettings = buildResetRoleScreenAccessSettings({
+      category: biz.category,
+      businessConfig: current,
+      roleKey,
+    });
+    updateBusinessConfigAction({
+      categorySettings: nextSettings,
+    });
     return { ok: true };
   };
 
-  const resetRbacMatrixToDefaults = (): { ok: boolean } => {
-    if (!canPerformRbacAction('rbac', 'edit')) return { ok: false };
-    const accountId = requireTenantAccountId(globalState.account?.id);
-    const businessId = globalState.currentBusinessId || '';
-    if (!businessId) throw new Error('MULTI_TENANT_VIOLATION: active businessId is required.');
-    const ctx = { accountId, businessId };
-    const biz = selectCurrentBusinessFromState(globalState);
-    const category = normalizeBusinessCategory(biz?.category);
-    const defaults = buildDefaultPermissionMatrix({
-      accountId: ctx.accountId,
-      businessId: ctx.businessId,
-      branchId: globalState.currentBranchId || undefined,
-      category,
-    });
-    const otherRules = (globalState.rbacPermissions || []).filter(
-      (r) => r.businessId !== ctx.businessId
-    );
-    globalState = {
-      ...globalState,
-      rbacPermissions: [...defaults, ...otherRules],
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      for (const r of defaults) {
-        securityService.upsertRbacRule(r, globalState.currentUser?.id).catch(() => {});
-      }
+  const resetAllRoleScreenAccess = (): { ok: boolean } => {
+    if (!hasSettingsEditAccess(globalState)) {
+      return { ok: false };
     }
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const nextSettings = buildResetAllRoleScreenAccessSettings(current);
+    updateBusinessConfigAction({
+      categorySettings: nextSettings,
+    });
     return { ok: true };
   };
 
   const updateSecurityWorkspacePolicy = (
     patch: Partial<SecurityWorkspacePolicy>
   ): SecurityWorkspacePolicy | null => {
-    if (!canPerformRbacAction('settings', 'edit')) return null;
+    if (!hasSettingsEditAccess(globalState)) return null;
     const accountId = requireTenantAccountId(globalState.account?.id);
     const businessId = globalState.currentBusinessId || '';
     if (!businessId) throw new Error('MULTI_TENANT_VIOLATION: active businessId is required.');
@@ -39038,7 +38858,7 @@ function createAtriumActions() {
     totpCode: string;
     recoveryCodes: string[];
   }): { ok: boolean; error?: string } => {
-    if (!canPerformRbacAction('rbac', 'edit')) {
+    if (!hasSettingsEditAccess(globalState)) {
       return { ok: false, error: 'FORBIDDEN' };
     }
     if (!verifyTotpToken(input.secret, input.totpCode)) {
@@ -39056,7 +38876,7 @@ function createAtriumActions() {
   };
 
   const disableOwner2fa = (input: { verificationCode: string }): { ok: boolean; error?: string } => {
-    if (!canPerformRbacAction('rbac', 'edit')) {
+    if (!hasSettingsEditAccess(globalState)) {
       return { ok: false, error: 'FORBIDDEN' };
     }
     const current = selectCurrentSecurityPolicyFromState(globalState);
@@ -39219,7 +39039,7 @@ function createAtriumActions() {
     }
 
     const isOwnerCandidate =
-      normalizeRbacRole(candidateUser.role) === 'owner' || candidateUser.roleRank >= 8;
+      isExecutiveRole(candidateUser.role, candidateUser.roleRank) || candidateUser.roleRank >= 8;
 
     let updatedPolicyRecoveryHashes: string[] | null = null;
     if (isOwnerCandidate && policy.owner2faEnabled) {
@@ -39424,7 +39244,14 @@ function createAtriumActions() {
     action: 'export' | 'erase' | 'reject';
     reason?: string;
   }): { ok: boolean; exportPayload?: Record<string, any>; error?: string } => {
-    if (!canPerformRbacAction('data_protection', 'approve')) {
+    const activeBiz = selectCurrentBusinessFromState(globalState);
+    const canProcessDsr =
+      hasSettingsEditAccess(globalState) ||
+      isLaw1807OnlySettingsRole(
+        activeBiz?.category || 'membership_session',
+        buildPermissionStateFromAppState(globalState)
+      );
+    if (!canProcessDsr) {
       return { ok: false, error: 'FORBIDDEN_DATA_PROTECTION' };
     }
     const target = (globalState.dataSubjectRequests || []).find((r) => r.id === input.requestId);
@@ -39718,8 +39545,10 @@ function createAtriumActions() {
 
     const rules = selectCurrentPlatformApprovalRulesFromState(globalState);
     const rule = rules.find((r) => r.id === req.ruleId || r.actionScope === req.actionScope);
-    const deciderRole = normalizeRbacRole(
-      getEffectiveUserRole(selectCurrentBusinessFromState(globalState).category, globalState)
+    const bizCategory = selectCurrentBusinessFromState(globalState).category;
+    const deciderRole = normalizeCategoryRoleKey(
+      bizCategory,
+      getEffectiveUserRole(bizCategory, globalState)
     );
     const check = validateApprovalDecision({
       request: req,
@@ -41428,10 +41257,9 @@ function createAtriumActions() {
     deleteImportColumnMapping,
     commitDataImportBatch,
     rollbackDataImportJob,
-    canPerformRbacAction,
-    saveRbacPermissionCell,
-    applyRbacRolePreset,
-    resetRbacMatrixToDefaults,
+    setRoleScreenAccess,
+    resetRoleScreenAccess,
+    resetAllRoleScreenAccess,
     updateSecurityWorkspacePolicy,
     beginOwner2faEnrollment,
     enableOwner2fa,
@@ -41538,7 +41366,7 @@ function createAtriumActions() {
       });
 
       if (!verdict.allowed) {
-        const msg = getAuditorBlockedMessage(globalState.language);
+        const msg = getAuditorBlockedMessage(globalState.language, verdict.reason);
         showToast({
           type: 'error',
           title: msg.title,
@@ -41551,7 +41379,7 @@ function createAtriumActions() {
             success: false,
             allowed: false,
             blockedByReferences: false,
-            code: 'READ_ONLY_AUDITOR_LOCK',
+            code: verdict.reason || 'READ_ONLY_AUDITOR_LOCK',
           };
         }
         return undefined;

@@ -83,15 +83,12 @@ import { LivePopoverPanel, popoverClasses } from '../ui/live/LivePopoverPanel';
 import { DEFAULT_ATRIUM_BRAND_HEX } from '../../lib/cards';
 import { tasksService } from '../../lib/supabase/services/tasksService';
 import { useTranslation } from '../../utils/useTranslation';
-import {
-  canAccessStaffScreen,
-  getEffectiveUserRole,
-  normalizeBusinessCategory,
-} from '../../utils/staffRules';
+import { normalizeBusinessCategory } from '../../utils/staffRules';
 import {
   canAccessRoute,
   getEffectivePermissionContext,
   isWebsiteScopedToInboxOnly,
+  type RolePermissionState,
 } from '../../utils/routePermissions';
 import {
   getActiveBranches,
@@ -170,7 +167,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
     currentBusinessId,
     currentBranchId,
     accountId,
-    rbacPermissions,
     regionalBranchAssignments,
     language,
   } = useAtriumSelector(
@@ -191,7 +187,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
       accountId: s.account?.id || null,
-      rbacPermissions: s.rbacPermissions,
       regionalBranchAssignments: s.regionalBranchAssignments || [],
       activePmRole: s.activePmRole || 'direction',
       activeGarageRole: s.activeGarageRole || 'gerant',
@@ -297,6 +292,32 @@ const SidebarInner: React.FC<SidebarProps> = ({
       title: t('nav_home', language),
       label: t('nav_home', language),
     };
+    const permState: RolePermissionState = {
+      currentUser,
+      accountId,
+      businessId: currentBusinessId,
+      branchId: currentBranchId,
+      activePmRole,
+      activeGarageRole,
+      activeRealEstateRole,
+      activeManufacturingRole,
+      activeLegalRole,
+      activeLogisticsRole,
+      activeContractorRole,
+      activeAgriRole,
+      activeMembershipRole,
+      activeAppointmentRole,
+      activePosRole,
+      activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
+      regionalBranchAssignments,
+      businessConfig,
+    };
+    const isExecCtx = getEffectivePermissionContext(category, permState).isExecutive;
+
     let items: Array<{
       id: ActiveScreen;
       icon: React.ReactNode;
@@ -304,316 +325,281 @@ const SidebarInner: React.FC<SidebarProps> = ({
       label: string;
     }>;
 
+    const addMissingItems = (
+      base: Array<{
+        id: ActiveScreen;
+        icon: React.ReactNode;
+        title: string;
+        label: string;
+      }>,
+      extras: Array<{
+        id: ActiveScreen;
+        icon: React.ReactNode;
+        title: string;
+        label: string;
+      }>
+    ) => {
+      const seen = new Set(base.map((it) => it.id));
+      for (const extra of extras) {
+        if (!seen.has(extra.id)) {
+          base.push(extra);
+          seen.add(extra.id);
+        }
+      }
+      return base;
+    };
+
   if (category === 'project_milestone') {
-    const pmRoleKey = activePmRole as string;
-    if (
-      pmRoleKey === 'direction' ||
-      pmRoleKey === 'owner' ||
-      pmRoleKey === 'gerant' ||
-      pmRoleKey === 'directeur_general' ||
-      pmRoleKey === 'admin' ||
-      pmRoleKey === 'agency_director'
-    ) {
-      items = [
-        {
-          id: 'pm_dir_dashboard',
-          icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_dashboard', language),
-          label: dashboardLabel,
-        },
-        {
-          id: 'pm_dir_new_project',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_specs', language),
-          label: t('nav_pm_dir_specs', language),
-        },
-        {
-          id: 'pm_dir_projects',
-          icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_projects', language),
-          label: t('nav_pm_dir_projects', language),
-        },
-        {
-          id: 'pm_dir_approvals',
-          icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_approvals', language),
-          label: t('nav_pm_dir_approvals', language),
-        },
-        {
-          id: 'pm_dir_reports',
-          icon: <BarChart2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_reports', language),
-          label: t('nav_pm_dir_reports', language),
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
+    const pmDirItems: typeof items = [
+      {
+        id: 'pm_dir_dashboard',
+        icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_dir_dashboard', language),
+        label: dashboardLabel,
+      },
+      {
+        id: 'pm_dir_new_project',
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_dir_specs', language),
+        label: t('nav_pm_dir_specs', language),
+      },
+      {
+        id: 'pm_dir_projects',
+        icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_dir_projects', language),
+        label: t('nav_pm_dir_projects', language),
+      },
+      {
+        id: 'pm_dir_approvals',
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_dir_approvals', language),
+        label: t('nav_pm_dir_approvals', language),
+      },
+      {
+        id: 'pm_dir_reports',
+        icon: <BarChart2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_dir_reports', language),
+        label: t('nav_pm_dir_reports', language),
+      },
+      {
+        id: 'clients',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
+
+    const pmCpItems: typeof items = [
+      {
+        id: 'pm_cp_projects',
+        icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_cp_projects', language),
+        label: t('nav_pm_cp_projects', language),
+      },
+      ...(!isNonPrintProjectTrade
+        ? [
+            {
+              id: 'pm_cp_catalog' as ActiveScreen,
+              icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
+              title: t('nav_pm_cp_catalog', language),
+              label: t('nav_pm_cp_catalog', language),
+            },
+            {
+              id: 'pm_cp_orders' as ActiveScreen,
+              icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
+              title: t('nav_pm_cp_orders', language),
+              label: t('nav_pm_cp_orders', language),
+            },
+          ]
+        : []),
+      {
+        id: 'pm_cp_files',
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isNonPrintProjectTrade
+          ? t('pm_depth_nav_deliverables', language)
+          : t('nav_pm_cp_files', language),
+        label: isNonPrintProjectTrade
+          ? t('pm_depth_nav_deliverables', language)
+          : t('nav_pm_cp_files', language),
+      },
+      {
+        id: 'pm_cp_expenses',
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_cp_expenses', language),
+        label: t('nav_pm_cp_expenses', language),
+      },
+    ];
+
+    const pmCreaItems: typeof items = [
+      {
+        id: 'pm_crea_kanban',
+        icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_crea_kanban', language),
+        label: t('nav_pm_crea_kanban', language),
+      },
+      {
+        id: 'pm_crea_production',
+        icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_crea_production', language),
+        label: t('nav_pm_crea_production', language),
+      },
+      {
+        id: 'pm_crea_upload',
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_crea_upload', language),
+        label: t('nav_pm_crea_upload', language),
+      },
+      {
+        id: 'pm_crea_briefs',
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_crea_briefs', language),
+        label: t('nav_pm_crea_briefs', language),
+      },
+    ];
+
+    const pmSupItems: typeof items = [
+      {
+        id: 'pm_sup_missions',
+        icon: <Radio size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_sup_missions', language),
+        label: t('nav_pm_sup_missions', language),
+      },
+      {
+        id: 'pm_sup_staffing',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_sup_staffing', language),
+        label: t('nav_pm_sup_staffing', language),
+      },
+      {
+        id: 'pm_sup_attendance',
+        icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_sup_attendance', language),
+        label: t('nav_pm_sup_attendance', language),
+      },
+      {
+        id: 'pm_sup_expenses',
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_sup_expenses', language),
+        label: t('nav_pm_sup_expenses', language),
+      },
+    ];
+
+    const pmRhItems: typeof items = [
+      {
+        id: 'pm_rh_talents',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_rh_talents', language),
+        label: t('nav_pm_rh_talents', language),
+      },
+      {
+        id: 'pm_rh_dossier',
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_rh_dossier', language),
+        label: t('nav_pm_rh_dossier', language),
+      },
+      {
+        id: 'pm_rh_walkin',
+        icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_rh_walkin', language),
+        label: t('nav_pm_rh_walkin', language),
+      },
+    ];
+
+    const pmComptaItems: typeof items = [
+      {
+        id: 'pm_compta_payroll',
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_compta_payroll', language),
+        label: t('nav_pm_compta_payroll', language),
+      },
+      {
+        id: 'pm_compta_ccp',
+        icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_compta_ccp', language),
+        label: t('nav_pm_compta_ccp', language),
+      },
+      {
+        id: 'pm_compta_expenses',
+        icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_compta_expenses', language),
+        label: t('nav_pm_compta_expenses', language),
+      },
+      {
+        id: 'pm_compta_stock',
+        icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pm_compta_stock', language),
+        label: t('nav_pm_compta_stock', language),
+      },
+    ];
+
+    if (isExecCtx) {
+      items = [...pmDirItems];
     } else if (activePmRole === 'chef_projet') {
-      items = [
-        {
-          id: 'pm_cp_projects',
-          icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_cp_projects', language),
-          label: t('nav_pm_cp_projects', language),
-        },
-        ...(!isNonPrintProjectTrade
-          ? [
-              {
-                id: 'pm_cp_catalog' as ActiveScreen,
-                icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-                title: t('nav_pm_cp_catalog', language),
-                label: t('nav_pm_cp_catalog', language),
-              },
-              {
-                id: 'pm_cp_orders' as ActiveScreen,
-                icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
-                title: t('nav_pm_cp_orders', language),
-                label: t('nav_pm_cp_orders', language),
-              },
-            ]
-          : []),
-        {
-          id: 'pm_cp_files',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: isNonPrintProjectTrade
-            ? t('pm_depth_nav_deliverables', language)
-            : t('nav_pm_cp_files', language),
-          label: isNonPrintProjectTrade
-            ? t('pm_depth_nav_deliverables', language)
-            : t('nav_pm_cp_files', language),
-        },
-        {
-          id: 'pm_cp_expenses',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_cp_expenses', language),
-          label: t('nav_pm_cp_expenses', language),
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-      ];
+      items = [...pmCpItems];
     } else if (activePmRole === 'crea') {
-      items = [
-        {
-          id: 'pm_crea_kanban',
-          icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_crea_kanban', language),
-          label: t('nav_pm_crea_kanban', language),
-        },
-        {
-          id: 'pm_crea_production',
-          icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_crea_production', language),
-          label: t('nav_pm_crea_production', language),
-        },
-        {
-          id: 'pm_crea_upload',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_crea_upload', language),
-          label: t('nav_pm_crea_upload', language),
-        },
-        {
-          id: 'pm_crea_briefs',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_crea_briefs', language),
-          label: t('nav_pm_crea_briefs', language),
-        },
-      ];
+      items = [...pmCreaItems];
     } else if (activePmRole === 'superviseur') {
-      items = [
-        {
-          id: 'pm_sup_missions',
-          icon: <Radio size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_sup_missions', language),
-          label: t('nav_pm_sup_missions', language),
-        },
-        {
-          id: 'pm_sup_staffing',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_sup_staffing', language),
-          label: t('nav_pm_sup_staffing', language),
-        },
-        {
-          id: 'pm_sup_attendance',
-          icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_sup_attendance', language),
-          label: t('nav_pm_sup_attendance', language),
-        },
-        {
-          id: 'pm_sup_expenses',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_sup_expenses', language),
-          label: t('nav_pm_sup_expenses', language),
-        },
-      ];
+      items = [...pmSupItems];
     } else if (activePmRole === 'rh') {
-      items = [
-        {
-          id: 'pm_rh_talents',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_rh_talents', language),
-          label: t('nav_pm_rh_talents', language),
-        },
-        {
-          id: 'pm_rh_dossier',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_rh_dossier', language),
-          label: t('nav_pm_rh_dossier', language),
-        },
-        {
-          id: 'pm_rh_walkin',
-          icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_rh_walkin', language),
-          label: t('nav_pm_rh_walkin', language),
-        },
-      ];
+      items = [...pmRhItems];
     } else if (activePmRole === 'account_director') {
       items = [
+        pmDirItems[0],
+        pmDirItems[1],
+        pmDirItems[2],
+        pmDirItems[4],
         {
-          id: 'pm_dir_dashboard',
-          icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_dashboard', language),
-          label: dashboardLabel,
-        },
-        {
-          id: 'pm_dir_new_project',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_specs', language),
-          label: t('nav_pm_dir_specs', language),
-        },
-        {
-          id: 'pm_dir_projects',
-          icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_projects', language),
-          label: t('nav_pm_dir_projects', language),
-        },
-        {
-          id: 'pm_dir_reports',
-          icon: <BarChart2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_reports', language),
-          label: t('nav_pm_dir_reports', language),
-        },
-        {
-          id: 'pm_cp_projects',
+          ...pmCpItems[0],
           icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_cp_projects', language),
-          label: t('nav_pm_cp_projects', language),
         },
         {
-          id: 'pm_cp_files',
+          ...pmCpItems[pmCpItems.length - 2],
           icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: isNonPrintProjectTrade
-            ? t('pm_depth_nav_deliverables', language)
-            : t('nav_pm_cp_files', language),
-          label: isNonPrintProjectTrade
-            ? t('pm_depth_nav_deliverables', language)
-            : t('nav_pm_cp_files', language),
         },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
+        pmDirItems[5],
       ];
     } else if (activePmRole === 'cfo_auditor') {
       items = [
-        {
-          id: 'pm_dir_approvals',
-          icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_approvals', language),
-          label: t('nav_pm_dir_approvals', language),
-        },
-        {
-          id: 'pm_dir_reports',
-          icon: <BarChart2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_dir_reports', language),
-          label: t('nav_pm_dir_reports', language),
-        },
-        {
-          id: 'pm_compta_payroll',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_compta_payroll', language),
-          label: t('nav_pm_compta_payroll', language),
-        },
-        {
-          id: 'pm_compta_ccp',
-          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_compta_ccp', language),
-          label: t('nav_pm_compta_ccp', language),
-        },
-        {
-          id: 'pm_compta_expenses',
-          icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_compta_expenses', language),
-          label: t('nav_pm_compta_expenses', language),
-        },
-        {
-          id: 'pm_compta_stock',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_compta_stock', language),
-          label: t('nav_pm_compta_stock', language),
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
+        pmDirItems[3],
+        pmDirItems[4],
+        ...pmComptaItems,
+        pmDirItems[6],
+      ];
+    } else if (activePmRole === 'other') {
+      items = [
+        ...pmDirItems.slice(0, 5),
+        ...pmCpItems,
+        ...pmCreaItems,
+        ...pmSupItems,
+        ...pmRhItems,
+        ...pmComptaItems,
+        ...pmDirItems.slice(5),
       ];
     } else {
-      // compta
-      items = [
-        {
-          id: 'pm_compta_payroll',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_compta_payroll', language),
-          label: t('nav_pm_compta_payroll', language),
-        },
-        {
-          id: 'pm_compta_ccp',
-          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_compta_ccp', language),
-          label: t('nav_pm_compta_ccp', language),
-        },
-        {
-          id: 'pm_compta_expenses',
-          icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_compta_expenses', language),
-          label: t('nav_pm_compta_expenses', language),
-        },
-        {
-          id: 'pm_compta_stock',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pm_compta_stock', language),
-          label: t('nav_pm_compta_stock', language),
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-      ];
+      items = [...pmComptaItems];
+    }
+
+    if (!isExecCtx) {
+      addMissingItems(items, [
+        ...pmDirItems,
+        ...pmCpItems,
+        ...pmCreaItems,
+        ...pmSupItems,
+        ...pmRhItems,
+        ...pmComptaItems,
+      ]);
     }
   } else if (category === 'freelance_solo') {
     items = [
@@ -673,189 +659,123 @@ const SidebarInner: React.FC<SidebarProps> = ({
       },
     ];
   } else if (category === 'pos_inventory') {
-    if (activePosRole === 'kitchen') {
-      items = [
-        {
-          id: 'registrations',
-          icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes KDS' : 'Kitchen Orders',
-          label: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes KDS' : 'Kitchen Orders',
-        },
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'شاشة التحضير' : language === 'fr' ? 'Écran Cuisine' : 'Kitchen Display',
-          label: language === 'ar' ? 'شاشة التحضير' : language === 'fr' ? 'Écran Cuisine' : 'Kitchen Display',
-        },
-      ];
-    } else if (activePosRole === 'staff') {
-      items = [
-        {
-          id: 'shop',
-          icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Register',
-          label: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Register',
-        },
-        {
-          id: 'registrations',
-          icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes' : 'Orders',
-          label: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes' : 'Orders',
-        },
-        {
-          id: 'scheduler',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المخزون' : language === 'fr' ? 'Stock' : 'Inventory',
-          label: language === 'ar' ? 'المخزون' : language === 'fr' ? 'Stock' : 'Inventory',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'shop',
-          icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Register',
-          label: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Register',
-        },
-        {
-          id: 'scheduler',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المخزون' : language === 'fr' ? 'Stock' : 'Inventory',
-          label: language === 'ar' ? 'المخزون' : language === 'fr' ? 'Stock' : 'Inventory',
-        },
-        {
-          id: 'registrations',
-          icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes' : 'Orders',
-          label: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes' : 'Orders',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_pos_ledger', language),
-          label: t('nav_pos_ledger', language),
-        },
-        {
-          id: 'finance',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_finance', language),
-          label: t('nav_finance', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    const isKitchen = activePosRole === 'kitchen';
+    items = [
+      {
+        id: 'shop',
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Register',
+        label: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Register',
+      },
+      {
+        id: 'scheduler',
+        icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'المخزون' : language === 'fr' ? 'Stock' : 'Inventory',
+        label: language === 'ar' ? 'المخزون' : language === 'fr' ? 'Stock' : 'Inventory',
+      },
+      {
+        id: 'registrations',
+        icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isKitchen
+          ? language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes KDS' : 'Kitchen Orders'
+          : language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes' : 'Orders',
+        label: isKitchen
+          ? language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes KDS' : 'Kitchen Orders'
+          : language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes' : 'Orders',
+      },
+      {
+        id: 'clients',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+      },
+      {
+        id: 'dashboard',
+        icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isKitchen
+          ? language === 'ar' ? 'شاشة التحضير' : language === 'fr' ? 'Écran Cuisine' : 'Kitchen Display'
+          : dashboardLabel,
+        label: isKitchen
+          ? language === 'ar' ? 'شاشة التحضير' : language === 'fr' ? 'Écran Cuisine' : 'Kitchen Display'
+          : dashboardLabel,
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_pos_ledger', language),
+        label: t('nav_pos_ledger', language),
+      },
+      {
+        id: 'finance',
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_finance', language),
+        label: t('nav_finance', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else if (category === 'appointment_service') {
-    if (activeAppointmentRole === 'stylist') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المحطات' : language === 'fr' ? 'Fauteuils' : 'Stations',
-          label: language === 'ar' ? 'المحطات' : language === 'fr' ? 'Fauteuils' : 'Stations',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.scheduler,
-          label: terminology.scheduler,
-        },
-        {
-          id: 'members',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.members,
-          label: terminology.members,
-        },
-      ];
-    } else if (activeAppointmentRole === 'staff') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المحطات' : language === 'fr' ? 'Fauteuils' : 'Stations',
-          label: language === 'ar' ? 'المحطات' : language === 'fr' ? 'Fauteuils' : 'Stations',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.scheduler,
-          label: terminology.scheduler,
-        },
-        {
-          id: 'members',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.members,
-          label: terminology.members,
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.scheduler,
-          label: terminology.scheduler,
-        },
-        {
-          id: 'members',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.members,
-          label: terminology.members,
-        },
-        {
-          id: 'shop',
-          icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.shop,
-          label: terminology.shop,
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'finance',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_finance', language),
-          label: t('nav_finance', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    const isChairRole = activeAppointmentRole === 'stylist' || activeAppointmentRole === 'staff';
+    items = [
+      {
+        id: 'dashboard',
+        icon: isChairRole
+          ? <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />
+          : <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isChairRole
+          ? language === 'ar' ? 'المحطات' : language === 'fr' ? 'Fauteuils' : 'Stations'
+          : dashboardLabel,
+        label: isChairRole
+          ? language === 'ar' ? 'المحطات' : language === 'fr' ? 'Fauteuils' : 'Stations'
+          : dashboardLabel,
+      },
+      {
+        id: 'scheduler',
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: terminology.scheduler,
+        label: terminology.scheduler,
+      },
+      {
+        id: 'members',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: terminology.members,
+        label: terminology.members,
+      },
+      {
+        id: 'shop',
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: terminology.shop,
+        label: terminology.shop,
+      },
+      {
+        id: 'registrations',
+        icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'قائمة الانتظار' : language === 'fr' ? 'File & Demandes' : 'Walk-Ins',
+        label: language === 'ar' ? 'قائمة الانتظار' : language === 'fr' ? 'File & Demandes' : 'Walk-Ins',
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'finance',
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_finance', language),
+        label: t('nav_finance', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else if (category === 'rental_booking') {
     items = [
       {
@@ -889,6 +809,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
         label: terminology.members,
       },
       {
+        id: 'analytics',
+        icon: <Activity size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'معدل الإشغال' : language === 'fr' ? 'Occupation' : 'Occupancy',
+        label: language === 'ar' ? 'معدل الإشغال' : language === 'fr' ? 'Occupation' : 'Occupancy',
+      },
+      {
         id: 'finance',
         icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         title: t('nav_finance', language),
@@ -908,112 +834,61 @@ const SidebarInner: React.FC<SidebarProps> = ({
       },
     ];
   } else if (category === 'education_cohort') {
-    if (activeEducationRole === 'instructor') {
-      items = [
-        {
-          id: 'analytics',
-          icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الحضور' : language === 'fr' ? 'Appel' : 'Roll Call',
-          label: language === 'ar' ? 'الحضور' : language === 'fr' ? 'Appel' : 'Roll Call',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.scheduler,
-          label: terminology.scheduler,
-        },
-        {
-          id: 'members',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.members,
-          label: terminology.members,
-        },
-        {
-          id: 'shop',
-          icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.plan,
-          label: terminology.plan,
-        },
-      ];
-    } else if (activeEducationRole === 'staff') {
-      items = [
-        {
-          id: 'analytics',
-          icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الحضور' : language === 'fr' ? 'Appel' : 'Roll Call',
-          label: language === 'ar' ? 'الحضور' : language === 'fr' ? 'Appel' : 'Roll Call',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.scheduler,
-          label: terminology.scheduler,
-        },
-        {
-          id: 'members',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.members,
-          label: terminology.members,
-        },
-        {
-          id: 'shop',
-          icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.plan,
-          label: terminology.plan,
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.scheduler,
-          label: terminology.scheduler,
-        },
-        {
-          id: 'members',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.members,
-          label: terminology.members,
-        },
-        {
-          id: 'shop',
-          icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.plan,
-          label: terminology.plan,
-        },
-        {
-          id: 'analytics',
-          icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_edu_attendance', language),
-          label: t('nav_edu_attendance', language),
-        },
-        {
-          id: 'finance',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_finance', language),
-          label: t('nav_finance', language),
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    const isEduInstructor = activeEducationRole === 'instructor' || activeEducationRole === 'staff';
+    items = [
+      {
+        id: 'dashboard',
+        icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: dashboardLabel,
+        label: dashboardLabel,
+      },
+      {
+        id: 'scheduler',
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: terminology.scheduler,
+        label: terminology.scheduler,
+      },
+      {
+        id: 'members',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: terminology.members,
+        label: terminology.members,
+      },
+      {
+        id: 'shop',
+        icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: terminology.plan,
+        label: terminology.plan,
+      },
+      {
+        id: 'analytics',
+        icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isEduInstructor
+          ? language === 'ar' ? 'الحضور' : language === 'fr' ? 'Appel' : 'Roll Call'
+          : t('nav_edu_attendance', language),
+        label: isEduInstructor
+          ? language === 'ar' ? 'الحضور' : language === 'fr' ? 'Appel' : 'Roll Call'
+          : t('nav_edu_attendance', language),
+      },
+      {
+        id: 'finance',
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_finance', language),
+        label: t('nav_finance', language),
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else if (category === 'trading_commercial') {
     items = [
       {
@@ -1129,1330 +1004,546 @@ const SidebarInner: React.FC<SidebarProps> = ({
       },
     ];
   } else if (category === 'auto_garage') {
-    if (activeGarageRole === 'reception') {
-      items = [
-        {
-          id: 'scheduler',
-          icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Réception' : 'Intake',
-          label: language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Réception' : 'Intake',
-        },
-        {
-          id: 'members',
-          icon: <Car size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المركبات' : language === 'fr' ? 'Véhicules' : 'Vehicles',
-          label: language === 'ar' ? 'المركبات' : language === 'fr' ? 'Véhicules' : 'Vehicles',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'finance',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العروض' : language === 'fr' ? 'Devis' : 'Quotes',
-          label: language === 'ar' ? 'العروض' : language === 'fr' ? 'Devis' : 'Quotes',
-        },
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'shop',
-          icon: <Key size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التسليم' : language === 'fr' ? 'Sorties' : 'Handover',
-          label: language === 'ar' ? 'التسليم' : language === 'fr' ? 'Sorties' : 'Handover',
-        },
-      ];
-    } else if (activeGarageRole === 'mecanicien') {
-      items = [
-        {
-          id: 'scheduler',
-          icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الأرصفة' : language === 'fr' ? 'Ponts' : 'Bays',
-          label: language === 'ar' ? 'الأرصفة' : language === 'fr' ? 'Ponts' : 'Bays',
-        },
-        {
-          id: 'dashboard',
-          icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'مهامي' : language === 'fr' ? 'Mes Tâches' : 'My Tasks',
-          label: language === 'ar' ? 'مهامي' : language === 'fr' ? 'Mes Tâches' : 'My Tasks',
-        },
-        {
-          id: 'members',
-          icon: <Car size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الفحص' : language === 'fr' ? 'Diagnostic' : 'Diagnostics',
-          label: language === 'ar' ? 'الفحص' : language === 'fr' ? 'Diagnostic' : 'Diagnostics',
-        },
-        {
-          id: 'shop',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Demandes' : 'Requests',
-          label: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Demandes' : 'Requests',
-        },
-      ];
-    } else if (activeGarageRole === 'magasinier') {
-      items = [
-        {
-          id: 'shop',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'قطع الغيار' : language === 'fr' ? 'Pièces' : 'Parts',
-          label: language === 'ar' ? 'قطع الغيار' : language === 'fr' ? 'Pièces' : 'Parts',
-        },
-        {
-          id: 'dashboard',
-          icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Demandes' : 'Requests',
-          label: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Demandes' : 'Requests',
-        },
-        {
-          id: 'scheduler',
-          icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المشتريات' : language === 'fr' ? 'Commandes' : 'Purchases',
-          label: language === 'ar' ? 'المشتريات' : language === 'fr' ? 'Commandes' : 'Purchases',
-        },
-      ];
-    } else if (activeGarageRole === 'caisse') {
-      items = [
-        {
-          id: 'finance',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_finance', language),
-          label: t('nav_finance', language),
-        },
-        {
-          id: 'dashboard',
-          icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Cashier',
-          label: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Cashier',
-        },
-        {
-          id: 'members',
-          icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الأساطيل' : language === 'fr' ? 'Flottes' : 'Fleets',
-          label: language === 'ar' ? 'الأساطيل' : language === 'fr' ? 'Flottes' : 'Fleets',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'للدفع' : language === 'fr' ? 'À Régler' : 'To Pay',
-          label: language === 'ar' ? 'للدفع' : language === 'fr' ? 'À Régler' : 'To Pay',
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'scheduler',
-          icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الإصلاحات' : language === 'fr' ? 'Réparations' : 'Repairs',
-          label: language === 'ar' ? 'الإصلاحات' : language === 'fr' ? 'Réparations' : 'Repairs',
-        },
-        {
-          id: 'members',
-          icon: <Car size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المركبات' : language === 'fr' ? 'Véhicules' : 'Vehicles',
-          label: language === 'ar' ? 'المركبات' : language === 'fr' ? 'Véhicules' : 'Vehicles',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'shop',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'قطع الغيار' : language === 'fr' ? 'Pièces' : 'Parts',
-          label: language === 'ar' ? 'قطع الغيار' : language === 'fr' ? 'Pièces' : 'Parts',
-        },
-        {
-          id: 'finance',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_finance', language),
-          label: t('nav_finance', language),
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    const gRole = activeGarageRole as string;
+    items = [
+      {
+        id: 'dashboard',
+        icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: dashboardLabel,
+        label: dashboardLabel,
+      },
+      {
+        id: 'scheduler',
+        icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: gRole === 'reception'
+          ? language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Réception' : 'Intake'
+          : gRole === 'mecanicien'
+          ? language === 'ar' ? 'الأرصفة' : language === 'fr' ? 'Ponts' : 'Bays'
+          : language === 'ar' ? 'الإصلاحات' : language === 'fr' ? 'Réparations' : 'Repairs',
+        label: gRole === 'reception'
+          ? language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Réception' : 'Intake'
+          : gRole === 'mecanicien'
+          ? language === 'ar' ? 'الأرصفة' : language === 'fr' ? 'Ponts' : 'Bays'
+          : language === 'ar' ? 'الإصلاحات' : language === 'fr' ? 'Réparations' : 'Repairs',
+      },
+      {
+        id: 'members',
+        icon: <Car size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: gRole === 'mecanicien'
+          ? language === 'ar' ? 'الفحص' : language === 'fr' ? 'Diagnostic' : 'Diagnostics'
+          : language === 'ar' ? 'المركبات' : language === 'fr' ? 'Véhicules' : 'Vehicles',
+        label: gRole === 'mecanicien'
+          ? language === 'ar' ? 'الفحص' : language === 'fr' ? 'Diagnostic' : 'Diagnostics'
+          : language === 'ar' ? 'المركبات' : language === 'fr' ? 'Véhicules' : 'Vehicles',
+      },
+      {
+        id: 'clients',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+      },
+      {
+        id: 'shop',
+        icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: gRole === 'reception'
+          ? language === 'ar' ? 'التسليم' : language === 'fr' ? 'Sorties' : 'Handover'
+          : language === 'ar' ? 'قطع الغيار' : language === 'fr' ? 'Pièces' : 'Parts',
+        label: gRole === 'reception'
+          ? language === 'ar' ? 'التسليم' : language === 'fr' ? 'Sorties' : 'Handover'
+          : language === 'ar' ? 'قطع الغيار' : language === 'fr' ? 'Pièces' : 'Parts',
+      },
+      {
+        id: 'finance',
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: gRole === 'reception'
+          ? language === 'ar' ? 'العروض' : language === 'fr' ? 'Devis' : 'Quotes'
+          : t('nav_finance', language),
+        label: gRole === 'reception'
+          ? language === 'ar' ? 'العروض' : language === 'fr' ? 'Devis' : 'Quotes'
+          : t('nav_finance', language),
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else if (category === 'real_estate') {
-    if (activeRealEstateRole === 'negociateur') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'realestate_mandates',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الوكالات' : language === 'fr' ? 'Mandats' : 'Mandates',
-          label: language === 'ar' ? 'الوكالات' : language === 'fr' ? 'Mandats' : 'Mandates',
-        },
-        {
-          id: 'members',
-          icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
-          label: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Key size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
-          label: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
-        },
-        {
-          id: 'registrations',
-          icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الزيارات' : language === 'fr' ? 'Visites' : 'Visits',
-          label: language === 'ar' ? 'الزيارات' : language === 'fr' ? 'Visites' : 'Visits',
-        },
-      ];
-    } else if (activeRealEstateRole === 'gestionnaire_locatif') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
-          label: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Key size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
-          label: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
-        },
-        {
-          id: 'finance',
-          icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الوصولات' : language === 'fr' ? 'Quittances' : 'Receipts',
-          label: language === 'ar' ? 'الوصولات' : language === 'fr' ? 'Quittances' : 'Receipts',
-        },
-        {
-          id: 'registrations',
-          icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المعاينة' : language === 'fr' ? 'Inspections' : 'Inspections',
-          label: language === 'ar' ? 'المعاينة' : language === 'fr' ? 'Inspections' : 'Inspections',
-        },
-      ];
-    } else if (activeRealEstateRole === 'notaire_compta') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'finance',
-          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الحسابات' : language === 'fr' ? 'Comptes' : 'Closing',
-          label: language === 'ar' ? 'الحسابات' : language === 'fr' ? 'Comptes' : 'Closing',
-        },
-        {
-          id: 'scheduler',
-          icon: <Key size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
-          label: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
-        },
-        {
-          id: 'realestate_mandates',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العمولات' : language === 'fr' ? 'Honoraires' : 'Fees',
-          label: language === 'ar' ? 'العمولات' : language === 'fr' ? 'Honoraires' : 'Fees',
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'realestate_mandates',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الوكالات' : language === 'fr' ? 'Mandats' : 'Mandates',
-          label: language === 'ar' ? 'الوكالات' : language === 'fr' ? 'Mandats' : 'Mandates',
-        },
-        {
-          id: 'members',
-          icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
-          label: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Key size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
-          label: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
-        },
-        {
-          id: 'registrations',
-          icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الزيارات' : language === 'fr' ? 'Visites' : 'Visits',
-          label: language === 'ar' ? 'الزيارات' : language === 'fr' ? 'Visites' : 'Visits',
-        },
-        {
-          id: 'finance',
-          icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الوصولات' : language === 'fr' ? 'Quittances' : 'Receipts',
-          label: language === 'ar' ? 'الوصولات' : language === 'fr' ? 'Quittances' : 'Receipts',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    const reRole = activeRealEstateRole as string;
+    items = [
+      {
+        id: 'dashboard',
+        icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: dashboardLabel,
+        label: dashboardLabel,
+      },
+      {
+        id: 'realestate_mandates',
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: reRole === 'notaire_compta'
+          ? language === 'ar' ? 'العمولات' : language === 'fr' ? 'Honoraires' : 'Fees'
+          : language === 'ar' ? 'الوكالات' : language === 'fr' ? 'Mandats' : 'Mandates',
+        label: reRole === 'notaire_compta'
+          ? language === 'ar' ? 'العمولات' : language === 'fr' ? 'Honoraires' : 'Fees'
+          : language === 'ar' ? 'الوكالات' : language === 'fr' ? 'Mandats' : 'Mandates',
+      },
+      {
+        id: 'members',
+        icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
+        label: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
+      },
+      {
+        id: 'clients',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+      },
+      {
+        id: 'scheduler',
+        icon: <Key size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
+        label: language === 'ar' ? 'العقود' : language === 'fr' ? 'Contrats' : 'Leases',
+      },
+      {
+        id: 'registrations',
+        icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: reRole === 'gestionnaire_locatif'
+          ? language === 'ar' ? 'المعاينة' : language === 'fr' ? 'Inspections' : 'Inspections'
+          : language === 'ar' ? 'الزيارات' : language === 'fr' ? 'Visites' : 'Visits',
+        label: reRole === 'gestionnaire_locatif'
+          ? language === 'ar' ? 'المعاينة' : language === 'fr' ? 'Inspections' : 'Inspections'
+          : language === 'ar' ? 'الزيارات' : language === 'fr' ? 'Visites' : 'Visits',
+      },
+      {
+        id: 'finance',
+        icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: reRole === 'notaire_compta'
+          ? language === 'ar' ? 'الحسابات' : language === 'fr' ? 'Comptes' : 'Closing'
+          : language === 'ar' ? 'الوصولات' : language === 'fr' ? 'Quittances' : 'Receipts',
+        label: reRole === 'notaire_compta'
+          ? language === 'ar' ? 'الحسابات' : language === 'fr' ? 'Comptes' : 'Closing'
+          : language === 'ar' ? 'الوصولات' : language === 'fr' ? 'Quittances' : 'Receipts',
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else if (category === 'manufacturing_production') {
-    if (activeManufacturingRole === 'chef_atelier') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'scheduler',
-          icon: <Factory size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التصنيع' : language === 'fr' ? 'Production' : 'Orders',
-          label: language === 'ar' ? 'التصنيع' : language === 'fr' ? 'Production' : 'Orders',
-        },
-        {
-          id: 'shop',
-          icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الوصفات' : language === 'fr' ? 'Recettes' : 'Recipes',
-          label: language === 'ar' ? 'الوصفات' : language === 'fr' ? 'Recettes' : 'Recipes',
-        },
-        {
-          id: 'members',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المواد' : language === 'fr' ? 'Matières' : 'Materials',
-          label: language === 'ar' ? 'المواد' : language === 'fr' ? 'Matières' : 'Materials',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
-        },
-        {
-          id: 'finance',
-          icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الجودة' : language === 'fr' ? 'Qualité' : 'Quality',
-          label: language === 'ar' ? 'الجودة' : language === 'fr' ? 'Qualité' : 'Quality',
-        },
-      ];
-    } else if (activeManufacturingRole === 'operateur') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <Activity size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المحطة' : language === 'fr' ? 'Poste' : 'Station',
-          label: language === 'ar' ? 'المحطة' : language === 'fr' ? 'Poste' : 'Station',
-        },
-        {
-          id: 'scheduler',
-          icon: <Factory size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'مهامي' : language === 'fr' ? 'Mes Tâches' : 'My Tasks',
-          label: language === 'ar' ? 'مهامي' : language === 'fr' ? 'Mes Tâches' : 'My Tasks',
-        },
-      ];
-    } else if (activeManufacturingRole === 'magasinier') {
-      items = [
-        {
-          id: 'members',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المخزن' : language === 'fr' ? 'Magasin' : 'Depot',
-          label: language === 'ar' ? 'المخزن' : language === 'fr' ? 'Magasin' : 'Depot',
-        },
-        {
-          id: 'shop',
-          icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المخرجات' : language === 'fr' ? 'Sorties' : 'Issues',
-          label: language === 'ar' ? 'المخرجات' : language === 'fr' ? 'Sorties' : 'Issues',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'finance',
-          icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التحويلات' : language === 'fr' ? 'Mouvements' : 'Transfers',
-          label: language === 'ar' ? 'التحويلات' : language === 'fr' ? 'Mouvements' : 'Transfers',
-        },
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-      ];
-    } else if (activeManufacturingRole === 'qualite') {
-      items = [
-        {
-          id: 'finance',
-          icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الجودة' : language === 'fr' ? 'Contrôle' : 'Quality',
-          label: language === 'ar' ? 'الجودة' : language === 'fr' ? 'Contrôle' : 'Quality',
-        },
-        {
-          id: 'dashboard',
-          icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الحجر' : language === 'fr' ? 'Quarantaine' : 'Quarantine',
-          label: language === 'ar' ? 'الحجر' : language === 'fr' ? 'Quarantaine' : 'Quarantine',
-        },
-        {
-          id: 'scheduler',
-          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المعايرة' : language === 'fr' ? 'Mesures' : 'Calibration',
-          label: language === 'ar' ? 'المعايرة' : language === 'fr' ? 'Mesures' : 'Calibration',
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'scheduler',
-          icon: <Factory size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التصنيع' : language === 'fr' ? 'Production' : 'Orders',
-          label: language === 'ar' ? 'التصنيع' : language === 'fr' ? 'Production' : 'Orders',
-        },
-        {
-          id: 'registrations',
-          icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الأوامر' : language === 'fr' ? 'Ordres OF' : 'Run Queue',
-          label: language === 'ar' ? 'الأوامر' : language === 'fr' ? 'Ordres OF' : 'Run Queue',
-        },
-        {
-          id: 'shop',
-          icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الوصفات' : language === 'fr' ? 'Recettes' : 'Recipes',
-          label: language === 'ar' ? 'الوصفات' : language === 'fr' ? 'Recettes' : 'Recipes',
-        },
-        {
-          id: 'members',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المواد' : language === 'fr' ? 'Matières' : 'Materials',
-          label: language === 'ar' ? 'المواد' : language === 'fr' ? 'Matières' : 'Materials',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
-        },
-        {
-          id: 'finance',
-          icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الجودة' : language === 'fr' ? 'Qualité' : 'Quality',
-          label: language === 'ar' ? 'الجودة' : language === 'fr' ? 'Qualité' : 'Quality',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    const mfgRole = activeManufacturingRole as string;
+    items = [
+      {
+        id: 'dashboard',
+        icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: mfgRole === 'operateur'
+          ? language === 'ar' ? 'المحطة' : language === 'fr' ? 'Poste' : 'Station'
+          : dashboardLabel,
+        label: mfgRole === 'operateur'
+          ? language === 'ar' ? 'المحطة' : language === 'fr' ? 'Poste' : 'Station'
+          : dashboardLabel,
+      },
+      {
+        id: 'scheduler',
+        icon: <Factory size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: mfgRole === 'operateur'
+          ? language === 'ar' ? 'مهامي' : language === 'fr' ? 'Mes Tâches' : 'My Tasks'
+          : language === 'ar' ? 'التصنيع' : language === 'fr' ? 'Production' : 'Orders',
+        label: mfgRole === 'operateur'
+          ? language === 'ar' ? 'مهامي' : language === 'fr' ? 'Mes Tâches' : 'My Tasks'
+          : language === 'ar' ? 'التصنيع' : language === 'fr' ? 'Production' : 'Orders',
+      },
+      {
+        id: 'registrations',
+        icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الأوامر' : language === 'fr' ? 'Ordres OF' : 'Run Queue',
+        label: language === 'ar' ? 'الأوامر' : language === 'fr' ? 'Ordres OF' : 'Run Queue',
+      },
+      {
+        id: 'shop',
+        icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الوصفات' : language === 'fr' ? 'Recettes' : 'Recipes',
+        label: language === 'ar' ? 'الوصفات' : language === 'fr' ? 'Recettes' : 'Recipes',
+      },
+      {
+        id: 'members',
+        icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'المواد' : language === 'fr' ? 'Matières' : 'Materials',
+        label: language === 'ar' ? 'المواد' : language === 'fr' ? 'Matières' : 'Materials',
+      },
+      {
+        id: 'clients',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
+        label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
+      },
+      {
+        id: 'finance',
+        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الجودة' : language === 'fr' ? 'Qualité' : 'Quality',
+        label: language === 'ar' ? 'الجودة' : language === 'fr' ? 'Qualité' : 'Quality',
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else if (category === 'legal_accounting') {
-    if (activeLegalRole === 'notaire_titulaire') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العقود' : language === 'fr' ? 'Actes' : 'Deeds',
-          label: language === 'ar' ? 'العقود' : language === 'fr' ? 'Actes' : 'Deeds',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الأطراف والعملاء' : language === 'fr' ? 'Parties & Clients' : 'Clients & Parties',
-          label: language === 'ar' ? 'الأطراف والعملاء' : language === 'fr' ? 'Parties & Clients' : 'Clients & Parties',
-        },
-        {
-          id: 'scheduler',
-          icon: <Landmark size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الشهر العقاري' : language === 'fr' ? 'Foncier' : 'Registry',
-          label: language === 'ar' ? 'الشهر العقاري' : language === 'fr' ? 'Foncier' : 'Registry',
-        },
-        {
-          id: 'registrations',
-          icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الأرشيف' : language === 'fr' ? 'Archives' : 'Archives',
-          label: language === 'ar' ? 'الأرشيف' : language === 'fr' ? 'Archives' : 'Archives',
-        },
-        {
-          id: 'finance',
-          icon: <Lock size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الودائع' : language === 'fr' ? 'Dépôts' : 'Escrow',
-          label: language === 'ar' ? 'الودائع' : language === 'fr' ? 'Dépôts' : 'Escrow',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    } else if (activeLegalRole === 'expert_comptable') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الشركات' : language === 'fr' ? 'Mandats' : 'Mandates',
-          label: language === 'ar' ? 'الشركات' : language === 'fr' ? 'Mandats' : 'Mandates',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المواعيد' : language === 'fr' ? 'Échéances' : 'Tax Dates',
-          label: language === 'ar' ? 'المواعيد' : language === 'fr' ? 'Échéances' : 'Tax Dates',
-        },
-        {
-          id: 'registrations',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التدقيق' : language === 'fr' ? 'Audit' : 'Audit',
-          label: language === 'ar' ? 'التدقيق' : language === 'fr' ? 'Audit' : 'Audit',
-        },
-        {
-          id: 'finance',
-          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المحاسبة' : language === 'fr' ? 'Comptabilité' : 'Ledger',
-          label: language === 'ar' ? 'المحاسبة' : language === 'fr' ? 'Comptabilité' : 'Ledger',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    } else if (activeLegalRole === 'secretaire_caisse') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
-          label: language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التبليغ' : language === 'fr' ? 'Courrier' : 'Service Log',
-          label: language === 'ar' ? 'التبليغ' : language === 'fr' ? 'Courrier' : 'Service Log',
-        },
-        {
-          id: 'finance',
-          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Cashier',
-          label: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Cashier',
-        },
-        {
-          id: 'preferences',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_preferences', language),
-          label: t('nav_preferences', language),
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
-          label: language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الموكلون' : language === 'fr' ? 'Mandants' : 'Clients',
-          label: language === 'ar' ? 'الموكلون' : language === 'fr' ? 'Mandants' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الجلسات' : language === 'fr' ? 'Audiences' : 'Hearings',
-          label: language === 'ar' ? 'الجلسات' : language === 'fr' ? 'Audiences' : 'Hearings',
-        },
-        {
-          id: 'registrations',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المستندات' : language === 'fr' ? 'Documents' : 'Vault',
-          label: language === 'ar' ? 'المستندات' : language === 'fr' ? 'Documents' : 'Vault',
-        },
-        {
-          id: 'finance',
-          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الأتعاب' : language === 'fr' ? 'Honoraires' : 'Fees',
-          label: language === 'ar' ? 'الأتعاب' : language === 'fr' ? 'Honoraires' : 'Fees',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    const legalPracticeMode = businessConfig?.categorySettings?.legalPracticeMode;
+    const isNotary =
+      activeLegalRole === 'notaire_titulaire' || legalPracticeMode === 'notary';
+    const isAccounting =
+      activeLegalRole === 'expert_comptable' || legalPracticeMode === 'accounting';
+    items = [
+      {
+        id: 'dashboard',
+        icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: dashboardLabel,
+        label: dashboardLabel,
+      },
+      {
+        id: 'members',
+        icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isNotary
+          ? language === 'ar' ? 'العقود' : language === 'fr' ? 'Actes' : 'Deeds'
+          : isAccounting
+          ? language === 'ar' ? 'الشركات' : language === 'fr' ? 'Mandats' : 'Mandates'
+          : language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
+        label: isNotary
+          ? language === 'ar' ? 'العقود' : language === 'fr' ? 'Actes' : 'Deeds'
+          : isAccounting
+          ? language === 'ar' ? 'الشركات' : language === 'fr' ? 'Mandats' : 'Mandates'
+          : language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
+      },
+      {
+        id: 'clients',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isNotary
+          ? language === 'ar' ? 'الأطراف والعملاء' : language === 'fr' ? 'Parties & Clients' : 'Clients & Parties'
+          : isAccounting
+          ? language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients'
+          : language === 'ar' ? 'الموكلون' : language === 'fr' ? 'Mandants' : 'Clients',
+        label: isNotary
+          ? language === 'ar' ? 'الأطراف والعملاء' : language === 'fr' ? 'Parties & Clients' : 'Clients & Parties'
+          : isAccounting
+          ? language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients'
+          : language === 'ar' ? 'الموكلون' : language === 'fr' ? 'Mandants' : 'Clients',
+      },
+      {
+        id: 'scheduler',
+        icon: isNotary
+          ? <Landmark size={20} strokeWidth={1.8} aria-hidden="true" />
+          : <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isNotary
+          ? language === 'ar' ? 'الشهر العقاري' : language === 'fr' ? 'Foncier' : 'Registry'
+          : isAccounting
+          ? language === 'ar' ? 'المواعيد' : language === 'fr' ? 'Échéances' : 'Tax Dates'
+          : language === 'ar' ? 'الجلسات' : language === 'fr' ? 'Audiences' : 'Hearings',
+        label: isNotary
+          ? language === 'ar' ? 'الشهر العقاري' : language === 'fr' ? 'Foncier' : 'Registry'
+          : isAccounting
+          ? language === 'ar' ? 'المواعيد' : language === 'fr' ? 'Échéances' : 'Tax Dates'
+          : language === 'ar' ? 'الجلسات' : language === 'fr' ? 'Audiences' : 'Hearings',
+      },
+      {
+        id: 'registrations',
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isNotary
+          ? language === 'ar' ? 'الأرشيف' : language === 'fr' ? 'Archives' : 'Archives'
+          : isAccounting
+          ? language === 'ar' ? 'التدقيق' : language === 'fr' ? 'Audit' : 'Audit'
+          : language === 'ar' ? 'المستندات' : language === 'fr' ? 'Documents' : 'Vault',
+        label: isNotary
+          ? language === 'ar' ? 'الأرشيف' : language === 'fr' ? 'Archives' : 'Archives'
+          : isAccounting
+          ? language === 'ar' ? 'التدقيق' : language === 'fr' ? 'Audit' : 'Audit'
+          : language === 'ar' ? 'المستندات' : language === 'fr' ? 'Documents' : 'Vault',
+      },
+      {
+        id: 'finance',
+        icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isNotary
+          ? language === 'ar' ? 'الودائع' : language === 'fr' ? 'Dépôts' : 'Escrow'
+          : isAccounting
+          ? language === 'ar' ? 'المحاسبة' : language === 'fr' ? 'Comptabilité' : 'Ledger'
+          : language === 'ar' ? 'الأتعاب' : language === 'fr' ? 'Honoraires' : 'Fees',
+        label: isNotary
+          ? language === 'ar' ? 'الودائع' : language === 'fr' ? 'Dépôts' : 'Escrow'
+          : isAccounting
+          ? language === 'ar' ? 'المحاسبة' : language === 'fr' ? 'Comptabilité' : 'Ledger'
+          : language === 'ar' ? 'الأتعاب' : language === 'fr' ? 'Honoraires' : 'Fees',
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else if (category === 'logistics_delivery') {
-    if (activeLogisticsRole === 'dispatcher') {
-      items = [
-        {
-          id: 'scheduler',
-          icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
-          label: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
-        },
-        {
-          id: 'members',
-          icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
-          label: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
-          label: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
-        },
-        {
-          id: 'registrations',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الماسح' : language === 'fr' ? 'Scanner' : 'Scanner',
-          label: language === 'ar' ? 'الماسح' : language === 'fr' ? 'Scanner' : 'Scanner',
-        },
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'preferences',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_preferences', language),
-          label: t('nav_preferences', language),
-        },
-      ];
-    } else if (activeLogisticsRole === 'hub_sorter') {
-      items = [
-        {
-          id: 'registrations',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الماسح' : language === 'fr' ? 'Scanner' : 'Scanner',
-          label: language === 'ar' ? 'الماسح' : language === 'fr' ? 'Scanner' : 'Scanner',
-        },
-        {
-          id: 'members',
-          icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
-          label: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
-        },
-        {
-          id: 'scheduler',
-          icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الشحن' : language === 'fr' ? 'Chargement' : 'Loading',
-          label: language === 'ar' ? 'الشحن' : language === 'fr' ? 'Chargement' : 'Loading',
-        },
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-      ];
-    } else if (activeLogisticsRole === 'stop_desk_agent') {
-      items = [
-        {
-          id: 'members',
-          icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الاستلام' : language === 'fr' ? 'Guichet' : 'Counter',
-          label: language === 'ar' ? 'الاستلام' : language === 'fr' ? 'Guichet' : 'Counter',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-        },
-        {
-          id: 'finance',
-          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Cashier',
-          label: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Cashier',
-        },
-        {
-          id: 'registrations',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الرفوف' : language === 'fr' ? 'Rayons' : 'Shelving',
-          label: language === 'ar' ? 'الرفوف' : language === 'fr' ? 'Rayons' : 'Shelving',
-        },
-        {
-          id: 'scheduler',
-          icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
-          label: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
-        },
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
-          label: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
-          label: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
-          label: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
-        },
-        {
-          id: 'registrations',
-          icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الماسح' : language === 'fr' ? 'Scanner' : 'Scanner',
-          label: language === 'ar' ? 'الماسح' : language === 'fr' ? 'Scanner' : 'Scanner',
-        },
-        {
-          id: 'finance',
-          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التحصيل' : language === 'fr' ? 'Encaissements' : 'Payouts',
-          label: language === 'ar' ? 'التحصيل' : language === 'fr' ? 'Encaissements' : 'Payouts',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    const isStopDesk = activeLogisticsRole === 'stop_desk_agent';
+    items = [
+      {
+        id: 'dashboard',
+        icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: dashboardLabel,
+        label: dashboardLabel,
+      },
+      {
+        id: 'members',
+        icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isStopDesk
+          ? language === 'ar' ? 'الاستلام' : language === 'fr' ? 'Guichet' : 'Counter'
+          : language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
+        label: isStopDesk
+          ? language === 'ar' ? 'الاستلام' : language === 'fr' ? 'Guichet' : 'Counter'
+          : language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
+      },
+      {
+        id: 'clients',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
+        label: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
+      },
+      {
+        id: 'scheduler',
+        icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
+        label: language === 'ar' ? 'المسارات' : language === 'fr' ? 'Tournées' : 'Runs',
+      },
+      {
+        id: 'registrations',
+        icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الماسح' : language === 'fr' ? 'Scanner' : 'Scanner',
+        label: language === 'ar' ? 'الماسح' : language === 'fr' ? 'Scanner' : 'Scanner',
+      },
+      {
+        id: 'finance',
+        icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'التحصيل' : language === 'fr' ? 'Encaissements' : 'Payouts',
+        label: language === 'ar' ? 'التحصيل' : language === 'fr' ? 'Encaissements' : 'Payouts',
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else if (category === 'construction_contractor') {
-    if (activeContractorRole === 'gerant') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Building size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المشاريع' : language === 'fr' ? 'Projets' : 'Projects',
-          label: language === 'ar' ? 'المشاريع' : language === 'fr' ? 'Projets' : 'Projects',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'أصحاب المشاريع' : language === 'fr' ? 'Clients BTP' : 'Clients',
-          label: language === 'ar' ? 'أصحاب المشاريع' : language === 'fr' ? 'Clients BTP' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الآجال' : language === 'fr' ? 'Délais' : 'Deadlines',
-          label: language === 'ar' ? 'الآجال' : language === 'fr' ? 'Délais' : 'Deadlines',
-        },
-        {
-          id: 'finance',
-          icon: <Landmark size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الخزينة' : language === 'fr' ? 'Trésorerie' : 'Treasury',
-          label: language === 'ar' ? 'الخزينة' : language === 'fr' ? 'Trésorerie' : 'Treasury',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    } else if (activeContractorRole === 'conducteur' || activeContractorRole === 'conducteur_travaux') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
-          label: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
-        },
-        {
-          id: 'shop',
-          icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الكميات' : language === 'fr' ? 'Devis' : 'Quantities',
-          label: language === 'ar' ? 'الكميات' : language === 'fr' ? 'Devis' : 'Quantities',
-        },
-        {
-          id: 'scheduler',
-          icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المختبر' : language === 'fr' ? 'Laboratoire' : 'Lab',
-          label: language === 'ar' ? 'المختبر' : language === 'fr' ? 'Laboratoire' : 'Lab',
-        },
-        {
-          id: 'finance',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المناولون' : language === 'fr' ? 'Sous-traitants' : 'Subcontractors',
-          label: language === 'ar' ? 'المناولون' : language === 'fr' ? 'Sous-traitants' : 'Subcontractors',
-        },
-      ];
-    } else if (activeContractorRole === 'chef_chantier') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'scheduler',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الحضور' : language === 'fr' ? 'Pointage' : 'Attendance',
-          label: language === 'ar' ? 'الحضور' : language === 'fr' ? 'Pointage' : 'Attendance',
-        },
-        {
-          id: 'members',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'اليومية' : language === 'fr' ? 'Journal' : 'Site Log',
-          label: language === 'ar' ? 'اليومية' : language === 'fr' ? 'Journal' : 'Site Log',
-        },
-        {
-          id: 'shop',
-          icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الخرسانة' : language === 'fr' ? 'Béton' : 'Concrete',
-          label: language === 'ar' ? 'الخرسانة' : language === 'fr' ? 'Béton' : 'Concrete',
-        },
-      ];
-    } else if (activeContractorRole === 'metreur' || activeContractorRole === 'daf_metreur') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'shop',
-          icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الأسعار' : language === 'fr' ? 'Devis' : 'Estimates',
-          label: language === 'ar' ? 'الأسعار' : language === 'fr' ? 'Devis' : 'Estimates',
-        },
-        {
-          id: 'scheduler',
-          icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الكشوف' : language === 'fr' ? 'Situations' : 'Statements',
-          label: language === 'ar' ? 'الكشوف' : language === 'fr' ? 'Situations' : 'Statements',
-        },
-        {
-          id: 'finance',
-          icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المراجعة' : language === 'fr' ? 'Révision' : 'Revisions',
-          label: language === 'ar' ? 'المراجعة' : language === 'fr' ? 'Révision' : 'Revisions',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
-        },
-        {
-          id: 'preferences',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_preferences', language),
-          label: t('nav_preferences', language),
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'finance',
-          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الفواتير' : language === 'fr' ? 'Décomptes' : 'Billings',
-          label: language === 'ar' ? 'الفواتير' : language === 'fr' ? 'Décomptes' : 'Billings',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Cloud size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'التعويضات' : language === 'fr' ? 'Intempéries' : 'Weather Claims',
-          label: language === 'ar' ? 'التعويضات' : language === 'fr' ? 'Intempéries' : 'Weather Claims',
-        },
-        {
-          id: 'shop',
-          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الموردون' : language === 'fr' ? 'Fournisseurs' : 'Suppliers',
-          label: language === 'ar' ? 'الموردون' : language === 'fr' ? 'Fournisseurs' : 'Suppliers',
-        },
-        {
-          id: 'members',
-          icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
-          label: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-      ];
-    }
+    const btpRole = activeContractorRole as string;
+    items = [
+      {
+        id: 'dashboard',
+        icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: dashboardLabel,
+        label: dashboardLabel,
+      },
+      {
+        id: 'members',
+        icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: btpRole === 'gerant'
+          ? language === 'ar' ? 'المشاريع' : language === 'fr' ? 'Projets' : 'Projects'
+          : language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
+        label: btpRole === 'gerant'
+          ? language === 'ar' ? 'المشاريع' : language === 'fr' ? 'Projets' : 'Projects'
+          : language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
+      },
+      {
+        id: 'clients',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'أصحاب المشاريع' : language === 'fr' ? 'Clients BTP' : 'Clients',
+        label: language === 'ar' ? 'أصحاب المشاريع' : language === 'fr' ? 'Clients BTP' : 'Clients',
+      },
+      {
+        id: 'shop',
+        icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الكميات' : language === 'fr' ? 'Devis' : 'Quantities',
+        label: language === 'ar' ? 'الكميات' : language === 'fr' ? 'Devis' : 'Quantities',
+      },
+      {
+        id: 'scheduler',
+        icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: btpRole === 'chef_chantier'
+          ? language === 'ar' ? 'الحضور' : language === 'fr' ? 'Pointage' : 'Attendance'
+          : btpRole === 'metreur' || btpRole === 'daf_metreur'
+          ? language === 'ar' ? 'الكشوف' : language === 'fr' ? 'Situations' : 'Statements'
+          : language === 'ar' ? 'الآجال' : language === 'fr' ? 'Délais' : 'Deadlines',
+        label: btpRole === 'chef_chantier'
+          ? language === 'ar' ? 'الحضور' : language === 'fr' ? 'Pointage' : 'Attendance'
+          : btpRole === 'metreur' || btpRole === 'daf_metreur'
+          ? language === 'ar' ? 'الكشوف' : language === 'fr' ? 'Situations' : 'Statements'
+          : language === 'ar' ? 'الآجال' : language === 'fr' ? 'Délais' : 'Deadlines',
+      },
+      {
+        id: 'finance',
+        icon: <Landmark size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الخزينة' : language === 'fr' ? 'Trésorerie' : 'Treasury',
+        label: language === 'ar' ? 'الخزينة' : language === 'fr' ? 'Trésorerie' : 'Treasury',
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else if (category === 'agriculture_farming') {
-    if (activeAgriRole === 'chef_culture') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
-          label: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
-          label: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
-          label: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
-        },
-        {
-          id: 'shop',
-          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
-          label: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
-        },
-      ];
-    } else if (activeAgriRole === 'zootechnicien') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'registrations',
-          icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المواشي' : language === 'fr' ? 'Cheptel' : 'Livestock',
-          label: language === 'ar' ? 'المواشي' : language === 'fr' ? 'Cheptel' : 'Livestock',
-        },
-      ];
-    } else if (activeAgriRole === 'magasinier') {
-      items = [
-        {
-          id: 'shop',
-          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الحصاد والمخزون' : language === 'fr' ? 'Récoltes & Stocks' : 'Harvest & Stocks',
-          label: language === 'ar' ? 'الحصاد والمخزون' : language === 'fr' ? 'Récoltes & Stocks' : 'Harvest & Stocks',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
-          label: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
-        },
-      ];
-    } else if (activeAgriRole === 'comptable_agricole' || (activeAgriRole as string) === 'comptable') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
-          label: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
-          label: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
-          label: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
-        },
-        {
-          id: 'shop',
-          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الحصاد والمخزون' : language === 'fr' ? 'Récoltes & Stocks' : 'Harvest & Stocks',
-          label: language === 'ar' ? 'الحصاد والمخزون' : language === 'fr' ? 'Récoltes & Stocks' : 'Harvest & Stocks',
-        },
-        {
-          id: 'finance',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الميزان والجملة' : language === 'fr' ? 'Bascule & Gros' : 'Weighbridge & Sales',
-          label: language === 'ar' ? 'الميزان والجملة' : language === 'fr' ? 'Bascule & Gros' : 'Weighbridge & Sales',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
-          label: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
-          label: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
-          label: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
-        },
-        {
-          id: 'shop',
-          icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
-          label: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
-        },
-        {
-          id: 'registrations',
-          icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'المواشي' : language === 'fr' ? 'Cheptel' : 'Livestock',
-          label: language === 'ar' ? 'المواشي' : language === 'fr' ? 'Cheptel' : 'Livestock',
-        },
-        {
-          id: 'finance',
-          icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الميزان' : language === 'fr' ? 'Bascule' : 'Weighbridge',
-          label: language === 'ar' ? 'الميزان' : language === 'fr' ? 'Bascule' : 'Weighbridge',
-        },
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    items = [
+      {
+        id: 'dashboard',
+        icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: dashboardLabel,
+        label: dashboardLabel,
+      },
+      {
+        id: 'members',
+        icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
+        label: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
+      },
+      {
+        id: 'clients',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
+        label: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
+      },
+      {
+        id: 'scheduler',
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
+        label: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
+      },
+      {
+        id: 'shop',
+        icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
+        label: language === 'ar' ? 'الحصاد والعمال' : language === 'fr' ? 'Récoltes & Pointage' : 'Harvest & Crew',
+      },
+      {
+        id: 'registrations',
+        icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'المواشي' : language === 'fr' ? 'Cheptel' : 'Livestock',
+        label: language === 'ar' ? 'المواشي' : language === 'fr' ? 'Cheptel' : 'Livestock',
+      },
+      {
+        id: 'finance',
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'الميزان' : language === 'fr' ? 'Bascule' : 'Weighbridge',
+        label: language === 'ar' ? 'الميزان' : language === 'fr' ? 'Bascule' : 'Weighbridge',
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   } else {
-    if (activeMembershipRole === 'front_desk') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Accueil' : 'Front Desk',
-          label: language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Accueil' : 'Front Desk',
-        },
-        {
-          id: 'members',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.members,
-          label: terminology.members,
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.scheduler,
-          label: terminology.scheduler,
-        },
-        {
-          id: 'shop',
-          icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.shop,
-          label: terminology.shop,
-        },
-      ];
-    } else if (activeMembershipRole === 'staff') {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Accueil' : 'Front Desk',
-          label: language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Accueil' : 'Front Desk',
-        },
-        {
-          id: 'members',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.members,
-          label: terminology.members,
-        },
-      ];
-    } else {
-      items = [
-        {
-          id: 'dashboard',
-          icon: <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: dashboardLabel,
-          label: dashboardLabel,
-        },
-        {
-          id: 'members',
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.members,
-          label: terminology.members,
-        },
-        {
-          id: 'scheduler',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.scheduler,
-          label: terminology.scheduler,
-        },
-        {
-          id: 'shop',
-          icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: terminology.shop,
-          label: terminology.shop,
-        },
-        {
-          id: 'finance',
-          icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_finance', language),
-          label: t('nav_finance', language),
-        },
-        ...(activeMembershipRole === 'hq_auditor'
-          ? [
-              {
-                id: 'analytics' as ActiveScreen,
-                icon: <Activity size={20} strokeWidth={1.8} aria-hidden="true" />,
-                title: language === 'ar' ? 'التحليلات' : language === 'fr' ? 'Analytique' : 'Analytics',
-                label: language === 'ar' ? 'التحليلات' : language === 'fr' ? 'Analytique' : 'Analytics',
-              },
-            ]
-          : []),
-        {
-          id: 'history',
-          icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
-        },
-        {
-          id: 'settings',
-          icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-          title: t('nav_settings', language),
-          label: t('nav_settings', language),
-        },
-      ];
-    }
+    const isGymDesk = activeMembershipRole === 'front_desk' || activeMembershipRole === 'staff';
+    items = [
+      {
+        id: 'dashboard',
+        icon: isGymDesk
+          ? <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />
+          : <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: isGymDesk
+          ? language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Accueil' : 'Front Desk'
+          : dashboardLabel,
+        label: isGymDesk
+          ? language === 'ar' ? 'الاستقبال' : language === 'fr' ? 'Accueil' : 'Front Desk'
+          : dashboardLabel,
+      },
+      {
+        id: 'members',
+        icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: terminology.members,
+        label: terminology.members,
+      },
+      {
+        id: 'scheduler',
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: terminology.scheduler,
+        label: terminology.scheduler,
+      },
+      {
+        id: 'shop',
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: terminology.shop,
+        label: terminology.shop,
+      },
+      {
+        id: 'finance',
+        icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_finance', language),
+        label: t('nav_finance', language),
+      },
+      {
+        id: 'analytics',
+        icon: <Activity size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: language === 'ar' ? 'التحليلات' : language === 'fr' ? 'Analytique' : 'Analytics',
+        label: language === 'ar' ? 'التحليلات' : language === 'fr' ? 'Analytique' : 'Analytics',
+      },
+      {
+        id: 'history',
+        icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_history', language),
+        label: t('nav_history', language),
+      },
+      {
+        id: 'settings',
+        icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
+        title: t('nav_settings', language),
+        label: t('nav_settings', language),
+      },
+    ];
   }
 
   // Always prepend global Salle d'accueil Home screen at index 0 across every category & role
@@ -2460,38 +1551,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
     items.unshift(homeNavItem);
   }
 
-  const rbacMatrix = (rbacPermissions || []).filter(
-    (r) => r.businessId === currentBusinessId && !r.deletedAt
-  );
-
-  const permState = {
-    currentUser,
-    businessId: currentBusinessId,
-    activePmRole,
-    activeGarageRole,
-    activeRealEstateRole,
-    activeManufacturingRole,
-    activeLegalRole,
-    activeLogisticsRole,
-    activeContractorRole,
-    activeAgriRole,
-    activeMembershipRole,
-    activeAppointmentRole,
-    activePosRole,
-    activeEducationRole,
-    activeTradingRole,
-    activeMedicalRole,
-    activeRentalRole,
-    activeFreelanceRole,
-    rbacMatrix,
-    regionalBranchAssignments,
-    businessConfig,
-  };
-
   // Unified Staff / Workforce Screen Injection Across All Categories
-  const effectiveRole = getEffectiveUserRole(category, permState);
-
-  if (category !== 'project_milestone' && canAccessStaffScreen(category, effectiveRole)) {
+  if (category !== 'project_milestone' && canAccessRoute(category, permState, 'staff')) {
     const hasStaffItem = items.some((item) => item.id === 'staff');
     if (!hasStaffItem) {
       const staffNavItem = {
@@ -2714,7 +1775,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     groupId: entry.group,
     groupLabel: groupLabels[entry.group],
   }));
-  }, [category, currentBusinessId, accountId, rbacPermissions, regionalBranchAssignments, activePmRole, activeGarageRole, activeRealEstateRole,
+  }, [category, currentBusinessId, currentBranchId, accountId, regionalBranchAssignments, activePmRole, activeGarageRole, activeRealEstateRole,
      activeManufacturingRole, activeLegalRole, activeLogisticsRole,
      activeContractorRole, activeAgriRole, activeMembershipRole,
      activeAppointmentRole, activePosRole, activeEducationRole,
@@ -2860,12 +1921,11 @@ const SidebarInner: React.FC<SidebarProps> = ({
       : 'Main Branch');
 
   const isExecutiveOwner = useMemo(() => {
-    const rbacMatrix = (rbacPermissions || []).filter(
-      (r) => r.businessId === currentBusinessId && !r.deletedAt
-    );
     return getEffectivePermissionContext(category, {
       currentUser,
+      accountId,
       businessId: currentBusinessId,
+      branchId: currentBranchId,
       activePmRole,
       activeGarageRole,
       activeRealEstateRole,
@@ -2882,11 +1942,13 @@ const SidebarInner: React.FC<SidebarProps> = ({
       activeMedicalRole,
       activeRentalRole,
       activeFreelanceRole,
-      rbacMatrix,
+      regionalBranchAssignments,
+      businessConfig,
     }).isExecutive;
   }, [
-    rbacPermissions,
+    accountId,
     currentBusinessId,
+    currentBranchId,
     category,
     currentUser,
     activePmRole,
@@ -2905,6 +1967,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeMedicalRole,
     activeRentalRole,
     activeFreelanceRole,
+    regionalBranchAssignments,
+    businessConfig,
   ]);
 
   const activeSwitcherBusinesses = useMemo(
@@ -2918,14 +1982,13 @@ const SidebarInner: React.FC<SidebarProps> = ({
   );
 
   const canOpenBusinessSettings = useMemo(() => {
-    const rbacMatrix = (rbacPermissions || []).filter(
-      (r) => r.businessId === currentBusinessId && !r.deletedAt
-    );
     return canAccessRoute(
       category,
       {
         currentUser,
+        accountId,
         businessId: currentBusinessId,
+        branchId: currentBranchId,
         activePmRole,
         activeGarageRole,
         activeRealEstateRole,
@@ -2942,14 +2005,15 @@ const SidebarInner: React.FC<SidebarProps> = ({
         activeMedicalRole,
         activeRentalRole,
         activeFreelanceRole,
-        rbacMatrix,
+        regionalBranchAssignments,
         businessConfig,
       },
       'settings'
     );
   }, [
-    rbacPermissions,
+    accountId,
     currentBusinessId,
+    currentBranchId,
     category,
     currentUser,
     activePmRole,
@@ -2968,6 +2032,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeMedicalRole,
     activeRentalRole,
     activeFreelanceRole,
+    regionalBranchAssignments,
     businessConfig,
   ]);
 

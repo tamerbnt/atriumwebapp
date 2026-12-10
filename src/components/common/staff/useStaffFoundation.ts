@@ -12,13 +12,15 @@ import {
 import { StaffMember, StaffLifecycleStatus, BusinessCategory } from '../../../types/index';
 import { runUndoBatch } from '../../../services/undoEngine';
 import {
-  canAccessStaffScreen,
   canViewSensitivePayroll,
   getCategoryPerformanceMetricLabel,
   getEffectiveUserRole,
-  canCreateStaff,
 } from '../../../utils/staffRules';
-import { recordRouteAccessDenied } from '../../../utils/routePermissions';
+import {
+  getScreenAccessMode,
+  recordRouteAccessDenied,
+  type RolePermissionState,
+} from '../../../utils/routePermissions';
 import {
   buildBranchesByIdMap,
   resolveRecordBranch,
@@ -169,9 +171,60 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
     ]
   );
 
-  const hasAccess = canAccessStaffScreen(category, effectiveRole);
+  const permissionState: RolePermissionState = useMemo(
+    () => ({
+      currentUser,
+      accountId,
+      businessId: currentBusinessId,
+      branchId: currentBranchId,
+      activeScreen: 'staff',
+      activePmRole,
+      activeGarageRole,
+      activeRealEstateRole,
+      activeManufacturingRole,
+      activeLegalRole,
+      activeLogisticsRole,
+      activeContractorRole,
+      activeAgriRole,
+      activeMembershipRole,
+      activeAppointmentRole,
+      activePosRole,
+      activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
+      businessConfig: currentBusinessConfig,
+    }),
+    [
+      currentUser,
+      accountId,
+      currentBusinessId,
+      currentBranchId,
+      activePmRole,
+      activeGarageRole,
+      activeRealEstateRole,
+      activeManufacturingRole,
+      activeLegalRole,
+      activeLogisticsRole,
+      activeContractorRole,
+      activeAgriRole,
+      activeMembershipRole,
+      activeAppointmentRole,
+      activePosRole,
+      activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
+      currentBusinessConfig,
+    ]
+  );
+
+  const staffScreenMode = getScreenAccessMode(category, permissionState, 'staff');
+  const hasAccess = staffScreenMode !== 'none';
   const isOwnerViewer = canViewSensitivePayroll(effectiveRole);
-  const canCreate = canCreateStaff(category, effectiveRole);
+  const canCreate = staffScreenMode === 'full';
   const metricLabel = useMemo(() => getCategoryPerformanceMetricLabel(category), [category]);
 
   useEffect(() => {
@@ -179,46 +232,10 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
       void recordRouteAccessDenied({
         attemptedScreen: 'staff',
         category: String(category),
-        state: {
-          currentUser,
-          accountId,
-          businessId: currentBusinessId,
-          branchId: currentBranchId,
-          activePmRole,
-          activeGarageRole,
-          activeRealEstateRole,
-          activeManufacturingRole,
-          activeLegalRole,
-          activeLogisticsRole,
-          activeContractorRole,
-          activeAgriRole,
-          activeMembershipRole,
-          activeAppointmentRole,
-          activePosRole,
-          activeEducationRole,
-        },
+        state: permissionState,
       });
     }
-  }, [
-    hasAccess,
-    category,
-    currentUser,
-    accountId,
-    currentBusinessId,
-    currentBranchId,
-    activePmRole,
-    activeGarageRole,
-    activeRealEstateRole,
-    activeManufacturingRole,
-    activeLegalRole,
-    activeLogisticsRole,
-    activeContractorRole,
-    activeAgriRole,
-    activeMembershipRole,
-    activeAppointmentRole,
-    activePosRole,
-    activeEducationRole,
-  ]);
+  }, [hasAccess, category, permissionState]);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 

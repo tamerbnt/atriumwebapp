@@ -18,14 +18,15 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   useAtriumActions,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../services/store';
 import {
   canViewSensitivePayroll,
   getCategoryPerformanceMetricLabel,
   getEffectiveUserRole,
-  canCreateStaff,
 } from '../../utils/staffRules';
+import { getScreenAccessMode, type RolePermissionState } from '../../utils/routePermissions';
 import { formatMoney } from '../../utils/rules';
 import {
   KineticSlideOverInspector,
@@ -68,6 +69,8 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
   const storeSlice = useAtriumSelector(
     (s) => ({
       branches: s.branches,
+      accountId: s.account?.id || null,
+      currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
       currentUser: s.currentUser,
       language: s.language,
@@ -90,6 +93,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
     }),
     shallowEqualObjects
   );
+  const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
 
   const {
     freezeStaffMember,
@@ -127,8 +131,36 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
     [currentCategory, storeSlice]
   );
 
+  const permissionState: RolePermissionState = useMemo(
+    () => ({
+      currentUser: storeSlice.currentUser,
+      accountId: storeSlice.accountId,
+      businessId: storeSlice.currentBusinessId,
+      branchId: storeSlice.currentBranchId,
+      activeScreen: 'staff',
+      activePmRole: storeSlice.activePmRole,
+      activeGarageRole: storeSlice.activeGarageRole,
+      activeRealEstateRole: storeSlice.activeRealEstateRole,
+      activeManufacturingRole: storeSlice.activeManufacturingRole,
+      activeLegalRole: storeSlice.activeLegalRole,
+      activeLogisticsRole: storeSlice.activeLogisticsRole,
+      activeContractorRole: storeSlice.activeContractorRole,
+      activeAgriRole: storeSlice.activeAgriRole,
+      activeMembershipRole: storeSlice.activeMembershipRole,
+      activeAppointmentRole: storeSlice.activeAppointmentRole,
+      activePosRole: storeSlice.activePosRole,
+      activeEducationRole: storeSlice.activeEducationRole,
+      activeTradingRole: storeSlice.activeTradingRole,
+      activeMedicalRole: storeSlice.activeMedicalRole,
+      activeRentalRole: storeSlice.activeRentalRole,
+      activeFreelanceRole: storeSlice.activeFreelanceRole,
+      businessConfig: currentBusinessConfig,
+    }),
+    [storeSlice, currentBusinessConfig]
+  );
+
   const isOwnerViewer = canViewSensitivePayroll(effectiveRole);
-  const canEdit = canCreateStaff(currentCategory, effectiveRole);
+  const canEdit = getScreenAccessMode(currentCategory, permissionState, 'staff') === 'full';
   const metricLabel = useMemo(() => getCategoryPerformanceMetricLabel(currentCategory), [currentCategory]);
 
   const branchesById = useMemo(
@@ -231,7 +263,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
           staff ? (
             <>
               <span className="pill inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)] truncate max-w-full">
-                {staff.role || 'Staff'}
+                {staff.customJobTitle ? `${staff.role || 'Staff'} · ${staff.customJobTitle}` : (staff.role || 'Staff')}
               </span>
               {staff.status === 'active' && (
                 <span className="pill inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--ok-bg)] text-[var(--ok-fg)]">
@@ -528,7 +560,11 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                   <InspectorKeyValue
                     label={isAr ? 'الوظيفة' : isEn ? 'Role' : 'Poste / Fonction'}
                     icon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
-                    value={activeStaff.role || 'Staff'}
+                    value={
+                      activeStaff.customJobTitle
+                        ? `${activeStaff.role || 'Staff'} · ${activeStaff.customJobTitle}`
+                        : activeStaff.role || 'Staff'
+                    }
                   />
                   <InspectorKeyValue
                     label={isAr ? 'العقد' : isEn ? 'Contract' : 'Contrat'}

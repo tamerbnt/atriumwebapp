@@ -392,6 +392,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
         </div>
       );
 
+    case 'roles_access':
     case 'security_rbac':
       return <SecurityRbacTabSkeleton subTab="roles" />;
 

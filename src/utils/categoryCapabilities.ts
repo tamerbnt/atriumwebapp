@@ -928,7 +928,6 @@ export interface ResolvedCategoryCapabilities {
   normalizedRole: string;
   enabledModules: ReadonlySet<string>;
   disabledModules: ReadonlySet<string>;
-  roleOverrides: Readonly<Record<string, boolean>>;
   channels: Record<CaptureCardPrintChannelKey, boolean>;
   channelModes: Record<CaptureCardPrintChannelKey, CapabilitySupportMode>;
   allowedLabelSizes: LabelSizeOption[];
@@ -937,7 +936,7 @@ export interface ResolvedCategoryCapabilities {
   allows80mmThermal: boolean;
   showsWilayaTariffs: boolean;
   hasAnyCaptureChannel: boolean;
-  isModuleEnabled: (moduleId: string, applyRoleOverrides?: boolean) => boolean;
+  isModuleEnabled: (moduleId: string) => boolean;
   isScreenEnabledByModules: (screen: string) => boolean;
 }
 
@@ -1019,14 +1018,7 @@ export function resolveCategoryCapabilities(
     baseEnabled.delete(m);
   }
 
-  // 6. Per-role visibility overrides from categorySettings.__roleModuleOverrides
-  const allRoleOverrides = businessConfig?.categorySettings?.__roleModuleOverrides || {};
-  const roleOverrides: Record<string, boolean> =
-    allRoleOverrides[normalizedRole] ||
-    allRoleOverrides[rawRole] ||
-    {};
-
-  // 7. Compute effective channel booleans from the 16x9 matrix + overrides
+  // 6. Compute effective channel booleans from the 16x9 matrix + org module config
   const matrix = CAPTURE_CARD_PRINT_MATRIX[cat];
   const channels = {} as Record<CaptureCardPrintChannelKey, boolean>;
   const channelKeys = Object.keys(matrix) as CaptureCardPrintChannelKey[];
@@ -1045,12 +1037,6 @@ export function resolveCategoryCapabilities(
 
     if (mode === 'HIDE') {
       channels[key] = false;
-      continue;
-    }
-
-    // Role override only restricts/enables within non-HIDE capabilities
-    if (Object.prototype.hasOwnProperty.call(roleOverrides, modId)) {
-      channels[key] = Boolean(roleOverrides[modId]);
       continue;
     }
 
@@ -1097,7 +1083,7 @@ export function resolveCategoryCapabilities(
 
   const coreSet = new Set((CORE_MODULE_DEFS_BY_CATEGORY[cat] || []).map((c) => c.id));
 
-  const isModuleEnabled = (moduleId: string, applyRoleOverrides = true): boolean => {
+  const isModuleEnabled = (moduleId: string): boolean => {
     if (!moduleId) return true;
     // Check if module is one of the 10 channel modules
     for (const key of channelKeys) {
@@ -1106,9 +1092,6 @@ export function resolveCategoryCapabilities(
       }
     }
     if (coreSet.has(moduleId)) {
-      if (applyRoleOverrides && Object.prototype.hasOwnProperty.call(roleOverrides, moduleId)) {
-        return Boolean(roleOverrides[moduleId]);
-      }
       return true;
     }
     const crossDef = ALL_CROSS_APP_BY_ID.get(moduleId);
@@ -1118,9 +1101,6 @@ export function resolveCategoryCapabilities(
     const vertDef = ALL_VERTICAL_OPT_BY_ID.get(moduleId);
     if (vertDef?.categories && !vertDef.categories.includes(cat)) {
       return false;
-    }
-    if (applyRoleOverrides && Object.prototype.hasOwnProperty.call(roleOverrides, moduleId)) {
-      return Boolean(roleOverrides[moduleId]);
     }
     if (baseDisabled.has(moduleId)) return false;
     return baseEnabled.has(moduleId);
@@ -1187,8 +1167,8 @@ export function resolveCategoryCapabilities(
 
   const showsWilayaTariffs =
     cat === 'logistics_delivery' ||
-    isModuleEnabled('wilaya_tariffs', false) ||
-    isModuleEnabled('driver_rounds', false);
+    isModuleEnabled('wilaya_tariffs') ||
+    isModuleEnabled('driver_rounds');
 
   const hasAnyCaptureChannel = Boolean(
     channels.cameraQr || channels.usbHid || channels.webNfc || channels.serialRfid
@@ -1200,7 +1180,6 @@ export function resolveCategoryCapabilities(
     normalizedRole,
     enabledModules: baseEnabled,
     disabledModules: baseDisabled,
-    roleOverrides,
     channels,
     channelModes: matrix,
     allowedLabelSizes,

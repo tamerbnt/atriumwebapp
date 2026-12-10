@@ -1,10 +1,10 @@
-import type { BusinessCategory, PosSubRole, RbacPermissionRule } from '../../../types/index';
+import type { BusinessCategory, PosSubRole } from '../../../types/index';
 import {
   getEffectivePermissionContext,
+  getScreenAccessMode,
   RolePermissionState,
 } from '../../../utils/routePermissions';
-import { can as rbacCan } from '../../../utils/rbacEngine';
-import { getRoleDefinition } from '../../../utils/roleCatalog';
+import { getRoleDefinition, normalizeCategoryRoleKey } from '../../../utils/roleCatalog';
 import type { BoutiqueRolePermissions } from './boutiqueTypes';
 
 const FRONTLINE_CASHIER_ROLES = new Set([
@@ -103,7 +103,6 @@ export function resolveBoutiquePermissions(
   category: BusinessCategory | string,
   state: RolePermissionState & {
     businessId?: string | null;
-    rbacMatrix?: RbacPermissionRule[];
     activePosSubRole?: PosSubRole;
   }
 ): BoutiqueRolePermissions {
@@ -122,27 +121,23 @@ export function resolveBoutiquePermissions(
     !NON_FALLBACK_EXEC_ROLES.has(ctx.rawRole)
       ? ctx.rawRole
       : ctx.normalizedRole;
+  const canonicalRoleKey = normalizeCategoryRoleKey(ctx.category, role);
   const roleDef = getRoleDefinition(ctx.category, role);
+  const shopAccessMode = getScreenAccessMode(ctx.category, state, 'shop');
+  const isViewOnly = shopAccessMode === 'view_only';
+  const isDenied = shopAccessMode === 'none';
+
   const isReadOnlyAuditor = Boolean(
-    roleDef?.isReadOnlyAuditor ||
+    isViewOnly ||
+      roleDef?.isReadOnlyAuditor ||
       role === 'hq_auditor' ||
       role === 'hq_controller' ||
       role === 'fleet_auditor' ||
       role === 'credit_controller'
   );
   const isExecutive = ctx.isExecutive;
-
-  const rbacSubject = {
-    id: state.currentUser?.id,
-    role: ctx.effectiveRole,
-    roleRank: ctx.roleRank,
-  };
-  const rbacCtx = {
-    category: ctx.category,
-    businessId: state.businessId,
-    rbacMatrix: state.rbacMatrix,
-    isExecutiveOverride: isExecutive,
-  };
+  const isUnrestrictedOther =
+    canonicalRoleKey === 'other' && shopAccessMode === 'full';
 
   const isWaiter = role === 'waiter' || state.activePosSubRole === 'waiter';
   const isKitchen = role === 'kitchen' || state.activePosSubRole === 'kitchen';
@@ -159,52 +154,60 @@ export function resolveBoutiquePermissions(
     role === 'responsable_depot' ||
     role === 'purchasing_import_director';
 
-  // Waiters take orders in POS without cash checkout; kitchen/auditors/workshop techs/stock-only don't operate live Caisse
+  const hasFullScreenGrant = shopAccessMode === 'full';
+
   const canUseCaisse =
     isExecutive ||
-    (!isReadOnlyAuditor &&
+    (!isDenied &&
+      !isReadOnlyAuditor &&
       !isKitchen &&
       !isWorkshopTechOnly &&
       !isStockOnly &&
-      (FRONTLINE_CASHIER_ROLES.has(role) ||
+      (isUnrestrictedOther ||
+        hasFullScreenGrant ||
+        FRONTLINE_CASHIER_ROLES.has(role) ||
         isWaiter ||
         role === 'optician' ||
-        CATALOG_MANAGER_ROLES.has(role) ||
-        rbacCan(rbacSubject, 'shop', 'create', rbacCtx)));
+        CATALOG_MANAGER_ROLES.has(role)));
 
   const canSettleCash = canUseCaisse && !isWaiter && !isKitchen;
 
   const canViewCatalogue =
     isExecutive ||
-    canUseCaisse ||
-    isStockOnly ||
-    isWorkshopTechOnly ||
-    isReadOnlyAuditor ||
-    rbacCan(rbacSubject, 'shop', 'view', rbacCtx);
+    (!isDenied &&
+      (shopAccessMode !== 'none' ||
+        canUseCaisse ||
+        isStockOnly ||
+        isWorkshopTechOnly ||
+        isReadOnlyAuditor));
 
   const canManageCatalogue =
     isExecutive ||
-    (!isReadOnlyAuditor &&
+    (!isDenied &&
+      !isReadOnlyAuditor &&
+      hasFullScreenGrant &&
       !CASHIER_ONLY_DENY_CATALOG_WRITE.has(role) &&
-      (CATALOG_MANAGER_ROLES.has(role) || rbacCan(rbacSubject, 'shop', 'edit', rbacCtx)));
+      (isUnrestrictedOther || CATALOG_MANAGER_ROLES.has(role)));
 
-  // Suppliers / Restock tab MUST stay completely hidden for Cashiers, Front Desk, Reception, Waiters, Stylists, Mechanics, Staff
   const canViewSuppliers =
     isExecutive ||
-    (!FRONTLINE_CASHIER_ROLES.has(role) &&
+    (!isDenied &&
+      !FRONTLINE_CASHIER_ROLES.has(role) &&
       !isWaiter &&
       !isKitchen &&
       !isWorkshopTechOnly &&
       !isReadOnlyAuditor &&
-      (SUPPLIER_ACCESS_ROLES.has(role) || rbacCan(rbacSubject, 'shop', 'approve', rbacCtx)));
+      (isUnrestrictedOther || SUPPLIER_ACCESS_ROLES.has(role)));
 
   const canManageSuppliers = canViewSuppliers && !isReadOnlyAuditor;
 
   const canViewTablesKds =
     ctx.category === 'pos_inventory' &&
+    !isDenied &&
     !isReadOnlyAuditor &&
     !isStockOnly &&
     (isExecutive ||
+      isUnrestrictedOther ||
       isWaiter ||
       isKitchen ||
       role === 'cashier' ||
@@ -214,11 +217,16 @@ export function resolveBoutiquePermissions(
 
   const canEditReceiptSettings =
     ctx.category === 'pos_inventory' &&
-    (isExecutive || role === 'branch_manager' || role === 'branch_director');
+    !isDenied &&
+    !isReadOnlyAuditor &&
+    (isExecutive ||
+      isUnrestrictedOther ||
+      role === 'branch_manager' ||
+      role === 'branch_director');
 
   const requiresPinForSensitive =
     !isExecutive &&
-    !rbacCan(rbacSubject, 'shop', 'approve', rbacCtx) &&
+    !isUnrestrictedOther &&
     (FRONTLINE_CASHIER_ROLES.has(role) || role === 'cashier');
 
   return {

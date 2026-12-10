@@ -38,30 +38,9 @@ import {
   isTradeComingSoon,
 } from './tradePresets';
 import { isPhase2_5Enabled } from '../config/featureFlags';
-import { resolveBusinessSize } from './roleCatalog';
+import { resolveBusinessSize, isExecutiveRole } from './roleCatalog';
 
-export { resolveBusinessSize };
-
-export function isExecutiveRole(role?: string | null, roleRank?: number): boolean {
-  if (typeof roleRank === 'number' && roleRank >= 8) return true;
-  const r = String(role || '').toLowerCase().trim();
-  return (
-    r === 'owner' ||
-    r === 'manager' ||
-    r === 'admin' ||
-    r === 'agencydirector' ||
-    r === 'agency_director' ||
-    r === 'gerant' ||
-    r === 'directeur_general' ||
-    r === 'direction' ||
-    r === 'directeur' ||
-    r === 'avocat_associe' ||
-    r === 'notaire_titulaire' ||
-    r === 'expert_comptable' ||
-    r === 'managing_partner' ||
-    r === 'medecin_chef'
-  );
-}
+export { resolveBusinessSize, isExecutiveRole };
 
 export const ALL_BUSINESS_CATEGORIES: BusinessCategory[] = [
   'membership_session',

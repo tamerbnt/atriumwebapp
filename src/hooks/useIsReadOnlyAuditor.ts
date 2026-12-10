@@ -1,3 +1,4 @@
+import type { ScreenAccessMode } from '../types/index';
 import {
   selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
@@ -6,12 +7,15 @@ import {
 } from '../services/store';
 import {
   canAccessRoute,
+  getScreenAccessMode,
   isRoleReadOnlyAuditor,
+  isScreenViewOnly,
   type RolePermissionState,
 } from '../utils/routePermissions';
 
 function useRolePermissionSnapshot(): {
   category: string;
+  activeScreen: string;
   permissionState: RolePermissionState;
   currency: string;
 } {
@@ -21,6 +25,7 @@ function useRolePermissionSnapshot(): {
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranchId: s.currentBranchId,
       accountId: s.account?.id,
+      activeScreen: s.activeScreen,
       activePmRole: s.activePmRole,
       activeGarageRole: s.activeGarageRole,
       activeRealEstateRole: s.activeRealEstateRole,
@@ -37,7 +42,6 @@ function useRolePermissionSnapshot(): {
       activeMedicalRole: s.activeMedicalRole,
       activeRentalRole: s.activeRentalRole,
       activeFreelanceRole: s.activeFreelanceRole,
-      rbacPermissions: s.rbacPermissions,
       regionalBranchAssignments: s.regionalBranchAssignments,
       businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
@@ -45,18 +49,17 @@ function useRolePermissionSnapshot(): {
   );
 
   const bizId = snapshot.currentBusiness?.id || '';
-  const rbacMatrix = (snapshot.rbacPermissions || []).filter(
-    (r) => r.businessId === bizId && !r.deletedAt
-  );
 
   return {
     category: snapshot.currentBusiness?.category || 'membership_session',
+    activeScreen: snapshot.activeScreen,
     currency: snapshot.businessConfig?.currency || 'DZD',
     permissionState: {
       currentUser: snapshot.currentUser,
       accountId: snapshot.accountId,
       businessId: bizId,
       branchId: snapshot.currentBranchId,
+      activeScreen: snapshot.activeScreen,
       activePmRole: snapshot.activePmRole,
       activeGarageRole: snapshot.activeGarageRole,
       activeRealEstateRole: snapshot.activeRealEstateRole,
@@ -73,7 +76,6 @@ function useRolePermissionSnapshot(): {
       activeMedicalRole: snapshot.activeMedicalRole,
       activeRentalRole: snapshot.activeRentalRole,
       activeFreelanceRole: snapshot.activeFreelanceRole,
-      rbacMatrix,
       regionalBranchAssignments: snapshot.regionalBranchAssignments,
       businessConfig: snapshot.businessConfig,
     },
@@ -81,8 +83,18 @@ function useRolePermissionSnapshot(): {
 }
 
 export function useIsReadOnlyAuditor(): boolean {
-  const { category, permissionState } = useRolePermissionSnapshot();
-  return isRoleReadOnlyAuditor(category, permissionState);
+  const { category, activeScreen, permissionState } = useRolePermissionSnapshot();
+  return (
+    isRoleReadOnlyAuditor(category, permissionState) ||
+    isScreenViewOnly(category, permissionState, activeScreen)
+  );
+}
+
+export function useActiveScreenAccessMode(): ScreenAccessMode {
+  const { category, activeScreen, permissionState } = useRolePermissionSnapshot();
+  return getScreenAccessMode(category, permissionState, activeScreen, {
+    isDev: Boolean(import.meta.env?.DEV),
+  });
 }
 
 export function useCanAccessScreen(targetScreen: string): boolean {

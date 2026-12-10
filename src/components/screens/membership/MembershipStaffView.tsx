@@ -79,8 +79,11 @@ export const MembershipStaffView: React.FC<any> = () => {
           ? isAr ? 'موقوف' : isEn ? 'Suspended' : 'Suspendu'
           : isAr ? 'منتهي' : isEn ? 'Ended' : 'Fin Contrat';
       const branch = resolveRecordBranch(member, branchesById, currentBranch, language);
+      const roleDisplay = member.customJobTitle
+        ? `${member.role} · ${member.customJobTitle}`
+        : member.role;
       return {
-        subline: member.chairOrStudio ? `${member.role} · ${member.chairOrStudio}` : member.role,
+        subline: member.chairOrStudio ? `${roleDisplay} · ${member.chairOrStudio}` : roleDisplay,
         categoryLabel: member.contractType || member.recruitmentType || 'CDI',
         statusLabel,
         statusVariant,
@@ -95,7 +98,7 @@ export const MembershipStaffView: React.FC<any> = () => {
         },
         detailCol2: {
           heading: isAr ? 'المنصب والشارة' : isEn ? 'Role & Access' : 'Poste & Badge',
-          primaryText: member.role,
+          primaryText: roleDisplay,
           secondaryText: member.badgeToken || member.cardId || 'RFID Non assigné',
           tertiaryText: member.chairOrStudio || undefined,
         },
@@ -110,45 +113,56 @@ export const MembershipStaffView: React.FC<any> = () => {
   );
 
   const getFanActions = useCallback(
-    (member: StaffMember): KineticRowFanAction[] => [
-      {
-        id: 'punch',
-        label: isAr ? 'حضور' : isEn ? 'Punch In' : 'Pointer',
-        icon: <Fingerprint size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => foundation.handlePunchPointage(member.id),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit3 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => foundation.handleOpenEdit(member),
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => foundation.handleDeleteStaff(member),
-      },
-    ],
+    (member: StaffMember): KineticRowFanAction[] => {
+      const acts: KineticRowFanAction[] = [
+        {
+          id: 'punch',
+          label: isAr ? 'حضور' : isEn ? 'Punch In' : 'Pointer',
+          icon: <Fingerprint size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => foundation.handlePunchPointage(member.id),
+        },
+      ];
+      if (foundation.canCreate) {
+        acts.push(
+          {
+            id: 'edit',
+            label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+            icon: <Edit3 size={20} strokeWidth={1.8} aria-hidden="true" />,
+            onClick: () => foundation.handleOpenEdit(member),
+          },
+          {
+            id: 'del',
+            label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+            icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+            isDanger: true,
+            onClick: () => foundation.handleDeleteStaff(member),
+          }
+        );
+      }
+      return acts;
+    },
     [isAr, isEn, foundation]
   );
 
   const getDetailActions = useCallback(
-    (member: StaffMember): KineticDetailAction[] => [
-      {
-        id: 'punch',
-        label: isAr ? 'تسجيل حضور' : isEn ? 'Clock In' : 'Pointer',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Fingerprint size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => foundation.handlePunchPointage(member.id),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit3 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => foundation.handleOpenEdit(member),
-      },
-      {
+    (member: StaffMember): KineticDetailAction[] => {
+      const acts: KineticDetailAction[] = [
+        {
+          id: 'punch',
+          label: isAr ? 'تسجيل حضور' : isEn ? 'Clock In' : 'Pointer',
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Fingerprint size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+          onClick: () => foundation.handlePunchPointage(member.id),
+        },
+      ];
+      if (foundation.canCreate) {
+        acts.push({
+          id: 'edit',
+          label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+          icon: <Edit3 size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => foundation.handleOpenEdit(member),
+        });
+      }
+      acts.push({
         id: 'pin',
         label: foundation.pinnedStaffIds.has(member.id)
           ? isAr ? 'إلغاء التثبيت' : isEn ? 'Unpin' : 'Détacher'
@@ -160,8 +174,9 @@ export const MembershipStaffView: React.FC<any> = () => {
           else next.add(member.id);
           foundation.setPinnedStaffIds(next);
         },
-      },
-    ],
+      });
+      return acts;
+    },
     [isAr, isEn, foundation]
   );
 
@@ -200,7 +215,7 @@ export const MembershipStaffView: React.FC<any> = () => {
               {member.fullName}
             </div>
             <div className="t-cap text-[var(--muted)] truncate flex items-center gap-2">
-              <span>{member.role}</span>
+              <span>{member.customJobTitle ? `${member.role} · ${member.customJobTitle}` : member.role}</span>
               {member.chairOrStudio && (
                 <>
                   <span>·</span>
@@ -558,9 +573,9 @@ export const MembershipStaffView: React.FC<any> = () => {
             }}
             onItemClick={(item, openerEl) => foundation.handleOpenDrawer(item, openerEl)}
             onViewDetails={(item, openerEl) => foundation.handleOpenDrawer(item, openerEl)}
-            onEdit={(item) => foundation.handleOpenEdit(item)}
-            onDelete={foundation.handleDeleteStaff}
-            onBulkDelete={foundation.handleBulkDelete}
+            onEdit={foundation.canCreate ? (item) => foundation.handleOpenEdit(item) : undefined}
+            onDelete={foundation.canCreate ? foundation.handleDeleteStaff : undefined}
+            onBulkDelete={foundation.canCreate ? foundation.handleBulkDelete : undefined}
             bulkCustomActions={[
               {
                 id: 'punch_in',

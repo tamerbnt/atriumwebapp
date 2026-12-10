@@ -332,6 +332,7 @@ export interface StaffMember {
   gender?: 'male' | 'female';
   avatarUrl?: string;
   role: StaffRole;
+  customJobTitle?: string;
   roleRank: number; // 8=Owner, 6=BranchDirector, 4=Manager/Doctor/Director, 2=Supervisor/Cashier, 1=Staff/Operator
   accessScope?: 'global' | 'branch' | 'self';
   isActive: boolean;
@@ -6502,11 +6503,14 @@ export type StaffPayrollRun = StaffPayrollRunRecord;
 // PER-CATEGORY CONFIGURATION, FISCAL RULES, FORMULES & HOME SETUP ENGINE
 // ============================================================================
 
+export type ScreenAccessMode = 'full' | 'view_only' | 'none';
+
 export type SettingsTabId =
   | 'preferences'
   | 'business_fiscal'
   | 'formules'
   | 'modules'
+  | 'roles_access'
   | 'reference_rates'
   | 'reminders'
   | 'notifications_pwa'
@@ -6687,8 +6691,10 @@ export interface CategorySpecificSettings {
   onilSubsidyPerLiterDzd?: number;
   // Universal Client Card Branding Defaults (32-template Card Studio)
   cardBranding?: import('../lib/cards/types').TenantCardBrandingConfig;
-  // Optional per-role module visibility overrides (key = normalizedRole, value = map moduleId -> enabled)
-  __roleModuleOverrides?: Record<string, Record<string, boolean>>;
+  // Unified screen-only role access map: roleKey -> screenId -> 'full' | 'view_only' | 'none'
+  __screenAccessByRole?: Record<string, Record<string, ScreenAccessMode>>;
+  // True once an executive customizes or explicitly confirms the 'other' role in Settings -> Roles & Access
+  __otherRoleConfigured?: boolean;
 }
 
 export interface HomeSetupState {

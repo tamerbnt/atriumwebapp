@@ -24,7 +24,7 @@ import type {
   SecurityWorkspacePolicy,
 } from '../../../types/index';
 import { t } from '../../../utils/i18n';
-import { createDefaultSecurityPolicy } from '../../../utils/rbacEngine';
+import { createDefaultSecurityPolicy } from '../../../utils/securityPolicy';
 import { useDeferredTabHydration } from '../../../hooks/useTabTransition';
 import { LabelSelect } from '../../ui/LabelSelect';
 

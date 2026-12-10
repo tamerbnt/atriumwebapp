@@ -1,20 +1,34 @@
 import {
   BusinessCategory,
   BusinessCategoryConfig,
-  RbacPermissionRule,
   RegionalBranchAssignment,
+  ScreenAccessMode,
+  SupportedLanguage,
 } from '../types/index';
 import {
   canAccessStaffScreen,
+  canCreateStaff,
   getEffectiveUserRole,
   normalizeBusinessCategory,
   normalizeOperationalRole,
 } from './staffRules';
-import { getRoleDefinition, getAllRolesForCategory, isKnownBusinessCategory } from './roleCatalog';
-import { can as rbacCan, mapScreenToRbacResource, normalizeRbacRole } from './rbacEngine';
+import {
+  getRoleDefinition,
+  getAllRolesForCategory,
+  isExecutiveRole,
+  isKnownBusinessCategory,
+  normalizeCategoryRoleKey,
+} from './roleCatalog';
+import {
+  getConfigurableScreensForCategory,
+  isScreenValidForCategory,
+  type CategoryScreenDef,
+  type CategoryScreenQueryOptions,
+} from './categoryScreens';
 import { resolveCategoryCapabilities } from './categoryCapabilities';
 import { auditService } from '../lib/supabase/services/auditService';
 import { isPhase2_5Enabled } from '../config/featureFlags';
+import { isNonPrintProjectPreset } from './projectDepth';
 
 export interface RolePermissionState {
   currentUser?: {
@@ -25,6 +39,7 @@ export interface RolePermissionState {
   accountId?: string | null;
   businessId?: string | null;
   branchId?: string | null;
+  activeScreen?: string;
   activePmRole?: string;
   activeGarageRole?: string;
   activeRealEstateRole?: string;
@@ -41,7 +56,6 @@ export interface RolePermissionState {
   activeMedicalRole?: string;
   activeRentalRole?: string;
   activeFreelanceRole?: string;
-  rbacMatrix?: RbacPermissionRule[];
   regionalBranchAssignments?: RegionalBranchAssignment[];
   businessConfig?: Partial<BusinessCategoryConfig> | null;
 }
@@ -54,21 +68,6 @@ export interface EffectivePermissionContext {
   roleRank: number;
   isExecutive: boolean;
 }
-
-const EXECUTIVE_ROLES = new Set([
-  'owner',
-  'gerant',
-  'directeur_general',
-  'admin',
-  'direction',
-  'agency_director',
-  'agencydirector',
-  'avocat_associe',
-  'notaire_titulaire',
-  'expert_comptable',
-  'managing_partner',
-  'medecin_chef',
-]);
 
 export const LAW_18_07_SETTINGS_ROLES = new Set([
   'dpo_compliance_officer',
@@ -89,7 +88,10 @@ export function resolveSemanticRoute(
       return 'qc';
     case 'orders':
       if (canonicalCategory === 'project_milestone') return 'pm_cp_orders';
-      if (canonicalCategory === 'auto_garage' || canonicalCategory === 'manufacturing_production') {
+      if (
+        canonicalCategory === 'auto_garage' ||
+        canonicalCategory === 'manufacturing_production'
+      ) {
         return 'scheduler';
       }
       if (canonicalCategory === 'pos_inventory') return 'registrations';
@@ -107,13 +109,17 @@ export function resolveSemanticRoute(
     case 'realestate_mandates':
       if (canonicalCategory !== 'real_estate') return 'shop';
       return 'realestate_mandates';
-    case 'pm_dir_projects':
-      return 'pm_dir_dashboard';
     case 'pm_cp_files':
       return 'pm_cp_deliverables';
     default:
       return screen;
   }
+}
+
+export function isOtherRoleConfigured(
+  businessConfig?: Partial<BusinessCategoryConfig> | null
+): boolean {
+  return Boolean(businessConfig?.categorySettings?.__otherRoleConfigured);
 }
 
 export function getEffectivePermissionContext(
@@ -127,15 +133,17 @@ export function getEffectivePermissionContext(
   const roleRank = Number(state.currentUser?.roleRank ?? 0);
 
   const roleDef = getRoleDefinition(canonicalCategory, normalizedRole);
+  const switcherHasNonExecOverride =
+    (state.activeMembershipRole && state.activeMembershipRole !== 'owner') ||
+    (state.activeAppointmentRole && state.activeAppointmentRole !== 'owner') ||
+    (state.activePosRole && state.activePosRole !== 'owner') ||
+    (state.activeEducationRole && state.activeEducationRole !== 'owner');
+
   const isExecutive =
-    EXECUTIVE_ROLES.has(normalizedRole) ||
-    Boolean(roleDef?.isExecutive) ||
-    (roleRank >= 8 &&
-      (!roleDef || Boolean(roleDef.isExecutive)) &&
-      (!state.activeMembershipRole || state.activeMembershipRole === 'owner') &&
-      (!state.activeAppointmentRole || state.activeAppointmentRole === 'owner') &&
-      (!state.activePosRole || state.activePosRole === 'owner') &&
-      (!state.activeEducationRole || state.activeEducationRole === 'owner'));
+    normalizedRole !== 'other' &&
+    !switcherHasNonExecOverride &&
+    isExecutiveRole(normalizedRole, roleRank, canonicalCategory) &&
+    (!roleDef || Boolean(roleDef.isExecutive));
 
   return {
     category: canonicalCategory,
@@ -195,27 +203,97 @@ const PM_DIRECTION_ROUTES = new Set([
 function getExecutiveRoutesForCategory(category: string): Set<string> {
   if (category === 'project_milestone') return PM_DIRECTION_ROUTES;
   const execDef = getAllRolesForCategory(category).find((r) => r.isExecutive);
-  return new Set(execDef?.allowedScreens || ['home', 'dashboard', 'settings', 'preferences']);
+  return new Set(
+    execDef?.allowedScreens || ['home', 'dashboard', 'settings', 'preferences']
+  );
 }
 
-export function canAccessRoute(
+function getScreenQueryOptions(
+  state: RolePermissionState
+): CategoryScreenQueryOptions {
+  return {
+    isNonPrintProjectTrade: isNonPrintProjectPreset(
+      state.businessConfig?.onboardingContext?.selectedTradeId
+    ),
+    legalPracticeMode:
+      typeof state.businessConfig?.categorySettings?.legalPracticeMode === 'string'
+        ? state.businessConfig.categorySettings.legalPracticeMode
+        : undefined,
+    accountId: state.accountId,
+  };
+}
+
+function getAliasFallbackScreenId(
+  category: string,
+  targetScreen: string
+): string | null {
+  if (category === 'trading_commercial') {
+    const map: Record<string, string> = {
+      dashboard: 'trading_dashboard',
+      analytics: 'trading_dashboard',
+      registrations: 'trading_sales',
+      scheduler: 'trading_purchases',
+      shop: 'trading_inventory',
+      members: 'trading_directory',
+      finance: 'trading_finance',
+    };
+    return map[targetScreen] || null;
+  }
+  if (category === 'pos_inventory' && targetScreen === 'members') {
+    return 'registrations';
+  }
+  if (category === 'auto_garage' && targetScreen === 'registrations') {
+    return 'scheduler';
+  }
+  if (category === 'construction_contractor' && targetScreen === 'registrations') {
+    return 'members';
+  }
+  if (category === 'project_milestone') {
+    const map: Record<string, string> = {
+      staff: 'pm_rh_talents',
+      dashboard: 'pm_dir_dashboard',
+      scheduler: 'pm_cp_projects',
+      registrations: 'pm_crea_kanban',
+      analytics: 'pm_sup_missions',
+      members: 'pm_rh_talents',
+      finance: 'pm_compta_payroll',
+      shop: 'pm_compta_payroll',
+    };
+    return map[targetScreen] || null;
+  }
+  return null;
+}
+
+export function getDefaultScreenAccessMode(
   category: BusinessCategory | string,
-  state: RolePermissionState,
+  roleKeyOrState: string | RolePermissionState,
   screen: string,
   options?: { isDev?: boolean }
-): boolean {
-  if (!screen) return false;
+): ScreenAccessMode {
+  const state: RolePermissionState =
+    typeof roleKeyOrState === 'string'
+      ? {
+          currentUser: { role: roleKeyOrState },
+        }
+      : roleKeyOrState;
 
   const ctx = getEffectivePermissionContext(category, state);
   const targetScreen = resolveSemanticRoute(ctx.category, state, screen);
   const roleDef = getRoleDefinition(ctx.category, ctx.effectiveRole);
+  const canonicalRoleKey = normalizeCategoryRoleKey(
+    ctx.category,
+    ctx.effectiveRole
+  );
+  const screenOpts = getScreenQueryOptions(state);
 
-  if (targetScreen === 'home') return true;
-  if (!isKnownBusinessCategory(category)) return false;
-  if (targetScreen === 'chart_catalog') return Boolean(options?.isDev);
+  if (targetScreen === 'home') return 'full';
+  if (!isKnownBusinessCategory(category)) return 'none';
+  if (targetScreen === 'chart_catalog') return options?.isDev ? 'full' : 'none';
 
   if (targetScreen === 'preferences') {
-    return Boolean(state.currentUser || ctx.rawRole || ctx.normalizedRole !== 'staff');
+    return state.currentUser || ctx.rawRole || ctx.normalizedRole !== 'staff'
+      ? 'full'
+      : 'none';
   }
 
   if (
@@ -230,80 +308,67 @@ export function canAccessRoute(
       state.businessConfig
     );
     if (!capabilities.isScreenEnabledByModules(targetScreen)) {
-      return false;
+      return 'none';
     }
   }
 
-  // Known non-existent vertical screens remain blocked even for owners (e.g. appointment_service has no 'analytics')
+  if (
+    (targetScreen === 'bi_reports' ||
+      targetScreen === 'tasks' ||
+      targetScreen === 'website') &&
+    !isPhase2_5Enabled()
+  ) {
+    return 'none';
+  }
+
   if (ctx.isExecutive) {
-    if (
-      (targetScreen === 'bi_reports' || targetScreen === 'tasks' || targetScreen === 'website') &&
-      !isPhase2_5Enabled()
-    ) {
-      return false;
-    }
-    return getExecutiveRoutesForCategory(ctx.category).has(targetScreen);
+    return getExecutiveRoutesForCategory(ctx.category).has(targetScreen)
+      ? 'full'
+      : 'none';
   }
 
-  // Evaluate explicit owner-configured RBAC matrix cell override for non-executives
-  if (isPhase2_5Enabled()) {
-    const mappedResource = mapScreenToRbacResource(ctx.category, targetScreen);
-    if (mappedResource && state.rbacMatrix && state.rbacMatrix.length > 0) {
-      const roleKey = normalizeRbacRole(ctx.effectiveRole);
-      const hasExplicitRule = state.rbacMatrix.some(
-        (r) =>
-          !r.deletedAt &&
-          (!state.businessId || r.businessId === state.businessId) &&
-          normalizeRbacRole(r.roleKey) === roleKey &&
-          r.resource === mappedResource &&
-          r.action === 'view'
-      );
-      if (hasExplicitRule) {
-        return rbacCan(
-          {
-            id: state.currentUser?.id,
-            role: ctx.effectiveRole,
-            roleRank: ctx.roleRank,
-          },
-          mappedResource,
-          'view',
-          {
-            category: ctx.category,
-            businessId: state.businessId,
-            rbacMatrix: state.rbacMatrix,
-            isExecutiveOverride: false,
-          }
-        );
-      }
-    }
+  if (canonicalRoleKey === 'other') {
+    return isScreenValidForCategory(ctx.category, targetScreen, screenOpts)
+      ? 'full'
+      : 'none';
   }
+
+  const readOnlyMode: ScreenAccessMode = roleDef?.isReadOnlyAuditor
+    ? 'view_only'
+    : 'full';
 
   if (targetScreen === 'staff') {
-    return canAccessStaffScreen(ctx.category, ctx.effectiveRole);
+    if (!canAccessStaffScreen(ctx.category, ctx.effectiveRole)) return 'none';
+    return roleDef?.isReadOnlyAuditor &&
+      !canCreateStaff(ctx.category, ctx.effectiveRole)
+      ? 'view_only'
+      : 'full';
   }
 
   if (targetScreen === 'settings') {
-    return (
-      LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
+    return LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
       LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole)
-    );
+      ? 'full'
+      : 'none';
   }
 
   if (targetScreen === 'bi_reports') {
-    if (!isPhase2_5Enabled()) return false;
-    if (roleDef?.biReportsDefault) return true;
+    if (!isPhase2_5Enabled()) return 'none';
+    if (roleDef?.biReportsDefault) return readOnlyMode;
     const staffId = state.currentUser?.id;
     const hasRegionalAssignments =
       Boolean(staffId) &&
       (state.regionalBranchAssignments || []).some(
         (a) => !a.deletedAt && a.staffId === staffId
       );
-    return hasRegionalAssignments && roleDef?.biReportsDefault !== false;
+    return hasRegionalAssignments && roleDef?.biReportsDefault !== false
+      ? readOnlyMode
+      : 'none';
   }
 
   if (targetScreen === 'tasks') {
-    if (state.currentUser === null) return false;
-    if (!isPhase2_5Enabled()) return false;
+    if (state.currentUser === null) return 'none';
+    if (!isPhase2_5Enabled()) return 'none';
     const isIdentified = Boolean(
       state.currentUser ||
         ctx.rawRole ||
@@ -324,50 +389,148 @@ export function canAccessRoute(
         state.activeRentalRole ||
         state.activeFreelanceRole
     );
-    if (!isIdentified) return false;
-    return roleDef ? roleDef.allowedScreens.includes('tasks') : true;
+    if (!isIdentified) return 'none';
+    const allowed = roleDef ? roleDef.allowedScreens.includes('tasks') : true;
+    return allowed ? readOnlyMode : 'none';
   }
 
   if (targetScreen === 'website') {
-    if (!isPhase2_5Enabled()) return false;
-    if (roleDef?.websiteMode === 'inbox' || roleDef?.websiteMode === 'full') return true;
-    // Preserve legacy generic 'staff' inbox access in education_cohort and membership_session
+    if (!isPhase2_5Enabled()) return 'none';
+    if (roleDef?.websiteMode === 'inbox' || roleDef?.websiteMode === 'full') {
+      return readOnlyMode;
+    }
     if (
-      (ctx.category === 'education_cohort' || ctx.category === 'membership_session') &&
+      (ctx.category === 'education_cohort' ||
+        ctx.category === 'membership_session') &&
       ctx.normalizedRole === 'staff'
     ) {
-      return true;
+      return 'full';
     }
-    return false;
-  }
-
-  // Legacy 'staff' aliases for dual-role switchers in tests/legacy snapshots:
-  if (ctx.normalizedRole === 'staff' && !roleDef) {
-    if (ctx.category === 'membership_session') {
-      return ['home', 'dashboard', 'members', 'tasks', 'preferences'].includes(targetScreen);
-    }
-    if (ctx.category === 'pos_inventory') {
-      return [
-        'home',
-        'dashboard',
-        'shop',
-        'scheduler',
-        'registrations',
-        'members',
-        'clients',
-        'tasks',
-        'preferences',
-      ].includes(targetScreen);
-    }
-    return false;
+    return 'none';
   }
 
   if (roleDef) {
-    return roleDef.allowedScreens.includes(targetScreen);
+    return roleDef.allowedScreens.includes(targetScreen) ? readOnlyMode : 'none';
   }
 
-  // Fail closed for unknown roles or unmapped categories
-  return false;
+  return 'none';
+}
+
+export function getScreenAccessMode(
+  category: BusinessCategory | string,
+  state: RolePermissionState,
+  screen: string,
+  options?: { isDev?: boolean }
+): ScreenAccessMode {
+  if (!screen) return 'none';
+
+  const ctx = getEffectivePermissionContext(category, state);
+  const targetScreen = resolveSemanticRoute(ctx.category, state, screen);
+  const screenOpts = getScreenQueryOptions(state);
+
+  if (targetScreen === 'home') return 'full';
+  if (!isKnownBusinessCategory(category)) return 'none';
+  if (targetScreen === 'chart_catalog') return options?.isDev ? 'full' : 'none';
+
+  if (targetScreen === 'preferences') {
+    return state.currentUser || ctx.rawRole || ctx.normalizedRole !== 'staff'
+      ? 'full'
+      : 'none';
+  }
+
+  if (
+    state.businessConfig &&
+    targetScreen !== 'settings' &&
+    targetScreen !== 'preferences' &&
+    targetScreen !== 'chart_catalog'
+  ) {
+    const capabilities = resolveCategoryCapabilities(
+      ctx.category,
+      ctx.effectiveRole,
+      state.businessConfig
+    );
+    if (!capabilities.isScreenEnabledByModules(targetScreen)) {
+      return 'none';
+    }
+  }
+
+  if (
+    (targetScreen === 'bi_reports' ||
+      targetScreen === 'tasks' ||
+      targetScreen === 'website') &&
+    !isPhase2_5Enabled()
+  ) {
+    return 'none';
+  }
+
+  // Executives always retain full access to every valid screen in their category
+  if (ctx.isExecutive) {
+    return getExecutiveRoutesForCategory(ctx.category).has(targetScreen)
+      ? 'full'
+      : 'none';
+  }
+
+  const canonicalRoleKey = normalizeCategoryRoleKey(
+    ctx.category,
+    ctx.effectiveRole
+  );
+
+  // Unconfigured 'other' role gets full access to every valid screen including Settings
+  if (
+    canonicalRoleKey === 'other' &&
+    !isOtherRoleConfigured(state.businessConfig)
+  ) {
+    return isScreenValidForCategory(ctx.category, targetScreen, screenOpts)
+      ? 'full'
+      : 'none';
+  }
+
+  // Unified persisted role screen overrides in businessConfig.categorySettings.__screenAccessByRole
+  const accessMap =
+    state.businessConfig?.categorySettings?.__screenAccessByRole || {};
+  const roleMap =
+    accessMap[canonicalRoleKey] || accessMap[ctx.normalizedRole] || undefined;
+
+  if (roleMap) {
+    if (
+      targetScreen in roleMap &&
+      (roleMap[targetScreen] === 'full' ||
+        roleMap[targetScreen] === 'view_only' ||
+        roleMap[targetScreen] === 'none')
+    ) {
+      return roleMap[targetScreen];
+    }
+    const aliasFallback = getAliasFallbackScreenId(ctx.category, targetScreen);
+    if (
+      aliasFallback &&
+      aliasFallback in roleMap &&
+      (roleMap[aliasFallback] === 'full' ||
+        roleMap[aliasFallback] === 'view_only' ||
+        roleMap[aliasFallback] === 'none')
+    ) {
+      return roleMap[aliasFallback];
+    }
+  }
+
+  return getDefaultScreenAccessMode(category, state, screen, options);
+}
+
+export function isScreenViewOnly(
+  category: BusinessCategory | string,
+  state: RolePermissionState,
+  screen: string,
+  options?: { isDev?: boolean }
+): boolean {
+  return getScreenAccessMode(category, state, screen, options) === 'view_only';
+}
+
+export function canAccessRoute(
+  category: BusinessCategory | string,
+  state: RolePermissionState,
+  screen: string,
+  options?: { isDev?: boolean }
+): boolean {
+  return getScreenAccessMode(category, state, screen, options) !== 'none';
 }
 
 export function isWebsiteScopedToInboxOnly(
@@ -383,13 +546,17 @@ export function isLaw1807OnlySettingsRole(
   state: RolePermissionState
 ): boolean {
   const ctx = getEffectivePermissionContext(category, state);
-  return LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) || LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole);
+  if (
+    normalizeCategoryRoleKey(ctx.category, ctx.effectiveRole) === 'other'
+  ) {
+    return false;
+  }
+  return (
+    LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
+    LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole)
+  );
 }
 
-/**
- * Resolves whether the current user is a read-only auditor or financial controller.
- * Covers all 12+ read-only auditor/controller roles across categories plus DPOs outside Law 18-07 consent endpoints.
- */
 export function isRoleReadOnlyAuditor(
   category: BusinessCategory | string,
   state: RolePermissionState
@@ -398,27 +565,33 @@ export function isRoleReadOnlyAuditor(
   if (ctx.isExecutive) return false;
   const roleDef = getRoleDefinition(ctx.category, ctx.effectiveRole);
   if (roleDef?.isReadOnlyAuditor) return true;
-  if (LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) || LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole)) {
+  if (
+    LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
+    LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole)
+  ) {
     return true;
   }
   return false;
 }
 
 /**
- * Enforces read-only auditor & CFO executive approval rules on mutations.
- * - Read-only auditors & controllers are blocked from operational writes across the system.
- * - Exception: `cfo_auditor` retains explicit executive approval authority inside `pm_dir_approvals`.
+ * Enforces Screen Access ('full' | 'view_only' | 'none') and Read-Only Auditor / CFO rules.
  */
 export function assertCanMutate(
   category: BusinessCategory | string,
   state: RolePermissionState,
-  actionContext?: { screen?: string; operation?: string; allowCfoExecutiveApproval?: boolean }
+  actionContext?: {
+    screen?: string;
+    operation?: string;
+    allowCfoExecutiveApproval?: boolean;
+  }
 ): { allowed: boolean; reason?: string } {
   const ctx = getEffectivePermissionContext(category, state);
   if (ctx.isExecutive) return { allowed: true };
 
   const isLaw1807Role =
-    LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) || LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole);
+    LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
+    LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole);
   if (isLaw1807Role && actionContext?.screen === 'security_law_18_07') {
     return { allowed: true };
   }
@@ -427,7 +600,8 @@ export function assertCanMutate(
   if (roleDef?.isReadOnlyAuditor || isLaw1807Role) {
     if (
       ctx.normalizedRole === 'cfo_auditor' &&
-      (actionContext?.allowCfoExecutiveApproval || actionContext?.screen === 'pm_dir_approvals')
+      (actionContext?.allowCfoExecutiveApproval ||
+        actionContext?.screen === 'pm_dir_approvals')
     ) {
       return { allowed: true };
     }
@@ -436,7 +610,241 @@ export function assertCanMutate(
       reason: 'READ_ONLY_AUDITOR_LOCK',
     };
   }
+
+  // Enforce configured ScreenAccessMode ('view_only' / 'none') on operational screens
+  const screenToCheck =
+    actionContext?.screen && actionContext.screen !== 'security_law_18_07'
+      ? actionContext.screen
+      : state.activeScreen;
+
+  if (
+    screenToCheck &&
+    screenToCheck !== 'home' &&
+    screenToCheck !== 'preferences' &&
+    screenToCheck !== 'chart_catalog'
+  ) {
+    const mode = getScreenAccessMode(ctx.category, state, screenToCheck);
+    if (mode === 'view_only') {
+      return {
+        allowed: false,
+        reason: 'VIEW_ONLY_SCREEN_LOCK',
+      };
+    }
+    if (mode === 'none') {
+      return {
+        allowed: false,
+        reason: 'SCREEN_ACCESS_DENIED',
+      };
+    }
+  }
+
   return { allowed: true };
+}
+
+export interface RoleScreenAccessRow {
+  screen: CategoryScreenDef;
+  mode: ScreenAccessMode;
+  defaultMode: ScreenAccessMode;
+  isOverridden: boolean;
+  lockedFull: boolean;
+}
+
+/**
+ * Pure data helper used by Settings -> Roles & Access to render screens for any role cleanly.
+ */
+export function getRoleScreenAccessRows(
+  category: BusinessCategory | string,
+  roleKey: string,
+  businessConfig?: Partial<BusinessCategoryConfig> | null,
+  accountId?: string | null
+): RoleScreenAccessRow[] {
+  const cat = normalizeBusinessCategory(category);
+  const roleDef = getRoleDefinition(cat, roleKey);
+  const canonicalRoleKey = normalizeCategoryRoleKey(cat, roleKey);
+  const isExec = Boolean(roleDef?.isExecutive);
+  const capabilities = resolveCategoryCapabilities(cat, canonicalRoleKey, businessConfig);
+  const screens = getConfigurableScreensForCategory(cat, capabilities, {
+    isNonPrintProjectTrade: isNonPrintProjectPreset(
+      businessConfig?.onboardingContext?.selectedTradeId
+    ),
+    legalPracticeMode:
+      typeof businessConfig?.categorySettings?.legalPracticeMode === 'string'
+        ? businessConfig.categorySettings.legalPracticeMode
+        : undefined,
+    accountId,
+  });
+
+  const switcherState: RolePermissionState = {
+    accountId,
+    businessConfig,
+    currentUser: {
+      role: roleDef?.staffRoleValue || canonicalRoleKey,
+      roleRank: roleDef?.rank ?? 2,
+    },
+  };
+
+  // Force exact active role lookup without fallback mismatch
+  const roleState: RolePermissionState = {
+    ...switcherState,
+    ...(cat === 'membership_session'
+      ? { activeMembershipRole: isExec ? 'owner' : canonicalRoleKey }
+      : {}),
+    ...(cat === 'appointment_service'
+      ? { activeAppointmentRole: isExec ? 'owner' : canonicalRoleKey }
+      : {}),
+    ...(cat === 'pos_inventory'
+      ? { activePosRole: isExec ? 'owner' : canonicalRoleKey }
+      : {}),
+    ...(cat === 'education_cohort'
+      ? { activeEducationRole: isExec ? 'owner' : canonicalRoleKey }
+      : {}),
+    ...(cat === 'project_milestone'
+      ? { activePmRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'auto_garage'
+      ? { activeGarageRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'real_estate'
+      ? { activeRealEstateRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'manufacturing_production'
+      ? { activeManufacturingRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'legal_accounting'
+      ? { activeLegalRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'logistics_delivery'
+      ? { activeLogisticsRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'construction_contractor'
+      ? { activeContractorRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'agriculture_farming'
+      ? { activeAgriRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'trading_commercial'
+      ? { activeTradingRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'medical_clinic'
+      ? { activeMedicalRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'rental_booking'
+      ? { activeRentalRole: canonicalRoleKey }
+      : {}),
+    ...(cat === 'freelance_solo'
+      ? { activeFreelanceRole: canonicalRoleKey }
+      : {}),
+  };
+
+  const explicitRoleMap =
+    businessConfig?.categorySettings?.__screenAccessByRole?.[canonicalRoleKey] || {};
+
+  return screens.map((screen) => {
+    const defaultMode = getDefaultScreenAccessMode(cat, roleState, screen.id);
+    const mode = isExec
+      ? defaultMode
+      : getScreenAccessMode(cat, roleState, screen.id);
+    const isOverridden =
+      !isExec &&
+      Object.prototype.hasOwnProperty.call(explicitRoleMap, screen.id) &&
+      explicitRoleMap[screen.id] !== defaultMode;
+
+    return {
+      screen,
+      mode,
+      defaultMode,
+      isOverridden,
+      lockedFull: isExec,
+    };
+  });
+}
+
+export function buildUpdatedRoleScreenAccessSettings(params: {
+  category: BusinessCategory | string;
+  businessConfig?: Partial<BusinessCategoryConfig> | null;
+  accountId?: string | null;
+  roleKey: string;
+  screenId: string;
+  mode: ScreenAccessMode;
+}): {
+  ok: boolean;
+  error?: 'CANNOT_LOCK_OUT_OWNER';
+  categorySettings?: BusinessCategoryConfig['categorySettings'];
+} {
+  const cat = normalizeBusinessCategory(params.category);
+  const canonicalRoleKey = normalizeCategoryRoleKey(cat, params.roleKey);
+  const roleDef = getRoleDefinition(cat, canonicalRoleKey);
+  if (roleDef?.isExecutive || isExecutiveRole(canonicalRoleKey, undefined, cat)) {
+    return { ok: false, error: 'CANNOT_LOCK_OUT_OWNER' };
+  }
+
+  const prevSettings = params.businessConfig?.categorySettings || {};
+  const prevByRole = prevSettings.__screenAccessByRole || {};
+  const existingRoleMap = { ...(prevByRole[canonicalRoleKey] || {}) };
+
+  // First configuration of 'other': seed all configurable category screens to 'full'
+  // (respecting the "Every screen including Settings by default" baseline) before applying the edit.
+  if (canonicalRoleKey === 'other' && !prevSettings.__otherRoleConfigured) {
+    const capabilities = resolveCategoryCapabilities(cat, 'other', params.businessConfig);
+    const screens = getConfigurableScreensForCategory(cat, capabilities, {
+      isNonPrintProjectTrade: isNonPrintProjectPreset(
+        params.businessConfig?.onboardingContext?.selectedTradeId
+      ),
+      legalPracticeMode:
+        typeof prevSettings.legalPracticeMode === 'string'
+          ? prevSettings.legalPracticeMode
+          : undefined,
+      accountId: params.accountId,
+    });
+    for (const scr of screens) {
+      if (!(scr.id in existingRoleMap)) {
+        existingRoleMap[scr.id] = 'full';
+      }
+    }
+  }
+
+  existingRoleMap[params.screenId] = params.mode;
+
+  return {
+    ok: true,
+    categorySettings: {
+      ...prevSettings,
+      __screenAccessByRole: {
+        ...prevByRole,
+        [canonicalRoleKey]: existingRoleMap,
+      },
+      ...(canonicalRoleKey === 'other' ? { __otherRoleConfigured: true } : {}),
+    },
+  };
+}
+
+export function buildResetRoleScreenAccessSettings(params: {
+  category: BusinessCategory | string;
+  businessConfig?: Partial<BusinessCategoryConfig> | null;
+  roleKey: string;
+}): BusinessCategoryConfig['categorySettings'] {
+  const cat = normalizeBusinessCategory(params.category);
+  const canonicalRoleKey = normalizeCategoryRoleKey(cat, params.roleKey);
+  const prevSettings = params.businessConfig?.categorySettings || {};
+  const nextByRole = { ...(prevSettings.__screenAccessByRole || {}) };
+  delete nextByRole[canonicalRoleKey];
+
+  return {
+    ...prevSettings,
+    __screenAccessByRole: nextByRole,
+    ...(canonicalRoleKey === 'other' ? { __otherRoleConfigured: false } : {}),
+  };
+}
+
+export function buildResetAllRoleScreenAccessSettings(
+  businessConfig?: Partial<BusinessCategoryConfig> | null
+): BusinessCategoryConfig['categorySettings'] {
+  const prevSettings = businessConfig?.categorySettings || {};
+  return {
+    ...prevSettings,
+    __screenAccessByRole: {},
+    __otherRoleConfigured: false,
+  };
 }
 
 export function getAllowedRoutesForCategoryRole(
@@ -462,7 +870,9 @@ export function getAllowedRoutesForCategoryRole(
           'analytics',
           'staff',
           'settings',
-          ...(canonicalCategory === 'real_estate' ? ['realestate_mandates'] : []),
+          ...(canonicalCategory === 'real_estate'
+            ? ['realestate_mandates']
+            : []),
           'trading_dashboard',
           'trading_sales',
           'trading_purchases',
@@ -578,4 +988,30 @@ export async function recordRouteAccessDenied(params: {
   });
 
   return { recorded: true, event };
+}
+
+export function getScreenModeLabel(
+  mode: ScreenAccessMode,
+  language: SupportedLanguage = 'en'
+): string {
+  const lang = language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
+  if (mode === 'full') {
+    return lang === 'ar'
+      ? 'وصول كامل'
+      : lang === 'en'
+      ? 'Can Access'
+      : 'Accès complet';
+  }
+  if (mode === 'view_only') {
+    return lang === 'ar'
+      ? 'للعرض فقط'
+      : lang === 'en'
+      ? 'View Only'
+      : 'Lecture seule';
+  }
+  return lang === 'ar'
+    ? 'بدون وصول'
+    : lang === 'en'
+    ? 'Cannot Access'
+    : 'Aucun accès';
 }

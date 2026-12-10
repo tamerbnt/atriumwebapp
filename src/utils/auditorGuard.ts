@@ -10,6 +10,7 @@ export function buildPermissionStateFromAppState(
     | 'account'
     | 'currentBusinessId'
     | 'currentBranchId'
+    | 'activeScreen'
     | 'activePmRole'
     | 'activeGarageRole'
     | 'activeRealEstateRole'
@@ -26,15 +27,11 @@ export function buildPermissionStateFromAppState(
     | 'activeMedicalRole'
     | 'activeRentalRole'
     | 'activeFreelanceRole'
-    | 'rbacPermissions'
     | 'regionalBranchAssignments'
     | 'businessConfigs'
   >
 ): RolePermissionState {
   const businessId = state.currentBusinessId || '';
-  const rbacMatrix = (state.rbacPermissions || []).filter(
-    (r) => r.businessId === businessId && !r.deletedAt
-  );
   const businessConfig = (
     businessId ? state.businessConfigs?.[businessId] : undefined
   ) as Partial<BusinessCategoryConfig> | undefined;
@@ -44,6 +41,7 @@ export function buildPermissionStateFromAppState(
     accountId: state.account?.id,
     businessId,
     branchId: state.currentBranchId,
+    activeScreen: state.activeScreen,
     activePmRole: state.activePmRole,
     activeGarageRole: state.activeGarageRole,
     activeRealEstateRole: state.activeRealEstateRole,
@@ -60,16 +58,37 @@ export function buildPermissionStateFromAppState(
     activeMedicalRole: state.activeMedicalRole,
     activeRentalRole: state.activeRentalRole,
     activeFreelanceRole: state.activeFreelanceRole,
-    rbacMatrix,
     regionalBranchAssignments: state.regionalBranchAssignments,
     businessConfig,
   };
 }
 
-export function getAuditorBlockedMessage(language: string | undefined): {
+export function getAuditorBlockedMessage(
+  language: string | undefined,
+  reason?: string
+): {
   title: string;
   message: string;
 } {
+  if (reason === 'VIEW_ONLY_SCREEN_LOCK') {
+    if (language === 'ar') {
+      return {
+        title: 'الشاشة للعرض فقط',
+        message: 'صلاحيتك على هذه الشاشة مضبوطة للعرض فقط ولا تسمح بالحفظ أو التعديل.',
+      };
+    }
+    if (language === 'fr') {
+      return {
+        title: 'Écran en lecture seule',
+        message: 'Votre accès à cet écran est limité à la consultation sans modification.',
+      };
+    }
+    return {
+      title: 'View-Only Screen',
+      message: 'Your role can view this screen, but edits and writes are disabled.',
+    };
+  }
+
   if (language === 'ar') {
     return {
       title: 'حساب تدقيق للقراءة فقط',
@@ -113,7 +132,6 @@ export const STORE_PASSTHROUGH_ACTION_KEYS = new Set<string>([
   'buildPublicCardRewardSnapshot',
   'canAccessStaffScreen',
   'canViewSensitivePayroll',
-  'canPerformRbacAction',
   'resolveSubRolesForUser',
   'login',
   'loginWithPin',
@@ -227,7 +245,7 @@ export function guardCategoryHookApi<T extends Record<string, unknown>>(params: 
   getPermissionState: () => RolePermissionState;
   api: T;
   readOnlyKeys?: ReadonlySet<string>;
-  onBlocked?: (actionName: string) => void;
+  onBlocked?: (actionName: string, reason?: string) => void;
 }): T {
   const { category, getPermissionState, api, readOnlyKeys, onBlocked } = params;
   const canonical = normalizeBusinessCategory(category);
@@ -244,17 +262,19 @@ export function guardCategoryHookApi<T extends Record<string, unknown>>(params: 
     }
 
     guarded[key] = (...args: unknown[]) => {
-      const check = assertCanMutate(canonical, getPermissionState(), {
+      const permState = getPermissionState();
+      const check = assertCanMutate(canonical, permState, {
+        screen: permState.activeScreen,
         operation: key,
       });
       if (!check.allowed) {
-        onBlocked?.(key);
+        onBlocked?.(key, check.reason);
         if (RESULT_OBJECT_BLOCKED_KEYS.has(key)) {
           return {
             ok: false,
             success: false,
             allowed: false,
-            code: 'READ_ONLY_AUDITOR_LOCK',
+            code: check.reason || 'READ_ONLY_AUDITOR_LOCK',
             blocked: true,
           };
         }

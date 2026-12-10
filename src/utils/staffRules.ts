@@ -1,7 +1,7 @@
 import { StaffMember, BusinessCategory } from '../types/index';
 import { validateCcpAccount } from './algerianPtt';
 import { calculateCcpKey } from './logisticsRules';
-import { getRoleDefinition, normalizeCategoryKey } from './roleCatalog';
+import { getRoleDefinition, isExecutiveRole, normalizeCategoryKey } from './roleCatalog';
 
 export interface StaffValidationResult {
   isValid: boolean;
@@ -15,29 +15,6 @@ export function normalizePhone(phone: string): string {
   return (phone || '').replace(/[\s\-\(\)\+]/g, '');
 }
 
-const PRIMARY_EXECUTIVE_KEYS = new Set([
-  'owner',
-  'gerant',
-  'directeur_general',
-  'admin',
-  'direction',
-  'agency_director',
-  'agencydirector',
-  'avocat_associe',
-  'notaire_titulaire',
-  'expert_comptable',
-  'managing_partner',
-  'medecin_chef',
-]);
-
-function isPrimaryExecutiveRoleString(role: string | undefined | null): boolean {
-  const r = (role || '').toString().toLowerCase().trim().replace(/[\s-]+/g, '_');
-  if (!r) return false;
-  if (PRIMARY_EXECUTIVE_KEYS.has(r)) return true;
-  const compact = r.replace(/[^a-z0-9]/g, '');
-  return compact === 'medecinchef' || compact === 'agencydirector' || compact === 'managingpartner';
-}
-
 /**
  * Checks if a staff member is the sole active Owner in the facility/business.
  */
@@ -45,13 +22,13 @@ export function isSoleActiveOwner(staffId: string, staffList: StaffMember[]): bo
   const target = staffList.find((s) => s.id === staffId);
   if (!target) return false;
 
-  const isOwner = isPrimaryExecutiveRoleString(target.role) || target.roleRank === 8;
+  const isOwner = isExecutiveRole(target.role, target.roleRank);
 
   if (!isOwner) return false;
 
   const otherActiveOwners = staffList.filter((s) => {
     if (s.id === staffId) return false;
-    const sIsOwner = isPrimaryExecutiveRoleString(s.role) || s.roleRank === 8;
+    const sIsOwner = isExecutiveRole(s.role, s.roleRank);
     const sIsActive = s.isActive && s.status !== 'terminated';
     return sIsOwner && sIsActive;
   });
@@ -242,8 +219,7 @@ export function canAccessStaffScreen(category: BusinessCategory | string, userRo
   const canonicalCategory = normalizeBusinessCategory(category);
   const role = normalizeOperationalRole(userRole).toLowerCase();
 
-  // Primary owners & executive leads always have full access across every single category
-  if (isPrimaryExecutiveRoleString(role)) {
+  if (isExecutiveRole(role, undefined, canonicalCategory)) {
     return true;
   }
 
@@ -284,7 +260,7 @@ export function canCreateStaff(category: BusinessCategory | string, userRole: st
   const canonicalCategory = normalizeBusinessCategory(category);
   const role = normalizeOperationalRole(userRole).toLowerCase();
 
-  if (isPrimaryExecutiveRoleString(role)) {
+  if (isExecutiveRole(role, undefined, canonicalCategory)) {
     return true;
   }
 
@@ -396,7 +372,7 @@ export function getEffectiveUserRole(
  */
 export function canViewSensitivePayroll(userRole: string | undefined): boolean {
   if (!userRole) return false;
-  return isPrimaryExecutiveRoleString(userRole);
+  return isExecutiveRole(userRole);
 }
 
 /**

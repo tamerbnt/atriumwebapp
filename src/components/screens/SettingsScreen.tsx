@@ -42,6 +42,7 @@ import {
   BookOpen,
   Search,
   Blocks,
+  UserCog,
 } from 'lucide-react';
 import { previewSoundLevel } from '../../utils/soundEngine';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
@@ -95,6 +96,7 @@ const loadPayrollMigrationDryRunPanel = () => import('../common/staff/PayrollMig
 const loadNotificationsPwaTab = () => import('./settings/NotificationsPwaTab');
 const loadSettingsGuideDocsTab = () => import('./settings/SettingsGuideDocsTab');
 const loadSettingsModulesTab = () => import('./settings/SettingsModulesTab');
+const loadSettingsRolesAccessTab = () => import('./settings/SettingsRolesAccessTab');
 
 const SettingsBusinessFiscalTab = React.lazy(() =>
   loadSettingsBusinessFiscalTab().then((m) => ({ default: m.SettingsBusinessFiscalTab }))
@@ -132,11 +134,15 @@ const SettingsGuideDocsTab = React.lazy(() =>
 const SettingsModulesTab = React.lazy(() =>
   loadSettingsModulesTab().then((m) => ({ default: m.SettingsModulesTab }))
 );
+const SettingsRolesAccessTab = React.lazy(() =>
+  loadSettingsRolesAccessTab().then((m) => ({ default: m.SettingsRolesAccessTab }))
+);
 
 const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>>> = {
   business_fiscal: loadSettingsBusinessFiscalTab,
   formules: loadSettingsFormulesTab,
   modules: loadSettingsModulesTab,
+  roles_access: loadSettingsRolesAccessTab,
   reference_rates: loadSettingsReferenceRatesTab,
   reminders: loadReminderEngineWorkspace,
   notifications_pwa: loadNotificationsPwaTab,
@@ -156,6 +162,7 @@ const QUARANTINED_SETTINGS_TABS = new Set<SettingsTabId>([
 ]);
 import {
   getEffectivePermissionContext,
+  getScreenAccessMode,
   isLaw1807OnlySettingsRole,
 } from '../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
@@ -295,7 +302,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     activeRentalRole,
     activeFreelanceRole,
     currentBusinessId,
-    rbacPermissions,
     motionTier,
     soundMuted,
     soundVolume,
@@ -310,7 +316,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       quotas: selectQuotasFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessId: s.currentBusinessId,
-      rbacPermissions: s.rbacPermissions,
       theme: s.theme,
       themeMode: s.themeMode || 'auto',
       palette: s.palette || 'default',
@@ -348,13 +353,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }),
     shallowEqualObjects
   );
-  const rbacMatrix = (rbacPermissions || []).filter(
-    (r) => r.businessId === currentBusinessId && !r.deletedAt
-  );
   const canonicalCat = normalizeBusinessCategory(currentBusiness?.category);
   const rolePermState = {
+    accountId: account?.id || null,
     currentUser,
     businessId: currentBusinessId,
+    businessConfig: currentBusinessConfig,
     activePmRole,
     activeGarageRole,
     activeRealEstateRole,
@@ -371,14 +375,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     activeMedicalRole,
     activeRentalRole,
     activeFreelanceRole,
-    rbacMatrix,
   };
   const permissionContext = getEffectivePermissionContext(canonicalCat, rolePermState);
   const isLaw1807Only = !preferencesOnly && isLaw1807OnlySettingsRole(canonicalCat, rolePermState);
+  const settingsScreenMode = getScreenAccessMode(canonicalCat, rolePermState, 'settings');
   const phase2_5On = isPhase2_5Enabled();
   const tasksAndNotifsOn = phase2_5On && isTasksModuleEnabled(account?.id);
   const effectivePreferencesOnly =
-    Boolean(preferencesOnly) || (!permissionContext.isExecutive && !isLaw1807Only);
+    Boolean(preferencesOnly) || (settingsScreenMode === 'none' && !isLaw1807Only);
   const effectiveTab: SettingsTabId = effectivePreferencesOnly
     ? settingsTab === 'guide'
       ? 'guide'
@@ -488,6 +492,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         value: 'modules',
         label: t('settings_modules', language),
         icon: <Blocks size={20} strokeWidth={1.8} aria-hidden="true" />,
+      },
+      {
+        value: 'roles_access',
+        label:
+          language === 'ar'
+            ? 'الأدوار والصلاحيات'
+            : language === 'fr'
+            ? 'Rôles & Accès'
+            : 'Roles & Access',
+        icon: <UserCog size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'reference_rates',
@@ -1000,6 +1014,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {displayTab === 'modules' && (
         <SettingsModulesTab
+          focusSection={settingsFocusSection}
+          onClearFocus={clearSettingsFocusSection}
+        />
+      )}
+
+      {displayTab === 'roles_access' && (
+        <SettingsRolesAccessTab
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />

@@ -2,11 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Blocks,
-  RotateCcw,
   ScanBarcode,
   ShieldCheck,
   Sparkles,
-  Users,
 } from 'lucide-react';
 import type { BusinessCategory } from '../../../types/index';
 import {
@@ -23,13 +21,11 @@ import {
   resolveCategoryCapabilities,
   type CaptureCardPrintChannelKey,
 } from '../../../utils/categoryCapabilities';
-import { isExecutiveRole } from '../../../utils/businessConfig';
-import { getStandardRolesForCategorySize, resolveBusinessSize } from '../../../utils/roleCatalog';
+import { getScreenAccessMode } from '../../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { TERMINOLOGY_STORE } from '../../../utils/rules';
 import { getAutoIdHardwareProfile, saveAutoIdHardwareProfile } from '../../../services/scanBus';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { LabelSelect } from '../../ui/LabelSelect';
 import { Modal } from '../../ui/Modal';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 import {
@@ -76,13 +72,22 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
   const langKey = isAr ? 'ar' : isEn ? 'en' : 'fr';
 
-  const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
   const rawCategory = normalizeBusinessCategory(currentBusiness.category);
   const canonicalCategory: BusinessCategory =
     rawCategory in CATEGORY_SECTOR_CONTEXT
       ? (rawCategory as BusinessCategory)
       : 'membership_session';
-  const businessSize = resolveBusinessSize(currentBusinessConfig, canonicalCategory);
+
+  const canEdit =
+    getScreenAccessMode(
+      canonicalCategory,
+      {
+        currentUser,
+        businessId: currentBusiness.id,
+        businessConfig: currentBusinessConfig,
+      },
+      'settings'
+    ) === 'full';
 
   const sectorContext = CATEGORY_SECTOR_CONTEXT[canonicalCategory];
   const terms = TERMINOLOGY_STORE[canonicalCategory] || TERMINOLOGY_STORE.membership_session;
@@ -97,17 +102,6 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
     [canonicalCategory, currentBusinessConfig]
   );
 
-  const categoryRoles = useMemo(
-    () =>
-      getStandardRolesForCategorySize(canonicalCategory, businessSize).filter(
-        (r) => !r.isExecutive
-      ),
-    [canonicalCategory, businessSize]
-  );
-
-  const [selectedRoleKey, setSelectedRoleKey] = useState<string>(
-    () => categoryRoles[0]?.key || ''
-  );
   const [openInfoCardId, setOpenInfoCardId] = useState<string | null>(null);
   const [lastToggledId, setLastToggledId] = useState<string | null>(null);
   const [pendingDisablePrompt, setPendingDisablePrompt] = useState<PendingDisablePrompt | null>(
@@ -140,16 +134,6 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
     onClearFocus,
     allowMultiple: true,
   });
-
-  const activeOverrideRole = useMemo(() => {
-    if (categoryRoles.some((r) => r.key === selectedRoleKey)) return selectedRoleKey;
-    return categoryRoles[0]?.key || '';
-  }, [categoryRoles, selectedRoleKey]);
-
-  const roleOverridesMap = currentBusinessConfig.categorySettings?.__roleModuleOverrides || {};
-  const currentRoleOverrides = activeOverrideRole
-    ? roleOverridesMap[activeOverrideRole] || {}
-    : {};
 
   const triggerSquarePulse = (moduleId: string) => {
     setLastToggledId(moduleId);
@@ -419,42 +403,6 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
 
   const totalConfigurableCount = configurableIndicators.length;
   const activeConfigurableCount = configurableIndicators.filter((i) => i.active).length;
-
-  const overrideConfigurableList = useMemo(
-    () => [
-      ...catalog.crossApp.map((m, idx) => ({
-        id: m.id,
-        group: 'cross_app' as const,
-        indexInGroup: idx,
-        label: m.label[langKey] || m.label.en,
-        description: m.description[langKey] || m.description.en,
-        orgActive: orgCapabilities.isModuleEnabled(m.id, false),
-        channelKey: undefined,
-        channelMode: undefined,
-      })),
-      ...catalog.verticalPacks.map((m, idx) => ({
-        id: m.id,
-        group: 'vertical_pack' as const,
-        indexInGroup: idx,
-        label: m.label[langKey] || m.label.en,
-        description: m.description[langKey] || m.description.en,
-        orgActive: orgCapabilities.isModuleEnabled(m.id, false),
-        channelKey: undefined,
-        channelMode: undefined,
-      })),
-      ...catalog.channels.map((c, idx) => ({
-        id: CHANNEL_TO_MODULE_ID[c.channelKey],
-        group: 'channel' as const,
-        indexInGroup: idx,
-        label: c.label[langKey] || c.label.en,
-        description: c.description[langKey] || c.description.en,
-        orgActive: orgCapabilities.channels[c.channelKey],
-        channelKey: c.channelKey,
-        channelMode: c.mode,
-      })),
-    ],
-    [catalog, langKey, orgCapabilities]
-  );
 
   const handleToggleCardInfo = (cardKey: string) => {
     setOpenInfoCardId((prev) => (prev === cardKey ? null : cardKey));
@@ -778,132 +726,6 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
                 />
               );
             })}
-          </div>
-        </SettingsAccordionRow>
-      )}
-
-      {/* 5. Per-Role Visibility Overrides */}
-      {categoryRoles.length > 0 && (
-        <SettingsAccordionRow
-          id="role_overrides"
-          icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
-          title={L(
-            'Per-Role Module Visibility Overrides',
-            'Visibilité des Modules par Rôle',
-            'تخصيص ظهور الوحدات حسب الدور الوظيفي'
-          )}
-          summary={
-            <span className="tabular-nums">
-              {Object.keys(currentRoleOverrides).length}{' '}
-              {L('override(s) on selected role', 'surcharge(s) active(s)', 'تخصيص للدور المحدد')}
-            </span>
-          }
-          isExpanded={expandGroup.isExpanded('role_overrides')}
-          isHighlighted={expandGroup.highlightedId === 'role_overrides'}
-          onToggle={expandGroup.toggle}
-        >
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div className="w-full sm:w-80">
-                <LabelSelect
-                  label={L('Select Operational Role', 'Sélectionner un rôle', 'اختر الدور الوظيفي')}
-                  value={activeOverrideRole}
-                  disabled={!canEdit}
-                  onChange={setSelectedRoleKey}
-                  options={categoryRoles.map((r) => ({
-                    value: r.key,
-                    label: `${r.label[langKey]} (${r.key})`,
-                  }))}
-                />
-              </div>
-              {canEdit && Object.keys(currentRoleOverrides).length > 0 && (
-                <AtriumButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={resetRoleOverrides}
-                >
-                  {L('Reset Role Overrides', 'Réinitialiser ce rôle', 'استعادة الافتراضي')}
-                </AtriumButton>
-              )}
-            </div>
-
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(215px,1fr))] gap-2.5 sm:gap-3">
-              {overrideConfigurableList.map((item) => {
-                const hasOverride = Object.prototype.hasOwnProperty.call(
-                  currentRoleOverrides,
-                  item.id
-                );
-                const effectiveForRole = hasOverride
-                  ? Boolean(currentRoleOverrides[item.id])
-                  : item.orgActive;
-                const cardKey = `role-${activeOverrideRole}-${item.id}`;
-                const context = getModuleVisualAndContext({
-                  moduleId: item.id,
-                  group: item.group,
-                  indexInGroup: item.indexInGroup,
-                  canonicalCategory,
-                  orgCapabilities,
-                  language,
-                  baseLabel: item.label,
-                  baseDescription: item.description,
-                  channelKey: item.channelKey,
-                  channelMode: item.channelMode,
-                });
-
-                return (
-                  <ModuleShowcaseCard
-                    key={cardKey}
-                    moduleId={item.id}
-                    context={context}
-                    category={canonicalCategory}
-                    active={effectiveForRole}
-                    disabled={!canEdit}
-                    infoOpen={openInfoCardId === cardKey}
-                    onToggleInfo={() => handleToggleCardInfo(cardKey)}
-                    onToggleActive={(val) =>
-                      toggleRoleOverride(item.id, item.label, val)
-                    }
-                    language={language}
-                    statusText={
-                      effectiveForRole
-                        ? L('Visible for role', 'Visible pour rôle', 'ظاهر للدور')
-                        : L('Hidden for role', 'Masqué pour rôle', 'مخفي للدور')
-                    }
-                    extraMeta={
-                      hasOverride
-                        ? L('Custom override', 'Surcharge active', 'تخصيص مفعّل')
-                        : item.orgActive
-                        ? L('Inherited: Active', 'Hérité : Actif', 'موروث: مفعّل')
-                        : L('Inherited: Hidden', 'Hérité : Masqué', 'موروث: مخفي')
-                    }
-                    actionSlot={
-                      hasOverride && canEdit ? (
-                        <button
-                          type="button"
-                          data-no-liquid="true"
-                          onClick={() => clearSingleRoleOverride(item.id, item.label)}
-                          aria-label={L(
-                            `Restore inherited state for ${item.label}`,
-                            `Restaurer l’état hérité pour ${item.label}`,
-                            `استعادة الإعداد الموروث لـ ${item.label}`
-                          )}
-                          title={L(
-                            'Restore inherited org state',
-                            'Restaurer l’état hérité',
-                            'استعادة الإعداد الموروث'
-                          )}
-                          className="relative w-8 h-8 rounded-[var(--r-ctl-sm,10px)] flex items-center justify-center bg-[var(--chip)]/75 hover:bg-[var(--chip)] text-[var(--ink)] transition-colors cursor-pointer shrink-0 before:content-[''] before:absolute before:-inset-1"
-                        >
-                          <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      ) : undefined
-                    }
-                  />
-                );
-              })}
-            </div>
           </div>
         </SettingsAccordionRow>
       )}

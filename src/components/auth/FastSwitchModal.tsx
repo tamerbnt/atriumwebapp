@@ -21,7 +21,7 @@ import { t } from '../../utils/i18n';
 import {
   createDefaultSecurityPolicy,
   evaluatePinAttemptLockout,
-} from '../../utils/rbacEngine';
+} from '../../utils/securityPolicy';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 
 interface FastSwitchModalProps {

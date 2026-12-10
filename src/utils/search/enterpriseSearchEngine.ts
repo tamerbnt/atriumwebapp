@@ -256,13 +256,11 @@ export function buildPermissionStateFromAppState(state: AppState): RolePermissio
     activeAppointmentRole: state.activeAppointmentRole || 'owner',
     activePosRole: state.activePosRole || 'owner',
     activeEducationRole: state.activeEducationRole || 'owner',
+    activeScreen: state.activeScreen,
     activeTradingRole: state.activeTradingRole || 'owner',
     activeMedicalRole: state.activeMedicalRole || 'medecin_chef',
     activeRentalRole: state.activeRentalRole || 'owner',
     activeFreelanceRole: state.activeFreelanceRole || 'owner',
-    rbacMatrix: (state.rbacPermissions || []).filter(
-      (r) => !r.deletedAt && (!businessId || r.businessId === businessId)
-    ),
     businessConfig: businessId ? state.businessConfigs?.[businessId] : undefined,
   };
 }
@@ -319,10 +317,10 @@ function computeStamp(state: AppState, permState: RolePermissionState): CacheSta
     sliceSig(state.posCustomerCreditEntries),
     sliceSig(state.posOpticalPrescriptions),
     sliceSig(state.categoryFormules),
-    sliceSig(permState.rbacMatrix),
     JSON.stringify(permState.businessConfig?.enabledModules || []),
     JSON.stringify(permState.businessConfig?.disabledModules || []),
-    JSON.stringify(permState.businessConfig?.categorySettings?.__roleModuleOverrides || {}),
+    JSON.stringify(permState.businessConfig?.categorySettings?.__screenAccessByRole || {}),
+    String(Boolean(permState.businessConfig?.categorySettings?.__otherRoleConfigured)),
   ].join('|');
 
   return {

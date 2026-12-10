@@ -15,6 +15,7 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronUp,
+  Briefcase,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { LabelInput } from '../ui/LabelInput';
@@ -47,6 +48,7 @@ import {
   resolveBusinessSize,
   resolveRoleRank,
 } from '../../utils/roleCatalog';
+import { isOtherRoleConfigured } from '../../utils/routePermissions';
 
 interface StaffModalProps {
   isOpen: boolean;
@@ -61,7 +63,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   staffToEdit,
   currentCategory,
 }) => {
-  const { createStaffMember, updateStaffMember } = useAtriumActions();
+  const { createStaffMember, updateStaffMember, openSettingsTab } = useAtriumActions();
   const {
     existingStaff,
     language,
@@ -100,6 +102,8 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [address, setAddress] = useState('');
   const [role, setRole] = useState<StaffRole>('Staff');
+  const [customJobTitle, setCustomJobTitle] = useState('');
+  const [showOtherConfigWarning, setShowOtherConfigWarning] = useState(false);
   const [branchId, setBranchId] = useState<string>('');
   const [cardId, setCardId] = useState('');
 
@@ -145,6 +149,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setAddress(staffToEdit.address || '');
       const matchedDef = getRoleDefinition(canonicalCategory, staffToEdit.role);
       setRole((matchedDef?.staffRoleValue || staffToEdit.role || 'Staff') as StaffRole);
+      setCustomJobTitle(staffToEdit.customJobTitle || '');
       setBranchId(staffToEdit.branchId || currentBranchId || activeBranches[0]?.id || '');
       setCardId(staffToEdit.cardId || '');
 
@@ -196,6 +201,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setGender('male');
       setAddress('');
       setRole((defaultRoleDef?.staffRoleValue || 'Staff') as StaffRole);
+      setCustomJobTitle('');
       setBranchId(currentBranchId || activeBranches[0]?.id || '');
       setCardId(generateBadgeCode(canonicalCategory));
 
@@ -220,6 +226,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setRegulatoryNumber('');
       setShowAdvanced(false);
     }
+    setShowOtherConfigWarning(false);
     setErrors({});
   }, [staffToEdit, isOpen, canonicalCategory, businessSize, currentBranchId]);
 
@@ -259,6 +266,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       gender,
       address: address.trim(),
       role,
+      customJobTitle: String(role).toLowerCase() === 'other' ? customJobTitle.trim() || undefined : undefined,
       roleRank: resolveRoleRank(canonicalCategory, role),
       branchId: showBranchAssignment ? branchId || activeBranches[0]?.id : staffToEdit?.branchId,
       accessScope: selectedRoleDef?.isBranchScoped
@@ -393,16 +401,39 @@ export const StaffModal: React.FC<StaffModalProps> = ({
 
             <div className="flex flex-col gap-[var(--s1)]">
               <LabelSelect
+                testId="staff-modal-role-select"
                 field={isAr ? 'الدور' : isEn ? 'Role' : 'Rôle'}
                 value={role}
                 options={standardRoleOptions}
                 advancedOptions={advancedRoleOptions}
                 defaultAdvancedExpanded={isRoleInAdvanced}
                 searchable
-                onChange={(val) => setRole(val as StaffRole)}
+                onChange={(val) => {
+                  const nextRole = val as StaffRole;
+                  setRole(nextRole);
+                  if (
+                    String(nextRole).toLowerCase() === 'other' &&
+                    !isOtherRoleConfigured(currentBusinessConfig)
+                  ) {
+                    setShowOtherConfigWarning(true);
+                  }
+                }}
                 prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><Shield size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               />
             </div>
+
+            {String(role).toLowerCase() === 'other' && (
+              <div className="md:col-span-2 flex flex-col gap-[var(--s1)]">
+                <LabelInput
+                  testId="staff-modal-custom-job-title"
+                  field={isAr ? 'المسمى الوظيفي المخصص' : isEn ? 'Custom Job Title' : 'Intitulé du poste personnalisé'}
+                  value={customJobTitle}
+                  onChange={(val) => setCustomJobTitle(val)}
+                  placeholder={isAr ? 'مثال: منسق الجودة، مساعد إداري...' : isEn ? 'e.g. Coordinator, Office Assistant...' : 'ex: Coordinateur, Assistant administratif...'}
+                  prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><Briefcase size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
+                />
+              </div>
+            )}
 
             {showBranchAssignment && (
               <div className="md:col-span-2">
@@ -824,6 +855,84 @@ export const StaffModal: React.FC<StaffModalProps> = ({
           />
         </div>
       </form>
+
+      <Modal
+        isOpen={showOtherConfigWarning}
+        onClose={() => setShowOtherConfigWarning(false)}
+        title={
+          isAr
+            ? 'صلاحيات الدور المخصص "أخرى"'
+            : isEn
+            ? '“Other” Role Default Access'
+            : 'Accès par défaut du rôle « Autre »'
+        }
+        maxWidth="md"
+      >
+        <div
+          data-testid="staff-other-unconfigured-modal"
+          className="flex flex-col gap-[var(--s4)]"
+          dir={isAr ? 'rtl' : 'ltr'}
+        >
+          <div
+            data-sq="card"
+            className="p-[var(--s4)] bg-[var(--hover)] flex items-start gap-[var(--s3)]"
+          >
+            <div
+              data-sq="tile"
+              className="w-10 h-10 bg-[var(--warn-bg)] text-[var(--warn-fg)] flex items-center justify-center shrink-0"
+            >
+              <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <p className="t-small font-semibold text-[var(--ink)]">
+                {isAr
+                  ? 'دور "أخرى" غير مهيّأ بعد في الإعدادات'
+                  : isEn
+                  ? '“Other” has not been configured in Settings yet'
+                  : 'Le rôle « Autre » n’est pas encore configuré'}
+              </p>
+              <p className="t-cap text-[var(--text-2)] leading-relaxed">
+                {isAr
+                  ? 'بشكل افتراضي، يتيح دور "أخرى" الوصول الكامل إلى جميع الشاشات بما في ذلك الإعدادات. لتحديد الشاشات المسموح بها، افتح تبويب الأدوار والصلاحيات في الإعدادات.'
+                  : isEn
+                  ? 'By default, “Other” grants Can Access to every screen including Settings. If you want to restrict which screens this role can open, configure it in Settings.'
+                  : 'Par défaut, le rôle « Autre » donne un accès complet à tous les écrans, y compris les Paramètres. Pour limiter ses accès, modifiez-le dans les Paramètres.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-[var(--s3)] pt-[var(--s2)]">
+            <Button
+              type="button"
+              tone="soft"
+              data-testid="staff-other-continue-btn"
+              onClick={() => setShowOtherConfigWarning(false)}
+            >
+              {isAr
+                ? 'إبقاء الوصول الكامل والمتابعة'
+                : isEn
+                ? 'Keep Full Access & Continue'
+                : 'Garder l’accès complet et continuer'}
+            </Button>
+            <Button
+              type="button"
+              tone="accent"
+              data-testid="staff-other-configure-settings-btn"
+              onClick={() => {
+                setShowOtherConfigWarning(false);
+                onClose();
+                openSettingsTab('roles_access', 'other_role');
+              }}
+            >
+              {isAr
+                ? 'التهيئة في الإعدادات'
+                : isEn
+                ? 'Configure in Settings'
+                : 'Configurer dans Paramètres'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </Modal>
   );
 };
