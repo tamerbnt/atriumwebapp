@@ -548,26 +548,23 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
 
             {canEdit && categoryTrades.length > 0 && (
               <div className="flex flex-wrap items-center gap-[var(--s2,8px)] shrink-0">
-                <select
-                  aria-label={L('Trade preset selector', 'Sélecteur de préréglage métier', 'اختيار الإعداد المهني')}
-                  value={selectedPresetId}
-                  onChange={(e) => setSelectedPresetId(e.target.value)}
-                  data-sq="ctl-sm"
-                  className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--card)] text-[var(--ink)] t-small border border-[var(--line)] rounded-[var(--r-ctl-sm,10px)]"
-                >
-                  {categoryTrades.map((t) => (
-                    <option
-                      key={t.tradeId}
-                      value={t.tradeId}
-                      disabled={t.availability === 'coming_soon'}
-                    >
-                      {(t.terminologyOverrides[language]?.facility || t.tradeId) +
+                <div className="w-full sm:w-64">
+                  <LabelSelect
+                    label={L('Trade Preset', 'Préréglage métier', 'الإعداد المهني')}
+                    value={selectedPresetId}
+                    onChange={(val) => setSelectedPresetId(val)}
+                    height={38}
+                    options={categoryTrades.map((t) => ({
+                      value: t.tradeId,
+                      disabled: t.availability === 'coming_soon',
+                      label:
+                        (t.terminologyOverrides[language]?.facility || t.tradeId) +
                         (t.availability === 'coming_soon'
                           ? L(' (Coming soon)', ' (Bientôt)', ' (قريباً)')
-                          : '')}
-                    </option>
-                  ))}
-                </select>
+                          : ''),
+                    }))}
+                  />
+                </div>
                 <AtriumButton
                   size="sm"
                   onClick={() => applyTradePreset(selectedPresetId, { replaceStarterFormules: true })}

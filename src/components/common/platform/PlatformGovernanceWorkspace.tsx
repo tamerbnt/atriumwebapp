@@ -9,6 +9,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BeadTabs } from '../../ui/live';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { PlatformGovernanceTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -274,20 +275,17 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
             keepMounted
           >
             <div className="flex flex-col gap-[var(--s4,16px)]">
-              <form onSubmit={handleSaveRule} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <select
-                  aria-label="Rule action scope"
+              <form onSubmit={handleSaveRule} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                <LabelSelect
+                  label={language === 'ar' ? 'نطاق القاعدة' : language === 'fr' ? 'Périmètre' : 'Rule Scope'}
                   value={editScope}
-                  onChange={(e) => setEditScope(e.target.value as ApprovalActionScope)}
-                  data-sq="ctl"
-                  className="h-[38px] px-3 bg-[var(--card)] text-[var(--ink)] t-small"
-                >
-                  {APPROVAL_ACTION_SCOPES.map((sc) => (
-                    <option key={sc} value={sc}>
-                      {sc}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setEditScope(val as ApprovalActionScope)}
+                  height={38}
+                  options={APPROVAL_ACTION_SCOPES.map((sc) => ({
+                    value: sc,
+                    label: sc,
+                  }))}
+                />
                 <input
                   type="number"
                   min={0}
@@ -359,20 +357,17 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
           >
             <div className="flex flex-col gap-[var(--s4,16px)]">
               <form onSubmit={handleSubmitRequest} className="flex flex-col gap-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <select
-                    aria-label="Request scope"
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                  <LabelSelect
+                    label={language === 'ar' ? 'نطاق الطلب' : language === 'fr' ? 'Périmètre' : 'Request Scope'}
                     value={reqScope}
-                    onChange={(e) => setReqScope(e.target.value as ApprovalActionScope)}
-                    data-sq="ctl"
-                    className="h-[38px] px-3 bg-[var(--card)] text-[var(--ink)] t-small"
-                  >
-                    {APPROVAL_ACTION_SCOPES.map((sc) => (
-                      <option key={sc} value={sc}>
-                        {sc}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setReqScope(val as ApprovalActionScope)}
+                    height={38}
+                    options={APPROVAL_ACTION_SCOPES.map((sc) => ({
+                      value: sc,
+                      label: sc,
+                    }))}
+                  />
                   <input
                     type="text"
                     value={reqEntityLabel}

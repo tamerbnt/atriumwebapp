@@ -10,6 +10,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { BeadTabs } from '../../ui/live';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { SecurityRbacTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -408,21 +409,19 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
             className="bg-[var(--panel)] p-[var(--pod-pad,14px)] flex flex-col md:flex-row md:items-center justify-between gap-[var(--s3,12px)]"
           >
             <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-              <label className="flex items-center gap-[var(--s2,8px)] t-small font-semibold text-[var(--ink)]">
-                <span>{t('phase2_sec_role_label', language)}:</span>
-                <select
-                  data-testid="rbac-role-select"
+              <div className="w-56">
+                <LabelSelect
+                  testId="rbac-role-select"
+                  label={t('phase2_sec_role_label', language)}
                   value={selectedRole}
-                  onChange={(e) => setSelectedRole(e.target.value)}
-                  className="h-[36px] px-[var(--s3,12px)] rounded-[var(--r-ctl,10px)] bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] t-small font-semibold"
-                >
-                  {visibleRoleDefs.map((def) => (
-                    <option key={def.key} value={def.key}>
-                      {def.label[langKey]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(val) => setSelectedRole(val)}
+                  height={38}
+                  options={visibleRoleDefs.map((def) => ({
+                    value: def.key,
+                    label: def.label[langKey],
+                  }))}
+                />
+              </div>
 
               <button
                 type="button"

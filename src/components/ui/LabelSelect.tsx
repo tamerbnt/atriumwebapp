@@ -42,6 +42,7 @@ export interface LabelSelectProps {
   className?: string;
   id?: string;
   name?: string;
+  testId?: string;
   prefix?: React.ReactNode;
 }
 
@@ -84,6 +85,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
   className = '',
   id: customId,
   name,
+  testId,
   prefix,
 }) => {
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -421,6 +423,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
           ref={triggerRef}
           type="button"
           id={id}
+          data-testid={testId}
           data-no-liquid="true"
           disabled={disabled}
           title={selectedOption?.tooltip || selectedOption?.sublabel || selectedOption?.label}

@@ -44,6 +44,7 @@ import type {
 } from '../../../types/index';
 import { t } from '../../../utils/i18n';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 
 const ENTITY_ORDER: ImportEntityType[] = [
@@ -373,79 +374,66 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
         <div className="flex flex-col gap-[var(--card-gap,12px)]">
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--card-gap,12px)]">
-            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
-              <label htmlFor="import-entity-select" className="t-cap font-semibold text-[var(--muted)]">
-                {t('phase2_import_entity_label', language)}
-              </label>
-              <select
+            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)]">
+              <LabelSelect
                 id="import-entity-select"
+                label={t('phase2_import_entity_label', language)}
                 value={entityType}
-                onChange={(e) => handleEntityChange(e.target.value as ImportEntityType)}
-                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
-              >
-                {ENTITY_ORDER.map((et) => (
-                  <option key={et} value={et} className="bg-[var(--card)] text-[var(--ink)]">
-                    {getEntityLabel(et)}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => handleEntityChange(val as ImportEntityType)}
+                height={40}
+                options={ENTITY_ORDER.map((et) => ({
+                  value: et,
+                  label: getEntityLabel(et),
+                }))}
+              />
             </div>
 
-            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
-              <label htmlFor="import-encoding-select" className="t-cap font-semibold text-[var(--muted)]">
-                {t('phase2_import_encoding_label', language)}
-              </label>
-              <select
+            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)]">
+              <LabelSelect
                 id="import-encoding-select"
+                label={t('phase2_import_encoding_label', language)}
                 value={encoding}
-                onChange={(e) => handleEncodingChange(e.target.value as ImportEncoding)}
-                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
-              >
-                <option value="auto" className="bg-[var(--card)] text-[var(--ink)]">Auto (UTF-8 / Win-1256 / Latin1)</option>
-                <option value="utf-8" className="bg-[var(--card)] text-[var(--ink)]">UTF-8</option>
-                <option value="utf-16le" className="bg-[var(--card)] text-[var(--ink)]">UTF-16LE (Excel Unicode)</option>
-                <option value="windows-1256" className="bg-[var(--card)] text-[var(--ink)]">Windows-1256 (Arabic)</option>
-                <option value="iso-8859-1" className="bg-[var(--card)] text-[var(--ink)]">ISO-8859-1 (French Latin)</option>
-              </select>
+                onChange={(val) => handleEncodingChange(val as ImportEncoding)}
+                height={40}
+                options={[
+                  { value: 'auto', label: 'Auto (UTF-8 / Win-1256 / Latin1)' },
+                  { value: 'utf-8', label: 'UTF-8' },
+                  { value: 'utf-16le', label: 'UTF-16LE (Excel Unicode)' },
+                  { value: 'windows-1256', label: 'Windows-1256 (Arabic)' },
+                  { value: 'iso-8859-1', label: 'ISO-8859-1 (French Latin)' },
+                ]}
+              />
             </div>
 
-            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
-              <label htmlFor="import-delimiter-select" className="t-cap font-semibold text-[var(--muted)]">
-                {t('phase2_import_delimiter_label', language)}
-              </label>
-              <select
+            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)]">
+              <LabelSelect
                 id="import-delimiter-select"
+                label={t('phase2_import_delimiter_label', language)}
                 value={delimiter}
-                onChange={(e) => handleDelimiterChange(e.target.value as ImportDelimiter)}
-                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
-              >
-                <option value="auto" className="bg-[var(--card)] text-[var(--ink)]">Auto (, / ; / Tab)</option>
-                <option value=";" className="bg-[var(--card)] text-[var(--ink)]">Semicolon (;)</option>
-                <option value="," className="bg-[var(--card)] text-[var(--ink)]">Comma (,)</option>
-                <option value={'\t'} className="bg-[var(--card)] text-[var(--ink)]">Tab (\t)</option>
-              </select>
+                onChange={(val) => handleDelimiterChange(val as ImportDelimiter)}
+                height={40}
+                options={[
+                  { value: 'auto', label: 'Auto (, / ; / Tab)' },
+                  { value: ';', label: 'Semicolon (;)' },
+                  { value: ',', label: 'Comma (,)' },
+                  { value: '\t', label: 'Tab (\\t)' },
+                ]}
+              />
             </div>
 
-            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
-              <label htmlFor="import-dup-policy-select" className="t-cap font-semibold text-[var(--muted)]">
-                {t('phase2_import_dup_policy_label', language)}
-              </label>
-              <select
+            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)]">
+              <LabelSelect
                 id="import-dup-policy-select"
+                label={t('phase2_import_dup_policy_label', language)}
                 value={duplicatePolicy}
-                onChange={(e) => setDuplicatePolicy(e.target.value as ImportDuplicatePolicy)}
-                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
-              >
-                <option value="skip" className="bg-[var(--card)] text-[var(--ink)]">
-                  {L('Skip duplicates', 'Ignorer doublons', 'تخطي المكرر')}
-                </option>
-                <option value="update" className="bg-[var(--card)] text-[var(--ink)]">
-                  {L('Update matching records', 'Mettre à jour', 'تحديث السجلات المطابقة')}
-                </option>
-                <option value="merge" className="bg-[var(--card)] text-[var(--ink)]">
-                  {L('Merge non-empty fields', 'Fusionner champs', 'دمج الحقول غير الفارغة')}
-                </option>
-              </select>
+                onChange={(val) => setDuplicatePolicy(val as ImportDuplicatePolicy)}
+                height={40}
+                options={[
+                  { value: 'skip', label: L('Skip duplicates', 'Ignorer doublons', 'تخطي المكرر') },
+                  { value: 'update', label: L('Update matching records', 'Mettre à jour', 'تحديث السجلات المطابقة') },
+                  { value: 'merge', label: L('Merge non-empty fields', 'Fusionner champs', 'دمج الحقول غير الفارغة') },
+                ]}
+              />
             </div>
           </div>
 
@@ -542,19 +530,21 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                 <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
                   {entityMappings.length > 0 && (
                     <div className="flex items-center gap-[var(--s1,4px)]">
-                      <select
-                        aria-label={L('Saved mapping templates', 'Modèles enregistrés', 'القوالب المحفوظة')}
-                        value={selectedMappingId}
-                        onChange={(e) => handleApplySavedTemplate(e.target.value)}
-                        className="h-[34px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
-                      >
-                        <option value="">{L('Saved templates...', 'Modèles enregistrés...', 'اختر قالباً...')}</option>
-                        {entityMappings.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.templateName}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="w-56">
+                        <LabelSelect
+                          label={L('Saved templates', 'Modèles enregistrés', 'القوالب المحفوظة')}
+                          value={selectedMappingId}
+                          onChange={(val) => handleApplySavedTemplate(val)}
+                          height={36}
+                          options={[
+                            { value: '', label: L('None / Custom', 'Aucun / Manuel', 'بدون قالب') },
+                            ...entityMappings.map((m) => ({
+                              value: m.id,
+                              label: m.templateName,
+                            })),
+                          ]}
+                        />
+                      </div>
                       {selectedMappingId && (
                         <button
                           type="button"
@@ -602,33 +592,36 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                   <div
                     key={header}
                     data-sq="card"
-                    className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
+                    className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s2,8px)]"
                   >
-                    <label
-                      htmlFor={`map-col-${header}`}
+                    <span
                       className="t-cap font-semibold text-[var(--ink)] truncate"
                       title={header}
                     >
                       {header}
-                    </label>
-                    <select
+                    </span>
+                    <LabelSelect
                       id={`map-col-${header}`}
-                      value={columnMap[header] || ''}
-                      onChange={(e) =>
-                        setColumnMap((prev) => ({ ...prev, [header]: e.target.value }))
+                      label={L('Target Field', 'Champ cible', 'الحقل الهدف')}
+                      value={columnMap[header] || '__ignore__'}
+                      onChange={(val) =>
+                        setColumnMap((prev) => ({
+                          ...prev,
+                          [header]: val === '__ignore__' ? '' : val,
+                        }))
                       }
-                      className="h-[34px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
-                    >
-                      <option value="" className="bg-[var(--card)] text-[var(--ink)]">
-                        {L('-- Ignore Column --', '-- Ignorer --', '-- تجاهل العمود --')}
-                      </option>
-                      {schema.fields.map((f) => (
-                        <option key={f.key} value={f.key} className="bg-[var(--card)] text-[var(--ink)]">
-                          {getFieldLabel(f)}
-                          {f.required ? ' *' : ''}
-                        </option>
-                      ))}
-                    </select>
+                      height={38}
+                      options={[
+                        {
+                          value: '__ignore__',
+                          label: L('-- Ignore Column --', '-- Ignorer --', '-- تجاهل العمود --'),
+                        },
+                        ...schema.fields.map((f) => ({
+                          value: f.key,
+                          label: `${getFieldLabel(f)}${f.required ? ' *' : ''}`,
+                        })),
+                      ]}
+                    />
                   </div>
                 ))}
               </div>
@@ -798,21 +791,20 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                   data-sq="card"
                   className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
                 >
-                  <div className="flex items-center gap-[var(--s3,12px)]">
-                    <label htmlFor="import-chunk-size" className="t-small font-semibold text-[var(--muted)]">
-                      {L('Batch Chunk Size:', 'Taille de lot :', 'حجم الدفعة:')}
-                    </label>
-                    <select
+                  <div className="w-56">
+                    <LabelSelect
                       id="import-chunk-size"
+                      label={L('Batch Chunk Size', 'Taille de lot', 'حجم الدفعة')}
                       value={chunkSize}
-                      onChange={(e) => setChunkSize(Number(e.target.value))}
-                      className="h-[34px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small tabular-nums"
-                    >
-                      <option value={100} className="bg-[var(--card)] text-[var(--ink)]">100 rows / chunk</option>
-                      <option value={250} className="bg-[var(--card)] text-[var(--ink)]">250 rows / chunk</option>
-                      <option value={500} className="bg-[var(--card)] text-[var(--ink)]">500 rows / chunk</option>
-                      <option value={1000} className="bg-[var(--card)] text-[var(--ink)]">1000 rows / chunk</option>
-                    </select>
+                      onChange={(val) => setChunkSize(Number(val))}
+                      height={38}
+                      options={[
+                        { value: 100, label: '100 rows / chunk' },
+                        { value: 250, label: '250 rows / chunk' },
+                        { value: 500, label: '500 rows / chunk' },
+                        { value: 1000, label: '1000 rows / chunk' },
+                      ]}
+                    />
                   </div>
 
                   <AtriumButton

@@ -288,29 +288,32 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
         {/* Filter Bar */}
         <div className="px-[var(--s3,12px)] flex flex-col sm:flex-row sm:items-center gap-2.5">
           <div className="w-full sm:w-64">
-            <select
+            <LabelSelect
+              label={L('Document Type', 'Type de document', 'نوع المستند')}
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="w-full h-9 px-3 rounded-[10px] bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
-            >
-              <option value="all">{L('All Document Types', 'Tous les types', 'كل أنواع المستندات')}</option>
-              {docTypeGroups.map((g) => (
-                <option key={g.docTypeKey} value={g.docTypeKey}>
-                  {g.label}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setTypeFilter(val)}
+              height={38}
+              options={[
+                { value: 'all', label: L('All Document Types', 'Tous les types', 'كل أنواع المستندات') },
+                ...docTypeGroups.map((g) => ({
+                  value: g.docTypeKey,
+                  label: g.label,
+                })),
+              ]}
+            />
           </div>
-          <div className="w-full sm:w-52">
-            <select
+          <div className="w-full sm:w-56">
+            <LabelSelect
+              label={L('Scope', 'Portée', 'النطاق')}
               value={scopeFilter}
-              onChange={(e) => setScopeFilter(e.target.value as 'all' | 'custom_only' | 'vertical_only')}
-              className="w-full h-9 px-3 rounded-[10px] bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
-            >
-              <option value="all">{L('All Scopes', 'Tous', 'الكل')}</option>
-              <option value="vertical_only">{L('Sector Documents Only', 'Documents métier', 'مستندات النشاط')}</option>
-              <option value="custom_only">{L('Customized Only', 'Personnalisés uniquement', 'المخصصة فقط')}</option>
-            </select>
+              onChange={(val) => setScopeFilter(val as 'all' | 'custom_only' | 'vertical_only')}
+              height={38}
+              options={[
+                { value: 'all', label: L('All Scopes', 'Tous', 'الكل') },
+                { value: 'vertical_only', label: L('Sector Documents Only', 'Documents métier', 'مستندات النشاط') },
+                { value: 'custom_only', label: L('Customized Only', 'Personnalisés uniquement', 'المخصصة فقط') },
+              ]}
+            />
           </div>
         </div>
 
@@ -462,25 +465,24 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                   </p>
                 </div>
                 <div className="w-full sm:w-72">
-                  <select
+                  <LabelSelect
+                    label={L('Default Template', 'Modèle par défaut', 'القالب الافتراضي')}
                     value={group.activeDefaultId}
                     disabled={!canEdit}
-                    onChange={(e) => {
-                      setDefaultPrintTemplate(group.docTypeKey, e.target.value);
+                    height={38}
+                    onChange={(val) => {
+                      setDefaultPrintTemplate(group.docTypeKey, val);
                       showToast({
                         type: 'success',
                         title: L('Default Template Assigned', 'Modèle par défaut assigné', 'تم حفظ القالب الافتراضي'),
                         message: group.label,
                       });
                     }}
-                    className="w-full h-9 px-3 rounded-[10px] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
-                  >
-                    {group.templates.map((tpl) => (
-                      <option key={tpl.id} value={tpl.id}>
-                        {tpl.name || group.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={group.templates.map((tpl) => ({
+                      value: tpl.id,
+                      label: tpl.name || group.label,
+                    }))}
+                  />
                 </div>
               </div>
             ))}

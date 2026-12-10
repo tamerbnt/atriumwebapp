@@ -246,18 +246,16 @@ export const OrganizationAttachmentsPod: React.FC = () => {
             />
           </div>
           <div className="w-full sm:w-56">
-            <select
+            <LabelSelect
+              label={L('Scope', 'Type de document', 'نوع السجل')}
               value={entityFilter}
-              onChange={(e) => setEntityFilter(e.target.value)}
-              className="w-full h-9 px-3 rounded-[10px] bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
-            >
-              <option value="all">{L('All Scopes', 'Tous les types', 'كل الأنواع')}</option>
-              {entityOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setEntityFilter(val)}
+              height={38}
+              options={[
+                { value: 'all', label: L('All Scopes', 'Tous les types', 'كل الأنواع') },
+                ...entityOptions,
+              ]}
+            />
           </div>
         </div>
 

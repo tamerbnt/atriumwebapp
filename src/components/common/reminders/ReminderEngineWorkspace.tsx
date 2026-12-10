@@ -33,6 +33,7 @@ import type {
 } from '../../../types/index';
 import { t } from '../../../utils/i18n';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button } from '@/atrium/core';
 import {
@@ -491,24 +492,27 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                       </div>
                     </td>
                     <td className="py-2.5 px-3">
-                      <select
-                        aria-label={`${eventLabel} template`}
-                        value={rule.templateId || ''}
-                        onChange={(e) =>
-                          upsertReminderRule({
-                            eventType: rule.eventType,
-                            templateId: e.target.value || '',
-                          })
-                        }
-                        className="max-w-[180px] px-2.5 py-1.5 rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] text-xs text-[var(--ink)]"
-                      >
-                        <option value="">{L('Auto / Default', 'Auto / Défaut', 'تلقائي')}</option>
-                        {templates.map((tpl) => (
-                          <option key={tpl.id} value={tpl.id}>
-                            {tpl.code} · {tpl.channel}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="w-[185px] min-w-[165px]">
+                        <LabelSelect
+                          label={L('Template', 'Modèle', 'القالب')}
+                          value={rule.templateId || '__auto__'}
+                          onChange={(val) =>
+                            upsertReminderRule({
+                              eventType: rule.eventType,
+                              templateId: val === '__auto__' ? '' : val,
+                            })
+                          }
+                          width={185}
+                          height={36}
+                          options={[
+                            { value: '__auto__', label: L('Auto / Default', 'Auto / Défaut', 'تلقائي') },
+                            ...templates.map((tpl) => ({
+                              value: tpl.id,
+                              label: `${tpl.code} · ${tpl.channel}`,
+                            })),
+                          ]}
+                        />
+                      </div>
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <div className="inline-flex justify-center">

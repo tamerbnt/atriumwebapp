@@ -465,7 +465,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       {/* Category Context & Live Module Count Banner */}
       <section
         data-sq="card"
-        data-sq-border="solid"
+        data-sq-border="none"
         className="p-[var(--s4,16px)] sm:p-[var(--card-pad,20px)] bg-[var(--panel)] flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
         <div className="flex flex-col gap-1 min-w-0 text-start">
@@ -553,7 +553,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
         isHighlighted={expandGroup.highlightedId === 'core_modules'}
         onToggle={expandGroup.toggle}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(215px,1fr))] gap-2.5 sm:gap-3">
           {catalog.core.map((mod, idx) => {
             const cardKey = `core-${mod.id}`;
             const label = mod.label[langKey] || mod.label.en;
@@ -607,7 +607,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
         isHighlighted={expandGroup.highlightedId === 'cross_app_modules'}
         onToggle={expandGroup.toggle}
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(215px,1fr))] gap-2.5 sm:gap-3">
           {catalog.crossApp.map((mod, idx) => {
             const cardKey = `cross-${mod.id}`;
             const active = orgCapabilities.isModuleEnabled(mod.id, false);
@@ -681,7 +681,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(215px,1fr))] gap-2.5 sm:gap-3">
             {catalog.channels.map((ch, idx) => {
               const modId = CHANNEL_TO_MODULE_ID[ch.channelKey];
               const cardKey = `channel-${ch.id}`;
@@ -745,7 +745,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
           isHighlighted={expandGroup.highlightedId === 'vertical_packs'}
           onToggle={expandGroup.toggle}
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(215px,1fr))] gap-2.5 sm:gap-3">
             {catalog.verticalPacks.map((pack, idx) => {
               const cardKey = `pack-${pack.id}`;
               const active = orgCapabilities.isModuleEnabled(pack.id, false);
@@ -829,7 +829,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(215px,1fr))] gap-2.5 sm:gap-3">
               {overrideConfigurableList.map((item) => {
                 const hasOverride = Object.prototype.hasOwnProperty.call(
                   currentRoleOverrides,
@@ -894,7 +894,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
                             'Restaurer l’état hérité',
                             'استعادة الإعداد الموروث'
                           )}
-                          className="w-10 h-10 rounded-[var(--r-ctl-sm,10px)] flex items-center justify-center bg-[var(--chip)]/75 hover:bg-[var(--chip)] text-[var(--ink)] transition-colors cursor-pointer shrink-0"
+                          className="relative w-8 h-8 rounded-[var(--r-ctl-sm,10px)] flex items-center justify-center bg-[var(--chip)]/75 hover:bg-[var(--chip)] text-[var(--ink)] transition-colors cursor-pointer shrink-0 before:content-[''] before:absolute before:-inset-1"
                         >
                           <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                         </button>

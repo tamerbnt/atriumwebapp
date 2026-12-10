@@ -26,6 +26,7 @@ import type {
 import { t } from '../../../utils/i18n';
 import { createDefaultSecurityPolicy } from '../../../utils/rbacEngine';
 import { useDeferredTabHydration } from '../../../hooks/useTabTransition';
+import { LabelSelect } from '../../ui/LabelSelect';
 
 export type SecuritySecondarySubTab = 'auth_policy' | 'law_18_07';
 
@@ -638,28 +639,25 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--s3,12px)]">
-          <label className="flex flex-col gap-1">
-            <span className="t-cap text-[var(--muted)]">
-              {t('phase2_sec_counsel_status_label', language)}
-            </span>
-            <select
-              value={counselStatus}
-              onChange={(e) =>
-                setCounselStatus(
-                  e.target.value as 'pending_counsel_review' | 'counsel_reviewed'
-                )
-              }
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small"
-            >
-              <option value="pending_counsel_review">
-                {t('phase2_sec_counsel_pending', language)}
-              </option>
-              <option value="counsel_reviewed">
-                {t('phase2_sec_counsel_reviewed', language)}
-              </option>
-            </select>
-          </label>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--s3,12px)] items-end">
+          <LabelSelect
+            label={t('phase2_sec_counsel_status_label', language)}
+            value={counselStatus}
+            onChange={(val) =>
+              setCounselStatus(val as 'pending_counsel_review' | 'counsel_reviewed')
+            }
+            height={38}
+            options={[
+              {
+                value: 'pending_counsel_review',
+                label: t('phase2_sec_counsel_pending', language),
+              },
+              {
+                value: 'counsel_reviewed',
+                label: t('phase2_sec_counsel_reviewed', language),
+              },
+            ]}
+          />
 
           <label className="flex flex-col gap-1">
             <span className="t-cap text-[var(--muted)]">
@@ -714,26 +712,28 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             </h3>
           </div>
 
-          <form onSubmit={handleCreateConsent} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <select
+          <form onSubmit={handleCreateConsent} className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <LabelSelect
+              label={language === 'ar' ? 'نوع الشخص' : language === 'fr' ? 'Type de sujet' : 'Subject Type'}
               value={consentSubjectType}
-              onChange={(e) => setConsentSubjectType(e.target.value as DataConsentSubjectType)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
-            >
-              <option value="customer">Customer</option>
-              <option value="member">Member</option>
-              <option value="patient">Patient</option>
-              <option value="legal_client">Legal Client</option>
-              <option value="student">Student</option>
-              <option value="staff">Staff</option>
-              <option value="party">Party</option>
-            </select>
+              onChange={(val) => setConsentSubjectType(val as DataConsentSubjectType)}
+              height={38}
+              options={[
+                { value: 'customer', label: 'Customer' },
+                { value: 'member', label: 'Member' },
+                { value: 'patient', label: 'Patient' },
+                { value: 'legal_client', label: 'Legal Client' },
+                { value: 'student', label: 'Student' },
+                { value: 'staff', label: 'Staff' },
+                { value: 'party', label: 'Party' },
+              ]}
+            />
             <input
               type="text"
               value={consentSubjectId}
               onChange={(e) => setConsentSubjectId(e.target.value)}
               placeholder="ID (optional)"
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
+              className="h-[38px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
             <input
               type="text"
@@ -741,7 +741,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               value={consentSubjectName}
               onChange={(e) => setConsentSubjectName(e.target.value)}
               placeholder={t('phase2_sec_subject_name_ph', language)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
+              className="h-[38px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
             <input
               type="text"
@@ -749,26 +749,34 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               value={consentPurpose}
               onChange={(e) => setConsentPurpose(e.target.value)}
               placeholder={t('phase2_sec_consent_purpose_ph', language)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
+              className="h-[38px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
-            <select
+            <LabelSelect
+              label={language === 'ar' ? 'الأساس القانوني' : language === 'fr' ? 'Base légale' : 'Legal Basis'}
               value={consentBasis}
-              onChange={(e) => setConsentBasis(e.target.value as any)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
-            >
-              <option value="consent">consent</option>
-              <option value="contract">contract</option>
-              <option value="legal_obligation">legal_obligation</option>
-            </select>
-            <select
+              onChange={(val) =>
+                setConsentBasis(val as 'consent' | 'contract' | 'legal_obligation')
+              }
+              height={38}
+              options={[
+                { value: 'consent', label: 'consent' },
+                { value: 'contract', label: 'contract' },
+                { value: 'legal_obligation', label: 'legal_obligation' },
+              ]}
+            />
+            <LabelSelect
+              label={language === 'ar' ? 'طريقة الموافقة' : language === 'fr' ? 'Méthode' : 'Consent Method'}
               value={consentMethod}
-              onChange={(e) => setConsentMethod(e.target.value as any)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
-            >
-              <option value="digital_pin">digital_pin</option>
-              <option value="signed_paper">signed_paper</option>
-              <option value="portal_checkbox">portal_checkbox</option>
-            </select>
+              onChange={(val) =>
+                setConsentMethod(val as 'signed_paper' | 'digital_pin' | 'portal_checkbox')
+              }
+              height={38}
+              options={[
+                { value: 'digital_pin', label: 'digital_pin' },
+                { value: 'signed_paper', label: 'signed_paper' },
+                { value: 'portal_checkbox', label: 'portal_checkbox' },
+              ]}
+            />
             <button
               type="submit"
               data-sq="ctl"
@@ -835,29 +843,33 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             </h3>
           </div>
 
-          <form onSubmit={handleCreateDsr} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <select
+          <form onSubmit={handleCreateDsr} className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <LabelSelect
+              label={language === 'ar' ? 'نوع الشخص' : language === 'fr' ? 'Type de sujet' : 'Subject Type'}
               value={dsrSubjectType}
-              onChange={(e) => setDsrSubjectType(e.target.value as DataConsentSubjectType)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
-            >
-              <option value="customer">Customer</option>
-              <option value="member">Member</option>
-              <option value="patient">Patient</option>
-              <option value="legal_client">Legal Client</option>
-              <option value="student">Student</option>
-              <option value="staff">Staff</option>
-              <option value="party">Party</option>
-            </select>
-            <select
+              onChange={(val) => setDsrSubjectType(val as DataConsentSubjectType)}
+              height={38}
+              options={[
+                { value: 'customer', label: 'Customer' },
+                { value: 'member', label: 'Member' },
+                { value: 'patient', label: 'Patient' },
+                { value: 'legal_client', label: 'Legal Client' },
+                { value: 'student', label: 'Student' },
+                { value: 'staff', label: 'Staff' },
+                { value: 'party', label: 'Party' },
+              ]}
+            />
+            <LabelSelect
+              label={language === 'ar' ? 'نوع الطلب' : language === 'fr' ? 'Type de demande' : 'Request Type'}
               value={dsrType}
-              onChange={(e) => setDsrType(e.target.value as DataSubjectRequestType)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
-            >
-              <option value="export">export</option>
-              <option value="erase">erase</option>
-              <option value="rectify">rectify</option>
-            </select>
+              onChange={(val) => setDsrType(val as DataSubjectRequestType)}
+              height={38}
+              options={[
+                { value: 'export', label: 'export' },
+                { value: 'erase', label: 'erase' },
+                { value: 'rectify', label: 'rectify' },
+              ]}
+            />
             <input
               type="text"
               value={dsrSubjectId}

@@ -55,16 +55,6 @@ export const SettingsAccordionRow: React.FC<SettingsAccordionRowProps> = ({
     }
   }, [isHighlighted]);
 
-  const strokeStyle: React.CSSProperties | undefined = isHighlighted
-    ? ({ '--sq-stroke': 'var(--pri)' } as React.CSSProperties)
-    : isExpanded
-    ? ({ '--sq-stroke': 'var(--pri)' } as React.CSSProperties)
-    : tone === 'danger'
-    ? ({ '--sq-stroke': 'var(--danger-bdr, rgba(225,29,72,0.35))' } as React.CSSProperties)
-    : tone === 'accent'
-    ? ({ '--sq-stroke': 'var(--pri)' } as React.CSSProperties)
-    : undefined;
-
   return (
     <div
       ref={rootRef}
@@ -73,14 +63,10 @@ export const SettingsAccordionRow: React.FC<SettingsAccordionRowProps> = ({
       data-testid={testId}
       data-expanded={isExpanded ? 'true' : 'false'}
       data-sq="card"
-      data-sq-border="solid"
-      data-sq-stroke-w={isHighlighted || isExpanded ? '1.5' : undefined}
-      style={strokeStyle}
-      className={`overflow-hidden transition-[box-shadow,background-color,border-color] duration-200 ${
+      data-sq-border="none"
+      className={`overflow-hidden transition-[box-shadow,background-color] duration-200 ${
         tone === 'danger'
           ? 'bg-rose-50/50 dark:bg-rose-950/20'
-          : isHighlighted
-          ? 'bg-[var(--card)] ring-2 ring-[var(--pri)]/35'
           : 'bg-[var(--card)]'
       } ${className}`}
     >

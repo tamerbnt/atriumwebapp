@@ -32,6 +32,7 @@ import {
 } from '../../../utils/platformGovernanceEngine';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { useDeferredTabHydration } from '../../../hooks/useTabTransition';
+import { LabelSelect } from '../../ui/LabelSelect';
 
 export type PlatformSecondarySubTab = 'attachments' | 'api_keys' | 'webhooks';
 
@@ -212,18 +213,18 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
             {t('phase2_plat_attachments_tab', language)}
           </h3>
           <form onSubmit={handleRegisterAttachment} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <select
-              aria-label="Attachment entity type"
+            <LabelSelect
+              label={language === 'ar' ? 'نوع السجل' : language === 'fr' ? 'Entité' : 'Entity Type'}
               value={attEntityType}
-              onChange={(e) => setAttEntityType(e.target.value)}
-              data-sq="ctl"
-              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
-            >
-              <option value="invoice">invoice</option>
-              <option value="expense">expense</option>
-              <option value="contract">contract</option>
-              <option value="patient">patient</option>
-            </select>
+              onChange={(val) => setAttEntityType(val)}
+              height={38}
+              options={[
+                { value: 'invoice', label: 'invoice' },
+                { value: 'expense', label: 'expense' },
+                { value: 'contract', label: 'contract' },
+                { value: 'patient', label: 'patient' },
+              ]}
+            />
             <input
               type="text"
               value={attEntityId}
@@ -240,18 +241,18 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               data-sq="ctl"
               className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
             />
-            <select
-              aria-label="Attachment MIME type"
+            <LabelSelect
+              label={language === 'ar' ? 'نوع الملف' : language === 'fr' ? 'Type MIME' : 'MIME Type'}
               value={attMimeType}
-              onChange={(e) => setAttMimeType(e.target.value)}
-              data-sq="ctl"
-              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
-            >
-              <option value="application/pdf">application/pdf</option>
-              <option value="image/png">image/png</option>
-              <option value="image/jpeg">image/jpeg</option>
-              <option value="text/csv">text/csv</option>
-            </select>
+              onChange={(val) => setAttMimeType(val)}
+              height={38}
+              options={[
+                { value: 'application/pdf', label: 'application/pdf' },
+                { value: 'image/png', label: 'image/png' },
+                { value: 'image/jpeg', label: 'image/jpeg' },
+                { value: 'text/csv', label: 'text/csv' },
+              ]}
+            />
             <input
               type="number"
               min={1}
@@ -388,18 +389,18 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               {t('phase2_plat_custom_fields_title', language)}
             </h3>
             <form onSubmit={handleSaveCustomField} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-              <select
-                aria-label="Custom field entity"
+              <LabelSelect
+                label={language === 'ar' ? 'الكيان' : language === 'fr' ? 'Entité' : 'Entity'}
                 value={cfEntityType}
-                onChange={(e) => setCfEntityType(e.target.value)}
-                data-sq="ctl"
-                className="h-[38px] px-2 bg-[var(--panel)] text-[var(--ink)] t-small"
-              >
-                <option value="invoice">invoice</option>
-                <option value="member">member</option>
-                <option value="customer">customer</option>
-                <option value="product">product</option>
-              </select>
+                onChange={(val) => setCfEntityType(val)}
+                height={38}
+                options={[
+                  { value: 'invoice', label: 'invoice' },
+                  { value: 'member', label: 'member' },
+                  { value: 'customer', label: 'customer' },
+                  { value: 'product', label: 'product' },
+                ]}
+              />
               <input
                 type="text"
                 value={cfKey}
@@ -416,18 +417,18 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                 data-sq="ctl"
                 className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
               />
-              <select
-                aria-label="Custom field type"
+              <LabelSelect
+                label={language === 'ar' ? 'النوع' : language === 'fr' ? 'Type' : 'Field Type'}
                 value={cfType}
-                onChange={(e) => setCfType(e.target.value as PlatformCustomFieldType)}
-                data-sq="ctl"
-                className="h-[38px] px-2 bg-[var(--panel)] text-[var(--ink)] t-small"
-              >
-                <option value="text">text</option>
-                <option value="number">number</option>
-                <option value="date">date</option>
-                <option value="boolean">boolean</option>
-              </select>
+                onChange={(val) => setCfType(val as PlatformCustomFieldType)}
+                height={38}
+                options={[
+                  { value: 'text', label: 'text' },
+                  { value: 'number', label: 'number' },
+                  { value: 'date', label: 'date' },
+                  { value: 'boolean', label: 'boolean' },
+                ]}
+              />
               <button
                 type="submit"
                 data-sq="ctl"
@@ -463,19 +464,19 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
             </div>
             <form onSubmit={handleSaveTemplate} className="flex flex-col gap-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <select
-                  aria-label="Print template document type"
+                <LabelSelect
+                  label={language === 'ar' ? 'نوع المستند' : language === 'fr' ? 'Type document' : 'Document Type'}
                   value={tplDocType}
-                  onChange={(e) => setTplDocType(e.target.value as PrintTemplateDocType)}
-                  data-sq="ctl"
-                  className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
-                >
-                  <option value="invoice">invoice</option>
-                  <option value="quote">quote</option>
-                  <option value="receipt">receipt</option>
-                  <option value="payslip">payslip</option>
-                  <option value="report">report</option>
-                </select>
+                  onChange={(val) => setTplDocType(val as PrintTemplateDocType)}
+                  height={38}
+                  options={[
+                    { value: 'invoice', label: 'invoice' },
+                    { value: 'quote', label: 'quote' },
+                    { value: 'receipt', label: 'receipt' },
+                    { value: 'payslip', label: 'payslip' },
+                    { value: 'report', label: 'report' },
+                  ]}
+                />
                 <input
                   type="text"
                   value={tplAccent}
