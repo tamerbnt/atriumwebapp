@@ -165,7 +165,6 @@ import * as clientModule from '../../lib/supabase/client';
 import { StaffAttendanceSubView } from '../../components/common/staff/StaffAttendanceSubView';
 import { StaffPayrollSubView } from '../../components/common/staff/StaffPayrollSubView';
 import { PayslipPrintModal } from '../../components/common/staff/PayslipPrintModal';
-import { PayrollMigrationDryRunPanel } from '../../components/common/staff/PayrollMigrationDryRunPanel';
 import { getLocalCodeBaselineStatutoryRate } from '../../lib/supabase/services/referenceDataService';
 
 // --- Source: phase3OperationsDepth.test.tsx ---
@@ -7954,7 +7953,7 @@ describe('Phase 4: 160 Trade Presets Integration (Store + Onboarding + Settings)
 
     const html = renderToStaticMarkup(<SettingsFormulesTab />);
     expect(html).toContain('Préréglage Métier');
-    expect(html).toContain('trade_clothing_boutique');
+    expect(html).toContain('Boutique de Prêt-à-Porter');
     expect(html).not.toContain('undefined');
     expect(html).not.toContain('NaN');
   });
@@ -8303,13 +8302,6 @@ describe('Step 7b Workforce Payroll & Attendance Workflows', () => {
     expect(html).not.toContain('002416098124589');
     expect(html).not.toContain('16/00-88124');
     expect(html).not.toContain('89 04 16 0000 00');
-  });
-
-  it('PayrollMigrationDryRunPanel exposes Step 7b insert-only backfill trigger alongside Step 7a diagnostics', () => {
-    const html = renderToStaticMarkup(<PayrollMigrationDryRunPanel language="en" />);
-    expect(html).toContain('step7a-payroll-dry-run-panel');
-    expect(html).toContain('step7b-execute-backfill-btn');
-    expect(html).toContain('localStorage preserved for 1 release');
   });
 
   it('store payroll workflow creates regular run, blocks duplicate overwrite after approval, supports adjustment sequence, and waives advances', () => {

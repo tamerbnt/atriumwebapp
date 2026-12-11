@@ -1,7 +1,6 @@
 import { getLocalStorageItem, setLocalStorageItem } from '../../../config/localStorageRegistry';
 import {
   buildNotificationDefaultsForPreset,
-  formatNotificationForExternalChannel,
 } from '../../../utils/categoryContextRegistry';
 import type {
   BusinessCategory,
@@ -12,15 +11,6 @@ import type {
   ReminderQuietHoursConfig,
   SupportedLanguage,
 } from '../../../types/index';
-
-export interface DeadLetterAlertView {
-  id: string;
-  businessId: string;
-  notificationId: string;
-  channel: string;
-  error: string;
-  createdAt: string;
-}
 
 function readAllPrefs(): NotificationPreferenceItem[] {
   const raw = getLocalStorageItem('atrium_notification_prefs_v1');
@@ -39,17 +29,6 @@ function writeAllPrefs(items: NotificationPreferenceItem[]): void {
   } catch {
     // ignore quota error
   }
-}
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const rawData = atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
 }
 
 export const notificationsService = {
@@ -147,123 +126,10 @@ export const notificationsService = {
     const channels: NotificationChannel[] = [];
     if (!pref || pref.inAppEnabled) channels.push('in_app');
     if (pref?.emailEnabled && params.recipientEmail) channels.push('email');
-    if (pref?.webPushEnabled) channels.push('web_push');
-
     if (channels.includes('in_app') && params.emitInApp) {
       params.emitInApp({ title: params.title, body: params.body });
     }
 
-    const externalRedacted = formatNotificationForExternalChannel({
-      category: params.category,
-      kind: params.kind,
-      title: params.title,
-      body: params.body,
-      lang: params.language,
-      channel: 'email',
-    });
-
-    if (typeof fetch !== 'undefined') {
-      try {
-        await fetch('/api/notifications/enqueue', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            notificationId: params.notificationId,
-            accountId: params.accountId,
-            businessId: params.businessId,
-            category: params.category,
-            staffId: params.staffId,
-            kind: params.kind,
-            title: externalRedacted.title,
-            body: externalRedacted.body,
-            linkUrl: params.linkUrl,
-            recipientEmail: params.recipientEmail,
-            language: params.language,
-            channels,
-            quietHours: params.quietHours,
-          }),
-        });
-      } catch (err) {
-        console.warn('[notificationsService] /api/notifications/enqueue failed:', err);
-      }
-    }
-
     return { ok: true, channelsEnqueued: channels };
-  },
-
-  async subscribeBrowserWebPush(params: {
-    staffId: string;
-    businessId: string;
-  }): Promise<{ ok: boolean; endpoint?: string; error?: string }> {
-    if (
-      typeof window === 'undefined' ||
-      !('Notification' in window) ||
-      !('serviceWorker' in navigator) ||
-      !('PushManager' in window)
-    ) {
-      return {
-        ok: false,
-        error: 'Web Push notifications are not supported by this browser context.',
-      };
-    }
-
-    const perm = await window.Notification.requestPermission();
-    if (perm !== 'granted') {
-      return { ok: false, error: 'Notification permission was denied by user.' };
-    }
-
-    try {
-      const keyResp = await fetch('/api/notifications/vapid-public-key');
-      const keyData = (await keyResp.json()) as { ok?: boolean; publicKey?: string };
-      if (!keyData?.publicKey) {
-        return { ok: false, error: 'Missing server VAPID public key.' };
-      }
-
-      const reg = await navigator.serviceWorker.ready;
-      const subscription = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(keyData.publicKey) as BufferSource,
-      });
-
-      const jsonSub = subscription.toJSON();
-      const saveResp = await fetch('/api/notifications/push-subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          staffId: params.staffId,
-          businessId: params.businessId,
-          subscription: jsonSub,
-          platform: navigator.userAgent.includes('Mobile') ? 'mobile_web' : 'desktop_web',
-        }),
-      });
-      const saveData = (await saveResp.json()) as {
-        ok?: boolean;
-        endpoint?: string;
-        error?: string;
-      };
-      if (!saveResp.ok || !saveData.ok) {
-        return { ok: false, error: saveData.error || 'Failed to save push subscription.' };
-      }
-      return { ok: true, endpoint: saveData.endpoint };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : 'Push subscription failed.',
-      };
-    }
-  },
-
-  async fetchDeadLetterAlerts(businessId: string): Promise<DeadLetterAlertView[]> {
-    if (typeof fetch === 'undefined') return [];
-    try {
-      const resp = await fetch(
-        `/api/notifications/dead-letters?businessId=${encodeURIComponent(businessId)}`
-      );
-      if (!resp.ok) return [];
-      const data = (await resp.json()) as { ok?: boolean; alerts?: DeadLetterAlertView[] };
-      return Array.isArray(data.alerts) ? data.alerts : [];
-    } catch {
-      return [];
-    }
   },
 };

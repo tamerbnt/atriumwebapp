@@ -100,9 +100,9 @@ export const BUSINESS_SIZE_TIERS: readonly BusinessSizeTierMeta[] = [
     headcountRange: { en: '20+ · Multi-site', fr: '20+ · Multi-sites', ar: '20+ · متعدد الفروع' },
     label: { en: 'Large & Multi-Branch', fr: 'Grande Entreprise', ar: 'مؤسسة كبرى' },
     subtitle: {
-      en: 'Multi-branch directors, compliance/DPO officers, central buyers, and read-only auditors.',
-      fr: 'Directeurs d’agence/site, responsables conformité/DPO et auditeurs en lecture seule.',
-      ar: 'مديرو الفروع، مسؤولو الامتثال وحماية المعطيات، والمراقبون الماليون.',
+      en: 'Multi-branch directors, department controllers, central buyers, and read-only auditors.',
+      fr: 'Directeurs d’agence/site, contrôleurs internes et auditeurs en lecture seule.',
+      ar: 'مديرو الفروع، المراقبون الداخليون، والمراقبون الماليون.',
     },
   },
 ] as const;
@@ -1085,7 +1085,7 @@ const MEDICAL_ROLES: RoleDefinition[] = [
     staffRoleValue: 'medecin_chef',
     allowedScreens: ['home', 'dashboard', 'scheduler', 'agenda', 'members', 'shop', 'registrations', 'finance', ...UNIVERSAL_OWNER_TAIL],
     label: { en: 'Medical Director / Owner', fr: 'Médecin-Chef / Gérant', ar: 'الطبيب الرئيسي / المالك' },
-    description: { en: 'Full clinical, Chifa/CNAS billing, Law 18-07 & payroll', fr: 'Accès complet : dossiers patients, CNAS, Loi 18-07 et paie', ar: 'صلاحيات طبية وإدارية كاملة وحماية المعطيات' },
+    description: { en: 'Full clinical, Chifa/CNAS billing, access & payroll', fr: 'Accès complet : dossiers patients, CNAS, sécurité et paie', ar: 'صلاحيات طبية وإدارية كاملة والرواتب' },
     aliases: ['owner', 'gerant', 'directeur_general', 'admin', 'medecinchef'],
   },
   {

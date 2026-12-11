@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ALL_BUSINESS_CATEGORIES, getCategoryFiscalDefaults, getDefaultFiscalLicenseLabel, deriveCategoryConfigDefaultsFromOnboarding, createDefaultBusinessConfig, getFormuleKindForCategory, createStarterFormulesForCategory, validateFiscalProfile, validateCategoryFormule, isExecutiveRole, computeHomeSetupProgress } from './businessConfig';
 import type { SetupEvaluationContext } from './businessConfig';
 import type { Business, BusinessCategory, BusinessCategoryConfig, PlatformApprovalRequest, PlatformAttachmentRecord, FiscalProfile, PlatformPrintTemplate, BiSavedReport, Branch, Sale, StaffPayrollRunRecord, UnifiedDocument, UnifiedPayment, WmsStockLot } from '../types/index';
-import { buildOtpAuthUri, buildPersonalDataExportPayload, consumeRecoveryCode, createDefaultSecurityPolicy, evaluatePinAttemptLockout, evaluateSessionIdleTimeout, generateRecoveryCodes, generateTotpSecretBase32, generateTotpToken, hashSecurityCode, isSensitiveVerticalScreen, maskTotpSecret, recordFailedPinAttempt, verifyTotpToken } from './securityPolicy';
+import { buildOtpAuthUri, consumeRecoveryCode, createDefaultSecurityPolicy, evaluatePinAttemptLockout, evaluateSessionIdleTimeout, generateRecoveryCodes, generateTotpSecretBase32, generateTotpToken, hashSecurityCode, maskTotpSecret, recordFailedPinAttempt, verifyTotpToken } from './securityPolicy';
 import { assertCanMutate, canAccessRoute, getScreenAccessMode, isOtherRoleConfigured } from './routePermissions';
 import { buildDefaultApprovalRules, buildTenantStoragePath, buildWebhookSignatureHeader, canPurgeAttachment, computeWebhookRetryState, evaluateApprovalRequirement, generateSignedAttachmentAccess, hmacSha256Hex, issuePlatformApiKeyPair, issueWebhookEndpointSecret, isValidWebhookEndpointUrl, sha256Hex, validateApprovalDecision, validateAttachmentUpload, verifyApiKeyAccess, verifyWebhookSignature } from './platformGovernanceEngine';
 import { CATEGORY_GOVERNANCE_BLUEPRINTS, CORE_DOCUMENT_TEMPLATE_CATALOG, CORE_NUMBERING_SERIES_BLUEPRINTS, allocateSeriesNumber, buildDefaultNumberingSeriesForBusiness, buildPlatformDefaultTemplates, computeFiscalYearForDate, computeSeriesPeriodKey, createDefaultFiscalCalendar, evaluateFiscalDatePolicy, formatDocumentNumberPattern, formatLegalIdsSummaryLines, getCategoryGovernanceBlueprint, isTaxRegimeExonere, isTaxRegimeIfu, resolveEffectivePrintTemplate, resolveEffectiveTaxRate, resolveNextSeriesPreview } from './organizationGovernanceEngine';
@@ -105,7 +105,8 @@ test('all 16 categories have valid fiscal defaults, formule descriptors, and 5 s
       assert.ok(
         step.targetTab === 'business_fiscal' ||
           step.targetTab === 'formules' ||
-          step.targetTab === 'branches_devices'
+          step.targetTab === 'branches_devices' ||
+          step.targetTab === 'roles_access'
       );
     }
   }
@@ -243,7 +244,7 @@ test('computeHomeSetupProgress transitions cleanly from <5/5 to 5/5 and tracks d
 });
 // --- Source: securityPolicyAndScreenAccess.test.ts ---
 describe("securityPolicyAndScreenAccess.test.ts", () => {
-describe('Phase 2 Section 6.8 — Unified Screen Access, 2FA TOTP, PIN Lockout & Law 18-07 Export Engine', () => {
+describe('Phase 2 Section 6.8 — Unified Screen Access, 2FA TOTP & PIN Lockout', () => {
   it('enforces fail-closed default authorization, 3-state view_only lock, and owner settings protection', () => {
     assert.equal(getScreenAccessMode('pos_inventory', { currentUser: null }, 'dashboard'), 'none');
     assert.equal(getScreenAccessMode('pos_inventory', { currentUser: { id: 's1', role: 'Cashier', roleRank: 2 } }, 'settings'), 'none');
@@ -348,7 +349,8 @@ describe('Phase 2 Section 6.8 — Unified Screen Access, 2FA TOTP, PIN Lockout &
 
   it('enforces PIN brute-force lockout and session idle timeouts', () => {
     const policy = createDefaultSecurityPolicy({ accountId: 'acc_t1', businessId: 'biz_1' });
-    assert.equal(policy.law1807ReviewStatus, 'pending_counsel_review');
+    assert.equal(policy.pinLockMaxAttempts, 5);
+    assert.equal(policy.sessionTimeoutMinutes, 15);
 
     let tracker = undefined;
     const t0 = 1_700_000_000_000;
@@ -367,46 +369,6 @@ describe('Phase 2 Section 6.8 — Unified Screen Access, 2FA TOTP, PIN Lockout &
     assert.equal(evaluateSessionIdleTimeout(t0, 15, t0 + 10 * 60_000, true).shouldLock, false);
     assert.equal(evaluateSessionIdleTimeout(t0, 15, t0 + 16 * 60_000, true).shouldLock, true);
     assert.equal(evaluateSessionIdleTimeout(t0, 15, t0 + 20 * 60_000, false).shouldLock, false);
-  });
-
-  it('classifies sensitive vertical reads and builds Law 18-07 portable data export bundles', () => {
-    const medRead = isSensitiveVerticalScreen('medical_clinic', 'members');
-    assert.deepEqual(medRead, {
-      targetTable: 'medical_patients',
-      recordLabel: 'patient_dossiers',
-      vertical: 'medical_clinic',
-    });
-    assert.equal(isSensitiveVerticalScreen('pos_inventory', 'shop'), null);
-
-    const bundle = buildPersonalDataExportPayload({
-      businessId: 'biz_med',
-      businessName: 'Clinique El Azhar',
-      subjectType: 'patient',
-      subjectId: 'pat_01',
-      subjectName: 'Amina Benali',
-      members: [{ id: 'pat_01', fullName: 'Amina Benali', phoneNumber: '0550112233' }],
-      staff: [{ id: 'stf_99', fullName: 'Amina Benali', pinCode: '4321' }],
-      consents: [
-        {
-          id: 'con_1',
-          accountId: 'acc_t1',
-          businessId: 'biz_med',
-          subjectType: 'patient',
-          subjectId: 'pat_01',
-          subjectName: 'Amina Benali',
-          purpose: 'Medical file storage',
-          legalBasis: 'consent',
-          status: 'granted',
-          consentMethod: 'digital_pin',
-          grantedAt: '2026-11-20T10:00:00Z',
-          createdAt: '2026-11-20T10:00:00Z',
-          updatedAt: '2026-11-20T10:00:00Z',
-        },
-      ],
-    });
-    assert.equal(bundle.counts.members, 1);
-    assert.equal(bundle.counts.consents, 1);
-    assert.equal(bundle.records.staff[0].pinCode, undefined);
   });
 });
 });
@@ -747,7 +709,7 @@ test('IFU and Exonere tax regimes force 0% TVA and filter TVA column on defaults
   assert.match(invoiceTpl.footerNote || '', /IFU/);
 });
 
-test('evaluateFiscalDatePolicy returns non-blocking warnings for soft_closed, hard_closed, and future_limit', () => {
+test('evaluateFiscalDatePolicy enforces hard_closed blocking, warn mode for soft_closed/future_limit, and strict mode escalation', () => {
   const config = {
     fiscalCalendar: {
       fiscalStartMonth: 1,
@@ -756,29 +718,49 @@ test('evaluateFiscalDatePolicy returns non-blocking warnings for soft_closed, ha
       softClosedUntil: '2026-06-30',
       hardClosedUntil: '2025-12-31',
       maxFutureDays: 30,
+      closureMode: 'warn' as const,
     },
     accountingPeriodClosedMonths: ['2026-07'],
   };
 
   const hard = evaluateFiscalDatePolicy('2025-11-15', config, 'en', '2026-10-01');
   assert.equal(hard.severity, 'hard_closed');
-  assert.equal(hard.code, 'HARD_CLOSED_WARNING');
+  assert.equal(hard.code, 'STRICT_CLOSURE_BLOCKED');
+  assert.equal(hard.blocked, true);
   assert.ok(hard.message.length > 0);
 
   const soft = evaluateFiscalDatePolicy('2026-05-10', config, 'fr', '2026-10-01');
   assert.equal(soft.severity, 'soft_closed');
   assert.equal(soft.code, 'SOFT_CLOSED_WARNING');
+  assert.equal(soft.blocked, false);
 
   const closedMonth = evaluateFiscalDatePolicy('2026-07-12', config, 'fr', '2026-10-01');
   assert.equal(closedMonth.severity, 'soft_closed');
+  assert.equal(closedMonth.blocked, false);
 
   const future = evaluateFiscalDatePolicy('2026-12-15', config, 'en', '2026-10-01');
   assert.equal(future.severity, 'future_limit');
   assert.equal(future.code, 'FUTURE_DATE_WARNING');
+  assert.equal(future.blocked, false);
 
-  const ok = evaluateFiscalDatePolicy('2026-10-05', config, 'fr', '2026-10-01');
+  const strictConfig = {
+    ...config,
+    fiscalCalendar: { ...config.fiscalCalendar, closureMode: 'strict' as const },
+  };
+  const softStrict = evaluateFiscalDatePolicy('2026-05-10', strictConfig, 'fr', '2026-10-01');
+  assert.equal(softStrict.severity, 'soft_closed');
+  assert.equal(softStrict.code, 'STRICT_CLOSURE_BLOCKED');
+  assert.equal(softStrict.blocked, true);
+
+  const futureStrict = evaluateFiscalDatePolicy('2026-12-15', strictConfig, 'en', '2026-10-01');
+  assert.equal(futureStrict.severity, 'future_limit');
+  assert.equal(futureStrict.code, 'STRICT_CLOSURE_BLOCKED');
+  assert.equal(futureStrict.blocked, true);
+
+  const ok = evaluateFiscalDatePolicy('2026-10-05', strictConfig, 'fr', '2026-10-01');
   assert.equal(ok.severity, 'ok');
   assert.equal(ok.code, 'OK');
+  assert.equal(ok.blocked, false);
 });
 
 test('resolves custom default templates and formats legal IDs cleanly by category', () => {

@@ -258,6 +258,10 @@ import {
   MedicalPatient,
   LogisticsShipment,
   RealEstateProperty,
+  RealEstateMandate,
+  GarageVehicle,
+  CPCADeadline,
+  AgriDairyCow,
   ApprovalActionScope,
   PlatformApprovalRule,
   PlatformApprovalRequest,
@@ -3296,17 +3300,27 @@ let cachedRemRulesSrc: ReminderRule[] | undefined;
 let cachedRemRulesBiz = '';
 let cachedRemRulesAcc = '';
 let cachedRemRulesBr = '';
+let cachedRemRulesLang = '';
+let cachedRemRulesCfgRef: BusinessCategoryConfig | undefined;
+let cachedRemRulesCat = '';
 let cachedRemRulesRes: ReminderRule[] = [];
 export function selectCurrentReminderRulesFromState(state: AppState): ReminderRule[] {
   const list = state.reminderRules || [];
   const bizId = state.currentBusinessId || '';
   const accId = state.account?.id || '';
   const brId = state.currentBranchId || '';
+  const biz = selectCurrentBusinessFromState(state);
+  const cfg = selectCurrentBusinessConfigFromState(state);
+  const cat = biz?.category || 'membership_session';
+  const lang = state.language || 'fr';
   if (
     list === cachedRemRulesSrc &&
     bizId === cachedRemRulesBiz &&
     accId === cachedRemRulesAcc &&
-    brId === cachedRemRulesBr
+    brId === cachedRemRulesBr &&
+    lang === cachedRemRulesLang &&
+    cfg === cachedRemRulesCfgRef &&
+    cat === cachedRemRulesCat
   ) {
     return cachedRemRulesRes;
   }
@@ -3314,12 +3328,21 @@ export function selectCurrentReminderRulesFromState(state: AppState): ReminderRu
   cachedRemRulesBiz = bizId;
   cachedRemRulesAcc = accId;
   cachedRemRulesBr = brId;
+  cachedRemRulesLang = lang;
+  cachedRemRulesCfgRef = cfg;
+  cachedRemRulesCat = cat;
   const matched = list.filter((r) => r.businessId === bizId && !r.deletedAt);
+  const caps = resolveCategoryCapabilities(cat, 'owner', cfg);
+  const eligibleEventTypes = getEligibleReminderEventsForCategory(cat, caps);
   cachedRemRulesRes =
     matched.length > 0
       ? matched
       : bizId
-      ? getDefaultReminderRules(accId, bizId, brId, state.crmMessageTemplates || [])
+      ? getDefaultReminderRules(accId, bizId, brId, state.crmMessageTemplates || [], undefined, {
+          language: lang,
+          eligibleEventTypes,
+          categorySettings: cfg?.categorySettings,
+        })
       : [];
   return cachedRemRulesRes;
 }
@@ -11458,33 +11481,13 @@ function createAtriumActions() {
             `${info.lotsCount} أرصدة مكافآت تنتهي في ${info.earliestExp.slice(0, 10)}.`
           );
 
-      const notif = addNotification({
+      addNotification({
         title: notifTitle,
         message: notifBody,
         type: 'warning',
         category: 'activity',
         targetScreen: 'crm',
       });
-
-      if (typeof window !== 'undefined' && typeof fetch === 'function') {
-        fetch('/api/notifications/enqueue', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            notificationId: `${notif.id}_${partyId}`,
-            accountId: ctx.accountId,
-            businessId: ctx.businessId,
-            category: biz?.category || 'pos_inventory',
-            staffId: globalState.currentUser?.id || 'staff_owner',
-            kind: 'reward_expiry_notice',
-            title: notifTitle,
-            body: notifBody,
-            language: globalState.language || 'fr',
-            channels: enabledChannels,
-            dueDispatchAt: new Date().toISOString(),
-          }),
-        }).catch(() => {});
-      }
     }
 
     return { notifiedLots, notifiedParties: byParty.size };
@@ -36552,7 +36555,7 @@ function createAtriumActions() {
     const cfg =
       globalState.businessConfigs?.[businessId] ||
       selectCurrentBusinessConfigFromState(globalState);
-    const caps = resolveCategoryCapabilities(cfg, biz.category);
+    const caps = resolveCategoryCapabilities(biz.category, 'owner', cfg);
     return getEligibleReminderEventsForCategory(biz.category, caps);
   };
 
@@ -36957,7 +36960,7 @@ function createAtriumActions() {
     const ctx = resolveUnifiedContext();
     const biz = selectCurrentBusinessFromState(globalState);
     const cfg = selectCurrentBusinessConfigFromState(globalState);
-    const caps = resolveCategoryCapabilities(cfg, biz.category);
+    const caps = resolveCategoryCapabilities(biz.category, 'owner', cfg);
     if (!isRemindersEligibleCategory(biz.category, caps)) {
       return { createdCount: 0, sentCount: 0, deferredCount: 0, blockedCount: 0, logs: [] };
     }
@@ -37313,7 +37316,7 @@ function createAtriumActions() {
     }
     const biz = selectCurrentBusinessFromState(globalState);
     const cfg = selectCurrentBusinessConfigFromState(globalState);
-    const caps = resolveCategoryCapabilities(cfg, biz.category);
+    const caps = resolveCategoryCapabilities(biz.category, 'owner', cfg);
     if (!isRemindersEligibleCategory(biz.category, caps)) {
       return { ran: false };
     }

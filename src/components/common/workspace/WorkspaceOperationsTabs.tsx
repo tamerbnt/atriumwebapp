@@ -303,7 +303,7 @@ export const WorkspaceCustomersTab: React.FC<{
         }`,
       },
       detailCol3: {
-        heading: otxt(language, 'Consents (Law 18-07)', 'Consentements', 'الموافقات'),
+        heading: otxt(language, 'Channel Consents', 'Consentements', 'الموافقات'),
         primaryText: r.optOutAll
           ? otxt(language, 'Opted out', 'Désabonné', 'غير مشترك')
           : [
@@ -834,8 +834,8 @@ export const WorkspaceCustomersTab: React.FC<{
         <DashboardPod
           title={otxt(
             language,
-            'Consent & Marketing Channels (Law 18-07)',
-            'Consentement & Canaux (Loi 18-07)',
+            'Consent & Communication Channels',
+            'Consentement & Canaux',
             'الموافقات وقنوات التواصل'
           )}
           icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
@@ -844,13 +844,13 @@ export const WorkspaceCustomersTab: React.FC<{
             <DashboardMetricCard
               label="SMS Opt-In"
               value={baseRows.filter((r) => r.consentSms && !r.optOutAll).length}
-              badgeText="Law 18-07 Verified"
+              badgeText={otxt(language, 'Active Opt-In', 'Opt-in actif', 'مفعّل')}
               badgeVariant="green"
             />
             <DashboardMetricCard
               label="WhatsApp Opt-In"
               value={baseRows.filter((r) => r.consentWhatsapp && !r.optOutAll).length}
-              badgeText="Law 18-07 Verified"
+              badgeText={otxt(language, 'Active Opt-In', 'Opt-in actif', 'مفعّل')}
               badgeVariant="green"
             />
             <DarkEspressoCard

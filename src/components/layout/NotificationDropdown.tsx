@@ -65,8 +65,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
       unreadNotificationCount: selectUnreadNotificationCountFromState(s),
       language: s.language,
       currentBusiness: s.businesses.find((b) => b.id === s.currentBusinessId),
-      currentBusinessConfig:
-        s.businessConfigs?.[s.currentBusinessId] || s.businessConfig,
+      currentBusinessConfig: s.businessConfigs?.[s.currentBusinessId],
     }),
     shallowEqualObjects
   );
@@ -76,8 +75,9 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
   const remindersEligible = isRemindersEligibleCategory(
     currentBusiness?.category || 'membership_session',
     resolveCategoryCapabilities(
-      currentBusinessConfig,
-      currentBusiness?.category || 'membership_session'
+      currentBusiness?.category || 'membership_session',
+      'owner',
+      currentBusinessConfig
     )
   );
   const isRtl = language === 'ar';

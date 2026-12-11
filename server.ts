@@ -13,13 +13,6 @@ import {
   verifyActingStaffToken,
 } from './src/server/actingStaffAuth';
 import {
-  enqueueNotificationForDispatch,
-  getDeadLetterAlerts,
-  getVapidConfig,
-  registerPushSubscription,
-  runReminderWorkerTick,
-} from './src/server/workerDispatch';
-import {
   checkCgnatRateLimit,
   createPublicSiteSubmission,
   hydratePublicSitesFromSupabase,
@@ -873,87 +866,6 @@ async function createApp() {
       token: refreshed.token,
       claims: refreshed.claims,
     });
-  });
-
-  // =========================================================================
-  // VAPID WEB PUSH + EXTERNAL ALWAYS-ON REMINDER DISPATCH WORKER
-  // =========================================================================
-  app.get('/api/notifications/vapid-public-key', (_req, res) => {
-    const cfg = getVapidConfig();
-    res.json({ ok: true, publicKey: cfg.publicKey, persistentConfigured: cfg.configured });
-  });
-
-  app.post('/api/notifications/push-subscribe', requireValidUserIfConfigured, (req, res) => {
-    const body = (req.body || {}) as Record<string, unknown>;
-    const staffId = typeof body.staffId === 'string' ? body.staffId.trim() : '';
-    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
-    const subscription = (body.subscription || {}) as {
-      endpoint?: string;
-      keys?: { p256dh?: string; auth?: string };
-    };
-    if (!staffId || !businessId || !subscription.endpoint || !subscription.keys?.p256dh || !subscription.keys?.auth) {
-      res.status(400).json({ ok: false, error: 'Invalid push subscription payload' });
-      return;
-    }
-    const saved = registerPushSubscription({
-      staffId,
-      businessId,
-      endpoint: subscription.endpoint,
-      p256dh: subscription.keys.p256dh,
-      auth: subscription.keys.auth,
-      platform: typeof body.platform === 'string' ? body.platform : 'web',
-    });
-    res.json({ ok: true, endpoint: saved.endpoint });
-  });
-
-  app.post('/api/notifications/enqueue', requireValidUserIfConfigured, (req, res) => {
-    const body = (req.body || {}) as Record<string, unknown>;
-    if (!body.notificationId || !body.businessId || !body.staffId || !body.title || !body.body) {
-      res.status(400).json({ ok: false, error: 'Missing required notification fields' });
-      return;
-    }
-    const result = enqueueNotificationForDispatch({
-      notificationId: String(body.notificationId),
-      accountId: String(body.accountId || body.businessId),
-      businessId: String(body.businessId),
-      category: String(body.category || 'pos_inventory'),
-      staffId: String(body.staffId),
-      kind: (body.kind as any) || 'task_assigned',
-      title: String(body.title),
-      body: String(body.body),
-      linkUrl: typeof body.linkUrl === 'string' ? body.linkUrl : undefined,
-      recipientEmail: typeof body.recipientEmail === 'string' ? body.recipientEmail : undefined,
-      language: body.language === 'ar' || body.language === 'en' ? body.language : 'fr',
-      channels: Array.isArray(body.channels) && body.channels.length > 0 ? (body.channels as any) : ['in_app'],
-      pushSubscriptions: Array.isArray(body.pushSubscriptions) ? (body.pushSubscriptions as any) : [],
-      dueDispatchAt: typeof body.dueDispatchAt === 'string' ? body.dueDispatchAt : new Date().toISOString(),
-      quietHours:
-        body.quietHours && typeof body.quietHours === 'object' ? (body.quietHours as any) : undefined,
-    });
-    res.json({ ok: true, ...result });
-  });
-
-  app.get('/api/notifications/dead-letters', requireValidUserIfConfigured, (req, res) => {
-    const businessId = typeof req.query.businessId === 'string' ? req.query.businessId : undefined;
-    res.json({ ok: true, alerts: getDeadLetterAlerts(businessId) });
-  });
-
-  app.post('/api/workers/tick-reminders', async (req, res) => {
-    const configuredSecret = process.env.CRON_WORKER_SECRET?.trim();
-    const providedSecret = String(req.headers['x-worker-secret'] || '');
-    if (configuredSecret) {
-      const a = Buffer.from(providedSecret, 'utf8');
-      const b = Buffer.from(configuredSecret, 'utf8');
-      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-        res.status(401).json({ ok: false, error: 'Unauthorized worker call' });
-        return;
-      }
-    } else if (IS_PROD) {
-      res.status(503).json({ ok: false, error: 'CRON_WORKER_SECRET not configured' });
-      return;
-    }
-    const summary = await runReminderWorkerTick();
-    res.json({ ok: true, ...summary, ranAt: new Date().toISOString() });
   });
 
   // =========================================================================

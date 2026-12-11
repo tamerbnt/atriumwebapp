@@ -572,7 +572,6 @@ describe('Multi-palette & light/dark/auto theme system', () => {
       'src/components/layout/TopBarSearchDropdown.tsx',
       'src/components/layout/SearchResultPrimitives.tsx',
       'src/components/ui/ToastStack.tsx',
-      'src/components/pwa/PWAInstallButton.tsx',
       'src/components/common/home/HomeKineticEventRow.tsx',
       'src/components/common/home/HomePreviewCard.tsx',
       'src/components/common/dashboard/DashboardBentoFrame.tsx',
@@ -1857,15 +1856,12 @@ describe('Synchronized Tab Transitions, Skeletons & Non-Blocking Performance', (
       expect(html).not.toContain('NaN');
     }
 
-    // All 12 Settings skeletons
+    // All 9 Settings skeletons
     for (const tab of [
       'preferences',
       'business_fiscal',
       'formules',
-      'reference_rates',
       'reminders',
-      'notifications_pwa',
-      'data_import',
       'security_rbac',
       'platform_governance',
       'branches_devices',
@@ -1956,8 +1952,6 @@ describe('Synchronized Tab Transitions, Skeletons & Non-Blocking Performance', (
       'src/components/common/workspace/WorkspaceScreen.tsx',
       'src/components/common/accounting/ScfAccountingWorkspace.tsx',
       'src/components/common/wms/WmsWorkspace.tsx',
-      'src/components/common/security/SecurityRbacWorkspace.tsx',
-      'src/components/common/platform/PlatformGovernanceWorkspace.tsx',
       'src/components/common/crm/Customer360Panel.tsx',
       'src/components/screens/tasks/TasksWorkspace.tsx',
       'src/components/screens/SettingsScreen.tsx',
@@ -1972,8 +1966,6 @@ describe('Synchronized Tab Transitions, Skeletons & Non-Blocking Performance', (
     for (const secondaryPath of [
       'src/components/common/accounting/ScfSecondaryTabs.tsx',
       'src/components/common/wms/WmsSecondaryTabs.tsx',
-      'src/components/common/security/SecuritySecondaryTabs.tsx',
-      'src/components/common/platform/PlatformGovernanceSecondaryTabs.tsx',
       'src/components/common/crm/Customer360SecondaryTabs.tsx',
     ]) {
       const src = readSrc(secondaryPath);

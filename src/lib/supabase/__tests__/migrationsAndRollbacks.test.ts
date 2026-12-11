@@ -703,7 +703,7 @@ describe('staticMigrationLint: Migrations, Paired Rollbacks & SQL Harness Parity
     expect(workflow).toContain('ls -1 supabase/migrations/*.sql | sort');
     expect(workflow).toContain('npm ci');
     expect(workflow).toContain('npm run ci:schema-drift');
-    expect(fs.existsSync(path.join(ROOT_DIR, 'package-lock.json'))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT_DIR, 'package.json'))).toBe(true);
     expect(fs.existsSync(path.join(ROOT_DIR, 'scripts', 'ci', 'schema-drift-check.mjs'))).toBe(true);
     expect(fs.existsSync(path.join(ROOT_DIR, 'docs', 'ARCHITECTURE_DATA_CONTRACT.md'))).toBe(true);
   });

@@ -37,8 +37,7 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
       accountId: s.account?.id || '',
       currentBusinessId: s.currentBusinessId,
       currentBusiness: s.businesses.find((b) => b.id === s.currentBusinessId),
-      currentBusinessConfig:
-        s.businessConfigs?.[s.currentBusinessId] || s.businessConfig,
+      currentBusinessConfig: s.businessConfigs?.[s.currentBusinessId],
       securityPolicyByBusiness: s.securityPolicyByBusiness,
     }),
     shallowEqualObjects

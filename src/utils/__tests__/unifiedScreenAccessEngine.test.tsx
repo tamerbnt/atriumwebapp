@@ -49,7 +49,6 @@ import { SettingsBusinessFiscalTab } from '../../components/screens/settings/Set
 import { SettingsRolesAccessTab } from '../../components/screens/settings/SettingsRolesAccessTab';
 import { SettingsModulesTab } from '../../components/screens/settings/SettingsModulesTab';
 import { AutoIdPeripheralsPod } from '../../components/screens/settings/AutoIdPeripheralsPod';
-import { NotificationsPwaTab } from '../../components/screens/settings/NotificationsPwaTab';
 import { SecurityRbacWorkspace } from '../../components/common/security/SecurityRbacWorkspace';
 import { StaffModal } from '../../components/modals/StaffModal';
 import { StaffInspectorDrawer } from '../../components/common/StaffInspectorDrawer';
@@ -596,10 +595,6 @@ describe('Unified Screen-Only Role & Access Engine (16 Categories x 4 Sizes)', (
       <AutoIdPeripheralsPod language="en" isViewOnly={true} />
     );
     expect(autoIdHtml).toContain('disabled=""');
-    const notifsHtml = renderToStaticMarkup(
-      <NotificationsPwaTab isViewOnly={true} />
-    );
-    expect(notifsHtml).toContain('disabled=""');
     const modViewHtml = renderToStaticMarkup(<SettingsModulesTab isViewOnly={true} />);
     expect(modViewHtml).toContain('disabled=""');
 
@@ -615,7 +610,7 @@ describe('Unified Screen-Only Role & Access Engine (16 Categories x 4 Sizes)', (
     expect(getGlobalState().palette).toBe('cobalt');
   });
 
-  it('adapts screens and permissions to category sub-contexts (project_milestone print vs non-print, legal_accounting practice modes, DPO settings override)', () => {
+  it('adapts screens and permissions to category sub-contexts (project_milestone print vs non-print, legal_accounting practice modes, medical settings override)', () => {
     // 1. project_milestone: print agency keeps pm_cp_catalog & pm_cp_orders; non-print digital omits them
     const printScreens = getCategoryScreenDefs('project_milestone', {
       isNonPrintProjectTrade: false,
@@ -642,31 +637,32 @@ describe('Unified Screen-Only Role & Access Engine (16 Categories x 4 Sizes)', (
     expect(notaryActs?.label.en).toBe('Deeds & Acts');
     expect(acctMandates?.label.en).toBe('Client Mandates');
 
-    // 3. Medical DPO defaults to Law 18-07 settings=full, and respects explicit view_only/none overrides
-    const dpoDefaultState = {
-      currentUser: { id: 'usr_dpo', role: 'dpo_compliance_officer', roleRank: 2 },
-      activeMedicalRole: 'dpo_compliance_officer',
+    // 3. Medical Clinic Billing role defaults to settings=none, finance=full, and respects explicit settings overrides
+    const billingDefaultState = {
+      currentUser: { id: 'usr_bill', role: 'caisse_facturation', roleRank: 3 },
+      activeMedicalRole: 'caisse_facturation',
       businessConfig: { category: 'medical_clinic' as BusinessCategory, categorySettings: {} },
     };
-    expect(getScreenAccessMode('medical_clinic', dpoDefaultState, 'settings')).toBe('full');
+    expect(getScreenAccessMode('medical_clinic', billingDefaultState, 'settings')).toBe('none');
+    expect(getScreenAccessMode('medical_clinic', billingDefaultState, 'finance')).toBe('full');
     expect(
-      assertCanMutate('medical_clinic', dpoDefaultState, { screen: 'security_law_18_07' }).allowed
-    ).toBe(true);
+      assertCanMutate('medical_clinic', billingDefaultState, { screen: 'settings' }).allowed
+    ).toBe(false);
 
-    const dpoViewOnlyState = {
-      ...dpoDefaultState,
+    const billingViewOnlyState = {
+      ...billingDefaultState,
       businessConfig: {
         category: 'medical_clinic' as BusinessCategory,
         categorySettings: {
           __screenAccessByRole: {
-            dpo_compliance_officer: { settings: 'view_only' as const },
+            caisse_facturation: { settings: 'view_only' as const },
           },
         },
       },
     };
-    expect(getScreenAccessMode('medical_clinic', dpoViewOnlyState, 'settings')).toBe('view_only');
+    expect(getScreenAccessMode('medical_clinic', billingViewOnlyState, 'settings')).toBe('view_only');
     expect(
-      assertCanMutate('medical_clinic', dpoViewOnlyState, { screen: 'security_law_18_07' }).allowed
+      assertCanMutate('medical_clinic', billingViewOnlyState, { screen: 'settings' }).allowed
     ).toBe(false);
   });
 });

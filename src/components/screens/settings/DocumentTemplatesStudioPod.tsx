@@ -561,7 +561,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                     ...(capabilities.channels.barcodeLabels ||
                     capabilities.channels.awb100x150 ||
                     currentBusiness.category === 'medical_clinic'
-                      ? [{ value: 'a5_label', label: 'A5 / Étiquette colis' }]
+                      ? [{ value: 'label', label: 'A5 / Étiquette colis' }]
                       : []),
                     ...(capabilities.supportsClientCardStudio || capabilities.supportsStaffBadgeCard
                       ? [{ value: 'cr80', label: 'CR80 Carte' }]

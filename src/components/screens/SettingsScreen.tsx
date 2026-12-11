@@ -64,7 +64,7 @@ import { decryptBackupJson, encryptBackupJson, isEncryptedBackupEnvelope } from 
 import { getDefaultBrowserTerminalLabel, getOrCreateBrowserTerminalHardwareId } from '../../utils/terminalBinding';
 import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
 import { computeCategoryBackupCounts, isSettingsTabVisibleForContext } from '../../utils/settingsPolicyResolver';
-import { AppPalette, AppThemeMode, SettingsTabId } from '../../types/index';
+import { AppPalette, AppThemeMode, BusinessCategory, SettingsTabId } from '../../types/index';
 import { Modal } from '../ui/Modal';
 import { AuditLogViewerModal } from '../modals/AuditLogViewerModal';
 import { LabelInput } from '../ui/LabelInput';
@@ -317,7 +317,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }),
     shallowEqualObjects
   );
-  const canonicalCat = normalizeBusinessCategory(currentBusiness?.category);
+  const canonicalCat = normalizeBusinessCategory(currentBusiness?.category) as BusinessCategory;
   const rolePermState = {
     accountId: account?.id || null,
     currentUser,
@@ -2792,14 +2792,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 {branches.map((b) => (
                   <div key={b.id} data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex items-center justify-between gap-[var(--s4,16px)]">
                     <div className="flex flex-col gap-[var(--s1,4px)]">
-                      <div className="flex items-center gap-[var(--s2,8px)]">
+                      <div className="flex items-center gap-[var(--s2,8px)] flex-wrap">
                         <span className="t-card text-[var(--ink)]">{b.name}</span>
-                        <span className="tabular-nums t-small bg-[var(--tile)] px-[var(--s2,8px)] h-[var(--badge-h,22px)] inline-flex items-center rounded-full text-[var(--ink)]">
-                          {b.code}
+                        <span className="tabular-nums t-cap text-[var(--muted)] font-mono">
+                          · {b.code}
                         </span>
                         {b.isMainBranch && (
-                          <span className="t-small font-semibold text-[var(--ink)] bg-[var(--tile)] px-[var(--s2,8px)] h-[var(--badge-h,22px)] inline-flex items-center rounded-full">
-                            {language === 'ar' ? 'المقر الرئيسي' : language === 'fr' ? 'Siège' : 'HQ'}
+                          <span className="t-cap font-semibold text-[var(--brand-text)]">
+                            · {language === 'ar' ? 'المقر الرئيسي' : language === 'fr' ? 'Siège' : 'HQ'}
                           </span>
                         )}
                       </div>
@@ -2809,9 +2809,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="t-cap text-[var(--muted)] px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] inline-flex items-center bg-[var(--panel)] rounded-full">
-                        {b.operationalStatus === 'maintenance'
-                          ? language === 'ar' ? 'صيانة' : language === 'fr' ? 'Maintenance' : 'Maintenance'
+                      <span className="t-cap font-medium text-[var(--muted)]">
+                        {b.operationalStatus === 'paused'
+                          ? language === 'ar' ? 'متوقف مؤقتاً' : language === 'fr' ? 'En pause' : 'Paused'
                           : language === 'ar' ? 'مفتوح' : language === 'fr' ? 'Ouvert' : 'Configured'}
                       </span>
                       <button
@@ -2891,11 +2891,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
                     <div className="flex items-center gap-[var(--s3,12px)]">
                       {isThisBrowser ? (
-                        <span className="t-small text-[var(--brand-text)] font-semibold bg-[var(--atr-hl)] px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] rounded-full inline-flex items-center">
+                        <span className="t-small text-[var(--brand-text)] font-semibold">
                           {language === 'ar' ? 'هذا المتصفح' : language === 'fr' ? 'Ce navigateur' : 'This Browser'}
                         </span>
                       ) : (
-                        <span className="t-cap text-[var(--muted)] bg-[var(--panel)] px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] rounded-full inline-flex items-center">
+                        <span className="t-cap text-[var(--muted)]">
                           {language === 'ar' ? 'مسجّل' : language === 'fr' ? 'Enregistré' : 'Registered'}
                         </span>
                       )}

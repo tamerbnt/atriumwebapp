@@ -147,7 +147,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       setError(null);
     } else {
       setError(res.message || t('phase2_sec_2fa_invalid_code', language));
-      if (res.locked) {
+      if ('locked' in res && res.locked) {
         setPending2fa(null);
         setTwoFaCode('');
         setPin('');

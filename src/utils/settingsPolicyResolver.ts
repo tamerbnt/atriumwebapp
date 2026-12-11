@@ -1,5 +1,5 @@
+import type { AppState } from '../services/store';
 import type {
-  AppState,
   BusinessCategory,
   BusinessCategoryConfig,
   BusinessSize,
@@ -36,6 +36,8 @@ export function isPlatformApiVisibleForCategory(
   const cat = normalizeCategoryKey(category);
   return cat !== 'freelance_solo';
 }
+
+export const isPlatformGovernanceEligibleCategory = isPlatformApiVisibleForCategory;
 
 export function isBranchesDevicesVisibleForCategory(
   category: BusinessCategory | string | undefined,
@@ -170,9 +172,12 @@ export function resolveOrganizationContextForCategory(params: {
     allowedNumberingDomains.push('vertical');
   }
 
-  const allowedTemplateFormats: PrintTemplatePaperFormat[] = ['a4', 'a5'];
+  const allowedTemplateFormats: PrintTemplatePaperFormat[] = ['a4'];
   if (capabilities.allows80mmThermal) {
     allowedTemplateFormats.push('80mm');
+  }
+  if (capabilities.channels.barcodeLabels || capabilities.channels.awb100x150 || cat === 'medical_clinic') {
+    allowedTemplateFormats.push('label');
   }
   if (capabilities.supportsClientCardStudio || capabilities.supportsStaffBadgeCard) {
     allowedTemplateFormats.push('cr80');
@@ -207,15 +212,15 @@ export interface CategoryBackupCountsSummary {
 }
 
 export function computeCategoryBackupCounts(
-  state: Partial<AppState>,
+  state: Partial<AppState> & Record<string, any>,
   businessId?: string,
   category?: BusinessCategory | string
 ): CategoryBackupCountsSummary {
   const cat = normalizeCategoryKey(category || 'pos_inventory');
   const bizBranches = new Set(
     (state.branches || [])
-      .filter((b) => !businessId || b.businessId === businessId)
-      .map((b) => b.id)
+      .filter((b: { businessId?: string }) => !businessId || b.businessId === businessId)
+      .map((b: { id: string }) => b.id)
   );
   const inBiz = (row: { businessId?: string; branchId?: string; facilityId?: string; deletedAt?: string }) => {
     if (row.deletedAt) return false;
@@ -225,12 +230,16 @@ export function computeCategoryBackupCounts(
     return ref ? bizBranches.has(ref) : false;
   };
 
+  const raw = state as Record<string, any>;
   const count = (arr?: any[]) => (Array.isArray(arr) ? arr.filter(inBiz).length : 0);
 
   const crmContacts = count(state.crmParties);
   const baseMembers = count(state.members);
   const freelanceClients = count(state.freelanceClients);
-  const patients = count(state.medicalPatients);
+  const b2bClients = count(state.b2bClients);
+  const pmClients = count(state.pmClients);
+  const rentalRenters = count(state.rentalRenters);
+  const patients = count(raw.medicalPatients);
   const students = count(state.eduStudents);
 
   const contactsCount =
@@ -240,15 +249,25 @@ export function computeCategoryBackupCounts(
       ? students + crmContacts
       : cat === 'freelance_solo'
       ? freelanceClients + crmContacts
+      : cat === 'trading_commercial'
+      ? b2bClients + crmContacts
+      : cat === 'project_milestone'
+      ? pmClients + crmContacts
+      : cat === 'rental_booking'
+      ? rentalRenters + crmContacts
       : baseMembers + freelanceClients + crmContacts;
 
   const inventoryOrAssetsCount =
     count(state.products) +
-    count(state.garageVehicles) +
-    count(state.reProperties) +
-    count(state.agriParcels) +
-    count(state.agriLivestock) +
-    count(state.mfgBomRecipes) +
+    count(state.rentableUnits) +
+    count(state.eduCourses) +
+    count(state.warehouses) +
+    count(state.pmCollateralCatalog) +
+    count(raw.garageVehicles) +
+    count(raw.reProperties) +
+    count(raw.agriParcels) +
+    count(raw.agriLivestock) +
+    count(raw.mfgBomRecipes) +
     count(state.contractorProjects);
 
   const operationsCount =
@@ -256,20 +275,31 @@ export function computeCategoryBackupCounts(
     count(state.appointments) +
     count(state.rentalBookings) +
     count(state.eduEnrollments) +
-    count(state.garageRepairOrders) +
+    count(state.pmProjects) +
+    count(state.garageOrders) +
+    count(raw.garageRepairOrders) +
     count(state.logisticsShipments) +
-    count(state.legalCases) +
+    count(state.legalMatters) +
+    count(state.notaryDeeds) +
+    count(raw.legalCases) +
     count(state.mfgOrders) +
     count(state.reLeases) +
-    count(state.medicalConsultations) +
-    count(state.agriCropCycles);
+    count(state.medicalPrescriptions) +
+    count(state.chifaClaims) +
+    count(raw.medicalConsultations) +
+    count(state.agriTickets) +
+    count(raw.agriCropCycles);
 
   const financialDocsCount =
     count(state.unifiedDocuments) +
     count(state.commercialDocs) +
+    count(state.purchaseDocs) +
     count(state.freelanceInvoices) +
-    count(state.contractorSituations) +
-    count(state.expenses);
+    count(state.freelanceExpenses) +
+    count(state.pmExpenses) +
+    count(state.contractorDgps) +
+    count(raw.contractorSituations) +
+    count(raw.expenses);
 
   return {
     contactsCount,

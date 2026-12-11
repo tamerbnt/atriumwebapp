@@ -1724,7 +1724,8 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Property Portfolio', 'Portefeuille Biens', 'محفظة العقارات'),
           description: L('Listed apartments, villas & locals', 'Biens enregistrés en portefeuille', 'العقارات المسجلة بالوكالة'),
           completed: ctx.reProperties.length >= 1,
-          targetTab: 'branches_devices',
+          targetTab: 'business_fiscal',
+          targetSection: 'category_rules',
           actionLabel: L('Review', 'Voir', 'عرض'),
         },
         {
@@ -1732,7 +1733,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Negotiators & Roles', 'Négociateurs & Direction', 'الوسطاء العقاريون'),
           description: L('Direction, agents & accounting roles', 'Direction, négociateurs & compta', 'الإدارة، الوسطاء والمحاسبة'),
           completed: hasTeam,
-          targetTab: 'branches_devices',
+          targetTab: 'roles_access',
           actionLabel: L('Team', 'Équipe', 'الفريق'),
         },
       ];

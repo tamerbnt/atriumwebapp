@@ -3,19 +3,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
 import { clearOfflineQueue, clearQuarantinedMutations } from '../../lib/supabase/offlineQueue';
-import { atriumActions, getGlobalState, loginWithPinAction, setLanguageAction, useAtriumActions, selectCurrentBiKpiDefinitionsFromState, selectCurrentBiReportSnapshotsFromState, selectCurrentBiSavedReportsFromState, selectCurrentBusinessConfigFromState, selectCurrentImportJobsFromState, selectCurrentImportMappingsFromState, selectCurrentProductsFromState, selectCurrentPlatformApiKeysFromState, selectCurrentPlatformApprovalRequestsFromState, selectCurrentPlatformApprovalRulesFromState, selectCurrentPlatformAttachmentsFromState, selectCurrentPlatformCustomFieldsFromState, selectCurrentPlatformPrintTemplatesFromState, selectCurrentPlatformWebhookDeliveriesFromState, selectCurrentPlatformWebhooksFromState, selectCurrentDataConsentsFromState, selectCurrentDataSubjectRequestsFromState, selectCurrentMembersFromState, selectCurrentSecurityPolicyFromState, selectCurrentSensitiveReadEventsFromState, useAtriumStore } from '../../services/store';
+import { atriumActions, getGlobalState, loginWithPinAction, setLanguageAction, useAtriumActions, selectCurrentBiKpiDefinitionsFromState, selectCurrentBiReportSnapshotsFromState, selectCurrentBiSavedReportsFromState, selectCurrentBusinessConfigFromState, selectCurrentProductsFromState, selectCurrentPlatformApiKeysFromState, selectCurrentPlatformApprovalRequestsFromState, selectCurrentPlatformApprovalRulesFromState, selectCurrentPlatformAttachmentsFromState, selectCurrentPlatformCustomFieldsFromState, selectCurrentPlatformPrintTemplatesFromState, selectCurrentPlatformWebhookDeliveriesFromState, selectCurrentPlatformWebhooksFromState, selectCurrentMembersFromState, selectCurrentSecurityPolicyFromState, useAtriumStore } from '../../services/store';
 import { evaluateBiKpiRegistry } from '../../utils/biKpiRegistry';
 import { canAccessRoute } from '../../utils/routePermissions';
 import { dzdToCentimes } from '../../utils/money';
 import { BiAnalyticsWorkspace } from '../../components/common/bi/BiAnalyticsWorkspace';
 import type { UnifiedDocument, Product, PurchaseDocument, ScfJournalEntry } from '../../types/index';
-import { buildImportErrorsReportCsv, buildSampleCsvForEntity, parseDelimitedCsv } from '../../utils/dataImportEngine';
-import { DataImportWorkspace } from '../../components/common/import/DataImportWorkspace';
 import { canPurgeAttachment, verifyApiKeyAccess, verifyWebhookSignature } from '../../utils/platformGovernanceEngine';
 import { PlatformGovernanceWorkspace } from '../../components/common/platform/PlatformGovernanceWorkspace';
 import { generateTotpToken } from '../../utils/securityPolicy';
 import { SecurityRbacWorkspace } from '../../components/common/security/SecurityRbacWorkspace';
-import { REMINDER_EVENT_CATALOG } from '../../utils/reminderEngine';
+import { getEligibleReminderEventsForCategory } from '../../utils/reminderEngine';
+import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
 import { ReminderEngineWorkspace } from '../../components/common/reminders/ReminderEngineWorkspace';
 import { computeBankCashReconciliation, computeGeneralLedger, computeTrialBalance, computeTvaG50AidReport, getG50PreparationDisclaimer } from '../../utils/scfAccountingEngine';
 import { ScfAccountingWorkspace } from '../../components/common/accounting/ScfAccountingWorkspace';
@@ -343,128 +342,6 @@ describe('Phase 2 Step 9 (6.10) — Unified BI KPI Registry, Cross-Vertical Repo
   });
 });
 });
-// --- Source: phase2DataImport.test.tsx ---
-describe("phase2DataImport.test.tsx", () => {
-function HookBridge({ onActions }: { onActions: (a: ReturnType<typeof useAtriumActions>) => void }) {
-  const actions = useAtriumActions();
-  onActions(actions);
-  return null;
-}
-
-describe('Phase 2 Step 6 (6.7) — CSV / Excel Data Import Integration', () => {
-  beforeEach(() => {
-    clearOfflineQueue();
-    clearQuarantinedMutations();
-    if (typeof localStorage !== 'undefined') {
-      localStorage.clear();
-    }
-    atriumActions.resetAllData();
-    setLanguageAction('en');
-    const pinResult = loginWithPinAction('1234');
-    expect(pinResult.success).toBe(true);
-  });
-
-  it('saves/deletes column mapping templates, imports products with skip duplicate policy, and rolls back atomically on chunk failure or manual rollback', () => {
-    let actions!: ReturnType<typeof useAtriumActions>;
-    renderToStaticMarkup(<HookBridge onActions={(a) => (actions = a)} />);
-
-    const saved = actions.saveImportColumnMapping({
-      entityType: 'products',
-      templateName: 'Supplier DZ CSV',
-      encoding: 'utf-8',
-      delimiter: ';',
-      duplicatePolicy: 'skip',
-      columnMap: { Name: 'name', SKU: 'sku', Price: 'priceAmount', Stock: 'stockQuantity' },
-    });
-    expect(selectCurrentImportMappingsFromState(getGlobalState(), 'products').some((m) => m.id === saved.id)).toBe(true);
-
-    const beforeProductsCount = selectCurrentProductsFromState(getGlobalState()).length;
-
-    const job1 = actions.commitDataImportBatch({
-      entityType: 'products',
-      fileName: 'products_batch1.csv',
-      encoding: 'utf-8',
-      delimiter: ';',
-      duplicatePolicy: 'skip',
-      mappingId: saved.id,
-      headers: ['Name', 'SKU', 'Price', 'Stock'],
-      rows: [
-        ['Creatine Monohydrate 300g', 'SKU-CREAT-300', '6800', '24'],
-        ['Invalid Negative', 'SKU-BAD', '-50', '5'],
-      ],
-      columnMap: saved.columnMap,
-      chunkSize: 100,
-    });
-
-    expect(job1.status).toBe('committed');
-    expect(job1.insertedRows).toBe(1);
-    expect(job1.errorRows).toBe(1);
-    expect(selectCurrentProductsFromState(getGlobalState()).length).toBe(beforeProductsCount + 1);
-
-    // Duplicate SKU skipped on second run with skip policy
-    const jobDup = actions.commitDataImportBatch({
-      entityType: 'products',
-      fileName: 'products_batch2_dupe.csv',
-      duplicatePolicy: 'skip',
-      headers: ['Name', 'SKU', 'Price'],
-      rows: [['Creatine Monohydrate 300g', 'SKU-CREAT-300', '7000']],
-      columnMap: { Name: 'name', SKU: 'sku', Price: 'priceAmount' },
-    });
-    expect(jobDup.status).toBe('committed');
-    expect(jobDup.skippedRows).toBe(1);
-    expect(jobDup.insertedRows).toBe(0);
-
-    // Simulated chunk 2 failure rolls back chunk 1 atomically
-    const jobFail = actions.commitDataImportBatch({
-      entityType: 'products',
-      fileName: 'products_fail_chunk2.csv',
-      duplicatePolicy: 'skip',
-      headers: ['Name', 'SKU', 'Price'],
-      rows: [
-        ['Row 1 Chunk 1', 'SKU-RB-1', '1200'],
-        ['Row 2 Chunk 2', 'SKU-RB-2', '1500'],
-      ],
-      columnMap: { Name: 'name', SKU: 'sku', Price: 'priceAmount' },
-      chunkSize: 1,
-      simulateFailChunkIndex: 1,
-    });
-    expect(jobFail.status).toBe('rolled_back');
-    expect(selectCurrentProductsFromState(getGlobalState()).length).toBe(beforeProductsCount + 1);
-
-    // Manual rollback of job1 removes the created product cleanly
-    actions.rollbackDataImportJob(job1.id, 'Test cleanup');
-    const updatedJob1 = selectCurrentImportJobsFromState(getGlobalState()).find((j) => j.id === job1.id);
-    expect(updatedJob1?.status).toBe('rolled_back');
-    expect(selectCurrentProductsFromState(getGlobalState()).length).toBe(beforeProductsCount);
-
-    actions.deleteImportColumnMapping(saved.id);
-    expect(selectCurrentImportMappingsFromState(getGlobalState(), 'products').some((m) => m.id === saved.id)).toBe(false);
-  });
-
-  it('produces formula-safe sample & error CSVs and renders DataImportWorkspace cleanly in SSR', () => {
-    const sample = buildSampleCsvForEntity('members');
-    const parsed = parseDelimitedCsv(sample, ',');
-    expect(parsed.headers).toContain('fullName');
-    expect(parsed.rows.length).toBe(1);
-
-    const errCsv = buildImportErrorsReportCsv([
-      {
-        rowNumber: 3,
-        column: 'phone',
-        errorCode: 'INVALID_PHONE',
-        messageEn: 'Bad phone',
-        messageFr: 'Téléphone invalide',
-        messageAr: 'هاتف غير صالح',
-        rawValue: '=cmd|calc',
-      },
-    ]);
-    expect(errCsv).toContain("'=cmd|calc");
-
-    const html = renderToStaticMarkup(<DataImportWorkspace />);
-    expect(html).toContain('CSV &amp; Excel Data Import Center');
-  });
-});
-});
 // --- Source: phase2PlatformGovernance.test.tsx ---
 describe("phase2PlatformGovernance.test.tsx", () => {
 function HookBridge({ onActions }: { onActions: (a: ReturnType<typeof useAtriumActions>) => void }) {
@@ -759,21 +636,23 @@ describe('Phase 2 Step 8 (6.9) — Maker-Checker, Attachments, Custom Schema, AP
     expect(afterRevoke.ok).toBe(false);
   });
 
-  it('renders PlatformGovernanceWorkspace across EN, FR, and AR locales cleanly', () => {
+  it('renders PlatformGovernanceWorkspace Coming Soon overview across EN, FR, and AR locales cleanly', () => {
     setLanguageAction('en');
     const htmlEn = renderToStaticMarkup(<PlatformGovernanceWorkspace />);
     expect(htmlEn).toContain('Platform Governance &amp; Integrations');
-    expect(htmlEn).toContain('Approval Threshold Rules');
+    expect(htmlEn).toContain('Coming Soon');
     expect(htmlEn).not.toContain('phase2_plat_');
 
     setLanguageAction('fr');
     const htmlFr = renderToStaticMarkup(<PlatformGovernanceWorkspace />);
     expect(htmlFr).toContain('Gouvernance Plateforme &amp; Intégrations');
+    expect(htmlFr).toContain('Bientôt disponible');
     expect(htmlFr).not.toContain('phase2_plat_');
 
     setLanguageAction('ar');
     const htmlAr = renderToStaticMarkup(<PlatformGovernanceWorkspace />);
     expect(htmlAr).toContain('حوكمة المنصة والتكاملات');
+    expect(htmlAr).toContain('قريباً');
     expect(htmlAr).not.toContain('phase2_plat_');
   });
 });
@@ -786,7 +665,7 @@ function HookBridge({ onActions }: { onActions: (a: ReturnType<typeof useAtriumA
   return null;
 }
 
-describe('Phase 2 Step 7 (6.8) — RBAC, Owner 2FA, PIN Lockout & Law 18-07 Integration', () => {
+describe('Phase 2 Step 7 (6.8) — RBAC, Owner 2FA & PIN Lockout Integration', () => {
   beforeEach(() => {
     setPhase2_5EnabledForTests(true);
     clearOfflineQueue();
@@ -911,82 +790,23 @@ describe('Phase 2 Step 7 (6.8) — RBAC, Owner 2FA, PIN Lockout & Law 18-07 Inte
     expect((lockedAttempt.remainingSeconds || 0) >= 100).toBe(true);
   });
 
-  it('records Law 18-07 consents, processes DSR export/erasure, and deduplicates sensitive reads', () => {
-    let actions!: ReturnType<typeof useAtriumActions>;
-    renderToStaticMarkup(<HookBridge onActions={(a) => (actions = a)} />);
-
-    const targetMember = selectCurrentMembersFromState(getGlobalState())[0];
-    expect(targetMember).toBeTruthy();
-
-    const consent = actions.captureDataConsent({
-      subjectType: 'member',
-      subjectId: targetMember.id,
-      subjectName: targetMember.fullName,
-      purpose: 'Client file & access control',
-      legalBasis: 'consent',
-      consentMethod: 'digital_pin',
-    });
-    expect(consent.status).toBe('granted');
-    expect(selectCurrentDataConsentsFromState(getGlobalState()).some((c) => c.id === consent.id)).toBe(true);
-
-    actions.withdrawDataConsent(consent.id);
-    const withdrawn = selectCurrentDataConsentsFromState(getGlobalState()).find((c) => c.id === consent.id);
-    expect(withdrawn?.status).toBe('withdrawn');
-
-    const dsr = actions.createDataSubjectRequest({
-      subjectType: 'member',
-      subjectId: targetMember.id,
-      subjectName: targetMember.fullName,
-      requestType: 'export',
-      reason: 'Art. 32 portable export request',
-    });
-    expect(selectCurrentDataSubjectRequestsFromState(getGlobalState()).some((r) => r.id === dsr.id)).toBe(true);
-
-    const exported = actions.processDataSubjectRequestAction({ requestId: dsr.id, action: 'export' });
-    expect(exported.ok).toBe(true);
-    expect(exported.exportPayload?.counts?.members).toBeGreaterThanOrEqual(1);
-
-    const eraseReq = actions.createDataSubjectRequest({
-      subjectType: 'member',
-      subjectId: targetMember.id,
-      subjectName: targetMember.fullName,
-      requestType: 'erase',
-      reason: 'Customer erasure request',
-    });
-    const erased = actions.processDataSubjectRequestAction({ requestId: eraseReq.id, action: 'erase' });
-    expect(erased.ok).toBe(true);
-    const updatedMember = getGlobalState().members.find((m) => m.id === targetMember.id);
-    expect(updatedMember?.fullName.startsWith('[ERASED-')).toBe(true);
-
-    // Sensitive read audit dedupes within 10s window
-    const read1 = actions.recordSensitiveDataRead({
-      category: 'medical_clinic',
-      screen: 'members',
-    });
-    const read2 = actions.recordSensitiveDataRead({
-      category: 'medical_clinic',
-      screen: 'members',
-    });
-    expect(read1?.targetTable).toBe('medical_patients');
-    expect(read2).toBeNull();
-    expect(selectCurrentSensitiveReadEventsFromState(getGlobalState()).length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('renders SecurityRbacWorkspace cleanly across EN, FR, and AR locales with Law 18-07 non-certification disclaimer without legacy RBAC matrix', () => {
+  it('renders SecurityRbacWorkspace cleanly across EN, FR, and AR locales without legacy RBAC or Law 18-07 views', () => {
     setLanguageAction('en');
     const htmlEn = renderToStaticMarkup(<SecurityRbacWorkspace />);
-    expect(htmlEn).toContain('Security &amp; Data Protection Aid');
     expect(htmlEn).toContain('2FA &amp; Session Policy');
+    expect(htmlEn).toContain('TOTP · PIN');
     expect(htmlEn).not.toContain('RBAC Permission Matrix');
+    expect(htmlEn).not.toContain('Law 18-07');
 
     setLanguageAction('fr');
     const htmlFr = renderToStaticMarkup(<SecurityRbacWorkspace />);
-    expect(htmlFr).toContain('Sécurité &amp; Aide Loi 18-07');
+    expect(htmlFr).toContain('2FA &amp; Politique Session');
     expect(htmlFr).not.toContain('Matrice des Permissions RBAC');
+    expect(htmlFr).not.toContain('Loi 18-07');
 
     setLanguageAction('ar');
     const htmlAr = renderToStaticMarkup(<SecurityRbacWorkspace />);
-    expect(htmlAr).toContain('الأمان وحماية المعطيات');
+    expect(htmlAr).toContain('2FA وسياسة الجلسة');
     expect(htmlAr).not.toContain('مصفوفة صلاحيات الأدوار');
   });
 });
@@ -1018,9 +838,12 @@ describe('Phase 2 Step 4 (6.5): Reminder & Notification Engine', () => {
     setPhase2_5EnabledForTests(null);
   });
 
-  it('seeds all 13 event rules + Africa/Algiers quiet hours and triggers idempotent notifications without duplicates', () => {
+  it('seeds category-scoped event rules + Africa/Algiers quiet hours and triggers idempotent notifications without duplicates', () => {
     const initialSnap = readStoreSnapshot();
-    expect(initialSnap.reminderRules).toHaveLength(13);
+    const cfg = selectCurrentBusinessConfigFromState(getGlobalState());
+    const caps = resolveCategoryCapabilities('membership_session', 'owner', cfg);
+    const expectedEvents = getEligibleReminderEventsForCategory('membership_session', caps);
+    expect(initialSnap.reminderRules).toHaveLength(expectedEvents.length);
     expect(initialSnap.reminderQuietHours.timezone).toBe('Africa/Algiers');
 
     const nowIso = '2026-11-26T10:00:00.000Z';
@@ -1124,11 +947,13 @@ describe('Phase 2 Step 4 (6.5): Reminder & Notification Engine', () => {
 
     const snapAfterFlush = readStoreSnapshot();
     const flushedWa = snapAfterFlush.reminderDeliveryLogs.find((l) => l.id === waLog?.id);
-    expect(flushedWa?.status).toBe('sent');
+    expect(flushedWa?.status).toBe('scheduled');
     expect(flushedWa?.crmCommLogId).toBeDefined();
-    expect(
-      snapAfterFlush.crmCommunicationLogs.some((c) => c.id === flushedWa?.crmCommLogId)
-    ).toBe(true);
+    const flushedComm = snapAfterFlush.crmCommunicationLogs.find(
+      (c) => c.id === flushedWa?.crmCommLogId
+    );
+    expect(flushedComm).toBeDefined();
+    expect(flushedComm?.status).toBe('queued');
 
     // Now test CRM opt-out enforcement on an opted-out member
     atriumActions.addMember({
@@ -1170,19 +995,23 @@ describe('Phase 2 Step 4 (6.5): Reminder & Notification Engine', () => {
     expect(karimInApp?.status).toBe('sent');
   });
 
-  it('renders ReminderEngineWorkspace with quiet hours controls, all 13 event rules, and delivery log', () => {
+  it('renders ReminderEngineWorkspace with quiet hours controls, category-scoped event rules, and delivery log', () => {
     atriumActions.runReminderEngineScan({
       nowIso: '2026-11-26T10:00:00.000Z',
       showSummaryToast: false,
     });
+
+    const cfg = selectCurrentBusinessConfigFromState(getGlobalState());
+    const caps = resolveCategoryCapabilities('membership_session', 'owner', cfg);
+    const expectedEvents = getEligibleReminderEventsForCategory('membership_session', caps);
 
     const html = renderToStaticMarkup(<ReminderEngineWorkspace />);
     expect(html).toContain('data-testid="reminder-engine-workspace"');
     expect(html).toContain('data-testid="reminder-quiet-hours-panel"');
     expect(html).toContain('data-testid="reminder-rules-list"');
     expect(html).toContain('data-testid="reminder-delivery-log-panel"');
-    for (const meta of REMINDER_EVENT_CATALOG) {
-      expect(html).toContain(`reminder-rule-row-${meta.eventType}`);
+    for (const eventType of expectedEvents) {
+      expect(html).toContain(`reminder-rule-row-${eventType}`);
     }
   });
 });

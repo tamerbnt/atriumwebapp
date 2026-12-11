@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { resolveBatchSelection, formatBatchSelectionWarning, evaluateClassEnrollment, planWeekDuplication, prepareDepositReceiptPrint, isInspectionEditable, buildRealEstateInspectionShareText, buildScrapNcrArtifacts } from './step5Actions';
 import { appendEduAttendanceChange, buildPersistedChairStation, clampPartialRefundItems, computeDrawerExpectedCentimes, computeElapsedMinutesFromIso, dedupeEduAttendanceRecords, evaluateMemberCheckIn, evaluateProvisionalZReportDrift, requiresVarianceManagerPin } from './step6Persistence';
 import { clearPinLockoutsForTests, getPinLockStatus, issueActingStaffToken, recordFailedPinAttempt, verifyActingStaffToken } from '../server/actingStaffAuth';
-import { enqueueNotificationForDispatch, getDeadLetterAlerts, resetWorkerDispatchForTests, runReminderWorkerTick } from '../server/workerDispatch';
 import { checkCgnatRateLimit, createPublicSiteSubmission, listSubmissionsForSite, lookupCustomerTrackingStatus, renderDisabledOrSuspendedSiteHtml, renderPublishedPublicSiteHtml, resetPublicSiteStoreForTests, syncPublicSiteSnapshotToServer } from '../server/publicSiteEngine';
 import { CATEGORY_WEBSITE_TEMPLATES, buildTaskDedupeKey, computeChecklistCompletionRate, computeNeutralTaskCounts, computeNextRecurrenceDate, escapeHtml, evaluateAutomationRuleWithSafetyValves, extractConfiguredSocialLinks, formatNotificationForExternalChannel, getCategoryWebsiteTemplate, normalizeSocialUrl, sanitizeCsvCell, sanitizePublicHref } from './categoryContextRegistry';
 import { tasksService } from '../lib/supabase/services/tasksService';
@@ -682,9 +681,7 @@ test('Africa/Algiers recurrence skips weekends & holidays, routine rate, and neu
   ]);
 });
 
-test('Medical/legal external notification redaction and idempotent worker dispatch with dead-letter alert', async () => {
-  resetWorkerDispatchForTests();
-
+test('Medical/legal external notification redaction strips PHI and client identifiers', () => {
   const medSafe = formatNotificationForExternalChannel({
     category: 'medical_clinic',
     kind: 'task_assigned',
@@ -705,37 +702,6 @@ test('Medical/legal external notification redaction and idempotent worker dispat
     channel: 'email',
   });
   assert.ok(!legalSafe.title.includes('SARL XYZ'));
-
-  // Idempotent dispatch + dead-lettering after 3 failed attempts
-  enqueueNotificationForDispatch({
-    notificationId: 'notif_dl_1',
-    accountId: 'acc_1',
-    businessId: 'biz_med_1',
-    category: 'medical_clinic',
-    staffId: 'stf_1',
-    kind: 'task_assigned',
-    title: 'Sensitive Patient Task',
-    body: 'Private text',
-    language: 'fr',
-    channels: ['email'],
-    pushSubscriptions: [],
-    dueDispatchAt: new Date(Date.now() - 10_000).toISOString(),
-  });
-
-  for (let i = 0; i < 4; i++) {
-    const res = await runReminderWorkerTick({ simulateChannelFailure: 'email' });
-    assert.equal(res.failed, 1);
-  }
-  const fifth = await runReminderWorkerTick({ simulateChannelFailure: 'email' });
-  assert.equal(fifth.deadLettered, 1);
-
-  const alerts = getDeadLetterAlerts('biz_med_1');
-  assert.equal(alerts.length, 1);
-  assert.equal(alerts[0].notificationId, 'notif_dl_1');
-
-  // Re-running after dead_lettered skips duplicate
-  const fourth = await runReminderWorkerTick({});
-  assert.equal(fourth.skippedDuplicate, 1);
 });
 
 test('Websites across all 16 verticals: live price/stock sync, Accept-only stock deduction, 503 disabled mode, CSV/XSS sanitization & source=website', async () => {

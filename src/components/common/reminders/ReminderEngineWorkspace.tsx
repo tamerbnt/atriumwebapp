@@ -87,8 +87,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
     (s) => ({
       language: s.language,
       currentBusiness: s.businesses.find((b) => b.id === s.currentBusinessId),
-      currentBusinessConfig:
-        s.businessConfigs?.[s.currentBusinessId] || s.businessConfig,
+      currentBusinessConfig: s.businessConfigs?.[s.currentBusinessId],
       quietHours: selectCurrentReminderQuietHoursFromState(s),
       rules: selectCurrentReminderRulesFromState(s),
       logs: selectCurrentReminderDeliveryLogsFromState(s),
@@ -112,8 +111,8 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
 
   const category = currentBusiness?.category || 'membership_session';
   const capabilities = useMemo(
-    () => resolveCategoryCapabilities(currentBusinessConfig, category),
-    [currentBusinessConfig, category]
+    () => resolveCategoryCapabilities(category, 'owner', currentBusinessConfig),
+    [category, currentBusinessConfig]
   );
   const remindersEligible = useMemo(
     () => isRemindersEligibleCategory(category, capabilities),

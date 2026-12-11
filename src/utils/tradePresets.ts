@@ -1965,7 +1965,10 @@ function buildTradePreset(trade: CatalogBusinessTrade): TradePreset {
         ar: `تحقق من العناصر الأولية وإعدادات الفرع`,
       },
       actionLabel: { en: 'Review', fr: 'Voir', ar: 'معاينة' },
-      targetTab: trade.category === 'freelance_solo' ? 'business_fiscal' : 'branches_devices',
+      targetTab:
+        trade.category === 'freelance_solo' || trade.category === 'real_estate'
+          ? 'business_fiscal'
+          : 'branches_devices',
     },
     {
       id: `${trade.id}_team`,
@@ -1980,7 +1983,10 @@ function buildTradePreset(trade: CatalogBusinessTrade): TradePreset {
         ar: `تعيين رموز PIN وصلاحيات كل منصب عمل`,
       },
       actionLabel: { en: 'Team', fr: 'Équipe', ar: 'الفريق' },
-      targetTab: trade.category === 'freelance_solo' ? 'roles_access' : 'branches_devices',
+      targetTab:
+        trade.category === 'freelance_solo' || trade.category === 'real_estate'
+          ? 'roles_access'
+          : 'branches_devices',
     },
   ];
 

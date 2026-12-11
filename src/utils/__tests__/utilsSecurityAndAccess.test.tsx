@@ -7,7 +7,6 @@ import { syncCoordinator } from '../../lib/supabase/syncCoordinator';
 import { realtimeService } from '../../lib/supabase/services/realtimeService';
 import { canAccessRoute, getEffectivePermissionContext, getAllowedRoutesForCategoryRole, getScreenAccessMode, isWebsiteScopedToInboxOnly, resolveSemanticRoute, recordRouteAccessDenied, getRouteAccessDeniedLogs, clearRouteAccessDeniedLogs } from '../routePermissions';
 import { MemberSlideOverInspector } from '../../components/screens/membership/MemberSlideOverInspector';
-import { PayrollMigrationDryRunPanel } from '../../components/common/staff/PayrollMigrationDryRunPanel';
 import { atriumActions, loginWithPinAction, setLanguageAction, getGlobalState, selectCurrentBusinessConfigFromState, useAtriumStore, setScreenAction, switchBusinessAction, setActivePmRoleAction, useAtriumSelector } from '../../services/store';
 import type { Member, BusinessCategory, BusinessSize } from '../../types/index';
 import { getAllRolesForCategory, getStandardRolesForCategorySize, getAdvancedRolesForCategorySize, getDefaultRoleForCategorySize, filterRbacRolesForSize, getRoleDefinition, normalizeCategoryKey, resolveBusinessSize, mapStaffRoleToSwitcherState, ROLE_DEFINITIONS_BY_CATEGORY } from '../roleCatalog';
@@ -200,16 +199,6 @@ describe('Phase 2-5 Activation & Emergency Rollback Quarantine (A5, 3.1, 3.2)', 
     expect(html).toContain('data-testid="member-3-2-new-invoice-btn"');
     expect(html).not.toContain('Not available yet');
   });
-
-  it('keeps Step 7a Dry-Run Inspector reachable while Step 7b backfill trigger remains locked', () => {
-    const pin = loginWithPinAction('1234');
-    expect(pin.success).toBe(true);
-
-    const html = renderToStaticMarkup(<PayrollMigrationDryRunPanel language="en" />);
-    expect(html).toContain('Dry-Run');
-    expect(html).toContain('step7b-execute-backfill-btn');
-    expect(html).toContain('disabled=""');
-  });
 });
 });
 // --- Source: roleCatalog.test.ts ---
@@ -336,12 +325,12 @@ describe('Size-Aware Role & Permission Catalog (All 16 Categories x 4 Sizes)', (
       canAccessRoute('trading_commercial', { activeTradingRole: 'credit_controller' }, 'staff')
     ).toBe(false);
 
-    // medical_clinic: dpo_compliance_officer has Law 18-07 settings & history, not finance
+    // medical_clinic: caisse_facturation has finance & scheduler, not staff
     expect(
-      canAccessRoute('medical_clinic', { activeMedicalRole: 'dpo_compliance_officer' }, 'settings')
+      canAccessRoute('medical_clinic', { activeMedicalRole: 'caisse_facturation' }, 'finance')
     ).toBe(true);
     expect(
-      canAccessRoute('medical_clinic', { activeMedicalRole: 'dpo_compliance_officer' }, 'finance')
+      canAccessRoute('medical_clinic', { activeMedicalRole: 'caisse_facturation' }, 'staff')
     ).toBe(false);
 
     // rental_booking: logistics_tech has scheduler/shop, not finance
@@ -363,8 +352,8 @@ describe('Size-Aware Role & Permission Catalog (All 16 Categories x 4 Sizes)', (
     expect(mapStaffRoleToSwitcherState('trading_commercial', 'credit_controller').activeTradingRole).toBe(
       'credit_controller'
     );
-    expect(mapStaffRoleToSwitcherState('medical_clinic', 'dpo_compliance_officer').activeMedicalRole).toBe(
-      'dpo_compliance_officer'
+    expect(mapStaffRoleToSwitcherState('medical_clinic', 'caisse_facturation').activeMedicalRole).toBe(
+      'caisse_facturation'
     );
     expect(mapStaffRoleToSwitcherState('rental_booking', 'fleet_auditor').activeRentalRole).toBe(
       'fleet_auditor'

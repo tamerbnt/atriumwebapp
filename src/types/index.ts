@@ -6528,11 +6528,13 @@ export type BusinessTaxRegime = 'reel' | 'ifu' | 'exonere';
 
 export type FiscalYearNaming = 'opening_year' | 'closing_year';
 
+export type FiscalClosureMode = 'warn' | 'strict';
+
 export interface FiscalCalendarConfig {
   fiscalStartMonth: number; // 1-12
   fiscalStartDay: number; // 1-31
   fiscalYearNaming: FiscalYearNaming;
-  closureMode?: 'warn' | 'strict';
+  closureMode?: FiscalClosureMode;
   softClosedUntil?: string; // YYYY-MM-DD
   hardClosedUntil?: string; // YYYY-MM-DD
   hardClosedAt?: string;
