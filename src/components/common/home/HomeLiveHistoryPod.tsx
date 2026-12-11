@@ -99,7 +99,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
       title={title || strings.historiqueTitle}
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
       badge={
-        <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--chip)] text-[var(--ink)]">
+        <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--atr-hl)] text-[var(--brand-text)]">
           {filteredEvents.length} {strings.historiqueEventsCount}
         </span>
       }

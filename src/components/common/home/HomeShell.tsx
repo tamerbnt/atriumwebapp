@@ -329,13 +329,13 @@ export const HomeShell: React.FC<HomeShellProps> = ({
             <div
               aria-hidden="true"
               data-sq="tile-lg"
-              data-sq-border="none"
-              className="relative w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[var(--tile)] flex items-center justify-center text-[var(--ink)] shrink-0"
+              data-sq-border="solid"
+              className="relative w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[color-mix(in_srgb,var(--pri)_14%,var(--tile))] [--sq-stroke:color-mix(in_srgb,var(--brand-text)_24%,var(--line))] flex items-center justify-center text-[var(--brand-text)] shrink-0 transition-colors duration-200"
             >
               <Compass size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
 
-            <div className="min-w-0 flex-1 flex items-center">
+            <div className="min-w-0 flex-1 flex items-center gap-[var(--s2,8px)]">
               <h1 className="t-page text-[var(--ink)] truncate">
                 {greeting}
                 {firstName ? (
@@ -347,6 +347,12 @@ export const HomeShell: React.FC<HomeShellProps> = ({
                   </>
                 ) : null}
               </h1>
+              {!firstName && (
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full bg-[var(--pri)] shrink-0"
+                />
+              )}
             </div>
           </div>
 

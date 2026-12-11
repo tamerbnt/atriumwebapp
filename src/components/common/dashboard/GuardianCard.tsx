@@ -36,7 +36,7 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
 }) => {
   const [isEnabled, setIsEnabled] = useState(isActive && defaultEnabled);
 
-  const activeColor = color || gaugeColor || '#10B981';
+  const activeColor = color || gaugeColor || 'var(--brand-on-dark, var(--logo))';
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (score / 100) * circumference;
@@ -53,7 +53,7 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
         data-surface="dark"
         data-sq="card"
         data-sq-border="solid"
-        className="bg-[var(--hero)] rounded-[var(--r-card,16px)] p-[var(--card-pad,20px)] card-opt [--sq-stroke:var(--sq-stroke-obsidian)] text-[var(--hero-t)] relative overflow-hidden flex flex-col justify-between gap-[var(--card-body-gap,20px)] h-full"
+        className="bg-[var(--hero)] rounded-[var(--r-card,16px)] p-[var(--card-pad,20px)] card-opt [--sq-stroke:color-mix(in_srgb,var(--brand-on-dark,var(--logo))_26%,rgba(255,255,255,0.14))] text-[var(--hero-t)] relative overflow-hidden flex flex-col justify-between gap-[var(--card-body-gap,20px)] h-full"
       >
         {/* Top row: Title and Toggle */}
         <div className="flex items-center justify-between gap-[var(--card-head-gap,12px)]">
@@ -86,7 +86,7 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
             >
               <div
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isEnabled ? 'bg-emerald-500' : 'bg-black/40'
+                  isEnabled ? 'bg-[var(--brand-on-dark,var(--logo))]' : 'bg-black/40'
                 }`}
               />
             </div>
@@ -135,7 +135,7 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
 
         {/* Bottom status indicator */}
         <div className="flex items-center justify-between pt-[var(--footer-gap,16px)] border-t border-[var(--hero-line)] text-[var(--hero-m)]">
-          <span className="t-small text-emerald-400">
+          <span className="t-small text-[var(--brand-on-dark,var(--logo))]">
             {statusText || 'Active'}
           </span>
           <span className="t-cap text-[var(--hero-m)] tabular-nums">

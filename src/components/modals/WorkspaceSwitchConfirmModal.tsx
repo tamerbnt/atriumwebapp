@@ -179,8 +179,10 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
             '--sq-stroke': 'rgba(251, 248, 245, 0.12)',
           } as React.CSSProperties
         }
-        className="relative w-full max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+        className="relative w-full max-h-[90vh] overflow-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
       >
+        <div className="atr-obsidian-dot-matrix atr-obsidian-dot-matrix--modal" aria-hidden="true" />
+
         <button
           type="button"
           data-no-liquid="true"
@@ -191,7 +193,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
           <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
-        <div className="flex flex-col">
+        <div className="max-h-[90vh] overflow-y-auto overflow-x-hidden flex flex-col">
           {/* Category-native V7 radiating halo illustration */}
           <V7ModalHaloArtwork
             category={targetCategory}
@@ -199,7 +201,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
             accentHex={emblemSpec.accentHex}
             motionTier={motionTier}
             isRtl={isRtl}
-            className="h-[212px] sm:h-[236px]"
+            className="h-[212px] sm:h-[236px] relative z-[3]"
           />
 
           <div className="px-6 sm:px-8 pb-7 -mt-3 relative z-10 flex flex-col items-center text-center">

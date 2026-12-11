@@ -318,8 +318,10 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
             '--sq-stroke': 'rgba(251, 248, 245, 0.12)',
           } as React.CSSProperties
         }
-        className="relative w-full max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+        className="relative w-full max-h-[90vh] overflow-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
       >
+        <div className="atr-obsidian-dot-matrix atr-obsidian-dot-matrix--modal" aria-hidden="true" />
+
         {/* Top-corner close control (>= 40px touch target) */}
         <button
           type="button"
@@ -331,8 +333,9 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
           <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
+        <div className="max-h-[90vh] overflow-y-auto overflow-x-hidden flex flex-col">
         {networkMode === 'force_skeleton' ? (
-          <div className="p-8 flex flex-col items-center gap-5 animate-pulse">
+          <div className="p-8 relative z-10 flex flex-col items-center gap-5 animate-pulse">
             <div className="w-full h-[220px] rounded-[16px] bg-white/5" />
             <div className="w-48 h-8 rounded bg-white/10" />
             <div className="w-72 h-4 rounded bg-white/5" />
@@ -349,7 +352,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
               isRtl={isRtl}
               isAlertState={ctx.isAlertState}
               isCelebration={isCelebration}
-              className="h-[228px] sm:h-[256px]"
+              className="h-[228px] sm:h-[256px] relative z-[3]"
             />
 
             {/* 01 · Centered Stack */}
@@ -741,6 +744,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
             </div>
           </div>
         )}
+        </div>
       </div>
     </KineticModalShell>
   );

@@ -1,4 +1,4 @@
-import type { BusinessCategory } from '../../types/index';
+import type { AppPalette, AppTheme, BusinessCategory } from '../../types/index';
 import type { EmblemFamily, EmblemGenerator } from '../guideTypes';
 
 export const V7_SPECTRUM_HUES = [
@@ -12,6 +12,124 @@ export const V7_SPECTRUM_HUES = [
 export const V7_DARK_GROUND = '#100D0B';
 export const V7_WARM_IVORY = '#FBF8F5';
 export const V7_CORE_CREAM = '#F2B632';
+
+export interface HeroPaletteThemeColors {
+  hero: string;
+  heroT: string;
+  heroM: string;
+  accent: string;
+  pri: string;
+}
+
+export const HERO_PALETTE_COLORS: Record<AppPalette, Record<AppTheme, HeroPaletteThemeColors>> = {
+  default: {
+    light: { hero: '#17130F', heroT: '#FBF8F5', heroM: '#A99E92', accent: '#FF8F63', pri: '#C9461F' },
+    dark: { hero: '#171513', heroT: '#FBF8F5', heroM: '#A99E92', accent: '#FF8F63', pri: '#E8643F' },
+  },
+  calm: {
+    light: { hero: '#2E4740', heroT: '#F2F5F2', heroM: '#C6D8CE', accent: '#A9D4C0', pri: '#33695A' },
+    dark: { hero: '#25423A', heroT: '#F2F7F4', heroM: '#B5CCC1', accent: '#8CCBB0', pri: '#5FB39A' },
+  },
+  color: {
+    light: { hero: '#3A1F8A', heroT: '#FFFFFF', heroM: '#E0D4FF', accent: '#FFB36B', pri: '#D2331F' },
+    dark: { hero: '#4A2BB0', heroT: '#FFFFFF', heroM: '#DCD0FF', accent: '#FFB36B', pri: '#FF6A4D' },
+  },
+  pro: {
+    light: { hero: '#0E1A2B', heroT: '#FFFFFF', heroM: '#B9C6D8', accent: '#7FA3F5', pri: '#1E4AB8' },
+    dark: { hero: '#1B2B47', heroT: '#FFFFFF', heroM: '#AFC0D8', accent: '#7FA3F5', pri: '#5B8CFF' },
+  },
+  dune: {
+    light: { hero: '#3B4222', heroT: '#FBF6E8', heroM: '#D3D8B0', accent: '#E9B44C', pri: '#B8501F' },
+    dark: { hero: '#3F4A22', heroT: '#FBF6E8', heroM: '#D3D8B0', accent: '#E9B44C', pri: '#E8884F' },
+  },
+  orchid: {
+    light: { hero: '#3B2570', heroT: '#FFFFFF', heroM: '#D9CCF2', accent: '#F5A9D6', pri: '#C21AA5' },
+    dark: { hero: '#4A2C94', heroT: '#FFFFFF', heroM: '#DCCFF7', accent: '#F5A9D6', pri: '#F062D6' },
+  },
+  cobalt: {
+    light: { hero: '#1B3A9A', heroT: '#FFFFFF', heroM: '#C7D4F7', accent: '#93B4FF', pri: '#FFC21A' },
+    dark: { hero: '#1F3FA8', heroT: '#FFFFFF', heroM: '#CBD8FA', accent: '#9DBBFF', pri: '#FFC21A' },
+  },
+  mocha: {
+    light: { hero: '#4A2C1C', heroT: '#FFF8EF', heroM: '#E2CBB4', accent: '#F2B974', pri: '#E7A55B' },
+    dark: { hero: '#5A3520', heroT: '#FFF8EF', heroM: '#E6D0B8', accent: '#F5C48A', pri: '#EDB06A' },
+  },
+  emerald: {
+    light: { hero: '#0D5C43', heroT: '#FFFFFF', heroM: '#BFE3D1', accent: '#F2C14E', pri: '#0B7A55' },
+    dark: { hero: '#0F6A4C', heroT: '#FFFFFF', heroM: '#C4E8D7', accent: '#FAE08E', pri: '#3DDC97' },
+  },
+  signal: {
+    light: { hero: '#16181D', heroT: '#FFFFFF', heroM: '#B6BAC4', accent: '#FF7A70', pri: '#D92419' },
+    dark: { hero: '#4A130E', heroT: '#FFFFFF', heroM: '#E8BDB8', accent: '#FF9A92', pri: '#FF4B3E' },
+  },
+  glacier: {
+    light: { hero: '#24506B', heroT: '#FFFFFF', heroM: '#C4DCEA', accent: '#9BE0FE', pri: '#2AB4F2' },
+    dark: { hero: '#1F5A7E', heroT: '#FFFFFF', heroM: '#C6E0EF', accent: '#9BE0FE', pri: '#5CC8FA' },
+  },
+  ruby: {
+    light: { hero: '#9C1118', heroT: '#FFFFFF', heroM: '#FAD2CF', accent: '#FFD2CE', pri: '#D01C22' },
+    dark: { hero: '#A8141A', heroT: '#FFFFFF', heroM: '#FAD2CF', accent: '#FFD8D4', pri: '#FF5A52' },
+  },
+};
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const expanded = clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean;
+  const num = parseInt(expanded, 16);
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function resolveHeroPaletteArtworkColors(
+  palette: AppPalette = 'default',
+  theme: AppTheme = 'light'
+): {
+  ground: string;
+  ink: string;
+  muted: string;
+  cream: string;
+  accent: string;
+  pri: string;
+  priVivid: string;
+  palette5: [string, string, string, string, string];
+  spectrum6: [string, string, string, string, string, string];
+} {
+  const palSet = HERO_PALETTE_COLORS[palette] || HERO_PALETTE_COLORS.default;
+  const tokens = palSet[theme === 'dark' ? 'dark' : 'light'];
+  const priVivid = shiftHexHsl(tokens.pri, 0, 0.08, 0.14);
+  const accentWarm = shiftHexHsl(tokens.accent, -24, 0.04, 0.02);
+  const accentCool = shiftHexHsl(tokens.accent, 28, 0.05, 0.03);
+
+  const palette5: [string, string, string, string, string] = [
+    tokens.accent,
+    priVivid,
+    accentWarm,
+    V7_CORE_CREAM,
+    accentCool,
+  ];
+  const spectrum6: [string, string, string, string, string, string] = [
+    tokens.accent,
+    priVivid,
+    V7_CORE_CREAM,
+    V7_SPECTRUM_HUES[3],
+    V7_SPECTRUM_HUES[2],
+    accentCool,
+  ];
+
+  return {
+    ground: V7_DARK_GROUND,
+    ink: V7_WARM_IVORY,
+    muted: '#B9AFA4',
+    cream: V7_CORE_CREAM,
+    accent: tokens.accent,
+    pri: tokens.pri,
+    priVivid,
+    palette5,
+    spectrum6,
+  };
+}
 
 export type EmblemMotif =
   | 'wheel_spokes'
@@ -52,10 +170,13 @@ export interface EmblemVisualSpec {
   palette: [string, string, string, string, string];
   primaryHueIndex: number;
   ringCount: number;
+  groundColor?: string;
+  inkColor?: string;
+  creamColor?: string;
 }
 
 /** Shifts a hex color in HSL space to derive a cohesive 5-hue V6/V7 ramp */
-function shiftHexHsl(hex: string, degShift: number, satDelta = 0, lightDelta = 0): string {
+export function shiftHexHsl(hex: string, degShift: number, satDelta = 0, lightDelta = 0): string {
   const clean = hex.replace('#', '');
   const num = parseInt(clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean, 16);
   const r = ((num >> 16) & 255) / 255;
@@ -108,7 +229,7 @@ function shiftHexHsl(hex: string, degShift: number, satDelta = 0, lightDelta = 0
   return `#${[rr, gg, bb].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
 }
 
-function buildCategoryPalette(accentHex: string): [string, string, string, string, string] {
+export function buildCategoryPalette(accentHex: string): [string, string, string, string, string] {
   return [
     shiftHexHsl(accentHex, -32, 0.04, 0.04),
     shiftHexHsl(accentHex, -14, 0.02, 0.02),

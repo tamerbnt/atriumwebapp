@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, afterEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
-import { atriumActions, getGlobalState, loginWithPinAction, setLanguageAction, switchBusinessAction, useAtriumStore, logoutAction, setFocusModeAction, setTopBarCollapsedAction, toggleFocusModeAction, setListPodExpandedAction, toggleListPodExpandedAction, useAtriumSelector, setScreenAction, setThemeAction, setActivePmRoleAction, startTimerAction, pauseTimerAction, resumeTimerAction, stopTimerAction, resetTimerAction, getTimerState, subscribeAtriumStore, subscribeTimerState, useTimerSelector, flushAtriumPersist, showToast, openFastSwitchAction, closeFastSwitchAction, openOnboardingAction, closeOnboardingAction } from '../../services/store';
+import { atriumActions, getGlobalState, loginWithPinAction, setLanguageAction, switchBusinessAction, useAtriumStore, logoutAction, setFocusModeAction, setTopBarCollapsedAction, toggleFocusModeAction, setListPodExpandedAction, toggleListPodExpandedAction, useAtriumSelector, setScreenAction, setThemeAction, setPaletteAction, setActivePmRoleAction, startTimerAction, pauseTimerAction, resumeTimerAction, stopTimerAction, resetTimerAction, getTimerState, subscribeAtriumStore, subscribeTimerState, useTimerSelector, flushAtriumPersist, showToast, openFastSwitchAction, closeFastSwitchAction, openOnboardingAction, closeOnboardingAction } from '../../services/store';
 import { Sidebar } from '../../components/layout/Sidebar';
 import { TopBar } from '../../components/layout/TopBar';
 import fs from 'node:fs';
@@ -1017,6 +1017,15 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     expect(ownerHtml).toContain('#100D0B');
     expect(ownerHtml).toContain('data-no-edge-nav="true"');
     expect(ownerHtml).toContain('data-guide-target="home-setup-pod"');
+    expect(ownerHtml).toContain('atr-setup-card');
+    expect(ownerHtml).toContain('atr-obsidian-dot-matrix');
+    expect(ownerHtml).toContain('atr-setup-cta');
+    expect(ownerHtml).toContain('atr-setup-cta-arrow-slot');
+    expect(ownerHtml).toContain('#100D0B');
+    expect(ownerHtml).toContain('var(--brand-on-dark');
+    expect(ownerHtml).not.toContain('#CFC6BC');
+    expect(ownerHtml).not.toContain('#9B9085');
+    expect(ownerHtml).not.toContain('#5CC279');
     if (ownerHtml.includes('home-row-setup')) {
       expect(ownerHtml).toContain('home-setup-step-');
       expect(ownerHtml).toContain('atr-edge-fab');
@@ -1024,6 +1033,35 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     } else if (ownerHtml.includes('home-setup-banner-complete')) {
       expect(ownerHtml).toContain('home-setup-dismiss-btn');
     }
+
+    // Verify SVG illustration keeps #100D0B obsidian Upgrade Modal vibe while halo/rings recolor per palette
+    setPaletteAction('orchid');
+    const orchidHtml = renderToStaticMarkup(<MembershipHomeView />);
+    expect(orchidHtml).toContain('#100D0B');
+    expect(orchidHtml).toContain('#F5A9D6');
+    expect(orchidHtml).not.toContain('#3B2570');
+
+    setPaletteAction('emerald');
+    const emeraldHtml = renderToStaticMarkup(<MembershipHomeView />);
+    expect(emeraldHtml).toContain('#100D0B');
+    expect(emeraldHtml).toContain('#F2C14E');
+    expect(emeraldHtml).not.toContain('#0D5C43');
+
+    setPaletteAction('pro');
+    const proHtml = renderToStaticMarkup(<MembershipHomeView />);
+    expect(proHtml).toContain('#100D0B');
+    expect(proHtml).toContain('#7FA3F5');
+    expect(proHtml).not.toContain('#F2C14E');
+
+    setPaletteAction('ruby');
+    setThemeAction('dark');
+    const rubyDarkHtml = renderToStaticMarkup(<MembershipHomeView />);
+    expect(rubyDarkHtml).toContain('#100D0B');
+    expect(rubyDarkHtml).toContain('#FFD8D4');
+    expect(rubyDarkHtml).not.toContain('#A8141A');
+
+    setPaletteAction('default');
+    setThemeAction('light');
   });
 
   it('relocates displaced priority card into bottom grid during active setup and restores it to Hero-right on dismiss after 5/5 completion', () => {
@@ -1100,6 +1138,8 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     const celebrationHtml = renderToStaticMarkup(<MembershipHomeView />);
     expect(celebrationHtml).toContain('home-setup-banner-complete');
     expect(celebrationHtml).toContain('home-setup-dismiss-btn');
+    expect(celebrationHtml).toContain('atr-setup-cta');
+    expect(celebrationHtml).toContain('atr-setup-cta-arrow-slot');
     expect(celebrationHtml).toContain('5/5');
 
     // 4) Dismissing Celebration restores priority card back to Hero-right and removes duplicate from operations grid

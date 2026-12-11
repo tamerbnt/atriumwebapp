@@ -36,13 +36,13 @@ interface ToneStyles {
 }
 
 const BASE_CARD_TONE: Omit<ToneStyles, 'iconWell'> = {
-  card: 'bg-[var(--card)] hover:bg-[var(--hover)]',
+  card: 'bg-[var(--card)] hover:bg-[var(--hover)] hover:[--sq-stroke:color-mix(in_srgb,var(--brand-text)_28%,var(--line))]',
   accentText: 'text-[var(--brand-text)]',
   titleHover: 'group-hover/card:text-[var(--brand-text)]',
   divider: 'divide-[var(--line)] border-[var(--line)]',
   rowHover: 'hover:bg-[var(--hover)]',
   neButton:
-    'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)]',
+    'bg-[var(--atr-hl)] text-[var(--brand-text)] border border-[color-mix(in_srgb,var(--brand-text)_20%,transparent)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] hover:border-transparent',
   ring: 'focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2',
   footerLink: 'text-[var(--brand-text)]',
 };
@@ -50,19 +50,23 @@ const BASE_CARD_TONE: Omit<ToneStyles, 'iconWell'> = {
 const TONE_STYLES: Record<HomeCardTone, ToneStyles> = {
   terracotta: {
     ...BASE_CARD_TONE,
-    iconWell: 'bg-[var(--m1)] [--sq-stroke:transparent] text-[var(--ink)]',
+    iconWell:
+      'bg-[color-mix(in_srgb,var(--m1)_72%,var(--atr-hl))] [--sq-stroke:color-mix(in_srgb,var(--brand-text)_22%,transparent)] text-[var(--brand-text)]',
   },
   brown: {
     ...BASE_CARD_TONE,
-    iconWell: 'bg-[var(--m2)] [--sq-stroke:transparent] text-[var(--ink)]',
+    iconWell:
+      'bg-[color-mix(in_srgb,var(--m2)_72%,var(--atr-hl))] [--sq-stroke:color-mix(in_srgb,var(--brand-text)_22%,transparent)] text-[var(--brand-text)]',
   },
   lavender: {
     ...BASE_CARD_TONE,
-    iconWell: 'bg-[var(--m3)] [--sq-stroke:transparent] text-[var(--ink)]',
+    iconWell:
+      'bg-[color-mix(in_srgb,var(--m3)_72%,var(--atr-hl))] [--sq-stroke:color-mix(in_srgb,var(--brand-text)_22%,transparent)] text-[var(--brand-text)]',
   },
   sage: {
     ...BASE_CARD_TONE,
-    iconWell: 'bg-[var(--m4)] [--sq-stroke:transparent] text-[var(--ink)]',
+    iconWell:
+      'bg-[color-mix(in_srgb,var(--m4)_72%,var(--atr-hl))] [--sq-stroke:color-mix(in_srgb,var(--brand-text)_22%,transparent)] text-[var(--brand-text)]',
   },
 };
 
@@ -127,19 +131,19 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
           >
             <span
               data-sq="ctl-sm"
-              data-sq-border="none"
+              data-sq-border="solid"
               className={`relative w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] flex items-center justify-center shrink-0 ${styles.iconWell}`}
             >
               {config.icon}
             </span>
-            <span className="min-w-0 flex-1 flex items-baseline gap-[var(--s2,8px)]">
+            <span className="min-w-0 flex-1 flex items-center gap-[var(--s2,8px)]">
               <span
                 className={`t-card dark:font-medium text-[var(--ink)] truncate transition-colors ${styles.titleHover}`}
               >
                 {config.title}
               </span>
               <span
-                className={`t-label font-semibold tabular-nums shrink-0 ${styles.accentText}`}
+                className={`inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full bg-[var(--atr-hl)] text-[11px] font-semibold tabular-nums shrink-0 ${styles.accentText}`}
               >
                 {countDisplay}
               </span>
@@ -298,19 +302,19 @@ export const HomeCompactStrip: React.FC<HomeCompactStripProps> = ({
       <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0 flex-1">
         <span
           data-sq="ctl-sm"
-          data-sq-border="none"
+          data-sq-border="solid"
           className={`relative w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] flex items-center justify-center shrink-0 ${styles.iconWell}`}
         >
           {config.icon}
         </span>
-        <div className="min-w-0 flex-1 flex items-baseline gap-[var(--s2,8px)]">
+        <div className="min-w-0 flex-1 flex items-center gap-[var(--s2,8px)]">
           <span
             className={`t-card dark:font-medium text-[var(--ink)] truncate transition-colors ${styles.titleHover}`}
           >
             {config.title}
           </span>
           <span
-            className={`t-label font-semibold tabular-nums shrink-0 ${styles.accentText}`}
+            className={`inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full bg-[var(--atr-hl)] text-[11px] font-semibold tabular-nums shrink-0 ${styles.accentText}`}
           >
             {config.count}
           </span>

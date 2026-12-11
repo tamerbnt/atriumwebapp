@@ -40,7 +40,8 @@ export const DarkEspressoCard: React.FC<DarkEspressoCardProps> = ({
 
   const badgeColors: Record<string, string> = {
     amber: 'bg-white/12 text-[#FCD34D]',
-    orange: 'bg-white/10 text-[var(--brand-on-dark,var(--logo))]',
+    orange:
+      'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_16%,transparent)] text-[var(--brand-on-dark,var(--logo))]',
     green: 'bg-white/12 text-[#6EE7B7]',
     red: 'bg-white/12 text-[#FFB4B4]',
   };
@@ -52,7 +53,7 @@ export const DarkEspressoCard: React.FC<DarkEspressoCardProps> = ({
       data-surface="dark"
       data-sq="card"
       data-sq-border="solid"
-      className={`sq-elev-card bg-[var(--hero)] p-[var(--card-pad,20px)] card-opt border-0 [--sq-stroke:var(--sq-stroke-obsidian)] text-[var(--hero-t)] relative overflow-hidden min-h-[var(--kpi-min-h,168px)] flex flex-col gap-[var(--s3,12px)] group select-none ${className}`}
+      className={`sq-elev-card bg-[var(--hero)] p-[var(--card-pad,20px)] card-opt border-0 [--sq-stroke:color-mix(in_srgb,var(--brand-on-dark,var(--logo))_26%,rgba(255,255,255,0.14))] text-[var(--hero-t)] relative overflow-hidden min-h-[var(--kpi-min-h,168px)] flex flex-col gap-[var(--s3,12px)] group select-none ${className}`}
     >
       {showSparkline && (
         <div className="absolute -right-3 -bottom-4 opacity-25 group-hover:opacity-40 transition-opacity pointer-events-none">

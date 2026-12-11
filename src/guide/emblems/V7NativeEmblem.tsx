@@ -162,7 +162,7 @@ export function buildGeneratorBackdrop(
             strokeWidth={compact ? 1.7 : 1.4}
             strokeOpacity={0.82}
           />
-          <circle cx={sx} cy={sy} r={3.2} fill={V7_CORE_CREAM} />
+          <circle cx={sx} cy={sy} r={3.2} fill={spec.creamColor || V7_CORE_CREAM} />
         </g>
       );
     }
@@ -203,6 +203,9 @@ export function buildHeroMotif(
   const swMain = compact ? 2.6 : 2.15;
   const swMid = compact ? 2.0 : 1.6;
   const swFine = compact ? 1.5 : 1.25;
+  const groundColor = spec.groundColor || V7_DARK_GROUND;
+  const inkColor = spec.inkColor || V7_WARM_IVORY;
+  const creamColor = spec.creamColor || V7_CORE_CREAM;
   const items: React.ReactNode[] = [];
 
   switch (spec.motif) {
@@ -216,7 +219,7 @@ export function buildHeroMotif(
             cy={CY}
             r={r}
             fill="none"
-            stroke={idx === 0 || idx === 4 ? V7_WARM_IVORY : pal(spec, idx)}
+            stroke={idx === 0 || idx === 4 ? inkColor : pal(spec, idx)}
             strokeWidth={idx <= 1 || idx === 4 ? swMain : swFine}
           />
         );
@@ -232,7 +235,7 @@ export function buildHeroMotif(
               y1={f(CY + Math.sin(a) * 26)}
               x2={f(CX + Math.cos(baseA + off * 0.45) * 74)}
               y2={f(CY + Math.sin(baseA + off * 0.45) * 74)}
-              stroke={oi === 0 ? V7_WARM_IVORY : pal(spec, k)}
+              stroke={oi === 0 ? inkColor : pal(spec, k)}
               strokeWidth={swMid}
               strokeLinecap="round"
             />
@@ -244,11 +247,11 @@ export function buildHeroMotif(
             cx={f(CX + Math.cos(baseA) * 20)}
             cy={f(CY + Math.sin(baseA) * 20)}
             r={2.5}
-            fill={V7_CORE_CREAM}
+            fill={creamColor}
           />
         );
       }
-      items.push(<circle key="hub" cx={CX} cy={CY} r={4} fill={V7_CORE_CREAM} />);
+      items.push(<circle key="hub" cx={CX} cy={CY} r={4} fill={creamColor} />);
       return items;
     }
 
@@ -261,7 +264,7 @@ export function buildHeroMotif(
             y1={CY + 96}
             x2={CX}
             y2={CY - 82}
-            stroke={V7_WARM_IVORY}
+            stroke={inkColor}
             strokeWidth={swMain}
             strokeLinecap="round"
           />
@@ -274,14 +277,14 @@ export function buildHeroMotif(
                 <path
                   d={`M ${CX} ${y} C ${CX - span} ${y - 4}, ${CX - span * 1.1} ${y - 24}, ${CX - 12} ${y - 34} C ${CX - 3} ${y - 20}, ${CX} ${y - 8}, ${CX} ${y}`}
                   fill="none"
-                  stroke={i % 2 === 0 ? V7_WARM_IVORY : hue}
+                  stroke={i % 2 === 0 ? inkColor : hue}
                   strokeWidth={swMain}
                   strokeLinejoin="round"
                 />
                 <path
                   d={`M ${CX} ${y} C ${CX + span} ${y - 4}, ${CX + span * 1.1} ${y - 24}, ${CX + 12} ${y - 34} C ${CX + 3} ${y - 20}, ${CX} ${y - 8}, ${CX} ${y}`}
                   fill="none"
-                  stroke={i % 2 === 1 ? V7_WARM_IVORY : hue}
+                  stroke={i % 2 === 1 ? inkColor : hue}
                   strokeWidth={swMain}
                   strokeLinejoin="round"
                 />
@@ -306,7 +309,7 @@ export function buildHeroMotif(
               </g>
             );
           })}
-          <circle cx={CX} cy={CY - 88} r={3.8} fill={V7_CORE_CREAM} />
+          <circle cx={CX} cy={CY - 88} r={3.8} fill={creamColor} />
         </g>
       );
       return items;
@@ -322,7 +325,7 @@ export function buildHeroMotif(
             key={`mc-${idx}`}
             d={`M ${CX - arm} ${CY - w} H ${CX + arm} V ${CY - arm} H ${CX + w} V ${CY + arm} H ${CX + arm} V ${CY + w} H ${CX - arm} V ${CY + arm} H ${CX - w} V ${CY - arm} H ${CX - arm} Z`}
             fill="none"
-            stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)}
+            stroke={idx === 0 ? inkColor : pal(spec, idx)}
             strokeWidth={idx === 0 ? swMain : swMid}
             strokeLinejoin="round"
           />
@@ -333,7 +336,7 @@ export function buildHeroMotif(
           key="ecg"
           points={`${CX - 92},${CY} ${CX - 34},${CY} ${CX - 18},${CY - 28} ${CX},${CY + 32} ${CX + 18},${CY - 22} ${CX + 34},${CY} ${CX + 92},${CY}`}
           fill="none"
-          stroke={V7_CORE_CREAM}
+          stroke={creamColor}
           strokeWidth={swMain}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -352,7 +355,7 @@ export function buildHeroMotif(
             cy={CY}
             r={r}
             fill="none"
-            stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)}
+            stroke={idx === 0 ? inkColor : pal(spec, idx)}
             strokeWidth={idx === 0 ? swMain : swMid}
           />
         );
@@ -366,7 +369,7 @@ export function buildHeroMotif(
           ry={38}
           transform={`rotate(30 ${CX} ${CY})`}
           fill="none"
-          stroke={V7_CORE_CREAM}
+          stroke={creamColor}
           strokeWidth={swMain}
         />,
         <ellipse
@@ -380,7 +383,7 @@ export function buildHeroMotif(
           stroke={pal(spec, 3)}
           strokeWidth={swMain}
         />,
-        <circle key="gy-hub" cx={CX} cy={CY} r={4.2} fill={V7_CORE_CREAM} />
+        <circle key="gy-hub" cx={CX} cy={CY} r={4.2} fill={creamColor} />
       );
       return items;
     }
@@ -395,7 +398,7 @@ export function buildHeroMotif(
             d={`M ${CX} ${CY} Q ${CX + 26} ${CY - 52} ${CX} ${CY - 92} Q ${CX - 26} ${CY - 52} ${CX} ${CY}`}
             transform={`rotate(${deg} ${CX} ${CY})`}
             fill="none"
-            stroke={p % 2 === 0 ? V7_WARM_IVORY : hue}
+            stroke={p % 2 === 0 ? inkColor : hue}
             strokeWidth={swMain}
             strokeLinejoin="round"
           />,
@@ -409,7 +412,7 @@ export function buildHeroMotif(
           />
         );
       }
-      items.push(<circle key="lot-hub" cx={CX} cy={CY} r={4} fill={V7_CORE_CREAM} />);
+      items.push(<circle key="lot-hub" cx={CX} cy={CY} r={4} fill={creamColor} />);
       return items;
     }
 
@@ -426,7 +429,7 @@ export function buildHeroMotif(
             rx={rx}
             ry={20 - i * 1.4}
             fill="none"
-            stroke={i === 0 ? V7_WARM_IVORY : pal(spec, i)}
+            stroke={i === 0 ? inkColor : pal(spec, i)}
             strokeWidth={i === 0 ? swMain : swMid}
           />
         );
@@ -436,10 +439,10 @@ export function buildHeroMotif(
           key="pl-dome"
           d={`M ${CX - 66} ${CY - 26} A 66 58 0 0 1 ${CX + 66} ${CY - 26}`}
           fill="none"
-          stroke={V7_WARM_IVORY}
+          stroke={inkColor}
           strokeWidth={swMain}
         />,
-        <circle key="pl-knob" cx={CX} cy={CY - 88} r={4.2} fill={V7_CORE_CREAM} />
+        <circle key="pl-knob" cx={CX} cy={CY - 88} r={4.2} fill={creamColor} />
       );
       return items;
     }
@@ -453,15 +456,15 @@ export function buildHeroMotif(
             key={`dm-${i}`}
             points={`${CX},${CY - r} ${CX + r},${CY} ${CX},${CY + r} ${CX - r},${CY}`}
             fill="none"
-            stroke={i === 8 ? V7_WARM_IVORY : pal(spec, i)}
+            stroke={i === 8 ? inkColor : pal(spec, i)}
             strokeWidth={i >= 7 ? swMain : swFine}
           />
         );
       }
       items.push(
-        <line key="dm-h" x1={CX - 98} y1={CY} x2={CX + 98} y2={CY} stroke={V7_CORE_CREAM} strokeWidth={swFine} strokeOpacity={0.7} />,
-        <line key="dm-v" x1={CX} y1={CY - 98} x2={CX} y2={CY + 98} stroke={V7_CORE_CREAM} strokeWidth={swFine} strokeOpacity={0.7} />,
-        <circle key="dm-c" cx={CX} cy={CY} r={4} fill={V7_CORE_CREAM} />
+        <line key="dm-h" x1={CX - 98} y1={CY} x2={CX + 98} y2={CY} stroke={creamColor} strokeWidth={swFine} strokeOpacity={0.7} />,
+        <line key="dm-v" x1={CX} y1={CY - 98} x2={CX} y2={CY + 98} stroke={creamColor} strokeWidth={swFine} strokeOpacity={0.7} />,
+        <circle key="dm-c" cx={CX} cy={CY} r={4} fill={creamColor} />
       );
       return items;
     }
@@ -475,7 +478,7 @@ export function buildHeroMotif(
             cy={CY}
             r={r}
             fill="none"
-            stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)}
+            stroke={idx === 0 ? inkColor : pal(spec, idx)}
             strokeWidth={idx === 0 ? swMain : swFine}
           />
         );
@@ -490,16 +493,16 @@ export function buildHeroMotif(
             y1={f(CY + Math.sin(a) * (major ? 56 : 62))}
             x2={f(CX + Math.cos(a) * 74)}
             y2={f(CY + Math.sin(a) * 74)}
-            stroke={major ? V7_WARM_IVORY : pal(spec, h)}
+            stroke={major ? inkColor : pal(spec, h)}
             strokeWidth={major ? swMain : swFine}
             strokeLinecap="round"
           />
         );
       }
       items.push(
-        <line key="cl-h" x1={CX} y1={CY} x2={CX + 28} y2={CY - 22} stroke={V7_CORE_CREAM} strokeWidth={swMain * 1.15} strokeLinecap="round" />,
-        <line key="cl-m" x1={CX} y1={CY} x2={CX - 14} y2={CY - 52} stroke={V7_WARM_IVORY} strokeWidth={swMain} strokeLinecap="round" />,
-        <circle key="cl-hub" cx={CX} cy={CY} r={4} fill={V7_CORE_CREAM} />
+        <line key="cl-h" x1={CX} y1={CY} x2={CX + 28} y2={CY - 22} stroke={creamColor} strokeWidth={swMain * 1.15} strokeLinecap="round" />,
+        <line key="cl-m" x1={CX} y1={CY} x2={CX - 14} y2={CY - 52} stroke={inkColor} strokeWidth={swMain} strokeLinecap="round" />,
+        <circle key="cl-hub" cx={CX} cy={CY} r={4} fill={creamColor} />
       );
       return items;
     }
@@ -514,7 +517,7 @@ export function buildHeroMotif(
             key={`cap-${idx}`}
             points={`${CX},${CY - 18 - dy} ${CX + dx},${CY - 18} ${CX},${CY - 18 + dy} ${CX - dx},${CY - 18}`}
             fill="none"
-            stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)}
+            stroke={idx === 0 ? inkColor : pal(spec, idx)}
             strokeWidth={idx === 0 ? swMain : swFine}
           />
         );
@@ -528,8 +531,8 @@ export function buildHeroMotif(
           strokeWidth={swMain}
           strokeLinejoin="round"
         />,
-        <line key="tassel" x1={CX + 82} y1={CY - 18} x2={CX + 82} y2={CY + 46} stroke={V7_CORE_CREAM} strokeWidth={swMain} strokeLinecap="round" />,
-        <circle key="tassel-dot" cx={CX + 82} cy={CY + 52} r={3.8} fill={V7_CORE_CREAM} />
+        <line key="tassel" x1={CX + 82} y1={CY - 18} x2={CX + 82} y2={CY + 46} stroke={creamColor} strokeWidth={swMain} strokeLinecap="round" />,
+        <circle key="tassel-dot" cx={CX + 82} cy={CY + 52} r={3.8} fill={creamColor} />
       );
       return items;
     }
@@ -545,7 +548,7 @@ export function buildHeroMotif(
             ry={f(42 * s)}
             transform={`rotate(42 ${CX} ${CY})`}
             fill="none"
-            stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)}
+            stroke={idx === 0 ? inkColor : pal(spec, idx)}
             strokeWidth={idx === 0 ? swMain : swMid}
           />,
           <ellipse
@@ -561,7 +564,7 @@ export function buildHeroMotif(
           />
         );
       });
-      items.push(<circle key="rl-hub" cx={CX} cy={CY} r={4} fill={V7_CORE_CREAM} />);
+      items.push(<circle key="rl-hub" cx={CX} cy={CY} r={4} fill={creamColor} />);
       return items;
     }
 
@@ -575,7 +578,7 @@ export function buildHeroMotif(
             key={`cr-top-${idx}`}
             points={`${CX},${CY - 84 * s} ${CX + w},${CY - 40 * s} ${CX},${CY + 4 * s} ${CX - w},${CY - 40 * s}`}
             fill="none"
-            stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)}
+            stroke={idx === 0 ? inkColor : pal(spec, idx)}
             strokeWidth={idx === 0 ? swMain : swMid}
             strokeLinejoin="round"
           />
@@ -586,11 +589,11 @@ export function buildHeroMotif(
               key="cr-body"
               d={`M ${CX - w} ${CY - 40} V ${CY + h} L ${CX} ${CY + 84} L ${CX + w} ${CY + h} V ${CY - 40}`}
               fill="none"
-              stroke={V7_WARM_IVORY}
+              stroke={inkColor}
               strokeWidth={swMain}
               strokeLinejoin="round"
             />,
-            <line key="cr-mid" x1={CX} y1={CY + 4} x2={CX} y2={CY + 84} stroke={V7_CORE_CREAM} strokeWidth={swMain} />
+            <line key="cr-mid" x1={CX} y1={CY + 4} x2={CX} y2={CY + 84} stroke={creamColor} strokeWidth={swMain} />
           );
         }
       });
@@ -619,22 +622,22 @@ export function buildHeroMotif(
             key={`arch-${idx}`}
             d={`M ${CX - w} ${CY + h} V ${CY - h * 0.14} A ${w} ${w} 0 0 1 ${CX + w} ${CY - h * 0.14} V ${CY + h} Z`}
             fill="none"
-            stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)}
+            stroke={idx === 0 ? inkColor : pal(spec, idx)}
             strokeWidth={idx === 0 ? swMain : swMid}
             strokeLinejoin="round"
           />
         );
       });
       items.push(
-        <circle key="kh-top" cx={CX} cy={CY - 10} r={11} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swMain} />,
-        <path key="kh-stem" d={`M ${CX - 6} ${CY} L ${CX - 10} ${CY + 30} H ${CX + 10} L ${CX + 6} ${CY}`} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swMain} strokeLinejoin="round" />
+        <circle key="kh-top" cx={CX} cy={CY - 10} r={11} fill="none" stroke={creamColor} strokeWidth={swMain} />,
+        <path key="kh-stem" d={`M ${CX - 6} ${CY} L ${CX - 10} ${CY + 30} H ${CX + 10} L ${CX + 6} ${CY}`} fill="none" stroke={creamColor} strokeWidth={swMain} strokeLinejoin="round" />
       );
       return items;
     }
 
     case 'press_layers': {
       // Manufacturing toothed gear rings + horizontal press die horizons
-      items.push(<circle key="pr-o" cx={CX} cy={CY} r={74} fill="none" stroke={V7_WARM_IVORY} strokeWidth={swMain} />);
+      items.push(<circle key="pr-o" cx={CX} cy={CY} r={74} fill="none" stroke={inkColor} strokeWidth={swMain} />);
       items.push(<circle key="pr-i" cx={CX} cy={CY} r={48} fill="none" stroke={pal(spec, 2)} strokeWidth={swMid} />);
       for (let g = 0; g < 12; g++) {
         const a = (g / 12) * Math.PI * 2;
@@ -645,7 +648,7 @@ export function buildHeroMotif(
             y1={f(CY + Math.sin(a) * 74)}
             x2={f(CX + Math.cos(a) * 90)}
             y2={f(CY + Math.sin(a) * 90)}
-            stroke={g % 2 === 0 ? V7_CORE_CREAM : pal(spec, g)}
+            stroke={g % 2 === 0 ? creamColor : pal(spec, g)}
             strokeWidth={swMain * 1.25}
             strokeLinecap="round"
           />
@@ -661,7 +664,7 @@ export function buildHeroMotif(
             height={8}
             rx={4}
             fill="none"
-            stroke={idx === 1 ? V7_CORE_CREAM : pal(spec, idx)}
+            stroke={idx === 1 ? creamColor : pal(spec, idx)}
             strokeWidth={swFine}
           />
         );
@@ -679,31 +682,31 @@ export function buildHeroMotif(
             key={`sh-${idx}`}
             d={`M ${CX - w} ${CY - h * 0.72} L ${CX} ${CY - h} L ${CX + w} ${CY - h * 0.72} V ${CY + h * 0.14} Q ${CX + w} ${CY + h * 0.72} ${CX} ${CY + h} Q ${CX - w} ${CY + h * 0.72} ${CX - w} ${CY + h * 0.14} Z`}
             fill="none"
-            stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)}
+            stroke={idx === 0 ? inkColor : pal(spec, idx)}
             strokeWidth={idx === 0 ? swMain : swMid}
             strokeLinejoin="round"
           />
         );
       });
       items.push(
-        <line key="sc-p" x1={CX} y1={CY - 36} x2={CX} y2={CY + 34} stroke={V7_CORE_CREAM} strokeWidth={swMain} />,
-        <line key="sc-b" x1={CX - 40} y1={CY - 18} x2={CX + 40} y2={CY - 18} stroke={V7_WARM_IVORY} strokeWidth={swMain} strokeLinecap="round" />,
-        <path key="sc-l" d={`M ${CX - 40} ${CY - 18} L ${CX - 50} ${CY + 10} H ${CX - 30} Z`} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swFine} strokeLinejoin="round" />,
-        <path key="sc-r" d={`M ${CX + 40} ${CY - 18} L ${CX + 30} ${CY + 10} H ${CX + 50} Z`} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swFine} strokeLinejoin="round" />
+        <line key="sc-p" x1={CX} y1={CY - 36} x2={CX} y2={CY + 34} stroke={creamColor} strokeWidth={swMain} />,
+        <line key="sc-b" x1={CX - 40} y1={CY - 18} x2={CX + 40} y2={CY - 18} stroke={inkColor} strokeWidth={swMain} strokeLinecap="round" />,
+        <path key="sc-l" d={`M ${CX - 40} ${CY - 18} L ${CX - 50} ${CY + 10} H ${CX - 30} Z`} fill="none" stroke={creamColor} strokeWidth={swFine} strokeLinejoin="round" />,
+        <path key="sc-r" d={`M ${CX + 40} ${CY - 18} L ${CX + 30} ${CY + 10} H ${CX + 50} Z`} fill="none" stroke={creamColor} strokeWidth={swFine} strokeLinejoin="round" />
       );
       return items;
     }
 
     case 'compass_hub': {
       [88, 68].forEach((r, idx) => {
-        items.push(<circle key={`cp-r-${idx}`} cx={CX} cy={CY} r={r} fill="none" stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)} strokeWidth={idx === 0 ? swMain : swFine} />);
+        items.push(<circle key={`cp-r-${idx}`} cx={CX} cy={CY} r={r} fill="none" stroke={idx === 0 ? inkColor : pal(spec, idx)} strokeWidth={idx === 0 ? swMain : swFine} />);
       });
       items.push(
         <polygon
           key="cp-main"
           points={`${CX},${CY - 82} ${CX + 18},${CY - 18} ${CX + 82},${CY} ${CX + 18},${CY + 18} ${CX},${CY + 82} ${CX - 18},${CY + 18} ${CX - 82},${CY} ${CX - 18},${CY - 18}`}
           fill="none"
-          stroke={V7_WARM_IVORY}
+          stroke={inkColor}
           strokeWidth={swMain}
           strokeLinejoin="round"
         />,
@@ -711,11 +714,11 @@ export function buildHeroMotif(
           key="cp-sub"
           points={`${CX},${CY - 52} ${CX + 11},${CY - 11} ${CX + 52},${CY} ${CX + 11},${CY + 11} ${CX},${CY + 52} ${CX - 11},${CY + 11} ${CX - 52},${CY} ${CX - 11},${CY - 11}`}
           fill="none"
-          stroke={V7_CORE_CREAM}
+          stroke={creamColor}
           strokeWidth={swFine}
           transform={`rotate(45 ${CX} ${CY})`}
         />,
-        <circle key="cp-hub" cx={CX} cy={CY} r={4} fill={V7_CORE_CREAM} />
+        <circle key="cp-hub" cx={CX} cy={CY} r={4} fill={creamColor} />
       );
       return items;
     }
@@ -727,7 +730,7 @@ export function buildHeroMotif(
           key="tr-a"
           points={`${CX},${CY - 84} ${CX + 78},${CY + 72} ${CX - 78},${CY + 72}`}
           fill="none"
-          stroke={V7_WARM_IVORY}
+          stroke={inkColor}
           strokeWidth={swMain}
           strokeLinejoin="round"
         />
@@ -749,7 +752,7 @@ export function buildHeroMotif(
           />
         );
       }
-      items.push(<line key="tr-plumb" x1={CX} y1={CY - 84} x2={CX} y2={CY + 72} stroke={V7_CORE_CREAM} strokeWidth={swFine} />);
+      items.push(<line key="tr-plumb" x1={CX} y1={CY - 84} x2={CX} y2={CY + 72} stroke={creamColor} strokeWidth={swFine} />);
       return items;
     }
 
@@ -758,11 +761,11 @@ export function buildHeroMotif(
       items.push(
         <rect x={CX - 94} y={CY - 78} width={188} height={156} rx={16} fill="none" stroke={pal(spec, 0)} strokeWidth={swFine} strokeOpacity={0.55} />,
         <line x1={CX - 94} y1={CY - 52} x2={CX + 94} y2={CY - 52} stroke={pal(spec, 1)} strokeWidth={swFine} strokeOpacity={0.55} />,
-        <circle key="wb-c" cx={CX} cy={CY + 10} r={58} fill="none" stroke={V7_WARM_IVORY} strokeWidth={swMain} />,
-        <ellipse key="wb-m1" cx={CX} cy={CY + 10} rx={28} ry={58} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swMid} />,
+        <circle key="wb-c" cx={CX} cy={CY + 10} r={58} fill="none" stroke={inkColor} strokeWidth={swMain} />,
+        <ellipse key="wb-m1" cx={CX} cy={CY + 10} rx={28} ry={58} fill="none" stroke={creamColor} strokeWidth={swMid} />,
         <ellipse key="wb-m2" cx={CX} cy={CY + 10} rx={48} ry={58} fill="none" stroke={pal(spec, 3)} strokeWidth={swFine} />,
         <ellipse key="wb-lat1" cx={CX} cy={CY + 10} rx={58} ry={20} fill="none" stroke={pal(spec, 2)} strokeWidth={swMid} />,
-        <line key="wb-eq" x1={CX - 58} y1={CY + 10} x2={CX + 58} y2={CY + 10} stroke={V7_WARM_IVORY} strokeWidth={swFine} />
+        <line key="wb-eq" x1={CX - 58} y1={CY + 10} x2={CX + 58} y2={CY + 10} stroke={inkColor} strokeWidth={swFine} />
       );
       return items;
     }
@@ -773,9 +776,9 @@ export function buildHeroMotif(
         const kx = CX + (idx === 0 ? 34 : idx === 1 ? -28 : 16);
         items.push(
           <line key={`sl-t-${idx}`} x1={CX - 86} y1={CY + dy} x2={CX + 86} y2={CY + dy} stroke={pal(spec, idx)} strokeWidth={swMid} strokeLinecap="round" />,
-          <circle key={`sl-ko-${idx}`} cx={kx} cy={CY + dy} r={16} fill={V7_DARK_GROUND} stroke={V7_WARM_IVORY} strokeWidth={swMain} />,
-          <circle key={`sl-ki-${idx}`} cx={kx} cy={CY + dy} r={7} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swFine} />,
-          <circle key={`sl-kd-${idx}`} cx={kx} cy={CY + dy} r={2.8} fill={V7_CORE_CREAM} />
+          <circle key={`sl-ko-${idx}`} cx={kx} cy={CY + dy} r={16} fill={groundColor} stroke={inkColor} strokeWidth={swMain} />,
+          <circle key={`sl-ki-${idx}`} cx={kx} cy={CY + dy} r={7} fill="none" stroke={creamColor} strokeWidth={swFine} />,
+          <circle key={`sl-kd-${idx}`} cx={kx} cy={CY + dy} r={2.8} fill={creamColor} />
         );
       });
       items.push(
@@ -801,16 +804,16 @@ export function buildHeroMotif(
             key={`bl-${idx}`}
             d={`M ${CX - w * 0.76} ${CY + h * 0.48} C ${CX - w * 0.76} ${CY - h * 0.44}, ${CX - w * 0.42} ${CY - h * 0.76}, ${CX} ${CY - h * 0.76} C ${CX + w * 0.42} ${CY - h * 0.76}, ${CX + w * 0.76} ${CY - h * 0.44}, ${CX + w * 0.76} ${CY + h * 0.48} L ${CX + w} ${CY + h * 0.68} H ${CX - w} Z`}
             fill="none"
-            stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, 1)}
+            stroke={idx === 0 ? inkColor : pal(spec, 1)}
             strokeWidth={idx === 0 ? swMain : swMid}
             strokeLinejoin="round"
           />
         );
       });
       items.push(
-        <path key="bl-clapper" d={`M ${CX - 14} ${CY + 48} A 14 14 0 0 0 ${CX + 14} ${CY + 48}`} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swMain} />,
-        <path key="bl-w1" d={`M ${CX - 78} ${CY - 22} A 62 62 0 0 1 ${CX - 54} ${CY - 68}`} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swMid} strokeLinecap="round" />,
-        <path key="bl-w2" d={`M ${CX + 78} ${CY - 22} A 62 62 0 0 0 ${CX + 54} ${CY - 68}`} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swMid} strokeLinecap="round" />
+        <path key="bl-clapper" d={`M ${CX - 14} ${CY + 48} A 14 14 0 0 0 ${CX + 14} ${CY + 48}`} fill="none" stroke={creamColor} strokeWidth={swMain} />,
+        <path key="bl-w1" d={`M ${CX - 78} ${CY - 22} A 62 62 0 0 1 ${CX - 54} ${CY - 68}`} fill="none" stroke={creamColor} strokeWidth={swMid} strokeLinecap="round" />,
+        <path key="bl-w2" d={`M ${CX + 78} ${CY - 22} A 62 62 0 0 0 ${CX + 54} ${CY - 68}`} fill="none" stroke={creamColor} strokeWidth={swMid} strokeLinecap="round" />
       );
       return items;
     }
@@ -835,10 +838,10 @@ export function buildHeroMotif(
             />
           );
         }
-        items.push(<circle key={`${keyPrefix}-h`} cx={gx} cy={gy} r={3.4} fill={V7_CORE_CREAM} />);
+        items.push(<circle key={`${keyPrefix}-h`} cx={gx} cy={gy} r={3.4} fill={creamColor} />);
       };
-      gear(CX - 22, CY + 14, 46, 10, V7_WARM_IVORY, 'g1');
-      gear(CX + 40, CY - 34, 30, 8, V7_CORE_CREAM, 'g2');
+      gear(CX - 22, CY + 14, 46, 10, inkColor, 'g1');
+      gear(CX + 40, CY - 34, 30, 8, creamColor, 'g2');
       return items;
     }
 
@@ -859,14 +862,14 @@ export function buildHeroMotif(
       };
       drawPerson(CX - 54, CY + 14, 0.72, pal(spec, 1), 'cl-l');
       drawPerson(CX + 54, CY + 14, 0.72, pal(spec, 3), 'cl-r');
-      drawPerson(CX, CY - 4, 1.0, V7_WARM_IVORY, 'cl-c');
+      drawPerson(CX, CY - 4, 1.0, inkColor, 'cl-c');
       return items;
     }
 
     case 'finance_ledger': {
       // Concentric currency medallion + ascending analytical pillars
       [82, 66].forEach((r, idx) => {
-        items.push(<circle key={`fn-c-${idx}`} cx={CX} cy={CY} r={r} fill="none" stroke={idx === 0 ? pal(spec, 0) : V7_WARM_IVORY} strokeWidth={idx === 1 ? swMain : swFine} />);
+        items.push(<circle key={`fn-c-${idx}`} cx={CX} cy={CY} r={r} fill="none" stroke={idx === 0 ? pal(spec, 0) : inkColor} strokeWidth={idx === 1 ? swMain : swFine} />);
       });
       [-34, 0, 34].forEach((dx, idx) => {
         const h = 38 + idx * 24;
@@ -879,7 +882,7 @@ export function buildHeroMotif(
             height={h}
             rx={5}
             fill="none"
-            stroke={idx === 2 ? V7_CORE_CREAM : pal(spec, idx + 1)}
+            stroke={idx === 2 ? creamColor : pal(spec, idx + 1)}
             strokeWidth={swMain}
           />
         );
@@ -889,11 +892,11 @@ export function buildHeroMotif(
 
     case 'search_lens': {
       [64, 48, 30].forEach((r, idx) => {
-        items.push(<circle key={`sr-c-${idx}`} cx={CX - 14} cy={CY - 14} r={r} fill="none" stroke={idx === 0 ? V7_WARM_IVORY : pal(spec, idx)} strokeWidth={idx === 0 ? swMain : swFine} />);
+        items.push(<circle key={`sr-c-${idx}`} cx={CX - 14} cy={CY - 14} r={r} fill="none" stroke={idx === 0 ? inkColor : pal(spec, idx)} strokeWidth={idx === 0 ? swMain : swFine} />);
       });
       items.push(
-        <line key="sr-h" x1={CX + 32} y1={CY + 32} x2={CX + 84} y2={CY + 84} stroke={V7_CORE_CREAM} strokeWidth={swMain * 1.5} strokeLinecap="round" />,
-        <circle key="sr-dot" cx={CX - 14} cy={CY - 14} r={3.5} fill={V7_CORE_CREAM} />
+        <line key="sr-h" x1={CX + 32} y1={CY + 32} x2={CX + 84} y2={CY + 84} stroke={creamColor} strokeWidth={swMain * 1.5} strokeLinecap="round" />,
+        <circle key="sr-dot" cx={CX - 14} cy={CY - 14} r={3.5} fill={creamColor} />
       );
       return items;
     }
@@ -910,7 +913,7 @@ export function buildHeroMotif(
             height={20}
             rx={10}
             fill="none"
-            stroke={active ? V7_CORE_CREAM : pal(spec, idx)}
+            stroke={active ? creamColor : pal(spec, idx)}
             strokeWidth={active ? swMain : swMid}
           />,
           <circle
@@ -918,7 +921,7 @@ export function buildHeroMotif(
             cx={CX - 58}
             cy={CY + dy}
             r={3.2}
-            fill={active ? V7_CORE_CREAM : V7_WARM_IVORY}
+            fill={active ? creamColor : inkColor}
           />
         );
       });
@@ -931,14 +934,14 @@ export function buildHeroMotif(
           key="sw-arc"
           d={`M ${CX - 48} ${CY - 48} V ${CY} Q ${CX - 48} ${CY + 44} ${CX + 48} ${CY + 44}`}
           fill="none"
-          stroke={V7_CORE_CREAM}
+          stroke={creamColor}
           strokeWidth={swMain}
         />,
-        <circle key="sw-n1" cx={CX - 48} cy={CY - 48} r={22} fill={V7_DARK_GROUND} stroke={V7_WARM_IVORY} strokeWidth={swMain} />,
-        <circle key="sw-n2" cx={CX - 48} cy={CY + 44} r={18} fill={V7_DARK_GROUND} stroke={pal(spec, 1)} strokeWidth={swMain} />,
-        <circle key="sw-n3" cx={CX + 48} cy={CY + 44} r={22} fill={V7_DARK_GROUND} stroke={pal(spec, 3)} strokeWidth={swMain} />,
-        <circle key="sw-c1" cx={CX - 48} cy={CY - 48} r={4} fill={V7_CORE_CREAM} />,
-        <circle key="sw-c3" cx={CX + 48} cy={CY + 44} r={4} fill={V7_CORE_CREAM} />
+        <circle key="sw-n1" cx={CX - 48} cy={CY - 48} r={22} fill={groundColor} stroke={inkColor} strokeWidth={swMain} />,
+        <circle key="sw-n2" cx={CX - 48} cy={CY + 44} r={18} fill={groundColor} stroke={pal(spec, 1)} strokeWidth={swMain} />,
+        <circle key="sw-n3" cx={CX + 48} cy={CY + 44} r={22} fill={groundColor} stroke={pal(spec, 3)} strokeWidth={swMain} />,
+        <circle key="sw-c1" cx={CX - 48} cy={CY - 48} r={4} fill={creamColor} />,
+        <circle key="sw-c3" cx={CX + 48} cy={CY + 44} r={4} fill={creamColor} />
       );
       return items;
     }
@@ -965,7 +968,7 @@ export function buildHeroMotif(
           height={116}
           rx={12}
           fill="none"
-          stroke={V7_WARM_IVORY}
+          stroke={inkColor}
           strokeWidth={swMain}
         />,
         <circle
@@ -973,15 +976,15 @@ export function buildHeroMotif(
           cx={CX - 16}
           cy={CY - 22}
           r={14}
-          fill={V7_DARK_GROUND}
-          stroke={V7_CORE_CREAM}
+          fill={groundColor}
+          stroke={creamColor}
           strokeWidth={swMain}
         />,
         <polyline
           key="sp-arr"
           points={`${CX - 20},${CY - 28} ${CX - 12},${CY - 22} ${CX - 20},${CY - 16}`}
           fill="none"
-          stroke={V7_CORE_CREAM}
+          stroke={creamColor}
           strokeWidth={swMid}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -996,16 +999,16 @@ export function buildHeroMotif(
     case 'language_theme': {
       // Split solar/lunar ring + multilingual meridian axes
       items.push(
-        <circle key="lt-o" cx={CX} cy={CY} r={74} fill="none" stroke={V7_WARM_IVORY} strokeWidth={swMain} />,
+        <circle key="lt-o" cx={CX} cy={CY} r={74} fill="none" stroke={inkColor} strokeWidth={swMain} />,
         <ellipse key="lt-m" cx={CX} cy={CY} rx={36} ry={74} fill="none" stroke={pal(spec, 3)} strokeWidth={swMid} />,
         <ellipse key="lt-l" cx={CX} cy={CY} rx={74} ry={28} fill="none" stroke={pal(spec, 1)} strokeWidth={swMid} />,
-        <circle key="lt-sun" cx={CX - 54} cy={CY - 54} r={16} fill={V7_DARK_GROUND} stroke={V7_CORE_CREAM} strokeWidth={swMain} />,
-        <circle key="lt-sun-c" cx={CX - 54} cy={CY - 54} r={5} fill={V7_CORE_CREAM} />,
+        <circle key="lt-sun" cx={CX - 54} cy={CY - 54} r={16} fill={groundColor} stroke={creamColor} strokeWidth={swMain} />,
+        <circle key="lt-sun-c" cx={CX - 54} cy={CY - 54} r={5} fill={creamColor} />,
         <path
           key="lt-moon"
           d={`M ${CX + 58} ${CY + 36} A 20 20 0 1 0 ${CX + 58} ${CY + 72} A 14 14 0 1 1 ${CX + 58} ${CY + 36}`}
           fill="none"
-          stroke={V7_WARM_IVORY}
+          stroke={inkColor}
           strokeWidth={swMain}
           strokeLinejoin="round"
         />
@@ -1028,7 +1031,7 @@ export function buildHeroMotif(
             key={`ff-c-${idx}`}
             d={d}
             fill="none"
-            stroke={V7_WARM_IVORY}
+            stroke={inkColor}
             strokeWidth={swMain * 1.1}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -1037,8 +1040,8 @@ export function buildHeroMotif(
       });
       items.push(
         <rect key="ff-in" x={CX - 44} y={CY - 34} width={88} height={68} rx={12} fill="none" stroke={pal(spec, 2)} strokeWidth={swMid} />,
-        <circle key="ff-r" cx={CX} cy={CY} r={16} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swMain} />,
-        <circle key="ff-dot" cx={CX} cy={CY} r={4} fill={V7_CORE_CREAM} />
+        <circle key="ff-r" cx={CX} cy={CY} r={16} fill="none" stroke={creamColor} strokeWidth={swMain} />,
+        <circle key="ff-dot" cx={CX} cy={CY} r={4} fill={creamColor} />
       );
       return items;
     }
@@ -1046,17 +1049,29 @@ export function buildHeroMotif(
 }
 
 /** Single iconic V6/V7 4-point Amber Star Spark in upper right corner */
-export function StarSpark({ cx, cy, size = 14 }: { cx: number; cy: number; size?: number }) {
+export function StarSpark({
+  cx,
+  cy,
+  size = 14,
+  ink = V7_WARM_IVORY,
+  cream = V7_CORE_CREAM,
+}: {
+  cx: number;
+  cy: number;
+  size?: number;
+  ink?: string;
+  cream?: string;
+}) {
   const s = size;
   const i = size * 0.22;
   return (
     <g aria-hidden="true">
       <path
         d={`M ${cx} ${cy - s} Q ${cx + i * 0.5} ${cy - i * 0.5} ${cx + s} ${cy} Q ${cx + i * 0.5} ${cy + i * 0.5} ${cx} ${cy + s} Q ${cx - i * 0.5} ${cy + i * 0.5} ${cx - s} ${cy} Q ${cx - i * 0.5} ${cy - i * 0.5} ${cx} ${cy - s} Z`}
-        fill={V7_CORE_CREAM}
+        fill={cream}
         fillOpacity={0.95}
       />
-      <circle cx={cx} cy={cy} r={2.2} fill={V7_WARM_IVORY} />
+      <circle cx={cx} cy={cy} r={2.2} fill={ink} />
     </g>
   );
 }

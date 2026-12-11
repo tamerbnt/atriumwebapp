@@ -5202,5 +5202,377 @@ svg[data-icon-role='logo'],
   }
 }
 
+/* Home Hero Setup Card — Obsidian Upgrade Modal Vibe + Palette-Reactive Accents, Frame & CTA Hover */
+.atr-setup-card {
+  --app: #100D0B;
+  --hero: #100D0B;
+  --atr-setup-accent: var(--brand-on-dark, var(--logo));
+  --hero-t: color-mix(in srgb, var(--atr-setup-accent) 12%, #FFFFFF);
+  --hero-b: color-mix(in srgb, var(--atr-setup-accent) 26%, #D6D0CA);
+  --hero-m: color-mix(in srgb, var(--atr-setup-accent) 28%, #9D958E);
+  --hero-line: color-mix(in srgb, var(--atr-setup-accent) 30%, rgba(255, 255, 255, 0.14));
+  --sq-stroke: color-mix(in srgb, var(--atr-setup-accent) 38%, rgba(255, 255, 255, 0.14));
+  --pri: var(--atr-setup-accent);
+  --pri-h: color-mix(in srgb, var(--atr-setup-accent) 84%, #FFFFFF);
+  --on-pri: #100D0B;
+  --bar: var(--atr-setup-accent);
+  --atr-setup-ok: color-mix(in srgb, #6EE7B7 82%, #FBF8F5);
+  background-color: #100D0B;
+  color: var(--hero-t);
+}
 
+/* Subtle perimeter palette glow around the obsidian setup frame (center artwork stays deep #100D0B) */
+.atr-setup-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(
+      95% 42% at 50% 0%,
+      color-mix(in srgb, var(--brand-on-dark, var(--logo)) 22%, transparent) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      85% 40% at 50% 100%,
+      color-mix(in srgb, var(--brand-on-dark, var(--logo)) 18%, transparent) 0%,
+      transparent 72%
+    );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--brand-on-dark, var(--logo)) 36%, rgba(255, 255, 255, 0.16));
+}
 
+/* Perimeter micro-dot matrix strictly along outermost dark obsidian edge bezels (zero overlap on illustrations or center text) */
+.atr-obsidian-dot-matrix {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    rgba(0, 0, 0, 0.35) 36%,
+    rgba(0, 0, 0, 0.35) 64%,
+    #000 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    rgba(0, 0, 0, 0.35) 36%,
+    rgba(0, 0, 0, 0.35) 64%,
+    #000 100%
+  );
+}
+
+.atr-obsidian-dot-matrix::before,
+.atr-obsidian-dot-matrix::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 32px;
+  pointer-events: none;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--brand-on-dark, var(--logo)) 58%, rgba(255, 255, 255, 0.42)) 0.95px,
+    transparent 1.1px
+  );
+  opacity: 0.42;
+  background-size: 12px 12px;
+  background-position: 6px 6px;
+}
+
+.atr-obsidian-dot-matrix::before {
+  left: 0;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.95) 0px,
+    rgba(0, 0, 0, 0.4) 13px,
+    transparent 30px
+  );
+  mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.95) 0px,
+    rgba(0, 0, 0, 0.4) 13px,
+    transparent 30px
+  );
+}
+
+.atr-obsidian-dot-matrix::after {
+  right: 0;
+  -webkit-mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.95) 0px,
+    rgba(0, 0, 0, 0.4) 13px,
+    transparent 30px
+  );
+  mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.95) 0px,
+    rgba(0, 0, 0, 0.4) 13px,
+    transparent 30px
+  );
+}
+
+.atr-obsidian-dot-matrix--modal {
+  top: 236px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0px,
+    rgba(0, 0, 0, 0.65) 48px,
+    #000 96px
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0px,
+    rgba(0, 0, 0, 0.65) 48px,
+    #000 96px
+  );
+}
+
+.atr-obsidian-dot-matrix--modal::before,
+.atr-obsidian-dot-matrix--modal::after {
+  width: 32px;
+}
+
+.atr-obsidian-dot-matrix--modal::before {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.95) 0px,
+    rgba(0, 0, 0, 0.42) 14px,
+    transparent 32px
+  );
+  mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.95) 0px,
+    rgba(0, 0, 0, 0.42) 14px,
+    transparent 32px
+  );
+}
+
+.atr-obsidian-dot-matrix--modal::after {
+  -webkit-mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.95) 0px,
+    rgba(0, 0, 0, 0.42) 14px,
+    transparent 32px
+  );
+  mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.95) 0px,
+    rgba(0, 0, 0, 0.42) 14px,
+    transparent 32px
+  );
+}
+
+.atr-setup-ghost {
+  background-color: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 14%, rgba(255, 255, 255, 0.06));
+  color: var(--hero-b);
+  border: 1px solid color-mix(in srgb, var(--brand-on-dark, var(--logo)) 30%, rgba(255, 255, 255, 0.14));
+  transition:
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.atr-setup-ghost:hover,
+.atr-setup-ghost:focus-visible {
+  background-color: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 26%, rgba(255, 255, 255, 0.14));
+  color: var(--hero-t);
+  border-color: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 56%, rgba(255, 255, 255, 0.28));
+}
+
+.atr-setup-ghost:active {
+  transform: scale(0.96);
+}
+
+.atr-setup-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 14%, #FFFFFF);
+  background-image: linear-gradient(
+    180deg,
+    #FFFFFF 0%,
+    color-mix(in srgb, var(--brand-on-dark, var(--logo)) 20%, #FFFFFF) 100%
+  );
+  color: #100D0B;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 58%, rgba(255, 255, 255, 0.45)),
+    0 0 32px -4px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 58%, transparent),
+    0 12px 26px -10px rgba(0, 0, 0, 0.85);
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.atr-setup-cta::before {
+  content: '';
+  position: absolute;
+  inset: -40% -20%;
+  background: linear-gradient(
+    112deg,
+    transparent 26%,
+    color-mix(in srgb, var(--brand-on-dark, var(--logo)) 42%, #FFFFFF) 48%,
+    rgba(255, 255, 255, 0.78) 52%,
+    transparent 72%
+  );
+  opacity: 0;
+  transform: translate3d(-120%, 0, 0);
+  transition:
+    transform 560ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.atr-setup-cta > * {
+  position: relative;
+  z-index: 1;
+}
+
+.atr-setup-cta:hover,
+.atr-setup-cta:focus-visible {
+  background-color: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 26%, #FFFFFF);
+  background-image: linear-gradient(
+    180deg,
+    #FFFFFF 0%,
+    color-mix(in srgb, var(--brand-on-dark, var(--logo)) 32%, #FFFFFF) 100%
+  );
+  transform: translate3d(0, -2px, 0) scale(1.035);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 48%, transparent),
+    0 0 42px 2px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 78%, transparent),
+    0 18px 34px -10px rgba(0, 0, 0, 0.86);
+}
+
+.atr-setup-cta:hover::before,
+.atr-setup-cta:focus-visible::before {
+  opacity: 0.82;
+  transform: translate3d(125%, 0, 0);
+}
+
+.atr-setup-cta:active {
+  transform: translate3d(0, 0, 0) scale(0.975);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 40%, transparent),
+    0 0 22px -2px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 60%, transparent),
+    0 8px 18px -8px rgba(0, 0, 0, 0.8);
+}
+
+/* Portal-glide animated arrow slot inside .atr-setup-cta */
+.atr-setup-cta-arrow-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.atr-setup-cta-arrow-lead,
+.atr-setup-cta-arrow-trail {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atr-setup-cta-arrow-lead {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+.atr-setup-cta-arrow-trail {
+  transform: translate3d(-115%, 115%, 0);
+  opacity: 0;
+}
+
+.atr-setup-cta:hover .atr-setup-cta-arrow-lead,
+.atr-setup-cta:focus-visible .atr-setup-cta-arrow-lead {
+  transform: translate3d(115%, -115%, 0);
+  opacity: 0;
+}
+
+.atr-setup-cta:hover .atr-setup-cta-arrow-trail,
+.atr-setup-cta:focus-visible .atr-setup-cta-arrow-trail {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+[dir='rtl'] .atr-setup-cta-arrow-trail {
+  transform: translate3d(115%, 115%, 0);
+}
+
+[dir='rtl'] .atr-setup-cta:hover .atr-setup-cta-arrow-lead,
+[dir='rtl'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-lead {
+  transform: translate3d(-115%, -115%, 0);
+}
+
+[dir='rtl'] .atr-setup-cta:hover .atr-setup-cta-arrow-trail,
+[dir='rtl'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-trail {
+  transform: translate3d(0, 0, 0);
+}
+
+.atr-setup-cta-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atr-setup-cta:hover .atr-setup-cta-gear,
+.atr-setup-cta:focus-visible .atr-setup-cta-gear {
+  transform: rotate(45deg);
+}
+
+html[data-atr-motion='off'] .atr-setup-cta::before,
+html[data-atr-motion='off'] .atr-setup-cta-arrow-trail {
+  display: none;
+}
+
+html[data-atr-motion='off'] .atr-setup-cta:hover .atr-setup-cta-arrow-lead,
+html[data-atr-motion='off'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-lead {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atr-setup-cta,
+  .atr-setup-cta::before,
+  .atr-setup-cta-arrow-lead,
+  .atr-setup-cta-arrow-trail,
+  .atr-setup-cta-gear {
+    transition: none !important;
+  }
+
+  .atr-setup-cta::before,
+  .atr-setup-cta-arrow-trail {
+    display: none;
+  }
+
+  .atr-setup-cta:hover,
+  .atr-setup-cta:focus-visible {
+    transform: none;
+  }
+
+  .atr-setup-cta:hover .atr-setup-cta-arrow-lead,
+  .atr-setup-cta:focus-visible .atr-setup-cta-arrow-lead,
+  .atr-setup-cta:hover .atr-setup-cta-gear,
+  .atr-setup-cta:focus-visible .atr-setup-cta-gear {
+    transform: none;
+    opacity: 1;
+  }
+}

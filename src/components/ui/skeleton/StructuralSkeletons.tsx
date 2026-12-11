@@ -1735,10 +1735,10 @@ export const SkeletonHomeView: React.FC<{
           data-sq="panel"
           data-sq-border="solid"
           style={{
-            backgroundColor: '#100D0B',
-            '--sq-stroke': 'rgba(251, 248, 245, 0.14)',
+            backgroundColor: 'var(--hero, #100D0B)',
+            '--sq-stroke': 'var(--hero-line, rgba(251, 248, 245, 0.14))',
           } as React.CSSProperties}
-          className="bg-[#100D0B] min-h-[300px] sm:min-h-[310px] p-6 gap-[var(--s3,12px)] flex flex-col justify-between"
+          className="bg-[var(--hero,#100D0B)] min-h-[300px] sm:min-h-[310px] p-6 gap-[var(--s3,12px)] flex flex-col justify-between"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="h-3.5 w-20 rounded bg-white/10" />

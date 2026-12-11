@@ -66,7 +66,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
             <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <div className="min-w-0 t-label font-semibold text-[var(--ok-fg)] truncate">
-            {strings.setupBannerCompleteTitle}
+            {strings.setupBannerCompleteTitle(progress.completedCount, progress.totalCount)}
           </div>
         </div>
 

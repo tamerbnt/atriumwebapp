@@ -84,12 +84,26 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
       data-surface="dark"
       className={`h-full min-h-[260px] flex-1 rounded-[var(--r-panel,28px)] sq-elev-card bg-[var(--hero)] ${
         isInteractive ? 'hover:brightness-110' : ''
-      } p-[var(--s6,24px)] card-opt border-0 [--sq-stroke:var(--sq-stroke-obsidian)] text-[var(--hero-t)] flex flex-col justify-between gap-[var(--s4,16px)] relative overflow-hidden transition-all duration-150`}
+      } p-[var(--s6,24px)] card-opt border-0 [--sq-stroke:color-mix(in_srgb,var(--brand-on-dark,var(--logo))_28%,rgba(255,255,255,0.14))] text-[var(--hero-t)] flex flex-col justify-between gap-[var(--s4,16px)] relative overflow-hidden transition-all duration-150`}
     >
+      {/* Subtle palette-reactive ambient corner aura */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-16 -end-16 w-48 h-48 rounded-full opacity-25"
+        style={{
+          background:
+            'radial-gradient(circle, var(--brand-on-dark, var(--logo)) 0%, transparent 72%)',
+        }}
+      />
+
       {/* Top metadata row: Eyebrow + Short Date */}
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--hero-m)] truncate">
-          {resolvedEyebrow}
+      <div className="relative z-10 flex items-center justify-between gap-3">
+        <span className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] uppercase text-[var(--brand-on-dark,var(--logo))] truncate">
+          <span
+            aria-hidden="true"
+            className="w-1.5 h-1.5 rounded-full bg-[var(--brand-on-dark,var(--logo))] shrink-0"
+          />
+          <span className="truncate">{resolvedEyebrow}</span>
         </span>
         <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--hero-m)] whitespace-nowrap shrink-0 tabular-nums">
           {resolvedDate}
@@ -97,7 +111,7 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
       </div>
 
       {/* Main Condensed Headline + Narrative Summary */}
-      <div className="flex flex-col gap-3 my-auto py-1">
+      <div className="relative z-10 flex flex-col gap-3 my-auto py-1">
         <h2 className="font-display rtl:[font-family:'Cairo',var(--font-display)] font-bold text-[clamp(2.5rem,4vw,3.5rem)] leading-[0.95] rtl:leading-[1.15] tracking-[-0.01em] uppercase text-[var(--hero-t)] break-words">
           {resolvedHeadline}
         </h2>
@@ -110,10 +124,16 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
 
       {/* Bottom Hairline Divider + 3-Stat Strip */}
       {resolvedStats.length > 0 && (
-        <div className="pt-[var(--s4,16px)] border-t border-[var(--hero-line)] grid grid-cols-3 gap-[var(--s3,12px)]">
+        <div className="relative z-10 pt-[var(--s4,16px)] border-t border-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_24%,var(--hero-line))] grid grid-cols-3 gap-[var(--s3,12px)]">
           {resolvedStats.map((stat, idx) => (
             <div key={idx} className="min-w-0 flex flex-col gap-[2px]">
-              <span className="font-display rtl:[font-family:'Cairo',var(--font-ui)] font-bold text-[26px] leading-[1.08] text-[var(--hero-t)] tabular-nums truncate">
+              <span
+                className={`font-display rtl:[font-family:'Cairo',var(--font-ui)] font-bold text-[26px] leading-[1.08] tabular-nums truncate ${
+                  idx === 0
+                    ? 'text-[var(--brand-on-dark,var(--logo))]'
+                    : 'text-[var(--hero-t)]'
+                }`}
+              >
                 {stat.value}
               </span>
               <span className="text-[12px] leading-[1.3] text-[var(--hero-m)] truncate">

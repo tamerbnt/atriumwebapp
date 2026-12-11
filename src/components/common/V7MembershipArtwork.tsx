@@ -1,7 +1,9 @@
 import React, { useId, useMemo } from 'react';
-import type { AppMotionTier, BusinessCategory } from '../../types/index';
+import type { AppMotionTier, AppPalette, AppTheme, BusinessCategory } from '../../types/index';
 import {
+  hexToRgba,
   resolveEmblemSpec,
+  resolveHeroPaletteArtworkColors,
   V7_CORE_CREAM,
   V7_DARK_GROUND,
   V7_SPECTRUM_HUES,
@@ -91,21 +93,6 @@ export const V7ModalHaloArtwork: React.FC<V7ModalHaloArtworkProps> = React.memo(
       [accentHex, haloPalette]
     );
 
-    const cornerDots = useMemo(() => {
-      const dots: Array<{ x: number; y: number; o: number; r: number }> = [];
-      for (let row = 0; row < 4; row++) {
-        for (let col = 0; col < 5; col++) {
-          const distFade = 1 - (row + col) / 8;
-          if (distFade <= 0.14) continue;
-          const o = Number((0.24 * distFade).toFixed(2));
-          const r = row === 0 && col === 0 ? 1.4 : 1.05;
-          dots.push({ x: 24 + col * 14, y: 20 + row * 14, o, r });
-          dots.push({ x: HERO_VB_W - 24 - col * 14, y: 20 + row * 14, o, r });
-        }
-      }
-      return dots;
-    }, []);
-
     const haloRadii = [68, 92, 118, 146, 178, 214, 254];
     const spokeCount = 24;
 
@@ -147,20 +134,6 @@ export const V7ModalHaloArtwork: React.FC<V7ModalHaloArtworkProps> = React.memo(
           <rect x="0" y="0" width={HERO_VB_W} height={HERO_VB_H} fill={V7_DARK_GROUND} />
           <rect x="0" y="0" width={HERO_VB_W} height={HERO_VB_H} fill={`url(#${coreGlowId})`} />
           <rect x="0" y="0" width={HERO_VB_W} height={HERO_VB_H} fill={`url(#${secondaryGlowId})`} />
-
-          {/* Corner 1px dot matrix constellation */}
-          <g>
-            {cornerDots.map((d, i) => (
-              <circle
-                key={i}
-                cx={d.x}
-                cy={d.y}
-                r={d.r}
-                fill={V7_WARM_IVORY}
-                fillOpacity={d.o}
-              />
-            ))}
-          </g>
 
           {/* Category-native V7 generator backdrop (emit / tunnel / orbit / ripple) */}
           <g
@@ -436,6 +409,8 @@ export interface V7HeroSetupArtworkProps {
   category: BusinessCategory;
   completedCount: number;
   totalCount: number;
+  palette?: AppPalette;
+  theme?: AppTheme;
   motionTier?: AppMotionTier;
   isRtl?: boolean;
   isCelebration?: boolean;
@@ -449,64 +424,51 @@ const SETUP_CX = 320;
 const SETUP_CY = 166;
 
 /**
- * Full-bleed Static Obsidian V7 Artwork for the Home Hero Setup Showcase:
+ * Full-bleed Palette-Adaptive V7 Artwork for the Home Hero Setup Showcase:
  * - Completely motionless (zero CSS keyframes, zero SVG animation primitives, 0% idle GPU draw)
  * - Authentic category generator backdrop (emit / tunnel / orbit / ripple) across 16 verticals
- * - Multi-hue V7 spectrum instrumentation, cardinal crosshairs & 4-corner dot constellations
+ * - Concrete hex palette resolution synced with tokens.css across all 12 palettes & light/dark themes
  * - Progress-reactive static orbital rings & milestone constellation nodes
- * - Focused text-band contrast cushion keeping foreground #FBF8F5 crisp while outer rings shine
+ * - Focused text-band contrast cushion keeping foreground crisp while outer rings shine
  */
 export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
   ({
     category,
     completedCount,
     totalCount,
+    palette = 'default',
+    theme = 'light',
     isRtl = false,
     isCelebration = false,
     className = '',
   }) => {
     const uid = useId().replace(/:/g, '');
-    const coreGlowId = `v7-hs-core-${uid}`;
-    const secondaryGlowId = `v7-hs-sec-${uid}`;
-    const edgeFadeId = `v7-hs-fade-${uid}`;
+    const coreGlowId = `v7-hs-core-${uid}-${palette}-${theme}`;
+    const secondaryGlowId = `v7-hs-sec-${uid}-${palette}-${theme}`;
+    const edgeFadeId = `v7-hs-fade-${uid}-${palette}-${theme}`;
 
-    const spec = useMemo(
-      () => resolveEmblemSpec(`cat_${category}`, category),
-      [category]
+    const paletteColors = useMemo(
+      () => resolveHeroPaletteArtworkColors(palette, theme),
+      [palette, theme]
     );
+
+    const spec = useMemo(() => {
+      const base = resolveEmblemSpec(`cat_${category}`, category);
+      return {
+        ...base,
+        accentHex: paletteColors.accent,
+        palette: paletteColors.palette5,
+        groundColor: paletteColors.ground,
+        inkColor: paletteColors.ink,
+        creamColor: paletteColors.cream,
+      };
+    }, [category, paletteColors]);
 
     const generatorNodes = useMemo(
       () => buildGeneratorBackdrop(spec, false),
       [spec]
     );
     const heroNodes = useMemo(() => buildHeroMotif(spec, false), [spec]);
-    const richSpectrum = useMemo(
-      () => buildRichSpectrumRamp(spec.accentHex, spec.palette),
-      [spec.accentHex, spec.palette]
-    );
-
-    // 4-corner graduated constellation fields framing the wide obsidian card
-    const cornerDots = useMemo(() => {
-      const dots: Array<{ x: number; y: number; o: number; r: number }> = [];
-      for (let row = 0; row < 4; row++) {
-        for (let col = 0; col < 6; col++) {
-          const distFade = 1 - (row + col) / 8.5;
-          if (distFade <= 0.14) continue;
-          const o = Number((0.25 * distFade).toFixed(2));
-          const r = row === 0 && col === 0 ? 1.45 : 1.05;
-          // Top corners
-          dots.push({ x: 24 + col * 16, y: 20 + row * 15, o, r });
-          dots.push({ x: SETUP_VB_W - 24 - col * 16, y: 20 + row * 15, o, r });
-          // Bottom subtle constellation (lighter)
-          if (row < 3 && col < 4) {
-            const bo = Number((0.15 * distFade).toFixed(2));
-            dots.push({ x: 24 + col * 16, y: SETUP_VB_H - 20 - row * 15, o: bo, r: 0.95 });
-            dots.push({ x: SETUP_VB_W - 24 - col * 16, y: SETUP_VB_H - 20 - row * 15, o: bo, r: 0.95 });
-          }
-        }
-      }
-      return dots;
-    }, []);
 
     const safeTotal = Math.max(1, totalCount);
     const completionRatio = Math.min(1, Math.max(0, completedCount / safeTotal));
@@ -524,16 +486,22 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
           cx: Number((SETUP_CX + Math.cos(angle) * radius).toFixed(2)),
           cy: Number((SETUP_CY + Math.sin(angle) * radius).toFixed(2)),
           active: isCelebration || i < completedCount,
-          hue: richSpectrum[i % richSpectrum.length],
+          hue: paletteColors.spectrum6[i % paletteColors.spectrum6.length],
         });
       }
       return nodes;
-    }, [safeTotal, completedCount, isCelebration, richSpectrum]);
+    }, [safeTotal, completedCount, isCelebration, paletteColors]);
+
+    const vignetteGradient = useMemo(
+      () =>
+        `radial-gradient(ellipse 58% 52% at 50% 54%, ${hexToRgba(paletteColors.ground, 0.72)} 0%, ${hexToRgba(paletteColors.ground, 0.34)} 56%, rgba(0, 0, 0, 0) 100%)`,
+      [paletteColors.ground]
+    );
 
     return (
       <div
         className={`pointer-events-none select-none overflow-hidden ${className}`}
-        style={{ backgroundColor: V7_DARK_GROUND }}
+        style={{ backgroundColor: paletteColors.ground }}
         aria-hidden="true"
       >
         <svg
@@ -541,47 +509,33 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="geometricPrecision"
           className="w-full h-full block"
-          style={{ backgroundColor: V7_DARK_GROUND }}
+          style={{ backgroundColor: paletteColors.ground }}
         >
           <defs>
-            <radialGradient id={coreGlowId} cx="50%" cy="48%" r="58%">
+            <radialGradient id={coreGlowId} cx="50%" cy="48%" r="56%">
               <stop
                 offset="0%"
-                stopColor={spec.accentHex}
-                stopOpacity={isCelebration ? '0.42' : String((0.28 + completionRatio * 0.1).toFixed(2))}
+                stopColor={paletteColors.accent}
+                stopOpacity={isCelebration ? '0.4' : String((0.28 + completionRatio * 0.1).toFixed(2))}
               />
-              <stop offset="38%" stopColor={spec.palette[1]} stopOpacity="0.18" />
-              <stop offset="72%" stopColor={richSpectrum[3]} stopOpacity="0.08" />
-              <stop offset="100%" stopColor={V7_DARK_GROUND} stopOpacity="0" />
+              <stop offset="36%" stopColor={paletteColors.priVivid} stopOpacity="0.18" />
+              <stop offset="72%" stopColor={paletteColors.spectrum6[3]} stopOpacity="0.07" />
+              <stop offset="100%" stopColor={paletteColors.ground} stopOpacity="0" />
             </radialGradient>
-            <radialGradient id={secondaryGlowId} cx="50%" cy="48%" r="34%">
-              <stop offset="0%" stopColor={V7_CORE_CREAM} stopOpacity={isCelebration ? '0.2' : '0.14'} />
-              <stop offset="100%" stopColor={V7_DARK_GROUND} stopOpacity="0" />
+            <radialGradient id={secondaryGlowId} cx="50%" cy="48%" r="32%">
+              <stop offset="0%" stopColor={paletteColors.cream} stopOpacity={isCelebration ? '0.2' : '0.15'} />
+              <stop offset="100%" stopColor={paletteColors.ground} stopOpacity="0" />
             </radialGradient>
-            <radialGradient id={edgeFadeId} cx="50%" cy="48%" r="64%">
-              <stop offset="48%" stopColor={V7_DARK_GROUND} stopOpacity="0" />
-              <stop offset="82%" stopColor={V7_DARK_GROUND} stopOpacity="0.54" />
-              <stop offset="100%" stopColor={V7_DARK_GROUND} stopOpacity="0.92" />
+            <radialGradient id={edgeFadeId} cx="50%" cy="48%" r="56%">
+              <stop offset="44%" stopColor={paletteColors.ground} stopOpacity="0" />
+              <stop offset="76%" stopColor={paletteColors.ground} stopOpacity="0.68" />
+              <stop offset="94%" stopColor={paletteColors.ground} stopOpacity="1" />
             </radialGradient>
           </defs>
 
-          <rect x="0" y="0" width={SETUP_VB_W} height={SETUP_VB_H} fill={V7_DARK_GROUND} />
+          <rect x="0" y="0" width={SETUP_VB_W} height={SETUP_VB_H} fill={paletteColors.ground} />
           <rect x="0" y="0" width={SETUP_VB_W} height={SETUP_VB_H} fill={`url(#${coreGlowId})`} />
           <rect x="0" y="0" width={SETUP_VB_W} height={SETUP_VB_H} fill={`url(#${secondaryGlowId})`} />
-
-          {/* 4-corner graduated dot-matrix constellations */}
-          <g>
-            {cornerDots.map((d, i) => (
-              <circle
-                key={i}
-                cx={d.x}
-                cy={d.y}
-                r={d.r}
-                fill={V7_WARM_IVORY}
-                fillOpacity={d.o}
-              />
-            ))}
-          </g>
 
           {/* Category-native V7 generator backdrop (emit / tunnel / orbit / ripple) */}
           <g
@@ -598,7 +552,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
               y1={SETUP_CY}
               x2={SETUP_VB_W - 24}
               y2={SETUP_CY}
-              stroke={V7_WARM_IVORY}
+              stroke={paletteColors.ink}
               strokeWidth={0.8}
               strokeDasharray="2 7"
             />
@@ -607,7 +561,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
               y1={14}
               x2={SETUP_CX}
               y2={SETUP_VB_H - 14}
-              stroke={spec.accentHex}
+              stroke={paletteColors.accent}
               strokeWidth={0.8}
               strokeDasharray="2 7"
             />
@@ -624,11 +578,11 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
                   cy={SETUP_CY}
                   r={r}
                   fill="none"
-                  stroke={richSpectrum[idx % richSpectrum.length]}
+                  stroke={paletteColors.spectrum6[idx % paletteColors.spectrum6.length]}
                   strokeWidth={isIlluminated ? (idx === 1 ? 1.6 : 1.2) : 0.95}
                   strokeOpacity={
                     isIlluminated
-                      ? Math.max(0.16, (isCelebration ? 0.48 : 0.4) - idx * 0.032)
+                      ? Math.max(0.18, (isCelebration ? 0.5 : 0.42) - idx * 0.032)
                       : 0.16
                   }
                   strokeDasharray={
@@ -648,7 +602,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
                   y1={Number((SETUP_CY + Math.sin(a) * r1).toFixed(2))}
                   x2={Number((SETUP_CX + Math.cos(a) * r2).toFixed(2))}
                   y2={Number((SETUP_CY + Math.sin(a) * r2).toFixed(2))}
-                  stroke={richSpectrum[idx % richSpectrum.length]}
+                  stroke={paletteColors.spectrum6[idx % paletteColors.spectrum6.length]}
                   strokeWidth={idx % 4 === 0 ? 1.35 : 0.9}
                   strokeOpacity={isCelebration ? 0.34 : idx % 2 === 0 ? 0.28 : 0.14}
                   strokeLinecap="round"
@@ -679,8 +633,8 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
                   cx={n.cx}
                   cy={n.cy}
                   r={n.active ? 7 : 5}
-                  fill={V7_DARK_GROUND}
-                  stroke={n.active ? n.hue : V7_WARM_IVORY}
+                  fill={paletteColors.ground}
+                  stroke={n.active ? n.hue : paletteColors.ink}
                   strokeWidth={n.active ? 1.4 : 0.9}
                   strokeOpacity={n.active ? 0.92 : 0.28}
                 />
@@ -688,7 +642,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
                   cx={n.cx}
                   cy={n.cy}
                   r={n.active ? 2.4 : 1.4}
-                  fill={n.active ? V7_CORE_CREAM : V7_WARM_IVORY}
+                  fill={n.active ? paletteColors.accent : paletteColors.ink}
                   fillOpacity={n.active ? 0.95 : 0.35}
                 />
               </g>
@@ -696,10 +650,28 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
           </g>
 
           {/* Balanced multi-point StarSparks */}
-          <StarSpark cx={isRtl ? 142 : 498} cy={56} size={isCelebration ? 16 : 12.5} />
-          <StarSpark cx={isRtl ? 492 : 148} cy={262} size={isCelebration ? 11 : 7} />
+          <StarSpark
+            cx={isRtl ? 142 : 498}
+            cy={56}
+            size={isCelebration ? 16 : 12.5}
+            ink={paletteColors.ink}
+            cream={paletteColors.cream}
+          />
+          <StarSpark
+            cx={isRtl ? 492 : 148}
+            cy={262}
+            size={isCelebration ? 11 : 7}
+            ink={paletteColors.ink}
+            cream={paletteColors.cream}
+          />
           {isCelebration && (
-            <StarSpark cx={isRtl ? 204 : 436} cy={274} size={7.5} />
+            <StarSpark
+              cx={isRtl ? 204 : 436}
+              cy={274}
+              size={7.5}
+              ink={paletteColors.ink}
+              cream={paletteColors.cream}
+            />
           )}
 
           {/* Edge vignette */}
@@ -709,10 +681,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
         {/* Focused central text-band cushion keeping headline & CTA crisp while perimeter rings shine */}
         <div
           className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 58% 52% at 50% 54%, rgba(16,13,11,0.68) 0%, rgba(16,13,11,0.3) 56%, rgba(16,13,11,0) 100%)',
-          }}
+          style={{ background: vignetteGradient }}
         />
       </div>
     );

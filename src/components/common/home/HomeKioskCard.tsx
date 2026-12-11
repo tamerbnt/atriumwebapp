@@ -32,13 +32,13 @@ export const HomeKioskCard: React.FC<HomeKioskCardProps> = ({
     <div
       data-sq="card"
       data-sq-border="solid"
-      className={`flex-1 sq-elev-card bg-[var(--kiosk-bg)] p-[var(--card-pad,20px)] card-opt border border-[var(--kiosk-bdr)] [--sq-stroke:var(--kiosk-bdr)] text-[var(--kiosk-ink)] relative overflow-hidden flex flex-col justify-between group/kiosk ${className}`}
+      className={`flex-1 sq-elev-card bg-[var(--kiosk-bg)] p-[var(--card-pad,20px)] card-opt border border-[var(--kiosk-bdr)] [--sq-stroke:var(--kiosk-bdr)] hover:[--sq-stroke:color-mix(in_srgb,var(--kiosk-pill-fg)_30%,var(--kiosk-bdr))] transition-colors duration-200 text-[var(--kiosk-ink)] relative overflow-hidden flex flex-col justify-between group/kiosk ${className}`}
       data-testid={`home-kiosk-${config.id}`}
     >
       {/* Subtle architectural sparkline backdrop in palette accent tokens */}
       <div
         aria-hidden="true"
-        className="absolute -right-4 -bottom-4 opacity-30 group-hover/kiosk:opacity-50 transition-opacity pointer-events-none"
+        className="absolute -right-4 -bottom-4 opacity-35 group-hover/kiosk:opacity-60 transition-opacity pointer-events-none"
       >
         <svg width="160" height="84" viewBox="0 0 140 80" fill="none">
           <path
@@ -65,7 +65,7 @@ export const HomeKioskCard: React.FC<HomeKioskCardProps> = ({
             <span
               data-sq="tile"
               data-sq-border="solid"
-              className="relative w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[var(--kiosk-chip-bg)] border border-[var(--kiosk-chip-bdr)] [--sq-stroke:var(--kiosk-chip-bdr)] text-[var(--kiosk-pill-fg)] flex items-center justify-center shrink-0"
+              className="relative w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[color-mix(in_srgb,var(--kiosk-pill-fg)_12%,var(--kiosk-chip-bg))] border border-[var(--kiosk-chip-bdr)] [--sq-stroke:color-mix(in_srgb,var(--kiosk-pill-fg)_26%,var(--kiosk-chip-bdr))] text-[var(--kiosk-pill-fg)] flex items-center justify-center shrink-0"
             >
               {config.icon}
             </span>

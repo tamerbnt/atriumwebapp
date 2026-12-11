@@ -154,7 +154,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
         ? 'var(--ink)'
         : avatarBg === 'var(--pri)'
         ? 'var(--on-pri)'
-        : '#FFFFFF';
+        : 'var(--hero-t)';
     const fanActions = (event.actions || []).slice(0, 3);
     const hasNavigation = canNavigateTarget && Boolean(event.onNavigate || event.targetScreen);
 
@@ -266,7 +266,11 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
               }}
               aria-expanded={isExpanded}
               aria-label={event.title}
-              className="w-[32px] h-[32px] rounded-full bg-[var(--chip)] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
+              className={`w-[32px] h-[32px] rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                isExpanded
+                  ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
+                  : 'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--atr-hl)] hover:text-[var(--brand-text)]'
+              }`}
             >
               <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-200 motion-reduce:transition-none ${ isExpanded ? 'rotate-180' : '' }`} />
             </button>

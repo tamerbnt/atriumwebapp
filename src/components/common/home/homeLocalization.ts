@@ -95,12 +95,13 @@ export const getHomeStrings = (language: SupportedLanguage) => ({
   setupPodTitle: l3(language, 'Configuration de l’Espace', 'Workspace Configuration', 'إعداد مساحة العمل'),
   setupConfiguredBadge: l3(language, 'Configuré', 'Configured', 'مهيأ'),
   setupActionNeededBadge: l3(language, 'À configurer', 'Action needed', 'يحتاج إعداد'),
-  setupBannerCompleteTitle: l3(
-    language,
-    'Espace prêt et configuré (5/5)',
-    'Workspace fully configured (5/5)',
-    'تم إعداد مساحة العمل بالكامل (5/5)'
-  ),
+  setupBannerCompleteTitle: (completed = 5, total = 5) =>
+    l3(
+      language,
+      `Espace prêt et configuré (${completed}/${total})`,
+      `Workspace fully configured (${completed}/${total})`,
+      `تم إعداد مساحة العمل بالكامل (${completed}/${total})`
+    ),
   setupCelebrationHeadline: l3(
     language,
     'Espace Configuré',

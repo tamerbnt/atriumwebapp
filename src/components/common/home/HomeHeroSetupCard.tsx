@@ -11,10 +11,6 @@ import {
 import { Spring, ZETA } from '../../../atrium/motion/spring';
 import { motion } from '../../../atrium/motion/env';
 import {
-  CATEGORY_ACCENT_HEX,
-  V7_DARK_GROUND,
-} from '../../../guide/emblems/v7NativeEmblems';
-import {
   atriumActions,
   openSettingsTabAction,
   shallowEqualObjects,
@@ -72,18 +68,23 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
     branchId,
     motionTier,
     networkMode,
+    palette,
+    theme,
   } = useAtriumSelector(
     (s) => ({
       businessId: s.currentBusinessId || '',
       branchId: s.currentBranchId || '',
       motionTier: s.motionTier || 'full',
       networkMode: s.networkMode || 'online',
+      palette: s.palette || 'default',
+      theme: s.theme || 'light',
     }),
     shallowEqualObjects
   );
 
   const steps = progress.steps || [];
-  const accentHex = CATEGORY_ACCENT_HEX[category] || '#F26B43';
+  const accentToken = 'var(--brand-on-dark, var(--logo, #FF8F63))';
+  const okToken = 'var(--atr-setup-ok, #6EE7B7)';
 
   const mode: SetupCardMode =
     progress.isComplete && progress.isDismissed
@@ -419,37 +420,32 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
     const parts = splitAccentHeadline(step.title);
     return (
       <div className="flex flex-col items-center text-center w-full max-w-[44ch] mx-auto">
-        <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] uppercase text-[#CFC6BC] mb-2">
+        <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] uppercase text-[var(--hero-b)] mb-2">
           <span
             aria-hidden="true"
             className="w-1.5 h-1.5 rounded-full shrink-0"
-            style={{ backgroundColor: step.completed ? '#5CC279' : accentHex }}
+            style={{ backgroundColor: step.completed ? okToken : accentToken }}
           />
           <span>
             {step.completed ? strings.setupConfiguredBadge : strings.setupActionNeededBadge}
           </span>
-          <span aria-hidden="true" className="text-white/25">
+          <span aria-hidden="true" className="text-[var(--hero-m)] opacity-60">
             ·
           </span>
-          <span className="tabular-nums text-[#9B9085]">
+          <span className="tabular-nums text-[var(--hero-m)]">
             {stepIdx + 1}/{steps.length}
           </span>
         </div>
 
         <h3
-          style={{
-            fontFamily: isRtl
-              ? "'Cairo', 'Barlow Condensed', sans-serif"
-              : "'Barlow Condensed', 'Inter', sans-serif",
-            textWrap: 'balance',
-          }}
-          className="text-[22px] sm:text-[34px] font-bold leading-[1.04] rtl:leading-[1.22] tracking-[0.02em] ltr:uppercase text-[#FBF8F5]"
+          style={{ textWrap: 'balance' }}
+          className="font-display rtl:[font-family:'Cairo',var(--font-display)] text-[22px] sm:text-[34px] font-bold leading-[1.04] rtl:leading-[1.22] tracking-[0.02em] ltr:uppercase text-[var(--hero-t)]"
         >
           {parts.prefix ? <span>{parts.prefix} </span> : null}
-          <span style={{ color: accentHex }}>{parts.accent}</span>
+          <span style={{ color: accentToken }}>{parts.accent}</span>
         </h3>
 
-        <p className="mt-2 text-[13.5px] leading-[1.45] text-[#CFC6BC] max-w-[38ch] line-clamp-1">
+        <p className="mt-2 text-[13.5px] leading-[1.45] text-[var(--hero-b)] max-w-[38ch] line-clamp-1">
           {step.description}
         </p>
 
@@ -463,21 +459,27 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
             aria-hidden={!isInteractiveSlide}
             data-testid={isInteractiveSlide ? `home-setup-step-${step.id}` : undefined}
             onClick={isInteractiveSlide ? () => handleStepClick(step) : undefined}
-            style={{
-              backgroundColor: '#FBF8F5',
-              color: V7_DARK_GROUND,
-              boxShadow: `0 0 32px -4px ${accentHex}85, 0 12px 26px -10px rgba(0, 0, 0, 0.85)`,
-            }}
-            className="min-h-[44px] px-7 py-2.5 rounded-full text-[14px] font-semibold tracking-[0.01em] inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
+            className="atr-setup-cta min-h-[44px] px-7 py-2.5 rounded-full text-[14px] font-semibold tracking-[0.01em] inline-flex items-center justify-center gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
           >
             <span>{step.actionLabel}</span>
-            <ArrowUpRight
-              size={16}
-              strokeWidth={2}
-              aria-hidden="true"
-              className="rtl:-scale-x-100 shrink-0"
-              style={{ color: V7_DARK_GROUND }}
-            />
+            <span className="atr-setup-cta-arrow-slot" aria-hidden="true">
+              <span className="atr-setup-cta-arrow-lead">
+                <ArrowUpRight
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className="rtl:-scale-x-100 shrink-0"
+                />
+              </span>
+              <span className="atr-setup-cta-arrow-trail">
+                <ArrowUpRight
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className="rtl:-scale-x-100 shrink-0"
+                />
+              </span>
+            </span>
           </button>
         </div>
       </div>
@@ -507,40 +509,37 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={finishPointerDrag}
       onPointerCancel={finishPointerDrag}
-      style={
-        {
-          backgroundColor: V7_DARK_GROUND,
-          '--sq-stroke': 'rgba(251, 248, 245, 0.14)',
-          '--app': V7_DARK_GROUND,
-        } as React.CSSProperties
-      }
-      className={`relative h-full min-h-[300px] sm:min-h-[310px] rounded-[var(--r-panel,28px)] sq-elev-card overflow-hidden flex flex-col justify-between text-[#FBF8F5] select-none touch-pan-y shadow-[0_18px_42px_-24px_rgba(0,0,0,0.65)] ${className}`}
+      className={`atr-setup-card relative h-full min-h-[300px] sm:min-h-[310px] rounded-[var(--r-panel,28px)] sq-elev-card overflow-hidden flex flex-col justify-between text-[var(--hero-t)] select-none touch-pan-y shadow-[0_18px_42px_-24px_rgba(0,0,0,0.65)] ${className}`}
     >
-      {/* Single Memoized Static Full-Bleed V7 Obsidian Backdrop */}
+      {/* Single Memoized Static Full-Bleed V7 Obsidian Backdrop with Palette-Adaptive Halo */}
       <V7HeroSetupArtwork
         category={category}
         completedCount={progress.completedCount}
         totalCount={progress.totalCount}
+        palette={palette}
+        theme={theme}
         isRtl={isRtl}
         isCelebration={mode === 'celebration'}
         className="absolute inset-0 w-full h-full z-0"
       />
+      <div className="atr-setup-aura" aria-hidden="true" />
+      <div className="atr-obsidian-dot-matrix" aria-hidden="true" />
 
       {networkMode === 'force_skeleton' ? (
         <div className="relative z-10 flex-1 p-6 flex flex-col justify-between animate-pulse">
           <div className="flex items-center justify-between gap-3">
-            <div className="h-4 w-24 rounded bg-white/10" />
+            <div className="h-4 w-24 rounded bg-[color-mix(in_srgb,var(--hero-t)_12%,transparent)]" />
             <div className="flex items-center gap-1.5">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-1.5 w-6 rounded-full bg-white/10" />
+              {Array.from({ length: Math.max(1, progress.totalCount || steps.length || 5) }).map((_, i) => (
+                <div key={i} className="h-1.5 w-6 rounded-full bg-[color-mix(in_srgb,var(--hero-t)_12%,transparent)]" />
               ))}
             </div>
-            <div className="w-10 h-10 rounded-full bg-white/10" />
+            <div className="w-10 h-10 rounded-full bg-[color-mix(in_srgb,var(--hero-t)_12%,transparent)]" />
           </div>
           <div className="my-auto flex flex-col items-center gap-3">
-            <div className="h-8 w-52 rounded bg-white/12" />
-            <div className="h-4 w-64 rounded bg-white/8" />
-            <div className="mt-3 h-11 w-40 rounded-full bg-white/18" />
+            <div className="h-8 w-52 rounded bg-[color-mix(in_srgb,var(--hero-t)_14%,transparent)]" />
+            <div className="h-4 w-64 rounded bg-[color-mix(in_srgb,var(--hero-t)_10%,transparent)]" />
+            <div className="mt-3 h-11 w-40 rounded-full bg-[color-mix(in_srgb,var(--hero-t)_18%,transparent)]" />
           </div>
           <div className="h-2" />
         </div>
@@ -548,27 +547,27 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
         <>
           {/* Top HUD: Progress Fraction · Interactive Step Segments · Settings Action */}
           <div className="relative z-20 px-4 sm:px-6 pt-4 sm:pt-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1">
-            <div className="flex items-center gap-2 shrink-0 whitespace-nowrap text-[12px] font-semibold tracking-[0.04em] text-[#CFC6BC] tabular-nums">
+            <div className="flex items-center gap-2 shrink-0 whitespace-nowrap text-[12px] font-semibold tracking-[0.04em] text-[var(--hero-b)] tabular-nums">
               {mode === 'celebration' ? (
                 <CheckCircle2
                   size={16}
                   strokeWidth={2.2}
                   data-icon-role="status-check"
                   aria-hidden="true"
-                  style={{ color: '#5CC279' }}
+                  style={{ color: okToken }}
                 />
               ) : (
                 <Sparkles
                   size={16}
                   strokeWidth={2}
                   aria-hidden="true"
-                  style={{ color: accentHex }}
+                  style={{ color: accentToken }}
                 />
               )}
-              <span className="text-[#FBF8F5]">
+              <span className="text-[var(--hero-t)]">
                 {progress.completedCount}/{progress.totalCount}
               </span>
-              <span aria-hidden="true" className="text-white/25">
+              <span aria-hidden="true" className="text-[var(--hero-m)] opacity-60">
                 ·
               </span>
               <span>{progress.percent}%</span>
@@ -602,18 +601,21 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
                             : -1;
                         goToStep(idx, dir, true);
                       }}
-                      className="min-h-[40px] px-1 flex items-center justify-center cursor-pointer group/seg focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2 rounded"
+                      className="min-h-[40px] px-1 flex items-center justify-center cursor-pointer group/seg focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2 rounded"
                     >
                       <span
-                        className="block h-[4px] rounded-full transition-all duration-200"
+                        className="block h-[4px] rounded-full transition-all duration-200 group-hover/seg:opacity-100"
                         style={{
                           width: isCurrent ? '26px' : '16px',
                           backgroundColor: isCurrent
-                            ? '#FBF8F5'
+                            ? 'color-mix(in srgb, var(--brand-on-dark, var(--logo)) 42%, #FFFFFF)'
                             : step.completed
-                            ? accentHex
-                            : 'rgba(251, 248, 245, 0.24)',
-                          opacity: isCurrent ? 1 : step.completed ? 0.85 : 0.7,
+                            ? accentToken
+                            : 'color-mix(in srgb, var(--brand-on-dark, var(--logo)) 28%, rgba(255, 255, 255, 0.18))',
+                          boxShadow: isCurrent
+                            ? '0 0 10px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 65%, transparent)'
+                            : undefined,
+                          opacity: isCurrent ? 1 : step.completed ? 0.88 : 0.72,
                         }}
                       />
                     </button>
@@ -629,16 +631,19 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
               aria-label={strings.setupSettingsAria}
               title={strings.setupEditInSettings}
               onClick={() => openSettingsTabAction('business_fiscal')}
-              className="w-10 h-10 rounded-full flex items-center justify-center bg-white/[0.06] hover:bg-white/[0.14] text-[#CFC6BC] hover:text-[#FBF8F5] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
+              className="atr-setup-ghost w-10 h-10 rounded-full flex items-center justify-center cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
             >
               <Settings size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
-          {/* Center Stage: Single-Step Carousel or 5/5 Celebration */}
+          {/* Center Stage: Single-Step Carousel or Completion Celebration */}
           {mode === 'celebration' ? (
             <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-6 sm:px-10 py-5">
-              <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] uppercase text-[#5CC279] mb-2">
+              <div
+                className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] uppercase mb-2"
+                style={{ color: okToken }}
+              >
                 <CheckCircle2
                   size={16}
                   strokeWidth={2.2}
@@ -646,26 +651,21 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
                   aria-hidden="true"
                 />
                 <span className="tabular-nums">
-                  {progress.completedCount}/{progress.totalCount} · 100%
+                  {progress.completedCount}/{progress.totalCount} · {progress.percent}%
                 </span>
               </div>
 
               <h3
-                style={{
-                  fontFamily: isRtl
-                    ? "'Cairo', 'Barlow Condensed', sans-serif"
-                    : "'Barlow Condensed', 'Inter', sans-serif",
-                  textWrap: 'balance',
-                }}
-                className="text-[30px] sm:text-[36px] font-bold leading-[1.02] rtl:leading-[1.2] tracking-[0.02em] ltr:uppercase text-[#FBF8F5]"
+                style={{ textWrap: 'balance' }}
+                className="font-display rtl:[font-family:'Cairo',var(--font-display)] text-[30px] sm:text-[36px] font-bold leading-[1.02] rtl:leading-[1.2] tracking-[0.02em] ltr:uppercase text-[var(--hero-t)]"
               >
                 {celebrationParts.prefix ? (
                   <span>{celebrationParts.prefix} </span>
                 ) : null}
-                <span style={{ color: accentHex }}>{celebrationParts.accent}</span>
+                <span style={{ color: accentToken }}>{celebrationParts.accent}</span>
               </h3>
 
-              <p className="mt-2 text-[13.5px] leading-[1.45] text-[#CFC6BC] max-w-[38ch] line-clamp-1">
+              <p className="mt-2 text-[13.5px] leading-[1.45] text-[var(--hero-b)] max-w-[38ch] line-clamp-1">
                 {strings.setupCelebrationSubtitle}
               </p>
 
@@ -676,20 +676,30 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
                   data-no-drag="true"
                   data-sound="select"
                   onClick={() => openSettingsTabAction('business_fiscal')}
-                  style={{
-                    backgroundColor: '#FBF8F5',
-                    color: V7_DARK_GROUND,
-                    boxShadow: `0 0 32px -4px ${accentHex}85, 0 12px 26px -10px rgba(0, 0, 0, 0.85)`,
-                  }}
-                  className="min-h-[44px] px-6 py-2.5 rounded-full text-[14px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
+                  className="atr-setup-cta min-h-[44px] px-6 py-2.5 rounded-full text-[14px] font-semibold inline-flex items-center justify-center gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
                 >
-                  <Settings
-                    size={16}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                    style={{ color: V7_DARK_GROUND }}
-                  />
+                  <span className="atr-setup-cta-gear" aria-hidden="true">
+                    <Settings size={16} strokeWidth={2} aria-hidden="true" />
+                  </span>
                   <span>{strings.setupEditInSettings}</span>
+                  <span className="atr-setup-cta-arrow-slot" aria-hidden="true">
+                    <span className="atr-setup-cta-arrow-lead">
+                      <ArrowUpRight
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="rtl:-scale-x-100 shrink-0"
+                      />
+                    </span>
+                    <span className="atr-setup-cta-arrow-trail">
+                      <ArrowUpRight
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="rtl:-scale-x-100 shrink-0"
+                      />
+                    </span>
+                  </span>
                 </button>
 
                 <button
@@ -698,7 +708,7 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
                   data-no-drag="true"
                   data-testid="home-setup-dismiss-btn"
                   onClick={() => atriumActions.dismissSetupBanner()}
-                  className="min-h-[40px] px-4 py-2 rounded-full text-[13px] font-medium text-[#CFC6BC] hover:text-[#FBF8F5] bg-white/[0.06] hover:bg-white/[0.12] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
+                  className="atr-setup-ghost min-h-[40px] px-4 py-2 rounded-full text-[13px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
                 >
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{strings.setupDismiss}</span>

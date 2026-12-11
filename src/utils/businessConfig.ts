@@ -1359,7 +1359,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
         {
           id: 'pm_legal',
           title: L('Agency Legal & RC/NIF', 'Identité Légale Agence', 'الهوية القانونية للوكالة'),
-          description: L('RC, NIF, CCP/RIB & TVA 19%', 'RC, NIF, RIB/CCP & TVA', 'السجل التجاري والرقم الجبائي والحساب البريدي'),
+          description: L(`RC, NIF, CCP/RIB & TVA ${config.defaultTvaRate}%`, 'RC, NIF, RIB/CCP & TVA', 'السجل التجاري والرقم الجبائي والحساب البريدي'),
           completed: hasIdentity && hasFiscalIds,
           targetTab: 'business_fiscal',
           targetSection: 'fiscal_profile',
@@ -1585,7 +1585,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
         },
         {
           id: 'trd_tva',
-          title: L('TVA & Cash Timbre Fiscal', 'TVA 19% & Timbre Espèces', 'الرسم على القيمة المضافة والطابع'),
+          title: L('TVA & Cash Timbre Fiscal', `TVA ${config.defaultTvaRate}% & Timbre Espèces`, 'الرسم على القيمة المضافة والطابع'),
           description: L('Facture TVA & DGI stamp configuration', 'Taux TVA & calcul timbre DGI', 'نسبة TVA واحتساب الطابع الجبائي'),
           completed: config.defaultTvaRate >= 0,
           targetTab: 'business_fiscal',
@@ -1648,7 +1648,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
         {
           id: 'gar_fiscal',
           title: L('Garage Identity & DGI IDs', 'Identité Garage & NIF/RC', 'هوية الورشة والملف الضريبي'),
-          description: L('RC, NIF & TVA 19% settings', 'RC, NIF & TVA facturation atelier', 'السجل التجاري والرقم الجبائي وTVA'),
+          description: L(`RC, NIF & TVA ${config.defaultTvaRate}% settings`, 'RC, NIF & TVA facturation atelier', 'السجل التجاري والرقم الجبائي وTVA'),
           completed: hasIdentity && hasFiscalIds,
           targetTab: 'business_fiscal',
           targetSection: 'fiscal_profile',
@@ -1744,7 +1744,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
         {
           id: 'mfg_fiscal',
           title: L('Factory Identity & Fiscal IDs', 'Identité Usine & NIF/RC', 'هوية المصنع والملف الضريبي'),
-          description: L('Industrial zone address & TVA 19%', 'Adresse ZI, RC/NIF & TVA', 'عنوان المنطقة الصناعية والضريبة'),
+          description: L(`Industrial zone address & TVA ${config.defaultTvaRate}%`, 'Adresse ZI, RC/NIF & TVA', 'عنوان المنطقة الصناعية والضريبة'),
           completed: hasIdentity && hasFiscalIds,
           targetTab: 'business_fiscal',
           targetSection: 'fiscal_profile',
