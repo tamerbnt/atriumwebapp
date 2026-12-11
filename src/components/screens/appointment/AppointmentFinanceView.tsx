@@ -58,7 +58,11 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const AppointmentFinanceView: React.FC = React.memo(() => {
+export interface AppointmentFinanceViewProps {
+  embedded?: boolean;
+}
+
+export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = React.memo(({ embedded = false }) => {
   const {
     appointments,
     stylistPayouts,
@@ -497,33 +501,54 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
 
   return (
     <div className="w-full space-y-6 animate-in fade-in duration-200 relative">
-      <ScreenHeaderBar
-        icon={<DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
-        primaryAction={
-          !isReadOnlyAuditor
-            ? {
-                label: isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions',
-                icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                dataAction: 'finance-entry',
-                disabled: metrics.pendingCount === 0,
-                tooltip:
-                  metrics.pendingCount === 0
-                    ? isAr
-                      ? 'لا توجد عمولات قيد الانتظار'
-                      : isEn
-                      ? 'No pending commissions to approve'
-                      : 'Aucune commission en attente'
-                    : undefined,
-                onClick: () => {
-                  const pending = stylistPayouts.filter((p) => p.status === 'Pending');
-                  if (pending.length === 0) return;
-                  setConfirmBulkAction({ type: 'approve', items: pending });
-                },
-              }
-            : undefined
-        }
-      />
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
+          primaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions',
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 'finance-entry',
+                  disabled: metrics.pendingCount === 0,
+                  tooltip:
+                    metrics.pendingCount === 0
+                      ? isAr
+                        ? 'لا توجد عمولات قيد الانتظار'
+                        : isEn
+                        ? 'No pending commissions to approve'
+                        : 'Aucune commission en attente'
+                      : undefined,
+                  onClick: () => {
+                    const pending = stylistPayouts.filter((p) => p.status === 'Pending');
+                    if (pending.length === 0) return;
+                    setConfirmBulkAction({ type: 'approve', items: pending });
+                  },
+                }
+              : undefined
+          }
+        />
+      ) : (
+        !isReadOnlyAuditor && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              tone="accent"
+              size={36}
+              disabled={metrics.pendingCount === 0}
+              onClick={() => {
+                const pending = stylistPayouts.filter((p) => p.status === 'Pending');
+                if (pending.length === 0) return;
+                setConfirmBulkAction({ type: 'approve', items: pending });
+              }}
+            >
+              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+              {isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions'}
+            </Button>
+          </div>
+        )
+      )}
 
       <ScreenKpiBanner
         heading={isAr ? 'ملخص العمولات والأرباح' : isEn ? 'Commissions & Profit Split' : 'Synthèse Financière & Commissions'}

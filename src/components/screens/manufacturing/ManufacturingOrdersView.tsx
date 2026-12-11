@@ -35,7 +35,7 @@ import {
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
-import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useIsReadOnlyAuditor, useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import {
   computeOrderActualVsStandardCosting,
@@ -45,8 +45,10 @@ import { ManufacturingOrder } from '../../../types';
 import { useManufacturingData } from './manufacturingData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { ManufacturingOrderModal } from './ManufacturingOrderModal';
+import { ManufacturingQcView } from './ManufacturingQcView';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
@@ -94,8 +96,23 @@ import {
   useRetainedModalValue,
 } from '../../ui/kinetic';
 
-export const ManufacturingOrdersView: React.FC<any> = () => {
-  const { language, currentBusiness, currentBusinessConfig, currentBranch, branches, unifiedDocuments, isSyncing, networkMode, currentUser } = useAtriumSelector(
+export interface ManufacturingOrdersViewProps {
+  initialTab?: 'orders' | 'qc';
+}
+
+export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = ({ initialTab }) => {
+  const {
+    language,
+    currentBusiness,
+    currentBusinessConfig,
+    currentBranch,
+    branches,
+    unifiedDocuments,
+    isSyncing,
+    networkMode,
+    currentUser,
+    activeManufacturingRole,
+  } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -106,11 +123,17 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       currentUser: s.currentUser,
+      activeManufacturingRole: s.activeManufacturingRole,
     }),
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canViewQcTab =
+    canAccessScheduler &&
+    activeManufacturingRole !== 'operateur' &&
+    activeManufacturingRole !== 'magasinier';
   const businessCurrency = useBusinessCurrency();
   const taxContext = useTaxRegimeContext();
   const configuredTvaRate = taxContext.isZeroTva ? 0 : (currentBusinessConfig?.defaultTvaRate ?? 19);
@@ -144,6 +167,24 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
     updateOrderStatus,
     produceFinishedGoodsFromOrder,
   } = useManufacturingData();
+
+  const [workspaceTab, setWorkspaceTab] = useState<'orders' | 'qc'>(
+    initialTab === 'qc' && canViewQcTab ? 'qc' : 'orders'
+  );
+  useEffect(() => {
+    if (initialTab === 'qc' && canViewQcTab) {
+      setWorkspaceTab('qc');
+    } else if (initialTab === 'orders') {
+      setWorkspaceTab('orders');
+    }
+  }, [initialTab, canViewQcTab]);
+  useEffect(() => {
+    if (!canViewQcTab && workspaceTab === 'qc') {
+      setWorkspaceTab('orders');
+    }
+  }, [canViewQcTab, workspaceTab]);
+  const workspaceTransition = useTabTransition(workspaceTab, { kind: 'bead' });
+  const settledWorkspaceTab = workspaceTransition.settledTab;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('All');
@@ -749,7 +790,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
     hasCachedData: orders.length > 0,
   });
 
-  if (showSkeleton && (orders.length === 0 || networkMode === 'force_skeleton')) {
+  if (workspaceTab === 'orders' && showSkeleton && (orders.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -779,26 +820,59 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
         icon={<Factory size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'التصنيع' : isEn ? 'Orders' : 'Production'}
         secondaryActions={
-          <AtriumButton
-            variant="outline"
-            size="sm"
-            onClick={() => setIsScannerOpen(true)}
-            icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            {isAr ? 'مسح OF / دفعة' : isEn ? 'Scan WO / Lot' : 'Scanner OF / Lot'}
-          </AtriumButton>
+          workspaceTab === 'orders' ? (
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              onClick={() => setIsScannerOpen(true)}
+              icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {isAr ? 'مسح OF / دفعة' : isEn ? 'Scan WO / Lot' : 'Scanner OF / Lot'}
+            </AtriumButton>
+          ) : undefined
         }
         primaryAction={
-          isReadOnlyAuditor
-            ? undefined
-            : {
+          workspaceTab === 'orders' && !isReadOnlyAuditor
+            ? {
                 label: isAr ? 'أمر تصنيع جديد' : 'Nouvel OF',
                 onClick: handleOpenAdd,
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'mfg-order',
               }
+            : undefined
         }
       />
+
+      {canViewQcTab && (
+        <BeadTabs
+          value={workspaceTab}
+          onValueChange={(val) => setWorkspaceTab(val as 'orders' | 'qc')}
+          onTransitionSettle={workspaceTransition.notifySettled}
+          aria-label={isAr ? 'أقسام الإنتاج ومراقبة الجودة' : isEn ? 'Orders and QC' : 'Production et Qualité'}
+          options={[
+            {
+              value: 'orders',
+              label: isAr ? 'أوامر التصنيع' : isEn ? 'Work Orders' : 'Ordres de Fabrication',
+              count: orders.length,
+            },
+            {
+              value: 'qc',
+              label: isAr ? 'مراقبة الجودة والهامش' : isEn ? 'QC & Scrap Costing' : 'Contrôle Qualité & Coûts',
+              count: qcRecords.length,
+            },
+          ]}
+        />
+      )}
+
+      <TabTransitionPanel
+        isSwitching={workspaceTransition.isSwitching}
+        revealKey={workspaceTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="collection_table" />}
+      >
+        {settledWorkspaceTab === 'qc' && canViewQcTab ? (
+          <ManufacturingQcView embedded />
+        ) : (
+          <div className="space-y-6">
 
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات خطوط الإنتاج والورشة' : 'Indicateurs de Cadence & Encours Atelier'}
@@ -1097,6 +1171,9 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+          </div>
+        )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

@@ -499,7 +499,7 @@ export const CROSS_APP_MODULE_DEFS: readonly ModuleCatalogDef[] = [
       'agriculture_farming',
     ],
     defaultOnCategories: ['logistics_delivery'],
-    label: { en: '58-Wilaya Shipping Tariffs', fr: 'Grille Tarifaire 58 Wilayas', ar: 'تسعيرة التوصيل 58 ولاية' },
+    label: { en: 'Inter-Wilaya Shipping Tariffs', fr: 'Grille Tarifaire Inter-Wilayas', ar: 'تسعيرة التوصيل عبر الولايات' },
     description: { en: 'Inter-wilaya home & stop-desk parcel rates and overweight fees.', fr: 'Tarifs livraison domicile & stop-desk par wilaya et surpoids kg.', ar: 'أسعار الشحن المنزلي والمكاتب حسب كل ولاية.' },
   },
 ];

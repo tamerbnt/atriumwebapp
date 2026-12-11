@@ -187,10 +187,8 @@ className="w-[62px] h-[62px]"
 </div>
 <div className="text-black/75">
 {"Lieu: "}
-{project?.siteLocation || "Alger"}
-{" (Wilaya "}
-{project?.wilayaNumber || 16}
-)
+{project?.siteLocation || "—"}
+{project?.wilayaNumber ? ` (Wilaya ${project.wilayaNumber})` : ""}
 </div>
 <div className="text-black/75 tabular-nums">
 {"Montant Initial Marché: "}

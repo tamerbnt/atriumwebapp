@@ -911,6 +911,9 @@ const TopBarInner: React.FC<TopBarProps> = ({
           if (activeManufacturingRole === 'qualite') return { label: l3('المعايرة', 'Mesures', 'Calibration'), icon: Scale };
           return { label: l3('التصنيع', 'Production', 'Orders'), icon: Factory };
         }
+        if (activeScreen === 'registrations') {
+          return { label: l3('محطة العمل', 'Poste Atelier', 'Workstation'), icon: Factory };
+        }
         if (activeScreen === 'shop') {
           return {
             label:

@@ -148,13 +148,13 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
 
   // Tier draft
   const [tierName, setTierName] = useState('');
-  const [tierSpendDzd, setTierSpendDzd] = useState('50000');
+  const [tierSpendDzd, setTierSpendDzd] = useState('');
   const [tierMultiplier, setTierMultiplier] = useState('1.5');
 
   // Voucher draft
   const [voucherCode, setVoucherCode] = useState('');
   const [voucherKind, setVoucherKind] = useState<RewardVoucher['rewardKind']>('discount_fixed_centimes');
-  const [voucherValDzd, setVoucherValDzd] = useState('500');
+  const [voucherValDzd, setVoucherValDzd] = useState('');
   const [voucherExpiryDays, setVoucherExpiryDays] = useState('60');
 
   const activeProgId = selectedProgramId || programs[0]?.id || '';

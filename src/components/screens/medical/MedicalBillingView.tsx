@@ -79,7 +79,11 @@ const MEMBER_PILL_OK =
 const MEMBER_PILL_WARN =
   'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 
-export const MedicalBillingView: React.FC<any> = () => {
+export interface MedicalBillingViewProps {
+  embedded?: boolean;
+}
+
+export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded = false }) => {
   const { language, currentBranch, currentBusinessConfig, branches, currentUser, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -715,10 +719,42 @@ export const MedicalBillingView: React.FC<any> = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الفوترة' : language === 'en' ? 'Billing' : 'Facturation'}
-        secondaryActions={
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'الفوترة' : language === 'en' ? 'Billing' : 'Facturation'}
+          secondaryActions={
+            <div data-sq="ctl" data-sq-border="none" className="flex flex-wrap items-center p-[3px] bg-[var(--pod)] gap-1">
+              {(
+                [
+                  { id: 'invoices', label: isAr ? 'الفواتير والتحصيل' : cnasEnabled ? 'Factures & Tiers-Payant' : 'Factures & Encaissements' },
+                  ...(cnasEnabled ? [{ id: 'bordereau' as const, label: isAr ? 'جدول CNAS' : 'Bordereau CNAS' }] : []),
+                  { id: 'honoraires', label: isAr ? 'أتعاب الأطباء' : 'Honoraires' },
+                  { id: 'caisse', label: isAr ? 'إغلاق الصندوق' : 'Clôture Caisse' },
+                  { id: 'consumables', label: isAr ? 'المستهلكات' : 'Consommables' },
+                ] satisfies Array<{ id: 'invoices' | 'bordereau' | 'honoraires' | 'caisse' | 'consumables'; label: string }>
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  data-no-liquid="true"
+                  data-sq="thumb"
+                  data-sq-border="none"
+                  onClick={() => setBillingMainTab(t.id)}
+                  className={`px-3 py-2 t-small font-semibold cursor-pointer transition-all ${
+                    billingMainTab === t.id
+                      ? 'bg-[var(--card)] text-[var(--brand-text)] font-semibold'
+                      : 'text-[var(--atr-ink-2)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div data-sq="ctl" data-sq-border="none" className="flex flex-wrap items-center p-[3px] bg-[var(--pod)] gap-1">
             {(
               [
@@ -746,8 +782,8 @@ export const MedicalBillingView: React.FC<any> = () => {
               </button>
             ))}
           </div>
-        }
-      />
+        </div>
+      )}
 
       <ScreenKpiBanner
         heading={

@@ -13,6 +13,7 @@ import {
   Truck,
   Package,
   Store,
+  Wallet,
 } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
@@ -77,8 +78,10 @@ import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { PosVariantModifierModal } from './PosVariantModifierModal';
 import { PosSplitTipModal } from './PosSplitTipModal';
 import { PosTablesKdsPanel } from './PosTablesKdsPanel';
+import { PosFinanceView } from './PosFinanceView';
 import { BoutiqueWorkspace } from '../../shared/boutique/BoutiqueWorkspace';
 import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
+import { canAccessRoute } from '../../../utils/routePermissions';
 import type {
   BoutiqueCatalogItem,
   BoutiqueTicketLine,
@@ -106,7 +109,7 @@ const playBeep = (freq = 880, duration = 0.08) => {
 };
 
 export interface PosRegisterViewProps {
-  initialTab?: 'register' | 'parked' | 'floor_kds' | 'receipt_settings' | 'inventory';
+  initialTab?: 'register' | 'parked' | 'floor_kds' | 'receipt_settings' | 'inventory' | 'drawer';
 }
 
 export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
@@ -190,6 +193,23 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       }),
     [currentUser, account?.id, currentBranch?.id, activePosRole, activePosSubRole, currentBusinessConfig]
   );
+
+  const canViewCashDrawerTab = useMemo(() => {
+    if (activePosRole === 'waiter' || activePosRole === 'kitchen' || activePosRole === 'stock_manager') {
+      return false;
+    }
+    return canAccessRoute(
+      'pos_inventory',
+      {
+        currentUser,
+        accountId: account?.id,
+        branchId: currentBranch?.id,
+        activePosRole,
+        businessConfig: currentBusinessConfig,
+      },
+      'finance'
+    );
+  }, [activePosRole, currentUser, account?.id, currentBranch?.id, currentBusinessConfig]);
 
   const taxContext = useTaxRegimeContext();
   const businessCurrency = useBusinessCurrency();
@@ -1151,10 +1171,20 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       });
     }
 
+    if (canViewCashDrawerTab) {
+      tabs.push({
+        id: 'drawer',
+        label: L('Drawer & Z', 'Caisse & Z', 'الدرج والتقرير'),
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        renderContent: () => <PosFinanceView embedded />,
+      });
+    }
+
     return tabs;
   }, [
     perms.canViewTablesKds,
     perms.canEditReceiptSettings,
+    canViewCashDrawerTab,
     posFloorTables,
     posKitchenOrders,
     activePosSubRole,
@@ -1177,8 +1207,17 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     if (initialTab === 'floor_kds') return 'tables_kds';
     if (initialTab === 'receipt_settings') return 'receipt_settings';
     if (initialTab === 'inventory') return 'catalogue';
+    if (initialTab === 'drawer' && canViewCashDrawerTab) return 'drawer';
     return 'caisse';
-  }, [initialTab]);
+  }, [initialTab, canViewCashDrawerTab]);
+
+  const lastMappedInitialTabRef = useRef(mappedInitialTab);
+  useEffect(() => {
+    if (lastMappedInitialTabRef.current !== mappedInitialTab) {
+      lastMappedInitialTabRef.current = mappedInitialTab;
+      setExternalTabRequest({ nonce: Date.now(), tab: mappedInitialTab });
+    }
+  }, [mappedInitialTab]);
 
   const headerSecondaryActions = (
     <div className="flex items-center gap-2 flex-wrap">

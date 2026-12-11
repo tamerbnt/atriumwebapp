@@ -1,26 +1,92 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Banknote, Package, Store, Truck } from 'lucide-react';
-import { selectCurrentBusinessConfigFromState, showToast, useAtriumSelector } from '../../../services/store';
+import { selectCurrentBusinessConfigFromState, shallowEqualObjects, showToast, useAtriumSelector } from '../../../services/store';
 import { useLogisticsData } from './logisticsData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import { LogisticsCodView } from './LogisticsCodView';
+import { BeadTabs } from '../../ui/live/BeadTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import type { LogisticsShipment, MerchantRemittanceBatch } from '../../../types/index';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { Button } from '@/atrium/core';
-import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
-export const LogisticsClientsView: React.FC = () => {
+export interface LogisticsClientsViewProps {
+  initialTab?: 'clients' | 'cod';
+}
+
+export const LogisticsClientsView: React.FC<LogisticsClientsViewProps> = ({ initialTab }) => {
   const { shipments, remittances } = useLogisticsData();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
-  const businessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const canAccessFinance = useCanAccessScreen('finance');
+  const { businessConfig, activeLogisticsRole, language } = useAtriumSelector(
+    (s) => ({
+      businessConfig: selectCurrentBusinessConfigFromState(s),
+      activeLogisticsRole: s.activeLogisticsRole,
+      language: s.language,
+    }),
+    shallowEqualObjects
+  );
+  const isAr = language === 'ar';
+  const isEn = language === 'en';
+  const canViewCodTab =
+    canAccessFinance && !['livreur', 'hub_sorter', 'fleet_manager'].includes(activeLogisticsRole || '');
+  const [workspaceTab, setWorkspaceTab] = useState<'clients' | 'cod'>(
+    initialTab === 'cod' && canViewCodTab ? 'cod' : 'clients'
+  );
+  useEffect(() => {
+    if (initialTab === 'cod' && canViewCodTab) {
+      setWorkspaceTab('cod');
+    } else if (initialTab === 'clients') {
+      setWorkspaceTab('clients');
+    }
+  }, [initialTab, canViewCodTab]);
+  useEffect(() => {
+    if (!canViewCodTab && workspaceTab === 'cod') {
+      setWorkspaceTab('clients');
+    }
+  }, [canViewCodTab, workspaceTab]);
+  const workspaceTransition = useTabTransition(workspaceTab, { kind: 'bead' });
+  const settledWorkspaceTab = workspaceTransition.settledTab;
   const defaultCodFeePercent = businessConfig?.categorySettings?.codRemittanceFeePercent ?? 1.5;
 
   const safeShipments: LogisticsShipment[] = Array.isArray(shipments) ? shipments : [];
   const safeRemittances: MerchantRemittanceBatch[] = Array.isArray(remittances) ? remittances : [];
 
   return (
+    <div className="space-y-4">
+      {canViewCodTab && (
+        <BeadTabs
+          value={workspaceTab}
+          onValueChange={(val) => setWorkspaceTab(val as 'clients' | 'cod')}
+          onTransitionSettle={workspaceTransition.notifySettled}
+          aria-label={isAr ? 'أقسام التجار والتحصيل' : isEn ? 'Shippers and COD Cash' : 'Expéditeurs & Caisse COD'}
+          options={[
+            {
+              value: 'clients',
+              label: isAr ? 'التجار والمرسلون' : isEn ? 'Shippers & Clients' : 'Expéditeurs & Clients',
+            },
+            {
+              value: 'cod',
+              label: isAr ? 'خزينة COD والتحويلات' : isEn ? 'COD Treasury & CCP' : 'Caisse COD & Reversements CCP',
+              count: safeRemittances.length,
+            },
+          ]}
+        />
+      )}
+      <TabTransitionPanel
+        isSwitching={workspaceTransition.isSwitching}
+        revealKey={workspaceTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="collection_table" />}
+      >
+        {settledWorkspaceTab === 'cod' && canViewCodTab ? (
+          <LogisticsCodView embedded />
+        ) : (
     <VerticalClientsWorkspace
       tableName="logistics_clients"
       sourceVertical="logistics_delivery"
@@ -199,5 +265,8 @@ export const LogisticsClientsView: React.FC = () => {
         );
       }}
     />
+        )}
+      </TabTransitionPanel>
+    </div>
   );
 };

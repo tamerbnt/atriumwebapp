@@ -107,6 +107,7 @@ import { emitGuideAction } from '../../../guide/guideStore';
 
 interface ProjectComptaViewProps {
   initialTab?: 'payroll' | 'ccp' | 'expenses' | 'stock' | 'receivables';
+  embedded?: boolean;
 }
 
 const getEquipmentStatusBadge = (
@@ -155,7 +156,7 @@ const getEquipmentStatusBadge = (
   };
 };
 
-export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab }) => {
+export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab, embedded = false }) => {
   const { language, t, isRtl } = useTranslation();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
@@ -922,98 +923,101 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         onRetry={retryCloudSync || retry}
       />
 
-      <ScreenHeaderBar
-        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={
-          activeTab === 'payroll'
-            ? isAr
-              ? 'الأجور'
+      {!embedded && (
+        <ScreenHeaderBar
+          icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={
+            activeTab === 'payroll'
+              ? isAr
+                ? 'الأجور'
+                : isEn
+                ? 'Payroll'
+                : 'Paie'
+              : activeTab === 'ccp'
+              ? isAr
+                ? 'صكوك CCP'
+                : isEn
+                ? 'CCP Slips'
+                : 'Bordereaux CCP'
+              : activeTab === 'expenses'
+              ? isAr
+                ? 'الفواتير'
+                : isEn
+                ? 'Receipts'
+                : 'Frais'
+              : activeTab === 'receivables'
+              ? t('pm_depth_tab_receivables')
+              : isAr
+              ? 'المعدات'
               : isEn
-              ? 'Payroll'
-              : 'Paie'
-            : activeTab === 'ccp'
-            ? isAr
-              ? 'صكوك CCP'
-              : isEn
-              ? 'CCP Slips'
-              : 'Bordereaux CCP'
-            : activeTab === 'expenses'
-            ? isAr
-              ? 'الفواتير'
-              : isEn
-              ? 'Receipts'
-              : 'Frais'
-            : activeTab === 'receivables'
-            ? t('pm_depth_tab_receivables')
-            : isAr
-            ? 'المعدات'
-            : isEn
-            ? 'Equipment'
-            : 'Matériel'
-        }
-        secondaryActions={
-          activeTab === 'ccp' ? (
-            <button
-              type="button"
-              onClick={handleExportCcpCsv}
-              data-sq="ctl"
-              data-sq-border="none"
-              className="h-10 px-4 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center gap-2 transition-colors cursor-pointer"
-            >
-              <Download size={16} strokeWidth={2} aria-hidden="true" />
-              <span>Export CSV</span>
-            </button>
-          ) : activeTab === 'stock' && filteredStock.length > 0 ? (
-            <button
-              type="button"
-              onClick={() =>
-                setEquipmentLabels(
-                  filteredStock.map((eq) => ({
-                    code: eq.qrLabelCode || eq.assetCode,
-                    productName: eq.title,
-                    sku: eq.assetCode,
-                    subtitle: `${eq.category} · ${eq.currentCustodianName || 'Agence'}`,
-                    tokenType: 'asset',
-                    verifyToken: `ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`,
-                  }))
-                )
-              }
-              data-sq="ctl"
-              data-sq-border="none"
-              className="h-10 px-4 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center gap-2 transition-colors cursor-pointer"
-            >
-              <QrCode size={16} strokeWidth={2} aria-hidden="true" />
-              <span>{isAr ? 'ملصقات العتاد (50×30 / A4)' : isEn ? 'Asset Tags (50×30 / A4)' : 'Tags Actifs (50×30 / A4)'}</span>
-            </button>
-          ) : undefined
-        }
-        primaryAction={
-          !isReadOnlyAuditor && pmPayrollBatches.some((b) => b.status === 'approved_by_direction')
-            ? {
-                label: isAr
-                  ? 'إصدار جميع صكوك CCP'
-                  : isEn
-                  ? 'Generate All CCP Slips'
-                  : 'Générer Bordereaux CCP',
-                icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: handleGenerateAllCcpBatch,
-                dataAction: 'generate-all-ccp',
-              }
-            : {
-                label: isAr ? 'تصدير صكوك CCP' : isEn ? 'Export CCP CSV' : 'Exporter CCP CSV',
-                icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: handleExportCcpCsv,
-                dataAction: 'export-ccp-csv',
-              }
-        }
-      />
+              ? 'Equipment'
+              : 'Matériel'
+          }
+          secondaryActions={
+            activeTab === 'ccp' ? (
+              <button
+                type="button"
+                onClick={handleExportCcpCsv}
+                data-sq="ctl"
+                data-sq-border="none"
+                className="h-10 px-4 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                <Download size={16} strokeWidth={2} aria-hidden="true" />
+                <span>Export CSV</span>
+              </button>
+            ) : activeTab === 'stock' && filteredStock.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setEquipmentLabels(
+                    filteredStock.map((eq) => ({
+                      code: eq.qrLabelCode || eq.assetCode,
+                      productName: eq.title,
+                      sku: eq.assetCode,
+                      subtitle: `${eq.category} · ${eq.currentCustodianName || 'Agence'}`,
+                      tokenType: 'asset',
+                      verifyToken: `ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`,
+                    }))
+                  )
+                }
+                data-sq="ctl"
+                data-sq-border="none"
+                className="h-10 px-4 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                <QrCode size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{isAr ? 'ملصقات العتاد (50×30 / A4)' : isEn ? 'Asset Tags (50×30 / A4)' : 'Tags Actifs (50×30 / A4)'}</span>
+              </button>
+            ) : undefined
+          }
+          primaryAction={
+            !isReadOnlyAuditor && pmPayrollBatches.some((b) => b.status === 'approved_by_direction')
+              ? {
+                  label: isAr
+                    ? 'إصدار جميع صكوك CCP'
+                    : isEn
+                    ? 'Generate All CCP Slips'
+                    : 'Générer Bordereaux CCP',
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: handleGenerateAllCcpBatch,
+                  dataAction: 'generate-all-ccp',
+                }
+              : {
+                  label: isAr ? 'تصدير صكوك CCP' : isEn ? 'Export CCP CSV' : 'Exporter CCP CSV',
+                  icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: handleExportCcpCsv,
+                  dataAction: 'export-ccp-csv',
+                }
+          }
+        />
+      )}
 
-      <BeadTabs
-        value={activeTab}
-        onValueChange={(val) => setActiveTab(val)}
-        onTransitionSettle={tabTransition.notifySettled}
-        aria-label="Project Compta Sub-Tabs"
-        options={[
+      {!embedded && (
+        <BeadTabs
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val)}
+          onTransitionSettle={tabTransition.notifySettled}
+          aria-label="Project Compta Sub-Tabs"
+          options={[
           {
             value: 'payroll',
             label: isAr ? 'كشوف الأجور' : isEn ? 'Payroll' : 'Paies Validées DG',
@@ -1040,7 +1044,8 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
             count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
           },
         ]}
-      />
+        />
+      )}
 
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}

@@ -67,7 +67,11 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const FreelanceTimeTrackerView: React.FC = () => {
+export interface FreelanceTimeTrackerViewProps {
+  embedded?: boolean;
+}
+
+export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> = ({ embedded = false }) => {
   const { t, language } = useTranslation();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -862,16 +866,31 @@ export const FreelanceTimeTrackerView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={t('free_time_title', language)}
-        primaryAction={{
-          label: t('free_time_btn_manual', language),
-          onClick: handleOpenManualModal,
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 'add-manual-time',
-        }}
-      />
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={t('free_time_title', language)}
+          primaryAction={{
+            label: t('free_time_btn_manual', language),
+            onClick: handleOpenManualModal,
+            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+            dataAction: 'add-manual-time',
+          }}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <AtriumButton
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={handleOpenManualModal}
+            icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+            data-guide-action="add-manual-time"
+          >
+            {t('free_time_btn_manual', language)}
+          </AtriumButton>
+        </div>
+      )}
 
       {/* Live Focus Timer Hero Widget */}
       <ScreenPod>

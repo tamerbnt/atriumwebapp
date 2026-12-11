@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Scale,
   Calendar,
@@ -23,10 +23,12 @@ import { formatMoney } from '../../../utils/rules';
 import { LegalMatter, NotaryDeed } from '../../../types';
 import { LegalCabinetRoleKey, filterMattersByRole, buildLegalPortalTokenAndUrl } from '../../../utils/legalDepth';
 import { useLegalData } from './legalData';
-import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { LegalMatterModal } from './LegalMatterModal';
 import { NotaryDeedModal } from '../../modals/NotaryDeedModal';
+import { LegalTrustView } from './LegalTrustView';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
@@ -60,7 +62,11 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const LegalMattersView: React.FC<any> = () => {
+export interface LegalMattersViewProps {
+  initialTab?: 'matters' | 'escrow';
+}
+
+export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }) => {
   const {
     language,
     activeLegalRole,
@@ -83,6 +89,7 @@ export const LegalMattersView: React.FC<any> = () => {
   );
   const { retryCloudSync } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const canViewEscrowTab = useCanAccessScreen('finance');
   const taxContext = useTaxRegimeContext();
   const configuredTvaRate = taxContext.defaultTvaRate;
   const isAr = language === 'ar';
@@ -92,6 +99,24 @@ export const LegalMattersView: React.FC<any> = () => {
     (activeLegalRole === 'avocat_associe' &&
       businessConfig?.categorySettings?.legalPracticeMode === 'Notaire');
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+
+  const [workspaceTab, setWorkspaceTab] = useState<'matters' | 'escrow'>(
+    initialTab === 'escrow' && canViewEscrowTab ? 'escrow' : 'matters'
+  );
+  useEffect(() => {
+    if (initialTab === 'escrow' && canViewEscrowTab) {
+      setWorkspaceTab('escrow');
+    } else if (initialTab === 'matters') {
+      setWorkspaceTab('matters');
+    }
+  }, [initialTab, canViewEscrowTab]);
+  useEffect(() => {
+    if (!canViewEscrowTab && workspaceTab === 'escrow') {
+      setWorkspaceTab('matters');
+    }
+  }, [canViewEscrowTab, workspaceTab]);
+  const workspaceTransition = useTabTransition(workspaceTab, { kind: 'bead' });
+  const settledWorkspaceTab = workspaceTransition.settledTab;
 
   const {
     entities,
@@ -925,6 +950,7 @@ export const LegalMattersView: React.FC<any> = () => {
   });
 
   if (
+    workspaceTab === 'matters' &&
     showSkeleton &&
     ((matters.length === 0 && notaryDeeds.length === 0) || networkMode === 'force_skeleton')
   ) {
@@ -979,9 +1005,8 @@ export const LegalMattersView: React.FC<any> = () => {
         icon={isNotary ? <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" /> : <Scale size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={headerTitle}
         primaryAction={
-          isReadOnlyAuditor
-            ? undefined
-            : {
+          workspaceTab === 'matters' && !isReadOnlyAuditor
+            ? {
                 label: isNotary
                   ? isAr
                     ? 'عقد رسمي في الفهرس'
@@ -999,8 +1024,45 @@ export const LegalMattersView: React.FC<any> = () => {
                 },
                 dataAction: 'legal-matter',
               }
+            : undefined
         }
       />
+
+      {canViewEscrowTab && (
+        <BeadTabs
+          value={workspaceTab}
+          onValueChange={(val) => setWorkspaceTab(val as 'matters' | 'escrow')}
+          onTransitionSettle={workspaceTransition.notifySettled}
+          aria-label={isAr ? 'أقسام الملفات والأمانات' : isEn ? 'Matters & Escrow' : 'Dossiers & Caisse CARPA'}
+          options={[
+            {
+              value: 'matters',
+              label: isNotary
+                ? isAr
+                  ? 'الفهرس والعقود'
+                  : 'Actes & Répertoire'
+                : isAr
+                ? 'القضايا والملفات'
+                : 'Dossiers & Contentieux',
+              count: isNotary ? notaryDeeds.length : roleScopedMatters.length,
+            },
+            {
+              value: 'escrow',
+              label: isAr ? 'حساب الأمانات والأتعاب' : isEn ? 'Trust & Fees' : 'CARPA, Séquestre & Honoraires',
+            },
+          ]}
+        />
+      )}
+
+      <TabTransitionPanel
+        isSwitching={workspaceTransition.isSwitching}
+        revealKey={workspaceTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="collection_table" />}
+      >
+        {settledWorkspaceTab === 'escrow' && canViewEscrowTab ? (
+          <LegalTrustView embedded />
+        ) : (
+          <div className="space-y-6">
 
       {isNotary ? (
         <ScreenKpiBanner
@@ -1289,6 +1351,9 @@ export const LegalMattersView: React.FC<any> = () => {
         )}
         </TabTransitionPanel>
       </ScreenPod>
+          </div>
+        )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

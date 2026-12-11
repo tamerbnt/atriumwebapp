@@ -53,6 +53,8 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
+import { BeadTabs } from '../../ui/live/BeadTabs';
+import { EducationFinanceView } from './EducationFinanceView';
 import { Button } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -98,7 +100,11 @@ import {
 type FilterKey = 'all' | 'active' | 'minors' | 'overdue' | 'graduated';
 type StudentDrawerTab = 'academic' | 'financial' | 'guardian' | 'portal' | 'certificates' | 'crm360';
 
-export const EducationStudentsView: React.FC = () => {
+export interface EducationStudentsViewProps {
+  initialTab?: 'students' | 'tuition';
+}
+
+export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ initialTab }) => {
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -156,6 +162,24 @@ export const EducationStudentsView: React.FC = () => {
   } = useAtriumActions();
 
   const isStaff = activeEducationRole === 'staff';
+  const canViewTuitionTab = canAccessFinance && !isStaff;
+  const [activeMainTab, setActiveMainTab] = useState<'students' | 'tuition'>(() =>
+    initialTab === 'tuition' && canViewTuitionTab ? 'tuition' : 'students'
+  );
+  useEffect(() => {
+    if (initialTab === 'tuition' && canViewTuitionTab) {
+      setActiveMainTab('tuition');
+    } else if (initialTab === 'students') {
+      setActiveMainTab('students');
+    }
+  }, [initialTab, canViewTuitionTab]);
+  useEffect(() => {
+    if (!canViewTuitionTab && activeMainTab === 'tuition') {
+      setActiveMainTab('students');
+    }
+  }, [canViewTuitionTab, activeMainTab]);
+  const mainTabTransition = useTabTransition(activeMainTab, { kind: 'bead' });
+  const displayMainTab = mainTabTransition.settledTab;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterKey, setFilterKey] = useState<FilterKey>('all');
@@ -827,7 +851,7 @@ export const EducationStudentsView: React.FC = () => {
     hasCachedData: (eduStudents || []).length > 0,
   });
 
-  if (showSkeleton && ((eduStudents || []).length === 0 || networkMode === 'force_skeleton')) {
+  if (activeMainTab === 'students' && showSkeleton && ((eduStudents || []).length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -856,7 +880,7 @@ export const EducationStudentsView: React.FC = () => {
         icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_students_title')}
         primaryAction={
-          !isReadOnlyAuditor
+          !isReadOnlyAuditor && activeMainTab === 'students'
             ? {
                 label: t('edu_modal_add_student'),
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
@@ -867,6 +891,28 @@ export const EducationStudentsView: React.FC = () => {
         }
       />
 
+      {canViewTuitionTab && (
+        <BeadTabs
+          value={activeMainTab}
+          onValueChange={(val) => setActiveMainTab(val as 'students' | 'tuition')}
+          onTransitionSettle={mainTabTransition.notifySettled}
+          aria-label={t('edu_students_title')}
+          options={[
+            { value: 'students', label: isAr ? 'الطلبة والتسجيلات' : isEn ? 'Students & Enrollment' : 'Étudiants & Inscriptions', count: eduStudents.length },
+            { value: 'tuition', label: isAr ? 'الأقساط والرسوم' : isEn ? 'Tuition & Receivables' : 'Scolarité & Paiements' },
+          ]}
+        />
+      )}
+
+      <TabTransitionPanel
+        isSwitching={mainTabTransition.isSwitching}
+        revealKey={mainTabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={activeMainTab === 'tuition' ? 'finance_ledger' : 'collection_table'} />}
+      >
+      {canViewTuitionTab && displayMainTab === 'tuition' ? (
+        <EducationFinanceView embedded />
+      ) : (
+        <>
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات الانضباط والتحصيل الدراسي' : isEn ? 'Student Body & Attendance Health' : 'Effectifs & Assiduité Scolaire'}
         language={language}
@@ -1097,6 +1143,9 @@ export const EducationStudentsView: React.FC = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+        </>
+      )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}
@@ -1216,7 +1265,7 @@ export const EducationStudentsView: React.FC = () => {
                       tone="accent"
                       onClick={() => {
                         setSelectedStudent(null);
-                        setScreen('finance');
+                        setActiveMainTab('tuition');
                       }}
                     />
                   </InspectorSection>

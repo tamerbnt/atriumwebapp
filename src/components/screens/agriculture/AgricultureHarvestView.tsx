@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Scale,
   Plus,
@@ -49,8 +49,10 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { AgriWeighbridgePrintModal } from './AgriWeighbridgePrintModal';
+import { AgricultureWholesaleView } from './AgricultureWholesaleView';
 import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
+import { useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
@@ -81,7 +83,11 @@ import {
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
-export const AgricultureHarvestView: React.FC = () => {
+export interface AgricultureHarvestViewProps {
+  initialTab?: 'tickets' | 'pointage' | 'stock' | 'weighbridge';
+}
+
+export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ initialTab }) => {
   const {
     account,
     language,
@@ -89,6 +95,7 @@ export const AgricultureHarvestView: React.FC = () => {
     currentBranch,
     branches,
     currentUser,
+    activeAgriRole,
     currentBusinessConfig,
     isSyncing,
     networkMode,
@@ -101,6 +108,7 @@ export const AgricultureHarvestView: React.FC = () => {
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
+      activeAgriRole: s.activeAgriRole,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -113,6 +121,10 @@ export const AgricultureHarvestView: React.FC = () => {
     [currentUser?.role, currentBusinessConfig]
   );
   const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
+  const canAccessFinance = useCanAccessScreen('finance');
+  const canViewWeighbridgeTab =
+    canAccessFinance &&
+    !['magasinier', 'chef_exploitation', 'zootechnicien'].includes(activeAgriRole || '');
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -160,8 +172,26 @@ export const AgricultureHarvestView: React.FC = () => {
     }
   }, []);
 
-  const [activeMode, setActiveMode] = useState<'tickets' | 'pointage' | 'stock'>('tickets');
-  useGuideEnsureTab(['shop'], ['tickets', 'pointage', 'stock'], setActiveMode);
+  const [activeMode, setActiveMode] = useState<'tickets' | 'pointage' | 'stock' | 'weighbridge'>(
+    initialTab === 'weighbridge' && !canViewWeighbridgeTab ? 'tickets' : initialTab || 'tickets'
+  );
+  useEffect(() => {
+    if (initialTab === 'weighbridge') {
+      setActiveMode(canViewWeighbridgeTab ? 'weighbridge' : 'tickets');
+    } else if (initialTab) {
+      setActiveMode(initialTab);
+    }
+  }, [initialTab, canViewWeighbridgeTab]);
+  useEffect(() => {
+    if (!canViewWeighbridgeTab && activeMode === 'weighbridge') {
+      setActiveMode('tickets');
+    }
+  }, [canViewWeighbridgeTab, activeMode]);
+  useGuideEnsureTab(
+    ['shop'],
+    canViewWeighbridgeTab ? ['tickets', 'pointage', 'stock', 'weighbridge'] : ['tickets', 'pointage', 'stock'],
+    setActiveMode
+  );
   const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
   const displayMode = modeTransition.settledTab;
   const [stockSearch, setStockSearch] = useState('');
@@ -1006,6 +1036,7 @@ export const AgricultureHarvestView: React.FC = () => {
   });
 
   if (
+    activeMode !== 'weighbridge' &&
     showSkeleton &&
     ((harvestTickets.length === 0 && pointages.length === 0) ||
       networkMode === 'force_skeleton')
@@ -1033,7 +1064,7 @@ export const AgricultureHarvestView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={
-          activeMode === 'tickets' ? (
+          activeMode === 'tickets' || activeMode === 'weighbridge' ? (
             <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
           ) : activeMode === 'stock' ? (
             <Package size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -1048,6 +1079,12 @@ export const AgricultureHarvestView: React.FC = () => {
               : isEn
               ? 'Harvest'
               : 'Récoltes'
+            : activeMode === 'weighbridge'
+            ? isAr
+              ? 'الجملة والوكلاء'
+              : isEn
+              ? 'Wholesale & Brokers'
+              : 'Gros & Mandataires'
             : activeMode === 'stock'
             ? t('agri_depth_tab_stock', language)
             : isAr
@@ -1057,7 +1094,7 @@ export const AgricultureHarvestView: React.FC = () => {
             : 'Pointage'
         }
         secondaryActions={
-          capabilities.channels.barcodeLabels && (sortedTickets.length > 0 || stockItems.length > 0) ? (
+          activeMode !== 'weighbridge' && capabilities.channels.barcodeLabels && (sortedTickets.length > 0 || stockItems.length > 0) ? (
             <AtriumButton
               type="button"
               variant="outline"
@@ -1094,33 +1131,37 @@ export const AgricultureHarvestView: React.FC = () => {
             </AtriumButton>
           ) : undefined
         }
-        primaryAction={{
-          label:
-            activeMode === 'tickets'
-              ? isAr
-                ? 'وصل وزن جديد'
-                : 'Nouveau Bon de Pesée'
-              : isAr
-              ? 'تسجيل حضور / جني'
-              : 'Pointer un Ouvrier',
-          onClick:
-            activeMode === 'tickets'
-              ? openCreateModal
-              : () => {
-                  setPointageWorkerId(workers[0]?.id || '');
-                  setPointageParcelId(parcels[0]?.id || '');
-                  setPointageCrates('');
-                  setPointageAdvance('');
-                  setIsPointageModalOpen(true);
-                },
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: activeMode === 'tickets' ? 'add-weighbridge' : 'add-pointage',
-        }}
+        primaryAction={
+          activeMode !== 'weighbridge'
+            ? {
+                label:
+                  activeMode === 'tickets'
+                    ? isAr
+                      ? 'وصل وزن جديد'
+                      : 'Nouveau Bon de Pesée'
+                    : isAr
+                    ? 'تسجيل حضور / جني'
+                    : 'Pointer un Ouvrier',
+                onClick:
+                  activeMode === 'tickets'
+                    ? openCreateModal
+                    : () => {
+                        setPointageWorkerId(workers[0]?.id || '');
+                        setPointageParcelId(parcels[0]?.id || '');
+                        setPointageCrates('');
+                        setPointageAdvance('');
+                        setIsPointageModalOpen(true);
+                      },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: activeMode === 'tickets' ? 'add-weighbridge' : 'add-pointage',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
         value={activeMode}
-        onValueChange={(val) => setActiveMode(val as 'tickets' | 'pointage' | 'stock')}
+        onValueChange={(val) => setActiveMode(val as 'tickets' | 'pointage' | 'stock' | 'weighbridge')}
         onTransitionSettle={modeTransition.notifySettled}
         aria-label={isAr ? 'أقسام الجني' : 'Sections Récolte'}
         options={[
@@ -1142,6 +1183,15 @@ export const AgricultureHarvestView: React.FC = () => {
             label: t('agri_depth_tab_stock', language),
             count: stockItems.length,
           },
+          ...(canViewWeighbridgeTab
+            ? [
+                {
+                  id: 'weighbridge',
+                  value: 'weighbridge',
+                  label: isAr ? 'الجملة والوكلاء' : isEn ? 'Wholesale & Brokers' : 'Gros & Mandataires',
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -1162,6 +1212,9 @@ export const AgricultureHarvestView: React.FC = () => {
           />
         }
       >
+        {displayMode === 'weighbridge' && canViewWeighbridgeTab ? (
+          <AgricultureWholesaleView embedded />
+        ) : (
         <div className="space-y-6">
           {displayMode === 'tickets' ? (
             <ScreenKpiBanner
@@ -1827,6 +1880,7 @@ export const AgricultureHarvestView: React.FC = () => {
         </TabTransitionPanel>
       </ScreenPod>
         </div>
+        )}
       </TabTransitionPanel>
 
       <KineticFilterModal

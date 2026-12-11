@@ -2389,7 +2389,7 @@ const CATEGORY_SEEDS: Record<BusinessCategory, Record<WebsiteLanguage, Localized
     fr: {
       cards: [
         { title: 'Ramassage Quotidien', desc: 'Collecte à votre boutique ou entrepôt aux créneaux programmés.', tag: 'Pickup' },
-        { title: 'Stop-Desk & Domicile', desc: 'Réseau de points relais et livraison finale à la porte.', tag: '58 Wilayas' },
+        { title: 'Stop-Desk & Domicile', desc: 'Réseau de points relais et livraison finale à la porte.', tag: 'National' },
         { title: 'Encaissement COD & Virement', desc: 'Suivi clair des retours fonds et règlements périodiques.', tag: 'COD' },
       ],
       cards2: [
@@ -2437,14 +2437,14 @@ const CATEGORY_SEEDS: Record<BusinessCategory, Record<WebsiteLanguage, Localized
         { title: 'Livraison Grandes Wilayas Nord', meta: '24–48h · Suivi en ligne', priceNumber: 600 },
         { title: 'Livraison Sud & Grand Sud', meta: '48–72h · Hub wilaya ou domicile', priceNumber: 950 },
       ],
-      logoStrip: ['58 WILAYAS', 'STOP-DESK PRO', 'SUIVI EN DIRECT', 'COD RAPIDE', 'RAMASSAGE QUOTIDIEN'],
+      logoStrip: ['RÉSEAU NATIONAL', 'STOP-DESK PRO', 'SUIVI EN DIRECT', 'COD RAPIDE', 'RAMASSAGE QUOTIDIEN'],
       galleryLabels: ['Hub Tri Central', 'Agence Stop-Desk', 'Flotte Camionnettes', 'Quai Chargement', 'Scanner Expédition'],
       team: DEFAULT_TEAM,
     },
     en: {
       cards: [
         { title: 'Daily Merchant Pickup', desc: 'Scheduled parcel collection straight from your store or warehouse.', tag: 'Pickup' },
-        { title: 'Stop-Desk & Doorstep', desc: 'Pickup counters and home delivery across 58 wilayas.', tag: '58 Wilayas' },
+        { title: 'Stop-Desk & Doorstep', desc: 'Pickup counters and home delivery across all wilayas.', tag: 'National' },
         { title: 'Transparent COD Payouts', desc: 'Clear ledger reconciliation and timely transfers.', tag: 'COD' },
       ],
       cards2: [
@@ -2492,14 +2492,14 @@ const CATEGORY_SEEDS: Record<BusinessCategory, Record<WebsiteLanguage, Localized
         { title: 'Northern Wilayas', meta: '24–48h · Online tracking', priceNumber: 600 },
         { title: 'Southern Routes', meta: '48–72h · Hub or home delivery', priceNumber: 950 },
       ],
-      logoStrip: ['58 WILAYAS', 'STOP-DESK NETWORK', 'LIVE TRACKING', 'FAST COD PAYOUTS', 'DAILY PICKUP'],
+      logoStrip: ['NATIONWIDE COVERAGE', 'STOP-DESK NETWORK', 'LIVE TRACKING', 'FAST COD PAYOUTS', 'DAILY PICKUP'],
       galleryLabels: ['Central Sort Hub', 'Stop-Desk Agency', 'Courier Fleet', 'Loading Dock', 'Scan Station'],
       team: DEFAULT_TEAM,
     },
     ar: {
       cards: [
         { title: 'استلام يومي من التاجر', desc: 'تجميع الطرود من محلك أو مستودعك وفق مواعيد مضبوطة.', tag: 'استلام' },
-        { title: 'نقاط توقف وتوصيل للمنزل', desc: 'مكاتب استلام وتوصيل لباب الزبون عبر 58 ولاية.', tag: '58 ولاية' },
+        { title: 'نقاط توقف وتوصيل للمنزل', desc: 'مكاتب استلام وتوصيل لباب الزبون عبر كافة الولايات.', tag: 'وطني' },
         { title: 'تحصيل وتسوية الدفع عند الاستلام', desc: 'متابعة واضحة للأرصدة وتحويلات منتظمة.', tag: 'COD' },
       ],
       cards2: [
@@ -2547,7 +2547,7 @@ const CATEGORY_SEEDS: Record<BusinessCategory, Record<WebsiteLanguage, Localized
         { title: 'ولايات الشمال', meta: '24–48 ساعة · تتبع إلكتروني', priceNumber: 600 },
         { title: 'ولايات الجنوب', meta: '48–72 ساعة · مكتب أو منزل', priceNumber: 950 },
       ],
-      logoStrip: ['58 ولاية', 'مكاتب استلام', 'تتبع مباشر', 'تحويل سريع', 'تجميع يومي'],
+      logoStrip: ['تغطية وطنية', 'مكاتب استلام', 'تتبع مباشر', 'تحويل سريع', 'تجميع يومي'],
       galleryLabels: ['مركز الفرز الرئيسي', 'مكتب الاستلام', 'أسطول التوصيل', 'رصيف التحميل', 'محطة المسح'],
       team: DEFAULT_TEAM,
     },

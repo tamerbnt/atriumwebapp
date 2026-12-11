@@ -115,7 +115,7 @@ export const FreelanceClientsView: React.FC = () => {
   const businessCurrency = useBusinessCurrency();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const configuredHourlyRate = currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 3500;
-  const configuredCurrency = (currentBusinessConfig.currency as CurrencyCode) || (businessCurrency as CurrencyCode) || 'DZD';
+  const configuredCurrency = (currentBusinessConfig.currency || businessCurrency) as CurrencyCode;
   const { isSyncing, networkMode, retryCloudSync, lastSyncedAt, isSyncTimeout } =
     useDashboardShellState();
   const {

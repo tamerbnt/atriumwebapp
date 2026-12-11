@@ -403,15 +403,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
           if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
           if (id === 'members') return { id, icon, title: t('nav_solo_clients', language), label: terminology.members };
           if (id === 'scheduler') return { id, icon, title: t('nav_solo_deliverables', language), label: terminology.scheduler };
-          if (id === 'registrations') {
-            return {
-              id,
-              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: t('nav_solo_proposals', language),
-              label: terminology.registration,
-            };
+          if (id === 'shop') {
+            const l = pick('Commercial & Billing', 'Commercial & Facturation', 'التجارة والفوترة');
+            return { id, icon, title: l, label: l };
           }
-          if (id === 'shop') return { id, icon, title: t('nav_solo_invoices', language), label: terminology.shop };
           break;
         }
 

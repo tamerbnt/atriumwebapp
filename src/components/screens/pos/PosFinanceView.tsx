@@ -100,7 +100,11 @@ interface PosExpense {
   createdAt: string;
 }
 
-export const PosFinanceView: React.FC = () => {
+export interface PosFinanceViewProps {
+  embedded?: boolean;
+}
+
+export const PosFinanceView: React.FC<PosFinanceViewProps> = ({ embedded = false }) => {
   const { t, language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -691,48 +695,87 @@ export const PosFinanceView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
-      <ScreenHeaderBar
-        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
-        secondaryActions={
-          !isReadOnlyAuditor ? (
-            <div className="flex items-center gap-2 flex-wrap">
-              {!openSession && (
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
+          secondaryActions={
+            !isReadOnlyAuditor ? (
+              <div className="flex items-center gap-2 flex-wrap">
+                {!openSession && (
+                  <AtriumButton
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    onClick={handleOpenDrawerSession}
+                    icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><LockOpen size={16} strokeWidth={2} aria-hidden="true" /></span>}
+                  >
+                    {isAr ? 'فتح درج الصندوق' : isEn ? 'Open Cash Drawer' : 'Ouvrir Caisse'}
+                  </AtriumButton>
+                )}
                 <AtriumButton
                   type="button"
                   variant="secondary"
                   size="md"
-                  onClick={handleOpenDrawerSession}
-                  icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><LockOpen size={16} strokeWidth={2} aria-hidden="true" /></span>}
+                  disabled={isClosingZ}
+                  data-guide-action="pos-close-z"
+                  onClick={handleRequestCloseZReport}
+                  icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Printer size={16} strokeWidth={2} aria-hidden="true" /></span>}
                 >
-                  {isAr ? 'فتح درج الصندوق' : isEn ? 'Open Cash Drawer' : 'Ouvrir Caisse'}
+                  {isAr ? 'إغلاق وإصدار تقرير Z' : isEn ? 'Close Drawer & Issue Z' : 'Clôturer & Émettre Z'}
                 </AtriumButton>
-              )}
+              </div>
+            ) : undefined
+          }
+          primaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'تسجيل مصاريف الصندوق' : isEn ? 'Cash Payout' : 'Sortie de Caisse',
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 'finance-entry',
+                  onClick: () => setIsExpenseModalOpen(true),
+                }
+              : undefined
+          }
+        />
+      ) : (
+        !isReadOnlyAuditor && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {!openSession && (
               <AtriumButton
                 type="button"
                 variant="secondary"
-                size="md"
-                disabled={isClosingZ}
-                data-guide-action="pos-close-z"
-                onClick={handleRequestCloseZReport}
-                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Printer size={16} strokeWidth={2} aria-hidden="true" /></span>}
+                size="sm"
+                onClick={handleOpenDrawerSession}
+                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><LockOpen size={16} strokeWidth={2} aria-hidden="true" /></span>}
               >
-                {isAr ? 'إغلاق وإصدار تقرير Z' : isEn ? 'Close Drawer & Issue Z' : 'Clôturer & Émettre Z'}
+                {isAr ? 'فتح درج الصندوق' : isEn ? 'Open Cash Drawer' : 'Ouvrir Caisse'}
               </AtriumButton>
-            </div>
-          ) : undefined
-        }
-        primaryAction={
-          !isReadOnlyAuditor
-            ? {
-                label: isAr ? 'تسجيل مصاريف الصندوق' : isEn ? 'Cash Payout' : 'Sortie de Caisse',
-                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                dataAction: 'finance-entry',
-                onClick: () => setIsExpenseModalOpen(true),
-              }
-            : undefined
-        }
-      />
+            )}
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={isClosingZ}
+              data-guide-action="pos-close-z"
+              onClick={handleRequestCloseZReport}
+              icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Printer size={16} strokeWidth={2} aria-hidden="true" /></span>}
+            >
+              {isAr ? 'إغلاق وإصدار تقرير Z' : isEn ? 'Close Drawer & Issue Z' : 'Clôturer & Émettre Z'}
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => setIsExpenseModalOpen(true)}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              data-guide-action="finance-entry"
+            >
+              {isAr ? 'تسجيل مصاريف الصندوق' : isEn ? 'Cash Payout' : 'Sortie de Caisse'}
+            </AtriumButton>
+          </div>
+        )
+      )}
 
       <ScreenKpiBanner
         heading={isAr ? 'لوحة مؤشرات الخزينة والتسوية النقدية' : isEn ? 'Cash Drawer & Variance' : 'Indicateurs de Caisse & Contrôle des Écarts'}

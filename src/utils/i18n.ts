@@ -98,21 +98,22 @@ export async function loadLocale(lang: SupportedLanguage): Promise<TranslationDi
   if (inflight) return inflight;
 
   const promise = (async () => {
-    let mod: { default: TranslationDict };
+    let mod: { default: Record<string, string> };
     switch (lang) {
       case 'fr':
-        mod = (await import('./locales/fr.json')) as unknown as { default: TranslationDict };
+        mod = await import('./locales/fr.json');
         break;
       case 'ar':
-        mod = (await import('./locales/ar.json')) as unknown as { default: TranslationDict };
+        mod = await import('./locales/ar.json');
         break;
       case 'en':
       default:
-        mod = (await import('./locales/en.json')) as unknown as { default: TranslationDict };
+        mod = await import('./locales/en.json');
         break;
     }
-    loadedLocales[lang] = mod.default;
-    return mod.default;
+    const dict = mod.default as TranslationDict;
+    loadedLocales[lang] = dict;
+    return dict;
   })();
 
   inFlightLoads[lang] = promise;

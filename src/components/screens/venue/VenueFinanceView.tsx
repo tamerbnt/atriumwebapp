@@ -69,7 +69,11 @@ type DrawerTab = 'caution' | 'degradations' | 'restitution';
 const extractStr = (val: any): string =>
   typeof val === 'string' ? val : val?.target?.value ?? String(val ?? '');
 
-export const VenueFinanceView: React.FC = () => {
+export interface VenueFinanceViewProps {
+  embedded?: boolean;
+}
+
+export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = false }) => {
   const { t, language } = useTranslation();
   const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
@@ -557,22 +561,37 @@ export const VenueFinanceView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <ScreenHeaderBar
-        icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={t('venue_fin_page_title')}
-        secondaryActions={
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={t('venue_fin_page_title')}
+          secondaryActions={
+            <AtriumButton
+              type="button"
+              variant="outline"
+              size="md"
+              data-guide-action="finance-entry"
+              onClick={handleExportCautionCSV}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {isAr ? 'تصدير CSV' : isFr ? 'Exporter CSV' : 'Export CSV'}
+            </AtriumButton>
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <AtriumButton
             type="button"
             variant="outline"
-            size="md"
+            size="sm"
             data-guide-action="finance-entry"
             onClick={handleExportCautionCSV}
             icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'تصدير CSV' : isFr ? 'Exporter CSV' : 'Export CSV'}
           </AtriumButton>
-        }
-      />
+        </div>
+      )}
 
       <ScreenKpiBanner
         heading={

@@ -93,7 +93,11 @@ const extractStr = (v: unknown): string => {
   return String(v ?? '');
 };
 
-export const LegalTrustView: React.FC<any> = () => {
+export interface LegalTrustViewProps {
+  embedded?: boolean;
+}
+
+export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false }) => {
   const {
     account,
     language,
@@ -1213,12 +1217,55 @@ export const LegalTrustView: React.FC<any> = () => {
 
     return (
       <div className="space-y-6 animate-in fade-in duration-200">
-        <ScreenHeaderBar
-          icon={<Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
-          title={isAr ? 'الودائع' : isEn ? 'Escrow' : 'Séquestre'}
-          secondaryActions={
+        {!embedded ? (
+          <ScreenHeaderBar
+            icon={<Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
+            title={isAr ? 'الودائع' : isEn ? 'Escrow' : 'Séquestre'}
+            secondaryActions={
+              <AtriumButton
+                variant="outline"
+                onClick={() => {
+                  setCustomPrintSheet({
+                    title: isAr ? 'كشف حسابات الودائع العقارية' : 'Registre des Comptes Séquestres Notariaux',
+                    subtitle: `${escrowAccounts.length} ${isAr ? 'حسابات' : 'mandats'}`,
+                    pages: [
+                      {
+                        id: 'notary-escrow-register',
+                        title: isAr ? 'سجل حسابات الحراسة العقارية' : 'REGISTRE DES SÉQUESTRES NOTARIAUX',
+                        subtitle: new Date().toISOString().split('T')[0],
+                        qrValue: buildVerificationUrl(`ATRIUM:ESCROW:REG:${new Date().toISOString().slice(0, 10)}`),
+                        verifyUrl: buildVerificationUrl(`ATRIUM:ESCROW:REG:${new Date().toISOString().slice(0, 10)}`),
+                        barcodeValue: `ESC-REG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+                        barcodeFormat: 'code128',
+                        sections: [
+                          {
+                            heading: isAr ? 'أرصدة المودعين' : 'Mandats en Cours',
+                            rows: filteredEscrows.map((a) => ({
+                              label: `${a.matterReference} · ${a.clientName} ➔ ${a.beneficiaryName}`,
+                              value: `${formatMoney(a.currentBalanceDzd, language)} (${a.isLocked ? 'Verrouillé' : 'Libéré'})`,
+                            })),
+                          },
+                        ],
+                        signatureLeft: 'Maître Notaire Titulaire',
+                        signatureRight: 'Contrôle Chambre des Notaires',
+                      },
+                    ],
+                  });
+                  emitGuideAction('legal_add_escrow');
+                }}
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                data-guide-action="legal-fee"
+                className="whitespace-nowrap shrink-0"
+              >
+                {isAr ? 'طباعة السجل' : 'Imprimer Registre'}
+              </AtriumButton>
+            }
+          />
+        ) : (
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <AtriumButton
               variant="outline"
+              size="sm"
               onClick={() => {
                 setCustomPrintSheet({
                   title: isAr ? 'كشف حسابات الودائع العقارية' : 'Registre des Comptes Séquestres Notariaux',
@@ -1250,12 +1297,11 @@ export const LegalTrustView: React.FC<any> = () => {
               }}
               icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
               data-guide-action="legal-fee"
-              className="whitespace-nowrap shrink-0"
             >
               {isAr ? 'طباعة السجل' : 'Imprimer Registre'}
             </AtriumButton>
-          }
-        />
+          </div>
+        )}
 
         <ScreenKpiBanner
           heading={
@@ -1837,19 +1883,31 @@ export const LegalTrustView: React.FC<any> = () => {
 
     return (
       <div className="space-y-6 animate-in fade-in duration-200">
-        <ScreenHeaderBar
-          icon={<Scale size={20} strokeWidth={1.8} aria-hidden="true" />}
-          title={isAr ? 'المحاسبة' : isEn ? 'Ledger' : 'Comptabilité'}
-          primaryAction={
-            isReadOnlyAuditor
-              ? undefined
-              : {
-                  label: isAr ? 'قيد محاسبي جديد' : 'Nouvelle Écriture SCF',
-                  onClick: () => setIsSCFModalOpen(true),
-                  dataAction: 'legal-fee',
-                }
-          }
-        />
+        {!embedded ? (
+          <ScreenHeaderBar
+            icon={<Scale size={20} strokeWidth={1.8} aria-hidden="true" />}
+            title={isAr ? 'المحاسبة' : isEn ? 'Ledger' : 'Comptabilité'}
+            primaryAction={
+              isReadOnlyAuditor
+                ? undefined
+                : {
+                    label: isAr ? 'قيد محاسبي جديد' : 'Nouvelle Écriture SCF',
+                    onClick: () => setIsSCFModalOpen(true),
+                    dataAction: 'legal-fee',
+                  }
+            }
+          />
+        ) : !isReadOnlyAuditor ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              onClick={() => setIsSCFModalOpen(true)}
+            >
+              {isAr ? 'قيد محاسبي جديد' : 'Nouvelle Écriture SCF'}
+            </AtriumButton>
+          </div>
+        ) : null}
 
         {isPhase2_5Enabled() && (
           <BeadTabs
@@ -2418,30 +2476,50 @@ export const LegalTrustView: React.FC<any> = () => {
 
     return (
       <div className="space-y-6 animate-in fade-in duration-200">
-        <ScreenHeaderBar
-          icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
-          title={isAr ? 'الصندوق' : isEn ? 'Closing' : 'Caisse'}
-          secondaryActions={
-            !isReadOnlyAuditor ? (
-              <AtriumButton
-                variant="outline"
-                onClick={() => setIsClosureModalOpen(true)}
-                icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
-              >
-                {isAr ? 'محضر إغلاق الصندوق' : 'Arrêté de Caisse (PV)'}
-              </AtriumButton>
-            ) : undefined
-          }
-          primaryAction={
-            isReadOnlyAuditor
-              ? undefined
-              : {
-                  label: isAr ? 'قبض نقدي جديد' : 'Encaisser Espèces',
-                  onClick: () => setIsNewReceiptModalOpen(true),
-                  dataAction: 'legal-fee',
-                }
-          }
-        />
+        {!embedded ? (
+          <ScreenHeaderBar
+            icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
+            title={isAr ? 'الصندوق' : isEn ? 'Closing' : 'Caisse'}
+            secondaryActions={
+              !isReadOnlyAuditor ? (
+                <AtriumButton
+                  variant="outline"
+                  onClick={() => setIsClosureModalOpen(true)}
+                  icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+                >
+                  {isAr ? 'محضر إغلاق الصندوق' : 'Arrêté de Caisse (PV)'}
+                </AtriumButton>
+              ) : undefined
+            }
+            primaryAction={
+              isReadOnlyAuditor
+                ? undefined
+                : {
+                    label: isAr ? 'قبض نقدي جديد' : 'Encaisser Espèces',
+                    onClick: () => setIsNewReceiptModalOpen(true),
+                    dataAction: 'legal-fee',
+                  }
+            }
+          />
+        ) : !isReadOnlyAuditor ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              onClick={() => setIsClosureModalOpen(true)}
+              icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {isAr ? 'محضر إغلاق الصندوق' : 'Arrêté de Caisse (PV)'}
+            </AtriumButton>
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              onClick={() => setIsNewReceiptModalOpen(true)}
+            >
+              {isAr ? 'قبض نقدي جديد' : 'Encaisser Espèces'}
+            </AtriumButton>
+          </div>
+        ) : null}
 
         <ScreenKpiBanner
           heading={
@@ -2942,12 +3020,55 @@ export const LegalTrustView: React.FC<any> = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الأتعاب' : isEn ? 'Fees' : 'Honoraires'}
-        secondaryActions={
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'الأتعاب' : isEn ? 'Fees' : 'Honoraires'}
+          secondaryActions={
+            <AtriumButton
+              variant="outline"
+              onClick={() => {
+                setCustomPrintSheet({
+                  title: isAr ? 'كشف حساب الودائع CARPA' : 'Relevé Portefeuille Séquestre CARPA',
+                  subtitle: `${filteredCarpaMatters.length} ${isAr ? 'ملفات' : 'dossiers'}`,
+                  pages: [
+                    {
+                      id: 'carpa-portfolio',
+                      title: isAr ? 'كشف حسابات الودائع CARPA' : 'RELEVÉ DE PORTEFEUILLE SÉQUESTRE CARPA',
+                      subtitle: new Date().toISOString().split('T')[0],
+                      qrValue: buildVerificationUrl(`ATRIUM:CARPA:REG:${new Date().toISOString().slice(0, 10)}`),
+                      verifyUrl: buildVerificationUrl(`ATRIUM:CARPA:REG:${new Date().toISOString().slice(0, 10)}`),
+                      barcodeValue: `CARPA-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+                      barcodeFormat: 'code128',
+                      sections: [
+                        {
+                          heading: isAr ? 'وضعية الحسابات' : 'Situation des Comptes Mandants',
+                          rows: filteredCarpaMatters.map((m) => ({
+                            label: `${m.matterNumber} · ${m.clientName}`,
+                            value: `CARPA ${formatMoney(m.trustEscrowBalanceDzd || 0, language)} · Honoraires ${formatMoney(m.retainerAmountDzd, language)}`,
+                          })),
+                        },
+                      ],
+                      signatureLeft: 'Maître / Titulaire du Cabinet',
+                      signatureRight: "Contrôle Conseil de l'Ordre / CARPA",
+                    },
+                  ],
+                });
+                emitGuideAction('legal_add_escrow');
+              }}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+              data-guide-action="legal-fee"
+              className="whitespace-nowrap shrink-0"
+            >
+              {isAr ? 'كشف CARPA' : 'Relevé CARPA'}
+            </AtriumButton>
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <AtriumButton
             variant="outline"
+            size="sm"
             onClick={() => {
               setCustomPrintSheet({
                 title: isAr ? 'كشف حساب الودائع CARPA' : 'Relevé Portefeuille Séquestre CARPA',
@@ -2979,12 +3100,11 @@ export const LegalTrustView: React.FC<any> = () => {
             }}
             icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
             data-guide-action="legal-fee"
-            className="whitespace-nowrap shrink-0"
           >
             {isAr ? 'كشف CARPA' : 'Relevé CARPA'}
           </AtriumButton>
-        }
-      />
+        </div>
+      )}
 
       <ScreenKpiBanner
         heading={

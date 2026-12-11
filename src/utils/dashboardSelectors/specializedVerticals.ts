@@ -892,7 +892,7 @@ export function selectLogisticsDashboard(input: LogisticsDashboardInput) {
   const rankedShipments = filterByPeriod(shipments, (s) => s.createdAt, rankedPeriod, anchorDate);
   const wilayaAgg = new Map<string, { delivered: number; cod: number }>();
   for (const s of rankedShipments) {
-    const key = s.destinationWilaya || 'Alger';
+    const key = s.destinationWilaya || pickText(language, 'Non renseignée', 'Unspecified', 'غير محددة');
     const cur = wilayaAgg.get(key) || { delivered: 0, cod: 0 };
     if (s.status === 'Delivered') {
       cur.delivered += 1;

@@ -837,6 +837,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const handleRegisterThisBrowserTerminal = () => {
     if (isSettingsViewOnly) return;
+    setDeviceError(null);
     try {
       registerDevice(getDefaultBrowserTerminalLabel(), currentBrowserHwId);
       showToast({

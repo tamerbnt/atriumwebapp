@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Key,
   Plus,
@@ -22,13 +22,15 @@ import {
   selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { RealEstateLease, RentalQuittanceRecord } from '../../../types';
 import { useRealEstateData } from './realEstateData';
 import { RealEstateLeaseModal } from './RealEstateLeaseModal';
 import { QuittanceModal } from './QuittanceModal';
+import { RealEstateFinanceView } from './RealEstateFinanceView';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -68,7 +70,11 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const RealEstateLeasesView: React.FC<any> = () => {
+export interface RealEstateLeasesViewProps {
+  initialTab?: 'leases' | 'quittances';
+}
+
+export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ initialTab }) => {
   const { language, currentBranch, branches, isSyncing, networkMode, businessConfig } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -82,6 +88,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
   );
   const { retryCloudSync, runReminderEngineScan } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const canViewQuittancesTab = useCanAccessScreen('finance');
   const quittanceBillingDay = businessConfig.categorySettings?.quittanceBillingDay ?? 5;
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -99,6 +106,24 @@ export const RealEstateLeasesView: React.FC<any> = () => {
     addQuittance,
     recordPartialRentPayment,
   } = useRealEstateData();
+
+  const [workspaceTab, setWorkspaceTab] = useState<'leases' | 'quittances'>(
+    initialTab === 'quittances' && canViewQuittancesTab ? 'quittances' : 'leases'
+  );
+  useEffect(() => {
+    if (initialTab === 'quittances' && canViewQuittancesTab) {
+      setWorkspaceTab('quittances');
+    } else if (initialTab === 'leases') {
+      setWorkspaceTab('leases');
+    }
+  }, [initialTab, canViewQuittancesTab]);
+  useEffect(() => {
+    if (!canViewQuittancesTab && workspaceTab === 'quittances') {
+      setWorkspaceTab('leases');
+    }
+  }, [canViewQuittancesTab, workspaceTab]);
+  const workspaceTransition = useTabTransition(workspaceTab, { kind: 'bead' });
+  const settledWorkspaceTab = workspaceTransition.settledTab;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
@@ -566,7 +591,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
     hasCachedData: leases.length > 0,
   });
 
-  if (showSkeleton && (leases.length === 0 || networkMode === 'force_skeleton')) {
+  if (workspaceTab === 'leases' && showSkeleton && (leases.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -596,23 +621,60 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         icon={<Key size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'العقود' : isEn ? 'Leases' : 'Baux Locatifs'}
         secondaryActions={
-          <AtriumButton
-            type="button"
-            variant="outline"
-            size="sm"
-            icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={() => runReminderEngineScan({ externalSources: { leases, mandates }, showSummaryToast: true })}
-          >
-            {isAr ? 'تذكير الإيجارات' : isEn ? 'Rent Reminders' : 'Rappels Loyers'}
-          </AtriumButton>
+          workspaceTab === 'leases' ? (
+            <AtriumButton
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => runReminderEngineScan({ externalSources: { leases, mandates }, showSummaryToast: true })}
+            >
+              {isAr ? 'تذكير الإيجارات' : isEn ? 'Rent Reminders' : 'Rappels Loyers'}
+            </AtriumButton>
+          ) : undefined
         }
-        primaryAction={{
-          label: isAr ? 'تحرير عقد كراء' : isEn ? 'New Lease' : 'Nouveau Bail',
-          onClick: () => setIsLeaseModalOpen(true),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 're-lease',
-        }}
+        primaryAction={
+          workspaceTab === 'leases'
+            ? {
+                label: isAr ? 'تحرير عقد كراء' : isEn ? 'New Lease' : 'Nouveau Bail',
+                onClick: () => setIsLeaseModalOpen(true),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 're-lease',
+              }
+            : undefined
+        }
       />
+
+      {canViewQuittancesTab && (
+        <BeadTabs
+          value={workspaceTab}
+          onValueChange={(val) => setWorkspaceTab(val as 'leases' | 'quittances')}
+          onTransitionSettle={workspaceTransition.notifySettled}
+          aria-label={isAr ? 'أقسام العقود والوصولات' : isEn ? 'Leases and Receipts' : 'Baux et Quittances'}
+          options={[
+            {
+              value: 'leases',
+              label: isAr ? 'العقود' : isEn ? 'Leases' : 'Baux Locatifs',
+              count: leases.length,
+            },
+            {
+              value: 'quittances',
+              label: isAr ? 'الوصولات والضمانات' : isEn ? 'Receipts & Escrow' : 'Quittances & Séquestres',
+              count: quittances.length,
+            },
+          ]}
+        />
+      )}
+
+      <TabTransitionPanel
+        isSwitching={workspaceTransition.isSwitching}
+        revealKey={workspaceTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="collection_table" />}
+      >
+        {settledWorkspaceTab === 'quittances' && canViewQuittancesTab ? (
+          <RealEstateFinanceView embedded />
+        ) : (
+          <div className="space-y-6">
 
       <ScreenKpiBanner
         heading={isAr ? 'التزامات الإيجار والضمانات المالية' : 'Engagements Locatifs & Cautions Déposées'}
@@ -794,6 +856,9 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+          </div>
+        )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

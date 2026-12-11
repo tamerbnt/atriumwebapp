@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Kanban,
   Plus,
@@ -62,6 +62,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { FreelanceTimeTrackerView } from './FreelanceTimeTrackerView';
 import { useTranslation } from '../../../utils/useTranslation';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { TranslationKey } from '../../../utils/i18n';
@@ -131,9 +132,13 @@ const STAGES: Array<{ id: DeliverableStage; countColor: string }> = [
   { id: 'Billed', countColor: 'text-[var(--muted)]' },
 ];
 
-export const FreelanceDeliverablesView: React.FC = () => {
+export interface FreelanceDeliverablesViewProps {
+  initialTab?: 'deliverables' | 'translator' | 'photo' | 'timetracker';
+}
+
+export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps> = ({ initialTab }) => {
   const { t, language } = useTranslation();
-  const businessCurrency = (useBusinessCurrency() || 'DZD') as CurrencyCode;
+  const businessCurrency = useBusinessCurrency() as CurrencyCode;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -174,7 +179,12 @@ export const FreelanceDeliverablesView: React.FC = () => {
     setScreen,
   } = useAtriumActions();
 
-  const [workspaceTab, setWorkspaceTab] = useState<'deliverables' | 'translator' | 'photo'>('deliverables');
+  const [workspaceTab, setWorkspaceTab] = useState<'deliverables' | 'translator' | 'photo' | 'timetracker'>(
+    () => initialTab || 'deliverables'
+  );
+  useEffect(() => {
+    if (initialTab) setWorkspaceTab(initialTab);
+  }, [initialTab]);
   const workspaceTransition = useTabTransition(workspaceTab, { kind: 'bead' });
   const displayWorkspaceTab = workspaceTransition.settledTab;
   const [isNewTranslationOpen, setIsNewTranslationOpen] = useState(false);
@@ -1024,7 +1034,9 @@ export const FreelanceDeliverablesView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={
-          workspaceTab === 'translator' ? (
+          workspaceTab === 'timetracker' ? (
+            <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
+          ) : workspaceTab === 'translator' ? (
             <Languages size={20} strokeWidth={1.8} aria-hidden="true" />
           ) : displayWorkspaceTab === 'photo' ? (
             <Camera size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -1033,7 +1045,13 @@ export const FreelanceDeliverablesView: React.FC = () => {
           )
         }
         title={
-          workspaceTab === 'translator'
+          workspaceTab === 'timetracker'
+            ? isAr
+              ? 'الميقاتي وساعات العمل'
+              : isFr
+              ? 'Suivi du Temps'
+              : 'Time Tracker'
+            : workspaceTab === 'translator'
             ? t('free_depth_tab_translator', language)
             : workspaceTab === 'photo'
             ? t('free_depth_tab_photo', language)
@@ -1047,7 +1065,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 variant="secondary"
                 size="md"
                 icon={<Clock size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setScreen('analytics')}
+                onClick={() => setWorkspaceTab('timetracker')}
               >
                 {isAr ? 'الميقاتي' : isFr ? 'Minuteur' : 'Timer'}
               </AtriumButton>
@@ -1063,43 +1081,48 @@ export const FreelanceDeliverablesView: React.FC = () => {
             </div>
           ) : undefined
         }
-        primaryAction={{
-          label:
-            workspaceTab === 'translator'
-              ? t('free_depth_tr_new', language)
-              : workspaceTab === 'photo'
-              ? t('free_depth_ph_new', language)
-              : t('free_deliv_btn_new', language),
-          onClick: () => {
-            if (workspaceTab === 'translator') {
-              if (!trClientId && freelanceClients[0]?.id) setTrClientId(freelanceClients[0].id);
-              setIsNewTranslationOpen(true);
-            } else if (workspaceTab === 'photo') {
-              if (!phClientId && freelanceClients[0]?.id) setPhClientId(freelanceClients[0].id);
-              setIsNewShootOpen(true);
-            } else {
-              setIsAddDeliverableModalOpen(true);
-            }
-          },
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction:
-            workspaceTab === 'translator'
-              ? 'add-translation-entry'
-              : workspaceTab === 'photo'
-              ? 'add-photo-shoot'
-              : 'add-deliverable',
-        }}
+        primaryAction={
+          workspaceTab === 'timetracker'
+            ? undefined
+            : {
+                label:
+                  workspaceTab === 'translator'
+                    ? t('free_depth_tr_new', language)
+                    : workspaceTab === 'photo'
+                    ? t('free_depth_ph_new', language)
+                    : t('free_deliv_btn_new', language),
+                onClick: () => {
+                  if (workspaceTab === 'translator') {
+                    if (!trClientId && freelanceClients[0]?.id) setTrClientId(freelanceClients[0].id);
+                    setIsNewTranslationOpen(true);
+                  } else if (workspaceTab === 'photo') {
+                    if (!phClientId && freelanceClients[0]?.id) setPhClientId(freelanceClients[0].id);
+                    setIsNewShootOpen(true);
+                  } else {
+                    setIsAddDeliverableModalOpen(true);
+                  }
+                },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction:
+                  workspaceTab === 'translator'
+                    ? 'add-translation-entry'
+                    : workspaceTab === 'photo'
+                    ? 'add-photo-shoot'
+                    : 'add-deliverable',
+              }
+        }
       />
 
       <BeadTabs
         value={workspaceTab}
         onValueChange={(val) =>
-          setWorkspaceTab(val as 'deliverables' | 'translator' | 'photo')
+          setWorkspaceTab(val as 'deliverables' | 'translator' | 'photo' | 'timetracker')
         }
         onTransitionSettle={workspaceTransition.notifySettled}
         aria-label={t('free_deliv_title', language)}
         options={[
           { value: 'deliverables', label: t('free_depth_tab_deliverables', language) },
+          { value: 'timetracker', label: isAr ? 'الميقاتي والساعات' : isFr ? 'Suivi Temps' : 'Time Tracker' },
           { value: 'translator', label: t('free_depth_tab_translator', language) },
           { value: 'photo', label: t('free_depth_tab_photo', language) },
         ]}
@@ -1110,11 +1133,13 @@ export const FreelanceDeliverablesView: React.FC = () => {
         revealKey={workspaceTransition.revealKey}
         skeleton={
           <VerticalTabSkeleton
-            preset={workspaceTab === 'deliverables' ? 'kanban' : 'collection_grid'}
+            preset={workspaceTab === 'deliverables' ? 'kanban' : workspaceTab === 'timetracker' ? 'split_workspace' : 'collection_grid'}
           />
         }
       >
-      {displayWorkspaceTab === 'translator' ? (
+      {displayWorkspaceTab === 'timetracker' ? (
+        <FreelanceTimeTrackerView embedded />
+      ) : displayWorkspaceTab === 'translator' ? (
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">

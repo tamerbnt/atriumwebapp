@@ -43,34 +43,40 @@ const APPROVAL_SCOPES: Array<{
   ar: string;
 }> = [
   {
-    value: 'discount_override',
+    value: 'discount',
     en: 'Discount Override',
     fr: 'Remise exceptionnelle',
     ar: 'تجاوز سقف الخصم',
   },
   {
-    value: 'invoice_void',
-    en: 'Invoice Void / Cancellation',
-    fr: 'Annulation facture',
-    ar: 'إلغاء فاتورة',
-  },
-  {
-    value: 'credit_note_issue',
+    value: 'refund',
     en: 'Credit Note / Refund',
     fr: 'Avoir / Remboursement',
     ar: 'إشعار دائن / استرداد',
   },
   {
-    value: 'payroll_approve',
+    value: 'expense',
+    en: 'Expense Disbursement',
+    fr: 'Décaissement dépense',
+    ar: 'صرف مصروفات',
+  },
+  {
+    value: 'payroll_release',
     en: 'Payroll Run Approval',
     fr: 'Validation paie',
     ar: 'اعتماد كشف الرواتب',
   },
   {
-    value: 'expense_disburse',
-    en: 'Expense Disbursement',
-    fr: 'Décaissement dépense',
-    ar: 'صرف مصروفات',
+    value: 'price_change',
+    en: 'Price Override',
+    fr: 'Modification de tarif',
+    ar: 'تعديل السعر',
+  },
+  {
+    value: 'reward_manual_grant',
+    en: 'Manual Reward Grant',
+    fr: 'Attribution manuelle de points',
+    ar: 'منح مكافأة يدوية',
   },
 ];
 
@@ -95,13 +101,13 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
   );
 
   const {
-    upsertPlatformApprovalRule,
+    savePlatformApprovalRule,
     decidePlatformApprovalRequest,
     toggleAttachmentLegalHold,
   } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
 
-  const [newScope, setNewScope] = useState<ApprovalActionScope>('discount_override');
+  const [newScope, setNewScope] = useState<ApprovalActionScope>('discount');
   const [newRuleName, setNewRuleName] = useState('');
   const [newThresholdDzd, setNewThresholdDzd] = useState('10000');
 
@@ -119,7 +125,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
     if (isViewOnly) return;
     const scopeMeta = APPROVAL_SCOPES.find((s) => s.value === newScope);
     const parsedThreshold = Math.max(0, Number(newThresholdDzd) || 0);
-    upsertPlatformApprovalRule({
+    savePlatformApprovalRule({
       actionScope: newScope,
       ruleName:
         newRuleName.trim() ||
@@ -129,10 +135,10 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
       isActive: true,
     });
     setNewRuleName('');
-    showToast({
-      type: 'success',
-      title: L('Approval Rule Saved', 'Règle de validation enregistrée', 'تم حفظ قاعدة الموافقة'),
-    });
+    showToast(
+      L('Approval Rule Saved', 'Règle de validation enregistrée', 'تم حفظ قاعدة الموافقة'),
+      'success'
+    );
   };
 
   const handleDecide = (requestId: string, decision: 'approved' | 'rejected') => {
@@ -150,13 +156,12 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
       });
       return;
     }
-    showToast({
-      type: 'success',
-      title:
-        decision === 'approved'
-          ? L('Request Approved', 'Demande approuvée', 'تمت الموافقة')
-          : L('Request Rejected', 'Demande rejetée', 'تم الرفض'),
-    });
+    showToast(
+      decision === 'approved'
+        ? L('Request Approved', 'Demande approuvée', 'تمت الموافقة')
+        : L('Request Rejected', 'Demande rejetée', 'تم الرفض'),
+      'success'
+    );
   };
 
   return (
@@ -228,9 +233,9 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                     type="number"
                     min="0"
                     value={newThresholdDzd}
-                    onChange={(e) => setNewThresholdDzd(e.target.value)}
+                    onChange={(val) => setNewThresholdDzd(val)}
                   />
-                  <AtriumButton type="submit" size="sm" leftIcon={<Plus size={14} strokeWidth={2} aria-hidden="true" />}>
+                  <AtriumButton type="submit" size="sm" icon={<Plus size={14} strokeWidth={2} aria-hidden="true" />}>
                     {L('Save Rule', 'Enregistrer', 'حفظ القاعدة')}
                   </AtriumButton>
                 </form>
@@ -260,7 +265,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                           size="xs"
                           variant={rule.isActive ? 'secondary' : 'ghost'}
                           onClick={() =>
-                            upsertPlatformApprovalRule({
+                            savePlatformApprovalRule({
                               actionScope: rule.actionScope,
                               ruleName: rule.ruleName,
                               thresholdCentimes: rule.thresholdCentimes,
@@ -300,7 +305,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                             size="xs"
                             variant="secondary"
                             onClick={() => handleDecide(req.id, 'approved')}
-                            leftIcon={<CheckCircle2 size={13} strokeWidth={2} aria-hidden="true" />}
+                            icon={<CheckCircle2 size={13} strokeWidth={2} aria-hidden="true" />}
                           >
                             {L('Approve', 'Valider', 'موافقة')}
                           </AtriumButton>
@@ -308,7 +313,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                             size="xs"
                             variant="ghost"
                             onClick={() => handleDecide(req.id, 'rejected')}
-                            leftIcon={<XCircle size={13} strokeWidth={2} aria-hidden="true" />}
+                            icon={<XCircle size={13} strokeWidth={2} aria-hidden="true" />}
                           >
                             {L('Reject', 'Refuser', 'رفض')}
                           </AtriumButton>
@@ -359,7 +364,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                             size="xs"
                             variant={att.legalHold ? 'secondary' : 'ghost'}
                             onClick={() => toggleAttachmentLegalHold(att.id)}
-                            leftIcon={
+                            icon={
                               att.legalHold ? (
                                 <Lock size={13} strokeWidth={2} aria-hidden="true" />
                               ) : (

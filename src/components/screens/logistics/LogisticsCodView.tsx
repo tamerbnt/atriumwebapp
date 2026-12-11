@@ -63,7 +63,11 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const LogisticsCodView: React.FC<any> = () => {
+export interface LogisticsCodViewProps {
+  embedded?: boolean;
+}
+
+export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = false }) => {
   const { language, currentBranch, currentBusinessConfig, currentUser, branches, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -752,32 +756,35 @@ export const LogisticsCodView: React.FC<any> = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'تحصيل COD' : isEn ? 'COD Cash' : 'Caisse COD'}
-        primaryAction={{
-          label: isAr ? 'بريد الجزائر SFP 01 / B1' : 'Export CCP SFP 01',
-          icon: <Building2 size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setIsSfp01ModalOpen(true),
-          dataAction: 'open-sfp01-modal',
-        }}
-        secondaryActions={
-          <AtriumButton
-            variant="outline"
-            size="sm"
-            onClick={handleExportCsv}
-            icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            {isAr ? 'تصدير كشف التسوية' : 'Bordereau Marchands'}
-          </AtriumButton>
-        }
-      />
+      {!embedded && (
+        <ScreenHeaderBar
+          icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'تحصيل COD' : isEn ? 'COD Cash' : 'Caisse COD'}
+          primaryAction={{
+            label: isAr ? 'بريد الجزائر SFP 01 / B1' : 'Export CCP SFP 01',
+            icon: <Building2 size={16} strokeWidth={2} aria-hidden="true" />,
+            onClick: () => setIsSfp01ModalOpen(true),
+            dataAction: 'open-sfp01-modal',
+          }}
+          secondaryActions={
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {isAr ? 'تصدير كشف التسوية' : 'Bordereau Marchands'}
+            </AtriumButton>
+          }
+        />
+      )}
 
-      <BeadTabs
-        value={activeTab}
-        onValueChange={(val) => setActiveTab(val)}
-        onTransitionSettle={tabTransition.notifySettled}
-        aria-label={isAr ? 'أقسام التحصيل COD' : isEn ? 'COD Sections' : 'Sections COD'}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BeadTabs
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val)}
+          onTransitionSettle={tabTransition.notifySettled}
+          aria-label={isAr ? 'أقسام التحصيل COD' : isEn ? 'COD Sections' : 'Sections COD'}
         options={[
           ...(isCodDischargeEnabled
             ? [
@@ -817,7 +824,28 @@ export const LogisticsCodView: React.FC<any> = () => {
             tooltip: isAr ? 'الأسطول، الفوترة والتخصصات اللوجستية' : 'Flotte, Facturation SCF & Spécialités',
           },
         ]}
-      />
+        />
+        {embedded && (
+          <div className="flex flex-wrap items-center gap-2">
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {isAr ? 'تصدير كشف التسوية' : 'Bordereau Marchands'}
+            </AtriumButton>
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setIsSfp01ModalOpen(true)}
+            >
+              {isAr ? 'بريد الجزائر SFP 01 / B1' : 'Export CCP SFP 01'}
+            </AtriumButton>
+          </div>
+        )}
+      </div>
 
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}

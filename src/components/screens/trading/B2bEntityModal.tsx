@@ -74,7 +74,7 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
   const [phone, setPhone] = useState<string>(editingEntity?.phone || '');
   const [fax, setFax] = useState<string>(editingEntity?.fax || '');
   const [address, setAddress] = useState<string>(editingEntity?.address || '');
-  const [city, setCity] = useState<string>(editingEntity?.city || 'Alger');
+  const [city, setCity] = useState<string>(editingEntity?.city || currentBranch?.city || '');
   const [country, setCountry] = useState<string>(editingEntity?.country || 'Algérie');
 
   // Algerian Fiscal & Legal Prerequisite Fields

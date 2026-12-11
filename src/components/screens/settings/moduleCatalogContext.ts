@@ -239,9 +239,9 @@ export const CATEGORY_SECTOR_CONTEXT: Record<BusinessCategory, CategorySectorCon
   logistics_delivery: {
     title: { en: 'Courier Hubs, Delivery & Freight', fr: 'Logistique, Messagerie & Livraison COD', ar: 'اللوجستيك وتوصيل الطرود' },
     contextLine: {
-      en: 'Built for parcel sorting, courier manifests, 58-wilaya rates, AWB waybills, and COD settlements.',
-      fr: 'Bâti pour le tri colis, manifestes livreurs, grilles 58 wilayas, bordereaux AWB et COD.',
-      ar: 'مبني لفرز الطرود، قوائم السائقين، تسعيرة 58 ولاية، بوليصات الشحن وتسويات الدفع عند الاستلام.',
+      en: 'Built for parcel sorting, courier manifests, inter-wilaya rates, AWB waybills, and COD settlements.',
+      fr: 'Bâti pour le tri colis, manifestes livreurs, grilles inter-wilayas, bordereaux AWB et COD.',
+      ar: 'مبني لفرز الطرود، قوائم السائقين، تسعيرة التوصيل بين الولايات، بوليصات الشحن وتسويات الدفع عند الاستلام.',
     },
     accentHex: CATEGORY_ACCENT_HEX.logistics_delivery,
     secondaryHex: '#F2B632',
@@ -509,12 +509,12 @@ function getCategoryCrossAppSummary(
     case 'wilaya_tariffs':
       return {
         summary: L(
-          '58-Wilaya home & stop-desk shipping matrices + overweight pricing.',
-          'Grille des 58 wilayas (domicile, stop-desk et surpoids kg).',
-          'تسعيرة التوصيل لـ 58 ولاية (منزل، مكتب، والوزن الزائد).'
+          'Inter-Wilaya home & stop-desk shipping matrices + overweight pricing.',
+          'Grille tarifaire inter-wilayas (domicile, stop-desk et surpoids kg).',
+          'تسعيرة التوصيل عبر الولايات (منزل، مكتب، والوزن الزائد).'
         ),
         bullets: [
-          L('Unlocks the 58-Wilaya Tariffs studio in Reference Rates', 'Débloque l’onglet Grille 58 Wilayas dans Tarifs de référence', 'يفعّل جدول أسعار 58 ولاية في الأسعار المرجعية'),
+          L('Unlocks the Inter-Wilaya Tariffs studio in Reference Rates', 'Débloque l’onglet Grille Inter-Wilayas dans Tarifs de référence', 'يفعّل جدول أسعار الولايات في الأسعار المرجعية'),
           L('Powers stop-desk vs home delivery calculation on dispatches', 'Calcule automatiquement les frais stop-desk et domicile', 'يحسب رسوم التوصيل للمنزل أو المكتب تلقائياً'),
         ],
       };
@@ -760,10 +760,10 @@ export function evaluateDeactivationImpact(
 
   // 3. Cross-Screen Feature / Studio / Scanner Channel Gates
   if (moduleId === 'wilaya_tariffs' && !orgCapabilities.isModuleEnabled('driver_rounds')) {
-    affectedFeatures.push(L('58-Wilaya Tariffs grid in Reference Rates', 'Grille 58 Wilayas dans Tarifs de référence', 'جدول أسعار 58 ولاية في الأسعار المرجعية'));
+    affectedFeatures.push(L('Inter-Wilaya Tariffs grid in Reference Rates', 'Grille Inter-Wilayas dans Tarifs de référence', 'جدول أسعار الولايات في الأسعار المرجعية'));
   }
   if (moduleId === 'driver_rounds' && !orgCapabilities.isModuleEnabled('wilaya_tariffs') && canonicalCategory !== 'logistics_delivery') {
-    affectedFeatures.push(L('58-Wilaya Tariffs grid & AWB shipping preset', 'Grille 58 Wilayas & bordereaux AWB', 'تسعيرة 58 ولاية وبوليصات الشحن'));
+    affectedFeatures.push(L('Inter-Wilaya Tariffs grid & AWB shipping preset', 'Grille Inter-Wilayas & bordereaux AWB', 'تسعيرة التوصيل عبر الولايات وبوليصات الشحن'));
   }
 
   // Capture hardware: check if disabling this turns off the LAST active scanner

@@ -36,7 +36,7 @@ import {
   subscribeConcurrencyResolutions,
   runWithConcurrency,
 } from '../../../lib/supabase/index';
-import { requireTenantAccountId } from '../../../lib/supabase/tenantContext';
+import { isDemoModeEnabled, requireTenantAccountId } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 import { generateIdempotencyKey } from '../../../lib/supabase/syncStatusStore';
@@ -925,7 +925,7 @@ registerUnifiedCategoryHydrator('medical_clinic', ({ branchId, updatedAfter, onl
       const rows = await medicalService.fetchPractitioners(branchId, updatedAfter);
       if (Array.isArray(rows) && rows.length > 0) {
         hydrateUnifiedSliceFromRemote(branchId, 'medical_practitioners', rows as MedicalPractitioner[], {
-          defaultValue: INITIAL_PRACTITIONERS,
+          defaultValue: isDemoModeEnabled() ? INITIAL_PRACTITIONERS : [],
           legacyLocalStorageKey: 'atrium_medical_practitioners_v2',
         });
       }
@@ -1001,7 +1001,7 @@ registerUnifiedCategoryHydrator('medical_clinic', ({ branchId, updatedAfter, onl
           branchId,
           'medical_doctor_configs',
           (prev) => ({ ...prev, ...(configs as Record<string, DoctorOrdonnanceConfig>) }),
-          DEFAULT_ORDONNANCE_CONFIGS,
+          isDemoModeEnabled() ? DEFAULT_ORDONNANCE_CONFIGS : {},
           'atrium_medical_doctor_configs_v2'
         );
       }
@@ -1124,7 +1124,7 @@ export const useMedicalData = () => {
   const [practitioners, setPractitioners] = useUnifiedBranchSlice<MedicalPractitioner[]>(
     'medical_practitioners',
     activeBranchId,
-    INITIAL_PRACTITIONERS,
+    () => (isDemoModeEnabled() ? INITIAL_PRACTITIONERS : []),
     'atrium_medical_practitioners_v2'
   );
 
@@ -1137,7 +1137,7 @@ export const useMedicalData = () => {
   const [doctorConfigs, setDoctorConfigs] = useUnifiedBranchSlice<Record<string, DoctorOrdonnanceConfig>>(
     'medical_doctor_configs',
     activeBranchId,
-    DEFAULT_ORDONNANCE_CONFIGS,
+    () => (isDemoModeEnabled() ? DEFAULT_ORDONNANCE_CONFIGS : {}),
     'atrium_medical_doctor_configs_v2'
   );
 

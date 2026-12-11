@@ -83,7 +83,11 @@ import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsR
 
 type PaymentFilterKey = 'all' | 'pending' | 'partial' | 'overdue' | 'paid';
 
-export const EducationFinanceView: React.FC = () => {
+export interface EducationFinanceViewProps {
+  embedded?: boolean;
+}
+
+export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embedded = false }) => {
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -748,37 +752,66 @@ export const EducationFinanceView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
-      <ScreenHeaderBar
-        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={t('edu_finance_title')}
-        secondaryActions={
-          <div className="flex items-center gap-2">
-            {!isReadOnlyAuditor && (
-              <AtriumButton
-                variant="outline"
-                size="sm"
-                icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => dispatchEducationDunningReminders()}
-                data-testid="edu-dunning-scan-btn"
-              >
-                <span>{t('edu_btn_dunning_dispatch')}</span>
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={t('edu_finance_title')}
+          secondaryActions={
+            <div className="flex items-center gap-2">
+              {!isReadOnlyAuditor && (
+                <AtriumButton
+                  variant="outline"
+                  size="sm"
+                  icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => dispatchEducationDunningReminders()}
+                  data-testid="edu-dunning-scan-btn"
+                >
+                  <span>{t('edu_btn_dunning_dispatch')}</span>
+                </AtriumButton>
+              )}
+              <AtriumButton variant="outline" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => window.print()}>
+                <span>{isAr ? 'طباعة كشف الحساب' : isEn ? 'Print Ledger' : 'Grand Livre'}</span>
               </AtriumButton>
-            )}
-            <AtriumButton variant="outline" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => window.print()}>
-              <span>{isAr ? 'طباعة كشف الحساب' : isEn ? 'Print Ledger' : 'Grand Livre'}</span>
+            </div>
+          }
+          primaryAction={
+            !isReadOnlyAuditor && eduEnrollments.length > 0
+              ? {
+                  label: t('edu_btn_log_payment'),
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => handleOpenPayment(eduEnrollments[0], 0),
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!isReadOnlyAuditor && (
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => dispatchEducationDunningReminders()}
+              data-testid="edu-dunning-scan-btn"
+            >
+              <span>{t('edu_btn_dunning_dispatch')}</span>
             </AtriumButton>
-          </div>
-        }
-        primaryAction={
-          !isReadOnlyAuditor && eduEnrollments.length > 0
-            ? {
-                label: t('edu_btn_log_payment'),
-                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => handleOpenPayment(eduEnrollments[0], 0),
-              }
-            : undefined
-        }
-      />
+          )}
+          <AtriumButton variant="outline" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => window.print()}>
+            <span>{isAr ? 'طباعة كشف الحساب' : isEn ? 'Print Ledger' : 'Grand Livre'}</span>
+          </AtriumButton>
+          {!isReadOnlyAuditor && eduEnrollments.length > 0 && (
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => handleOpenPayment(eduEnrollments[0], 0)}
+            >
+              <span>{t('edu_btn_log_payment')}</span>
+            </AtriumButton>
+          )}
+        </div>
+      )}
 
       {!isReadOnlyAuditor && selectedEnrollmentIds.size > 0 && (
         <div

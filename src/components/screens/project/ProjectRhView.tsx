@@ -11,8 +11,10 @@ import { PMTalent } from '../../../types/index';
 import { ALGERIAN_WILAYAS, validateCcpAccount } from '../../../utils/algerianPtt';
 import { validateAlgerianPhone } from '../../../utils/logisticsRules';
 import { canAccessStaffScreen, getEffectiveUserRole } from '../../../utils/staffRules';
+import { getRoleDefinition, normalizeCategoryRoleKey } from '../../../utils/roleCatalog';
 import { recordRouteAccessDenied } from '../../../utils/routePermissions';
 import { AccessRestrictedView } from '../../common/AccessRestrictedView';
+import { ProjectComptaView } from './ProjectComptaView';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -36,6 +38,9 @@ import {
   MapPin,
   ShieldCheck,
   PauseCircle,
+  Wallet,
+  Receipt,
+  Boxes,
 } from 'lucide-react';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -71,7 +76,15 @@ import {
 } from '../../ui/kinetic';
 
 interface ProjectRhViewProps {
-  initialTab?: 'talents' | 'dossier' | 'walkin';
+  initialTab?:
+    | 'talents'
+    | 'dossier'
+    | 'walkin'
+    | 'payroll'
+    | 'ccp'
+    | 'expenses'
+    | 'stock'
+    | 'receivables';
 }
 
 const getTalentStatusBadge = (
@@ -146,7 +159,16 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
     shallowEqualObjects
   );
   const effectiveRole = getEffectiveUserRole('project_milestone', { currentUser, activePmRole });
-  const hasAccess = canAccessStaffScreen('project_milestone', effectiveRole);
+  const normalizedPmRole = normalizeCategoryRoleKey('project_milestone', effectiveRole);
+  const pmRoleDef = getRoleDefinition('project_milestone', normalizedPmRole);
+  const canViewHrTabs = canAccessStaffScreen('project_milestone', effectiveRole);
+  const canViewFinanceTabs = Boolean(
+    pmRoleDef?.isExecutive ||
+      normalizedPmRole === 'direction' ||
+      normalizedPmRole === 'compta' ||
+      normalizedPmRole === 'cfo_auditor'
+  );
+  const hasAccess = canViewHrTabs || canViewFinanceTabs;
 
   useEffect(() => {
     if (!hasAccess) {
@@ -174,36 +196,41 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   } = useAtriumActions();
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
-  const RH_VALID_TABS = ['talents', 'dossier', 'walkin'] as const;
-  const resolvedSubTab = RH_VALID_TABS.includes(
-    activePmSubScreen as (typeof RH_VALID_TABS)[number]
-  )
-    ? activePmSubScreen
-    : initialTab || 'talents';
+  const FINANCE_TABS = ['payroll', 'ccp', 'expenses', 'stock', 'receivables'] as const;
+  const allowedTabs = useMemo(() => {
+    const allowed: string[] = [];
+    if (canViewHrTabs) allowed.push('talents', 'dossier', 'walkin');
+    if (canViewFinanceTabs) allowed.push(...FINANCE_TABS);
+    return allowed;
+  }, [canViewHrTabs, canViewFinanceTabs]);
 
-  const activeTab =
-    resolvedSubTab === 'dossier'
-      ? 'dossier'
-      : resolvedSubTab === 'walkin'
-      ? 'walkin'
-      : 'talents';
+  const fallbackTab = allowedTabs[0] || 'talents';
+  const activeTab = allowedTabs.includes(activePmSubScreen)
+    ? activePmSubScreen
+    : initialTab && allowedTabs.includes(initialTab)
+    ? initialTab
+    : fallbackTab;
+  const isFinanceTab = (FINANCE_TABS as readonly string[]).includes(activeTab);
+
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = tabTransition.activeTab;
 
   const setActiveTab = useCallback(
     (tab: string) => {
-      setActivePmSubScreen(tab);
+      if (allowedTabs.includes(tab)) {
+        setActivePmSubScreen(tab);
+      }
     },
-    [setActivePmSubScreen]
+    [allowedTabs, setActivePmSubScreen]
   );
 
   const prevInitialTabRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (initialTab && prevInitialTabRef.current !== initialTab) {
+    if (initialTab && prevInitialTabRef.current !== initialTab && allowedTabs.includes(initialTab)) {
       prevInitialTabRef.current = initialTab;
       setActivePmSubScreen(initialTab);
     }
-  }, [initialTab, setActivePmSubScreen]);
+  }, [initialTab, allowedTabs, setActivePmSubScreen]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedWilaya, setSelectedWilaya] = useState('all');
@@ -360,7 +387,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       counts.set(item.wilayaCode, (counts.get(item.wilayaCode) || 0) + 1);
     });
     return [
-      { value: 'all', label: isAr ? 'الكل (كل الولايات)' : isEn ? 'All 58 Wilayas' : 'Toutes les Wilayas (58)', count: pmTalents.length },
+      { value: 'all', label: isAr ? 'الكل (كل الولايات)' : isEn ? 'All Wilayas' : 'Toutes les Wilayas', count: pmTalents.length },
       ...ALGERIAN_WILAYAS.map((w) => ({
         value: w.code,
         label: isAr ? `${w.code} - ${w.nameAr}` : `${w.code} - ${w.nameFr}`,
@@ -797,7 +824,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
     );
   }
 
-  if (showSkeleton && (pmTalents.length === 0 || networkMode === 'force_skeleton')) {
+  if (showSkeleton && !isFinanceTab && (pmTalents.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -820,53 +847,104 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
-        icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
+        icon={
+          isFinanceTab ? (
+            <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />
+          ) : (
+            <Users size={20} strokeWidth={1.8} aria-hidden="true" />
+          )
+        }
         title={
-          activeTab === 'talents'
+          isFinanceTab
+            ? isAr
+              ? 'الرواتب والمحاسبة و CCP'
+              : isEn
+              ? 'Payroll, CCP & Accounting'
+              : 'Paie CCP, Trésorerie & Comptabilité'
+            : activeTab === 'talents'
             ? t('pm_rh_title_talents')
             : activeTab === 'dossier'
             ? t('pm_rh_title_dossier', { name: selectedTalent?.fullName || 'Sélection' })
             : t('pm_rh_title_walkin')
         }
         secondaryActions={
-          <AtriumButton
-            variant="outline"
-            size="md"
-            icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={handleExportTalents}
-          >
-            {t('pm_rh_btn_export_excel')}
-          </AtriumButton>
+          !isFinanceTab && canViewHrTabs ? (
+            <AtriumButton
+              variant="outline"
+              size="md"
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={handleExportTalents}
+            >
+              {t('pm_rh_btn_export_excel')}
+            </AtriumButton>
+          ) : undefined
         }
-        primaryAction={{
-          label: t('pm_rh_btn_new_candidate'),
-          onClick: () => setActiveTab('walkin'),
-          dataAction: 'add-talent',
-        }}
+        primaryAction={
+          !isFinanceTab && canViewHrTabs
+            ? {
+                label: t('pm_rh_btn_new_candidate'),
+                onClick: () => setActiveTab('walkin'),
+                dataAction: 'add-talent',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val)}
         onTransitionSettle={tabTransition.notifySettled}
-        aria-label={isAr ? 'أقسام الموارد البشرية' : isEn ? 'HR Tabs' : 'Onglets RH'}
+        aria-label={isAr ? 'أقسام الموارد البشرية والمالية' : isEn ? 'Team & Payroll Tabs' : 'Onglets Équipe & Paie'}
         options={[
-          {
-            value: 'talents',
-            label: isAr ? 'دليل الفريق' : isEn ? 'Team Pool' : 'Répertoire Équipe',
-            icon: <Users size={16} strokeWidth={2} aria-hidden="true" />,
-            count: pmTalents.length,
-          },
-          {
-            value: 'dossier',
-            label: selectedTalent ? `Dossier: ${selectedTalent.fullName}` : 'Dossier Candidat',
-            icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-          },
-          {
-            value: 'walkin',
-            label: isAr ? 'تسجيل حضوري' : isEn ? 'Walk-In Intake' : 'Enrôlement Walk-In',
-            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          },
+          ...(canViewHrTabs
+            ? [
+                {
+                  value: 'talents',
+                  label: isAr ? 'دليل الفريق' : isEn ? 'Team Pool' : 'Répertoire Équipe',
+                  icon: <Users size={16} strokeWidth={2} aria-hidden="true" />,
+                  count: pmTalents.length,
+                },
+                {
+                  value: 'dossier',
+                  label: selectedTalent ? `Dossier: ${selectedTalent.fullName}` : 'Dossier Candidat',
+                  icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                },
+                {
+                  value: 'walkin',
+                  label: isAr ? 'تسجيل حضوري' : isEn ? 'Walk-In Intake' : 'Enrôlement Walk-In',
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                },
+              ]
+            : []),
+          ...(canViewFinanceTabs
+            ? [
+                {
+                  value: 'payroll',
+                  label: isAr ? 'الرواتب' : isEn ? 'Payroll' : 'Paie & Virements',
+                  icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
+                },
+                {
+                  value: 'ccp',
+                  label: isAr ? 'كشوف CCP' : isEn ? 'CCP Slips' : 'Fiches CCP SFP 01',
+                  icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
+                },
+                {
+                  value: 'expenses',
+                  label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Notes de Frais',
+                  icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
+                },
+                {
+                  value: 'stock',
+                  label: isAr ? 'العتاد' : isEn ? 'Equipment Stock' : 'Stock Matériel',
+                  icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
+                },
+                {
+                  value: 'receivables',
+                  label: isAr ? 'المستحقات' : isEn ? 'Receivables' : 'Factures & Encaissements',
+                  icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -876,7 +954,9 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         skeleton={
           <VerticalTabSkeleton
             preset={
-              activeTab === 'talents'
+              isFinanceTab
+                ? 'finance_ledger'
+                : activeTab === 'talents'
                 ? viewMode === 'grid'
                   ? 'collection_grid'
                   : 'collection_table'
@@ -885,7 +965,16 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
           />
         }
       >
-      {displayTab === 'talents' && (
+      {(FINANCE_TABS as readonly string[]).includes(displayTab) && canViewFinanceTabs && (
+        <ProjectComptaView
+          embedded
+          initialTab={
+            displayTab as 'payroll' | 'ccp' | 'expenses' | 'stock' | 'receivables'
+          }
+        />
+      )}
+
+      {canViewHrTabs && displayTab === 'talents' && (
         <>
           <ScreenKpiBanner
             heading={isAr ? 'الموارد البشرية والطاقم الميداني' : isEn ? 'Human Resources & Field Pool' : 'Ressources Humaines & Équipe Terrain'}

@@ -8,6 +8,8 @@ import {
   scheduleVaultSliceWrite,
 } from './supabase/indexedDbVault';
 
+export { scheduleVaultSliceWrite };
+
 type SliceListener = () => void;
 
 interface SliceEntry<T = unknown> {

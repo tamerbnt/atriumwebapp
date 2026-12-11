@@ -28,6 +28,7 @@ import {
 } from '../../../services/store';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { requireActorStaffId } from '../../../lib/supabase/tenantContext';
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
@@ -45,6 +46,7 @@ import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { ContractorProjectModal } from './ContractorProjectModal';
+import { ContractorBillingView } from './ContractorBillingView';
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
 import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -81,11 +83,16 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const ContractorSitesView: React.FC = () => {
+export interface ContractorSitesViewProps {
+  initialTab?: 'sites' | 'tenders' | 'guarantees' | 'quick_trades' | 'dgp';
+}
+
+export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initialTab }) => {
   const {
     account,
     language,
     currentUser,
+    activeContractorRole,
     currentBranch,
     branches,
     currentBusinessConfig,
@@ -97,6 +104,7 @@ export const ContractorSitesView: React.FC = () => {
       account: s.account,
       language: s.language,
       currentUser: s.currentUser,
+      activeContractorRole: s.activeContractorRole,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
@@ -111,6 +119,10 @@ export const ContractorSitesView: React.FC = () => {
     [currentUser?.role, currentBusinessConfig]
   );
   const { retryCloudSync } = useAtriumActions();
+  const canAccessFinance = useCanAccessScreen('finance');
+  const canViewDgpTab =
+    canAccessFinance &&
+    !['chef_chantier', 'hse_qualite', 'magasinier_chantier'].includes(activeContractorRole || '');
   const taxContext = useTaxRegimeContext();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -146,7 +158,21 @@ export const ContractorSitesView: React.FC = () => {
     updateQuickQuoteStatus,
   } = useContractorData();
 
-  const [siteWorkspaceTab, setSiteWorkspaceTab] = useState<'sites' | 'tenders' | 'guarantees' | 'quick_trades'>('sites');
+  const [siteWorkspaceTab, setSiteWorkspaceTab] = useState<'sites' | 'tenders' | 'guarantees' | 'quick_trades' | 'dgp'>(
+    initialTab === 'dgp' && !canViewDgpTab ? 'sites' : initialTab || 'sites'
+  );
+  useEffect(() => {
+    if (initialTab === 'dgp') {
+      setSiteWorkspaceTab(canViewDgpTab ? 'dgp' : 'sites');
+    } else if (initialTab) {
+      setSiteWorkspaceTab(initialTab);
+    }
+  }, [initialTab, canViewDgpTab]);
+  useEffect(() => {
+    if (!canViewDgpTab && siteWorkspaceTab === 'dgp') {
+      setSiteWorkspaceTab('sites');
+    }
+  }, [canViewDgpTab, siteWorkspaceTab]);
   const siteTabTransition = useTabTransition(siteWorkspaceTab, { kind: 'bead' });
   const displaySiteTab = siteTabTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
@@ -1032,7 +1058,7 @@ export const ContractorSitesView: React.FC = () => {
     hasCachedData: projects.length > 0,
   });
 
-  if (showSkeleton && (projects.length === 0 || networkMode === 'force_skeleton')) {
+  if (siteWorkspaceTab !== 'dgp' && showSkeleton && (projects.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -1058,7 +1084,7 @@ export const ContractorSitesView: React.FC = () => {
         icon={<HardHat size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الورشات' : isEn ? 'Sites' : 'Chantiers'}
         secondaryActions={
-          projects.length > 0 && (capabilities.supportsStaffBadgeCard || capabilities.channels.barcodeLabels) ? (
+          siteWorkspaceTab !== 'dgp' && projects.length > 0 && (capabilities.supportsStaffBadgeCard || capabilities.channels.barcodeLabels) ? (
             <div className="flex items-center gap-2">
               {capabilities.supportsStaffBadgeCard && (
                 <Button
@@ -1083,11 +1109,15 @@ export const ContractorSitesView: React.FC = () => {
             </div>
           ) : undefined
         }
-        primaryAction={{
-          label: isAr ? 'ورشة جديدة' : isEn ? 'New Site' : 'Nouveau Chantier',
-          onClick: handleOpenAdd,
-          dataAction: 'add-site',
-        }}
+        primaryAction={
+          siteWorkspaceTab !== 'dgp'
+            ? {
+                label: isAr ? 'ورشة جديدة' : isEn ? 'New Site' : 'Nouveau Chantier',
+                onClick: handleOpenAdd,
+                dataAction: 'add-site',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
@@ -1100,6 +1130,14 @@ export const ContractorSitesView: React.FC = () => {
           { value: 'tenders', label: isAr ? 'المناقصات والملحقات' : isEn ? 'Tenders & Avenants' : 'Appels d’Offres & Avenants', count: tenders.length + avenants.length },
           { value: 'guarantees', label: isAr ? 'الكفالات والتخطيط' : isEn ? 'Guarantees & Planning' : 'Cautions & Planning', count: bankGuarantees.length + planningTasks.length },
           { value: 'quick_trades', label: isAr ? 'السباكة والكهرباء السريعة' : isEn ? 'Elec / Plumbing Light' : 'Devis Rapides Élec/Plomberie', count: quickQuotes.length },
+          ...(canViewDgpTab
+            ? [
+                {
+                  value: 'dgp',
+                  label: isAr ? 'الوضعيات والمستخلصات DGP' : isEn ? 'Progress Billing & DGP' : 'Situations & Décomptes DGP',
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -1118,6 +1156,9 @@ export const ContractorSitesView: React.FC = () => {
           />
         }
       >
+      {displaySiteTab === 'dgp' && canViewDgpTab && (
+        <ContractorBillingView embedded />
+      )}
       {displaySiteTab === 'tenders' && (
         <ScreenPod>
           <div className="p-4 space-y-5">

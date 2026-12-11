@@ -210,10 +210,8 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 <div className="font-semibold text-black">{project?.projectName || "Chantier Réalisation"}</div>
 <div>
 {"Lieu: "}
-{project?.siteLocation || "Alger"}
-{" (Wilaya "}
-{project?.wilayaNumber || 16}
-)
+{project?.siteLocation || "—"}
+{project?.wilayaNumber ? ` (Wilaya ${project.wilayaNumber})` : ""}
 </div>
 <div>
 {"Agence CACOBATPH: "}

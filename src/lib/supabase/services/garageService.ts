@@ -635,7 +635,7 @@ export const garageService = {
         branchId: row.branch_id,
         name: row.name,
         phone: row.phone || '',
-        wilaya: row.wilaya || 'Alger',
+        wilaya: row.wilaya || '',
         specialty: row.specialty || 'Pièces Détachées Multi-marques',
         nif: row.nif || undefined,
         rcNumber: row.rc_number || undefined,

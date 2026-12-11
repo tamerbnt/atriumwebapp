@@ -1137,7 +1137,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   isAr ? 'بحث بالرمز أو الموقع أو الولاية...' : isEn ? 'Search code, venue or wilaya...' : 'Rechercher par code, lieu ou wilaya...'
                 }
                 statusOptions={[
-                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All (58 Wilayas)' : 'Toutes (58 Wilayas)', count: pmMissions.length },
+                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All Wilayas' : 'Toutes les Wilayas', count: pmMissions.length },
                   ...Array.from(
                     new Map(
                       pmMissions
@@ -1739,7 +1739,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
           {
             id: 'wilaya',
             kind: 'tiles',
-            label: isAr ? 'الولاية (58 ولاية)' : isEn ? 'Wilaya (All 58)' : 'Wilaya (58 Wilayas)',
+            label: isAr ? 'الولاية' : 'Wilaya',
             value: wilayaFilter,
             onChange: setWilayaFilter,
             options: [

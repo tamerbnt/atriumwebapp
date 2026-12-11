@@ -86,7 +86,11 @@ import {
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
-export const AutoGarageBillingView: React.FC<any> = () => {
+export interface AutoGarageBillingViewProps {
+  embedded?: boolean;
+}
+
+export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ embedded = false }) => {
   const {
     account,
     language,
@@ -1100,28 +1104,44 @@ export const AutoGarageBillingView: React.FC<any> = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الفوترة' : isEn ? 'Billing' : 'Caisse'}
-        primaryAction={{
-          label: isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)',
-          icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setIsTillModalOpen(true),
-          dataAction: 'garage-invoice',
-        }}
-      />
+      {!embedded && (
+        <ScreenHeaderBar
+          icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'الفوترة' : isEn ? 'Billing' : 'Caisse'}
+          primaryAction={{
+            label: isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)',
+            icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
+            onClick: () => setIsTillModalOpen(true),
+            dataAction: 'garage-invoice',
+          }}
+        />
+      )}
 
-      <BeadTabs
-        value={activeScreenTab}
-        onValueChange={(v) => setActiveScreenTab(v as 'orders' | 'fleets' | 'invoices')}
-        onTransitionSettle={screenTabTransition.notifySettled}
-        aria-label={isAr ? 'أقسام الفوترة' : isEn ? 'Billing Sections' : 'Sections Caisse'}
-        options={[
-          { value: 'orders', label: isAr ? 'تسوية' : isEn ? 'Orders' : 'Ordres' },
-          { value: 'fleets', label: isAr ? 'أساطيل' : isEn ? 'Fleets' : 'Flottes' },
-          { value: 'invoices', label: isAr ? 'فواتير' : isEn ? 'Invoices' : 'Factures', count: invoices.length },
-        ]}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BeadTabs
+          value={activeScreenTab}
+          onValueChange={(v) => setActiveScreenTab(v as 'orders' | 'fleets' | 'invoices')}
+          onTransitionSettle={screenTabTransition.notifySettled}
+          aria-label={isAr ? 'أقسام الفوترة' : isEn ? 'Billing Sections' : 'Sections Caisse'}
+          options={[
+            { value: 'orders', label: isAr ? 'تسوية' : isEn ? 'Orders' : 'Ordres' },
+            { value: 'fleets', label: isAr ? 'أساطيل' : isEn ? 'Fleets' : 'Flottes' },
+            { value: 'invoices', label: isAr ? 'فواتير' : isEn ? 'Invoices' : 'Factures', count: invoices.length },
+          ]}
+        />
+        {embedded && (
+          <AtriumButton
+            type="button"
+            variant="primary"
+            size="md"
+            icon={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
+            onClick={() => setIsTillModalOpen(true)}
+            data-action="garage-invoice"
+          >
+            {isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)'}
+          </AtriumButton>
+        )}
+      </div>
 
       <TabTransitionPanel
         isSwitching={screenTabTransition.isSwitching}

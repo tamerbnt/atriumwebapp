@@ -2,14 +2,15 @@ import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { History, ArrowDownUp, Printer, Eye } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
-  selectCurrentStockMovementsFromState,
+  selectCurrentSalesFromState,
   shallowEqualObjects,
   useAtriumSelector,
   useDashboardShellState,
 } from '../../../services/store';
-import { StockMovement } from '../../../types/index';
+import { Sale } from '../../../types/index';
+import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -32,7 +33,7 @@ import {
   InspectorCard,
   InspectorKeyValue,
   InspectorBigStat,
-  InspectorProgressBar,
+  InspectorListItem,
   InspectorWideButton,
   KineticRowData,
   KineticRowFanAction,
@@ -45,25 +46,27 @@ import {
 const getInitials2 = (name: string): string => {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  return (name || 'MV').slice(0, 2).toUpperCase();
+  return (name || 'TK').slice(0, 2).toUpperCase();
 };
 
-const MEMBER_PILL_OK =
-  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
-const MEMBER_PILL_DANGER =
+const SALE_PILL_OK = 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
+const SALE_PILL_DANGER =
   'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300';
+const SALE_PILL_WARN =
+  'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300';
 
 export const PosHistoryView: React.FC = () => {
   const { language, isRtl } = useTranslation();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { isSyncing, networkMode, retryCloudSync, lastSyncedAt, isSyncTimeout } =
     useDashboardShellState();
-  const { stockMovements, currentBusinessId, currentBranchId, currentBranch, branches } =
+  const { sales, currentBusinessId, currentBranchId, currentBranch, branches } =
     useAtriumSelector(
       (s) => ({
-        stockMovements: selectCurrentStockMovementsFromState(s),
+        sales: selectCurrentSalesFromState(s),
         currentBusinessId: s.currentBusinessId,
         currentBranchId: s.currentBranchId,
         currentBranch: selectCurrentBranchFromState(s),
@@ -84,160 +87,184 @@ export const PosHistoryView: React.FC = () => {
   );
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [movementTypeFilter, setMovementTypeFilter] = useState<string>('all');
-  const [directionFilter, setDirectionFilter] = useState<'all' | 'in' | 'out'>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [paymentFilter, setPaymentFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
+  const viewTransition = useTabTransition(viewMode, {
+    kind: 'segmented',
+    preserveLayoutBetween: COLLECTION_MORPH_MODES,
+  });
   const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
-  const [selectedMovementIds, setSelectedMovementIds] = useState<Set<string>>(() => new Set<string>());
-  const [pinnedMovementIds, setPinnedMovementIds] = useState<Set<string>>(() => new Set<string>());
-  const [movementSortBy, setMovementSortBy] = useState<string>('date');
-  const [movementSortDir, setMovementSortDir] = useState<'asc' | 'desc'>('desc');
+  const [selectedSaleIds, setSelectedSaleIds] = useState<Set<string>>(() => new Set<string>());
+  const [pinnedSaleIds, setPinnedSaleIds] = useState<Set<string>>(() => new Set<string>());
+  const [saleSortBy, setSaleSortBy] = useState<string>('date');
+  const [saleSortDir, setSaleSortDir] = useState<'asc' | 'desc'>('desc');
 
-  const [inspectingMovement, setInspectingMovement] = useState<StockMovement | null>(null);
+  const [inspectingSale, setInspectingSale] = useState<Sale | null>(null);
   const [inspectorTab, setInspectorTab] = useState<string>('overview');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
-  const allMovements = stockMovements || [];
+  const allSales = sales || [];
 
-  const movementStats = useMemo(() => {
-    let unitsIn = 0;
-    let unitsOut = 0;
-    let adjustmentsCount = 0;
+  const saleStats = useMemo(() => {
+    let completedCount = 0;
+    let completedRevenue = 0;
+    let refundedOrVoidedCount = 0;
+    let refundedOrVoidedTotal = 0;
     const branchCounts = new Map<string, number>();
 
-    allMovements.forEach((m) => {
-      const bName = resolveRecordBranch(m, branchesById, currentBranch, language).name;
+    allSales.forEach((sale) => {
+      const bName = resolveRecordBranch(sale, branchesById, currentBranch, language).name;
       branchCounts.set(bName, (branchCounts.get(bName) || 0) + 1);
-      if (m.quantity > 0) unitsIn += m.quantity;
-      else unitsOut += Math.abs(m.quantity);
-      if (m.type === 'Adjustment') adjustmentsCount++;
+      const status = sale.status || 'Completed';
+      if (status === 'Completed') {
+        completedCount += 1;
+        completedRevenue += Number(sale.totalAmount || 0);
+      } else {
+        refundedOrVoidedCount += 1;
+        refundedOrVoidedTotal += Number(sale.totalAmount || 0);
+      }
     });
 
-    const netUnitsDelta = unitsIn - unitsOut;
+    const netLedgerRevenue = Math.max(0, completedRevenue - refundedOrVoidedTotal);
 
     return {
-      totalMovements: allMovements.length,
-      unitsIn,
-      unitsOut,
-      netUnitsDelta,
-      adjustmentsCount,
+      totalTickets: allSales.length,
+      completedCount,
+      completedRevenue,
+      refundedOrVoidedCount,
+      refundedOrVoidedTotal,
+      netLedgerRevenue,
       branchOptionsWithCounts: Array.from(branchCounts.entries()).map(([name, count]) => ({
         value: name,
         label: name,
         count,
       })),
     };
-  }, [allMovements, branchesById, currentBranch, language]);
+  }, [allSales, branchesById, currentBranch, language]);
 
-  const filteredMovements = useMemo(() => {
+  const filteredSales = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return allMovements.filter((m) => {
-      if (movementTypeFilter !== 'all' && m.type !== movementTypeFilter) return false;
-      if (directionFilter === 'in' && m.quantity <= 0) return false;
-      if (directionFilter === 'out' && m.quantity >= 0) return false;
+    return allSales.filter((sale) => {
+      const status = sale.status || 'Completed';
+      if (statusFilter !== 'all' && statusFilter !== 'annulations' && status !== statusFilter) {
+        return false;
+      }
+      if (paymentFilter !== 'all' && sale.paymentMethod !== paymentFilter) {
+        return false;
+      }
       if (branchFilter !== 'All') {
-        const bName = resolveRecordBranch(m, branchesById, currentBranch, language).name;
+        const bName = resolveRecordBranch(sale, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
       }
       if (q) {
-        const bName = resolveRecordBranch(m, branchesById, currentBranch, language).name.toLowerCase();
+        const bName = resolveRecordBranch(sale, branchesById, currentBranch, language).name.toLowerCase();
+        const itemsText = (sale.items || [])
+          .map((i) => i.productName)
+          .join(' ')
+          .toLowerCase();
         return (
-          m.productName.toLowerCase().includes(q) ||
-          (m.reason && m.reason.toLowerCase().includes(q)) ||
-          (m.createdBy && m.createdBy.toLowerCase().includes(q)) ||
+          sale.id.toLowerCase().includes(q) ||
+          (sale.memberName && sale.memberName.toLowerCase().includes(q)) ||
+          (sale.cashierName && sale.cashierName.toLowerCase().includes(q)) ||
+          (sale.notes && sale.notes.toLowerCase().includes(q)) ||
+          itemsText.includes(q) ||
           bName.includes(q)
         );
       }
       return true;
     });
-  }, [allMovements, movementTypeFilter, directionFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [allSales, statusFilter, paymentFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
-  const sortedMovements = useMemo(() => {
-    const sign = movementSortDir === 'asc' ? 1 : -1;
-    return [...filteredMovements].sort((a, b) => {
-      const aPinned = pinnedMovementIds.has(a.id) ? 0 : 1;
-      const bPinned = pinnedMovementIds.has(b.id) ? 0 : 1;
+  const sortedSales = useMemo(() => {
+    const sign = saleSortDir === 'asc' ? 1 : -1;
+    return [...filteredSales].sort((a, b) => {
+      const aPinned = pinnedSaleIds.has(a.id) ? 0 : 1;
+      const bPinned = pinnedSaleIds.has(b.id) ? 0 : 1;
       if (aPinned !== bPinned) return aPinned - bPinned;
-      if (movementSortBy === 'date') {
+      if (saleSortBy === 'date') {
         return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * sign;
       }
-      if (movementSortBy === 'product') {
-        return a.productName.localeCompare(b.productName) * sign;
+      if (saleSortBy === 'customer') {
+        return (a.memberName || '').localeCompare(b.memberName || '') * sign;
       }
-      if (movementSortBy === 'type') {
-        return a.type.localeCompare(b.type) * sign;
+      if (saleSortBy === 'payment') {
+        return (a.paymentMethod || '').localeCompare(b.paymentMethod || '') * sign;
       }
-      if (movementSortBy === 'qty') {
-        return (a.quantity - b.quantity) * sign;
+      if (saleSortBy === 'total') {
+        return ((a.totalAmount || 0) - (b.totalAmount || 0)) * sign;
       }
-      if (movementSortBy === 'branch') {
+      if (saleSortBy === 'branch') {
         const ba = resolveRecordBranch(a, branchesById, currentBranch, language).name;
         const bb = resolveRecordBranch(b, branchesById, currentBranch, language).name;
         return ba.localeCompare(bb) * sign;
       }
       return 0;
     });
-  }, [filteredMovements, pinnedMovementIds, movementSortBy, movementSortDir, branchesById, currentBranch, language]);
+  }, [filteredSales, pinnedSaleIds, saleSortBy, saleSortDir, branchesById, currentBranch, language]);
 
   const handleResetFilters = useCallback(() => {
-    setMovementTypeFilter('all');
-    setDirectionFilter('all');
+    setStatusFilter('all');
+    setPaymentFilter('all');
     setBranchFilter('All');
     setSearchQuery('');
     setIsFilterModalOpen(false);
   }, []);
 
-  const hasActiveAdvancedFilters =
-    branchFilter !== 'All' || (movementTypeFilter !== 'all' && !['Sale', 'Restock'].includes(movementTypeFilter));
+  const hasActiveAdvancedFilters = branchFilter !== 'All' || paymentFilter !== 'all';
   const activeFiltersCount =
-    (branchFilter !== 'All' ? 1 : 0) +
-    (movementTypeFilter !== 'all' ? 1 : 0);
+    (branchFilter !== 'All' ? 1 : 0) + (paymentFilter !== 'all' ? 1 : 0);
 
-  const handleExportMovementsCSV = useCallback(() => {
+  const handleExportSalesCSV = useCallback(() => {
     const headers = [
-      'Product',
-      'Type',
-      'Quantity Change',
-      'Previous Stock',
-      'New Stock',
-      'Reason',
-      'Operator',
+      'Ticket ID',
+      isAr ? 'العميل' : isEn ? 'Customer' : 'Client',
+      isAr ? 'الحالة' : isEn ? 'Status' : 'Statut',
+      isAr ? 'طريقة الدفع' : isEn ? 'Payment' : 'Paiement',
+      isAr ? 'العناصر' : isEn ? 'Items' : 'Articles',
+      isAr ? 'المبلغ' : isEn ? 'Total' : 'Montant',
+      isAr ? 'العملة' : isEn ? 'Currency' : 'Devise',
+      isAr ? 'الكاشير' : isEn ? 'Cashier' : 'Caissier',
       isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
       'Timestamp',
     ];
-    const rows = sortedMovements.map((m) => [
-      m.productName,
-      m.type,
-      m.quantity,
-      m.previousStock,
-      m.newStock,
-      m.reason || '',
-      m.createdBy || 'Staff',
-      resolveRecordBranch(m, branchesById, currentBranch, language).name,
-      new Date(m.createdAt).toLocaleString(),
+    const rows = sortedSales.map((s) => [
+      s.id,
+      s.memberName || (isAr ? 'عميل مباشر' : isEn ? 'Walk-in' : 'Comptoir'),
+      s.status || 'Completed',
+      s.paymentMethod,
+      (s.items || []).reduce((acc, it) => acc + (it.quantity || 1), 0),
+      s.totalAmount || 0,
+      businessCurrency,
+      s.cashierName || 'Staff',
+      resolveRecordBranch(s, branchesById, currentBranch, language).name,
+      new Date(s.createdAt).toLocaleString(),
     ]);
     downloadCsvSafe(
-      `atrium-stock-movements-${new Date().toISOString().slice(0, 10)}.csv`,
+      `atrium-sales-ledger-${new Date().toISOString().slice(0, 10)}.csv`,
       headers,
       rows
     );
-  }, [sortedMovements, branchesById, currentBranch, language, isAr, isEn]);
+  }, [sortedSales, businessCurrency, branchesById, currentBranch, language, isAr, isEn]);
 
   const statusOptions = useMemo(
     () => [
-      { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: allMovements.length },
-      { value: 'Sale', label: isAr ? 'مبيعات' : isEn ? 'Sales' : 'Ventes' },
-      { value: 'Restock', label: isAr ? 'تموين' : isEn ? 'Restock' : 'Réassort' },
-      { value: 'Adjustment', label: isAr ? 'تعديل' : isEn ? 'Adjust' : 'Ajustement' },
-      { value: 'annulations', label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations', count: posUndoCount },
+      { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: allSales.length },
+      { value: 'Completed', label: isAr ? 'مكتملة' : isEn ? 'Completed' : 'Encaissés' },
+      { value: 'Refunded', label: isAr ? 'مسترجعة' : isEn ? 'Refunded' : 'Remboursés' },
+      { value: 'Voided', label: isAr ? 'ملغاة' : isEn ? 'Voided' : 'Annulés' },
+      {
+        value: 'annulations',
+        label: isAr ? 'التراجع والعمليات' : isEn ? 'Undos' : 'Annulations',
+        count: posUndoCount,
+      },
     ],
-    [isAr, isEn, allMovements.length, posUndoCount]
+    [isAr, isEn, allSales.length, posUndoCount]
   );
 
   const filterSections = useMemo<KineticFilterSection[]>(
@@ -250,178 +277,190 @@ export const PosHistoryView: React.FC = () => {
         kind: 'tiles',
         columns: 2,
         options: [
-          { value: 'All', label: isAr ? 'كل الفروع' : isEn ? 'All Branches' : 'Toutes les branches', count: allMovements.length },
-          ...movementStats.branchOptionsWithCounts,
+          {
+            value: 'All',
+            label: isAr ? 'كل الفروع' : isEn ? 'All Branches' : 'Toutes les branches',
+            count: allSales.length,
+          },
+          ...saleStats.branchOptionsWithCounts,
         ],
       },
       {
-        id: 'type',
-        label: isAr ? 'نوع الحركة' : isEn ? 'Movement Type' : 'Type de mouvement',
-        value: movementTypeFilter,
-        onChange: setMovementTypeFilter,
+        id: 'payment',
+        label: isAr ? 'طريقة الدفع' : isEn ? 'Payment Method' : 'Mode de règlement',
+        value: paymentFilter,
+        onChange: setPaymentFilter,
         kind: 'tiles',
         columns: 2,
         options: [
           { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
-          { value: 'Sale', label: isAr ? 'بيع كاشير' : 'Vente POS' },
-          { value: 'Restock', label: isAr ? 'تموين واستلام' : 'Réassort Stock' },
-          { value: 'Return', label: isAr ? 'إرجاع زبون' : 'Retour Client' },
-          { value: 'Damage', label: isAr ? 'تالف' : 'Perte / Casse' },
-          { value: 'Adjustment', label: isAr ? 'تعديل جرد' : 'Ajustement' },
-        ],
-      },
-      {
-        id: 'direction',
-        label: isAr ? 'اتجاه التدفق' : isEn ? 'Direction' : 'Sens du flux',
-        value: directionFilter,
-        onChange: (val) => setDirectionFilter(val as 'all' | 'in' | 'out'),
-        kind: 'segmented',
-        options: [
-          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
-          { value: 'in', label: isAr ? 'دخول (+)' : 'Entrées (+)' },
-          { value: 'out', label: isAr ? 'خروج (-)' : 'Sorties (-)' },
+          { value: 'Cash', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces' },
+          { value: 'Card', label: isAr ? 'بطاقة' : isEn ? 'Card' : 'Carte TPE' },
+          { value: 'BankTransfer', label: isAr ? 'تحويل بنكي' : isEn ? 'Transfer' : 'Virement' },
+          { value: 'MemberBalance', label: isAr ? 'رصيد / ولاء' : isEn ? 'Wallet' : 'Solde / Fidélité' },
+          { value: 'Credit', label: isAr ? 'كريدت' : isEn ? 'Carnet Credit' : 'Carnet Crédit' },
+          { value: 'Split', label: isAr ? 'مقسم' : isEn ? 'Split' : 'Mixte' },
         ],
       },
     ],
-    [isAr, isEn, branchFilter, allMovements.length, movementStats.branchOptionsWithCounts, movementTypeFilter, directionFilter]
+    [isAr, isEn, branchFilter, allSales.length, saleStats.branchOptionsWithCounts, paymentFilter]
   );
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
-    if (branchFilter !== 'All') chips.push({ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') });
-    if (movementTypeFilter !== 'all') chips.push({ key: 'type', label: movementTypeFilter, onRemove: () => setMovementTypeFilter('all') });
-    if (directionFilter !== 'all') chips.push({ key: 'dir', label: directionFilter === 'in' ? 'Entrées (+)' : 'Sorties (-)', onRemove: () => setDirectionFilter('all') });
+    if (branchFilter !== 'All') {
+      chips.push({ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') });
+    }
+    if (paymentFilter !== 'all') {
+      chips.push({
+        key: 'payment',
+        label: paymentFilter,
+        onRemove: () => setPaymentFilter('all'),
+      });
+    }
     return chips;
-  }, [branchFilter, movementTypeFilter, directionFilter]);
+  }, [branchFilter, paymentFilter]);
 
-  const movementColumns: ColumnDefinition<StockMovement>[] = useMemo(
+  const saleColumns: ColumnDefinition<Sale>[] = useMemo(
     () => [
       {
-        key: 'product',
-        header: isAr ? 'المنتج / الصنف' : 'Article / Produit',
-        width: '2.3*',
+        key: 'customer',
+        header: isAr ? 'التذكرة والعميل' : isEn ? 'Ticket & Customer' : 'Ticket & Client',
+        width: '2.2*',
         minWidth: '170px',
         sortable: true,
-        renderCell: (m) => (
+        renderCell: (s) => (
           <div className="min-w-0">
             <div className="font-semibold t-small text-[var(--ink)] truncate">
-              {m.productName}
+              {s.memberName || (isAr ? 'عميل مباشر' : isEn ? 'Walk-in Customer' : 'Client Comptoir')}
             </div>
-            <div className="t-cap text-[var(--muted)] truncate">
-              {m.reason || 'Mouvement régulier'}
+            <div className="t-cap text-[var(--muted)] truncate font-mono">
+              #{s.id.slice(-8)} · {s.cashierName || 'Caisse'}
             </div>
           </div>
         ),
       },
       {
-        key: 'type',
-        header: isAr ? 'نوع الحركة' : 'Type Mouvement',
+        key: 'payment',
+        header: isAr ? 'طريقة الدفع' : isEn ? 'Payment' : 'Règlement',
         width: '1.2*',
-        minWidth: '110px',
+        minWidth: '105px',
         sortable: true,
-        renderCell: (m) => {
-          const isRestock = m.type === 'Restock' || m.type === 'Initial';
-          const isSale = m.type === 'Sale';
-          const isReturn = m.type === 'Return';
-          const isDamage = m.type === 'Damage';
+        renderCell: (s) => (
+          <span className="t-small font-medium text-[var(--ink)]">{s.paymentMethod}</span>
+        ),
+      },
+      {
+        key: 'items',
+        header: isAr ? 'العناصر' : isEn ? 'Items' : 'Articles',
+        width: '0.9*',
+        minWidth: '80px',
+        renderCell: (s) => {
+          const qty = (s.items || []).reduce((acc, it) => acc + (it.quantity || 1), 0);
+          return <span className="tabular-nums t-small text-[var(--muted)]">{qty} art.</span>;
+        },
+      },
+      {
+        key: 'total',
+        header: isAr ? 'الإجمالي' : isEn ? 'Total' : 'Total TTC',
+        width: '1.3*',
+        minWidth: '115px',
+        sortable: true,
+        renderCell: (s) => {
+          const isCompleted = (s.status || 'Completed') === 'Completed';
           return (
             <span
-              className={`t-small font-semibold ${
-                isRestock
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : isSale
-                  ? 'text-[var(--atr-ink-2)]'
-                  : isReturn
-                  ? 'text-blue-600 dark:text-blue-400'
-                  : isDamage
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-amber-600 dark:text-amber-400'
+              className={`tabular-nums font-semibold t-small ${
+                isCompleted ? 'text-[var(--ink)]' : 'text-rose-600 dark:text-rose-400 line-through'
               }`}
             >
-              {m.type === 'Sale'
-                ? isAr ? 'بيع كاشير' : 'Vente POS'
-                : isRestock
-                ? isAr ? 'تموين' : 'Réassort'
-                : m.type === 'Return'
-                ? isAr ? 'إرجاع' : 'Retour Client'
-                : m.type === 'Damage'
-                ? isAr ? 'تالف' : 'Casse'
-                : m.type}
+              {formatMoney(s.totalAmount || 0, businessCurrency)}
             </span>
           );
         },
       },
       {
-        key: 'qty',
-        header: isAr ? 'الكمية' : 'Quantité',
-        width: '1*',
-        minWidth: '90px',
-        sortable: true,
-        renderCell: (m) => (
-          <span
-            className={`tabular-nums font-semibold t-small ${
-              m.quantity > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
-            }`}
-          >
-            {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
-          </span>
-        ),
-      },
-      {
-        key: 'transition',
-        header: isAr ? 'الرصيد (قبل ← بعد)' : 'Évolution',
-        width: '1.5*',
-        minWidth: '120px',
-        renderCell: (m) => (
-          <span className="tabular-nums t-cap text-[var(--muted)]">
-            {m.previousStock} → <span className="font-semibold text-[var(--ink)]">{m.newStock}</span>
-          </span>
-        ),
+        key: 'status',
+        header: isAr ? 'الحالة' : isEn ? 'Status' : 'Statut',
+        width: '1.1*',
+        minWidth: '100px',
+        renderCell: (s) => {
+          const st = s.status || 'Completed';
+          return (
+            <span
+              className={`t-cap font-semibold px-2 py-0.5 rounded-md ${
+                st === 'Completed'
+                  ? SALE_PILL_OK
+                  : st === 'Refunded'
+                  ? SALE_PILL_WARN
+                  : SALE_PILL_DANGER
+              }`}
+            >
+              {st === 'Completed'
+                ? isAr
+                  ? 'مكتمل'
+                  : isEn
+                  ? 'Completed'
+                  : 'Encaissé'
+                : st === 'Refunded'
+                ? isAr
+                  ? 'مسترجع'
+                  : isEn
+                  ? 'Refunded'
+                  : 'Remboursé'
+                : isAr
+                ? 'ملغى'
+                : isEn
+                ? 'Voided'
+                : 'Annulé'}
+            </span>
+          );
+        },
       },
       {
         key: 'branch',
         header: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
-        width: '1.2*',
-        minWidth: '110px',
+        width: '1.1*',
+        minWidth: '105px',
         sortable: true,
-        renderCell: (m) => (
+        renderCell: (s) => (
           <span className="t-small font-medium text-[var(--ink)]/80 truncate block">
-            {resolveRecordBranch(m, branchesById, currentBranch, language).name}
+            {resolveRecordBranch(s, branchesById, currentBranch, language).name}
           </span>
         ),
       },
       {
         key: 'date',
-        header: isAr ? 'التاريخ' : 'Horodatage',
-        width: '1.4*',
-        minWidth: '130px',
+        header: isAr ? 'التاريخ' : isEn ? 'Timestamp' : 'Horodatage',
+        width: '1.3*',
+        minWidth: '125px',
         sortable: true,
-        renderCell: (m) => (
+        renderCell: (s) => (
           <span className="t-cap text-[var(--muted)] tabular-nums">
-            {new Date(m.createdAt).toLocaleString()}
+            {new Date(s.createdAt).toLocaleString()}
           </span>
         ),
       },
     ],
-    [isAr, isEn, branchesById, currentBranch, language]
+    [isAr, isEn, businessCurrency, branchesById, currentBranch, language]
   );
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
-    hasCachedData: allMovements.length > 0,
+    hasCachedData: allSales.length > 0,
   });
 
-  if (showSkeleton && (allMovements.length === 0 || networkMode === 'force_skeleton')) {
+  if (showSkeleton && (allSales.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
         columns={[
-          { width: '2.5*', minWidth: '180px' },
-          { width: '1.2*', minWidth: '110px' },
-          { width: '1.2*', minWidth: '110px' },
-          { width: '1.5*', minWidth: '130px' },
-          { width: '1.2*', minWidth: '100px' },
-          { width: '1.5*', minWidth: '140px' },
+          { width: '2.2*', minWidth: '170px' },
+          { width: '1.2*', minWidth: '105px' },
+          { width: '0.9*', minWidth: '80px' },
+          { width: '1.3*', minWidth: '115px' },
+          { width: '1.1*', minWidth: '100px' },
+          { width: '1.3*', minWidth: '125px' },
         ]}
         viewMode={viewMode}
         isOffline={isOffline}
@@ -435,71 +474,91 @@ export const PosHistoryView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'السجل' : isEn ? 'History' : 'Historique'}
+        title={isAr ? 'سجل المبيعات' : isEn ? 'Sales Ledger' : 'Journal des ventes'}
         primaryAction={{
-          label: isAr ? 'طباعة السجل' : isEn ? 'Print Audit' : 'Imprimer Journal',
+          label: isAr ? 'طباعة السجل' : isEn ? 'Print Ledger' : 'Imprimer Journal',
           icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
           onClick: () => window.print(),
         }}
       />
 
       <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات حركة وتدفق المخزون' : isEn ? 'Inventory Flow & Audit' : 'Indicateurs de Flux & Conformité d’Inventaire'}
+        heading={
+          isAr
+            ? 'مؤشرات المبيعات اليومية والتذاكر'
+            : isEn
+            ? 'Sales Ledger & Settlement Summary'
+            : 'Synthèse Chronologique des Ventes & Encaissements'
+        }
         language={language}
         primaryCard={{
-          label: isAr ? 'الوحدات المضافة (+)' : isEn ? 'Stock In (+)' : 'Entrées Physiques (+)',
-          badgeText: 'Réassorts & Retours',
-          count: movementStats.unitsIn,
+          label: isAr ? 'التذاكر المكتملة' : isEn ? 'Completed Tickets' : 'Tickets Encaissés',
+          badgeText: formatMoney(saleStats.completedRevenue, businessCurrency),
+          count: saleStats.completedCount,
           tone: 'emerald',
-          isActive: directionFilter === 'in',
-          onToggle: () => setDirectionFilter((p) => (p === 'in' ? 'all' : 'in')),
+          isActive: statusFilter === 'Completed',
+          onToggle: () => setStatusFilter((p) => (p === 'Completed' ? 'all' : 'Completed')),
         }}
         secondaryCard={{
-          label: isAr ? 'الوحدات المخصومة (-)' : isEn ? 'Stock Out (-)' : 'Sorties Physiques (-)',
-          badgeText: 'ventes & pertes',
-          count: movementStats.unitsOut,
+          label: isAr ? 'المسترجعة والملغاة' : isEn ? 'Refunded & Voided' : 'Avoirs & Annulations',
+          badgeText: formatMoney(saleStats.refundedOrVoidedTotal, businessCurrency),
+          count: saleStats.refundedOrVoidedCount,
           tone: 'terracotta',
-          isActive: directionFilter === 'out',
-          onToggle: () => setDirectionFilter((p) => (p === 'out' ? 'all' : 'out')),
+          isActive: statusFilter === 'Refunded' || statusFilter === 'Voided',
+          onToggle: () => setStatusFilter((p) => (p === 'Refunded' ? 'all' : 'Refunded')),
         }}
         darkCard={{
-          label: isAr ? 'تدقيق الحركات والرصيد الصافي' : isEn ? 'Net Movement Delta' : 'Journal & Solde Net',
+          label: isAr ? 'صافي دفتر المبيعات' : isEn ? 'Net Sales Ledger' : 'Journal Net des Ventes',
           badgePrefix: '',
-          badgeCount: movementStats.totalMovements,
-          badgeSuffix: isAr ? 'حركة' : 'mouvements',
-          valuePrefix: movementStats.netUnitsDelta >= 0 ? '+' : '',
-          valueCount: movementStats.netUnitsDelta,
-          valueSuffix: ' u.',
-          caption: `${movementStats.adjustmentsCount} rectifications · ${currentBranch?.name || 'Magasin'}`,
+          badgeCount: saleStats.totalTickets,
+          badgeSuffix: isAr ? 'تذكرة' : isEn ? 'tickets' : 'tickets',
+          valuePrefix: '',
+          valueCount: Math.round(saleStats.netLedgerRevenue),
+          formatValue: (n) => formatMoney(n, businessCurrency),
+          caption: `${saleStats.completedCount} ${isEn ? 'settled' : 'validés'} · ${currentBranch?.name || 'Magasin'}`,
         }}
       />
 
       <ScreenPod>
         <ScreenCollectionToolbar
-          title={isAr ? 'سجل حركات المخزون والمراجعة' : isEn ? 'Stock Audit Log' : 'Registre des Mouvements de Stock'}
-          liveRegionText={`${sortedMovements.length} mouvements`}
+          title={
+            isAr
+              ? 'السجل الزمني للمبيعات والفواتير'
+              : isEn
+              ? 'Chronological Sales Ledger'
+              : 'Grand Livre Chronologique des Ventes'
+          }
+          liveRegionText={`${sortedSales.length} tickets`}
           language={language}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          searchPlaceholder={isAr ? 'بحث في الحركات والفرع...' : 'Rechercher produit, motif, branche...'}
+          searchPlaceholder={
+            isAr
+              ? 'بحث برقم التذكرة، العميل أو الصنف...'
+              : isEn
+              ? 'Search ticket, customer, product...'
+              : 'Rechercher ticket, client, article...'
+          }
           statusOptions={statusOptions}
-          statusValue={movementTypeFilter}
-          onStatusChange={setMovementTypeFilter}
-          hasActiveAdvancedFilters={movementTypeFilter !== 'annulations' && hasActiveAdvancedFilters}
-          activeFiltersCount={movementTypeFilter === 'annulations' ? 0 : activeFiltersCount}
-          isFilterModalOpen={movementTypeFilter !== 'annulations' && isFilterModalOpen}
+          statusValue={statusFilter}
+          onStatusChange={setStatusFilter}
+          hasActiveAdvancedFilters={statusFilter !== 'annulations' && hasActiveAdvancedFilters}
+          activeFiltersCount={statusFilter === 'annulations' ? 0 : activeFiltersCount}
+          isFilterModalOpen={statusFilter !== 'annulations' && isFilterModalOpen}
           filterButtonRef={filterButtonRef}
-          onToggleFilterModal={movementTypeFilter === 'annulations' ? undefined : () => setIsFilterModalOpen((p) => !p)}
+          onToggleFilterModal={
+            statusFilter === 'annulations' ? undefined : () => setIsFilterModalOpen((p) => !p)
+          }
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
-          showViewToggle={movementTypeFilter !== 'annulations'}
-          onExport={movementTypeFilter === 'annulations' ? undefined : handleExportMovementsCSV}
-          activeChips={movementTypeFilter === 'annulations' ? [] : activeChips}
-          onResetAllFilters={movementTypeFilter === 'annulations' ? undefined : handleResetFilters}
+          showViewToggle={statusFilter !== 'annulations'}
+          onExport={statusFilter === 'annulations' ? undefined : handleExportSalesCSV}
+          activeChips={statusFilter === 'annulations' ? [] : activeChips}
+          onResetAllFilters={statusFilter === 'annulations' ? undefined : handleResetFilters}
         />
 
-        {movementTypeFilter === 'annulations' ? (
+        {statusFilter === 'annulations' ? (
           <EmbeddedUndoHistoryPanel
             businessId={currentBusinessId}
             branchId={currentBranchId}
@@ -512,124 +571,142 @@ export const PosHistoryView: React.FC = () => {
           <TabTransitionPanel
             isSwitching={viewTransition.isSwitching}
             revealKey={viewTransition.revealKey}
-            skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
           >
-          <UniversalDataCollection<StockMovement>
-          items={sortedMovements}
-          keyExtractor={(m) => m.id}
-          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode="list"
-          pageSize={50}
-          hideToolbar
-          openItemId={inspectingMovement?.id ?? null}
-          isLoading={isSyncing || networkMode === 'force_skeleton'}
-          isOffline={networkMode === 'offline'}
-          isTimedOut={isSyncTimeout}
-          lastSyncedAt={lastSyncedAt}
-          onRetrySync={retryCloudSync}
-          columns={movementColumns}
-          sortBy={movementSortBy}
-          sortDirection={movementSortDir}
-          onSortChange={(col, dir) => {
-            setMovementSortBy(col);
-            setMovementSortDir(dir);
-          }}
-          onItemClick={(m, opener) => {
-            setDrawerOpenerEl(opener || null);
-            setInspectorTab('overview');
-            setInspectingMovement(m);
-          }}
-          onViewDetails={(m, opener) => {
-            setDrawerOpenerEl(opener || null);
-            setInspectorTab('overview');
-            setInspectingMovement(m);
-          }}
-          getRowMeta={(m): Partial<KineticRowData> => {
-            const branchInfo = resolveRecordBranch(m, branchesById, currentBranch, language);
-            const isPositive = m.quantity > 0;
-            return {
-              title: m.productName,
-              subline: `${m.reason || 'Mouvement régulier'} · ${new Date(m.createdAt).toLocaleString()}`,
-              avatarText: getInitials2(m.productName),
-              categoryLabel: m.type,
-              statusLabel: isPositive ? `+${m.quantity}` : `${m.quantity}`,
-              statusVariant: isPositive ? 'active' : 'blocked',
-              metricPrimary: `${m.previousStock} → ${m.newStock}`,
-              metricSecondary: m.createdBy || 'Staff',
-              branchName: branchInfo.name,
-              branchCode: branchInfo.code,
-              isPinned: pinnedMovementIds.has(m.id),
-              detailCol1: {
-                heading: isAr ? 'المنتج' : 'Article',
-                primaryText: m.productName,
-                secondaryText: m.type,
-                tertiaryText: m.createdBy || 'Staff',
-              },
-              detailCol2: {
-                heading: isAr ? 'تطور الرصيد' : 'Transition Stock',
-                primaryText: `${m.previousStock} → ${m.newStock}`,
-                secondaryText: `Delta: ${isPositive ? '+' : ''}${m.quantity}`,
-              },
-              detailCol3: {
-                heading: isAr ? 'السبب والتوقيت' : 'Traçabilité',
-                primaryText: m.reason || 'Mouvement régulier',
-                secondaryText: new Date(m.createdAt).toLocaleString(),
-              },
-            };
-          }}
-          getFanActions={(m): KineticRowFanAction[] => [
-            {
-              id: 'inspect',
-              label: isAr ? 'معاينة' : 'Détails',
-              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: (e) => {
-                setDrawerOpenerEl(e.currentTarget);
+            <UniversalDataCollection<Sale>
+              items={sortedSales}
+              keyExtractor={(s) => s.id}
+              viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+              defaultViewMode="list"
+              pageSize={50}
+              hideToolbar
+              openItemId={inspectingSale?.id ?? null}
+              isLoading={isSyncing || networkMode === 'force_skeleton'}
+              isOffline={networkMode === 'offline'}
+              isTimedOut={isSyncTimeout}
+              lastSyncedAt={lastSyncedAt}
+              onRetrySync={retryCloudSync}
+              columns={saleColumns}
+              sortBy={saleSortBy}
+              sortDirection={saleSortDir}
+              onSortChange={(col, dir) => {
+                setSaleSortBy(col);
+                setSaleSortDir(dir);
+              }}
+              onItemClick={(s, opener) => {
+                setDrawerOpenerEl(opener || null);
                 setInspectorTab('overview');
-                setInspectingMovement(m);
-              },
-            },
-            {
-              id: 'print',
-              label: isAr ? 'طباعة' : 'Imprimer',
-              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => window.print(),
-            },
-          ]}
-          getDetailActions={(m): KineticDetailAction[] => [
-            {
-              id: 'inspect',
-              label: isAr ? 'تفاصيل الحركة' : 'Ouvrir fiche',
-              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => {
+                setInspectingSale(s);
+              }}
+              onViewDetails={(s, opener) => {
+                setDrawerOpenerEl(opener || null);
                 setInspectorTab('overview');
-                setInspectingMovement(m);
-              },
-            },
-            {
-              id: 'print',
-              label: isAr ? 'طباعة' : 'Imprimer',
-              icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => window.print(),
-            },
-          ]}
-          selectedIds={isReadOnlyAuditor ? undefined : selectedMovementIds}
-          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedMovementIds}
-          pinnedIds={pinnedMovementIds}
-          onPinToggle={(idOrItem) => {
-            const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
-            setPinnedMovementIds((prev) => {
-              const next = new Set(prev);
-              if (next.has(id)) next.delete(id);
-              else next.add(id);
-              return next;
-            });
-          }}
-          emptyTitle={isAr ? 'لا توجد حركات مطابقة' : 'Aucun mouvement trouvé'}
-          emptyDescription={isAr ? 'قم بتسجيل مبيعات أو تعديل المخزون' : 'Les transactions et réassorts apparaîtront ici.'}
-          onResetFilters={handleResetFilters}
-          hasActiveFilters={hasActiveAdvancedFilters || directionFilter !== 'all' || movementTypeFilter !== 'all' || searchQuery.trim().length > 0}
-        />
-        </TabTransitionPanel>
+                setInspectingSale(s);
+              }}
+              getRowMeta={(s): Partial<KineticRowData> => {
+                const branchInfo = resolveRecordBranch(s, branchesById, currentBranch, language);
+                const st = s.status || 'Completed';
+                const qty = (s.items || []).reduce((acc, it) => acc + (it.quantity || 1), 0);
+                const custName =
+                  s.memberName ||
+                  (isAr ? 'عميل مباشر' : isEn ? 'Walk-in Customer' : 'Client Comptoir');
+                return {
+                  title: custName,
+                  subline: `#${s.id.slice(-8)} · ${s.paymentMethod} · ${new Date(s.createdAt).toLocaleString()}`,
+                  avatarText: getInitials2(custName),
+                  categoryLabel: s.paymentMethod,
+                  statusLabel: st,
+                  statusVariant: st === 'Completed' ? 'active' : 'blocked',
+                  metricPrimary: formatMoney(s.totalAmount || 0, businessCurrency),
+                  metricSecondary: `${qty} art. · ${s.cashierName || 'Caisse'}`,
+                  branchName: branchInfo.name,
+                  branchCode: branchInfo.code,
+                  isPinned: pinnedSaleIds.has(s.id),
+                  detailCol1: {
+                    heading: isAr ? 'التذكرة' : 'Ticket',
+                    primaryText: `#${s.id.slice(-8)}`,
+                    secondaryText: custName,
+                    tertiaryText: s.cashierName || 'Caisse',
+                  },
+                  detailCol2: {
+                    heading: isAr ? 'المبلغ' : 'Montant',
+                    primaryText: formatMoney(s.totalAmount || 0, businessCurrency),
+                    secondaryText: `${qty} art. · ${s.paymentMethod}`,
+                  },
+                  detailCol3: {
+                    heading: isAr ? 'التاريخ' : 'Horodatage',
+                    primaryText: st,
+                    secondaryText: new Date(s.createdAt).toLocaleString(),
+                  },
+                };
+              }}
+              getFanActions={(s): KineticRowFanAction[] => [
+                {
+                  id: 'inspect',
+                  label: isAr ? 'معاينة' : isEn ? 'Inspect' : 'Détails',
+                  icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: (e) => {
+                    setDrawerOpenerEl(e.currentTarget);
+                    setInspectorTab('overview');
+                    setInspectingSale(s);
+                  },
+                },
+                {
+                  id: 'print',
+                  label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => window.print(),
+                },
+              ]}
+              getDetailActions={(s): KineticDetailAction[] => [
+                {
+                  id: 'inspect',
+                  label: isAr ? 'تفاصيل التذكرة' : isEn ? 'Open Receipt' : 'Ouvrir ticket',
+                  icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => {
+                    setInspectorTab('overview');
+                    setInspectingSale(s);
+                  },
+                },
+                {
+                  id: 'print',
+                  label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
+                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => window.print(),
+                },
+              ]}
+              selectedIds={isReadOnlyAuditor ? undefined : selectedSaleIds}
+              onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedSaleIds}
+              pinnedIds={pinnedSaleIds}
+              onPinToggle={(idOrItem) => {
+                const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
+                setPinnedSaleIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                });
+              }}
+              emptyTitle={isAr ? 'لا توجد مبيعات مطابقة' : isEn ? 'No matching sales' : 'Aucune vente trouvée'}
+              emptyDescription={
+                isAr
+                  ? 'ستظهر فواتير وتذاكر نقطة البيع هنا'
+                  : isEn
+                  ? 'Completed, refunded and voided POS receipts appear here.'
+                  : 'Les tickets encaissés, avoirs et annulations s’afficheront ici.'
+              }
+              onResetFilters={handleResetFilters}
+              hasActiveFilters={
+                hasActiveAdvancedFilters ||
+                statusFilter !== 'all' ||
+                searchQuery.trim().length > 0
+              }
+            />
+          </TabTransitionPanel>
         )}
       </ScreenPod>
 
@@ -638,55 +715,87 @@ export const PosHistoryView: React.FC = () => {
         onClose={() => setIsFilterModalOpen(false)}
         triggerRef={filterButtonRef}
         language={language}
-        displayCount={sortedMovements.length}
-        entityPluralLabel={isAr ? 'حركات' : 'mouvements'}
-        hasActiveFilters={hasActiveAdvancedFilters || directionFilter !== 'all'}
+        displayCount={sortedSales.length}
+        entityPluralLabel={isAr ? 'تذاكر' : 'tickets'}
+        hasActiveFilters={hasActiveAdvancedFilters}
         onResetFilters={handleResetFilters}
         sections={filterSections}
       />
 
-      <KineticSlideOverInspector<StockMovement>
-        isOpen={inspectingMovement !== null}
-        item={inspectingMovement}
-        allItems={sortedMovements}
-        keyExtractor={(m) => m.id}
+      <KineticSlideOverInspector<Sale>
+        isOpen={inspectingSale !== null}
+        item={inspectingSale}
+        allItems={sortedSales}
+        keyExtractor={(s) => s.id}
         openerElement={drawerOpenerEl}
         language={language}
-        title={inspectingMovement?.productName || ''}
-        subtitle={inspectingMovement ? `${inspectingMovement.type} · ${new Date(inspectingMovement.createdAt).toLocaleString()}` : undefined}
-        avatarText={inspectingMovement ? getInitials2(inspectingMovement.productName) : 'MV'}
+        title={
+          inspectingSale
+            ? inspectingSale.memberName ||
+              (isAr ? 'عميل مباشر' : isEn ? 'Walk-in Customer' : 'Client Comptoir')
+            : ''
+        }
+        subtitle={
+          inspectingSale
+            ? `#${inspectingSale.id.slice(-8)} · ${new Date(inspectingSale.createdAt).toLocaleString()}`
+            : undefined
+        }
+        avatarText={
+          inspectingSale
+            ? getInitials2(inspectingSale.memberName || 'TK')
+            : 'TK'
+        }
         avatarColor="var(--pri)"
-        branchName={inspectingMovement ? resolveRecordBranch(inspectingMovement, branchesById, currentBranch, language).name : undefined}
-        statusLabel={inspectingMovement ? (inspectingMovement.quantity >= 0 ? `+${inspectingMovement.quantity}` : `${inspectingMovement.quantity}`) : undefined}
-        statusClassName={inspectingMovement && inspectingMovement.quantity >= 0 ? MEMBER_PILL_OK : MEMBER_PILL_DANGER}
+        branchName={
+          inspectingSale
+            ? resolveRecordBranch(inspectingSale, branchesById, currentBranch, language).name
+            : undefined
+        }
+        statusLabel={inspectingSale?.status || 'Completed'}
+        statusClassName={
+          (inspectingSale?.status || 'Completed') === 'Completed'
+            ? SALE_PILL_OK
+            : (inspectingSale?.status || 'Completed') === 'Refunded'
+            ? SALE_PILL_WARN
+            : SALE_PILL_DANGER
+        }
         tabs={[
-          { id: 'overview', label: isAr ? 'الملخص' : isEn ? 'Overview' : 'Mouvement' },
-          { id: 'trace', label: isAr ? 'الأثر والتدقيق' : isEn ? 'Audit Trail' : 'Traçabilité' },
+          { id: 'overview', label: isAr ? 'الملخص' : isEn ? 'Receipt' : 'Ticket' },
+          { id: 'items', label: isAr ? 'الأصناف' : isEn ? 'Line Items' : 'Articles' },
           { id: 'actions', label: isAr ? 'إجراءات' : isEn ? 'Actions' : 'Actions' },
         ]}
         activeTab={inspectorTab}
         onTabChange={setInspectorTab}
-        onClose={() => setInspectingMovement(null)}
-        onSelectItem={(m) => {
+        onClose={() => setInspectingSale(null)}
+        onSelectItem={(s) => {
           setInspectorTab('overview');
-          setInspectingMovement(m);
+          setInspectingSale(s);
         }}
-        renderBody={(m, tab, epoch) => {
-          const isPositive = m.quantity >= 0;
-          const maxStock = Math.max(m.previousStock, m.newStock, 10);
-          const pct = Math.min(100, Math.round((m.newStock / maxStock) * 100));
-
-          if (tab === 'trace') {
+        renderBody={(s, tab) => {
+          const st = s.status || 'Completed';
+          if (tab === 'items') {
             return (
               <div className="space-y-4">
-                <InspectorSection index={0} title={isAr ? 'أثر التدقيق' : 'Piste d’Audit'}>
-                  <InspectorCard>
-                    <InspectorKeyValue label={isAr ? 'الرصيد قبل' : 'Solde Avant'} value={m.previousStock} />
-                    <InspectorKeyValue label={isAr ? 'الرصيد بعد' : 'Solde Après'} value={m.newStock} tone={isPositive ? 'ok' : 'danger'} />
-                    <InspectorProgressBar percent={pct} tone={isPositive ? 'ok' : 'warn'} animateKey={`${m.id}-${epoch}-trace`} />
-                    <InspectorKeyValue label={isAr ? 'المشغل' : 'Opérateur'} value={m.createdBy || 'Staff'} mono={false} />
-                    <InspectorKeyValue label={isAr ? 'التاريخ' : 'Horodatage'} value={new Date(m.createdAt).toLocaleString()} isLast />
-                  </InspectorCard>
+                <InspectorSection
+                  index={0}
+                  title={isAr ? 'تفاصيل المنتجات' : isEn ? 'Sold Articles' : 'Articles du Ticket'}
+                >
+                  {(s.items || []).map((item, idx) => (
+                    <InspectorListItem
+                      key={`${item.productId}-${idx}`}
+                      index={idx}
+                      title={item.productName}
+                      subtitle={`${item.quantity} × ${formatMoney(item.unitPrice || 0, businessCurrency)}`}
+                      trailing={
+                        <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
+                          {formatMoney(
+                            item.totalPrice ?? (item.unitPrice || 0) * (item.quantity || 1),
+                            businessCurrency
+                          )}
+                        </span>
+                      }
+                    />
+                  ))}
                 </InspectorSection>
               </div>
             );
@@ -700,23 +809,23 @@ export const PosHistoryView: React.FC = () => {
                     actions={[
                       {
                         id: 'print',
-                        label: isAr ? 'طباعة السجل' : 'Imprimer Journal',
+                        label: isAr ? 'طباعة السجل' : isEn ? 'Print' : 'Imprimer',
                         icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
                         onClick: () => window.print(),
                       },
                       {
                         id: 'csv',
-                        label: isAr ? 'تصدير CSV' : 'Exporter CSV',
+                        label: isAr ? 'تصدير CSV' : isEn ? 'Export CSV' : 'Exporter CSV',
                         icon: <ArrowDownUp size={16} strokeWidth={2} aria-hidden="true" />,
-                        onClick: handleExportMovementsCSV,
+                        onClick: handleExportSalesCSV,
                       },
                     ]}
                   />
                 </InspectorSection>
                 <InspectorSection index={1}>
                   <InspectorWideButton
-                    label={isAr ? 'طباعة بطاقة الحركة' : 'Imprimer Fiche Mouvement'}
+                    label={isAr ? 'طباعة نسخة الوصل' : isEn ? 'Print Receipt Copy' : 'Imprimer Duplicata'}
                     icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => window.print()}
                   />
@@ -729,18 +838,23 @@ export const PosHistoryView: React.FC = () => {
             <div className="space-y-4">
               <InspectorSection index={0}>
                 <InspectorBigStat
-                  value={isPositive ? `+${m.quantity}` : `${m.quantity}`}
-                  tone={isPositive ? 'ok' : 'danger'}
-                  caption={`${m.previousStock} → ${m.newStock} unités`}
+                  value={formatMoney(s.totalAmount || 0, businessCurrency)}
+                  tone={st === 'Completed' ? 'ok' : 'danger'}
+                  caption={`${s.paymentMethod} · ${st}`}
                 />
               </InspectorSection>
-              <InspectorSection index={1} title={isAr ? 'تفاصيل العملية' : 'Détails Mouvement'}>
+              <InspectorSection index={1} title={isAr ? 'بيانات التذكرة' : isEn ? 'Transaction Details' : 'Détails Transaction'}>
                 <InspectorCard>
-                  <InspectorKeyValue label={isAr ? 'النوع' : 'Type'} value={m.type} mono={false} />
-                  <InspectorKeyValue label={isAr ? 'قبل' : 'Stock Avant'} value={m.previousStock} />
-                  <InspectorKeyValue label={isAr ? 'بعد' : 'Stock Après'} value={m.newStock} tone="accent" />
-                  <InspectorKeyValue label={isAr ? 'المسؤول' : 'Opérateur'} value={m.createdBy || 'Staff'} mono={false} />
-                  <InspectorKeyValue label={isAr ? 'السبب' : 'Motif'} value={m.reason || 'Mouvement standard POS'} mono={false} isLast />
+                  <InspectorKeyValue label="Ticket" value={`#${s.id.slice(-8)}`} />
+                  <InspectorKeyValue label={isAr ? 'الكاشير' : isEn ? 'Cashier' : 'Caissier'} value={s.cashierName || 'Staff'} mono={false} />
+                  <InspectorKeyValue label={isAr ? 'المبلغ قبل الخصم' : isEn ? 'Subtotal' : 'Sous-total'} value={formatMoney(s.subtotal ?? s.totalAmount ?? 0, businessCurrency)} />
+                  <InspectorKeyValue label={isAr ? 'الخصم' : isEn ? 'Discount' : 'Remise'} value={formatMoney(s.discountAmount ?? s.discount ?? 0, businessCurrency)} />
+                  <InspectorKeyValue label={isAr ? 'الضريبة' : isEn ? 'Tax' : 'TVA'} value={formatMoney(s.taxAmount ?? 0, businessCurrency)} />
+                  <InspectorKeyValue
+                    label={isAr ? 'التاريخ' : isEn ? 'Timestamp' : 'Horodatage'}
+                    value={new Date(s.createdAt).toLocaleString()}
+                    isLast
+                  />
                 </InspectorCard>
               </InspectorSection>
             </div>

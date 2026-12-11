@@ -68,7 +68,11 @@ type FinanceFilter = 'all' | 'unpaid' | 'paid';
 type AgingBucketFilter = 'all' | '0_30' | '31_60' | '61_90' | '90_plus';
 type DrawerTab = 'facture' | 'lignes' | 'reglement';
 
-export const TradingFinanceView: React.FC = () => {
+export interface TradingFinanceViewProps {
+  embedded?: boolean;
+}
+
+export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded = false }) => {
   const { t, isRtl, language } = useTranslation();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
@@ -534,26 +538,49 @@ export const TradingFinanceView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
-      <ScreenHeaderBar
-        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={t('trading_finance_title', 'Finances')}
-        primaryAction={
-          isPhase2_5Enabled() && !isReadOnlyAuditor
-            ? {
-                label: isAr ? 'تحصيل دفعة موحدة' : isEn ? 'Record Payment' : 'Encaisser Règlement',
-                icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setUnifiedPaymentTarget({
-                    partyName: filteredInvoices[0]?.clientName || 'Client B2B',
-                    partyId: filteredInvoices[0]?.clientId,
-                    amountDzd: filteredInvoices[0]?.netToPay || 0,
-                  });
-                  setUnifiedPaymentOpen(true);
-                },
-              }
-            : undefined
-        }
-      />
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={t('trading_finance_title', 'Finances')}
+          primaryAction={
+            isPhase2_5Enabled() && !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'تحصيل دفعة موحدة' : isEn ? 'Record Payment' : 'Encaisser Règlement',
+                  icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => {
+                    setUnifiedPaymentTarget({
+                      partyName: filteredInvoices[0]?.clientName || 'Client B2B',
+                      partyId: filteredInvoices[0]?.clientId,
+                      amountDzd: filteredInvoices[0]?.netToPay || 0,
+                    });
+                    setUnifiedPaymentOpen(true);
+                  },
+                }
+              : undefined
+          }
+        />
+      ) : (
+        isPhase2_5Enabled() &&
+        !isReadOnlyAuditor && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => {
+                setUnifiedPaymentTarget({
+                  partyName: filteredInvoices[0]?.clientName || 'Client B2B',
+                  partyId: filteredInvoices[0]?.clientId,
+                  amountDzd: filteredInvoices[0]?.netToPay || 0,
+                });
+                setUnifiedPaymentOpen(true);
+              }}
+            >
+              <span>{isAr ? 'تحصيل دفعة موحدة' : isEn ? 'Record Payment' : 'Encaisser Règlement'}</span>
+            </AtriumButton>
+          </div>
+        )
+      )}
 
       {isPhase2_5Enabled() && (
         <BeadTabs

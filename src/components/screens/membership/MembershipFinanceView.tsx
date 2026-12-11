@@ -78,7 +78,11 @@ interface MembershipTransaction {
   branchName?: string;
 }
 
-export const MembershipFinanceView: React.FC = React.memo(() => {
+export interface MembershipFinanceViewProps {
+  embedded?: boolean;
+}
+
+export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React.memo(({ embedded = false }) => {
   const {
     members,
     branches,
@@ -679,56 +683,105 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
 
   return (
     <div className="w-full space-y-6 animate-in fade-in duration-200 relative">
-      <ScreenHeaderBar
-        icon={<DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
-        secondaryActions={
-          !isReadOnlyAuditor && isPhase2_5Enabled() ? (
-            <div className="flex items-center gap-2">
-              <AtriumButton
-                variant="secondary"
-                size="md"
-                icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
-                data-guide-action="finance-entry"
-                onClick={() => {
-                  const pending = members.find((m) => Number(m.balance || 0) > 0) || members[0];
-                  setPaymentTarget({
-                    partyId: pending?.id,
-                    partyName: pending?.fullName || '',
-                    amountDzd: Number(pending?.balance ?? 0),
-                  });
-                  setPaymentModalOpen(true);
-                }}
-              >
-                <span>{isAr ? 'تحصيل دفعة' : isEn ? 'Collect Payment' : 'Encaisser'}</span>
-              </AtriumButton>
-              <AtriumButton
-                variant="secondary"
-                size="md"
-                icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setInvoiceComposerOpen(true)}
-              >
-                <span>{isAr ? 'فاتورة جديدة' : isEn ? 'New Invoice' : 'Nouvelle Facture'}</span>
-              </AtriumButton>
-            </div>
-          ) : undefined
-        }
-        primaryAction={
-          !isReadOnlyAuditor
-            ? {
-                label: isAr ? 'تذكير بالمتأخرات' : isEn ? 'Send Reminders' : 'Relancer impayés',
-                icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
-                disabled: !isPhase2_5Enabled(),
-                tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
-                dataAction: 'finance-reminders',
-                onClick: () => {
-                  if (!isPhase2_5Enabled()) return;
-                  runReminderEngineScan({ showSummaryToast: true });
-                },
-              }
-            : undefined
-        }
-      />
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
+          secondaryActions={
+            !isReadOnlyAuditor && isPhase2_5Enabled() ? (
+              <div className="flex items-center gap-2">
+                <AtriumButton
+                  variant="secondary"
+                  size="md"
+                  icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
+                  data-guide-action="finance-entry"
+                  onClick={() => {
+                    const pending = members.find((m) => Number(m.balance || 0) > 0) || members[0];
+                    setPaymentTarget({
+                      partyId: pending?.id,
+                      partyName: pending?.fullName || '',
+                      amountDzd: Number(pending?.balance ?? 0),
+                    });
+                    setPaymentModalOpen(true);
+                  }}
+                >
+                  <span>{isAr ? 'تحصيل دفعة' : isEn ? 'Collect Payment' : 'Encaisser'}</span>
+                </AtriumButton>
+                <AtriumButton
+                  variant="secondary"
+                  size="md"
+                  icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setInvoiceComposerOpen(true)}
+                >
+                  <span>{isAr ? 'فاتورة جديدة' : isEn ? 'New Invoice' : 'Nouvelle Facture'}</span>
+                </AtriumButton>
+              </div>
+            ) : undefined
+          }
+          primaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'تذكير بالمتأخرات' : isEn ? 'Send Reminders' : 'Relancer impayés',
+                  icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
+                  disabled: !isPhase2_5Enabled(),
+                  tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
+                  dataAction: 'finance-reminders',
+                  onClick: () => {
+                    if (!isPhase2_5Enabled()) return;
+                    runReminderEngineScan({ showSummaryToast: true });
+                  },
+                }
+              : undefined
+          }
+        />
+      ) : (
+        !isReadOnlyAuditor && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {isPhase2_5Enabled() && (
+              <>
+                <AtriumButton
+                  variant="secondary"
+                  size="sm"
+                  icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
+                  data-guide-action="finance-entry"
+                  onClick={() => {
+                    const pending = members.find((m) => Number(m.balance || 0) > 0) || members[0];
+                    setPaymentTarget({
+                      partyId: pending?.id,
+                      partyName: pending?.fullName || '',
+                      amountDzd: Number(pending?.balance ?? 0),
+                    });
+                    setPaymentModalOpen(true);
+                  }}
+                >
+                  <span>{isAr ? 'تحصيل دفعة' : isEn ? 'Collect Payment' : 'Encaisser'}</span>
+                </AtriumButton>
+                <AtriumButton
+                  variant="secondary"
+                  size="sm"
+                  icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setInvoiceComposerOpen(true)}
+                >
+                  <span>{isAr ? 'فاتورة جديدة' : isEn ? 'New Invoice' : 'Nouvelle Facture'}</span>
+                </AtriumButton>
+              </>
+            )}
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
+              disabled={!isPhase2_5Enabled()}
+              data-guide-action="finance-reminders"
+              onClick={() => {
+                if (!isPhase2_5Enabled()) return;
+                runReminderEngineScan({ showSummaryToast: true });
+              }}
+            >
+              <span>{isAr ? 'تذكير بالمتأخرات' : isEn ? 'Send Reminders' : 'Relancer impayés'}</span>
+            </AtriumButton>
+          </div>
+        )
+      )}
 
       {isPhase2_5Enabled() && (
         <BeadTabs

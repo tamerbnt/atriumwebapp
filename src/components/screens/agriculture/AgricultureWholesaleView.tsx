@@ -28,6 +28,7 @@ import { formatMoney } from '../../../utils/rules';
 import { calculateArt317Timbre } from '../../../utils/agriRules';
 import { AgriHarvestTicket } from '../../../types';
 import { useAgricultureData } from './agricultureData';
+import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AgriWeighbridgePrintModal } from './AgriWeighbridgePrintModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
@@ -62,7 +63,11 @@ import {
 } from '../../ui/kinetic';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
-export const AgricultureWholesaleView: React.FC = () => {
+export interface AgricultureWholesaleViewProps {
+  embedded?: boolean;
+}
+
+export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> = ({ embedded = false }) => {
   const {
     language,
     currentBranch,
@@ -811,16 +816,30 @@ export const AgricultureWholesaleView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الجملة' : isEn ? 'Wholesale' : 'Ventes Gros'}
-        primaryAction={{
-          label: isAr ? 'طباعة وصل الميزان والتسليم' : isEn ? 'Weighbridge & BL' : 'Bon de Pesée & BL',
-          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: handleOpenPrintPrimary,
-          dataAction: 'print-wholesale',
-        }}
-      />
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'الجملة' : isEn ? 'Wholesale' : 'Ventes Gros'}
+          primaryAction={{
+            label: isAr ? 'طباعة وصل الميزان والتسليم' : isEn ? 'Weighbridge & BL' : 'Bon de Pesée & BL',
+            icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+            onClick: handleOpenPrintPrimary,
+            dataAction: 'print-wholesale',
+          }}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <AtriumButton
+            variant="primary"
+            size="sm"
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+            onClick={handleOpenPrintPrimary}
+            data-action="print-wholesale"
+          >
+            {isAr ? 'طباعة وصل الميزان والتسليم' : isEn ? 'Weighbridge & BL' : 'Bon de Pesée & BL'}
+          </AtriumButton>
+        </div>
+      )}
 
       <ScreenKpiBanner
         heading={

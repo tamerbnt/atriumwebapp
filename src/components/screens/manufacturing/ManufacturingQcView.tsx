@@ -60,7 +60,11 @@ import {
   useRetainedModalValue,
 } from '../../ui/kinetic';
 
-export const ManufacturingQcView: React.FC<any> = () => {
+export interface ManufacturingQcViewProps {
+  embedded?: boolean;
+}
+
+export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedded = false }) => {
   const { language, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode, currentUser } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -502,13 +506,51 @@ export const ManufacturingQcView: React.FC<any> = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الجودة' : isEn ? 'Quality' : 'Qualité'}
-        secondaryActions={
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'الجودة' : isEn ? 'Quality' : 'Qualité'}
+          secondaryActions={
+            <AtriumButton
+              type="button"
+              variant="outline"
+              data-guide-action="mfg-qc"
+              onClick={() => {
+                const refCode = `QC-${new Date().toISOString().slice(0, 10)}`;
+                setQcReportPage({
+                  id: refCode,
+                  title: isAr ? 'تقرير مراقبة الجودة (ISO 9001)' : 'Rapport Global Contrôle Qualité (ISO 9001)',
+                  subtitle: `${sortedOrders.length} lots · ${releasedCount} libérés · ${pendingCount} en contrôle`,
+                  badgeText: 'AQL 1.5 · 98.8%',
+                  qrValue: `ATRIUM:QC:${refCode}`,
+                  verifyUrl: buildVerificationUrl(`ATRIUM:QC:${refCode}`),
+                  barcodeValue: refCode,
+                  barcodeFormat: 'code128',
+                  tableHeaders: ['N° OF', 'Produit', 'Lot', 'Qté', 'Statut CQ'],
+                  tableRows: sortedOrders.slice(0, 25).map((o) => [
+                    o.orderNumber,
+                    o.productName,
+                    o.batchLotNumber || 'LOT-STD',
+                    `${o.actualQuantityProduced || o.targetQuantity} u`,
+                    o.status === 'Completed' ? 'Libéré Conforme' : 'En Contrôle',
+                  ]),
+                  signatureLeft: 'Ingénieur Métrologie & CQ',
+                  signatureRight: 'Direction Qualité',
+                });
+                emitGuideAction('mfg_record_qc');
+              }}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {isAr ? 'تقرير الجودة' : 'Rapport Qualité'}
+            </AtriumButton>
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <AtriumButton
             type="button"
             variant="outline"
+            size="sm"
             data-guide-action="mfg-qc"
             onClick={() => {
               const refCode = `QC-${new Date().toISOString().slice(0, 10)}`;
@@ -538,8 +580,8 @@ export const ManufacturingQcView: React.FC<any> = () => {
           >
             {isAr ? 'تقرير الجودة' : 'Rapport Qualité'}
           </AtriumButton>
-        }
-      />
+        </div>
+      )}
 
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات المطابقة ونسب الفاقد' : 'Indicateurs de Conformité & Maîtrise des Rebuts'}

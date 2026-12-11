@@ -608,7 +608,7 @@ function flushDirtyQueue(): void {
   for (let i = 0; i < cleans.length; i++) {
     const el = cleans[i];
     el.style.clipPath = '';
-    (el.style as any).webkitClipPath = '';
+    el.style.removeProperty('-webkit-clip-path');
     removeStrokeOverlay(el);
     restoreOverflowStyle(el);
   }
@@ -656,7 +656,7 @@ function flushDirtyQueue(): void {
     }
 
     el.style.clipPath = clipPathStr;
-    (el.style as any).webkitClipPath = clipPathStr;
+    el.style.setProperty('-webkit-clip-path', clipPathStr);
     cachedEntries.set(el, {
       w,
       h,
@@ -674,9 +674,11 @@ function flushDirtyQueue(): void {
     if (needsStroke && strokePathStr) {
       const pathEl = ensureStrokeOverlay(el);
       if (pathEl) {
-        const svg = pathEl.parentElement as unknown as SVGSVGElement;
-        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-        applyStrokeBoxVars(svg, bt, br, bb, bl);
+        const svg = pathEl.parentElement instanceof SVGSVGElement ? pathEl.parentElement : null;
+        if (svg) {
+          svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+          applyStrokeBoxVars(svg, bt, br, bb, bl);
+        }
         pathEl.setAttribute('d', strokePathStr);
       }
     } else {
@@ -699,7 +701,7 @@ export function syncSquircleNow(el: HTMLElement | null): void {
   const attr = el.getAttribute('data-sq');
   if (!attr || attr === 'none') {
     el.style.clipPath = '';
-    (el.style as any).webkitClipPath = '';
+    el.style.removeProperty('-webkit-clip-path');
     removeStrokeOverlay(el);
     restoreOverflowStyle(el);
     cachedEntries.delete(el);
@@ -768,7 +770,7 @@ export function syncSquircleNow(el: HTMLElement | null): void {
 
   const clipStr = `path('${outerD}')`;
   el.style.clipPath = clipStr;
-  (el.style as any).webkitClipPath = clipStr;
+  el.style.setProperty('-webkit-clip-path', clipStr);
 
   if (needsStroke) {
     const inset = computeFlushStrokeInset(strokeWidth);
@@ -782,9 +784,11 @@ export function syncSquircleNow(el: HTMLElement | null): void {
     );
     const pathEl = ensureStrokeOverlay(el);
     if (pathEl && strokeD) {
-      const svg = pathEl.parentElement as unknown as SVGSVGElement;
-      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      applyStrokeBoxVars(svg, bt, br, bb, bl);
+      const svg = pathEl.parentElement instanceof SVGSVGElement ? pathEl.parentElement : null;
+      if (svg) {
+        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        applyStrokeBoxVars(svg, bt, br, bb, bl);
+      }
       pathEl.setAttribute('d', strokeD);
     }
   } else {
@@ -811,7 +815,7 @@ function registerNode(el: HTMLElement): void {
     if (trackedElements.has(el)) {
       unregisterNode(el);
       el.style.clipPath = '';
-      (el.style as any).webkitClipPath = '';
+      el.style.removeProperty('-webkit-clip-path');
       removeStrokeOverlay(el);
       restoreOverflowStyle(el);
     }
@@ -943,7 +947,7 @@ export function initSquircleEngine(): void {
               registerNode(m.target);
             } else {
               m.target.style.clipPath = '';
-              (m.target.style as any).webkitClipPath = '';
+              m.target.style.removeProperty('-webkit-clip-path');
               removeStrokeOverlay(m.target);
               restoreOverflowStyle(m.target);
               unregisterNode(m.target);

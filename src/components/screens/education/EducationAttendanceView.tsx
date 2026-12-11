@@ -75,7 +75,11 @@ import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 type ModeKey = 'attendance' | 'gradebook';
 
-export const EducationAttendanceView: React.FC = () => {
+export interface EducationAttendanceViewProps {
+  embedded?: boolean;
+}
+
+export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = ({ embedded = false }) => {
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -762,31 +766,60 @@ export const EducationAttendanceView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
-      <ScreenHeaderBar
-        icon={<Award size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={t('edu_attendance_title')}
-        primaryAction={
-          activeTab === 'attendance'
-            ? {
-                label: t('edu_btn_roll_call'),
-                icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => setIsRollCallOpen(true),
-                dataAction: 'edu-rollcall',
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<Award size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={t('edu_attendance_title')}
+          primaryAction={
+            activeTab === 'attendance'
+              ? {
+                  label: t('edu_btn_roll_call'),
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => setIsRollCallOpen(true),
+                  dataAction: 'edu-rollcall',
+                }
+              : {
+                  label: t('edu_btn_record_grade'),
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => {
+                    setGradeForm((prev) => ({
+                      ...prev,
+                      studentId: cohortStudents[0]?.id || '',
+                    }));
+                    setIsGradeModalOpen(true);
+                  },
+                  dataAction: 'edu-grade',
+                }
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            type="button"
+            tone="accent"
+            size={36}
+            onClick={() => {
+              if (activeTab === 'attendance') {
+                setIsRollCallOpen(true);
+              } else {
+                setGradeForm((prev) => ({
+                  ...prev,
+                  studentId: cohortStudents[0]?.id || '',
+                }));
+                setIsGradeModalOpen(true);
               }
-            : {
-                label: t('edu_btn_record_grade'),
-                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setGradeForm((prev) => ({
-                    ...prev,
-                    studentId: cohortStudents[0]?.id || '',
-                  }));
-                  setIsGradeModalOpen(true);
-                },
-                dataAction: 'edu-grade',
-              }
-        }
-      />
+            }}
+            data-guide-action={activeTab === 'attendance' ? 'edu-rollcall' : 'edu-grade'}
+          >
+            {activeTab === 'attendance' ? (
+              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+            ) : (
+              <Plus size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+            )}
+            {activeTab === 'attendance' ? t('edu_btn_roll_call') : t('edu_btn_record_grade')}
+          </Button>
+        </div>
+      )}
 
       <BeadTabs
         value={activeTab}

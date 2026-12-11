@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Calendar,
   Clock,
@@ -39,6 +39,9 @@ import {
 import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
 import { VenueCloudSyncModal, useCanAccessVenueCloudDiagnostics } from './VenueCloudSyncModal';
+import { VenueFinanceView } from './VenueFinanceView';
+import { BeadTabs } from '../../ui/live/BeadTabs';
+import { useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import {
@@ -100,6 +103,7 @@ export interface VenueBookingsViewProps {
   onViewModeChange?: (mode: 'list' | 'grid' | 'calendar') => void;
   showViewToggle?: boolean;
   onSwitchToTimeline?: () => void;
+  initialTab?: 'bookings' | 'deposits';
 }
 
 export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
@@ -109,10 +113,24 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
   onViewModeChange,
   showViewToggle = true,
   onSwitchToTimeline,
+  initialTab = 'bookings',
 }) => {
   const { t, language } = useTranslation();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
+  const canViewDeposits = useCanAccessScreen('finance');
+  const [activeMainTab, setActiveMainTab] = useState<'bookings' | 'deposits'>(
+    initialTab === 'deposits' && canViewDeposits ? 'deposits' : 'bookings'
+  );
+  useEffect(() => {
+    if (initialTab === 'deposits' && canViewDeposits) {
+      setActiveMainTab('deposits');
+    } else if (initialTab === 'bookings') {
+      setActiveMainTab('bookings');
+    }
+  }, [initialTab, canViewDeposits]);
+  const mainTabTransition = useTabTransition(activeMainTab, { kind: 'bead' });
+  const settledMainTab = mainTabTransition.settledTab;
 
   const {
     rentalBookings,
@@ -654,7 +672,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
     hasCachedData: rentalBookings.length > 0,
   });
 
-  if (showSkeleton && (rentalBookings.length === 0 || networkMode === 'force_skeleton')) {
+  if (showSkeleton && activeMainTab === 'bookings' && (rentalBookings.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -699,14 +717,59 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               </button>
             ) : undefined
           }
-          primaryAction={{
-            label: t('venue_btn_new_res'),
-            onClick: handleNewBooking,
-            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-            dataAction: 'new-venue-booking',
-          }}
+          primaryAction={
+            activeMainTab === 'bookings'
+              ? {
+                  label: t('venue_btn_new_res'),
+                  onClick: handleNewBooking,
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 'new-venue-booking',
+                }
+              : undefined
+          }
         />
       )}
+
+      {!hideHeader && canViewDeposits && (
+        <BeadTabs
+          value={activeMainTab}
+          onValueChange={(v) => setActiveMainTab(v as 'bookings' | 'deposits')}
+          onTransitionSettle={mainTabTransition.notifySettled}
+          aria-label={t('venue_bookings_page_title')}
+          options={[
+            {
+              value: 'bookings',
+              label: isAr ? 'الحجوزات والعقود' : isFr ? 'Réservations & Contrats' : 'Bookings & Contracts',
+              icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
+            },
+            {
+              value: 'deposits',
+              label: isAr ? 'الضمانات والتحصيل' : isFr ? 'Cautions & Encaissements' : 'Deposits & Settlement',
+              icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
+            },
+          ]}
+        />
+      )}
+
+      <TabTransitionPanel
+        isSwitching={mainTabTransition.isSwitching}
+        revealKey={mainTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeMainTab === 'deposits'
+                ? 'finance_ledger'
+                : effectiveViewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {settledMainTab === 'deposits' && canViewDeposits ? (
+        <VenueFinanceView embedded />
+      ) : (
+        <>
 
       {!hideHeader && !hideKpis && (
         <ScreenKpiBanner
@@ -1043,6 +1106,9 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
         />
         </TabTransitionPanel>
       </ScreenPod>
+        </>
+      )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

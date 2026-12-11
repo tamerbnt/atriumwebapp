@@ -235,8 +235,8 @@ test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC 
     currentUser: { id: 'u1', role: 'staff', roleRank: 10 },
     activeMembershipRole: 'staff',
   });
-  assert.ok(!staffMissions.some((m) => m.targetScreen === 'finance'));
-  assert.ok(staffMissions.some((m) => m.targetScreen === 'dashboard'));
+  assert.ok(!staffMissions.some((m) => m.moduleId === 'mem_finance' || m.targetScreen === 'finance'));
+  assert.ok(staffMissions.some((m) => m.targetScreen === 'members'));
 
   // Project agency multi-role routing resolves exact targetScreen & targetTab per active role
   const pmPack = packMap.get('project_milestone')!;
@@ -248,21 +248,22 @@ test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC 
     currentUser: { id: 'u_chef', role: 'chef_projet', roleRank: 50 },
     activePmRole: 'chef_projet',
   });
-  assert.equal(chefApproval?.targetScreen, 'scheduler');
+  assert.equal(chefApproval?.targetScreen, 'pm_cp_projects');
   assert.equal(chefApproval?.targetTab, 'bat');
 
   const creaBoard = resolveMissionTargetForRole(pmBoard, 'project_milestone', {
     currentUser: { id: 'u_crea', role: 'crea', roleRank: 30 },
     activePmRole: 'crea',
   });
-  assert.equal(creaBoard?.targetScreen, 'registrations');
+  assert.equal(creaBoard?.targetScreen, 'pm_crea_kanban');
   assert.equal(creaBoard?.targetTab, 'kanban');
 
   const comptaReport = resolveMissionTargetForRole(pmReports, 'project_milestone', {
     currentUser: { id: 'u_compta', role: 'compta', roleRank: 40 },
     activePmRole: 'compta',
   });
-  assert.equal(comptaReport?.targetScreen, 'finance');
+  assert.equal(comptaReport?.targetScreen, 'pm_rh_talents');
+  assert.equal(comptaReport?.targetTab, 'payroll');
 });
 
 test('v7 Native Emblems: 16 categories cover all 4 families & generators with zero animation primitives', () => {

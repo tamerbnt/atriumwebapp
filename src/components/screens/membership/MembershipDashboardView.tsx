@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { UserPlus } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BarChart3, UserPlus, Wallet } from 'lucide-react';
 import {
   CapacityWaffle,
   ConversionFunnel,
@@ -10,6 +10,11 @@ import {
   StackedBarChart,
 } from '@/atrium';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { MembershipFinanceView } from './MembershipFinanceView';
 import {
   useAtriumSelector,
   useDashboardShellState,
@@ -29,7 +34,7 @@ import { centimesToDzd } from '../../../utils/money';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
-import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardGym, SkeletonDashboardLowerPod } from '../../ui/skeleton/StructuralSkeletons';
 import {
   DashboardBentoFrame,
@@ -52,14 +57,29 @@ import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboar
 export interface MembershipDashboardViewProps {
   onAddMember?: () => void;
   onOpenVoucherModal?: () => void;
+  initialTab?: 'overview' | 'expenses';
 }
 
 export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = ({
   onAddMember,
+  initialTab = 'overview',
 }) => {
   const { language, isRtl } = useTranslation();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessFinance = useCanAccessScreen('finance');
   const businessCurrency = useBusinessCurrency();
+  const [activeTab, setActiveTab] = useState<'overview' | 'expenses'>(
+    initialTab === 'expenses' && canAccessFinance ? 'expenses' : 'overview'
+  );
+  useEffect(() => {
+    if (initialTab === 'expenses' && canAccessFinance) {
+      setActiveTab('expenses');
+    } else if (initialTab === 'overview') {
+      setActiveTab('overview');
+    }
+  }, [initialTab, canAccessFinance]);
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const settledTab = tabTransition.settledTab;
   const {
     theme,
     isSyncing,
@@ -197,43 +217,75 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
     });
   }, [members, memberFreezeLogs, trainerCommissions, rentableUnits, rentalBookings]);
 
-  if (showSkeleton && members.length === 0) {
-    return (
-      <SkeletonDashboardGym
-        isOffline={isOffline}
-        isTimedOut={isTimedOut}
-        lastSyncedAt={lastSyncedAt}
-        onRetry={retryCloudSync}
-      />
-    );
-  }
-
   return (
-    <DashboardBentoFrame
-      theme={theme}
-      isRtl={isRtl}
-      isOffline={isOffline}
-      isTimedOut={isTimedOut}
-      isSyncing={isSyncing}
-      lastSyncedAt={lastSyncedAt}
-      onRetry={retryCloudSync}
-      data-testid="membership-dashboard"
-    >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor && onAddMember ? (
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={onAddMember}
-              data-guide-action="primary"
-            >
-              {localizeText(language, 'Nouveau membre', 'New member', 'عضو جديد')}
-            </AtriumButton>
-          ) : undefined
+    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+      {canAccessFinance && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <BeadTabs
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val as 'overview' | 'expenses')}
+            onTransitionSettle={tabTransition.notifySettled}
+            aria-label={localizeText(language, 'Vue club & finances', 'Club Overview & Finances', 'نظرة عامة والمالية')}
+            options={[
+              {
+                value: 'overview',
+                label: localizeText(language, 'Analytique', 'Analytics', 'التحليلات'),
+                icon: <BarChart3 size={16} strokeWidth={2} aria-hidden="true" />,
+              },
+              {
+                value: 'expenses',
+                label: localizeText(language, 'Finances & SCF', 'Finances & SCF', 'المالية والمحاسبة'),
+                icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={activeTab === 'expenses' ? 'finance_ledger' : 'kpi_bento'}
+          />
         }
-      />
+      >
+      {settledTab === 'expenses' && canAccessFinance ? (
+        <MembershipFinanceView embedded />
+      ) : showSkeleton && members.length === 0 ? (
+        <SkeletonDashboardGym
+          isOffline={isOffline}
+          isTimedOut={isTimedOut}
+          lastSyncedAt={lastSyncedAt}
+          onRetry={retryCloudSync}
+        />
+      ) : (
+        <DashboardBentoFrame
+          theme={theme}
+          isRtl={isRtl}
+          isOffline={isOffline}
+          isTimedOut={isTimedOut}
+          isSyncing={isSyncing}
+          lastSyncedAt={lastSyncedAt}
+          onRetry={retryCloudSync}
+          data-testid="membership-dashboard"
+        >
+          <DashboardHeader
+            extraActions={
+              !isReadOnlyAuditor && onAddMember ? (
+                <AtriumButton
+                  variant="primary"
+                  size="md"
+                  icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={onAddMember}
+                  data-guide-action="primary"
+                >
+                  {localizeText(language, 'Nouveau membre', 'New member', 'عضو جديد')}
+                </AtriumButton>
+              ) : undefined
+            }
+          />
 
       <DashboardPod title={getDashboardPodTitle('membership', 'kpis', language)}>
         <DashboardPodGrid layout="equal">
@@ -479,5 +531,8 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
         </div>
       </DashboardPod>
     </DashboardBentoFrame>
+      )}
+      </TabTransitionPanel>
+    </div>
   );
 };

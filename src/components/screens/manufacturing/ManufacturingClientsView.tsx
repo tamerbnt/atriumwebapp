@@ -39,7 +39,11 @@ export const ManufacturingClientsView: React.FC = () => {
       primaryKpiLabel="Comptes industriels actifs"
       secondaryKpiLabel="Commandes & Plafonds"
       darkKpiLabel="Encours Production B2B"
+      showFiscalFields
+      showBalanceField
       balanceLabel="En-cours B2B (DZD)"
+      defaultInvoiceItemLabel="Lot Production B2B / Commande Usine"
+      defaultInvoiceUnitPrice={0}
       domainTabLabel="Ordres & Lots"
       extraFields={[
         {

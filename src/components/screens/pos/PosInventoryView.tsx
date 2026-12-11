@@ -3,6 +3,7 @@ import {
   Boxes,
   Barcode,
   Layers,
+  ArrowDownUp,
 } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
@@ -28,6 +29,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 import { WmsBarcodePrintModal, BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { WmsWorkspace } from '../../common/wms/WmsWorkspace';
+import { PosStockMovementsPanel } from './PosStockMovementsPanel';
 import { BoutiqueWorkspace } from '../../shared/boutique/BoutiqueWorkspace';
 import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
 import type {
@@ -35,7 +37,13 @@ import type {
   BoutiqueVerticalTabSpec,
 } from '../../shared/boutique/boutiqueTypes';
 
-export const PosInventoryView: React.FC = () => {
+export interface PosInventoryViewProps {
+  initialTab?: 'catalogue' | 'fournisseurs' | 'movements' | 'wms';
+}
+
+export const PosInventoryView: React.FC<PosInventoryViewProps> = ({
+  initialTab = 'catalogue',
+}) => {
   const { t, language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -249,16 +257,24 @@ export const PosInventoryView: React.FC = () => {
   };
 
   const verticalTabs: BoutiqueVerticalTabSpec[] = useMemo(() => {
-    if (!perms.canViewSuppliers || !isPhase2_5Enabled()) return [];
-    return [
+    const tabs: BoutiqueVerticalTabSpec[] = [
       {
+        id: 'movements',
+        label: L('Stock Movements', 'Mouvements de stock', 'حركات المخزون'),
+        icon: <ArrowDownUp size={20} strokeWidth={1.8} aria-hidden="true" />,
+        renderContent: () => <PosStockMovementsPanel />,
+      },
+    ];
+    if (perms.canViewSuppliers && isPhase2_5Enabled()) {
+      tabs.push({
         id: 'wms',
         label: 'WMS / FEFO',
         icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
         renderContent: () => <WmsWorkspace />,
-      },
-    ];
-  }, [perms.canViewSuppliers]);
+      });
+    }
+    return tabs;
+  }, [perms.canViewSuppliers, isAr, isEn]);
 
   const extraCatalogueToolbarActions = products.length > 0 ? (
     <AtriumButton
@@ -289,7 +305,7 @@ export const PosInventoryView: React.FC = () => {
         headerSubtitle={currentBranch?.name}
         headerIcon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         catalogItems={catalogItems}
-        initialTab="catalogue"
+        initialTab={initialTab}
         verticalTabs={verticalTabs}
         extraCatalogueToolbarActions={extraCatalogueToolbarActions}
         onAddCustomCatalogItem={perms.canManageCatalogue ? handleOpenAddProduct : undefined}

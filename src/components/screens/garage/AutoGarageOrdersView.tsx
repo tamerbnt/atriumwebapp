@@ -21,8 +21,9 @@ import {
 } from '../../../services/store';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData, RepairOrder } from './garageData';
+import { AutoGarageBillingView } from './AutoGarageBillingView';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -95,7 +96,11 @@ const KANBAN_COLUMNS: Array<{ id: RepairOrder['status']; fr: string; en: string;
   { id: 'ReadyForPickup', fr: 'Prêt Livraison', en: 'Ready for Pickup', ar: 'جاهزة للتسليم', color: 'border-emerald-300 dark:border-emerald-800' },
 ];
 
-export const AutoGarageOrdersView: React.FC<any> = () => {
+export interface AutoGarageOrdersViewProps {
+  initialTab?: 'kanban' | 'collection' | 'billing';
+}
+
+export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ initialTab }) => {
   const {
     language,
     currentBranch,
@@ -118,6 +123,9 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
   );
   const { retryCloudSync } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const canAccessFinance = useCanAccessScreen('finance');
+  const canViewBillingTab =
+    canAccessFinance && activeGarageRole !== 'mecanicien' && activeGarageRole !== 'magasinier';
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const isMechanicRole = activeGarageRole === 'mecanicien';
@@ -140,7 +148,27 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [clientTypeFilter, setClientTypeFilter] = useState<string>('All');
 
-  const [displayMode, setDisplayMode] = useState<'kanban' | 'collection'>(isMechanicRole ? 'kanban' : 'collection');
+  const [displayMode, setDisplayMode] = useState<'kanban' | 'collection' | 'billing'>(
+    initialTab === 'billing' && canViewBillingTab
+      ? 'billing'
+      : initialTab === 'kanban' || initialTab === 'collection'
+      ? initialTab
+      : isMechanicRole
+      ? 'kanban'
+      : 'collection'
+  );
+  useEffect(() => {
+    if (initialTab === 'billing' && canViewBillingTab) {
+      setDisplayMode('billing');
+    } else if (initialTab === 'kanban' || initialTab === 'collection') {
+      setDisplayMode(initialTab);
+    }
+  }, [initialTab, canViewBillingTab]);
+  useEffect(() => {
+    if (!canViewBillingTab && displayMode === 'billing') {
+      setDisplayMode(isMechanicRole ? 'kanban' : 'collection');
+    }
+  }, [canViewBillingTab, displayMode, isMechanicRole]);
   const displayModeTransition = useTabTransition(displayMode, { kind: 'bead' });
   const settledDisplayMode = displayModeTransition.settledTab;
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
@@ -808,7 +836,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
     hasCachedData: orders.length > 0,
   });
 
-  if (showSkeleton && (orders.length === 0 || networkMode === 'force_skeleton')) {
+  if (displayMode !== 'billing' && showSkeleton && (orders.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -847,27 +875,33 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             : 'Réparations'
         }
         secondaryActions={
-          <Button
-            type="button"
-            tone="soft"
-            size={32}
-            leading={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={() => setIsScannerOpen(true)}
-          >
-            {isAr ? 'مسح OR / قطعة' : isEn ? 'Scan RO / Part' : 'Scanner OR'}
-          </Button>
+          displayMode !== 'billing' ? (
+            <Button
+              type="button"
+              tone="soft"
+              size={32}
+              leading={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setIsScannerOpen(true)}
+            >
+              {isAr ? 'مسح OR / قطعة' : isEn ? 'Scan RO / Part' : 'Scanner OR'}
+            </Button>
+          ) : undefined
         }
-        primaryAction={{
-          label: isAr ? 'فتح أمر تصليح (OR)' : isEn ? 'New Repair Order' : 'Nouvel OR (Entrée)',
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setIsOrderModalOpen(true),
-          dataAction: 'garage-wo',
-        }}
+        primaryAction={
+          displayMode !== 'billing'
+            ? {
+                label: isAr ? 'فتح أمر تصليح (OR)' : isEn ? 'New Repair Order' : 'Nouvel OR (Entrée)',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => setIsOrderModalOpen(true),
+                dataAction: 'garage-wo',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
         value={displayMode}
-        onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection')}
+        onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection' | 'billing')}
         onTransitionSettle={displayModeTransition.notifySettled}
         aria-label="Garage View Mode"
         options={[
@@ -882,6 +916,19 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             label: isAr ? 'سجل' : language === 'fr' ? 'Registre' : 'Table',
             tooltip: isAr ? 'سجل أوامر التصليح' : language === 'fr' ? 'Registre des ordres (Tableau)' : 'Repair orders table',
           },
+          ...(canViewBillingTab
+            ? [
+                {
+                  value: 'billing',
+                  label: isAr ? 'الفوترة و DGI' : isEn ? 'Billing & DGI' : 'Caisse & DGI',
+                  tooltip: isAr
+                    ? 'تحصيل وفوترة الورشة'
+                    : isEn
+                    ? 'Workshop checkout & DGI invoices'
+                    : 'Caisse atelier & facturation DGI',
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -900,6 +947,9 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
           />
         }
       >
+      {settledDisplayMode === 'billing' && canViewBillingTab ? (
+        <AutoGarageBillingView embedded />
+      ) : (
       <div className="space-y-6">
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات الورشة وجسور الرفع' : isEn ? 'Workshop & Lifts KPIs' : 'Indicateurs Atelier & Ponts'}
@@ -1262,6 +1312,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         )}
       </ScreenPod>
       </div>
+      )}
       </TabTransitionPanel>
 
       <KineticFilterModal

@@ -12,6 +12,7 @@ import {
   CheckCircle,
   Layers,
   ShoppingBag,
+  Wallet,
 } from 'lucide-react';
 import {
   showToast,
@@ -89,7 +90,8 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
+import { TradingFinanceView } from './TradingFinanceView';
 
 const STATUS_PILL_OK =
   'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
@@ -102,9 +104,14 @@ type TabKey = 'all' | 'devis' | 'commande' | 'bl' | 'facture' | 'avoir';
 type StatusFilterKey = 'all' | 'Draft' | 'Validated' | 'Partial' | 'Delivered' | 'Paid';
 type DrawerTab = 'overview' | 'items' | 'reglement';
 
-export const TradingSalesView: React.FC = () => {
+export interface TradingSalesViewProps {
+  initialTab?: 'caisse' | 'documents' | 'rounds' | 'receivables';
+}
+
+export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }) => {
   const { t, language, isRtl } = useTranslation();
   const businessCurrency = useBusinessCurrency();
+  const canViewReceivables = useCanAccessScreen('trading_finance');
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const {
@@ -183,13 +190,27 @@ export const TradingSalesView: React.FC = () => {
     ]
   );
 
-  const [salesMode, setSalesMode] = useState<'caisse' | 'documents' | 'rounds'>(
-    () => (perms.canUseCaisse ? 'caisse' : 'documents')
+  const [salesMode, setSalesMode] = useState<'caisse' | 'documents' | 'rounds' | 'receivables'>(
+    () => {
+      if (initialTab === 'receivables' && canViewReceivables) return 'receivables';
+      if (initialTab === 'documents' || initialTab === 'rounds') return initialTab;
+      if (initialTab === 'caisse' && perms.canUseCaisse) return 'caisse';
+      return perms.canUseCaisse ? 'caisse' : 'documents';
+    }
   );
-  useGuideEnsureTab(['trading_sales', 'registrations'], ['caisse', 'documents', 'rounds'], setSalesMode);
+  useEffect(() => {
+    if (initialTab === 'receivables' && canViewReceivables) {
+      setSalesMode('receivables');
+    } else if (initialTab === 'caisse' && perms.canUseCaisse) {
+      setSalesMode('caisse');
+    } else if (initialTab === 'documents' || initialTab === 'rounds') {
+      setSalesMode(initialTab);
+    }
+  }, [initialTab, canViewReceivables, perms.canUseCaisse]);
+  useGuideEnsureTab(['trading_sales', 'registrations'], ['caisse', 'documents', 'rounds', 'receivables'], setSalesMode);
   const salesTabOptions = useMemo(() => {
     const opts: Array<{
-      value: 'caisse' | 'documents' | 'rounds';
+      value: 'caisse' | 'documents' | 'rounds' | 'receivables';
       label: string;
       icon?: React.ReactNode;
       count?: number;
@@ -214,8 +235,15 @@ export const TradingSalesView: React.FC = () => {
         count: tradingDeliveryRounds.length,
       }
     );
+    if (canViewReceivables) {
+      opts.push({
+        value: 'receivables',
+        label: isAr ? 'الذمم والمحاسبة SCF' : isEn ? 'Receivables & SCF' : 'Créances & SCF',
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+      });
+    }
     return opts;
-  }, [perms.canUseCaisse, boutiqueStrings.tabCaisse, isAr, isEn, commercialDocs.length, tradingDeliveryRounds.length]);
+  }, [perms.canUseCaisse, canViewReceivables, boutiqueStrings.tabCaisse, isAr, isEn, commercialDocs.length, tradingDeliveryRounds.length]);
 
   useEffect(() => {
     if (!salesTabOptions.some((o) => o.value === salesMode)) {
@@ -856,7 +884,7 @@ export const TradingSalesView: React.FC = () => {
         icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_sales_title', 'Ventes')}
         primaryAction={
-          perms.isReadOnlyAuditor || salesMode === 'caisse'
+          perms.isReadOnlyAuditor || salesMode === 'caisse' || salesMode === 'receivables'
             ? undefined
             : salesMode === 'rounds'
             ? {
@@ -873,7 +901,7 @@ export const TradingSalesView: React.FC = () => {
               }
         }
         secondaryActions={
-          perms.isReadOnlyAuditor ? undefined : (
+          perms.isReadOnlyAuditor || salesMode === 'receivables' ? undefined : (
             <div className="flex flex-wrap items-center gap-2">
               {isPhase2_5Enabled() && (
                 <AtriumButton
@@ -912,7 +940,7 @@ export const TradingSalesView: React.FC = () => {
 
       <BeadTabs
         value={salesMode}
-        onValueChange={(val) => setSalesMode(val as 'caisse' | 'documents' | 'rounds')}
+        onValueChange={(val) => setSalesMode(val as 'caisse' | 'documents' | 'rounds' | 'receivables')}
         onTransitionSettle={salesTabTransition.notifySettled}
         aria-label={isAr ? 'أقسام المبيعات' : isEn ? 'Sales Sections' : 'Sections Ventes'}
         options={salesTabOptions}
@@ -933,7 +961,9 @@ export const TradingSalesView: React.FC = () => {
           />
         }
       >
-      {salesTabTransition.settledTab === 'caisse' && perms.canUseCaisse ? (
+      {canViewReceivables && salesTabTransition.settledTab === 'receivables' ? (
+        <TradingFinanceView embedded />
+      ) : salesTabTransition.settledTab === 'caisse' && perms.canUseCaisse ? (
         <BoutiqueCaissePanel
           category="trading_commercial"
           catalogItems={tradingCatalogItems}

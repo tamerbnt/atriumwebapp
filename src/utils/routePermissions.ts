@@ -231,6 +231,7 @@ export function getSemanticTabHint(
   }
   if (rawScreen === 'qc') return 'qc';
   if (rawScreen === 'registrations' && cat === 'appointment_service') return 'walkins';
+  if (rawScreen === 'registrations' && cat === 'freelance_solo') return 'proposals';
   if (cat === 'project_milestone') {
     const pmTabs: Record<string, string> = {
       pm_dir_new_project: 'new_project',
@@ -658,6 +659,14 @@ export function getScreenAccessMode(
     accessMap[canonicalRoleKey] || accessMap[ctx.normalizedRole] || undefined;
 
   if (roleMap) {
+    if (
+      screen in roleMap &&
+      (roleMap[screen] === 'full' ||
+        roleMap[screen] === 'view_only' ||
+        roleMap[screen] === 'none')
+    ) {
+      return roleMap[screen];
+    }
     if (
       targetScreen in roleMap &&
       (roleMap[targetScreen] === 'full' ||

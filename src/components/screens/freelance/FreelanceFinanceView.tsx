@@ -72,7 +72,11 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const FreelanceFinanceView: React.FC = () => {
+export interface FreelanceFinanceViewProps {
+  embedded?: boolean;
+}
+
+export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embedded = false }) => {
   const { t, language } = useTranslation();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -781,20 +785,37 @@ export const FreelanceFinanceView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={t('free_fin_title', language)}
-        primaryAction={
-          isReadOnlyAuditor
-            ? undefined
-            : {
-                label: t('free_fin_btn_add_expense', language),
-                onClick: () => setIsAddExpenseModalOpen(true),
-                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                dataAction: 'add-freelance-expense',
-              }
-        }
-      />
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={t('free_fin_title', language)}
+          primaryAction={
+            isReadOnlyAuditor
+              ? undefined
+              : {
+                  label: t('free_fin_btn_add_expense', language),
+                  onClick: () => setIsAddExpenseModalOpen(true),
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 'add-freelance-expense',
+                }
+          }
+        />
+      ) : (
+        !isReadOnlyAuditor && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <AtriumButton
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => setIsAddExpenseModalOpen(true)}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              data-guide-action="add-freelance-expense"
+            >
+              {t('free_fin_btn_add_expense', language)}
+            </AtriumButton>
+          </div>
+        )
+      )}
 
       <ScreenKpiBanner
         heading={

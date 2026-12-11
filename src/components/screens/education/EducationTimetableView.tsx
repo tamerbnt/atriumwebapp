@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -82,8 +82,13 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+import { EducationAttendanceView } from './EducationAttendanceView';
 
-export const EducationTimetableView: React.FC = () => {
+export interface EducationTimetableViewProps {
+  initialTab?: 'timetable' | 'driving' | 'k12' | 'attendance';
+}
+
+export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ initialTab }) => {
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -216,8 +221,13 @@ export const EducationTimetableView: React.FC = () => {
   const [drivingFormError, setDrivingFormError] = useState<string | null>(null);
   const [k12FormError, setK12FormError] = useState<string | null>(null);
 
-  const [activeMode, setActiveMode] = useState<'timetable' | 'driving' | 'k12'>('timetable');
-  useGuideEnsureTab(['scheduler'], ['timetable', 'driving', 'k12'], setActiveMode);
+  const [activeMode, setActiveMode] = useState<'timetable' | 'driving' | 'k12' | 'attendance'>(
+    () => initialTab || 'timetable'
+  );
+  useEffect(() => {
+    if (initialTab) setActiveMode(initialTab);
+  }, [initialTab]);
+  useGuideEnsureTab(['scheduler'], ['timetable', 'driving', 'k12', 'attendance'], setActiveMode);
   const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
   const displayMode = modeTransition.settledTab;
   const [drivingForm, setDrivingForm] = useState<{
@@ -918,21 +928,26 @@ export const EducationTimetableView: React.FC = () => {
             </div>
           ) : undefined
         }
-        primaryAction={{
-          label: t('edu_btn_add_session'),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setIsAddSessionModalOpen(true),
-          dataAction: 'edu-session',
-        }}
+        primaryAction={
+          activeMode === 'attendance'
+            ? undefined
+            : {
+                label: t('edu_btn_add_session'),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => setIsAddSessionModalOpen(true),
+                dataAction: 'edu-session',
+              }
+        }
       />
 
       <BeadTabs
         value={activeMode}
-        onValueChange={(val) => setActiveMode(val as 'timetable' | 'driving' | 'k12')}
+        onValueChange={(val) => setActiveMode(val as 'timetable' | 'driving' | 'k12' | 'attendance')}
         onTransitionSettle={modeTransition.notifySettled}
         aria-label="Timetable Trade Mode"
         options={[
           { value: 'timetable', label: isAr ? 'الجدول' : isEn ? 'Timetable' : 'Planning' },
+          { value: 'attendance', label: isAr ? 'الحضور والدرجات' : isEn ? 'Roll Call & Gradebook' : 'Appels & Notes' },
           { value: 'driving', label: t('edu_tab_driving_school'), count: eduDrivingLogs.length },
           { value: 'k12', label: t('edu_tab_k12_services'), count: eduK12Services.length },
         ]}
@@ -955,7 +970,9 @@ export const EducationTimetableView: React.FC = () => {
           />
         }
       >
-      {displayMode === 'driving' ? (
+      {displayMode === 'attendance' ? (
+        <EducationAttendanceView embedded />
+      ) : displayMode === 'driving' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-3 lg:col-span-1">

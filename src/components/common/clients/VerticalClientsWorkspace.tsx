@@ -2617,8 +2617,8 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 unit: 'u',
                 unitPriceHt: defaultInvoiceUnitPrice,
                 tvaPercent:
-                  currentBusinessConfig?.fiscalProfile?.taxRegime === 'IFU' ||
-                  currentBusinessConfig?.fiscalProfile?.taxRegime === 'Exonere'
+                  currentBusinessConfig?.fiscalProfile?.taxRegime === 'ifu' ||
+                  currentBusinessConfig?.fiscalProfile?.taxRegime === 'exonere'
                     ? 0
                     : currentBusinessConfig?.defaultTvaRate ?? 19,
                 discountPercent: 0,

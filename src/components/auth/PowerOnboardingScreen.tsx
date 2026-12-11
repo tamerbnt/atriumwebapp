@@ -473,11 +473,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     return FULL_16_VERTICAL_CATALOG.find((t) => t.id === selectedTradeId) || null;
   }, [selectedTradeId, customTradeObject]);
 
-  // Filter catalog items
+  // Filter catalog items (exclude unshipped coming_soon presets from active selection)
   const filteredCatalogTrades = useMemo(() => {
     let list = catalogSearchQuery.trim()
       ? searchBusinessCatalog(catalogSearchQuery.trim())
       : FULL_16_VERTICAL_CATALOG;
+
+    list = list.filter((t) => !isTradeComingSoon(t.id));
 
     if (selectedCatalogCategoryFilter !== 'all') {
       list = list.filter((t) => t.category === selectedCatalogCategoryFilter);

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Clock,
   Stethoscope,
@@ -21,13 +21,14 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { MedicalConsultation } from '../../../types';
 import { useMedicalData } from './medicalData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { MedicalConsultationModal } from './MedicalConsultationModal';
 import { MedicalWaitingRoomTvModal } from './MedicalWaitingRoomTvModal';
+import { MedicalBillingView } from './MedicalBillingView';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
@@ -75,8 +76,12 @@ const getQueueStatusClassName = (status: MedicalConsultation['status']): string 
   return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 };
 
-export const MedicalQueueView: React.FC<any> = () => {
-  const { language, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode } = useAtriumSelector(
+export interface MedicalQueueViewProps {
+  initialTab?: 'queue' | 'billing';
+}
+
+export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }) => {
+  const { language, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode, activeMedicalRole } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
@@ -84,11 +89,15 @@ export const MedicalQueueView: React.FC<any> = () => {
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      activeMedicalRole: s.activeMedicalRole,
     }),
     shallowEqualObjects
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const canAccessFinance = useCanAccessScreen('finance');
+  const canViewBillingTab =
+    canAccessFinance && activeMedicalRole !== 'infirmier' && activeMedicalRole !== 'cadre_sante';
   const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -101,6 +110,24 @@ export const MedicalQueueView: React.FC<any> = () => {
     markConsultationPaid,
     addConsultation,
   } = useMedicalData();
+
+  const [activeMainTab, setActiveMainTab] = useState<'queue' | 'billing'>(
+    initialTab === 'billing' && canViewBillingTab ? 'billing' : 'queue'
+  );
+  useEffect(() => {
+    if (initialTab === 'billing' && canViewBillingTab) {
+      setActiveMainTab('billing');
+    } else if (initialTab === 'queue') {
+      setActiveMainTab('queue');
+    }
+  }, [initialTab, canViewBillingTab]);
+  useEffect(() => {
+    if (!canViewBillingTab && activeMainTab === 'billing') {
+      setActiveMainTab('queue');
+    }
+  }, [canViewBillingTab, activeMainTab]);
+  const mainTabTransition = useTabTransition(activeMainTab, { kind: 'bead' });
+  const settledMainTab = mainTabTransition.settledTab;
 
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -518,7 +545,7 @@ export const MedicalQueueView: React.FC<any> = () => {
     hasCachedData: consultations.length > 0,
   });
 
-  if (showSkeleton && (consultations.length === 0 || networkMode === 'force_skeleton')) {
+  if (activeMainTab === 'queue' && showSkeleton && (consultations.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -546,34 +573,70 @@ export const MedicalQueueView: React.FC<any> = () => {
         icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الانتظار' : language === 'en' ? 'Queue' : 'Attente'}
         secondaryActions={
-          <div className="flex flex-wrap items-center gap-2">
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setScreen('agenda')}
-              icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--pri)]"><Calendar size={16} strokeWidth={2} aria-hidden="true" /></span>}
-            >
-              {isAr ? 'أجندة المواعيد' : isFr ? 'Agenda Multi-Médecins' : 'Multi-Doctor Agenda'}
-            </AtriumButton>
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsTvModalOpen(true)}
-              icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Tv size={16} strokeWidth={2} aria-hidden="true" /></span>}
-            >
-              {isAr ? 'شاشة الانتظار' : "Écran TV Salle d'Attente"}
-            </AtriumButton>
-          </div>
+          activeMainTab === 'queue' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <AtriumButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setScreen('agenda')}
+                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--pri)]"><Calendar size={16} strokeWidth={2} aria-hidden="true" /></span>}
+              >
+                {isAr ? 'أجندة المواعيد' : isFr ? 'Agenda Multi-Médecins' : 'Multi-Doctor Agenda'}
+              </AtriumButton>
+              <AtriumButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsTvModalOpen(true)}
+                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Tv size={16} strokeWidth={2} aria-hidden="true" /></span>}
+              >
+                {isAr ? 'شاشة الانتظار' : "Écran TV Salle d'Attente"}
+              </AtriumButton>
+            </div>
+          ) : undefined
         }
-        primaryAction={{
-          label: isAr ? 'قبول مريض جديد' : isFr ? 'Admettre un Patient' : 'Admit Patient',
-          onClick: () => setIsConsultModalOpen(true),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 'med-checkin',
-        }}
+        primaryAction={
+          activeMainTab === 'queue'
+            ? {
+                label: isAr ? 'قبول مريض جديد' : isFr ? 'Admettre un Patient' : 'Admit Patient',
+                onClick: () => setIsConsultModalOpen(true),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'med-checkin',
+              }
+            : undefined
+        }
       />
+
+      {canViewBillingTab && (
+        <BeadTabs
+          value={activeMainTab}
+          onValueChange={(val) => setActiveMainTab(val as 'queue' | 'billing')}
+          onTransitionSettle={mainTabTransition.notifySettled}
+          aria-label={isAr ? 'أقسام قاعة الانتظار والفوترة' : isFr ? 'File d’attente et facturation' : 'Queue and billing'}
+          options={[
+            {
+              value: 'queue',
+              label: isAr ? 'الانتظار والفرز' : isFr ? 'Attente & Triage' : 'Queue & Triage',
+              count: consultations.length,
+            },
+            {
+              value: 'billing',
+              label: isAr ? 'الفوترة والشفا' : isFr ? 'Honoraires & Chifa' : 'Billing & Chifa',
+            },
+          ]}
+        />
+      )}
+
+      <TabTransitionPanel
+        isSwitching={mainTabTransition.isSwitching}
+        revealKey={mainTabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="collection_table" />}
+      >
+        {settledMainTab === 'billing' && canViewBillingTab ? (
+          <MedicalBillingView embedded />
+        ) : (
+          <div className="space-y-6">
 
       <ScreenKpiBanner
             heading={
@@ -911,6 +974,9 @@ export const MedicalQueueView: React.FC<any> = () => {
             )}
             </TabTransitionPanel>
           </ScreenPod>
+          </div>
+        )}
+      </TabTransitionPanel>
 
           <KineticFilterModal
             isOpen={isFilterModalOpen}

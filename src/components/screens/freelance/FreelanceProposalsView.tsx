@@ -81,9 +81,13 @@ import {
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
-export const FreelanceProposalsView: React.FC = () => {
+export interface FreelanceProposalsViewProps {
+  embedded?: boolean;
+}
+
+export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ embedded = false }) => {
   const { t, language } = useTranslation();
-  const businessCurrency = (useBusinessCurrency() || 'DZD') as CurrencyCode;
+  const businessCurrency = useBusinessCurrency() as CurrencyCode;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -914,44 +918,70 @@ export const FreelanceProposalsView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={activeWorkspaceTab === 'contracts' ? <FileSignature size={20} strokeWidth={1.8} aria-hidden="true" /> : <FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={
-          activeWorkspaceTab === 'contracts'
-            ? t('free_depth_tab_contracts', language)
-            : t('free_prop_title', language)
-        }
-        primaryAction={{
-          label:
+      {!embedded && (
+        <ScreenHeaderBar
+          icon={activeWorkspaceTab === 'contracts' ? <FileSignature size={20} strokeWidth={1.8} aria-hidden="true" /> : <FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={
             activeWorkspaceTab === 'contracts'
-              ? t('free_depth_ctr_new', language)
-              : t('free_prop_btn_new', language),
-          onClick: () => {
-            if (activeWorkspaceTab === 'contracts') {
-              if (!contractClientId && freelanceClients[0]?.id) {
-                setContractClientId(freelanceClients[0].id);
+              ? t('free_depth_tab_contracts', language)
+              : t('free_prop_title', language)
+          }
+          primaryAction={{
+            label:
+              activeWorkspaceTab === 'contracts'
+                ? t('free_depth_ctr_new', language)
+                : t('free_prop_btn_new', language),
+            onClick: () => {
+              if (activeWorkspaceTab === 'contracts') {
+                if (!contractClientId && freelanceClients[0]?.id) {
+                  setContractClientId(freelanceClients[0].id);
+                }
+                setIsNewContractOpen(true);
+              } else {
+                setIsDraftModalOpen(true);
               }
-              setIsNewContractOpen(true);
-            } else {
-              setIsDraftModalOpen(true);
-            }
-          },
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction:
-            activeWorkspaceTab === 'contracts' ? 'add-freelance-contract' : 'add-freelance-proposal',
-        }}
-      />
+            },
+            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+            dataAction:
+              activeWorkspaceTab === 'contracts' ? 'add-freelance-contract' : 'add-freelance-proposal',
+          }}
+        />
+      )}
 
-      <BeadTabs
-        value={activeWorkspaceTab}
-        onValueChange={(v) => setActiveWorkspaceTab(v as 'proposals' | 'contracts')}
-        onTransitionSettle={tabTransition.notifySettled}
-        aria-label={t('free_prop_title', language)}
-        options={[
-          { value: 'proposals', label: t('free_depth_tab_proposals', language) },
-          { value: 'contracts', label: t('free_depth_tab_contracts', language) },
-        ]}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BeadTabs
+          value={activeWorkspaceTab}
+          onValueChange={(v) => setActiveWorkspaceTab(v as 'proposals' | 'contracts')}
+          onTransitionSettle={tabTransition.notifySettled}
+          aria-label={t('free_prop_title', language)}
+          options={[
+            { value: 'proposals', label: t('free_depth_tab_proposals', language) },
+            { value: 'contracts', label: t('free_depth_tab_contracts', language) },
+          ]}
+        />
+        {embedded && (
+          <AtriumButton
+            type="button"
+            variant="primary"
+            size="md"
+            icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+            onClick={() => {
+              if (activeWorkspaceTab === 'contracts') {
+                if (!contractClientId && freelanceClients[0]?.id) {
+                  setContractClientId(freelanceClients[0].id);
+                }
+                setIsNewContractOpen(true);
+              } else {
+                setIsDraftModalOpen(true);
+              }
+            }}
+          >
+            {activeWorkspaceTab === 'contracts'
+              ? t('free_depth_ctr_new', language)
+              : t('free_prop_btn_new', language)}
+          </AtriumButton>
+        )}
+      </div>
 
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}

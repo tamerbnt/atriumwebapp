@@ -113,7 +113,7 @@ export const TradingInventoryView: React.FC = () => {
   const [depotCode, setDepotCode] = useState('');
   const [depotName, setDepotName] = useState('');
   const [depotAddress, setDepotAddress] = useState('');
-  const [depotCity, setDepotCity] = useState('Alger');
+  const [depotCity, setDepotCity] = useState(currentBranch?.city || '');
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
@@ -315,8 +315,8 @@ export const TradingInventoryView: React.FC = () => {
       facilityId: activeBranchId,
       code: depotCode.trim().toUpperCase(),
       name: depotName.trim(),
-      address: depotAddress.trim() || 'Alger',
-      city: depotCity.trim() || 'Alger',
+      address: depotAddress.trim() || currentBranch?.address || currentBranch?.city || '',
+      city: depotCity.trim() || currentBranch?.city || '',
       isMain: false,
       totalSkusCount: 0,
       totalValuationDzd: 0,

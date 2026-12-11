@@ -64,7 +64,11 @@ import {
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 
-export const RealEstateFinanceView: React.FC<any> = () => {
+export interface RealEstateFinanceViewProps {
+  embedded?: boolean;
+}
+
+export const RealEstateFinanceView: React.FC<RealEstateFinanceViewProps> = ({ embedded = false }) => {
   const { language, currentBranch, branches, isSyncing, networkMode, businessConfig } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -614,10 +618,36 @@ export const RealEstateFinanceView: React.FC<any> = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<Receipt size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الوصولات' : isEn ? 'Receipts & Payouts' : 'Quittances & Bailleurs'}
-        secondaryActions={
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<Receipt size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'الوصولات' : isEn ? 'Receipts & Payouts' : 'Quittances & Bailleurs'}
+          secondaryActions={
+            <AtriumButton
+              type="button"
+              variant="outline"
+              size="sm"
+              data-guide-action="re-quittance"
+              onClick={() => {
+                if (leases[0]) {
+                  setPrintPage(buildReceiptPrintPage(leases[0]));
+                  emitGuideAction('re_issue_receipt');
+                }
+              }}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {isAr ? 'طباعة كشف الحسابات' : 'Bordereau Bailleurs'}
+            </AtriumButton>
+          }
+          primaryAction={{
+            label: isAr ? 'حاسبة الموثق (08-243)' : 'Simulateur Notaire (08-243)',
+            onClick: () => setIsNotaryModalOpen(true),
+            icon: <Calculator size={16} strokeWidth={2} aria-hidden="true" />,
+            dataAction: 're-notary',
+          }}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <AtriumButton
             type="button"
             variant="outline"
@@ -633,14 +663,17 @@ export const RealEstateFinanceView: React.FC<any> = () => {
           >
             {isAr ? 'طباعة كشف الحسابات' : 'Bordereau Bailleurs'}
           </AtriumButton>
-        }
-        primaryAction={{
-          label: isAr ? 'حاسبة الموثق (08-243)' : 'Simulateur Notaire (08-243)',
-          onClick: () => setIsNotaryModalOpen(true),
-          icon: <Calculator size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 're-notary',
-        }}
-      />
+          <AtriumButton
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => setIsNotaryModalOpen(true)}
+            icon={<Calculator size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {isAr ? 'حاسبة الموثق (08-243)' : 'Simulateur Notaire (08-243)'}
+          </AtriumButton>
+        </div>
+      )}
 
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات التحصيل وعمولات الوكالة' : 'Encaissement des Loyers & Reversements Bailleurs'}

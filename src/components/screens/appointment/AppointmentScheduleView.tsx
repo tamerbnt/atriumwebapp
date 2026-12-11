@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Clock,
   Plus,
@@ -32,11 +32,14 @@ import {
   selectCurrentRewardWalletsFromState,
   showToast,
 } from '../../../services/store';
-import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { getEffectiveUserRole } from '../../../utils/staffRules';
+import { normalizeCategoryRoleKey } from '../../../utils/roleCatalog';
 import { Appointment } from '../../../types/index';
 import { AppointmentModal } from '../../modals/AppointmentModal';
 import { StylistScheduleModal } from './StylistScheduleModal';
 import { SalonHammamPanel } from './SalonHammamPanel';
+import { AppointmentFinanceView } from './AppointmentFinanceView';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { Button } from '@/atrium/core';
@@ -92,9 +95,15 @@ import {
 const SCHEDULE_START_MINUTES = 9 * 60;
 const SCHEDULE_END_MINUTES = 19 * 60 + 45;
 
-export const AppointmentScheduleView: React.FC = React.memo(() => {
+export interface AppointmentScheduleViewProps {
+  initialTab?: 'appointments' | 'hammam' | 'walkins' | 'deposits';
+}
+
+export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = React.memo(({ initialTab }) => {
   const {
     account,
+    currentUser,
+    activeAppointmentRole,
     currentBusinessId,
     currentBusinessConfig,
     appointments,
@@ -114,6 +123,8 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
+      currentUser: s.currentUser,
+      activeAppointmentRole: s.activeAppointmentRole,
       currentBusinessId: s.currentBusinessId,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       appointments: selectCurrentAppointmentsFromState(s),
@@ -167,8 +178,39 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const canAccessFinance = useCanAccessScreen('finance');
+  const effectiveAppointmentRole = getEffectiveUserRole('appointment_service', {
+    currentUser,
+    activeAppointmentRole,
+  });
+  const normalizedAppointmentRole = normalizeCategoryRoleKey(
+    'appointment_service',
+    effectiveAppointmentRole
+  );
+  const canViewDepositsTab = canAccessFinance && normalizedAppointmentRole !== 'stylist';
 
-  const [scheduleTab, setScheduleTab] = useState<'appointments' | 'hammam'>('appointments');
+  const resolveScheduleTab = useCallback(
+    (tab?: 'appointments' | 'hammam' | 'walkins' | 'deposits'): 'appointments' | 'hammam' | 'deposits' => {
+      if (tab === 'deposits' && canViewDepositsTab) return 'deposits';
+      if (tab === 'hammam') return 'hammam';
+      return 'appointments';
+    },
+    [canViewDepositsTab]
+  );
+
+  const [scheduleTab, setScheduleTab] = useState<'appointments' | 'hammam' | 'deposits'>(() =>
+    resolveScheduleTab(initialTab)
+  );
+  useEffect(() => {
+    if (initialTab) {
+      setScheduleTab(resolveScheduleTab(initialTab));
+    }
+  }, [initialTab, resolveScheduleTab]);
+  useEffect(() => {
+    if (scheduleTab === 'deposits' && !canViewDepositsTab) {
+      setScheduleTab('appointments');
+    }
+  }, [scheduleTab, canViewDepositsTab]);
   const scheduleTabTransition = useTabTransition(scheduleTab, { kind: 'bead' });
   const displayScheduleTab = scheduleTabTransition.settledTab;
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
@@ -771,12 +813,20 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
 
       <BeadTabs
         value={scheduleTab}
-        onValueChange={(v) => setScheduleTab(v as 'appointments' | 'hammam')}
+        onValueChange={(v) => setScheduleTab(v as 'appointments' | 'hammam' | 'deposits')}
         onTransitionSettle={scheduleTabTransition.notifySettled}
         aria-label={isEn ? 'Schedule Mode' : 'Mode planning'}
         options={[
           { value: 'appointments', label: isAr ? 'المواعيد' : isEn ? 'Appointments' : 'Rendez-vous' },
           { value: 'hammam', label: isAr ? 'كبائن الحمام' : isEn ? 'Hammam Cabins' : 'Hammam & Spa' },
+          ...(canViewDepositsTab
+            ? [
+                {
+                  value: 'deposits',
+                  label: isAr ? 'المالية والعمولات' : isEn ? 'Finances & Commissions' : 'Finances & Commissions',
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -817,9 +867,21 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
       <TabTransitionPanel
         isSwitching={scheduleTabTransition.isSwitching}
         revealKey={scheduleTabTransition.revealKey}
-        skeleton={<VerticalTabSkeleton preset={scheduleTab === 'hammam' ? 'split_workspace' : 'timeline'} />}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              scheduleTab === 'deposits'
+                ? 'finance_ledger'
+                : scheduleTab === 'hammam'
+                ? 'split_workspace'
+                : 'timeline'
+            }
+          />
+        }
       >
-      {displayScheduleTab === 'hammam' ? (
+      {displayScheduleTab === 'deposits' && canViewDepositsTab ? (
+        <AppointmentFinanceView embedded />
+      ) : displayScheduleTab === 'hammam' ? (
         <SalonHammamPanel />
       ) : (
       <div className="space-y-6">

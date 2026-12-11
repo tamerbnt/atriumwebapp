@@ -52,7 +52,7 @@ export const RealEstateClientsView: React.FC = () => {
           key: 'budget_dzd',
           label: 'Budget Max (DZD)',
           type: 'number',
-          placeholder: '25000000',
+          placeholder: '0',
         },
         {
           key: 'financing_mode',

@@ -180,7 +180,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   const [planIsPT, setPlanIsPT] = useState<boolean>(false);
   // Salon service extras
   const [serviceCategory, setServiceCategory] = useState<ServiceItem['category']>('Hair');
-  const [serviceCost, setServiceCost] = useState<number>(500);
+  const [serviceCost, setServiceCost] = useState<number>(0);
   const [serviceBuffer, setServiceBuffer] = useState<number>(10);
 
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});

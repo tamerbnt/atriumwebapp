@@ -40,6 +40,7 @@ import {
   canAccessRoute,
   getEffectivePermissionContext,
   getScreenAccessMode,
+  getSemanticTabHint,
   recordRouteAccessDenied,
   resolveSemanticRoute,
   type RolePermissionState,
@@ -113,7 +114,6 @@ import {
   FreelanceDeliverablesView,
   FreelanceTimeTrackerView,
   FreelanceInvoicesView,
-  FreelanceProposalsView,
   FreelanceFinanceView,
   VenueDashboardView,
   VenueTimelineView,
@@ -865,6 +865,11 @@ export default function App() {
     [canonicalCategory, permissionState, activeScreen]
   );
 
+  const semanticTabHint = useMemo(
+    () => getSemanticTabHint(canonicalCategory, effectiveRole, activeScreen),
+    [canonicalCategory, effectiveRole, activeScreen]
+  );
+
   const isRouteAllowed = useMemo(
     () =>
       canAccessRoute(canonicalCategory, permissionState, activeScreen, {
@@ -1369,10 +1374,27 @@ export default function App() {
     }
 
     if (isProjectMilestone) {
+      const normalizedPmRole = String(effectiveRole || '').toLowerCase();
+      const defaultPmTeamOrFinanceTab =
+        normalizedPmRole === 'compta' || normalizedPmRole === 'cfo_auditor'
+          ? 'payroll'
+          : 'talents';
+
       switch (resolvedScreen) {
-        // Role 1: Direction (4 screens)
+        // Role 1: Direction
         case 'pm_dir_dashboard':
-          return <ProjectDirectionView initialTab="dashboard" />;
+          return (
+            <ProjectDirectionView
+              initialTab={
+                (semanticTabHint as
+                  | 'dashboard'
+                  | 'new_project'
+                  | 'projects'
+                  | 'approvals'
+                  | 'reports') || 'dashboard'
+              }
+            />
+          );
         case 'pm_dir_new_project':
           return <ProjectDirectionView initialTab="new_project" />;
         case 'pm_dir_projects':
@@ -1382,9 +1404,23 @@ export default function App() {
         case 'pm_dir_reports':
           return <ProjectDirectionView initialTab="reports" />;
 
-        // Role 2: Chef de Projet (5 screens)
+        // Role 2: Chef de Projet
         case 'pm_cp_projects':
-          return <ProjectChefProjetView initialTab="portfolio" />;
+          return (
+            <ProjectChefProjetView
+              initialTab={
+                (semanticTabHint as
+                  | 'portfolio'
+                  | 'gantt'
+                  | 'billing'
+                  | 'timesheets'
+                  | 'catalog'
+                  | 'orders'
+                  | 'bat'
+                  | 'expenses') || 'portfolio'
+              }
+            />
+          );
         case 'pm_cp_catalog':
           return <ProjectChefProjetView initialTab="catalog" />;
         case 'pm_cp_orders':
@@ -1395,9 +1431,15 @@ export default function App() {
         case 'pm_cp_expenses':
           return <ProjectChefProjetView initialTab="expenses" />;
 
-        // Role 3: Créa Studio (4 screens)
+        // Role 3: Créa Studio
         case 'pm_crea_kanban':
-          return <ProjectCreaView initialTab="kanban" />;
+          return (
+            <ProjectCreaView
+              initialTab={
+                (semanticTabHint as 'kanban' | 'production' | 'upload' | 'briefs') || 'kanban'
+              }
+            />
+          );
         case 'pm_crea_production':
           return <ProjectCreaView initialTab="production" />;
         case 'pm_crea_upload':
@@ -1405,9 +1447,16 @@ export default function App() {
         case 'pm_crea_briefs':
           return <ProjectCreaView initialTab="briefs" />;
 
-        // Role 4: Superviseur Terrain (4 screens)
+        // Role 4: Superviseur Terrain
         case 'pm_sup_missions':
-          return <ProjectSuperviseurView initialTab="missions" />;
+          return (
+            <ProjectSuperviseurView
+              initialTab={
+                (semanticTabHint as 'missions' | 'attendance' | 'staffing' | 'expense') ||
+                'missions'
+              }
+            />
+          );
         case 'pm_sup_attendance':
           return <ProjectSuperviseurView initialTab="attendance" />;
         case 'pm_sup_staffing':
@@ -1415,23 +1464,36 @@ export default function App() {
         case 'pm_sup_expenses':
           return <ProjectSuperviseurView initialTab="expense" />;
 
-        // Role 5: Ressources Humaines (4 screens)
+        // Role 5 & 6 Consolidated: Ressources Humaines & Comptabilité / Finance
         case 'pm_rh_talents':
-          return <ProjectRhView initialTab="talents" />;
+          return (
+            <ProjectRhView
+              initialTab={
+                (semanticTabHint as
+                  | 'talents'
+                  | 'dossier'
+                  | 'walkin'
+                  | 'payroll'
+                  | 'ccp'
+                  | 'expenses'
+                  | 'stock'
+                  | 'receivables') || defaultPmTeamOrFinanceTab
+              }
+            />
+          );
         case 'pm_rh_dossier':
           return <ProjectRhView initialTab="dossier" />;
         case 'pm_rh_walkin':
           return <ProjectRhView initialTab="walkin" />;
 
-        // Role 6: Comptabilité & Finance (4 screens)
         case 'pm_compta_payroll':
-          return <ProjectComptaView initialTab="payroll" />;
+          return <ProjectRhView initialTab="payroll" />;
         case 'pm_compta_ccp':
-          return <ProjectComptaView initialTab="ccp" />;
+          return <ProjectRhView initialTab="ccp" />;
         case 'pm_compta_expenses':
-          return <ProjectComptaView initialTab="expenses" />;
+          return <ProjectRhView initialTab="expenses" />;
         case 'pm_compta_stock':
-          return <ProjectComptaView initialTab="stock" />;
+          return <ProjectRhView initialTab="stock" />;
 
         // Standard Navigation Mappings
         case 'dashboard':
@@ -1443,12 +1505,12 @@ export default function App() {
         case 'analytics':
           return <ProjectSuperviseurView initialTab="missions" />;
         case 'members':
-          return <ProjectRhView initialTab="talents" />;
+          return <ProjectRhView initialTab={defaultPmTeamOrFinanceTab} />;
         case 'clients':
           return <ProjectClientsView />;
         case 'finance':
         case 'shop':
-          return <ProjectComptaView initialTab="payroll" />;
+          return <ProjectRhView initialTab="payroll" />;
         case 'history':
           return <ProjectHistoryView />;
         default:
@@ -1461,17 +1523,31 @@ export default function App() {
         case 'dashboard':
           return <FreelanceDashboardView />;
         case 'analytics':
-          return <FreelanceTimeTrackerView />;
+          return <FreelanceDeliverablesView initialTab="timetracker" />;
         case 'members':
           return <FreelanceClientsView />;
         case 'registrations':
-          return <FreelanceProposalsView />;
+          return <FreelanceInvoicesView initialTab="proposals" />;
         case 'scheduler':
-          return <FreelanceDeliverablesView />;
+          return (
+            <FreelanceDeliverablesView
+              initialTab={semanticTabHint === 'timetracker' ? 'timetracker' : undefined}
+            />
+          );
         case 'shop':
-          return <FreelanceInvoicesView />;
+          return (
+            <FreelanceInvoicesView
+              initialTab={
+                semanticTabHint === 'taxes'
+                  ? 'taxes'
+                  : semanticTabHint === 'proposals'
+                  ? 'proposals'
+                  : undefined
+              }
+            />
+          );
         case 'finance':
-          return <FreelanceFinanceView />;
+          return <FreelanceInvoicesView initialTab="taxes" />;
         case 'history':
           return <FreelanceHistoryView />;
         default:
@@ -1487,13 +1563,17 @@ export default function App() {
         case 'scheduler':
           return <VenueTimelineView />;
         case 'registrations':
-          return <VenueBookingsView />;
+          return (
+            <VenueBookingsView
+              initialTab={semanticTabHint === 'deposits' ? 'deposits' : undefined}
+            />
+          );
         case 'shop':
           return <VenueInventoryView />;
         case 'members':
           return <VenueRentersView />;
         case 'finance':
-          return <VenueFinanceView />;
+          return <VenueBookingsView initialTab="deposits" />;
         case 'history':
           return <VenueHistoryView />;
         case 'analytics':
@@ -1513,19 +1593,27 @@ export default function App() {
             <EducationDashboardView />
           );
         case 'scheduler':
-          return <EducationTimetableView />;
+          return (
+            <EducationTimetableView
+              initialTab={semanticTabHint === 'attendance' ? 'attendance' : undefined}
+            />
+          );
         case 'members':
-          return <EducationStudentsView />;
+          return (
+            <EducationStudentsView
+              initialTab={semanticTabHint === 'tuition' ? 'tuition' : undefined}
+            />
+          );
         case 'shop':
           return <EducationCohortsView />;
         case 'analytics':
           return activeEducationRole === 'instructor' ? (
             <AcademyRollCallKiosk />
           ) : (
-            <EducationAttendanceView />
+            <EducationTimetableView initialTab="attendance" />
           );
         case 'finance':
-          return <EducationFinanceView />;
+          return <EducationStudentsView initialTab="tuition" />;
         case 'history':
           return <EducationHistoryView />;
         default:
@@ -1541,7 +1629,11 @@ export default function App() {
           return <TradingDashboardView />;
         case 'trading_sales':
         case 'registrations':
-          return <TradingSalesView />;
+          return (
+            <TradingSalesView
+              initialTab={semanticTabHint === 'receivables' ? 'receivables' : undefined}
+            />
+          );
         case 'trading_purchases':
         case 'scheduler':
           return <TradingPurchasesView />;
@@ -1555,7 +1647,7 @@ export default function App() {
           return <TradingCatalogView />;
         case 'trading_finance':
         case 'finance':
-          return <TradingFinanceView />;
+          return <TradingSalesView initialTab="receivables" />;
         case 'history':
           return <TradingHistoryView />;
         case 'analytics':
@@ -1570,7 +1662,11 @@ export default function App() {
         case 'dashboard':
           return <MedicalDashboardView />;
         case 'scheduler':
-          return <MedicalQueueView />;
+          return (
+            <MedicalQueueView
+              initialTab={semanticTabHint === 'billing' ? 'billing' : undefined}
+            />
+          );
         case 'agenda':
           return <MedicalAgendaView />;
         case 'members':
@@ -1580,7 +1676,7 @@ export default function App() {
         case 'registrations':
           return <MedicalCertificatesView />;
         case 'finance':
-          return <MedicalBillingView />;
+          return <MedicalQueueView initialTab="billing" />;
         case 'history':
           return <MedicalHistoryView />;
         default:
@@ -1596,7 +1692,11 @@ export default function App() {
           return <AutoGarageDashboardView />;
         case 'scheduler':
         case 'registrations':
-          return <AutoGarageOrdersView />;
+          return (
+            <AutoGarageOrdersView
+              initialTab={semanticTabHint === 'billing' ? 'billing' : undefined}
+            />
+          );
         case 'members':
           return <AutoGarageVehiclesView />;
         case 'clients':
@@ -1604,7 +1704,7 @@ export default function App() {
         case 'shop':
           return <AutoGaragePartsView />;
         case 'finance':
-          return <AutoGarageBillingView />;
+          return <AutoGarageOrdersView initialTab="billing" />;
         case 'history':
           return <AutoGarageHistoryView />;
         default:
@@ -1624,11 +1724,15 @@ export default function App() {
         case 'clients':
           return <RealEstateClientsView />;
         case 'scheduler':
-          return <RealEstateLeasesView />;
+          return (
+            <RealEstateLeasesView
+              initialTab={semanticTabHint === 'quittances' ? 'quittances' : undefined}
+            />
+          );
         case 'registrations':
           return <RealEstateInspectionsView />;
         case 'finance':
-          return <RealEstateFinanceView />;
+          return <RealEstateLeasesView initialTab="quittances" />;
         case 'history':
           return <RealEstateHistoryView />;
         default:
@@ -1645,8 +1749,13 @@ export default function App() {
             <ManufacturingDashboardView />
           );
         case 'scheduler':
+          return (
+            <ManufacturingOrdersView
+              initialTab={semanticTabHint === 'qc' ? 'qc' : undefined}
+            />
+          );
         case 'registrations':
-          return <ManufacturingOrdersView />;
+          return <ManufacturingWorkstationView />;
         case 'shop':
           return <ManufacturingBomView />;
         case 'members':
@@ -1654,7 +1763,7 @@ export default function App() {
         case 'clients':
           return <ManufacturingClientsView />;
         case 'finance':
-          return <ManufacturingQcView />;
+          return <ManufacturingOrdersView initialTab="qc" />;
         case 'history':
           return <ManufacturingHistoryView />;
         default:
@@ -1666,12 +1775,16 @@ export default function App() {
       switch (resolvedScreen) {
         case 'dashboard':
           return activeLegalRole === 'secretaire_caisse' ? (
-            <LegalTrustView />
+            <LegalMattersView initialTab="escrow" />
           ) : (
             <LegalDashboardView />
           );
         case 'members':
-          return <LegalMattersView />;
+          return (
+            <LegalMattersView
+              initialTab={semanticTabHint === 'escrow' ? 'escrow' : undefined}
+            />
+          );
         case 'clients':
           return <LegalClientsView />;
         case 'scheduler':
@@ -1679,7 +1792,7 @@ export default function App() {
         case 'registrations':
           return <LegalVaultView />;
         case 'finance':
-          return <LegalTrustView />;
+          return <LegalMattersView initialTab="escrow" />;
         case 'history':
           return <LegalHistoryView />;
         default:
@@ -1752,13 +1865,21 @@ export default function App() {
         case 'members':
           return <LogisticsShipmentsView />;
         case 'clients':
-          return <LogisticsClientsView />;
+          return (
+            <LogisticsClientsView
+              initialTab={semanticTabHint === 'cod' ? 'cod' : undefined}
+            />
+          );
         case 'scheduler':
-          return <LogisticsManifestsView />;
+          return (
+            <LogisticsManifestsView
+              initialTab={semanticTabHint === 'cod' ? 'cod' : undefined}
+            />
+          );
         case 'registrations':
           return <LogisticsScannerView />;
         case 'finance':
-          return <LogisticsCodView />;
+          return <LogisticsClientsView initialTab="cod" />;
         case 'history':
           return <LogisticsHistoryView />;
         default:
@@ -1776,7 +1897,11 @@ export default function App() {
           );
         case 'members':
         case 'registrations':
-          return <ContractorSitesView />;
+          return (
+            <ContractorSitesView
+              initialTab={semanticTabHint === 'dgp' ? 'dgp' : undefined}
+            />
+          );
         case 'clients':
           return <ContractorClientsView />;
         case 'shop':
@@ -1784,7 +1909,7 @@ export default function App() {
         case 'scheduler':
           return <ContractorDailyLogsView />;
         case 'finance':
-          return <ContractorBillingView />;
+          return <ContractorSitesView initialTab="dgp" />;
         case 'history':
           return <ContractorHistoryView />;
         default:
@@ -1803,11 +1928,15 @@ export default function App() {
         case 'scheduler':
           return <AgricultureCyclesView />;
         case 'shop':
-          return <AgricultureHarvestView />;
+          return (
+            <AgricultureHarvestView
+              initialTab={semanticTabHint === 'weighbridge' ? 'weighbridge' : undefined}
+            />
+          );
         case 'registrations':
           return <AgricultureLivestockView />;
         case 'finance':
-          return <AgricultureWholesaleView />;
+          return <AgricultureHarvestView initialTab="weighbridge" />;
         case 'history':
           return <AgricultureHistoryView />;
         default:
@@ -1826,6 +1955,7 @@ export default function App() {
             <MembershipDashboardView
               onAddMember={handleOpenAddMember}
               onOpenVoucherModal={handleOpenVoucherModal}
+              initialTab={semanticTabHint === 'expenses' ? 'expenses' : undefined}
             />
           );
         case 'members':
@@ -1840,7 +1970,13 @@ export default function App() {
         case 'scheduler':
           return <MembershipSchedulerView />;
         case 'finance':
-          return <MembershipFinanceView />;
+          return (
+            <MembershipDashboardView
+              onAddMember={handleOpenAddMember}
+              onOpenVoucherModal={handleOpenVoucherModal}
+              initialTab="expenses"
+            />
+          );
         case 'history':
           return <MembershipHistoryView />;
         case 'analytics':
@@ -1876,15 +2012,24 @@ export default function App() {
             />
           );
         case 'scheduler':
-          return <AppointmentScheduleView />;
+        case 'registrations':
+          return (
+            <AppointmentScheduleView
+              initialTab={
+                semanticTabHint === 'deposits'
+                  ? 'deposits'
+                  : semanticTabHint === 'walkins'
+                  ? 'walkins'
+                  : undefined
+              }
+            />
+          );
         case 'shop':
           return <AppointmentServicesView />;
         case 'finance':
-          return <AppointmentFinanceView />;
+          return <AppointmentScheduleView initialTab="deposits" />;
         case 'history':
           return <AppointmentHistoryView />;
-        case 'registrations':
-          return <AppointmentScheduleView />;
         default:
           return renderRestrictedFallback();
       }
@@ -1907,7 +2052,17 @@ export default function App() {
             />
           );
         case 'shop':
-          return <PosRegisterView initialTab={activePosRole === 'waiter' ? 'register' : undefined} />;
+          return (
+            <PosRegisterView
+              initialTab={
+                semanticTabHint === 'drawer'
+                  ? 'drawer'
+                  : activePosRole === 'waiter'
+                  ? 'register'
+                  : undefined
+              }
+            />
+          );
         case 'scheduler':
           return <PosInventoryView />;
         case 'registrations':
@@ -1916,7 +2071,7 @@ export default function App() {
         case 'clients':
           return <PosClientsView />;
         case 'finance':
-          return <PosFinanceView />;
+          return <PosRegisterView initialTab="drawer" />;
         case 'history':
           return <PosHistoryView />;
         case 'analytics':
@@ -1937,6 +2092,7 @@ export default function App() {
           <MembershipDashboardView
             onAddMember={handleOpenAddMember}
             onOpenVoucherModal={handleOpenVoucherModal}
+            initialTab={semanticTabHint === 'expenses' ? 'expenses' : undefined}
           />
         );
       case 'analytics':
@@ -1958,7 +2114,13 @@ export default function App() {
       case 'scheduler':
         return <MembershipSchedulerView />;
       case 'finance':
-        return <MembershipFinanceView />;
+        return (
+          <MembershipDashboardView
+            onAddMember={handleOpenAddMember}
+            onOpenVoucherModal={handleOpenVoucherModal}
+            initialTab="expenses"
+          />
+        );
       case 'history':
         return <MembershipHistoryView />;
       default:
@@ -2016,7 +2178,9 @@ export default function App() {
     return renderActiveScreen();
   }, [
     isScreenTransitioning,
+    activeScreen,
     resolvedScreen,
+    semanticTabHint,
     canonicalCategory,
     currentBusiness?.id,
     currentBranchId,

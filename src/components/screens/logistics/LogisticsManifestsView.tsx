@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Truck,
   Printer,
@@ -22,10 +22,11 @@ import {
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { LogisticsManifest } from '../../../types';
 import { useLogisticsData } from './logisticsData';
-import { optimizeManifestRouteStops } from '../../../utils/logisticsDepth';
+import { LogisticsCodView } from './LogisticsCodView';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -69,8 +70,12 @@ const extractStr = (v: unknown): string =>
     ? String(v)
     : (v as { target?: { value?: string } })?.target?.value ?? '';
 
-export const LogisticsManifestsView: React.FC<any> = () => {
-  const { account, language, currentBusiness, currentBranch, branches, currentUser, isSyncing, networkMode } = useAtriumSelector(
+export interface LogisticsManifestsViewProps {
+  initialTab?: 'manifests' | 'cod';
+}
+
+export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ initialTab }) => {
+  const { account, language, currentBusiness, currentBranch, branches, currentUser, isSyncing, networkMode, activeLogisticsRole } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
@@ -80,16 +85,38 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       currentUser: s.currentUser,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      activeLogisticsRole: s.activeLogisticsRole,
     }),
     shallowEqualObjects
   );
   const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const canAccessFinance = useCanAccessScreen('finance');
+  const canViewCodTab =
+    canAccessFinance && !['livreur', 'hub_sorter', 'fleet_manager'].includes(activeLogisticsRole || '');
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
   const { manifests, shipments, addManifest, updateManifest, deleteManifest, addDischarge } =
     useLogisticsData();
+
+  const [workspaceTab, setWorkspaceTab] = useState<'manifests' | 'cod'>(
+    initialTab === 'cod' && canViewCodTab ? 'cod' : 'manifests'
+  );
+  useEffect(() => {
+    if (initialTab === 'cod' && canViewCodTab) {
+      setWorkspaceTab('cod');
+    } else if (initialTab === 'manifests') {
+      setWorkspaceTab('manifests');
+    }
+  }, [initialTab, canViewCodTab]);
+  useEffect(() => {
+    if (!canViewCodTab && workspaceTab === 'cod') {
+      setWorkspaceTab('manifests');
+    }
+  }, [canViewCodTab, workspaceTab]);
+  const workspaceTransition = useTabTransition(workspaceTab, { kind: 'bead' });
+  const settledWorkspaceTab = workspaceTransition.settledTab;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('All');
@@ -664,7 +691,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
     hasCachedData: manifests.length > 0,
   });
 
-  if (showSkeleton && (manifests.length === 0 || networkMode === 'force_skeleton')) {
+  if (workspaceTab === 'manifests' && showSkeleton && (manifests.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -688,12 +715,46 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المسارات' : isEn ? 'Manifests' : 'Tournées'}
-        primaryAction={{
-          label: isAr ? 'ورقة طريق جديدة' : isEn ? 'New Manifest' : 'Nouveau Manifeste',
-          onClick: openCreateModal,
-          dataAction: 'add-manifest',
-        }}
+        primaryAction={
+          workspaceTab === 'manifests'
+            ? {
+                label: isAr ? 'ورقة طريق جديدة' : isEn ? 'New Manifest' : 'Nouveau Manifeste',
+                onClick: openCreateModal,
+                dataAction: 'add-manifest',
+              }
+            : undefined
+        }
       />
+
+      {canViewCodTab && (
+        <BeadTabs
+          value={workspaceTab}
+          onValueChange={(val) => setWorkspaceTab(val as 'manifests' | 'cod')}
+          onTransitionSettle={workspaceTransition.notifySettled}
+          aria-label={isAr ? 'أقسام المسارات والتحصيل' : isEn ? 'Manifests & COD Cash' : 'Tournées & Caisse COD'}
+          options={[
+            {
+              value: 'manifests',
+              label: isAr ? 'المسارات والتوزيع' : isEn ? 'Manifests & Routes' : 'Tournées & Manifestes',
+              count: manifests.length,
+            },
+            {
+              value: 'cod',
+              label: isAr ? 'خزينة COD والعودة' : isEn ? 'COD Treasury & Settlements' : 'Caisse & Décharges COD',
+            },
+          ]}
+        />
+      )}
+
+      <TabTransitionPanel
+        isSwitching={workspaceTransition.isSwitching}
+        revealKey={workspaceTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="collection_table" />}
+      >
+        {settledWorkspaceTab === 'cod' && canViewCodTab ? (
+          <LogisticsCodView embedded />
+        ) : (
+          <div className="space-y-6">
 
       <ScreenKpiBanner
         heading={
@@ -903,6 +964,9 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+          </div>
+        )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

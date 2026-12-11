@@ -72,7 +72,11 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const ContractorBillingView: React.FC<any> = () => {
+export interface ContractorBillingViewProps {
+  embedded?: boolean;
+}
+
+export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ embedded = false }) => {
   const {
     account,
     language,
@@ -764,39 +768,72 @@ export const ContractorBillingView: React.FC<any> = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ScreenHeaderBar
-        icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الفواتير' : isEn ? 'Billings' : 'Décomptes'}
-        primaryAction={{
-          label: isAr ? 'كشف جديد (DGP)' : isEn ? 'New DGP' : 'Nouvelle Situation DGP',
-          onClick: () => setIsModalOpen(true),
-          dataAction: 'add-dgp',
-        }}
-        secondaryActions={
-          <div className="flex items-center gap-2">
-            <AtriumButton
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const avail = Math.max(0, totalRetention - (selectedProject?.retentionReleasedDzd || 0));
-                setReleaseAmountDzd(avail > 0 ? String(avail) : '');
-                setIsReleaseModalOpen(true);
-              }}
-              icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
-            >
-              {isAr ? 'تحرير الضمان' : 'Mainlevée Retenue'}
-            </AtriumButton>
-            <AtriumButton
-              variant="outline"
-              size="sm"
-              onClick={() => setIsCacobatphModalOpen(true)}
-              icon={<Cloud size={16} strokeWidth={2} aria-hidden="true" />}
-            >
-              {isAr ? 'ملف CACOBATPH' : 'Dossier CACOBATPH 48h'}
-            </AtriumButton>
-          </div>
-        }
-      />
+      {!embedded ? (
+        <ScreenHeaderBar
+          icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
+          title={isAr ? 'الفواتير' : isEn ? 'Billings' : 'Décomptes'}
+          primaryAction={{
+            label: isAr ? 'كشف جديد (DGP)' : isEn ? 'New DGP' : 'Nouvelle Situation DGP',
+            onClick: () => setIsModalOpen(true),
+            dataAction: 'add-dgp',
+          }}
+          secondaryActions={
+            <div className="flex items-center gap-2">
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const avail = Math.max(0, totalRetention - (selectedProject?.retentionReleasedDzd || 0));
+                  setReleaseAmountDzd(avail > 0 ? String(avail) : '');
+                  setIsReleaseModalOpen(true);
+                }}
+                icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+              >
+                {isAr ? 'تحرير الضمان' : 'Mainlevée Retenue'}
+              </AtriumButton>
+              <AtriumButton
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCacobatphModalOpen(true)}
+                icon={<Cloud size={16} strokeWidth={2} aria-hidden="true" />}
+              >
+                {isAr ? 'ملف CACOBATPH' : 'Dossier CACOBATPH 48h'}
+              </AtriumButton>
+            </div>
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <AtriumButton
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              const avail = Math.max(0, totalRetention - (selectedProject?.retentionReleasedDzd || 0));
+              setReleaseAmountDzd(avail > 0 ? String(avail) : '');
+              setIsReleaseModalOpen(true);
+            }}
+            icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {isAr ? 'تحرير الضمان' : 'Mainlevée Retenue'}
+          </AtriumButton>
+          <AtriumButton
+            variant="outline"
+            size="sm"
+            onClick={() => setIsCacobatphModalOpen(true)}
+            icon={<Cloud size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {isAr ? 'ملف CACOBATPH' : 'Dossier CACOBATPH 48h'}
+          </AtriumButton>
+          <AtriumButton
+            variant="primary"
+            size="sm"
+            onClick={() => setIsModalOpen(true)}
+            data-action="add-dgp"
+          >
+            {isAr ? 'كشف جديد (DGP)' : isEn ? 'New DGP' : 'Nouvelle Situation DGP'}
+          </AtriumButton>
+        </div>
+      )}
 
       <ScreenKpiBanner
         heading={
@@ -1272,7 +1309,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                   corner={12}
                   label="Montant brut du mois (HT DZD)"
                   type="number"
-                  placeholder="15000000"
+                  placeholder="0"
                   value={periodGross}
                   onChange={(val) => {
                     setPeriodGross(val);

@@ -47,8 +47,11 @@ import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { useBusinessNumberingSeries, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
-import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
+import { BeadTabs } from '../../ui/live/BeadTabs';
+import { FreelanceProposalsView } from './FreelanceProposalsView';
+import { FreelanceFinanceView } from './FreelanceFinanceView';
 import {
   FreelanceInvoice,
   FreelanceRecurrenceInterval,
@@ -93,11 +96,16 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const FreelanceInvoicesView: React.FC = () => {
+export interface FreelanceInvoicesViewProps {
+  initialTab?: 'invoices' | 'proposals' | 'taxes';
+}
+
+export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ initialTab }) => {
   const { t, language } = useTranslation();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessFinance = useCanAccessScreen('finance');
   const businessCurrency = useBusinessCurrency();
 
   const {
@@ -163,6 +171,28 @@ export const FreelanceInvoicesView: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [currencyFilter, setCurrencyFilter] = useState<string>('All');
+  const [activeMainTab, setActiveMainTab] = useState<'invoices' | 'proposals' | 'taxes'>(() => {
+    if (initialTab === 'proposals') return 'proposals';
+    if (initialTab === 'taxes' && canAccessFinance) return 'taxes';
+    return 'invoices';
+  });
+  useEffect(() => {
+    if (initialTab === 'proposals') {
+      setActiveMainTab('proposals');
+    } else if (initialTab === 'taxes' && canAccessFinance) {
+      setActiveMainTab('taxes');
+    } else if (initialTab === 'invoices') {
+      setActiveMainTab('invoices');
+    }
+  }, [initialTab, canAccessFinance]);
+  useEffect(() => {
+    if (!canAccessFinance && activeMainTab === 'taxes') {
+      setActiveMainTab('invoices');
+    }
+  }, [canAccessFinance, activeMainTab]);
+  const mainTabTransition = useTabTransition(activeMainTab, { kind: 'bead' });
+  const displayMainTab = mainTabTransition.settledTab;
+
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
@@ -1069,7 +1099,7 @@ export const FreelanceInvoicesView: React.FC = () => {
 
   const retainedInvoiceToDelete = useRetainedModalValue(invoiceToDelete);
 
-  if (showSkeleton && ((freelanceInvoices || []).length === 0 || networkMode === 'force_skeleton')) {
+  if (activeMainTab === 'invoices' && showSkeleton && ((freelanceInvoices || []).length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
         kpiCount={3}
@@ -1096,9 +1126,15 @@ export const FreelanceInvoicesView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={t('free_inv_title', language)}
+        title={
+          isAr
+            ? 'الفوترة، العقود والضرائب'
+            : isFr
+            ? 'Commercial, Facturation & Impôts'
+            : 'Commercial, Billing & Taxes'
+        }
         secondaryActions={
-          isReadOnlyAuditor ? undefined : (
+          !isReadOnlyAuditor && activeMainTab === 'invoices' ? (
             <AtriumButton
               type="button"
               variant="secondary"
@@ -1108,20 +1144,45 @@ export const FreelanceInvoicesView: React.FC = () => {
             >
               {isAr ? 'فوترة الساعات المتبقية' : isFr ? 'Facturer Heures' : 'Bill Unbilled Hours'}
             </AtriumButton>
-          )
+          ) : undefined
         }
         primaryAction={
-          isReadOnlyAuditor
-            ? undefined
-            : {
+          !isReadOnlyAuditor && activeMainTab === 'invoices'
+            ? {
                 label: t('free_inv_btn_new', language),
                 onClick: () => setIsCreateModalOpen(true),
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'add-freelance-invoice',
               }
+            : undefined
         }
       />
 
+      <BeadTabs
+        value={activeMainTab}
+        onValueChange={(v) => setActiveMainTab(v as 'invoices' | 'proposals' | 'taxes')}
+        onTransitionSettle={mainTabTransition.notifySettled}
+        aria-label={isAr ? 'التجارة والفوترة' : isFr ? 'Commercial & Facturation' : 'Commercial & Billing'}
+        options={[
+          { value: 'invoices', label: t('free_inv_title', language), count: freelanceInvoices.length },
+          { value: 'proposals', label: t('free_prop_title', language) },
+          ...(canAccessFinance
+            ? [{ value: 'taxes' as const, label: isAr ? 'الضرائب و CASNOS' : isFr ? 'Impôts, CASNOS & SCF' : 'Taxes, CASNOS & SCF' }]
+            : []),
+        ]}
+      />
+
+      <TabTransitionPanel
+        isSwitching={mainTabTransition.isSwitching}
+        revealKey={mainTabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={activeMainTab === 'taxes' ? 'finance_ledger' : 'collection_table'} />}
+      >
+      {displayMainTab === 'proposals' ? (
+        <FreelanceProposalsView embedded />
+      ) : canAccessFinance && displayMainTab === 'taxes' ? (
+        <FreelanceFinanceView embedded />
+      ) : (
+        <>
       <ScreenKpiBanner
         heading={
           isAr
@@ -1362,6 +1423,9 @@ export const FreelanceInvoicesView: React.FC = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+        </>
+      )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}
