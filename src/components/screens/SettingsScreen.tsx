@@ -379,6 +379,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const permissionContext = getEffectivePermissionContext(canonicalCat, rolePermState);
   const isLaw1807Only = !preferencesOnly && isLaw1807OnlySettingsRole(canonicalCat, rolePermState);
   const settingsScreenMode = getScreenAccessMode(canonicalCat, rolePermState, 'settings');
+  const isSettingsViewOnly = !preferencesOnly && !isLaw1807Only && settingsScreenMode === 'view_only';
   const phase2_5On = isPhase2_5Enabled();
   const tasksAndNotifsOn = phase2_5On && isTasksModuleEnabled(account?.id);
   const effectivePreferencesOnly =
@@ -1000,6 +1001,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       >
       {displayTab === 'business_fiscal' && (
         <SettingsBusinessFiscalTab
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -1007,6 +1009,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {displayTab === 'formules' && (
         <SettingsFormulesTab
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -1028,6 +1031,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {displayTab === 'reference_rates' && (
         <SettingsReferenceRatesTab
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -1035,6 +1039,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {phase2_5On && displayTab === 'reminders' && (
         <ReminderEngineWorkspace
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -1049,6 +1054,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {phase2_5On && displayTab === 'data_import' && (
         <DataImportWorkspace
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -1057,6 +1063,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {phase2_5On && displayTab === 'security_rbac' && (
         <SecurityRbacWorkspace
           law1807Only={isLaw1807Only}
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -1064,6 +1071,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {phase2_5On && displayTab === 'platform_governance' && (
         <PlatformGovernanceWorkspace
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -2146,6 +2154,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </div>
             </div>
             <AtriumButton
+              disabled={isSettingsViewOnly}
               onClick={onOpenVoucherModal}
               icon={<KeyRound size={16} strokeWidth={2} aria-hidden="true" />}
               size="sm"
@@ -2317,8 +2326,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   type="button"
                   data-sq="ctl-sm"
                   onClick={() => syncWithSupabase()}
-                  disabled={isSyncing}
-                  className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-small font-semibold bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] flex items-center gap-[var(--btn-sm-gap,6px)] cursor-pointer transition-colors disabled:opacity-40 whitespace-nowrap"
+                  disabled={isSyncing || isSettingsViewOnly}
+                  className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-small font-semibold bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] flex items-center gap-[var(--btn-sm-gap,6px)] cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   <RotateCw size={16} strokeWidth={2} aria-hidden="true" className={isSyncing ? 'animate-spin' : ''} />
                   <span>
@@ -2420,13 +2429,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   kind="import"
                   size="sm"
                   tone="ink"
+                  disabled={isSettingsViewOnly}
                   labels={{
                     idle: t('settings_restore_backup', language),
                     busy: language === 'ar' ? 'استعادة...' : 'Restauration...',
                     done: language === 'ar' ? 'تمت' : 'Restauré',
                   }}
                   onPress={() => {
-                    fileInputRef.current?.click();
+                    if (!isSettingsViewOnly) fileInputRef.current?.click();
                   }}
                 />
               </div>
@@ -2499,6 +2509,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onToggle={toggleCoreRow}
             inlineControl={
               <AtriumButton
+                disabled={isSettingsViewOnly}
                 onClick={handleOpenAddBranch}
                 icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 size="xs"
@@ -2575,6 +2586,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onToggle={toggleCoreRow}
             inlineControl={
               <AtriumButton
+                disabled={isSettingsViewOnly}
                 onClick={() => setIsAddDeviceOpen(true)}
                 icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 size="xs"
@@ -2606,8 +2618,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     {devices.length > 1 && (
                       <button
                         type="button"
-                        onClick={() => revokeDevice(dev.id)}
-                        className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center t-small text-rose-600 hover:text-rose-700 cursor-pointer rounded-full hover:bg-rose-50 transition-colors"
+                        disabled={isSettingsViewOnly}
+                        onClick={() => !isSettingsViewOnly && revokeDevice(dev.id)}
+                        className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center t-small text-rose-600 hover:text-rose-700 cursor-pointer rounded-full hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                         title={language === 'ar' ? 'حذف' : language === 'fr' ? 'Révoquer' : 'Revoke'}
                       >
                         <Trash2 size={16} strokeWidth={2} aria-hidden="true" />

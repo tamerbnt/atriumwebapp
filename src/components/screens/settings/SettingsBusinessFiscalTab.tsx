@@ -31,9 +31,9 @@ import {
 } from '../../../types/index';
 import {
   getDefaultFiscalLicenseLabel,
-  isExecutiveRole,
   validateFiscalProfile,
 } from '../../../utils/businessConfig';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   BUSINESS_SIZE_TIERS,
   getBusinessSizeMeta,
@@ -101,11 +101,13 @@ const DOCUMENT_ACCENT_SWATCHES = [
 ] as const;
 
 interface SettingsBusinessFiscalTabProps {
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
 export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps> = ({
+  isViewOnly = false,
   focusSection,
   onClearFocus,
 }) => {
@@ -114,7 +116,6 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     currentBusinessConfig,
     cardBranding,
     currentBranchId,
-    currentUser,
     language,
     receiptConfig,
     settingsBusinessSubTab,
@@ -124,7 +125,6 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       cardBranding: selectCurrentCardBrandingFromState(s),
       currentBranchId: s.currentBranchId,
-      currentUser: s.currentUser,
       language: s.language,
       receiptConfig: s.receiptConfig,
       settingsBusinessSubTab: s.settingsBusinessSubTab || 'profile_ids',
@@ -144,7 +144,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
-  const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsMode = useScreenAccessMode('settings');
+  const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsMode === 'full';
   const category = currentBusiness.category;
   const blueprint = getCategoryGovernanceBlueprint(category);
   const langKey = (isAr ? 'ar' : isFr ? 'fr' : 'en') as 'en' | 'fr' | 'ar';
@@ -926,7 +928,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     </div>
                     <div className="t-cap text-[var(--text-2)] tabular-nums">
                       {businessSizeMeta.headcountRange[langKey]} · {standardRolesForSize.length}{' '}
-                      {L('standard roles enabled in Add Staff & RBAC', 'rôles standard activés dans Équipe & RBAC', 'أدوار قياسية مفعّلة في الفريق والصلاحيات')}
+                      {L('standard roles enabled in Add Staff & Roles', 'rôles standard activés dans Équipe & Rôles', 'أدوار قياسية مفعّلة في الفريق والأدوار')}
                     </div>
                   </div>
                   <LiveSegmentedControl

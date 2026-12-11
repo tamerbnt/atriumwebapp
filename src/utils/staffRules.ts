@@ -1,7 +1,12 @@
 import { StaffMember, BusinessCategory } from '../types/index';
 import { validateCcpAccount } from './algerianPtt';
 import { calculateCcpKey } from './logisticsRules';
-import { getRoleDefinition, isExecutiveRole, normalizeCategoryKey } from './roleCatalog';
+import {
+  getDefaultOperationalRoleKey,
+  getRoleDefinition,
+  isExecutiveRole,
+  normalizeCategoryKey,
+} from './roleCatalog';
 
 export interface StaffValidationResult {
   isValid: boolean;
@@ -142,10 +147,16 @@ export function normalizeOperationalRole(role: string | undefined): string {
 /**
  * Step 4 / 5.5: Migrates legacy persisted operational role identifiers to canonical stored roles.
  */
-export function migrateStoredOperationalRole(role: string | undefined | null): string {
+export function migrateStoredOperationalRole(
+  role: string | undefined | null,
+  category?: BusinessCategory | string
+): string {
   const trimmed = (role || '').toString().trim();
   if (!trimmed) return '';
   const lower = trimmed.toLowerCase();
+  if (lower === 'staff' || lower === 'employee' || lower === 'employe') {
+    return getDefaultOperationalRoleKey(category);
+  }
   if (lower === 'conducteur') return 'conducteur_travaux';
   if (lower === 'metreur') return 'daf_metreur';
   if (lower === 'controleur') return 'qualite';
@@ -154,16 +165,17 @@ export function migrateStoredOperationalRole(role: string | undefined | null): s
 
 /**
  * Safely hydrates a persisted currentUser snapshot:
- * - Missing/null currentUser returns null (fail-closed in getEffectiveUserRole -> 'Staff').
+ * - Missing/null currentUser returns null (fail-closed in getEffectiveUserRole -> category default role).
  * - Existing legitimate account owner whose role field was unset/blank recovers 'Owner' (no lockout).
- * - Non-owner accounts with unset role fail closed to 'Staff'.
+ * - Non-owner accounts with unset or legacy 'staff' role normalize to real operational default role.
  */
 export function hydrateCurrentUserSafe<
   T extends { id?: string; email?: string; role?: string; roleRank?: number }
 >(
   rawUser: T | null | undefined,
   staffList: Array<{ id?: string; email?: string; role?: string; roleRank?: number }> = [],
-  account?: { email?: string | null } | null
+  account?: { email?: string | null } | null,
+  category?: BusinessCategory | string
 ): T | null {
   if (!rawUser || typeof rawUser !== 'object') return null;
 
@@ -171,7 +183,7 @@ export function hydrateCurrentUserSafe<
   if (existingRole) {
     return {
       ...rawUser,
-      role: migrateStoredOperationalRole(existingRole),
+      role: migrateStoredOperationalRole(existingRole, category),
     };
   }
 
@@ -183,7 +195,7 @@ export function hydrateCurrentUserSafe<
   if (matchedStaff && matchedStaff.role && matchedStaff.role.trim()) {
     return {
       ...rawUser,
-      role: migrateStoredOperationalRole(matchedStaff.role),
+      role: migrateStoredOperationalRole(matchedStaff.role, category),
       roleRank: rawUser.roleRank ?? matchedStaff.roleRank,
     };
   }
@@ -206,7 +218,7 @@ export function hydrateCurrentUserSafe<
 
   return {
     ...rawUser,
-    role: 'Staff',
+    role: getDefaultOperationalRoleKey(category),
     roleRank: Number(rawUser.roleRank) || 1,
   };
 }
@@ -314,55 +326,68 @@ export function getEffectiveUserRole(
   }
 ): string {
   const canonicalCategory = normalizeBusinessCategory(category);
-  const userRole = normalizeOperationalRole(state.currentUser?.role) || '';
+  const defaultOpRole = getDefaultOperationalRoleKey(canonicalCategory);
+  const rawUserRole = normalizeOperationalRole(state.currentUser?.role) || '';
+  const isLegacyUserStaff =
+    !rawUserRole ||
+    rawUserRole.toLowerCase() === 'staff' ||
+    rawUserRole.toLowerCase() === 'employee';
+  const userRole = isLegacyUserStaff ? '' : rawUserRole;
+  const nonExecUserRole =
+    userRole && !isExecutiveRole(userRole, undefined, canonicalCategory) ? userRole : '';
+
+  const resolveDualSwitcher = (switcherVal: string | undefined): string => {
+    const val = (switcherVal || '').trim();
+    if (!val) return userRole || defaultOpRole;
+    const lower = val.toLowerCase();
+    if (lower === 'owner') return userRole || 'Owner';
+    if (lower === 'staff' || lower === 'employee') return nonExecUserRole || defaultOpRole;
+    return normalizeOperationalRole(val);
+  };
+
+  const resolveStandardSwitcher = (switcherVal: string | undefined): string => {
+    const val = (switcherVal || '').trim();
+    if (!val) return userRole || defaultOpRole;
+    const lower = val.toLowerCase();
+    if (lower === 'staff' || lower === 'employee') return nonExecUserRole || defaultOpRole;
+    return normalizeOperationalRole(val);
+  };
 
   switch (canonicalCategory) {
     case 'membership_session':
-      if (state.activeMembershipRole === 'staff') return 'Staff';
-      if (state.activeMembershipRole === 'owner') return userRole || 'Owner';
-      if (state.activeMembershipRole) return normalizeOperationalRole(state.activeMembershipRole);
-      return userRole || 'Staff';
+      return resolveDualSwitcher(state.activeMembershipRole);
     case 'appointment_service':
-      if (state.activeAppointmentRole === 'staff') return 'Staff';
-      if (state.activeAppointmentRole === 'owner') return userRole || 'Owner';
-      if (state.activeAppointmentRole) return normalizeOperationalRole(state.activeAppointmentRole);
-      return userRole || 'Staff';
+      return resolveDualSwitcher(state.activeAppointmentRole);
     case 'pos_inventory':
-      if (state.activePosRole === 'staff') return 'Staff';
-      if (state.activePosRole === 'owner') return userRole || 'Owner';
-      if (state.activePosRole) return normalizeOperationalRole(state.activePosRole);
-      return userRole || 'Staff';
+      return resolveDualSwitcher(state.activePosRole);
     case 'education_cohort':
-      if (state.activeEducationRole === 'staff') return 'Staff';
-      if (state.activeEducationRole === 'owner') return userRole || 'Owner';
-      if (state.activeEducationRole) return normalizeOperationalRole(state.activeEducationRole);
-      return userRole || 'Staff';
+      return resolveDualSwitcher(state.activeEducationRole);
     case 'auto_garage':
-      return normalizeOperationalRole(state.activeGarageRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeGarageRole);
     case 'construction_contractor':
-      return normalizeOperationalRole(state.activeContractorRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeContractorRole);
     case 'logistics_delivery':
-      return normalizeOperationalRole(state.activeLogisticsRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeLogisticsRole);
     case 'manufacturing_production':
-      return normalizeOperationalRole(state.activeManufacturingRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeManufacturingRole);
     case 'agriculture_farming':
-      return normalizeOperationalRole(state.activeAgriRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeAgriRole);
     case 'legal_accounting':
-      return normalizeOperationalRole(state.activeLegalRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeLegalRole);
     case 'real_estate':
-      return normalizeOperationalRole(state.activeRealEstateRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeRealEstateRole);
     case 'project_milestone':
-      return normalizeOperationalRole(state.activePmRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activePmRole);
     case 'trading_commercial':
-      return normalizeOperationalRole(state.activeTradingRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeTradingRole);
     case 'medical_clinic':
-      return normalizeOperationalRole(state.activeMedicalRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeMedicalRole);
     case 'rental_booking':
-      return normalizeOperationalRole(state.activeRentalRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeRentalRole);
     case 'freelance_solo':
-      return normalizeOperationalRole(state.activeFreelanceRole) || userRole || 'Staff';
+      return resolveStandardSwitcher(state.activeFreelanceRole);
     default:
-      return userRole || 'Staff';
+      return userRole || defaultOpRole;
   }
 }
 

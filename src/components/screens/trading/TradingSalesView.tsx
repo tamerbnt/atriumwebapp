@@ -21,9 +21,9 @@ import {
   selectCurrentUnifiedDocumentsFromState,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentMembersFromState,
   selectCurrentProductsFromState,
-  selectCurrentRbacPermissionsFromState,
   selectCurrentTradingDeliveryRoundsFromState,
   selectCurrentB2bClientsFromState,
   selectCurrentStaffFromState,
@@ -121,7 +121,7 @@ export const TradingSalesView: React.FC = () => {
     currentBranch,
     branches,
     activeTradingRole,
-    rbacMatrix,
+    currentBusinessConfig,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -141,7 +141,7 @@ export const TradingSalesView: React.FC = () => {
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       activeTradingRole: s.activeTradingRole,
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -171,7 +171,7 @@ export const TradingSalesView: React.FC = () => {
         businessId: currentBusiness?.id,
         branchId: currentBranch?.id,
         activeTradingRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
     [
       currentUser,
@@ -179,7 +179,7 @@ export const TradingSalesView: React.FC = () => {
       currentBusiness?.id,
       currentBranch?.id,
       activeTradingRole,
-      rbacMatrix,
+      currentBusinessConfig,
     ]
   );
 

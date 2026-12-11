@@ -90,7 +90,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
   const {
     currentUser,
     accountId,
-    rbacPermissions,
     regionalBranchAssignments,
     activePmRole,
     activeGarageRole,
@@ -112,7 +111,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
     (s) => ({
       currentUser: s.currentUser,
       accountId: s.account?.id || null,
-      rbacPermissions: s.rbacPermissions,
       regionalBranchAssignments: s.regionalBranchAssignments,
       activePmRole: s.activePmRole || 'direction',
       activeGarageRole: s.activeGarageRole || 'gerant',
@@ -163,9 +161,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
       activeFreelanceRole,
       regionalBranchAssignments,
       businessConfig: currentBusinessConfig,
-      rbacMatrix: (rbacPermissions || []).filter(
-        (r) => r.businessId === currentBusiness?.id && !r.deletedAt
-      ),
     }),
     [
       currentUser,
@@ -190,7 +185,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
       activeFreelanceRole,
       regionalBranchAssignments,
       currentBusinessConfig,
-      rbacPermissions,
     ]
   );
 

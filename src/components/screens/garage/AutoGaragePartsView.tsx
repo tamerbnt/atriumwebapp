@@ -22,8 +22,8 @@ import {
   shallowEqualObjects,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentMembersFromState,
-  selectCurrentRbacPermissionsFromState,
   showToast,
 } from '../../../services/store';
 import { BoutiqueCaissePanel } from '../../shared/boutique/BoutiqueCaissePanel';
@@ -106,7 +106,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
     branches,
     members,
     activeGarageRole,
-    rbacMatrix,
+    currentBusinessConfig,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -121,7 +121,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       branches: s.branches,
       members: selectCurrentMembersFromState(s),
       activeGarageRole: s.activeGarageRole,
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode,
       lastSyncedAt: s.lastSyncedAt,
@@ -143,7 +143,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         businessId: currentBusiness?.id,
         branchId: currentBranch?.id,
         activeGarageRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
     [
       currentUser,
@@ -151,7 +151,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       currentBusiness?.id,
       currentBranch?.id,
       activeGarageRole,
-      rbacMatrix,
+      currentBusinessConfig,
     ]
   );
 

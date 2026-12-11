@@ -39,6 +39,7 @@ export type PlatformSecondarySubTab = 'attachments' | 'api_keys' | 'webhooks';
 interface PlatformGovernanceSecondaryTabsProps {
   subTab: PlatformSecondarySubTab;
   language: Language;
+  isViewOnly?: boolean;
 }
 
 function copyText(value: string, language: Language) {
@@ -52,7 +53,10 @@ function copyText(value: string, language: Language) {
   });
 }
 
-const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) => {
+const PlatformAttachmentsTab: React.FC<{ language: Language; isViewOnly?: boolean }> = ({
+  language,
+  isViewOnly = false,
+}) => {
   const { accountId, currentBusinessId, attachmentsRaw, customFieldsRaw, printTemplatesRaw } =
     useAtriumSelector(
       (s) => ({
@@ -281,8 +285,9 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
             </label>
             <button
               type="submit"
+              disabled={isViewOnly}
               data-sq="ctl"
-              className="sm:col-span-2 h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer"
+              className="sm:col-span-2 h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {t('phase2_plat_register_att_btn', language)}
             </button>
@@ -339,9 +344,10 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                     </button>
                     <button
                       type="button"
+                      disabled={isViewOnly}
                       data-sq="ctl-sm"
                       onClick={() => toggleAttachmentLegalHold(att.id)}
-                      className={`h-[30px] px-2.5 t-cap inline-flex items-center gap-1 cursor-pointer ${
+                      className={`h-[30px] px-2.5 t-cap inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                         att.legalHold
                           ? 'bg-amber-700 text-white'
                           : 'bg-[var(--chip)] text-[var(--ink)]'
@@ -352,9 +358,11 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                     </button>
                     <button
                       type="button"
+                      disabled={isViewOnly}
                       data-sq="ctl-sm"
                       aria-label={`Purge ${att.fileName}`}
                       onClick={() => {
+                        if (isViewOnly) return;
                         const res = purgePlatformAttachment(att.id);
                         if (!res.ok) {
                           showToast({
@@ -367,7 +375,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                           });
                         }
                       }}
-                      className="h-[30px] px-2.5 bg-rose-700 text-white t-cap inline-flex items-center gap-1 cursor-pointer"
+                      className="h-[30px] px-2.5 bg-rose-700 text-white t-cap inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
@@ -431,8 +439,9 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               />
               <button
                 type="submit"
+                disabled={isViewOnly}
                 data-sq="ctl"
-                className="sm:col-span-4 h-[36px] px-4 bg-[var(--hero)] text-[var(--hero-t)] t-small font-semibold cursor-pointer"
+                className="sm:col-span-4 h-[36px] px-4 bg-[var(--hero)] text-[var(--hero-t)] t-small font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {t('phase2_plat_add_custom_field_btn', language)}
               </button>
@@ -514,8 +523,9 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               </div>
               <button
                 type="submit"
+                disabled={isViewOnly}
                 data-sq="ctl"
-                className="h-[36px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer self-start"
+                className="h-[36px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer self-start disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {t('phase2_plat_save_tpl_btn', language)}
               </button>
@@ -527,7 +537,10 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
   );
 };
 
-const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
+const PlatformApiKeysTab: React.FC<{ language: Language; isViewOnly?: boolean }> = ({
+  language,
+  isViewOnly = false,
+}) => {
   const { currentBusinessId, apiKeysRaw } = useAtriumSelector(
     (s) => ({
       currentBusinessId: s.currentBusinessId,
@@ -629,8 +642,9 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
             />
             <button
               type="submit"
+              disabled={isViewOnly}
               data-sq="ctl"
-              className="h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer"
+              className="h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {t('phase2_plat_create_api_key_btn', language)}
             </button>
@@ -643,10 +657,11 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
                 <button
                   key={sc}
                   type="button"
+                  disabled={isViewOnly}
                   data-sq="ctl-sm"
                   aria-pressed={active}
                   onClick={() => toggleScope(sc)}
-                  className={`h-[30px] px-3 t-cap font-semibold cursor-pointer ${
+                  className={`h-[30px] px-3 t-cap font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                     active
                       ? 'bg-[var(--hero)] text-[var(--hero-t)]'
                       : 'bg-[var(--panel)] text-[var(--muted)]'
@@ -682,9 +697,10 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
                   {k.status === 'active' && (
                     <button
                       type="button"
+                      disabled={isViewOnly}
                       data-sq="ctl-sm"
                       onClick={() => revokePlatformApiKey(k.id)}
-                      className="h-[32px] px-3 bg-rose-700 text-white t-cap font-semibold cursor-pointer shrink-0"
+                      className="h-[32px] px-3 bg-rose-700 text-white t-cap font-semibold cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {t('phase2_plat_revoke_btn', language)}
                     </button>
@@ -699,7 +715,10 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
   );
 };
 
-const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => {
+const PlatformWebhooksTab: React.FC<{ language: Language; isViewOnly?: boolean }> = ({
+  language,
+  isViewOnly = false,
+}) => {
   const { currentBusinessId, webhooksRaw, deliveriesRaw } = useAtriumSelector(
     (s) => ({
       currentBusinessId: s.currentBusinessId,
@@ -832,8 +851,9 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
             </div>
             <button
               type="submit"
+              disabled={isViewOnly}
               data-sq="ctl"
-              className="h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer self-start"
+              className="h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer self-start disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {t('phase2_plat_add_webhook_btn', language)}
             </button>
@@ -857,9 +877,10 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                   </div>
                   <button
                     type="button"
+                    disabled={isViewOnly}
                     data-sq="ctl-sm"
                     onClick={() => togglePlatformWebhookStatus(w.id)}
-                    className="h-[28px] px-2.5 bg-[var(--card)] text-[var(--ink)] t-cap cursor-pointer"
+                    className="h-[28px] px-2.5 bg-[var(--card)] text-[var(--ink)] t-cap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {w.status === 'active' ? 'Pause' : 'Resume'}
                   </button>
@@ -1015,12 +1036,13 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
 export const PlatformGovernanceSecondaryTabs: React.FC<PlatformGovernanceSecondaryTabsProps> = ({
   subTab,
   language,
+  isViewOnly = false,
 }) => {
   if (subTab === 'attachments') {
-    return <PlatformAttachmentsTab language={language} />;
+    return <PlatformAttachmentsTab language={language} isViewOnly={isViewOnly} />;
   }
   if (subTab === 'api_keys') {
-    return <PlatformApiKeysTab language={language} />;
+    return <PlatformApiKeysTab language={language} isViewOnly={isViewOnly} />;
   }
-  return <PlatformWebhooksTab language={language} />;
+  return <PlatformWebhooksTab language={language} isViewOnly={isViewOnly} />;
 };

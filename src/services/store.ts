@@ -487,6 +487,7 @@ import {
   type SetupEvaluationContext,
 } from '../utils/businessConfig';
 import {
+  getDefaultOperationalRoleKey,
   getDefaultRoleForCategorySize,
   getRoleDefinition,
   mapStaffRoleToSwitcherState,
@@ -1850,8 +1851,18 @@ let globalState: AppState = backfillTraceability((() => {
           ];
         }
 
+        const currentBizCategory =
+          businesses.find((b: any) => b.id === currentBusinessId)?.category || 'membership_session';
+
         mergedStaff = mergedStaff.map((s: any) => {
-          const migratedRole = migrateStoredOperationalRole(s?.role);
+          const staffBranch = branches.find(
+            (br: any) => br.id === (s?.branchId || s?.facilityId)
+          );
+          const staffBiz = businesses.find(
+            (b: any) => b.id === (s?.businessId || staffBranch?.businessId)
+          );
+          const staffCategory = staffBiz?.category || currentBizCategory;
+          const migratedRole = migrateStoredOperationalRole(s?.role, staffCategory);
           return migratedRole && migratedRole !== s?.role ? { ...s, role: migratedRole } : s;
         });
 
@@ -2148,22 +2159,43 @@ let globalState: AppState = backfillTraceability((() => {
           currentUser:
             parsed.currentUser === undefined
               ? DEFAULT_USER
-              : hydrateCurrentUserSafe(parsed.currentUser, mergedStaff, parsed.account),
-          // Role Switcher Hydration + Legacy Operational Role Migration (5.5)
-          activeFreelanceRole: parsed.activeFreelanceRole || 'owner',
-          activeTradingRole: parsed.activeTradingRole || 'gerant',
-          activeMedicalRole: parsed.activeMedicalRole || 'medecin_chef',
-          activeRentalRole: parsed.activeRentalRole || 'owner',
-          activeMembershipRole: parsed.activeMembershipRole || 'owner',
-          activeAppointmentRole: parsed.activeAppointmentRole || 'owner',
-          activePosRole: parsed.activePosRole || 'owner',
+              : hydrateCurrentUserSafe(
+                  parsed.currentUser,
+                  mergedStaff,
+                  parsed.account,
+                  businesses.find((b: any) => b.id === currentBusinessId)?.category
+                ),
+          // Role Switcher Hydration + Legacy Operational Role & 'staff' Migration
+          activeFreelanceRole: parsed.activeFreelanceRole
+            ? migrateStoredOperationalRole(parsed.activeFreelanceRole, 'freelance_solo')
+            : 'owner',
+          activeTradingRole: parsed.activeTradingRole
+            ? migrateStoredOperationalRole(parsed.activeTradingRole, 'trading_commercial')
+            : 'gerant',
+          activeMedicalRole: parsed.activeMedicalRole
+            ? migrateStoredOperationalRole(parsed.activeMedicalRole, 'medical_clinic')
+            : 'medecin_chef',
+          activeRentalRole: parsed.activeRentalRole
+            ? migrateStoredOperationalRole(parsed.activeRentalRole, 'rental_booking')
+            : 'owner',
+          activeMembershipRole: parsed.activeMembershipRole
+            ? migrateStoredOperationalRole(parsed.activeMembershipRole, 'membership_session')
+            : 'owner',
+          activeAppointmentRole: parsed.activeAppointmentRole
+            ? migrateStoredOperationalRole(parsed.activeAppointmentRole, 'appointment_service')
+            : 'owner',
+          activePosRole: parsed.activePosRole
+            ? migrateStoredOperationalRole(parsed.activePosRole, 'pos_inventory')
+            : 'owner',
           activePosSubRole: (parsed.activePosSubRole || 'cashier') as PosSubRole,
-          activeEducationRole: parsed.activeEducationRole || 'owner',
+          activeEducationRole: parsed.activeEducationRole
+            ? migrateStoredOperationalRole(parsed.activeEducationRole, 'education_cohort')
+            : 'owner',
           activeManufacturingRole: (parsed.activeManufacturingRole
-            ? migrateStoredOperationalRole(parsed.activeManufacturingRole)
+            ? migrateStoredOperationalRole(parsed.activeManufacturingRole, 'manufacturing_production')
             : 'gerant') as any,
           activeContractorRole: (parsed.activeContractorRole
-            ? migrateStoredOperationalRole(parsed.activeContractorRole)
+            ? migrateStoredOperationalRole(parsed.activeContractorRole, 'construction_contractor')
             : 'gerant') as any,
           memberCheckIns: Array.isArray(parsed.memberCheckIns) ? parsed.memberCheckIns : [],
           walkInTickets: Array.isArray(parsed.walkInTickets) ? parsed.walkInTickets : [],
@@ -4700,32 +4732,17 @@ function resolveSubRolesForUserGlobal(user: CurrentUser) {
     } else if (isOtherRole) {
       Object.assign(result, mapStaffRoleToSwitcherState(cat, 'other'));
     } else if (isGenericStaff) {
-      if (cat === 'membership_session') result.activeMembershipRole = 'staff';
-      else if (cat === 'appointment_service') result.activeAppointmentRole = 'staff';
-      else if (cat === 'pos_inventory') {
-        result.activePosRole = 'staff';
-        result.activePosSubRole = 'cashier';
-      } else if (cat === 'education_cohort') result.activeEducationRole = 'staff';
-      else {
-        const def = getDefaultRoleForCategorySize(cat, 'small', true);
-        Object.assign(result, mapStaffRoleToSwitcherState(cat, def.key));
-      }
+      const def = getDefaultRoleForCategorySize(cat, 'small', true);
+      const fallbackKey = def?.key || getDefaultOperationalRoleKey(cat);
+      Object.assign(result, mapStaffRoleToSwitcherState(cat, fallbackKey));
     } else {
       const matched = getRoleDefinition(cat, rawRole);
       if (matched) {
         Object.assign(result, mapStaffRoleToSwitcherState(cat, matched.key));
-      } else if (cat === 'membership_session') {
-        result.activeMembershipRole = 'staff';
-      } else if (cat === 'appointment_service') {
-        result.activeAppointmentRole = 'staff';
-      } else if (cat === 'pos_inventory') {
-        result.activePosRole = 'staff';
-        result.activePosSubRole = 'cashier';
-      } else if (cat === 'education_cohort') {
-        result.activeEducationRole = 'staff';
       } else {
         const def = getDefaultRoleForCategorySize(cat, 'small', true);
-        Object.assign(result, mapStaffRoleToSwitcherState(cat, def.key));
+        const fallbackKey = def?.key || getDefaultOperationalRoleKey(cat);
+        Object.assign(result, mapStaffRoleToSwitcherState(cat, fallbackKey));
       }
     }
   }
@@ -31914,18 +31931,21 @@ function createAtriumActions() {
     notify();
   };
   const setActiveMembershipRole = (role: MembershipRole) => {
-    globalState = { ...globalState, activeMembershipRole: role, activeScreen: 'home' };
+    const normalized = migrateStoredOperationalRole(role, 'membership_session') as MembershipRole;
+    globalState = { ...globalState, activeMembershipRole: normalized, activeScreen: 'home' };
     notify();
   };
   const setActiveAppointmentRole = (role: AppointmentRole) => {
-    globalState = { ...globalState, activeAppointmentRole: role, activeScreen: 'home' };
+    const normalized = migrateStoredOperationalRole(role, 'appointment_service') as AppointmentRole;
+    globalState = { ...globalState, activeAppointmentRole: normalized, activeScreen: 'home' };
     notify();
   };
   const setActivePosRole = (role: PosRole) => {
-    const def = getRoleDefinition('pos_inventory', role);
+    const normalized = migrateStoredOperationalRole(role, 'pos_inventory') as PosRole;
+    const def = getRoleDefinition('pos_inventory', normalized);
     globalState = {
       ...globalState,
-      activePosRole: role,
+      activePosRole: normalized,
       ...(def?.posSubRole ? { activePosSubRole: def.posSubRole } : {}),
       activeScreen: 'home',
     };
@@ -31936,7 +31956,8 @@ function createAtriumActions() {
     notify();
   };
   const setActiveEducationRole = (role: EducationRole) => {
-    globalState = { ...globalState, activeEducationRole: role, activeScreen: 'home' };
+    const normalized = migrateStoredOperationalRole(role, 'education_cohort') as EducationRole;
+    globalState = { ...globalState, activeEducationRole: normalized, activeScreen: 'home' };
     notify();
   };
   const addMemberCheckIn = (checkIn: MemberCheckInLog) => {

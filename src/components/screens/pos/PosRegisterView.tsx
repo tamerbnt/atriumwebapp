@@ -25,7 +25,6 @@ import {
   selectCurrentPosFloorTablesFromState,
   selectCurrentPosKitchenOrdersFromState,
   selectCurrentProductsFromState,
-  selectCurrentRbacPermissionsFromState,
   selectCurrentRewardWalletsFromState,
   selectCurrentRewardsPolicyFromState,
   selectCurrentSalesFromState,
@@ -138,7 +137,6 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     posKitchenOrders,
     activePosSubRole,
     activePosRole,
-    rbacMatrix,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -160,7 +158,6 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       posKitchenOrders: selectCurrentPosKitchenOrdersFromState(s),
       activePosSubRole: (s.activePosSubRole || 'cashier') as PosSubRole,
       activePosRole: s.activePosRole || 'owner',
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
     }),
     shallowEqualObjects
   );
@@ -189,9 +186,9 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         branchId: currentBranch?.id,
         activePosRole,
         activePosSubRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
-    [currentUser, account?.id, currentBranch?.id, activePosRole, activePosSubRole, rbacMatrix]
+    [currentUser, account?.id, currentBranch?.id, activePosRole, activePosSubRole, currentBusinessConfig]
   );
 
   const taxContext = useTaxRegimeContext();

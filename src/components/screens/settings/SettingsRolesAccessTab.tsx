@@ -40,13 +40,14 @@ import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { LabelSelect, type SelectOption } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { CategoryScreenIcon } from '../../common/CategoryScreenIcon';
 
 interface SettingsRolesAccessTabProps {
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
-const GROUP_ORDER: CategoryScreenGroup[] = ['core', 'operations', 'admin'];
+const GROUP_ORDER: CategoryScreenGroup[] = ['principal', 'operations', 'gestion', 'systeme'];
 
 export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
   focusSection = null,
@@ -608,28 +609,43 @@ export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
                     data-testid={`role-screen-row-${row.screen.id}`}
                     className="p-[var(--s3,12px)] sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--hover)]/50 transition-colors"
                   >
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="t-small font-semibold text-[var(--ink)] truncate">
-                          {screenTitle}
-                        </span>
-                        {row.lockedFull && (
-                          <Lock
-                            size={13}
-                            strokeWidth={2}
-                            aria-hidden="true"
-                            className="text-[var(--brand-text)] shrink-0"
-                          />
-                        )}
-                        {row.isOverridden && (
-                          <span className="px-1.5 py-0.5 rounded bg-[var(--atr-hl)] text-[var(--brand-text)] t-cap font-semibold shrink-0">
-                            {L('Custom', 'Modifié', 'معدّل')}
-                          </span>
-                        )}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        data-sq="tile"
+                        data-sq-border="none"
+                        className="w-9 h-9 bg-[var(--tile)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
+                      >
+                        <CategoryScreenIcon
+                          iconKey={row.screen.iconKey}
+                          screenId={row.screen.id}
+                          category={canonicalCategory}
+                          size={18}
+                          strokeWidth={1.8}
+                        />
                       </div>
-                      <span className="t-cap text-[var(--muted)] truncate">
-                        {screenDesc}
-                      </span>
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="t-small font-semibold text-[var(--ink)] truncate">
+                            {screenTitle}
+                          </span>
+                          {row.lockedFull && (
+                            <Lock
+                              size={13}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                              className="text-[var(--brand-text)] shrink-0"
+                            />
+                          )}
+                          {row.isOverridden && (
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--atr-hl)] text-[var(--brand-text)] t-cap font-semibold shrink-0">
+                              {L('Custom', 'Modifié', 'معدّل')}
+                            </span>
+                          )}
+                        </div>
+                        <span className="t-cap text-[var(--muted)] truncate">
+                          {screenDesc}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="shrink-0">

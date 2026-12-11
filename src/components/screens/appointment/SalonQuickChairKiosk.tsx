@@ -22,13 +22,13 @@ import {
   selectCurrentServicesFromState,
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
   selectCurrentCrmCredentialsFromState,
   selectCurrentCrmPartiesFromState,
   selectCurrentCrmPartyLinksFromState,
   selectCurrentMembersFromState,
   selectCurrentProductsFromState,
-  selectCurrentRbacPermissionsFromState,
   selectCurrentRewardWalletsFromState,
   selectCurrentSalonChairStationsFromState,
 } from '../../../services/store';
@@ -101,7 +101,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     account,
     currentUser,
     activeAppointmentRole,
-    rbacMatrix,
+    currentBusinessConfig,
     language,
     isSyncing,
     networkMode,
@@ -126,7 +126,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       account: s.account,
       currentUser: s.currentUser,
       activeAppointmentRole: s.activeAppointmentRole || 'owner',
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       language: s.language,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -156,9 +156,9 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         accountId: account?.id,
         branchId: currentBranch?.id,
         activeAppointmentRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
-    [currentUser, account?.id, currentBranch?.id, activeAppointmentRole, rbacMatrix]
+    [currentUser, account?.id, currentBranch?.id, activeAppointmentRole, currentBusinessConfig]
   );
 
   const [kioskMode, setKioskMode] = useState<'chairs' | 'boutique'>('chairs');

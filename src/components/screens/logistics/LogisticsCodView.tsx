@@ -87,8 +87,8 @@ export const LogisticsCodView: React.FC<any> = () => {
     () => resolveCategoryCapabilities('logistics_delivery', currentUser?.role, currentBusinessConfig),
     [currentUser?.role, currentBusinessConfig]
   );
-  const isCodDischargeEnabled = capabilities.isModuleEnabled('cod_discharge', true);
-  const isDriverPayrollEnabled = capabilities.isModuleEnabled('driver_payroll', true);
+  const isCodDischargeEnabled = capabilities.isModuleEnabled('cod_discharge');
+  const isDriverPayrollEnabled = capabilities.isModuleEnabled('driver_payroll');
 
   const {
     shipments,

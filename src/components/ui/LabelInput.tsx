@@ -67,6 +67,7 @@ export interface LabelInputProps {
   onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void;
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
   autoComplete?: string;
+  testId?: string;
 }
 
 export function LabelInput({
@@ -97,6 +98,7 @@ export function LabelInput({
   onFocus: explicitOnFocus,
   onBlur: explicitOnBlur,
   autoComplete,
+  testId,
 }: LabelInputProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const bgRef = useRef<HTMLDivElement | null>(null);
@@ -331,6 +333,7 @@ export function LabelInput({
           ref={setInputRefs}
           id={id}
           name={name}
+          data-testid={testId}
           className="lbi-field"
           data-flip={flip % 2}
           type={isSecret && !show ? "password" : isSecret ? "text" : type || (isEmailField ? "email" : "text")}

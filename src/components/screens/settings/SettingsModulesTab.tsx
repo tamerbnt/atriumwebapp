@@ -21,7 +21,7 @@ import {
   resolveCategoryCapabilities,
   type CaptureCardPrintChannelKey,
 } from '../../../utils/categoryCapabilities';
-import { getScreenAccessMode } from '../../../utils/routePermissions';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { TERMINOLOGY_STORE } from '../../../utils/rules';
 import { getAutoIdHardwareProfile, saveAutoIdHardwareProfile } from '../../../services/scanBus';
@@ -56,16 +56,17 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
   focusSection = null,
   onClearFocus,
 }) => {
-  const { currentBusiness, currentBusinessConfig, currentUser, language } = useAtriumSelector(
+  const { currentBusiness, currentBusinessConfig, language } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
-      currentUser: s.currentUser,
       language: s.language,
     }),
     shallowEqualObjects
   );
   const { updateBusinessConfig } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsAccessMode = useScreenAccessMode('settings');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -78,16 +79,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       ? (rawCategory as BusinessCategory)
       : 'membership_session';
 
-  const canEdit =
-    getScreenAccessMode(
-      canonicalCategory,
-      {
-        currentUser,
-        businessId: currentBusiness.id,
-        businessConfig: currentBusinessConfig,
-      },
-      'settings'
-    ) === 'full';
+  const canEdit = !isReadOnlyAuditor && settingsAccessMode === 'full';
 
   const sectorContext = CATEGORY_SECTOR_CONTEXT[canonicalCategory];
   const terms = TERMINOLOGY_STORE[canonicalCategory] || TERMINOLOGY_STORE.membership_session;
@@ -263,117 +255,12 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
     });
   };
 
-  const toggleRoleOverride = (moduleId: string, label: string, nextVisible: boolean) => {
-    if (!canEdit || !activeOverrideRole) return;
-    const prevAll = currentBusinessConfig.categorySettings?.__roleModuleOverrides || {};
-    const prevForRole = prevAll[activeOverrideRole] || {};
-    const nextForRole: Record<string, boolean> = {
-      ...prevForRole,
-      [moduleId]: nextVisible,
-    };
-
-    updateBusinessConfig({
-      categorySettings: {
-        ...currentBusinessConfig.categorySettings,
-        __roleModuleOverrides: {
-          ...prevAll,
-          [activeOverrideRole]: nextForRole,
-        },
-      },
-    });
-
-    showToast({
-      type: 'info',
-      title: L('Role visibility updated', 'Visibilité rôle mise à jour', 'تم تحديث صلاحية الدور'),
-      message: `${label} · ${
-        nextVisible
-          ? L('Visible for role', 'Visible pour ce rôle', 'ظاهر للدور')
-          : L('Hidden for role', 'Masqué pour ce rôle', 'مخفي عن الدور')
-      }`,
-      hasUndo: true,
-      undoLabel: L('Undo', 'Annuler', 'تراجع'),
-      onUndo: () => {
-        updateBusinessConfig({
-          categorySettings: {
-            ...currentBusinessConfig.categorySettings,
-            __roleModuleOverrides: prevAll,
-          },
-        });
-      },
-    });
-  };
-
-  const clearSingleRoleOverride = (moduleId: string, label: string) => {
-    if (!canEdit || !activeOverrideRole) return;
-    const prevAll = currentBusinessConfig.categorySettings?.__roleModuleOverrides || {};
-    const prevForRole = { ...(prevAll[activeOverrideRole] || {}) };
-    delete prevForRole[moduleId];
-
-    const nextAll = { ...prevAll };
-    if (Object.keys(prevForRole).length === 0) {
-      delete nextAll[activeOverrideRole];
-    } else {
-      nextAll[activeOverrideRole] = prevForRole;
-    }
-
-    updateBusinessConfig({
-      categorySettings: {
-        ...currentBusinessConfig.categorySettings,
-        __roleModuleOverrides: nextAll,
-      },
-    });
-
-    showToast({
-      type: 'info',
-      title: L('Restored inherited state', 'État hérité restauré', 'تمت استعادة الإعداد الموروث'),
-      message: label,
-      hasUndo: true,
-      undoLabel: L('Undo', 'Annuler', 'تراجع'),
-      onUndo: () => {
-        updateBusinessConfig({
-          categorySettings: {
-            ...currentBusinessConfig.categorySettings,
-            __roleModuleOverrides: prevAll,
-          },
-        });
-      },
-    });
-  };
-
-  const resetRoleOverrides = () => {
-    if (!canEdit || !activeOverrideRole) return;
-    const prevAll = { ...(currentBusinessConfig.categorySettings?.__roleModuleOverrides || {}) };
-    const nextAll = { ...prevAll };
-    delete nextAll[activeOverrideRole];
-    updateBusinessConfig({
-      categorySettings: {
-        ...currentBusinessConfig.categorySettings,
-        __roleModuleOverrides: nextAll,
-      },
-    });
-    showToast({
-      type: 'info',
-      title: L('Role overrides cleared', 'Surcharges réinitialisées', 'تمت استعادة الإعداد الافتراضي للدور'),
-      message: activeOverrideRole,
-      hasUndo: true,
-      undoLabel: L('Undo', 'Annuler', 'تراجع'),
-      onUndo: () => {
-        updateBusinessConfig({
-          categorySettings: {
-            ...currentBusinessConfig.categorySettings,
-            __roleModuleOverrides: prevAll,
-          },
-        });
-      },
-    });
-  };
-
   const activeCrossCount = catalog.crossApp.filter((m) =>
-    orgCapabilities.isModuleEnabled(m.id, false)
+    orgCapabilities.isModuleEnabled(m.id)
   ).length;
   const activeChannelsCount = catalog.channels.filter((c) => orgCapabilities.channels[c.channelKey]).length;
   const activeVerticalPacksCount = catalog.verticalPacks.filter((v) =>
-    orgCapabilities.isModuleEnabled(v.id, false)
+    orgCapabilities.isModuleEnabled(v.id)
   ).length;
 
   // All configurable modules across Cross-App, Channels, and Vertical Packs for the live indicator strip
@@ -382,7 +269,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       ...catalog.crossApp.map((m) => ({
         id: m.id,
         label: m.label[langKey] || m.label.en,
-        active: orgCapabilities.isModuleEnabled(m.id, false),
+        active: orgCapabilities.isModuleEnabled(m.id),
       })),
       ...catalog.channels.map((c) => {
         const modId = CHANNEL_TO_MODULE_ID[c.channelKey];
@@ -395,7 +282,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       ...catalog.verticalPacks.map((v) => ({
         id: v.id,
         label: v.label[langKey] || v.label.en,
-        active: orgCapabilities.isModuleEnabled(v.id, false),
+        active: orgCapabilities.isModuleEnabled(v.id),
       })),
     ],
     [catalog, langKey, orgCapabilities]
@@ -558,7 +445,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
         <div className="grid grid-cols-[repeat(auto-fill,minmax(215px,1fr))] gap-2.5 sm:gap-3">
           {catalog.crossApp.map((mod, idx) => {
             const cardKey = `cross-${mod.id}`;
-            const active = orgCapabilities.isModuleEnabled(mod.id, false);
+            const active = orgCapabilities.isModuleEnabled(mod.id);
             const label = mod.label[langKey] || mod.label.en;
             const context = getModuleVisualAndContext({
               moduleId: mod.id,
@@ -696,7 +583,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
           <div className="grid grid-cols-[repeat(auto-fill,minmax(215px,1fr))] gap-2.5 sm:gap-3">
             {catalog.verticalPacks.map((pack, idx) => {
               const cardKey = `pack-${pack.id}`;
-              const active = orgCapabilities.isModuleEnabled(pack.id, false);
+              const active = orgCapabilities.isModuleEnabled(pack.id);
               const label = pack.label[langKey] || pack.label.en;
               const context = getModuleVisualAndContext({
                 moduleId: pack.id,

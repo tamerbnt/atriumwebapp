@@ -232,7 +232,7 @@ const MEMBERSHIP_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'members', 'scheduler', 'shop', 'tasks', 'website', 'preferences'],
     label: { en: 'Front Desk & Check-In', fr: 'Accueil & Tourniquet', ar: 'الاستقبال والدخول' },
     description: { en: 'Check-in kiosk, member lookup, class booking & shop counter', fr: 'Borne accueil, adhérents, planning et boutique comptoir', ar: 'استقبال الأعضاء، تسجيل الحضور والمبيعات البسيطة' },
-    aliases: ['reception', 'receptionist', 'staff'],
+    aliases: ['reception', 'receptionist'],
   },
   {
     key: 'coach',
@@ -339,7 +339,7 @@ const APPOINTMENT_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'scheduler', 'members', 'tasks', 'preferences'],
     label: { en: 'Stylist / Practitioner', fr: 'Coiffeur / Praticien', ar: 'مصفف / أخصائي' },
     description: { en: 'Quick chair kiosk, personal agenda & client protocols', fr: 'Kiosque fauteuil, agenda et fiches clientes/protocoles', ar: 'جدول المواعيد وبطاقات الزبائن' },
-    aliases: ['staff', 'coiffeur', 'esthetician', 'barber'],
+    aliases: ['coiffeur', 'esthetician', 'barber'],
   },
   {
     key: 'reception_caisse',
@@ -700,7 +700,7 @@ const RENTAL_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'scheduler', 'registrations', 'members', 'shop', 'tasks', 'website', 'preferences'],
     label: { en: 'Booking Agent', fr: 'Agent de Réservation', ar: 'موظف الحجوزات' },
     description: { en: 'Calendar timeline, bookings, renter directory & unit availability', fr: 'Calendrier des réservations, locataires, unités et boîte web', ar: 'جدول الحجوزات وملفات المستأجرين وتوفر الوحدات' },
-    aliases: ['reception', 'receptionist', 'staff', 'agent'],
+    aliases: ['reception', 'receptionist', 'agent'],
   },
   {
     key: 'booking_manager',
@@ -806,7 +806,7 @@ const EDUCATION_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'analytics', 'scheduler', 'members', 'shop', 'tasks', 'preferences'],
     label: { en: 'Instructor / Teacher', fr: 'Enseignant / Formateur', ar: 'أستاذ / مكون' },
     description: { en: 'Roll-call attendance kiosk, timetable, grades (tuition hidden)', fr: 'Feuille de présence, emploi du temps et notes (sans scolarité)', ar: 'تسجيل الحضور والجدول الزمني والنقاط' },
-    aliases: ['staff', 'teacher', 'coach', 'trainer'],
+    aliases: ['teacher', 'coach', 'trainer'],
   },
   {
     key: 'pedagogical_coordinator',
@@ -900,7 +900,7 @@ const FREELANCE_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'scheduler', 'analytics', 'tasks', 'preferences'],
     label: { en: 'Subcontractor / Assistant', fr: 'Sous-traitant / Assistant', ar: 'متعاون / مساعد' },
     description: { en: 'Deliverables & time tracker (proposals & finance hidden)', fr: 'Livrables et suivi du temps (devis et finances masqués)', ar: 'التسليمات وتتبع الوقت مع إخفاء المالية' },
-    aliases: ['assistant', 'freelancer', 'collaborator', 'staff'],
+    aliases: ['assistant', 'freelancer', 'collaborator'],
   },
   {
     key: 'external_accountant',
@@ -966,7 +966,7 @@ const TRADING_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'trading_dashboard', 'trading_sales', 'trading_directory', 'trading_catalog', 'trading_inventory', 'tasks', 'preferences'],
     label: { en: 'Sales Representative', fr: 'Commercial / Vendeur', ar: 'مندوب مبيعات' },
     description: { en: 'Quotes, wholesale BL/orders, client lookup & stock check', fr: 'Devis, commandes/BL, répertoire clients et consultation stock', ar: 'عروض الأسعار والطلبيات وملفات الزبائن' },
-    aliases: ['sales', 'cashier', 'staff', 'vendeur'],
+    aliases: ['sales', 'cashier', 'vendeur'],
   },
   {
     key: 'magasinier',
@@ -1099,7 +1099,7 @@ const MEDICAL_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'scheduler', 'agenda', 'members', 'finance', 'tasks', 'website', 'preferences'],
     label: { en: 'Medical Secretary', fr: 'Secrétaire Médicale', ar: 'السكرتارية الطبية' },
     description: { en: 'Waiting room queue, CNAS intake & checkout (notes masked)', fr: 'Salle d’attente, accueil CNAS et caisse (notes masquées)', ar: 'تنظيم قاعة الانتظار والاستقبال دون الملاحظات السريرية' },
-    aliases: ['reception', 'secretary', 'staff'],
+    aliases: ['reception', 'secretary'],
   },
   {
     key: 'infirmier',
@@ -1216,7 +1216,7 @@ const GARAGE_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'scheduler', 'registrations', 'members', 'shop', 'tasks', 'preferences'],
     label: { en: 'Mechanic / Technician', fr: 'Mécanicien / Technicien', ar: 'ميكانيكي' },
     description: { en: 'Bay Kanban, repair orders, vehicles & spare parts lookup', fr: 'Kanban ponts, fiches OR, véhicules et demande de pièces', ar: 'مهام الإصلاح والمركبات وطلب قطع الغيار' },
-    aliases: ['technician', 'staff'],
+    aliases: ['technician'],
   },
   {
     key: 'reception_caisse',
@@ -1457,7 +1457,7 @@ const MANUFACTURING_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'scheduler', 'registrations', 'tasks', 'preferences'],
     label: { en: 'Machine Operator', fr: 'Opérateur Machine', ar: 'عامل تشغيل الآلات' },
     description: { en: 'Workstation terminal, run timer, output & scrap declaration', fr: 'Tablette poste, chrono OF, déclaration pièces et rebuts', ar: 'واجهة الورشة وتسجيل الإنتاج والتلف' },
-    aliases: ['staff', 'worker'],
+    aliases: ['worker'],
   },
   {
     key: 'chef_atelier',
@@ -1753,7 +1753,7 @@ const LOGISTICS_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'scheduler', 'registrations', 'members', 'tasks', 'preferences'],
     label: { en: 'Courier / Driver', fr: 'Livreur / Chauffeur', ar: 'سائق التوصيل' },
     description: { en: 'Assigned route manifest, POD/OTP scanner & own parcels', fr: 'Tournée assignée, scanner POD/OTP et colis de sa tournée', ar: 'قائمة التوصيل الخاصة به ومسح رموز التسليم' },
-    aliases: ['chauffeur', 'driver', 'courier', 'staff'],
+    aliases: ['chauffeur', 'driver', 'courier'],
   },
   {
     key: 'dispatcher',
@@ -2195,11 +2195,37 @@ export function isExecutiveRole(
     return false;
   }
 
-  if (typeof roleRank === 'number' && roleRank >= 8 && (!normalized || normalized === 'staff')) {
+  if (typeof roleRank === 'number' && roleRank >= 8 && !normalized) {
     return true;
   }
 
   return false;
+}
+
+export const DEFAULT_OPERATIONAL_ROLE_BY_CATEGORY: Record<BusinessCategory, string> = {
+  membership_session: 'front_desk',
+  appointment_service: 'stylist',
+  pos_inventory: 'cashier',
+  project_milestone: 'crea',
+  rental_booking: 'booking_agent',
+  education_cohort: 'instructor',
+  freelance_solo: 'subcontractor',
+  trading_commercial: 'commercial',
+  medical_clinic: 'secretaire_medicale',
+  auto_garage: 'mecanicien',
+  real_estate: 'negociateur',
+  manufacturing_production: 'operateur',
+  legal_accounting: 'secretaire_caisse',
+  logistics_delivery: 'livreur',
+  construction_contractor: 'metreur',
+  agriculture_farming: 'magasinier',
+};
+
+export function getDefaultOperationalRoleKey(
+  category?: BusinessCategory | string
+): string {
+  const cat = normalizeCategoryKey(category);
+  return DEFAULT_OPERATIONAL_ROLE_BY_CATEGORY[cat] || 'cashier';
 }
 
 const RAW_ROLE_DEFINITIONS_BY_CATEGORY: Record<BusinessCategory, RoleDefinition[]> = {
@@ -2250,6 +2276,9 @@ export function normalizeCategoryRoleKey(
   if (needle === 'other' || needle === 'custom' || needle === 'autre' || needle === 'custom_role') {
     return 'other';
   }
+  if (needle === 'staff' || needle === 'employee' || needle === 'employe') {
+    return getDefaultOperationalRoleKey(category);
+  }
   const def = getRoleDefinition(category, rawRole);
   return def ? def.key : needle;
 }
@@ -2259,8 +2288,12 @@ export function getRoleDefinition(
   rawRole: string | undefined | null
 ): RoleDefinition | null {
   const defs = getAllRolesForCategory(category);
-  const needle = (rawRole || '').toString().trim().toLowerCase();
-  if (!needle) return null;
+  const rawNeedle = (rawRole || '').toString().trim().toLowerCase();
+  if (!rawNeedle) return null;
+  const needle =
+    rawNeedle === 'staff' || rawNeedle === 'employee' || rawNeedle === 'employe'
+      ? getDefaultOperationalRoleKey(category)
+      : rawNeedle;
 
   const exact = defs.find((d) => d.key.toLowerCase() === needle || d.staffRoleValue.toLowerCase() === needle);
   if (exact) return exact;
@@ -2371,10 +2404,14 @@ export function mapStaffRoleToSwitcherState(
   const cat = normalizeCategoryKey(category);
   const def = getRoleDefinition(cat, rawRole);
   const normalizedNeedle = (rawRole || '').toString().trim().toLowerCase();
+  const defaultKey = getDefaultOperationalRoleKey(cat);
   const isOther = def?.key === 'other' || normalizedNeedle === 'other';
+  const isLegacyStaff = normalizedNeedle === 'staff' || normalizedNeedle === 'employee' || normalizedNeedle === 'employe';
   const key = isOther
     ? 'other'
-    : def?.switcherRole || def?.key || normalizedNeedle || 'staff';
+    : isLegacyStaff
+    ? defaultKey
+    : def?.switcherRole || def?.key || normalizedNeedle || defaultKey;
 
   switch (cat) {
     case 'membership_session':

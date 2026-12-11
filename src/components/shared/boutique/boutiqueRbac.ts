@@ -1,5 +1,6 @@
 import type { BusinessCategory, PosSubRole } from '../../../types/index';
 import {
+  getDefaultScreenAccessMode,
   getEffectivePermissionContext,
   getScreenAccessMode,
   RolePermissionState,
@@ -20,7 +21,6 @@ const FRONTLINE_CASHIER_ROLES = new Set([
   'sales',
   'vendeur',
   'secretaire_caisse',
-  'staff',
 ]);
 
 const CATALOG_MANAGER_ROLES = new Set([
@@ -89,7 +89,6 @@ const CASHIER_ONLY_DENY_CATALOG_WRITE = new Set([
   'waiter',
   'stylist',
   'coach',
-  'staff',
   'kitchen',
   'mecanicien',
   'logistics_tech',
@@ -107,37 +106,32 @@ export function resolveBoutiquePermissions(
   }
 ): BoutiqueRolePermissions {
   const ctx = getEffectivePermissionContext(category, state);
-  const NON_FALLBACK_EXEC_ROLES = new Set([
-    'owner',
-    'gerant',
-    'directeur_general',
-    'admin',
-    'direction',
-    'staff',
-  ]);
-  const role =
-    ctx.normalizedRole === 'staff' &&
-    ctx.rawRole &&
-    !NON_FALLBACK_EXEC_ROLES.has(ctx.rawRole)
-      ? ctx.rawRole
-      : ctx.normalizedRole;
-  const canonicalRoleKey = normalizeCategoryRoleKey(ctx.category, role);
+  const role = normalizeCategoryRoleKey(ctx.category, ctx.effectiveRole) || ctx.normalizedRole;
   const roleDef = getRoleDefinition(ctx.category, role);
   const shopAccessMode = getScreenAccessMode(ctx.category, state, 'shop');
+  const defaultShopMode = getDefaultScreenAccessMode(ctx.category, state, 'shop');
+  const explicitRoleMap =
+    state.businessConfig?.categorySettings?.__screenAccessByRole?.[role] ||
+    state.businessConfig?.categorySettings?.__screenAccessByRole?.[ctx.normalizedRole];
+  const explicitShopMode = explicitRoleMap?.shop;
+  const isExplicitFullOverride =
+    explicitShopMode === 'full' && defaultShopMode !== 'full' && !ctx.isExecutive;
+
   const isViewOnly = shopAccessMode === 'view_only';
   const isDenied = shopAccessMode === 'none';
 
   const isReadOnlyAuditor = Boolean(
     isViewOnly ||
-      roleDef?.isReadOnlyAuditor ||
-      role === 'hq_auditor' ||
-      role === 'hq_controller' ||
-      role === 'fleet_auditor' ||
-      role === 'credit_controller'
+      (!isExplicitFullOverride &&
+        (roleDef?.isReadOnlyAuditor ||
+          role === 'hq_auditor' ||
+          role === 'hq_controller' ||
+          role === 'fleet_auditor' ||
+          role === 'credit_controller'))
   );
   const isExecutive = ctx.isExecutive;
   const isUnrestrictedOther =
-    canonicalRoleKey === 'other' && shopAccessMode === 'full';
+    role === 'other' && shopAccessMode === 'full';
 
   const isWaiter = role === 'waiter' || state.activePosSubRole === 'waiter';
   const isKitchen = role === 'kitchen' || state.activePosSubRole === 'kitchen';
@@ -160,44 +154,43 @@ export function resolveBoutiquePermissions(
     isExecutive ||
     (!isDenied &&
       !isReadOnlyAuditor &&
-      !isKitchen &&
-      !isWorkshopTechOnly &&
-      !isStockOnly &&
-      (isUnrestrictedOther ||
-        hasFullScreenGrant ||
-        FRONTLINE_CASHIER_ROLES.has(role) ||
-        isWaiter ||
-        role === 'optician' ||
-        CATALOG_MANAGER_ROLES.has(role)));
+      (isExplicitFullOverride ||
+        isUnrestrictedOther ||
+        (!isKitchen &&
+          !isWorkshopTechOnly &&
+          !isStockOnly &&
+          (hasFullScreenGrant ||
+            FRONTLINE_CASHIER_ROLES.has(role) ||
+            isWaiter ||
+            role === 'optician' ||
+            CATALOG_MANAGER_ROLES.has(role)))));
 
-  const canSettleCash = canUseCaisse && !isWaiter && !isKitchen;
+  const canSettleCash =
+    canUseCaisse &&
+    (isExecutive || isUnrestrictedOther || isExplicitFullOverride || (!isWaiter && !isKitchen));
 
-  const canViewCatalogue =
-    isExecutive ||
-    (!isDenied &&
-      (shopAccessMode !== 'none' ||
-        canUseCaisse ||
-        isStockOnly ||
-        isWorkshopTechOnly ||
-        isReadOnlyAuditor));
+  const canViewCatalogue = isExecutive || !isDenied;
 
   const canManageCatalogue =
     isExecutive ||
     (!isDenied &&
       !isReadOnlyAuditor &&
       hasFullScreenGrant &&
-      !CASHIER_ONLY_DENY_CATALOG_WRITE.has(role) &&
-      (isUnrestrictedOther || CATALOG_MANAGER_ROLES.has(role)));
+      (isUnrestrictedOther ||
+        isExplicitFullOverride ||
+        (!CASHIER_ONLY_DENY_CATALOG_WRITE.has(role) && CATALOG_MANAGER_ROLES.has(role))));
 
   const canViewSuppliers =
     isExecutive ||
     (!isDenied &&
-      !FRONTLINE_CASHIER_ROLES.has(role) &&
-      !isWaiter &&
-      !isKitchen &&
-      !isWorkshopTechOnly &&
       !isReadOnlyAuditor &&
-      (isUnrestrictedOther || SUPPLIER_ACCESS_ROLES.has(role)));
+      (isUnrestrictedOther ||
+        isExplicitFullOverride ||
+        (!FRONTLINE_CASHIER_ROLES.has(role) &&
+          !isWaiter &&
+          !isKitchen &&
+          !isWorkshopTechOnly &&
+          SUPPLIER_ACCESS_ROLES.has(role))));
 
   const canManageSuppliers = canViewSuppliers && !isReadOnlyAuditor;
 
@@ -205,15 +198,15 @@ export function resolveBoutiquePermissions(
     ctx.category === 'pos_inventory' &&
     !isDenied &&
     !isReadOnlyAuditor &&
-    !isStockOnly &&
     (isExecutive ||
       isUnrestrictedOther ||
-      isWaiter ||
-      isKitchen ||
-      role === 'cashier' ||
-      role === 'shift_supervisor' ||
-      role === 'branch_manager' ||
-      role === 'staff');
+      isExplicitFullOverride ||
+      (!isStockOnly &&
+        (isWaiter ||
+          isKitchen ||
+          role === 'cashier' ||
+          role === 'shift_supervisor' ||
+          role === 'branch_manager')));
 
   const canEditReceiptSettings =
     ctx.category === 'pos_inventory' &&
@@ -227,6 +220,7 @@ export function resolveBoutiquePermissions(
   const requiresPinForSensitive =
     !isExecutive &&
     !isUnrestrictedOther &&
+    !isExplicitFullOverride &&
     (FRONTLINE_CASHIER_ROLES.has(role) || role === 'cashier');
 
   return {

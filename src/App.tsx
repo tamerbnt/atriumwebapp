@@ -39,6 +39,8 @@ import { AccessRestrictedView } from './components/common/AccessRestrictedView';
 import {
   canAccessRoute,
   getEffectivePermissionContext,
+  getScreenAccessMode,
+  isLaw1807OnlySettingsRole,
   recordRouteAccessDenied,
   resolveSemanticRoute,
   type RolePermissionState,
@@ -49,7 +51,7 @@ import {
   createDefaultSecurityPolicy,
   evaluateSessionIdleTimeout,
   isSensitiveVerticalScreen,
-} from './utils/rbacEngine';
+} from './utils/securityPolicy';
 import { isPhase2_5Enabled } from './config/featureFlags';
 import { isDemoModeEnabled } from './lib/supabase/tenantContext';
 import { GuidePortalOverlay } from './guide/components/GuidePortalOverlay';
@@ -254,7 +256,7 @@ const AtriumIntroOverlay = React.lazy(() =>
   import('./components/ui/AtriumIntroOverlay').then((m) => ({ default: m.AtriumIntroOverlay }))
 );
 import { AppleOverscrollProvider } from './components/common/AppleOverscrollProvider';
-import { ChevronDown, Focus } from 'lucide-react';
+import { ChevronDown, Eye, Focus } from 'lucide-react';
 import { useTranslation } from './utils/useTranslation';
 import {
   applyFacilityAccentCssVars,
@@ -356,7 +358,6 @@ export default function App() {
     activeMedicalRole,
     activeRentalRole,
     activeFreelanceRole,
-    rbacPermissions,
     regionalBranchAssignments,
     securityPolicyByBusiness,
     sessionLockState,
@@ -381,7 +382,6 @@ export default function App() {
       activeMedicalRole: s.activeMedicalRole,
       activeRentalRole: s.activeRentalRole,
       activeFreelanceRole: s.activeFreelanceRole,
-      rbacPermissions: s.rbacPermissions,
       regionalBranchAssignments: s.regionalBranchAssignments || [],
       securityPolicyByBusiness: s.securityPolicyByBusiness,
       sessionLockState: s.sessionLockState,
@@ -786,14 +786,6 @@ export default function App() {
     [currentBusiness?.category]
   );
 
-  const currentRbacMatrix = useMemo(
-    () =>
-      (rbacPermissions || []).filter(
-        (r) => r.businessId === currentBusinessId && !r.deletedAt
-      ),
-    [rbacPermissions, currentBusinessId]
-  );
-
   const currentSecurityPolicy = useMemo(
     () =>
       securityPolicyByBusiness?.[currentBusinessId] ||
@@ -826,7 +818,6 @@ export default function App() {
       activeMedicalRole,
       activeRentalRole,
       activeFreelanceRole,
-      rbacMatrix: currentRbacMatrix,
       regionalBranchAssignments,
       businessConfig: currentBusinessConfig,
     }),
@@ -851,7 +842,6 @@ export default function App() {
       activeMedicalRole,
       activeRentalRole,
       activeFreelanceRole,
-      currentRbacMatrix,
       regionalBranchAssignments,
       currentBusinessConfig,
     ]
@@ -883,6 +873,14 @@ export default function App() {
         isDev: import.meta.env.DEV,
       }),
     [canonicalCategory, permissionState, activeScreen]
+  );
+
+  const activeScreenAccessMode = useMemo(
+    () =>
+      getScreenAccessMode(canonicalCategory, permissionState, resolvedScreen, {
+        isDev: import.meta.env.DEV,
+      }),
+    [canonicalCategory, permissionState, resolvedScreen]
   );
 
   // Plan-aware app-open Upgrade Modal orchestrator with First-Run Guide priority gate
@@ -1268,14 +1266,10 @@ export default function App() {
     }
     if (resolvedScreen === 'dashboard') {
       return (
-        activeMembershipRole === 'staff' ||
         activeMembershipRole === 'front_desk' ||
-        activeAppointmentRole === 'staff' ||
         activeAppointmentRole === 'stylist' ||
-        activePosRole === 'staff' ||
         activePosRole === 'waiter' ||
         activePosRole === 'kitchen' ||
-        activeEducationRole === 'staff' ||
         activeEducationRole === 'instructor' ||
         activeGarageRole === 'mecanicien' ||
         activeGarageRole === 'magasinier' ||
@@ -1326,7 +1320,10 @@ export default function App() {
       return (
         <SettingsScreen
           onOpenVoucherModal={handleOpenVoucherModal}
-          preferencesOnly={!permissionCtx.isExecutive}
+          preferencesOnly={
+            getScreenAccessMode(canonicalCategory, permissionState, 'settings') === 'none' &&
+            !isLaw1807OnlySettingsRole(canonicalCategory, permissionState)
+          }
         />
       );
     }
@@ -1459,13 +1456,7 @@ export default function App() {
         case 'shop':
           return <ProjectComptaView initialTab="payroll" />;
         case 'history':
-          return permissionCtx.isExecutive ||
-            activePmRole === 'direction' ||
-            activePmRole === 'cfo_auditor' ? (
-            <ProjectHistoryView />
-          ) : (
-            renderRestrictedFallback()
-          );
+          return <ProjectHistoryView />;
         default:
           return renderRestrictedFallback();
       }
@@ -1520,25 +1511,13 @@ export default function App() {
 
     const isEducation = canonicalCategory === 'education_cohort';
     if (isEducation) {
-      if (activeEducationRole === 'staff' || activeEducationRole === 'instructor') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-          case 'analytics':
-            return <AcademyRollCallKiosk />;
-          case 'scheduler':
-            return <EducationTimetableView />;
-          case 'members':
-            return <EducationStudentsView />;
-          case 'shop':
-            return <EducationCohortsView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
       switch (resolvedScreen) {
         case 'dashboard':
-          return <EducationDashboardView />;
+          return activeEducationRole === 'instructor' ? (
+            <AcademyRollCallKiosk />
+          ) : (
+            <EducationDashboardView />
+          );
         case 'scheduler':
           return <EducationTimetableView />;
         case 'members':
@@ -1546,7 +1525,11 @@ export default function App() {
         case 'shop':
           return <EducationCohortsView />;
         case 'analytics':
-          return <EducationAttendanceView />;
+          return activeEducationRole === 'instructor' ? (
+            <AcademyRollCallKiosk />
+          ) : (
+            <EducationAttendanceView />
+          );
         case 'finance':
           return <EducationFinanceView />;
         case 'history':
@@ -1612,34 +1595,10 @@ export default function App() {
     }
 
     if (canonicalCategory === 'auto_garage') {
-      if (activeGarageRole === 'mecanicien') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-          case 'scheduler':
-          case 'registrations':
-            return <AutoGarageOrdersView />;
-          case 'members':
-            return <AutoGarageVehiclesView />;
-          case 'shop':
-            return <AutoGaragePartsView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-      if (activeGarageRole === 'magasinier') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-          case 'shop':
-            return <AutoGaragePartsView />;
-          case 'scheduler':
-          case 'registrations':
-            return <AutoGarageOrdersView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
       switch (resolvedScreen) {
         case 'dashboard':
+          if (activeGarageRole === 'mecanicien') return <AutoGarageOrdersView />;
+          if (activeGarageRole === 'magasinier') return <AutoGaragePartsView />;
           return <AutoGarageDashboardView />;
         case 'scheduler':
         case 'registrations':
@@ -1653,32 +1612,13 @@ export default function App() {
         case 'finance':
           return <AutoGarageBillingView />;
         case 'history':
-          return activeGarageRole === 'reception' || activeGarageRole === 'caisse' ? (
-            renderRestrictedFallback()
-          ) : (
-            <AutoGarageHistoryView />
-          );
+          return <AutoGarageHistoryView />;
         default:
           return renderRestrictedFallback();
       }
     }
 
     if (canonicalCategory === 'real_estate') {
-      // Role-specific screen permission guards
-      if (activeRealEstateRole === 'negociateur') {
-        if (resolvedScreen === 'finance') {
-          return renderRestrictedFallback();
-        }
-      } else if (activeRealEstateRole === 'gestionnaire_locatif') {
-        if (resolvedScreen === 'realestate_mandates' || resolvedScreen === 'shop') {
-          return renderRestrictedFallback();
-        }
-      } else if (activeRealEstateRole === 'notaire_compta') {
-        if (resolvedScreen === 'registrations' || resolvedScreen === 'members') {
-          return renderRestrictedFallback();
-        }
-      }
-
       switch (resolvedScreen) {
         case 'dashboard':
           return <RealEstateDashboardView />;
@@ -1696,86 +1636,20 @@ export default function App() {
         case 'finance':
           return <RealEstateFinanceView />;
         case 'history':
-          return permissionCtx.isExecutive ||
-            activeRealEstateRole === 'direction' ||
-            activeRealEstateRole === 'branch_director' ||
-            activeRealEstateRole === 'compliance_notary_auditor' ? (
-            <RealEstateHistoryView />
-          ) : (
-            renderRestrictedFallback()
-          );
+          return <RealEstateHistoryView />;
         default:
           return renderRestrictedFallback();
       }
     }
 
     if (canonicalCategory === 'manufacturing_production') {
-      // Role-specific screen permission guards & specialized routing
-      if (activeManufacturingRole === 'operateur') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <ManufacturingWorkstationView />;
-          case 'scheduler':
-          case 'registrations':
-            return <ManufacturingOrdersView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      if (activeManufacturingRole === 'magasinier') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <ManufacturingDashboardView />;
-          case 'clients':
-            return <ManufacturingClientsView />;
-          case 'shop':
-          case 'members':
-          case 'finance':
-            return <ManufacturingMaterialsView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      if (activeManufacturingRole === 'qualite') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <ManufacturingDashboardView />;
-          case 'scheduler':
-          case 'registrations':
-            return <ManufacturingOrdersView />;
-          case 'finance':
-            return <ManufacturingQcView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      if (activeManufacturingRole === 'chef_atelier') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <ManufacturingDashboardView />;
-          case 'scheduler':
-          case 'registrations':
-            return <ManufacturingOrdersView />;
-          case 'shop':
-            return <ManufacturingBomView />;
-          case 'members':
-            return <ManufacturingMaterialsView />;
-          case 'clients':
-            return <ManufacturingClientsView />;
-          case 'finance':
-            return <ManufacturingQcView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      // Default: Gérant (Full access)
       switch (resolvedScreen) {
         case 'dashboard':
-          return <ManufacturingDashboardView />;
+          return activeManufacturingRole === 'operateur' ? (
+            <ManufacturingWorkstationView />
+          ) : (
+            <ManufacturingDashboardView />
+          );
         case 'scheduler':
         case 'registrations':
           return <ManufacturingOrdersView />;
@@ -1795,24 +1669,13 @@ export default function App() {
     }
 
     if (canonicalCategory === 'legal_accounting') {
-      if (activeLegalRole === 'secretaire_caisse') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-          case 'finance':
-            return <LegalTrustView />;
-          case 'members':
-            return <LegalMattersView />;
-          case 'clients':
-            return <LegalClientsView />;
-          case 'scheduler':
-            return <LegalHearingsView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
       switch (resolvedScreen) {
         case 'dashboard':
-          return <LegalDashboardView />;
+          return activeLegalRole === 'secretaire_caisse' ? (
+            <LegalTrustView />
+          ) : (
+            <LegalDashboardView />
+          );
         case 'members':
           return <LegalMattersView />;
         case 'clients':
@@ -1867,9 +1730,9 @@ export default function App() {
         </div>
       );
 
-      if (activeLogisticsRole === 'hub_sorter') {
-        switch (resolvedScreen) {
-          case 'dashboard':
+      switch (resolvedScreen) {
+        case 'dashboard':
+          if (activeLogisticsRole === 'hub_sorter') {
             return (
               <>
                 {renderRoleScannerDashboardHeader(
@@ -1879,19 +1742,8 @@ export default function App() {
                 <LogisticsScannerView />
               </>
             );
-          case 'registrations':
-            return <LogisticsScannerView />;
-          case 'members':
-            return <LogisticsShipmentsView />;
-          case 'scheduler':
-            return <LogisticsManifestsView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-      if (activeLogisticsRole === 'stop_desk_agent') {
-        switch (resolvedScreen) {
-          case 'dashboard':
+          }
+          if (activeLogisticsRole === 'stop_desk_agent') {
             return (
               <>
                 {renderRoleScannerDashboardHeader(
@@ -1901,22 +1753,7 @@ export default function App() {
                 <LogisticsScannerView />
               </>
             );
-          case 'registrations':
-            return <LogisticsScannerView />;
-          case 'members':
-            return <LogisticsShipmentsView />;
-          case 'clients':
-            return <LogisticsClientsView />;
-          case 'scheduler':
-            return <LogisticsManifestsView />;
-          case 'finance':
-            return <LogisticsCodView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-      switch (resolvedScreen) {
-        case 'dashboard':
+          }
           return <LogisticsDashboardView />;
         case 'members':
           return <LogisticsShipmentsView />;
@@ -1929,34 +1766,20 @@ export default function App() {
         case 'finance':
           return <LogisticsCodView />;
         case 'history':
-          return activeLogisticsRole === 'dispatcher' ? (
-            renderRestrictedFallback()
-          ) : (
-            <LogisticsHistoryView />
-          );
+          return <LogisticsHistoryView />;
         default:
           return renderRestrictedFallback();
       }
     }
 
     if (canonicalCategory === 'construction_contractor') {
-      if (activeContractorRole === 'chef_chantier') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-          case 'scheduler':
-            return <ContractorDailyLogsView />;
-          case 'members':
-          case 'registrations':
-            return <ContractorSitesView />;
-          case 'shop':
-            return <ContractorBoqView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
       switch (resolvedScreen) {
         case 'dashboard':
-          return <ContractorDashboardView />;
+          return activeContractorRole === 'chef_chantier' ? (
+            <ContractorDailyLogsView />
+          ) : (
+            <ContractorDashboardView />
+          );
         case 'members':
         case 'registrations':
           return <ContractorSitesView />;
@@ -1969,82 +1792,13 @@ export default function App() {
         case 'finance':
           return <ContractorBillingView />;
         case 'history':
-          return permissionCtx.isExecutive ||
-            activeContractorRole === 'gerant' ||
-            activeContractorRole === 'directeur_travaux' ||
-            activeContractorRole === 'comptable' ? (
-            <ContractorHistoryView />
-          ) : (
-            renderRestrictedFallback()
-          );
+          return <ContractorHistoryView />;
         default:
           return renderRestrictedFallback();
       }
     }
 
     if (canonicalCategory === 'agriculture_farming') {
-      // Role-specific screen permission guards & specialized routing
-      if (activeAgriRole === 'chef_culture') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <AgricultureDashboardView />;
-          case 'members':
-            return <AgricultureParcelsView />;
-          case 'clients':
-            return <AgricultureClientsView />;
-          case 'scheduler':
-            return <AgricultureCyclesView />;
-          case 'shop':
-            return <AgricultureHarvestView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      if (activeAgriRole === 'zootechnicien') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <AgricultureDashboardView />;
-          case 'registrations':
-            return <AgricultureLivestockView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      if (activeAgriRole === 'magasinier') {
-        switch (resolvedScreen) {
-          case 'shop':
-            return <AgricultureHarvestView />;
-          case 'clients':
-            return <AgricultureClientsView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      if (activeAgriRole === 'comptable_agricole' || (activeAgriRole as string) === 'comptable') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <AgricultureDashboardView />;
-          case 'members':
-            return <AgricultureParcelsView />;
-          case 'clients':
-            return <AgricultureClientsView />;
-          case 'scheduler':
-            return <AgricultureCyclesView />;
-          case 'shop':
-            return <AgricultureHarvestView />;
-          case 'finance':
-            return <AgricultureWholesaleView />;
-          case 'history':
-            return <AgricultureHistoryView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      // Default: Gérant / Exploitant Agricole (Full macro access)
       switch (resolvedScreen) {
         case 'dashboard':
           return <AgricultureDashboardView />;
@@ -2069,44 +1823,11 @@ export default function App() {
 
     const isMembership = canonicalCategory === 'membership_session';
     if (isMembership) {
-      if (activeMembershipRole === 'staff') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <GymFrontDeskKiosk />;
-          case 'members':
-            return (
-              <MembershipMembersView
-                onAddMember={handleOpenAddMember}
-                onEditMember={handleOpenEditMember}
-              />
-            );
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      if (activeMembershipRole === 'front_desk') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <GymFrontDeskKiosk />;
-          case 'members':
-            return (
-              <MembershipMembersView
-                onAddMember={handleOpenAddMember}
-                onEditMember={handleOpenEditMember}
-              />
-            );
-          case 'scheduler':
-            return <MembershipSchedulerView />;
-          case 'shop':
-            return <MembershipShopView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
       switch (resolvedScreen) {
         case 'dashboard':
+          if (activeMembershipRole === 'front_desk') {
+            return <GymFrontDeskKiosk />;
+          }
           return (
             <MembershipDashboardView
               onAddMember={handleOpenAddMember}
@@ -2142,26 +1863,11 @@ export default function App() {
 
     const isAppointment = canonicalCategory === 'appointment_service';
     if (isAppointment) {
-      if (activeAppointmentRole === 'staff' || activeAppointmentRole === 'stylist') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-            return <SalonQuickChairKiosk />;
-          case 'scheduler':
-            return <AppointmentScheduleView />;
-          case 'members':
-            return (
-              <AppointmentClientsView
-                onAddMember={handleOpenAddMember}
-                onEditMember={handleOpenEditMember}
-              />
-            );
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
       switch (resolvedScreen) {
         case 'dashboard':
+          if (activeAppointmentRole === 'stylist') {
+            return <SalonQuickChairKiosk />;
+          }
           return (
             <AppointmentDashboardView
               onAddMember={handleOpenAddMember}
@@ -2192,36 +1898,14 @@ export default function App() {
 
     const isPOS = canonicalCategory === 'pos_inventory';
     if (isPOS) {
-      if (activePosRole === 'kitchen') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-          case 'registrations':
-          case 'members':
-            return <PosOrdersView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
-      if (activePosRole === 'staff' || activePosRole === 'waiter') {
-        switch (resolvedScreen) {
-          case 'dashboard':
-          case 'shop':
-            return <PosRegisterView initialTab="register" />;
-          case 'scheduler':
-            return <PosInventoryView />;
-          case 'registrations':
-          case 'members':
-            return <PosOrdersView />;
-          case 'clients':
-            return <PosClientsView />;
-          default:
-            return renderRestrictedFallback();
-        }
-      }
-
       switch (resolvedScreen) {
         case 'dashboard':
+          if (activePosRole === 'kitchen') {
+            return <PosOrdersView />;
+          }
+          if (activePosRole === 'waiter') {
+            return <PosRegisterView initialTab="register" />;
+          }
           return (
             <PosDashboardView
               onAddMember={handleOpenAddMember}
@@ -2229,10 +1913,11 @@ export default function App() {
             />
           );
         case 'shop':
-          return <PosRegisterView />;
+          return <PosRegisterView initialTab={activePosRole === 'waiter' ? 'register' : undefined} />;
         case 'scheduler':
           return <PosInventoryView />;
         case 'registrations':
+        case 'members':
           return <PosOrdersView />;
         case 'clients':
           return <PosClientsView />;
@@ -2240,8 +1925,6 @@ export default function App() {
           return <PosFinanceView />;
         case 'history':
           return <PosHistoryView />;
-        case 'members':
-          return <PosOrdersView />;
         case 'analytics':
           return (
             <PosDashboardView
@@ -2541,6 +2224,24 @@ export default function App() {
               className="relative w-full min-h-full flex flex-col p-[var(--container-pad)]"
             >
               <ScreenFocusProvider eligible={isFocusEligibleScreen}>
+                {isRouteAllowed &&
+                  activeScreenAccessMode === 'view_only' &&
+                  resolvedScreen !== 'preferences' && (
+                    <div
+                      role="status"
+                      data-testid="view-only-screen-banner"
+                      className="mb-3 px-3.5 py-2 rounded-[var(--rad-ctl,10px)] border border-[var(--line)] bg-[var(--warn-bg)] text-[var(--warn-fg)] flex items-center gap-2.5 t-small font-medium"
+                    >
+                      <Eye size={16} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+                      <span>
+                        {language === 'ar'
+                          ? 'صلاحية عرض فقط — التعديلات معطلة لدورك في هذه الشاشة'
+                          : language === 'fr'
+                          ? 'Accès en lecture seule — les modifications sont désactivées pour votre rôle sur cet écran'
+                          : 'View-only access — changes are disabled for your role on this screen'}
+                      </span>
+                    </div>
+                  )}
                 <React.Suspense
                   fallback={
                     <ScreenSuspenseFallback

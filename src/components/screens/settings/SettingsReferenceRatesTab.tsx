@@ -37,14 +37,17 @@ import {
 } from '../../../lib/supabase/services/referenceDataService';
 import { DEFAULT_TARIFF_RULES, type TariffRule, type WilayaZone } from '../../../utils/logisticsRules';
 import { WilayaTariffModal } from '../logistics/WilayaTariffModal';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 
 interface SettingsReferenceRatesTabProps {
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
 export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps> = ({
+  isViewOnly = false,
   focusSection,
   onClearFocus,
 }) => {
@@ -57,6 +60,9 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
     }),
     shallowEqualObjects
   );
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsMode = useScreenAccessMode('settings');
+  const readOnly = Boolean(isViewOnly) || isReadOnlyAuditor || settingsMode === 'view_only';
   const capabilities = useMemo(
     () => resolveCategoryCapabilities(currentBusiness?.category, 'owner', currentBusinessConfig),
     [currentBusiness?.category, currentBusinessConfig]
@@ -269,6 +275,7 @@ export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps>
             type="button"
             variant="primary"
             size="sm"
+            disabled={readOnly}
             onClick={() => setIsTariffModalOpen(true)}
             icon={<MapPin size={16} strokeWidth={2} aria-hidden="true" />}
           >

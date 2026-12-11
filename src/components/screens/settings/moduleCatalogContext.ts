@@ -699,10 +699,10 @@ export function evaluateDeactivationImpact(
   // 2. Category-specific Screen & Compound Gates (exact match with resolveCategoryCapabilities.ts)
   switch (canonicalCategory) {
     case 'membership_session':
-      if (moduleId === 'coach_schedule' && !orgCapabilities.isModuleEnabled('court_resource_booking', false)) {
+      if (moduleId === 'coach_schedule' && !orgCapabilities.isModuleEnabled('court_resource_booking')) {
         affectedScreens.push(screenName('scheduler'));
       }
-      if (moduleId === 'court_resource_booking' && !orgCapabilities.isModuleEnabled('coach_schedule', false)) {
+      if (moduleId === 'court_resource_booking' && !orgCapabilities.isModuleEnabled('coach_schedule')) {
         affectedScreens.push(screenName('scheduler'));
       }
       if (moduleId === 'pro_shop') {
@@ -717,10 +717,10 @@ export function evaluateDeactivationImpact(
       break;
 
     case 'project_milestone':
-      if (moduleId === 'posm_print' && !orgCapabilities.isModuleEnabled('bat_proofing', false)) {
+      if (moduleId === 'posm_print' && !orgCapabilities.isModuleEnabled('bat_proofing')) {
         affectedScreens.push(screenName('pm_crea_production'));
       }
-      if (moduleId === 'bat_proofing' && !orgCapabilities.isModuleEnabled('posm_print', false)) {
+      if (moduleId === 'bat_proofing' && !orgCapabilities.isModuleEnabled('posm_print')) {
         affectedScreens.push(screenName('pm_crea_production'));
       }
       break;
@@ -728,11 +728,11 @@ export function evaluateDeactivationImpact(
     case 'trading_commercial':
       if (
         (moduleId === 'stock' &&
-          !orgCapabilities.isModuleEnabled('wms_inventory', false) &&
-          !orgCapabilities.isModuleEnabled('commercial_docs', false)) ||
+          !orgCapabilities.isModuleEnabled('wms_inventory') &&
+          !orgCapabilities.isModuleEnabled('commercial_docs')) ||
         (moduleId === 'wms_inventory' &&
-          !orgCapabilities.isModuleEnabled('stock', false) &&
-          !orgCapabilities.isModuleEnabled('commercial_docs', false))
+          !orgCapabilities.isModuleEnabled('stock') &&
+          !orgCapabilities.isModuleEnabled('commercial_docs'))
       ) {
         affectedScreens.push(screenName('trading_purchases'));
       }
@@ -745,7 +745,7 @@ export function evaluateDeactivationImpact(
       break;
 
     case 'construction_contractor':
-      if (moduleId === 'full_boq_tenders' && !orgCapabilities.isModuleEnabled('material_requisitions', false)) {
+      if (moduleId === 'full_boq_tenders' && !orgCapabilities.isModuleEnabled('material_requisitions')) {
         affectedScreens.push(screenName('shop'));
       }
       break;
@@ -761,10 +761,10 @@ export function evaluateDeactivationImpact(
   }
 
   // 3. Cross-Screen Feature / Studio / Scanner Channel Gates
-  if (moduleId === 'wilaya_tariffs' && !orgCapabilities.isModuleEnabled('driver_rounds', false)) {
+  if (moduleId === 'wilaya_tariffs' && !orgCapabilities.isModuleEnabled('driver_rounds')) {
     affectedFeatures.push(L('58-Wilaya Tariffs grid in Reference Rates', 'Grille 58 Wilayas dans Tarifs de référence', 'جدول أسعار 58 ولاية في الأسعار المرجعية'));
   }
-  if (moduleId === 'driver_rounds' && !orgCapabilities.isModuleEnabled('wilaya_tariffs', false) && canonicalCategory !== 'logistics_delivery') {
+  if (moduleId === 'driver_rounds' && !orgCapabilities.isModuleEnabled('wilaya_tariffs') && canonicalCategory !== 'logistics_delivery') {
     affectedFeatures.push(L('58-Wilaya Tariffs grid & AWB shipping preset', 'Grille 58 Wilayas & bordereaux AWB', 'تسعيرة 58 ولاية وبوليصات الشحن'));
   }
 

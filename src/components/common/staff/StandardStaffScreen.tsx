@@ -208,14 +208,14 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
               },
             ]
           : []),
-        {
+      ];
+      if (foundation.canCreate) {
+        acts.push({
           id: 'punch',
           label: isAr ? 'تسجيل الحضور' : isEn ? 'Clock In / Out' : 'Pointer entrée/sortie',
           icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => foundation.handlePunchPointage(s.id),
-        },
-      ];
-      if (foundation.canCreate) {
+        });
         acts.push({
           id: 'edit',
           label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
@@ -254,22 +254,26 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
               },
             ]
           : []),
-        {
-          id: 'punch',
-          label: s.isClockedInToday
-            ? isAr
-              ? 'خروج'
-              : isEn
-              ? 'Clock Out'
-              : 'Sortie'
-            : isAr
-            ? 'دخول'
-            : isEn
-            ? 'Clock In'
-            : 'Pointer',
-          icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          onClick: () => foundation.handlePunchPointage(s.id),
-        },
+        ...(foundation.canCreate
+          ? [
+              {
+                id: 'punch',
+                label: s.isClockedInToday
+                  ? isAr
+                    ? 'خروج'
+                    : isEn
+                    ? 'Clock Out'
+                    : 'Sortie'
+                  : isAr
+                  ? 'دخول'
+                  : isEn
+                  ? 'Clock In'
+                  : 'Pointer',
+                icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+                onClick: () => foundation.handlePunchPointage(s.id),
+              },
+            ]
+          : []),
         {
           id: 'pin',
           label: foundation.pinnedStaffIds.has(s.id)
@@ -300,7 +304,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
       }
       return acts;
     },
-    [foundation, isAr, isEn]
+    [foundation, isAr, isEn, capabilities.supportsStaffBadgeCard]
   );
 
   if (!foundation.hasAccess) {
@@ -371,7 +375,9 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
           onViewModeChange={foundation.setViewMode}
           onViewTransitionSettle={viewTransition.notifySettled}
           onOpenCreate={foundation.handleOpenCreate}
-          onOpenPointage={() => foundation.setIsPointageScannerOpen(true)}
+          onOpenPointage={
+            foundation.canCreate ? () => foundation.setIsPointageScannerOpen(true) : undefined
+          }
           canCreate={foundation.canCreate}
           language={language}
           newStaffButtonLabel={newStaffButtonLabel}
@@ -426,37 +432,48 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
           onEdit={foundation.canCreate ? (item) => foundation.handleOpenEdit(item) : undefined}
           onDelete={foundation.canCreate ? foundation.handleDeleteStaff : undefined}
           onBulkDelete={foundation.canCreate ? foundation.handleBulkDelete : undefined}
-          bulkCustomActions={[
-            {
-              id: 'punch_in',
-              label: isAr ? 'تسجيل حضور' : isEn ? 'Punch In' : 'Pointer Présents',
-              onClick: foundation.handleBulkPointage,
-            },
-            ...(capabilities.supportsStaffBadgeCard
-              ? [
-                  {
-                    id: 'staff_badges',
-                    label: isAr ? 'بطاقات CR80' : isEn ? 'Smart Badges' : 'Badges CR80',
-                    onClick: () => {
-                      const picked = foundation.filteredStaff.filter((s) =>
-                        foundation.selectedStaffIds.has(s.id)
-                      );
-                      if (picked.length > 0) setBatchBadgeStaff(picked);
+          bulkCustomActions={(() => {
+            const actions = [
+              ...(foundation.canCreate
+                ? [
+                    {
+                      id: 'punch_in',
+                      label: isAr ? 'تسجيل حضور' : isEn ? 'Punch In' : 'Pointer Présents',
+                      onClick: foundation.handleBulkPointage,
                     },
-                  },
-                ]
-              : []),
-            {
-              id: 'on_leave',
-              label: isAr ? 'تحويل لعطلة' : isEn ? 'Set On Leave' : 'Mettre en Congé',
-              onClick: () => foundation.handleBulkStatusChange('on_leave'),
-            },
-            {
-              id: 'frozen',
-              label: isAr ? 'تجميد مؤقت' : isEn ? 'Suspend' : 'Suspendre',
-              onClick: () => foundation.handleBulkStatusChange('frozen'),
-            },
-          ]}
+                  ]
+                : []),
+              ...(capabilities.supportsStaffBadgeCard
+                ? [
+                    {
+                      id: 'staff_badges',
+                      label: isAr ? 'بطاقات CR80' : isEn ? 'Smart Badges' : 'Badges CR80',
+                      onClick: () => {
+                        const picked = foundation.filteredStaff.filter((s) =>
+                          foundation.selectedStaffIds.has(s.id)
+                        );
+                        if (picked.length > 0) setBatchBadgeStaff(picked);
+                      },
+                    },
+                  ]
+                : []),
+              ...(foundation.canCreate
+                ? [
+                    {
+                      id: 'on_leave',
+                      label: isAr ? 'تحويل لعطلة' : isEn ? 'Set On Leave' : 'Mettre en Congé',
+                      onClick: () => foundation.handleBulkStatusChange('on_leave'),
+                    },
+                    {
+                      id: 'frozen',
+                      label: isAr ? 'تجميد مؤقت' : isEn ? 'Suspend' : 'Suspendre',
+                      onClick: () => foundation.handleBulkStatusChange('frozen'),
+                    },
+                  ]
+                : []),
+            ];
+            return actions.length > 0 ? actions : undefined;
+          })()}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -468,10 +485,14 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         isOpen={foundation.isDrawerOpen}
         onClose={foundation.handleCloseDrawer}
         onSelectStaff={(nextStaff) => foundation.handleOpenDrawer(nextStaff)}
-        onEdit={(member) => {
-          foundation.handleCloseDrawer();
-          foundation.handleOpenEdit(member);
-        }}
+        onEdit={
+          foundation.canCreate
+            ? (member) => {
+                foundation.handleCloseDrawer();
+                foundation.handleOpenEdit(member);
+              }
+            : undefined
+        }
         currentCategory={category}
       />
 

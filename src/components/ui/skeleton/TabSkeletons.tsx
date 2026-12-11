@@ -650,8 +650,8 @@ export const SecurityRbacTabSkeleton: React.FC<{ subTab: string }> = ({ subTab }
     );
   }
   return (
-    <div role="status" aria-label="Loading RBAC permission matrix" className="flex flex-col gap-4">
-      <span className="sr-only">Loading permissions...</span>
+    <div role="status" aria-label="Loading security settings" className="flex flex-col gap-4">
+      <span className="sr-only">Loading security settings...</span>
       <div data-sq="panel" className="bg-[var(--pod)] p-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SkeletonText size="lg" width={200} />

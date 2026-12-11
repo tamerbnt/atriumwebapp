@@ -12,8 +12,8 @@ import {
   shallowEqualObjects,
   selectCurrentServicesFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentProductsFromState,
-  selectCurrentRbacPermissionsFromState,
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
@@ -50,7 +50,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
     products,
     currentBranch,
     activeAppointmentRole,
-    rbacMatrix,
+    currentBusinessConfig,
     language,
   } = useAtriumSelector(
     (s) => ({
@@ -60,7 +60,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
       products: selectCurrentProductsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       activeAppointmentRole: s.activeAppointmentRole || 'owner',
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       language: s.language,
     }),
     shallowEqualObjects
@@ -83,9 +83,9 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
         accountId: account?.id,
         branchId: currentBranch?.id,
         activeAppointmentRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
-    [currentUser, account?.id, currentBranch?.id, activeAppointmentRole, rbacMatrix]
+    [currentUser, account?.id, currentBranch?.id, activeAppointmentRole, currentBusinessConfig]
   );
 
   // Service Modal State (preserved 100% with consumables, allergyKeywords, requiresConsent, commission)

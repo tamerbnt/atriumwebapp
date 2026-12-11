@@ -28,6 +28,7 @@ import type { ApprovalActionScope } from '../../../types/index';
 import { t } from '../../../utils/i18n';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { APPROVAL_ACTION_SCOPES } from '../../../utils/platformGovernanceEngine';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 
 const loadPlatformSecondaryTabs = () => import('./PlatformGovernanceSecondaryTabs');
 const PlatformGovernanceSecondaryTabs = React.lazy(() =>
@@ -37,14 +38,19 @@ const PlatformGovernanceSecondaryTabs = React.lazy(() =>
 type PlatformSubTab = 'approvals' | 'attachments' | 'api_keys' | 'webhooks';
 
 export interface PlatformGovernanceWorkspaceProps {
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
 export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspaceProps> = ({
+  isViewOnly = false,
   focusSection,
   onClearFocus,
 }) => {
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsMode = useScreenAccessMode('settings');
+  const readOnly = Boolean(isViewOnly) || isReadOnlyAuditor || settingsMode === 'view_only';
   const {
     currentBusiness,
     currentBusinessId,
@@ -298,8 +304,9 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                 />
                 <button
                   type="submit"
+                  disabled={readOnly}
                   data-sq="ctl"
-                  className="h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer"
+                  className="h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {t('phase2_plat_save_rule_btn', language)}
                 </button>
@@ -308,6 +315,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
               <label className="inline-flex items-center gap-2 t-cap text-[var(--muted)] cursor-pointer">
                 <input
                   type="checkbox"
+                  disabled={readOnly}
                   checked={editDualControl}
                   onChange={(e) => setEditDualControl(e.target.checked)}
                 />
@@ -408,8 +416,9 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                 </div>
                 <button
                   type="submit"
+                  disabled={readOnly}
                   data-sq="ctl"
-                  className="h-[38px] px-4 bg-[var(--hero)] text-[var(--hero-t)] t-small font-semibold cursor-pointer self-start"
+                  className="h-[38px] px-4 bg-[var(--hero)] text-[var(--hero-t)] t-small font-semibold cursor-pointer self-start disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {t('phase2_plat_submit_req_btn', language)}
                 </button>
@@ -437,18 +446,20 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
+                            disabled={readOnly}
                             data-sq="ctl-sm"
                             onClick={() => handleDecideRequest(r.id, 'approved')}
-                            className="h-[32px] px-3 bg-emerald-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            className="h-[32px] px-3 bg-emerald-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                             <span>{t('phase2_plat_approve_btn', language)}</span>
                           </button>
                           <button
                             type="button"
+                            disabled={readOnly}
                             data-sq="ctl-sm"
                             onClick={() => handleDecideRequest(r.id, 'rejected')}
-                            className="h-[32px] px-3 bg-rose-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            className="h-[32px] px-3 bg-rose-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             <XCircle size={16} strokeWidth={2} aria-hidden="true" />
                             <span>{t('phase2_sec_reject_btn', language)}</span>
@@ -466,7 +477,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
 
       {/* Secondary Sub-tabs (lazy-loaded on demand + prefetched on hover) */}
       {displaySubTab !== 'approvals' && (
-        <PlatformGovernanceSecondaryTabs subTab={displaySubTab} language={language} />
+        <PlatformGovernanceSecondaryTabs subTab={displaySubTab} language={language} isViewOnly={readOnly} />
       )}
       </TabTransitionPanel>
     </div>

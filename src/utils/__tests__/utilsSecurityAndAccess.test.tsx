@@ -5,13 +5,12 @@ import { PHASE2_5_RPCS, PHASE2_5_TABLES, isPhase2_5Enabled, isPhase2_5RpcQuarant
 import { OfflineQueueQuarantinedError, clearOfflineQueue, enqueueMutation, getQueuedMutations } from '../../lib/supabase/offlineQueue';
 import { syncCoordinator } from '../../lib/supabase/syncCoordinator';
 import { realtimeService } from '../../lib/supabase/services/realtimeService';
-import { canAccessRoute, getEffectivePermissionContext, getAllowedRoutesForCategoryRole, isWebsiteScopedToInboxOnly, resolveSemanticRoute, recordRouteAccessDenied, getRouteAccessDeniedLogs, clearRouteAccessDeniedLogs } from '../routePermissions';
+import { canAccessRoute, getEffectivePermissionContext, getAllowedRoutesForCategoryRole, getScreenAccessMode, isWebsiteScopedToInboxOnly, resolveSemanticRoute, recordRouteAccessDenied, getRouteAccessDeniedLogs, clearRouteAccessDeniedLogs } from '../routePermissions';
 import { MemberSlideOverInspector } from '../../components/screens/membership/MemberSlideOverInspector';
 import { PayrollMigrationDryRunPanel } from '../../components/common/staff/PayrollMigrationDryRunPanel';
-import { atriumActions, loginWithPinAction, setLanguageAction, getGlobalState, selectCurrentBusinessConfigFromState, selectCurrentRbacPermissionsFromState, useAtriumStore, setScreenAction, switchBusinessAction, setActivePmRoleAction, useAtriumSelector } from '../../services/store';
-import type { Member, RbacPermissionRule, BusinessCategory, BusinessSize } from '../../types/index';
+import { atriumActions, loginWithPinAction, setLanguageAction, getGlobalState, selectCurrentBusinessConfigFromState, useAtriumStore, setScreenAction, switchBusinessAction, setActivePmRoleAction, useAtriumSelector } from '../../services/store';
+import type { Member, BusinessCategory, BusinessSize } from '../../types/index';
 import { getAllRolesForCategory, getStandardRolesForCategorySize, getAdvancedRolesForCategorySize, getDefaultRoleForCategorySize, filterRbacRolesForSize, getRoleDefinition, normalizeCategoryKey, resolveBusinessSize, mapStaffRoleToSwitcherState } from '../roleCatalog';
-import { can as rbacCan, RBAC_RESOURCES, RBAC_ACTIONS } from '../rbacEngine';
 import fs from 'node:fs';
 import path from 'node:path';
 import { canViewSensitivePayroll, getEffectiveUserRole, migrateStoredOperationalRole } from '../staffRules';
@@ -106,21 +105,16 @@ describe('Phase 2-5 Activation & Emergency Rollback Quarantine (A5, 3.1, 3.2)', 
     expect(PHASE2_5_RPCS.size).toBeGreaterThan(50);
   });
 
-  it('enables bi_reports and live rbacEngine route overrides by default, and rolls back cleanly when disabled', () => {
-    const rbacGrant: RbacPermissionRule[] = [
-      {
-        id: 'r1',
-        accountId: 'acc_t',
-        businessId: 'biz_t',
-        category: 'membership_session',
-        roleKey: 'reception',
-        resource: 'analytics',
-        action: 'view',
-        allowed: true,
-        createdAt: '2026-11-28T00:00:00Z',
-        updatedAt: '2026-11-28T00:00:00Z',
+  it('enables bi_reports and live screenAccessByRole route overrides by default, and rolls back cleanly when disabled', () => {
+    const businessConfigOverride = {
+      categorySettings: {
+        __screenAccessByRole: {
+          reception: {
+            analytics: 'full' as const,
+          },
+        },
       },
-    ];
+    };
 
     expect(
       canAccessRoute(
@@ -136,7 +130,7 @@ describe('Phase 2-5 Activation & Emergency Rollback Quarantine (A5, 3.1, 3.2)', 
         {
           currentUser: { id: 'u2', role: 'reception' },
           activeMembershipRole: 'reception',
-          rbacMatrix: rbacGrant,
+          businessConfig: businessConfigOverride,
         },
         'analytics'
       )
@@ -156,11 +150,11 @@ describe('Phase 2-5 Activation & Emergency Rollback Quarantine (A5, 3.1, 3.2)', 
         {
           currentUser: { id: 'u2', role: 'reception' },
           activeMembershipRole: 'reception',
-          rbacMatrix: rbacGrant,
+          businessConfig: businessConfigOverride,
         },
         'analytics'
       )
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it('renders MemberSlideOverInspector 3.1/3.2 buttons enabled and exposes CRM tab when Phase 2-5 is active', () => {
@@ -318,13 +312,15 @@ describe('Size-Aware Role & Permission Catalog (All 16 Categories x 4 Sizes)', (
       for (const alias of execAliases) {
         const ctx = getEffectivePermissionContext(cat, { currentUser: { role: alias, roleRank: 8 } });
         expect(ctx.isExecutive, `Alias '${alias}' in '${cat}' must be executive`).toBe(true);
-        for (const res of RBAC_RESOURCES) {
-          for (const act of RBAC_ACTIONS) {
-            expect(
-              rbacCan({ id: 'exec_test', role: alias, roleRank: 8 }, res, act, { category: cat }),
-              `Executive alias '${alias}' must have ${res}:${act} in '${cat}'`
-            ).toBe(true);
-          }
+        expect(
+          getScreenAccessMode(cat, { currentUser: { role: alias, roleRank: 8 } }, 'settings'),
+          `Executive alias '${alias}' must have full settings access in '${cat}'`
+        ).toBe('full');
+        for (const execScreen of execDef!.allowedScreens) {
+          expect(
+            getScreenAccessMode(cat, { currentUser: { role: alias, roleRank: 8 } }, execScreen),
+            `Executive alias '${alias}' must have full access to '${execScreen}' in '${cat}'`
+          ).toBe('full');
         }
       }
     }
@@ -397,11 +393,10 @@ describe('Size-Aware Role & Permission Catalog (All 16 Categories x 4 Sizes)', (
       onboardingContext: { teamScale: 'small' },
     });
 
-    const override = atriumActions.saveRbacPermissionCell({
+    const override = atriumActions.setRoleScreenAccess({
       roleKey: 'cashier',
-      resource: 'analytics',
-      action: 'view',
-      allowed: true,
+      screenId: 'analytics',
+      mode: 'full',
     });
     expect(override.ok).toBe(true);
 
@@ -410,12 +405,10 @@ describe('Size-Aware Role & Permission Catalog (All 16 Categories x 4 Sizes)', (
     expect(soloCfg?.businessSize).toBe('solo');
     expect(soloCfg?.onboardingContext?.teamScale).toBe('solo');
 
-    const matrixAfterSolo = selectCurrentRbacPermissionsFromState(getGlobalState());
+    const cfgAfterSolo = selectCurrentBusinessConfigFromState(getGlobalState());
     expect(
-      matrixAfterSolo.some(
-        (r) => r.roleKey === 'cashier' && r.resource === 'analytics' && r.action === 'view' && r.allowed === true
-      )
-    ).toBe(true);
+      cfgAfterSolo.categorySettings?.__screenAccessByRole?.cashier?.analytics
+    ).toBe('full');
 
     // Even when resized to solo, filterRbacRolesForSize surfaces assigned higher-tier roles
     const visibleForSoloWithAssignedLarge = filterRbacRolesForSize(

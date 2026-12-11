@@ -46,6 +46,7 @@ import { t } from '../../../utils/i18n';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 
 const ENTITY_ORDER: ImportEntityType[] = [
   'members',
@@ -73,14 +74,19 @@ function triggerCsvDownload(filename: string, csvContent: string) {
 }
 
 export interface DataImportWorkspaceProps {
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
 export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
+  isViewOnly = false,
   focusSection,
   onClearFocus,
 }) => {
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsMode = useScreenAccessMode('settings');
+  const readOnly = Boolean(isViewOnly) || isReadOnlyAuditor || settingsMode === 'view_only';
   const { language, mappings, jobs, existingByEntity } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -548,12 +554,14 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                       {selectedMappingId && (
                         <button
                           type="button"
+                          disabled={readOnly}
                           onClick={() => {
+                            if (readOnly) return;
                             deleteImportColumnMapping(selectedMappingId);
                             setSelectedMappingId('');
                           }}
                           aria-label={L('Delete selected template', 'Supprimer modèle', 'حذف القالب')}
-                          className="w-[34px] h-[34px] rounded-[8px] flex items-center justify-center text-[var(--atr-danger)] hover:bg-rose-500/12 cursor-pointer"
+                          className="w-[34px] h-[34px] rounded-[8px] flex items-center justify-center text-[var(--atr-danger)] hover:bg-rose-500/12 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
@@ -640,7 +648,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                   type="button"
                   tone="soft"
                   size={36}
-                  disabled={!templateNameInput.trim()}
+                  disabled={readOnly || !templateNameInput.trim()}
                   onClick={handleSaveTemplate}
                 >
                   <Save size={16} strokeWidth={2} aria-hidden="true" />
@@ -810,7 +818,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                   <AtriumButton
                     type="button"
                     size="md"
-                    disabled={dryRun.toInsert + dryRun.toUpdate + dryRun.toMerge === 0}
+                    disabled={readOnly || dryRun.toInsert + dryRun.toUpdate + dryRun.toMerge === 0}
                     onClick={handleCommitImport}
                   >
                     <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
@@ -912,6 +920,7 @@ export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
                       type="button"
                       tone="soft"
                       size={32}
+                      disabled={readOnly}
                       onClick={() => rollbackDataImportJob(job.id, 'UI rollback')}
                     >
                       <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />

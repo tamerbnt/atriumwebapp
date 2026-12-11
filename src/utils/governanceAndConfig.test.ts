@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { ALL_BUSINESS_CATEGORIES, getCategoryFiscalDefaults, getDefaultFiscalLicenseLabel, deriveCategoryConfigDefaultsFromOnboarding, createDefaultBusinessConfig, getFormuleKindForCategory, createStarterFormulesForCategory, validateFiscalProfile, validateCategoryFormule, isExecutiveRole, computeHomeSetupProgress } from './businessConfig';
 import type { SetupEvaluationContext } from './businessConfig';
 import type { Business, BusinessCategory, BusinessCategoryConfig, PlatformApprovalRequest, PlatformAttachmentRecord, FiscalProfile, PlatformPrintTemplate, BiSavedReport, Branch, Sale, StaffPayrollRunRecord, UnifiedDocument, UnifiedPayment, WmsStockLot } from '../types/index';
-import { buildDefaultPermissionMatrix, buildOtpAuthUri, buildPersonalDataExportPayload, can, consumeRecoveryCode, createDefaultSecurityPolicy, evaluatePinAttemptLockout, evaluateSessionIdleTimeout, generateRecoveryCodes, generateTotpSecretBase32, generateTotpToken, hashSecurityCode, isSensitiveVerticalScreen, mapScreenToRbacResource, maskTotpSecret, recordFailedPinAttempt, verifyTotpToken } from './rbacEngine';
+import { buildOtpAuthUri, buildPersonalDataExportPayload, consumeRecoveryCode, createDefaultSecurityPolicy, evaluatePinAttemptLockout, evaluateSessionIdleTimeout, generateRecoveryCodes, generateTotpSecretBase32, generateTotpToken, hashSecurityCode, isSensitiveVerticalScreen, maskTotpSecret, recordFailedPinAttempt, verifyTotpToken } from './securityPolicy';
+import { assertCanMutate, canAccessRoute, getScreenAccessMode, isOtherRoleConfigured } from './routePermissions';
 import { buildDefaultApprovalRules, buildTenantStoragePath, buildWebhookSignatureHeader, canPurgeAttachment, computeWebhookRetryState, evaluateApprovalRequirement, generateSignedAttachmentAccess, hmacSha256Hex, issuePlatformApiKeyPair, issueWebhookEndpointSecret, isValidWebhookEndpointUrl, sha256Hex, validateApprovalDecision, validateAttachmentUpload, verifyApiKeyAccess, verifyWebhookSignature } from './platformGovernanceEngine';
 import { CATEGORY_GOVERNANCE_BLUEPRINTS, CORE_DOCUMENT_TEMPLATE_CATALOG, CORE_NUMBERING_SERIES_BLUEPRINTS, allocateSeriesNumber, buildDefaultNumberingSeriesForBusiness, buildPlatformDefaultTemplates, computeFiscalYearForDate, computeSeriesPeriodKey, createDefaultFiscalCalendar, evaluateFiscalDatePolicy, formatDocumentNumberPattern, formatLegalIdsSummaryLines, getCategoryGovernanceBlueprint, isTaxRegimeExonere, isTaxRegimeIfu, resolveEffectivePrintTemplate, resolveEffectiveTaxRate, resolveNextSeriesPreview } from './organizationGovernanceEngine';
 import { buildBiReportCsv, buildBiReportPrintHtml, buildCanonicalBiKpiDefinitions, canDispatchScheduledReportNow, computeReceivablesAgingBuckets, evaluateBiKpiRegistry, resolveBiPeriodBounds, validateBiScheduleRecipients } from './biKpiRegistry';
@@ -239,77 +240,83 @@ test('computeHomeSetupProgress transitions cleanly from <5/5 to 5/5 and tracks d
   assert.equal(complete.isDismissed, true);
 });
 });
-// --- Source: rbacEngine.test.ts ---
-describe("rbacEngine.test.ts", () => {
-describe('Phase 2 Section 6.8 — RBAC, 2FA TOTP, PIN Lockout & Law 18-07 Export Engine', () => {
-  it('enforces fail-closed default authorization and protects owner governance access', () => {
-    assert.equal(can(null, 'dashboard', 'view', { category: 'pos_inventory' }), false);
-    assert.equal(can({ id: 's1', role: 'Cashier', roleRank: 2 }, 'rbac', 'edit', { category: 'pos_inventory' }), false);
-    assert.equal(can({ id: 's1', role: 'Cashier', roleRank: 2 }, 'settings', 'view', { category: 'pos_inventory' }), false);
-    assert.equal(can({ id: 's1', role: 'Owner', roleRank: 8 }, 'rbac', 'edit', { category: 'pos_inventory' }), true);
+// --- Source: securityPolicyAndScreenAccess.test.ts ---
+describe("securityPolicyAndScreenAccess.test.ts", () => {
+describe('Phase 2 Section 6.8 — Unified Screen Access, 2FA TOTP, PIN Lockout & Law 18-07 Export Engine', () => {
+  it('enforces fail-closed default authorization, 3-state view_only lock, and owner settings protection', () => {
+    assert.equal(getScreenAccessMode('pos_inventory', { currentUser: null }, 'dashboard'), 'none');
+    assert.equal(getScreenAccessMode('pos_inventory', { currentUser: { id: 's1', role: 'Cashier', roleRank: 2 } }, 'settings'), 'none');
+    assert.equal(getScreenAccessMode('pos_inventory', { currentUser: { id: 's1', role: 'Owner', roleRank: 8 } }, 'settings'), 'full');
+    assert.equal(canAccessRoute('pos_inventory', { currentUser: { id: 's1', role: 'Cashier', roleRank: 2 } }, 'settings'), false);
 
-    // Explicit matrix override cannot lock out an owner on rbac/settings
-    const maliciousOverride = [
-      {
-        id: 'rule_lockout',
-        accountId: 'acc_t1',
-        businessId: 'biz_1',
-        category: 'pos_inventory',
-        roleKey: 'owner',
-        resource: 'rbac' as const,
-        action: 'edit' as const,
-        allowed: false,
-        createdAt: '2026-01-01T00:00:00Z',
-        updatedAt: '2026-01-01T00:00:00Z',
+    // Explicit __screenAccessByRole override cannot lock out an owner on settings or roles_access
+    const maliciousConfig = {
+      categorySettings: {
+        __screenAccessByRole: {
+          owner: {
+            settings: 'none' as const,
+            dashboard: 'none' as const,
+          },
+        },
       },
-    ];
+    };
     assert.equal(
-      can({ id: 'o1', role: 'Owner', roleRank: 8 }, 'rbac', 'edit', {
-        category: 'pos_inventory',
-        businessId: 'biz_1',
-        rbacMatrix: maliciousOverride,
-      }),
-      true
+      getScreenAccessMode(
+        'pos_inventory',
+        {
+          currentUser: { id: 'o1', role: 'Owner', roleRank: 8 },
+          businessConfig: maliciousConfig,
+        },
+        'settings'
+      ),
+      'full'
     );
   });
 
-  it('applies owner-configured rbacMatrix overrides to operational staff roles', () => {
-    const baseRules = buildDefaultPermissionMatrix({
-      accountId: 'acc_t1',
-      businessId: 'biz_gym',
-      category: 'membership_session',
-    });
+  it('applies owner-configured __screenAccessByRole overrides including view_only mutation locks and unconfigured other', () => {
+    const baseState = {
+      currentUser: { id: 'stf_2', role: 'Reception', roleRank: 2 },
+      activeMembershipRole: 'reception',
+    };
+    assert.equal(getScreenAccessMode('membership_session', baseState, 'finance'), 'none');
+
+    const grantedViewOnly = {
+      categorySettings: {
+        __screenAccessByRole: {
+          reception: {
+            finance: 'view_only' as const,
+          },
+        },
+      },
+    };
 
     assert.equal(
-      can({ id: 'stf_2', role: 'Staff', roleRank: 1 }, 'finance', 'view', {
-        category: 'membership_session',
-        businessId: 'biz_gym',
-        rbacMatrix: baseRules,
-      }),
+      getScreenAccessMode(
+        'membership_session',
+        { ...baseState, businessConfig: grantedViewOnly },
+        'finance'
+      ),
+      'view_only'
+    );
+    assert.equal(
+      assertCanMutate(
+        'membership_session',
+        { ...baseState, activeScreen: 'finance', businessConfig: grantedViewOnly },
+        'finance'
+      ).allowed,
       false
     );
 
-    const grantedRules = baseRules.map((r) =>
-      r.roleKey === 'staff' && r.resource === 'finance' && r.action === 'view'
-        ? { ...r, allowed: true }
-        : r
-    );
-
+    // Unconfigured Other has full access everywhere including settings until configured
+    assert.equal(isOtherRoleConfigured(null), false);
     assert.equal(
-      can({ id: 'stf_2', role: 'Staff', roleRank: 1 }, 'finance', 'view', {
-        category: 'membership_session',
-        businessId: 'biz_gym',
-        rbacMatrix: grantedRules,
-      }),
-      true
+      getScreenAccessMode(
+        'membership_session',
+        { currentUser: { id: 'oth_1', role: 'other', roleRank: 1 } },
+        'settings'
+      ),
+      'full'
     );
-  });
-
-  it('maps vertical screens accurately to RBAC resources including medical and legal vaults', () => {
-    assert.equal(mapScreenToRbacResource('medical_clinic', 'members'), 'medical_records');
-    assert.equal(mapScreenToRbacResource('legal_accounting', 'registrations'), 'legal_records');
-    assert.equal(mapScreenToRbacResource('project_milestone', 'pm_compta_payroll'), 'finance');
-    assert.equal(mapScreenToRbacResource('pos_inventory', 'home'), null);
   });
 
   it('generates and verifies RFC-6238 TOTP tokens and hashed recovery codes cleanly', () => {

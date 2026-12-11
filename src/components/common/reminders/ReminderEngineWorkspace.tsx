@@ -36,6 +36,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button } from '@/atrium/core';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   SettingsAccordionRow,
   useSettingsExpandGroup,
@@ -51,14 +52,19 @@ const CHANNELS: Array<{ id: ReminderChannel; label: string }> = [
 type LogStatusFilter = 'all' | 'sent' | 'deferred_quiet_hours' | 'blocked_opt_out' | 'failed';
 
 export interface ReminderEngineWorkspaceProps {
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
 export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = ({
+  isViewOnly = false,
   focusSection,
   onClearFocus,
 }) => {
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsMode = useScreenAccessMode('settings');
+  const readOnly = Boolean(isViewOnly) || isReadOnlyAuditor || settingsMode === 'view_only';
   const { language, quietHours, rules, logs, templates } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -254,6 +260,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             type="button"
             size="sm"
             data-testid="reminder-run-scan-btn"
+            disabled={readOnly}
             onClick={() => runReminderEngineScan()}
           >
             <Play size={16} strokeWidth={2} aria-hidden="true" />
@@ -265,6 +272,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             tone="soft"
             size={36}
             data-testid="reminder-flush-deferred-btn"
+            disabled={readOnly}
             onClick={() => flushDeferredReminders()}
           >
             <Send size={16} strokeWidth={2} aria-hidden="true" />
@@ -278,6 +286,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             tone="soft"
             size={36}
             data-testid="reminder-reset-rules-btn"
+            disabled={readOnly}
             onClick={() => resetReminderSeedForBusiness()}
           >
             <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
@@ -304,8 +313,10 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
         inlineControl={
           <LiveSwitch
             checked={qhEnabled}
+            disabled={readOnly}
             aria-label={t('phase2_reminder_quiet_hours', language)}
             onCheckedChange={(v) => {
+              if (readOnly) return;
               setQhEnabled(v);
               saveReminderQuietHours({
                 enabled: v,
@@ -329,10 +340,11 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             </span>
             <input
               type="time"
+              disabled={readOnly}
               value={qhStart}
               aria-label={L('Quiet hours start time', 'Début heures calmes', 'بداية ساعات الهدوء')}
               onChange={(e) => setQhStart(e.target.value)}
-              className="bg-transparent text-sm font-medium tabular-nums text-[var(--ink)] outline-none"
+              className="bg-transparent text-sm font-medium tabular-nums text-[var(--ink)] outline-none disabled:opacity-60"
             />
           </label>
 
@@ -342,10 +354,11 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             </span>
             <input
               type="time"
+              disabled={readOnly}
               value={qhEnd}
               aria-label={L('Quiet hours end time', 'Fin heures calmes', 'نهاية ساعات الهدوء')}
               onChange={(e) => setQhEnd(e.target.value)}
-              className="bg-transparent text-sm font-medium tabular-nums text-[var(--ink)] outline-none"
+              className="bg-transparent text-sm font-medium tabular-nums text-[var(--ink)] outline-none disabled:opacity-60"
             />
           </label>
 
@@ -355,6 +368,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             </span>
             <LiveSwitch
               checked={qhAllowInApp}
+              disabled={readOnly}
               aria-label={L('Allow in-app during quiet hours', 'Autoriser in-app pendant heures calmes', 'السماح بالإشعارات الداخلية')}
               onCheckedChange={(v) => setQhAllowInApp(v)}
             />
@@ -368,6 +382,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
               type="button"
               variant="primary"
               size={36}
+              disabled={readOnly}
               data-testid="reminder-save-quiet-hours-btn"
               onClick={() =>
                 saveReminderQuietHours({
@@ -448,8 +463,11 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                       <div className="inline-flex justify-center">
                         <LiveSwitch
                           checked={rule.isEnabled}
+                          disabled={readOnly}
                           aria-label={`${eventLabel} enabled`}
-                          onCheckedChange={(v) => toggleReminderRule(rule.eventType, v)}
+                          onCheckedChange={(v) => {
+                            if (!readOnly) toggleReminderRule(rule.eventType, v);
+                          }}
                         />
                       </div>
                     </td>
@@ -458,13 +476,15 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                         type="number"
                         min={0}
                         max={90}
+                        disabled={readOnly}
                         aria-label={`${eventLabel} lead days`}
                         value={rule.leadDays}
                         onChange={(e) => {
+                          if (readOnly) return;
                           const val = Math.max(0, Math.min(90, Number(e.target.value) || 0));
                           upsertReminderRule({ eventType: rule.eventType, leadDays: val });
                         }}
-                        className="w-16 px-2 py-1 text-end rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] t-small tabular-nums text-[var(--ink)]"
+                        className="w-16 px-2 py-1 text-end rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] t-small tabular-nums text-[var(--ink)] disabled:opacity-60"
                       />
                     </td>
                     <td className="py-2.5 px-4">
@@ -475,11 +495,14 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                             <button
                               key={ch.id}
                               type="button"
+                              disabled={readOnly}
                               aria-pressed={active}
-                              onClick={() =>
-                                handleToggleChannel(rule.eventType, rule.channels, ch.id)
-                              }
-                              className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                              onClick={() => {
+                                if (!readOnly) {
+                                  handleToggleChannel(rule.eventType, rule.channels, ch.id);
+                                }
+                              }}
+                              className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                                 active
                                   ? 'bg-[var(--pri)] text-[var(--on-pri)]'
                                   : 'bg-[var(--panel)] text-[var(--muted)] hover:text-[var(--ink)]'
@@ -496,12 +519,15 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                         <LabelSelect
                           label={L('Template', 'Modèle', 'القالب')}
                           value={rule.templateId || '__auto__'}
-                          onChange={(val) =>
-                            upsertReminderRule({
-                              eventType: rule.eventType,
-                              templateId: val === '__auto__' ? '' : val,
-                            })
-                          }
+                          disabled={readOnly}
+                          onChange={(val) => {
+                            if (!readOnly) {
+                              upsertReminderRule({
+                                eventType: rule.eventType,
+                                templateId: val === '__auto__' ? '' : val,
+                              });
+                            }
+                          }}
                           width={185}
                           height={36}
                           options={[
@@ -518,6 +544,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                       <div className="inline-flex justify-center">
                         <LiveSwitch
                           checked={rule.respectQuietHours}
+                          disabled={readOnly}
                           aria-label={`${eventLabel} quiet hours`}
                           onCheckedChange={(v) =>
                             upsertReminderRule({ eventType: rule.eventType, respectQuietHours: v })

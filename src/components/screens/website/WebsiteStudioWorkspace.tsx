@@ -208,7 +208,6 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     activeMembershipRole,
     activeEducationRole,
     activePmRole,
-    rbacPermissions,
     websitePreferredTab,
     websitePreferredInboxType,
     language,
@@ -235,7 +234,6 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       activeMembershipRole: s.activeMembershipRole,
       activeEducationRole: s.activeEducationRole,
       activePmRole: s.activePmRole,
-      rbacPermissions: s.rbacPermissions,
       websitePreferredTab: s.websitePreferredTab,
       websitePreferredInboxType: s.websitePreferredInboxType,
       language: s.language,
@@ -268,11 +266,6 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     [isAr, isFr]
   );
 
-  const currentRbacMatrix = useMemo(
-    () => (rbacPermissions || []).filter((r) => r.businessId === currentBusiness.id && !r.deletedAt),
-    [rbacPermissions, currentBusiness.id]
-  );
-
   const isScopedInboxOnly = useMemo(
     () =>
       isWebsiteScopedToInboxOnly(category, {
@@ -283,7 +276,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         activeMembershipRole,
         activeEducationRole,
         activePmRole,
-        rbacMatrix: currentRbacMatrix,
+        businessConfig,
       }),
     [
       category,
@@ -294,7 +287,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       activeMembershipRole,
       activeEducationRole,
       activePmRole,
-      currentRbacMatrix,
+      businessConfig,
     ]
   );
 

@@ -121,7 +121,6 @@ export const TasksWorkspace: React.FC = () => {
     actingStaffSession,
     isSyncing,
     networkMode,
-    rbacPermissions,
     activePmRole,
     activeGarageRole,
     activeRealEstateRole,
@@ -150,7 +149,6 @@ export const TasksWorkspace: React.FC = () => {
       actingStaffSession: s.actingStaffSession,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
-      rbacPermissions: s.rbacPermissions,
       activePmRole: s.activePmRole,
       activeGarageRole: s.activeGarageRole,
       activeRealEstateRole: s.activeRealEstateRole,
@@ -201,9 +199,6 @@ export const TasksWorkspace: React.FC = () => {
       activeMedicalRole,
       activeRentalRole,
       activeFreelanceRole,
-      rbacMatrix: rbacPermissions.filter(
-        (r) => r.businessId === currentBusiness.id && !r.deletedAt
-      ),
       businessConfig,
     }),
     [
@@ -225,7 +220,6 @@ export const TasksWorkspace: React.FC = () => {
       activeMedicalRole,
       activeRentalRole,
       activeFreelanceRole,
-      rbacPermissions,
       businessConfig,
     ]
   );

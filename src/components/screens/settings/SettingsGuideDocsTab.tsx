@@ -71,8 +71,8 @@ const DOC_CARDS = {
       icon: ShieldCheck,
       title: 'Rôles & conformité',
       summary:
-        'Chaque poste ne voit que ses écrans et actions autorisés grâce à la matrice des permissions Atrium.',
-      detail: 'Consultez Paramètres → Sécurité & RBAC pour ajuster les accès.',
+        'Chaque poste ne voit que ses écrans autorisés grâce aux règles d’accès par rôle Atrium.',
+      detail: 'Consultez Paramètres → Rôles & Accès pour ajuster les accès.',
     },
   ],
   en: [
@@ -105,8 +105,8 @@ const DOC_CARDS = {
       icon: ShieldCheck,
       title: 'Roles & compliance',
       summary:
-        'Each operator only sees screens and primary actions permitted by your workspace permission policy.',
-      detail: 'Open Settings → Security & RBAC to audit role visibility.',
+        'Each operator only sees screens allowed by your workspace screen-access policy.',
+      detail: 'Open Settings → Roles & Access to configure screen access.',
     },
   ],
   ar: [
@@ -139,8 +139,8 @@ const DOC_CARDS = {
       icon: ShieldCheck,
       title: 'الصلاحيات والامتثال',
       summary:
-        'يعرض النظام لكل موظف الشاشات والإجراءات المسموح بها فقط حسب مصفوفة الصلاحيات.',
-      detail: 'راجعوا الإعدادات ← الأمان والصلاحيات لضبط الوصول.',
+        'يعرض النظام لكل موظف الشاشات المسموح بها فقط حسب إعدادات الأدوار والصلاحيات.',
+      detail: 'راجعوا الإعدادات ← الأدوار والصلاحيات لضبط الوصول.',
     },
   ],
 } as const;
@@ -169,7 +169,6 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
     currentBusiness,
     currentUser,
     language,
-    rbacPermissions,
     activePmRole,
     activeGarageRole,
     activeRealEstateRole,
@@ -193,7 +192,6 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       currentBusiness: selectCurrentBusinessFromState(s),
       currentUser: s.currentUser,
       language: s.language || 'fr',
-      rbacPermissions: s.rbacPermissions,
       activePmRole: s.activePmRole || 'direction',
       activeGarageRole: s.activeGarageRole || 'gerant',
       activeRealEstateRole: s.activeRealEstateRole || 'direction',
@@ -239,9 +237,6 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       activeMedicalRole,
       activeRentalRole,
       activeFreelanceRole,
-      rbacMatrix: (rbacPermissions || []).filter(
-        (r) => r.businessId === currentBusiness?.id && !r.deletedAt
-      ),
       businessConfig,
     }),
     [
@@ -264,7 +259,6 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       activeMedicalRole,
       activeRentalRole,
       activeFreelanceRole,
-      rbacPermissions,
       businessConfig,
     ]
   );

@@ -50,7 +50,6 @@ import type { BoutiqueCatalogItem } from '../../shared/boutique/boutiqueTypes';
 import {
   selectCurrentBusinessConfigFromState,
   selectCurrentProductsFromState,
-  selectCurrentRbacPermissionsFromState,
 } from '../../../services/store';
 import { ShoppingBag } from 'lucide-react';
 import {
@@ -91,7 +90,6 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     isSyncTimeout,
     products,
     activeMembershipRole,
-    rbacMatrix,
     currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
@@ -112,7 +110,6 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       isSyncTimeout: s.isSyncTimeout || false,
       products: selectCurrentProductsFromState(s),
       activeMembershipRole: s.activeMembershipRole,
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
@@ -140,9 +137,9 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         businessId: currentBusinessId || undefined,
         branchId: currentBranch?.id,
         activeMembershipRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
-    [currentUser, account?.id, currentBusinessId, currentBranch?.id, activeMembershipRole, rbacMatrix]
+    [currentUser, account?.id, currentBusinessId, currentBranch?.id, activeMembershipRole, currentBusinessConfig]
   );
   const boutiqueCatalogItems: BoutiqueCatalogItem[] = useMemo(
     () =>

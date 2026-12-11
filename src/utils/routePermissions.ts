@@ -291,9 +291,27 @@ export function getDefaultScreenAccessMode(
   if (targetScreen === 'chart_catalog') return options?.isDev ? 'full' : 'none';
 
   if (targetScreen === 'preferences') {
-    return state.currentUser || ctx.rawRole || ctx.normalizedRole !== 'staff'
-      ? 'full'
-      : 'none';
+    const hasIdentifiedRole = Boolean(
+      state.currentUser ||
+        ctx.rawRole ||
+        state.activePmRole ||
+        state.activeGarageRole ||
+        state.activeRealEstateRole ||
+        state.activeManufacturingRole ||
+        state.activeLegalRole ||
+        state.activeLogisticsRole ||
+        state.activeContractorRole ||
+        state.activeAgriRole ||
+        state.activeMembershipRole ||
+        state.activeAppointmentRole ||
+        state.activePosRole ||
+        state.activeEducationRole ||
+        state.activeTradingRole ||
+        state.activeMedicalRole ||
+        state.activeRentalRole ||
+        state.activeFreelanceRole
+    );
+    return hasIdentifiedRole ? 'full' : 'none';
   }
 
   if (
@@ -399,13 +417,6 @@ export function getDefaultScreenAccessMode(
     if (roleDef?.websiteMode === 'inbox' || roleDef?.websiteMode === 'full') {
       return readOnlyMode;
     }
-    if (
-      (ctx.category === 'education_cohort' ||
-        ctx.category === 'membership_session') &&
-      ctx.normalizedRole === 'staff'
-    ) {
-      return 'full';
-    }
     return 'none';
   }
 
@@ -433,9 +444,27 @@ export function getScreenAccessMode(
   if (targetScreen === 'chart_catalog') return options?.isDev ? 'full' : 'none';
 
   if (targetScreen === 'preferences') {
-    return state.currentUser || ctx.rawRole || ctx.normalizedRole !== 'staff'
-      ? 'full'
-      : 'none';
+    const hasIdentifiedRole = Boolean(
+      state.currentUser ||
+        ctx.rawRole ||
+        state.activePmRole ||
+        state.activeGarageRole ||
+        state.activeRealEstateRole ||
+        state.activeManufacturingRole ||
+        state.activeLegalRole ||
+        state.activeLogisticsRole ||
+        state.activeContractorRole ||
+        state.activeAgriRole ||
+        state.activeMembershipRole ||
+        state.activeAppointmentRole ||
+        state.activePosRole ||
+        state.activeEducationRole ||
+        state.activeTradingRole ||
+        state.activeMedicalRole ||
+        state.activeRentalRole ||
+        state.activeFreelanceRole
+    );
+    return hasIdentifiedRole ? 'full' : 'none';
   }
 
   if (

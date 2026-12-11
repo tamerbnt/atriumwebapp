@@ -24,7 +24,6 @@ import {
   selectCurrentMembersFromState,
   selectCurrentParkedOrdersFromState,
   selectCurrentPosCashSessionsFromState,
-  selectCurrentRbacPermissionsFromState,
   selectCurrentRewardWalletsFromState,
   selectCurrentRewardsPolicyFromState,
   selectCurrentWmsNegativeStockPolicyFromState,
@@ -199,7 +198,6 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     activeRentalRole,
     activeTradingRole,
     activeEducationRole,
-    rbacMatrix,
     crmParties,
     crmPartyLinks,
     rewardWallets,
@@ -227,7 +225,6 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       activeRentalRole: s.activeRentalRole,
       activeTradingRole: s.activeTradingRole,
       activeEducationRole: s.activeEducationRole,
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       crmParties: selectCurrentCrmPartiesFromState(s),
       crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
       rewardWallets: selectCurrentRewardWalletsFromState(s),
@@ -270,7 +267,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
         activeTradingRole,
         activeEducationRole,
         activePosSubRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
     [
       category,
@@ -286,7 +283,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       activeTradingRole,
       activeEducationRole,
       activePosSubRole,
-      rbacMatrix,
+      currentBusinessConfig,
     ]
   );
 

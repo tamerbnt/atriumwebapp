@@ -33,9 +33,13 @@ export type SecuritySecondarySubTab = 'auth_policy' | 'law_18_07';
 interface SecuritySecondaryTabsProps {
   subTab: SecuritySecondarySubTab;
   language: Language;
+  isViewOnly?: boolean;
 }
 
-const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) => {
+const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: boolean }> = ({
+  language,
+  isViewOnly = false,
+}) => {
   const { accountId, currentBusinessId, securityPolicyByBusiness } = useAtriumSelector(
     (s) => ({
       accountId: s.account?.id || '',
@@ -89,6 +93,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
 
   const handleSaveSecurityPolicy = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     const updated = updateSecurityWorkspacePolicy({
       sessionTimeoutMinutes: timeoutMin,
       pinLockMaxAttempts: maxAttempts,
@@ -106,6 +111,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
   };
 
   const handleBegin2fa = () => {
+    if (isViewOnly) return;
     setTwoFaFeedback(null);
     setTotpVerifyInput('');
     setEnrollment(beginOwner2faEnrollment());
@@ -113,7 +119,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
 
   const handleConfirm2fa = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!enrollment) return;
+    if (isViewOnly || !enrollment) return;
     const res = enableOwner2fa({
       secret: enrollment.secret,
       totpCode: totpVerifyInput,
@@ -135,6 +141,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
 
   const handleDisable2fa = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     const res = disableOwner2fa({ verificationCode: twoFaDisableCode });
     if (res.ok) {
       setTwoFaDisableCode('');
@@ -181,8 +188,9 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
           <button
             type="button"
             data-sq="ctl-sm"
-            onClick={() => lockActiveSession('manual_lock')}
-            className="h-[32px] px-[12px] bg-[var(--hero)] text-[var(--hero-t)] t-cap font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            disabled={isViewOnly}
+            onClick={() => !isViewOnly && lockActiveSession('manual_lock')}
+            className="h-[32px] px-[12px] bg-[var(--hero)] text-[var(--hero-t)] t-cap font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           >
             <Lock size={16} strokeWidth={2} aria-hidden="true" />
             <span>{t('phase2_sec_lock_now', language)}</span>
@@ -198,9 +206,10 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
               type="number"
               min={1}
               max={480}
+              disabled={isViewOnly}
               value={timeoutMin}
               onChange={(e) => setTimeoutMin(Number(e.target.value) || 15)}
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums disabled:opacity-55"
             />
           </label>
 
@@ -212,9 +221,10 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
               type="number"
               min={3}
               max={20}
+              disabled={isViewOnly}
               value={maxAttempts}
               onChange={(e) => setMaxAttempts(Number(e.target.value) || 5)}
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums disabled:opacity-55"
             />
           </label>
 
@@ -226,9 +236,10 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
               type="number"
               min={30}
               max={3600}
+              disabled={isViewOnly}
               value={lockSeconds}
               onChange={(e) => setLockSeconds(Number(e.target.value) || 300)}
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums disabled:opacity-55"
             />
           </label>
         </div>
@@ -240,6 +251,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
             </span>
             <input
               type="checkbox"
+              disabled={isViewOnly}
               checked={requirePinOnIdle}
               onChange={(e) => setRequirePinOnIdle(e.target.checked)}
               className="w-4 h-4 accent-[var(--pri)]"
@@ -252,6 +264,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
             </span>
             <input
               type="checkbox"
+              disabled={isViewOnly}
               checked={logSensitiveReads}
               onChange={(e) => setLogSensitiveReads(e.target.checked)}
               className="w-4 h-4 accent-[var(--pri)]"
@@ -263,7 +276,8 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
           <button
             type="submit"
             data-sq="ctl"
-            className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
+            disabled={isViewOnly}
+            className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           >
             {t('phase2_sec_save_policy', language)}
           </button>
@@ -305,8 +319,9 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
               <button
                 type="button"
                 data-sq="ctl"
+                disabled={isViewOnly}
                 onClick={handleBegin2fa}
-                className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn inline-flex items-center gap-2 cursor-pointer"
+                className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn inline-flex items-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <KeyRound size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('phase2_sec_2fa_begin_btn', language)}</span>
@@ -353,18 +368,20 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <input
                   type="text"
+                  disabled={isViewOnly}
                   value={totpVerifyInput}
                   onChange={(e) => {
                     setTotpVerifyInput(e.target.value);
                     setTwoFaFeedback(null);
                   }}
                   placeholder="6-digit TOTP (e.g. 123456)"
-                  className="flex-1 h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
+                  className="flex-1 h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums disabled:opacity-55"
                 />
                 <button
                   type="submit"
                   data-sq="ctl"
-                  className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
+                  disabled={isViewOnly}
+                  className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   {t('phase2_sec_2fa_confirm_btn', language)}
                 </button>
@@ -395,18 +412,20 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <input
                 type="text"
+                disabled={isViewOnly}
                 value={twoFaDisableCode}
                 onChange={(e) => {
                   setTwoFaDisableCode(e.target.value);
                   setTwoFaFeedback(null);
                 }}
                 placeholder={t('phase2_sec_2fa_enter_code', language)}
-                className="flex-1 h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
+                className="flex-1 h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums disabled:opacity-55"
               />
               <button
                 type="submit"
                 data-sq="ctl"
-                className="h-[38px] px-[16px] bg-rose-700 text-white t-btn cursor-pointer"
+                disabled={isViewOnly}
+                className="h-[38px] px-[16px] bg-rose-700 text-white t-btn cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 {t('phase2_sec_2fa_disable_btn', language)}
               </button>
@@ -422,7 +441,10 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
   );
 };
 
-const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
+const SecurityLaw1807Tab: React.FC<{ language: Language; isViewOnly?: boolean }> = ({
+  language,
+  isViewOnly = false,
+}) => {
   const {
     accountId,
     currentBusinessId,
@@ -512,6 +534,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
 
   const handleSaveLaw1807Notes = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     const updated = updateSecurityWorkspacePolicy({
       dataRetentionDays: retentionDays,
       law1807ReviewStatus: counselStatus,
@@ -528,6 +551,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
 
   const handleCreateConsent = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!consentSubjectName.trim() || !consentPurpose.trim()) return;
     captureDataConsent({
       subjectType: consentSubjectType,
@@ -549,6 +573,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
 
   const handleCreateDsr = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!dsrSubjectName.trim()) return;
     createDataSubjectRequest({
       subjectType: dsrSubjectType,
@@ -568,6 +593,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
   };
 
   const handleProcessDsr = (requestId: string, action: 'export' | 'erase' | 'reject') => {
+    if (isViewOnly && action !== 'export') return;
     const res = processDataSubjectRequestAction({ requestId, action });
     if (!res.ok) {
       showToast({
@@ -643,6 +669,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
           <LabelSelect
             label={t('phase2_sec_counsel_status_label', language)}
             value={counselStatus}
+            disabled={isViewOnly}
             onChange={(val) =>
               setCounselStatus(val as 'pending_counsel_review' | 'counsel_reviewed')
             }
@@ -667,9 +694,10 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               type="number"
               min={30}
               max={36500}
+              disabled={isViewOnly}
               value={retentionDays}
               onChange={(e) => setRetentionDays(Number(e.target.value) || 1825)}
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums disabled:opacity-55"
             />
           </label>
 
@@ -679,10 +707,11 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             </span>
             <input
               type="text"
+              disabled={isViewOnly}
               value={counselNotes}
               onChange={(e) => setCounselNotes(e.target.value)}
               placeholder="Ref. ANPDP / internal DPO review..."
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small disabled:opacity-55"
             />
           </label>
         </div>
@@ -691,7 +720,8 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
           <button
             type="submit"
             data-sq="ctl"
-            className="h-[36px] px-[14px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
+            disabled={isViewOnly}
+            className="h-[36px] px-[14px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           >
             {t('phase2_sec_save_policy', language)}
           </button>
@@ -716,6 +746,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <LabelSelect
               label={language === 'ar' ? 'نوع الشخص' : language === 'fr' ? 'Type de sujet' : 'Subject Type'}
               value={consentSubjectType}
+              disabled={isViewOnly}
               onChange={(val) => setConsentSubjectType(val as DataConsentSubjectType)}
               height={38}
               options={[
@@ -730,30 +761,34 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             />
             <input
               type="text"
+              disabled={isViewOnly}
               value={consentSubjectId}
               onChange={(e) => setConsentSubjectId(e.target.value)}
               placeholder="ID (optional)"
-              className="h-[38px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
+              className="h-[38px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] disabled:opacity-55"
             />
             <input
               type="text"
               required
+              disabled={isViewOnly}
               value={consentSubjectName}
               onChange={(e) => setConsentSubjectName(e.target.value)}
               placeholder={t('phase2_sec_subject_name_ph', language)}
-              className="h-[38px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
+              className="h-[38px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] disabled:opacity-55"
             />
             <input
               type="text"
               required
+              disabled={isViewOnly}
               value={consentPurpose}
               onChange={(e) => setConsentPurpose(e.target.value)}
               placeholder={t('phase2_sec_consent_purpose_ph', language)}
-              className="h-[38px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
+              className="h-[38px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] disabled:opacity-55"
             />
             <LabelSelect
               label={language === 'ar' ? 'الأساس القانوني' : language === 'fr' ? 'Base légale' : 'Legal Basis'}
               value={consentBasis}
+              disabled={isViewOnly}
               onChange={(val) =>
                 setConsentBasis(val as 'consent' | 'contract' | 'legal_obligation')
               }
@@ -767,6 +802,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <LabelSelect
               label={language === 'ar' ? 'طريقة الموافقة' : language === 'fr' ? 'Méthode' : 'Consent Method'}
               value={consentMethod}
+              disabled={isViewOnly}
               onChange={(val) =>
                 setConsentMethod(val as 'signed_paper' | 'digital_pin' | 'portal_checkbox')
               }
@@ -780,7 +816,8 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <button
               type="submit"
               data-sq="ctl"
-              className="sm:col-span-2 h-[36px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
+              disabled={isViewOnly}
+              className="sm:col-span-2 h-[36px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {t('phase2_sec_capture_consent_btn', language)}
             </button>
@@ -818,8 +855,9 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                     {c.status === 'granted' && (
                       <button
                         type="button"
-                        onClick={() => withdrawDataConsent(c.id)}
-                        className="t-cap font-semibold text-[var(--atr-danger)] hover:underline cursor-pointer"
+                        disabled={isViewOnly}
+                        onClick={() => !isViewOnly && withdrawDataConsent(c.id)}
+                        className="t-cap font-semibold text-[var(--atr-danger)] hover:underline cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         {t('phase2_sec_withdraw_btn', language)}
                       </button>
@@ -847,6 +885,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <LabelSelect
               label={language === 'ar' ? 'نوع الشخص' : language === 'fr' ? 'Type de sujet' : 'Subject Type'}
               value={dsrSubjectType}
+              disabled={isViewOnly}
               onChange={(val) => setDsrSubjectType(val as DataConsentSubjectType)}
               height={38}
               options={[
@@ -862,6 +901,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <LabelSelect
               label={language === 'ar' ? 'نوع الطلب' : language === 'fr' ? 'Type de demande' : 'Request Type'}
               value={dsrType}
+              disabled={isViewOnly}
               onChange={(val) => setDsrType(val as DataSubjectRequestType)}
               height={38}
               options={[
@@ -872,30 +912,34 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             />
             <input
               type="text"
+              disabled={isViewOnly}
               value={dsrSubjectId}
               onChange={(e) => setDsrSubjectId(e.target.value)}
               placeholder="Subject ID (optional)"
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] disabled:opacity-55"
             />
             <input
               type="text"
               required
+              disabled={isViewOnly}
               value={dsrSubjectName}
               onChange={(e) => setDsrSubjectName(e.target.value)}
               placeholder={t('phase2_sec_subject_name_ph', language)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] disabled:opacity-55"
             />
             <input
               type="text"
+              disabled={isViewOnly}
               value={dsrReason}
               onChange={(e) => setDsrReason(e.target.value)}
               placeholder={t('phase2_sec_dsr_reason_ph', language)}
-              className="sm:col-span-2 h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
+              className="sm:col-span-2 h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] disabled:opacity-55"
             />
             <button
               type="submit"
               data-sq="ctl"
-              className="sm:col-span-2 h-[36px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
+              disabled={isViewOnly}
+              className="sm:col-span-2 h-[36px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {t('phase2_sec_create_dsr_btn', language)}
             </button>
@@ -933,16 +977,18 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                       <>
                         <button
                           type="button"
+                          disabled={isViewOnly}
                           onClick={() => handleProcessDsr(r.id, 'erase')}
-                          className="h-[28px] px-2 rounded-[8px] bg-rose-500/12 text-[var(--atr-danger)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          className="h-[28px] px-2 rounded-[8px] bg-rose-500/12 text-[var(--atr-danger)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                         >
                           <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                           <span>{t('phase2_sec_erase_btn', language)}</span>
                         </button>
                         <button
                           type="button"
+                          disabled={isViewOnly}
                           onClick={() => handleProcessDsr(r.id, 'reject')}
-                          className="h-[28px] px-2 rounded-[8px] bg-[var(--chip)] text-[var(--muted)] t-cap font-semibold cursor-pointer"
+                          className="h-[28px] px-2 rounded-[8px] bg-[var(--chip)] text-[var(--muted)] t-cap font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                         >
                           {t('phase2_sec_reject_btn', language)}
                         </button>
@@ -1029,9 +1075,10 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
 export const SecuritySecondaryTabs: React.FC<SecuritySecondaryTabsProps> = ({
   subTab,
   language,
+  isViewOnly = false,
 }) => {
   if (subTab === 'auth_policy') {
-    return <SecurityAuthPolicyTab language={language} />;
+    return <SecurityAuthPolicyTab language={language} isViewOnly={isViewOnly} />;
   }
-  return <SecurityLaw1807Tab language={language} />;
+  return <SecurityLaw1807Tab language={language} isViewOnly={isViewOnly} />;
 };

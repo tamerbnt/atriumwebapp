@@ -262,7 +262,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
     isTopBarAutoHide,
     isFocusMode,
     density,
-    rbacPermissions,
     accountId,
     actingStaffSession,
     businessConfig,
@@ -297,7 +296,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
       isFocusMode: s.isFocusMode ?? false,
       density: s.density || 'default',
-      rbacPermissions: s.rbacPermissions,
       accountId: s.account?.id || null,
       actingStaffSession: s.actingStaffSession || null,
       businessConfig: selectCurrentBusinessConfigFromState(s),
@@ -305,9 +303,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
     shallowEqualObjects
   );
   const topBarCategory = normalizeBusinessCategory(currentBusiness?.category);
-  const topBarRbacMatrix = (rbacPermissions || []).filter(
-    (r) => r.businessId === currentBusinessId && !r.deletedAt
-  );
   const topBarPermState = {
     currentUser,
     businessId: currentBusinessId,
@@ -327,7 +322,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
     activeMedicalRole,
     activeRentalRole,
     activeFreelanceRole,
-    rbacMatrix: topBarRbacMatrix,
     businessConfig,
   };
   const topBarEffectiveRole = getEffectiveUserRole(topBarCategory, topBarPermState);

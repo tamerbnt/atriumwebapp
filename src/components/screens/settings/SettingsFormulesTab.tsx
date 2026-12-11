@@ -35,9 +35,9 @@ import {
 } from '../../../types/index';
 import {
   getFormuleKindForCategory,
-  isExecutiveRole,
   validateCategoryFormule,
 } from '../../../utils/businessConfig';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   getDefaultTradeIdForCategory,
   getTradePresetById,
@@ -60,11 +60,13 @@ import { RewardsStudioView } from './rewards/RewardsStudioView';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 
 interface SettingsFormulesTabProps {
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
 export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
+  isViewOnly = false,
   focusSection,
   onClearFocus,
 }) => {
@@ -77,7 +79,6 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
     servicesCatalog,
     rentableUnits,
     eduCourses,
-    currentUser,
     language,
   } = useAtriumSelector(
     (s) => ({
@@ -89,7 +90,6 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
       servicesCatalog: selectCurrentServicesFromState(s),
       rentableUnits: selectCurrentRentableUnitsFromState(s),
       eduCourses: selectCurrentEduCoursesFromState(s),
-      currentUser: s.currentUser,
       language: s.language,
     }),
     shallowEqualObjects
@@ -115,7 +115,9 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
-  const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsMode = useScreenAccessMode('settings');
+  const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsMode === 'full';
   const category = currentBusiness.category;
   const descriptor = useMemo(() => getFormuleKindForCategory(category), [category]);
   const currency: CurrencyCode = currentBusinessConfig.currency || 'DZD';

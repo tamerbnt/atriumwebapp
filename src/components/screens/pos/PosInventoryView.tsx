@@ -8,7 +8,6 @@ import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentProductsFromState,
-  selectCurrentRbacPermissionsFromState,
   shallowEqualObjects,
   useAtriumActions,
   useAtriumSelector,
@@ -50,7 +49,6 @@ export const PosInventoryView: React.FC = () => {
     currentBusinessConfig,
     activePosRole,
     activePosSubRole,
-    rbacMatrix,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -60,7 +58,6 @@ export const PosInventoryView: React.FC = () => {
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       activePosRole: s.activePosRole || 'owner',
       activePosSubRole: s.activePosSubRole || 'cashier',
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
     }),
     shallowEqualObjects
   );
@@ -75,9 +72,9 @@ export const PosInventoryView: React.FC = () => {
         branchId: currentBranch?.id,
         activePosRole,
         activePosSubRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
-    [currentUser, account?.id, currentBranch?.id, activePosRole, activePosSubRole, rbacMatrix]
+    [currentUser, account?.id, currentBranch?.id, activePosRole, activePosSubRole, currentBusinessConfig]
   );
 
   const taxContext = useTaxRegimeContext();

@@ -15,12 +15,14 @@ const SecuritySecondaryTabs = React.lazy(() =>
 
 interface SecurityRbacWorkspaceProps {
   law1807Only?: boolean;
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
 export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
   law1807Only = false,
+  isViewOnly = false,
   focusSection,
 }) => {
   const language = useAtriumSelector((s) => s.language);
@@ -119,7 +121,11 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
         revealKey={tabTransition.revealKey}
         skeleton={<SecurityRbacTabSkeleton subTab={tabTransition.activeTab} />}
       >
-        <SecuritySecondaryTabs subTab={displaySubTab} language={language} />
+        <SecuritySecondaryTabs
+          subTab={displaySubTab}
+          language={language}
+          isViewOnly={Boolean(isViewOnly && !law1807Only)}
+        />
       </TabTransitionPanel>
     </div>
   );

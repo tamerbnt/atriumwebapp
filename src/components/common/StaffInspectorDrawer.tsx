@@ -52,7 +52,7 @@ interface StaffInspectorDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectStaff?: (staff: StaffMember) => void;
-  onEdit: (staff: StaffMember) => void;
+  onEdit?: (staff: StaffMember) => void;
   currentCategory: BusinessCategory | string;
 }
 
@@ -332,24 +332,26 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                         animateKey={`${activeStaff.id}-${entranceEpoch}`}
                       />
                     </InspectorCard>
-                    <InspectorWideButton
-                      label={
-                        activeStaff.isClockedInToday
-                          ? isAr
-                            ? 'تسجيل الخروج الآن'
+                    {canEdit && (
+                      <InspectorWideButton
+                        label={
+                          activeStaff.isClockedInToday
+                            ? isAr
+                              ? 'تسجيل الخروج الآن'
+                              : isEn
+                              ? 'Clock Out Now'
+                              : 'Pointer la sortie'
+                            : isAr
+                            ? 'تسجيل الحضور الآن'
                             : isEn
-                            ? 'Clock Out Now'
-                            : 'Pointer la sortie'
-                          : isAr
-                          ? 'تسجيل الحضور الآن'
-                          : isEn
-                          ? 'Clock In Now'
-                          : "Pointer l'entrée"
-                      }
-                      icon={<Clock size={16} strokeWidth={2} aria-hidden="true" />}
-                      tone={activeStaff.isClockedInToday ? 'dark' : 'accent'}
-                      onClick={() => punchStaffAttendance(activeStaff.id)}
-                    />
+                            ? 'Clock In Now'
+                            : "Pointer l'entrée"
+                        }
+                        icon={<Clock size={16} strokeWidth={2} aria-hidden="true" />}
+                        tone={activeStaff.isClockedInToday ? 'dark' : 'accent'}
+                        onClick={() => punchStaffAttendance(activeStaff.id)}
+                      />
+                    )}
                   </div>
                 </InspectorSection>
 
@@ -503,21 +505,25 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
           }
 
           const quickActions = [
-            {
-              id: 'punch',
-              label: isAr ? 'تسجيل الحضور' : isEn ? 'Clock In' : 'Pointer présence',
-              icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-              primary: true,
-              onClick: () => punchStaffAttendance(activeStaff.id),
-            },
             ...(canEdit
               ? [
                   {
-                    id: 'edit',
-                    label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                    icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-                    onClick: () => onEdit(activeStaff),
+                    id: 'punch',
+                    label: isAr ? 'تسجيل الحضور' : isEn ? 'Clock In' : 'Pointer présence',
+                    icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
+                    primary: true,
+                    onClick: () => punchStaffAttendance(activeStaff.id),
                   },
+                  ...(onEdit
+                    ? [
+                        {
+                          id: 'edit',
+                          label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+                          onClick: () => onEdit(activeStaff),
+                        },
+                      ]
+                    : []),
                   {
                     id: 'leave',
                     label: isAr ? 'عطلة' : isEn ? 'Set Leave' : 'Congé',
@@ -650,9 +656,13 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                       ? 'Add internal note for this staff member…'
                       : 'Ajouter une note RH relative à ce collaborateur…'
                   }
-                  onSave={(nextNotes) => {
-                    updateStaffMember(activeStaff.id, { notes: nextNotes });
-                  }}
+                  onSave={
+                    canEdit
+                      ? (nextNotes) => {
+                          updateStaffMember(activeStaff.id, { notes: nextNotes });
+                        }
+                      : undefined
+                  }
                 />
               </InspectorSection>
             </>

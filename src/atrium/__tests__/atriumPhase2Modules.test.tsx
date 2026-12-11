@@ -3,17 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
 import { clearOfflineQueue, clearQuarantinedMutations } from '../../lib/supabase/offlineQueue';
-import { atriumActions, getGlobalState, loginWithPinAction, setLanguageAction, useAtriumActions, selectCurrentBiKpiDefinitionsFromState, selectCurrentBiReportSnapshotsFromState, selectCurrentBiSavedReportsFromState, selectCurrentImportJobsFromState, selectCurrentImportMappingsFromState, selectCurrentProductsFromState, selectCurrentPlatformApiKeysFromState, selectCurrentPlatformApprovalRequestsFromState, selectCurrentPlatformApprovalRulesFromState, selectCurrentPlatformAttachmentsFromState, selectCurrentPlatformCustomFieldsFromState, selectCurrentPlatformPrintTemplatesFromState, selectCurrentPlatformWebhookDeliveriesFromState, selectCurrentPlatformWebhooksFromState, selectCurrentDataConsentsFromState, selectCurrentDataSubjectRequestsFromState, selectCurrentMembersFromState, selectCurrentRbacPermissionsFromState, selectCurrentSecurityPolicyFromState, selectCurrentSensitiveReadEventsFromState, useAtriumStore } from '../../services/store';
+import { atriumActions, getGlobalState, loginWithPinAction, setLanguageAction, useAtriumActions, selectCurrentBiKpiDefinitionsFromState, selectCurrentBiReportSnapshotsFromState, selectCurrentBiSavedReportsFromState, selectCurrentBusinessConfigFromState, selectCurrentImportJobsFromState, selectCurrentImportMappingsFromState, selectCurrentProductsFromState, selectCurrentPlatformApiKeysFromState, selectCurrentPlatformApprovalRequestsFromState, selectCurrentPlatformApprovalRulesFromState, selectCurrentPlatformAttachmentsFromState, selectCurrentPlatformCustomFieldsFromState, selectCurrentPlatformPrintTemplatesFromState, selectCurrentPlatformWebhookDeliveriesFromState, selectCurrentPlatformWebhooksFromState, selectCurrentDataConsentsFromState, selectCurrentDataSubjectRequestsFromState, selectCurrentMembersFromState, selectCurrentSecurityPolicyFromState, selectCurrentSensitiveReadEventsFromState, useAtriumStore } from '../../services/store';
 import { evaluateBiKpiRegistry } from '../../utils/biKpiRegistry';
 import { canAccessRoute } from '../../utils/routePermissions';
 import { dzdToCentimes } from '../../utils/money';
 import { BiAnalyticsWorkspace } from '../../components/common/bi/BiAnalyticsWorkspace';
-import type { RbacPermissionRule, UnifiedDocument, Product, PurchaseDocument, ScfJournalEntry } from '../../types/index';
+import type { UnifiedDocument, Product, PurchaseDocument, ScfJournalEntry } from '../../types/index';
 import { buildImportErrorsReportCsv, buildSampleCsvForEntity, parseDelimitedCsv } from '../../utils/dataImportEngine';
 import { DataImportWorkspace } from '../../components/common/import/DataImportWorkspace';
 import { canPurgeAttachment, verifyApiKeyAccess, verifyWebhookSignature } from '../../utils/platformGovernanceEngine';
 import { PlatformGovernanceWorkspace } from '../../components/common/platform/PlatformGovernanceWorkspace';
-import { generateTotpToken } from '../../utils/rbacEngine';
+import { generateTotpToken } from '../../utils/securityPolicy';
 import { SecurityRbacWorkspace } from '../../components/common/security/SecurityRbacWorkspace';
 import { REMINDER_EVENT_CATALOG } from '../../utils/reminderEngine';
 import { ReminderEngineWorkspace } from '../../components/common/reminders/ReminderEngineWorkspace';
@@ -299,22 +299,7 @@ describe('Phase 2 Step 9 (6.10) — Unified BI KPI Registry, Cross-Vertical Repo
       )
     ).toBe(false);
 
-    // Explicit analytics:view grant unlocks bi_reports for that staff role
-    const matrix: RbacPermissionRule[] = [
-      {
-        id: 'rbac_bi_staff',
-        accountId: 'acc_test',
-        businessId: 'biz_test',
-        category: 'pos_inventory',
-        roleKey: 'staff',
-        resource: 'analytics',
-        action: 'view',
-        allowed: true,
-        version: 1,
-        createdAt: '2026-11-27T00:00:00Z',
-        updatedAt: '2026-11-27T00:00:00Z',
-      },
-    ];
+    // Explicit bi_reports grant unlocks bi_reports for that staff role
     expect(
       canAccessRoute(
         'pos_inventory',
@@ -322,7 +307,15 @@ describe('Phase 2 Step 9 (6.10) — Unified BI KPI Registry, Cross-Vertical Repo
           currentUser: staffUser as any,
           businessId: 'biz_test',
           activePosRole: 'staff',
-          rbacMatrix: matrix,
+          businessConfig: {
+            categorySettings: {
+              __screenAccessByRole: {
+                staff: {
+                  bi_reports: 'full',
+                },
+              },
+            },
+          },
         },
         'bi_reports'
       )
@@ -815,27 +808,31 @@ describe('Phase 2 Step 7 (6.8) — RBAC, Owner 2FA, PIN Lockout & Law 18-07 Inte
     let actions!: ReturnType<typeof useAtriumActions>;
     renderToStaticMarkup(<HookBridge onActions={(a) => (actions = a)} />);
 
-    // Cannot lock out owner on rbac/settings
-    const blocked = actions.saveRbacPermissionCell({
+    // Cannot lock out owner on settings
+    const blocked = actions.setRoleScreenAccess({
       roleKey: 'owner',
-      resource: 'rbac',
-      action: 'edit',
-      allowed: false,
+      screenId: 'settings',
+      mode: 'none',
     });
     expect(blocked.ok).toBe(false);
-    expect(actions.canPerformRbacAction('rbac', 'edit')).toBe(true);
+    expect(
+      canAccessRoute(
+        'membership_session',
+        { currentUser: { id: 'stf_owner', role: 'Owner', roleRank: 4 } },
+        'settings'
+      )
+    ).toBe(true);
 
     // Grant staff access to finance view and verify live route check honors it
-    const granted = actions.saveRbacPermissionCell({
+    const granted = actions.setRoleScreenAccess({
       roleKey: 'staff',
-      resource: 'finance',
-      action: 'view',
-      allowed: true,
+      screenId: 'finance',
+      mode: 'full',
     });
     expect(granted.ok).toBe(true);
 
     const state = getGlobalState();
-    const matrix = selectCurrentRbacPermissionsFromState(state);
+    const cfg = selectCurrentBusinessConfigFromState(state);
     expect(
       canAccessRoute(
         'membership_session',
@@ -843,17 +840,17 @@ describe('Phase 2 Step 7 (6.8) — RBAC, Owner 2FA, PIN Lockout & Law 18-07 Inte
           currentUser: { id: 'stf_staff', role: 'Staff', roleRank: 1 },
           businessId: state.currentBusinessId,
           activeMembershipRole: 'staff',
-          rbacMatrix: matrix,
+          businessConfig: cfg,
         },
         'finance'
       )
     ).toBe(true);
 
-    // Apply readonly preset then reset to defaults
-    const presetRes = actions.applyRbacRolePreset({ roleKey: 'staff', preset: 'readonly' });
+    // Reset role overrides then reset all workspace overrides
+    const presetRes = actions.resetRoleScreenAccess('staff');
     expect(presetRes.ok).toBe(true);
 
-    const resetRes = actions.resetRbacMatrixToDefaults();
+    const resetRes = actions.resetAllRoleScreenAccess();
     expect(resetRes.ok).toBe(true);
   });
 
@@ -975,19 +972,22 @@ describe('Phase 2 Step 7 (6.8) — RBAC, Owner 2FA, PIN Lockout & Law 18-07 Inte
     expect(selectCurrentSensitiveReadEventsFromState(getGlobalState()).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders SecurityRbacWorkspace cleanly across EN, FR, and AR locales with Law 18-07 non-certification disclaimer', () => {
+  it('renders SecurityRbacWorkspace cleanly across EN, FR, and AR locales with Law 18-07 non-certification disclaimer without legacy RBAC matrix', () => {
     setLanguageAction('en');
     const htmlEn = renderToStaticMarkup(<SecurityRbacWorkspace />);
-    expect(htmlEn).toContain('Security, RBAC &amp; Data Protection Aid');
-    expect(htmlEn).toContain('RBAC Permission Matrix');
+    expect(htmlEn).toContain('Security &amp; Data Protection Aid');
+    expect(htmlEn).toContain('2FA &amp; Session Policy');
+    expect(htmlEn).not.toContain('RBAC Permission Matrix');
 
     setLanguageAction('fr');
     const htmlFr = renderToStaticMarkup(<SecurityRbacWorkspace />);
-    expect(htmlFr).toContain('Matrice des Permissions RBAC');
+    expect(htmlFr).toContain('Sécurité &amp; Aide Loi 18-07');
+    expect(htmlFr).not.toContain('Matrice des Permissions RBAC');
 
     setLanguageAction('ar');
     const htmlAr = renderToStaticMarkup(<SecurityRbacWorkspace />);
-    expect(htmlAr).toContain('مصفوفة صلاحيات الأدوار');
+    expect(htmlAr).toContain('الأمان وحماية المعطيات');
+    expect(htmlAr).not.toContain('مصفوفة صلاحيات الأدوار');
   });
 });
 });

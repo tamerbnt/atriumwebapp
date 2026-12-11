@@ -15,7 +15,6 @@ import {
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentTradingPriceListsFromState,
-  selectCurrentRbacPermissionsFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
@@ -84,7 +83,6 @@ export const TradingCatalogView: React.FC = () => {
     currentBusinessConfig,
     branches,
     activeTradingRole,
-    rbacMatrix,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -100,7 +98,6 @@ export const TradingCatalogView: React.FC = () => {
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       activeTradingRole: s.activeTradingRole,
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -125,9 +122,9 @@ export const TradingCatalogView: React.FC = () => {
         businessId: currentBusiness?.id,
         branchId: currentBranch?.id,
         activeTradingRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
-    [currentUser, account?.id, currentBusiness?.id, currentBranch?.id, activeTradingRole, rbacMatrix]
+    [currentUser, account?.id, currentBusiness?.id, currentBranch?.id, activeTradingRole, currentBusinessConfig]
   );
   const configuredDefaultTva = currentBusinessConfig.defaultTvaRate ?? 19;
 

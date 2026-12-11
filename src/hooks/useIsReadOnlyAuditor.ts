@@ -90,6 +90,13 @@ export function useIsReadOnlyAuditor(): boolean {
   );
 }
 
+export function useScreenAccessMode(screenId: string): ScreenAccessMode {
+  const { category, permissionState } = useRolePermissionSnapshot();
+  return getScreenAccessMode(category, permissionState, screenId, {
+    isDev: Boolean(import.meta.env?.DEV),
+  });
+}
+
 export function useActiveScreenAccessMode(): ScreenAccessMode {
   const { category, activeScreen, permissionState } = useRolePermissionSnapshot();
   return getScreenAccessMode(category, permissionState, activeScreen, {

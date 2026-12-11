@@ -26,10 +26,10 @@ import {
   selectCurrentRentalCoworkingSubscriptionsFromState,
   selectCurrentRentalRentersFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
   selectCurrentMembersFromState,
   selectCurrentProductsFromState,
-  selectCurrentRbacPermissionsFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { BoutiqueCaissePanel } from '../../shared/boutique/BoutiqueCaissePanel';
@@ -130,7 +130,7 @@ export const VenueInventoryView: React.FC = () => {
     currentBranch,
     branches,
     activeRentalRole,
-    rbacMatrix,
+    currentBusinessConfig,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -152,7 +152,7 @@ export const VenueInventoryView: React.FC = () => {
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       activeRentalRole: s.activeRentalRole,
-      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -183,7 +183,7 @@ export const VenueInventoryView: React.FC = () => {
         businessId: currentBusiness?.id,
         branchId: currentBranch?.id,
         activeRentalRole,
-        rbacMatrix,
+        businessConfig: currentBusinessConfig,
       }),
     [
       currentUser,
@@ -191,7 +191,7 @@ export const VenueInventoryView: React.FC = () => {
       currentBusiness?.id,
       currentBranch?.id,
       activeRentalRole,
-      rbacMatrix,
+      currentBusinessConfig,
     ]
   );
 
