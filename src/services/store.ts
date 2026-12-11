@@ -211,6 +211,7 @@ import {
   CrmFollowUpTask,
   CrmMessageTemplate,
   CrmCommunicationLog,
+  CrmCommunicationStatus,
   CrmCredential,
   CrmCredentialType,
   CrmCredentialStatus,
@@ -476,6 +477,7 @@ import {
   PAYROLL_CALCULATION_VERSION,
 } from '../utils/algerianPayroll';
 import {
+  isValidUuidFormat,
   resolveNextAdjustmentSeq,
   executePayrollMigrationBackfill,
 } from '../utils/payrollMigrationDryRun';
@@ -2590,6 +2592,10 @@ export function useAtriumSelector<T>(
   }, []);
 
   return selected;
+}
+
+export function selectCurrentUserFromState(state: AppState) {
+  return state.currentUser;
 }
 
 export function selectCurrentBusinessFromState(state: AppState) {
@@ -4748,6 +4754,25 @@ export function setListPodExpandedAction(expanded: boolean) {
   notify();
 }
 
+function isStoreSessionOwner(state: AppState): boolean {
+  if (state.actingStaffSession) {
+    return false;
+  }
+  const biz = selectCurrentBusinessFromState(state);
+  const activeRole = getEffectiveUserRole(biz.category, state as any);
+  const lower = String(activeRole || '').toLowerCase();
+  const userRole = String(state.currentUser?.role || 'owner').toLowerCase();
+  return (
+    (userRole === 'owner' || userRole === 'proprietaire') &&
+    (lower === 'owner' ||
+      lower === 'proprietaire' ||
+      lower === 'direction' ||
+      lower === 'gerant' ||
+      lower === 'avocat_associe' ||
+      lower === 'medecin_chef')
+  );
+}
+
 export function openSettingsTabAction(
   tab: SettingsTabId,
   focusSection?: string | null,
@@ -4762,14 +4787,16 @@ export function openSettingsTabAction(
   );
   const canOpenOrgSettings = settingsMode !== 'none';
   const isPersonalTab = tab === 'preferences' || tab === 'guide';
+  const requestedTab: SettingsTabId =
+    tab === 'integrations' && !isStoreSessionOwner(globalState) ? 'business_fiscal' : tab;
 
   if (subTab && canOpenOrgSettings) {
     setLocalStorageItem('atrium_business_subtab_v1', subTab);
   }
   const safeTab: SettingsTabId = canOpenOrgSettings
-    ? tab
+    ? requestedTab
     : isPersonalTab
-    ? tab
+    ? requestedTab
     : 'preferences';
 
   globalState = {
@@ -4786,9 +4813,11 @@ export function openSettingsTabAction(
 }
 
 export function setSettingsTabAction(tab: SettingsTabId) {
+  const safeTab: SettingsTabId =
+    tab === 'integrations' && !isStoreSessionOwner(globalState) ? 'business_fiscal' : tab;
   globalState = {
     ...globalState,
-    settingsTab: tab,
+    settingsTab: safeTab,
     settingsFocusSection: null,
   };
   notify(false, true);
@@ -26704,10 +26733,11 @@ function createAtriumActions() {
   const syncCardWithServerBackground = async (card: CardRecord) => {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return;
     try {
+      const headers = await getApiAuthHeaders();
       const rewardsSummary = buildPublicCardRewardSnapshot(card.clientId, card.businessId);
       await fetch('/api/cards/sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({ card, rewardsSummary }),
       });
     } catch {
@@ -26942,11 +26972,18 @@ function createAtriumActions() {
     };
     notify();
 
-    void fetch(`/api/cards/${encodeURIComponent(cardId)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    }).catch(() => {});
+    void (async () => {
+      try {
+        const headers = await getApiAuthHeaders();
+        await fetch(`/api/cards/${encodeURIComponent(cardId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...headers },
+          body: JSON.stringify(patch),
+        });
+      } catch {
+        // offline safe
+      }
+    })();
     void syncCardWithServerBackground(updated);
 
     if (isSupabaseConfigured()) {
@@ -26973,9 +27010,10 @@ function createAtriumActions() {
     notify();
 
     try {
+      const headers = await getApiAuthHeaders();
       await fetch(`/api/cards/${encodeURIComponent(cardId)}/revoke`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({ reason }),
       });
     } catch {
@@ -26997,9 +27035,10 @@ function createAtriumActions() {
     const nextRotation = (existing.rotation || 1) + 1;
     let shortUrl = '';
     try {
-      const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}/reissue`, {
+      const headers = await getApiAuthHeaders();
+      const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}/regenerate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...headers },
       });
       if (res.ok) {
         const json = (await res.json()) as { shortUrl?: string };
@@ -27050,6 +27089,29 @@ function createAtriumActions() {
       });
     }
     return updated;
+  };
+
+  const applyRegeneratedServerCard = (serverCard: Record<string, unknown>, shortUrl?: string) => {
+    const cardId = typeof serverCard.id === 'string' ? serverCard.id : '';
+    if (!cardId) return;
+    const existing = (globalState.clientCards || []).find((c) => c.id === cardId);
+    if (!existing) return;
+    const nextUrl = shortUrl || (typeof serverCard.qrShortUrl === 'string' ? serverCard.qrShortUrl : existing.qrShortUrl);
+    const nextRotation = typeof serverCard.rotation === 'number' ? serverCard.rotation : (existing.rotation || 1) + 1;
+    const updated: CardRecord = {
+      ...existing,
+      rotation: nextRotation,
+      status: 'active',
+      revokedAt: null,
+      activatedAt: new Date().toISOString(),
+      qrShortUrl: nextUrl,
+    };
+    globalState = {
+      ...globalState,
+      clientCards: (globalState.clientCards || []).map((c) => (c.id === cardId ? updated : c)),
+    };
+    notify();
+    recordClientCardEvent(cardId, 'reissued', { rotation: nextRotation, source: 'staff_scanner' });
   };
 
   const upsertCrmRelationship = (input: {
@@ -27329,33 +27391,60 @@ function createAtriumActions() {
       const token = sessionRes?.data?.session?.access_token;
       const resolvedBusinessId =
         party.businessId || globalState.currentBusinessId || 'default';
-      const resp = await fetch('/api/crm/dispatch', {
+      const bizRecord = (globalState.businesses || []).find((b) => b.id === resolvedBusinessId);
+      const actingToken = globalState.actingStaffSession?.token;
+      const ownerHeader = globalState.account?.id;
+      const useBrevoRoute = input.channel === 'email';
+      const endpoint = useBrevoRoute ? '/api/email/send' : '/api/crm/dispatch';
+      const resp = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(actingToken ? { 'X-Acting-Staff-Token': actingToken } : {}),
+          ...(ownerHeader ? { 'X-Owner-User-Id': ownerHeader } : {}),
         },
-        body: JSON.stringify({
-          businessId: resolvedBusinessId,
-          partyId: party.id,
-          channel: input.channel,
-          recipientAddress: recipient,
-          subject: rendered.subject || undefined,
-          body: rendered.body,
-          language: input.language,
-        }),
+        body: JSON.stringify(
+          useBrevoRoute
+            ? {
+                businessId: resolvedBusinessId,
+                branchId: globalState.currentBranchId || null,
+                partyId: party.id,
+                businessName: bizRecord?.name || 'Atrium',
+                toEmail: recipient,
+                toName: party.displayName,
+                subject: rendered.subject || 'Notification Atrium',
+                bodyText: rendered.body,
+                locale: input.language,
+              }
+            : {
+                businessId: resolvedBusinessId,
+                partyId: party.id,
+                channel: input.channel,
+                recipientAddress: recipient,
+                subject: rendered.subject || undefined,
+                body: rendered.body,
+                language: input.language,
+              }
+        ),
       });
       const json = (await resp.json().catch(() => ({}))) as {
         ok?: boolean;
+        status?: string;
         configured?: boolean;
         providerName?: string;
+        errorCode?: string;
         errorMessage?: string;
       };
+      const isQueuedOrSent = Boolean(json.ok) || json.status === 'sent' || json.status === 'queued';
+      const isConfigured = useBrevoRoute
+        ? json.errorCode !== 'not_connected' && json.errorCode !== 'CONNECTION_MISSING'
+        : Boolean(json.configured);
       return sendCrmCommunication({
         ...input,
-        providerConfigured: Boolean(json.configured),
-        simulateProviderFailure: Boolean(json.configured && !json.ok),
-        providerName: json.providerName,
+        providerConfigured: isConfigured,
+        simulateProviderFailure: Boolean(isConfigured && !isQueuedOrSent),
+        providerName: json.providerName || (useBrevoRoute ? 'brevo' : undefined),
       });
     } catch (err) {
       void err;
@@ -37423,8 +37512,11 @@ function createAtriumActions() {
           error?: string;
         };
         providerName = useBrevoEmailRoute ? 'brevo' : json.providerName || providerName;
-        if (resp.ok && json.ok) {
-          nextStatus = json.status === 'queued_tomorrow' ? 'deferred' : 'sent';
+        if (resp.ok && (json.ok || json.status === 'queued' || json.status === 'queued_tomorrow')) {
+          nextStatus =
+            json.status === 'queued' || json.status === 'queued_tomorrow'
+              ? 'deferred_quiet_hours'
+              : 'sent';
           providerMessageId = json.messageId || json.providerMessageId;
           errorCode = undefined;
           errorMessage = undefined;
@@ -37750,9 +37842,10 @@ function createAtriumActions() {
           errCode = 'CRM_MISSING_RECIPIENT';
           errMessage = 'No phone number or email on file for this recipient.';
         } else {
-          // Real outbound dispatch pending HTTP /api/crm/dispatch settlement (never fake 'sent')
+          // Email dispatches through Brevo /api/email/send; WhatsApp stays 'scheduled' for Bulk Click-to-WhatsApp Checklist
           logStatus = 'scheduled';
           deliveredAt = undefined;
+          const isManualWa = d.channel === 'whatsapp';
           const commLog: CrmCommunicationLog = {
             id: generateClientUuid(),
             accountId: ctx.accountId,
@@ -37767,7 +37860,7 @@ function createAtriumActions() {
             renderedBody: d.message,
             missingVariables: [],
             status: 'queued',
-            providerName: 'crm_dispatch_gateway',
+            providerName: isManualWa ? 'click_to_whatsapp' : 'brevo',
             attempts: 1,
             lastAttemptAt: nowIso,
             sentByStaffId: globalState.currentUser?.id,
@@ -37776,17 +37869,19 @@ function createAtriumActions() {
           };
           linkedCommLogId = commLog.id;
           newCommLogs.push(commLog);
-          externalJobs.push({
-            logId,
-            commLogId: commLog.id,
-            businessId: ctx.businessId,
-            partyId,
-            channel: d.channel,
-            recipientAddress: recipientAddress.trim(),
-            subject: d.title,
-            body: d.message,
-            language: lang,
-          });
+          if (!isManualWa) {
+            externalJobs.push({
+              logId,
+              commLogId: commLog.id,
+              businessId: ctx.businessId,
+              partyId,
+              channel: d.channel,
+              recipientAddress: recipientAddress.trim(),
+              subject: d.title,
+              body: d.message,
+              language: lang,
+            });
+          }
         }
       }
 
@@ -38013,6 +38108,7 @@ function createAtriumActions() {
           nextStatus = 'scheduled';
           deliveredAt = undefined;
           const partyId = party?.id || log.partyId || log.entityId;
+          const isManualWa = log.channel === 'whatsapp';
           const commLog: CrmCommunicationLog = {
             id: generateClientUuid(),
             accountId: ctx.accountId,
@@ -38026,7 +38122,7 @@ function createAtriumActions() {
             renderedBody: log.message,
             missingVariables: [],
             status: 'queued',
-            providerName: 'crm_dispatch_gateway',
+            providerName: isManualWa ? 'click_to_whatsapp' : 'brevo',
             attempts: 1,
             lastAttemptAt: nowIso,
             sentByStaffId: globalState.currentUser?.id,
@@ -38035,17 +38131,19 @@ function createAtriumActions() {
           };
           linkedCommLogId = commLog.id;
           newCommLogs.push(commLog);
-          externalJobs.push({
-            logId: log.id,
-            commLogId: commLog.id,
-            businessId: ctx.businessId,
-            partyId,
-            channel: log.channel,
-            recipientAddress: recipientAddress.trim(),
-            subject: log.title,
-            body: log.message,
-            language: lang,
-          });
+          if (!isManualWa) {
+            externalJobs.push({
+              logId: log.id,
+              commLogId: commLog.id,
+              businessId: ctx.businessId,
+              partyId,
+              channel: log.channel,
+              recipientAddress: recipientAddress.trim(),
+              subject: log.title,
+              body: log.message,
+              language: lang,
+            });
+          }
         }
       }
 
@@ -38102,6 +38200,64 @@ function createAtriumActions() {
       stillDeferred: 0,
       logs: Array.from(updatedMap.values()),
     };
+  };
+
+  const markReminderWhatsAppChecklistSent = (
+    logId: string,
+    metadata?: { phoneWaDigits?: string; message?: string }
+  ): ReminderDeliveryLog | null => {
+    const target = (globalState.reminderDeliveryLogs || []).find((l) => l.id === logId && !l.deletedAt);
+    if (!target) return null;
+    const nowIso = new Date().toISOString();
+    const updatedLog: ReminderDeliveryLog = {
+      ...target,
+      status: 'sent',
+      deliveredAt: nowIso,
+      message: metadata?.message?.trim() || target.message,
+      errorCode: undefined,
+      errorMessage: undefined,
+      updatedAt: nowIso,
+    };
+
+    let updatedComm: CrmCommunicationLog | undefined;
+    const nextCommLogs = (globalState.crmCommunicationLogs || []).map((c) => {
+      if (target.crmCommLogId && c.id === target.crmCommLogId) {
+        updatedComm = {
+          ...c,
+          status: 'sent',
+          providerName: 'click_to_whatsapp',
+          recipientAddress: metadata?.phoneWaDigits || c.recipientAddress,
+          renderedBody: metadata?.message?.trim() || c.renderedBody,
+          sentAt: nowIso,
+          lastAttemptAt: nowIso,
+          updatedAt: nowIso,
+        };
+        return updatedComm;
+      }
+      return c;
+    });
+
+    globalState = {
+      ...globalState,
+      reminderDeliveryLogs: (globalState.reminderDeliveryLogs || []).map((l) =>
+        l.id === logId ? updatedLog : l
+      ),
+      crmCommunicationLogs: nextCommLogs,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      reminderService.retryDeferredOrFailedReminder(updatedLog, globalState.currentUser?.id).catch(() => {});
+      if (updatedComm) {
+        crmService.recordCommunicationAttempt(updatedComm).catch(() => {});
+      }
+    }
+    void trackFunnelEventClient('first_whatsapp_marked_sent', {
+      businessId: target.businessId,
+      partyId: target.partyId,
+      reminderLogId: logId,
+    });
+    return updatedLog;
   };
 
   // ==========================================================================
@@ -39295,7 +39451,7 @@ function createAtriumActions() {
     const accountId = globalState.account?.id;
     if (supabaseClient && accountId && biz.id && isValidUuidFormat(accountId) && isValidUuidFormat(biz.id)) {
       const roleKeyLower = String(input.roleKey || '').toLowerCase();
-      supabaseClient
+      (supabaseClient as any)
         .from('rbac_role_permissions')
         .upsert(
           {
@@ -39312,8 +39468,10 @@ function createAtriumActions() {
           },
           { onConflict: 'business_id,role_key,resource,action' }
         )
-        .then(() => {})
-        .catch(() => {});
+        .then(
+          () => {},
+          () => {}
+        );
     }
     return { ok: true };
   };
@@ -39443,23 +39601,12 @@ function createAtriumActions() {
     }
   };
 
-  const isCurrentSessionOwner = (): boolean => {
-    if (globalState.actingStaffSession) {
-      const actingRole = String(globalState.actingStaffSession.role || '').toLowerCase();
-      return actingRole === 'owner' || actingRole === 'proprietaire';
-    }
-    const biz = selectCurrentBusinessFromState(globalState);
-    const activeRole = getEffectiveUserRole(biz.category, globalState as any);
-    const lower = String(activeRole || '').toLowerCase();
-    const userRole = String(globalState.currentUser?.role || 'owner').toLowerCase();
-    return (
-      (userRole === 'owner' || userRole === 'proprietaire') &&
-      (lower === 'owner' || lower === 'proprietaire' || lower === 'direction' || lower === 'gerant' || lower === 'avocat_associe' || lower === 'medecin_chef')
-    );
-  };
+  const isCurrentSessionOwner = (): boolean => isStoreSessionOwner(globalState);
 
   const canCurrentUserSendEmail = (): boolean => {
     if (isCurrentSessionOwner()) return true;
+    const actingRoleLower = String(globalState.actingStaffSession?.role || '').toLowerCase();
+    if (actingRoleLower === 'owner' || actingRoleLower === 'proprietaire') return true;
     const biz = selectCurrentBusinessFromState(globalState);
     const cfg = selectCurrentBusinessConfigFromState(globalState);
     const roleKey =
@@ -41659,6 +41806,7 @@ function createAtriumActions() {
     updateClientCard,
     revokeClientCard,
     reissueClientCard,
+    applyRegeneratedServerCard,
     recordClientCardEvent,
     upsertCrmRelationship,
     removeCrmRelationship,
@@ -41671,6 +41819,7 @@ function createAtriumActions() {
     runReminderEngineScan,
     runSessionStartReminderScanIfNeeded,
     flushDeferredReminders,
+    markReminderWhatsAppChecklistSent,
     setWmsNegativeStockPolicy,
     upsertWmsBin,
     upsertWmsStockLot,

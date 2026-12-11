@@ -1736,3 +1736,102 @@ export function getLocalFunnelEventsForTests() {
   return localFunnelEvents;
 }
 
+export interface EmailAuditLogItem {
+  id: string;
+  businessId: string;
+  branchId: string | null;
+  connectionId: string | null;
+  recipientEmail: string;
+  subject: string;
+  status: 'sent' | 'failed' | 'queued';
+  errorCode: string | null;
+  hasQrCard: boolean;
+  hasPdfAttachment: boolean;
+  sentByUserId: string | null;
+  sentByStaffId: string | null;
+  createdAt: string;
+}
+
+export async function getOwnerEmailAuditLogs(params: {
+  ownerUserId: string;
+  businessId?: string;
+  branchId?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ logs: EmailAuditLogItem[]; total: number; limit: number; offset: number }> {
+  const limit = Math.min(100, Math.max(1, Number(params.limit || 25)));
+  const offset = Math.max(0, Number(params.offset || 0));
+  const admin = getAdminSupabase();
+
+  if (!admin || !UUID_RE.test(params.ownerUserId)) {
+    const filtered = localAuditLogs.filter((row) => {
+      if (String(row.owner_user_id || '') !== params.ownerUserId) return false;
+      if (params.businessId && String(row.business_id || '') !== params.businessId) return false;
+      if (params.branchId && String(row.branch_id || '') !== params.branchId) return false;
+      return true;
+    });
+    const slice = filtered.slice(offset, offset + limit).map((r) => ({
+      id: String(r.id || ''),
+      businessId: String(r.business_id || ''),
+      branchId: r.branch_id ? String(r.branch_id) : null,
+      connectionId: r.connection_id ? String(r.connection_id) : null,
+      recipientEmail: String(r.recipient_email || ''),
+      subject: String(r.subject || ''),
+      status: (r.status === 'failed' || r.status === 'queued' ? r.status : 'sent') as 'sent' | 'failed' | 'queued',
+      errorCode: r.error_code ? String(r.error_code) : null,
+      hasQrCard: Boolean(r.has_qr_card),
+      hasPdfAttachment: Boolean(r.has_pdf_attachment),
+      sentByUserId: r.sent_by_user_id ? String(r.sent_by_user_id) : null,
+      sentByStaffId: r.sent_by_staff_id ? String(r.sent_by_staff_id) : null,
+      createdAt: String(r.created_at || new Date().toISOString()),
+    }));
+    return { logs: slice, total: filtered.length, limit, offset };
+  }
+
+  let q = admin
+    .from('email_audit_logs')
+    .select(
+      'id, business_id, branch_id, connection_id, recipient_email, subject, status, error_code, has_qr_card, has_pdf_attachment, sent_by_user_id, sent_by_staff_id, created_at',
+      { count: 'exact' }
+    )
+    .eq('owner_user_id', params.ownerUserId)
+    .order('created_at', { ascending: false })
+    .range(offset, offset + limit - 1);
+
+  if (params.businessId && UUID_RE.test(params.businessId)) {
+    q = q.eq('business_id', params.businessId);
+  }
+  if (params.branchId && UUID_RE.test(params.branchId)) {
+    q = q.eq('branch_id', params.branchId);
+  }
+
+  const { data, count, error } = await q;
+  if (error || !data) {
+    return { logs: [], total: 0, limit, offset };
+  }
+
+  const logs: EmailAuditLogItem[] = data.map((r: Record<string, unknown>) => ({
+    id: String(r.id || ''),
+    businessId: String(r.business_id || ''),
+    branchId: r.branch_id ? String(r.branch_id) : null,
+    connectionId: r.connection_id ? String(r.connection_id) : null,
+    recipientEmail: String(r.recipient_email || ''),
+    subject: String(r.subject || ''),
+    status: (r.status === 'failed' || r.status === 'queued' ? r.status : 'sent') as 'sent' | 'failed' | 'queued',
+    errorCode: r.error_code ? String(r.error_code) : null,
+    hasQrCard: Boolean(r.has_qr_card),
+    hasPdfAttachment: Boolean(r.has_pdf_attachment),
+    sentByUserId: r.sent_by_user_id ? String(r.sent_by_user_id) : null,
+    sentByStaffId: r.sent_by_staff_id ? String(r.sent_by_staff_id) : null,
+    createdAt: String(r.created_at || ''),
+  }));
+
+  return {
+    logs,
+    total: typeof count === 'number' ? count : logs.length,
+    limit,
+    offset,
+  };
+}
+
+

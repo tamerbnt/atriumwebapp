@@ -103,13 +103,15 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
   useEffect(() => {
     if (typeof fetch !== 'function') return;
     let active = true;
+    const bizId = profile ? undefined : undefined;
+    void bizId;
     fetch('/api/crm/providers/status')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d) return;
         setGatewayStatus({
           whatsapp: true,
-          email: Boolean(d.email?.configured),
+          email: Boolean(d.email?.configured ?? d.channels?.email?.configured),
         });
       })
       .catch((err) => {

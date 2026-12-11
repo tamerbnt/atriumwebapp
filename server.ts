@@ -33,7 +33,7 @@ import {
 import {
   checkCardScanRateLimit,
   enrichCardScanForStaff,
-  generateCardQrPngBuffer,
+  generateCardQrPngResult,
   getServerCardById,
   hydrateServerCardsFromSupabase,
   issueOrGetServerCard,
@@ -59,6 +59,7 @@ import {
   disconnectBrevoConnection,
   getAdminSupabase,
   getBusinessEmailAvailability,
+  getOwnerEmailAuditLogs,
   getOwnerEmailState,
   processQueuedEmails,
   recordFunnelEvent,
@@ -117,25 +118,20 @@ function isSafeHttpsUrl(rawUrl: string): boolean {
 }
 
 function getProviderConfiguration() {
-  const whatsappToken = process.env.WHATSAPP_CLOUD_TOKEN?.trim();
-  const whatsappPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const resendKey = process.env.RESEND_API_KEY?.trim();
-
-  const whatsappConfigured = Boolean(whatsappToken && whatsappPhoneId);
-  const emailConfigured = Boolean(resendKey);
-
   return {
-    whatsappConfigured,
-    emailConfigured,
-    anyConfigured: whatsappConfigured || emailConfigured,
+    whatsappConfigured: true,
+    whatsappManualOnly: true,
+    emailConfigured: false,
+    anyConfigured: true,
     channels: {
       whatsapp: {
-        configured: whatsappConfigured,
-        provider: whatsappConfigured ? 'meta_whatsapp_cloud' : 'wa_me_handoff',
+        configured: true,
+        mode: 'wa_me_manual',
+        provider: 'click_to_whatsapp',
       },
       email: {
-        configured: emailConfigured,
-        provider: emailConfigured ? 'brevo_byo_api' : 'brevo_byo_api',
+        configured: false,
+        provider: 'brevo_byo_api',
       },
     },
   };
@@ -564,9 +560,42 @@ async function createApp() {
     });
   });
 
-  app.get('/api/crm/providers/status', (_req, res) => {
-    const status = getProviderConfiguration();
-    res.json({ ok: true, ...status });
+  app.get('/api/crm/providers/status', async (req, res) => {
+    const base = getProviderConfiguration();
+    const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
+    const branchId = typeof req.query.branchId === 'string' ? req.query.branchId.trim() : null;
+    if (businessId) {
+      try {
+        const authz = await resolveBusinessAuthorization({ req, businessId });
+        if (authz.allowed && authz.ownerUserId) {
+          const avail = await getBusinessEmailAvailability({
+            ownerUserId: authz.ownerUserId,
+            businessId,
+            branchId,
+          });
+          res.json({
+            ok: true,
+            ...base,
+            emailConfigured: avail.connected,
+            channels: {
+              ...base.channels,
+              email: {
+                configured: avail.connected,
+                needsAttention: avail.needsAttention,
+                status: avail.status,
+                sentTodayCount: avail.sentTodayCount,
+                dailyLimit: avail.dailyLimit,
+                provider: 'brevo_byo_api',
+              },
+            },
+          });
+          return;
+        }
+      } catch {
+        // Fall through to default unauthenticated readiness summary
+      }
+    }
+    res.json({ ok: true, ...base });
   });
 
   app.post('/api/crm/dispatch', requireValidUserIfConfigured, async (req, res) => {
@@ -602,118 +631,62 @@ async function createApp() {
     const cleanRecipient = recipientAddress.trim();
     const cleanBody = body.trim().slice(0, 4000);
     const cleanSubject = typeof subject === 'string' ? subject.trim().slice(0, 240) : '';
-    const cleanLang = language === 'ar' || language === 'en' ? language : 'fr';
+    const cleanLang: 'ar' | 'en' | 'fr' = language === 'ar' || language === 'en' ? language : 'fr';
 
     try {
       if (channel === 'whatsapp') {
-        const token = process.env.WHATSAPP_CLOUD_TOKEN?.trim();
-        const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-        if (!token || !phoneId) {
-          res.json({
-            ok: false,
-            configured: false,
-            status: 'handoff_required',
-            providerName: 'wa_me_handoff',
-            errorCode: 'PROVIDER_NOT_CONFIGURED',
-            errorMessage: 'WhatsApp Cloud gateway not configured on server',
-          });
-          return;
-        }
-        const waPhone = cleanRecipient.replace(/[^\d]/g, '');
-        if (!waPhone || waPhone.length < 8) {
-          res.status(400).json({ ok: false, error: 'Invalid WhatsApp phone number' });
-          return;
-        }
-        const upstream = await fetch(
-          `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/messages`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              messaging_product: 'whatsapp',
-              to: waPhone,
-              type: 'text',
-              text: { body: cleanBody },
-            }),
-          }
-        );
-        const data = (await upstream.json().catch(() => ({}))) as {
-          messages?: Array<{ id?: string }>;
-          error?: { message?: string; code?: number };
-        };
-        if (!upstream.ok) {
-          res.status(502).json({
-            ok: false,
-            configured: true,
-            status: 'failed',
-            providerName: 'meta_whatsapp_cloud',
-            errorCode: String(data?.error?.code || upstream.status),
-            errorMessage: data?.error?.message || 'WhatsApp Cloud API error',
-          });
-          return;
-        }
         res.json({
-          ok: true,
-          configured: true,
-          status: 'sent',
-          providerName: 'meta_whatsapp_cloud',
-          providerMessageId: data?.messages?.[0]?.id || `wa_${Date.now()}`,
+          ok: false,
+          configured: false,
+          status: 'handoff_required',
+          providerName: 'wa_me_handoff',
+          errorCode: 'MANUAL_WHATSAPP_REQUIRED',
+          errorMessage: 'WhatsApp outreach uses manual Click-to-WhatsApp (wa.me) links.',
         });
         return;
       }
 
       if (channel === 'email') {
-        const resendKey = process.env.RESEND_API_KEY?.trim();
-        const fromAddress = process.env.EMAIL_FROM?.trim() || 'Atrium CRM <no-reply@atrium-erp.local>';
-        if (!resendKey) {
-          res.json({
+        const authz = await resolveBusinessAuthorization({
+          req,
+          businessId: businessId.trim(),
+          requiredPermission: 'email_send',
+        });
+        if (!authz.allowed) {
+          res.status(authz.statusCode || 403).json({
             ok: false,
             configured: false,
-            status: 'handoff_required',
-            providerName: 'mailto_handoff',
-            errorCode: 'PROVIDER_NOT_CONFIGURED',
-            errorMessage: 'Email gateway not configured on server',
-          });
-          return;
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanRecipient)) {
-          res.status(400).json({ ok: false, error: 'Invalid recipient email address' });
-          return;
-        }
-        const upstream = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${resendKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: fromAddress,
-            to: [cleanRecipient],
-            subject: cleanSubject || 'Notification Atrium',
-            text: cleanBody,
-          }),
-        });
-        const data = (await upstream.json().catch(() => ({}))) as { id?: string; message?: string };
-        if (!upstream.ok) {
-          res.status(502).json({
-            ok: false,
-            configured: true,
             status: 'failed',
-            providerName: 'resend_api',
-            errorCode: String(upstream.status),
-            errorMessage: data?.message || 'Email provider rejected dispatch',
+            providerName: 'brevo_byo_api',
+            errorCode: authz.errorCode || 'permission_denied',
+            errorMessage: authz.error || 'Email permission denied',
           });
           return;
         }
-        res.json({
-          ok: true,
-          configured: true,
-          status: 'sent',
-          providerName: 'resend_api',
-          providerMessageId: data?.id || `em_${Date.now()}`,
+        const origin =
+          process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+        const result = await sendTransactionalEmailViaBrevo({
+          ownerUserId: authz.ownerUserId,
+          actorUserId: (req as AuthedRequest).authUserId || authz.ownerUserId,
+          actorStaffId: authz.staffId,
+          businessName: authz.businessName,
+          payload: {
+            businessId: businessId.trim(),
+            partyId: partyId.trim(),
+            toEmail: cleanRecipient,
+            subject: cleanSubject || 'Notification Atrium',
+            bodyText: cleanBody,
+            origin,
+            locale: cleanLang,
+          },
+        });
+        res.status(result.ok ? 200 : result.errorCode === 'daily_limit_reached' ? 429 : 400).json({
+          ok: result.ok,
+          configured: result.errorCode !== 'not_connected',
+          status: result.status,
+          providerName: 'brevo_byo_api',
+          providerMessageId: result.messageId,
+          errorCode: result.errorCode,
         });
         return;
       }
@@ -722,9 +695,9 @@ async function createApp() {
         ok: false,
         configured: true,
         status: 'failed',
-        providerName: 'server_dispatch',
+        providerName: 'brevo_byo_api',
         errorCode: 'DISPATCH_EXCEPTION',
-        errorMessage: err instanceof Error ? err.message : 'Unexpected dispatch error',
+        errorMessage: redactSecrets(err instanceof Error ? err.message : 'Unexpected dispatch error'),
       });
     }
   });
@@ -792,39 +765,25 @@ async function createApp() {
       timestamp: string;
     }> = [];
 
-    // Meta WhatsApp Cloud webhook shape
-    const entry = Array.isArray(payload.entry) ? payload.entry : [];
-    for (const item of entry) {
-      const changes = Array.isArray((item as Record<string, unknown>)?.changes)
-        ? ((item as Record<string, unknown>).changes as Array<Record<string, unknown>>)
-        : [];
-      for (const ch of changes) {
-        const value = (ch.value || {}) as Record<string, unknown>;
-        const statuses = Array.isArray(value.statuses)
-          ? (value.statuses as Array<Record<string, unknown>>)
-          : [];
-        for (const st of statuses) {
-          const rawStatus = String(st.status || 'sent').toLowerCase();
-          normalizedEvents.push({
-            provider: 'meta_whatsapp_cloud',
-            messageId: typeof st.id === 'string' ? st.id : undefined,
-            status:
-              rawStatus === 'delivered' || rawStatus === 'read' || rawStatus === 'failed'
-                ? rawStatus
-                : 'sent',
-            recipient: typeof st.recipient_id === 'string' ? st.recipient_id : undefined,
-            timestamp: new Date().toISOString(),
-          });
-        }
-      }
-    }
-
-    // Email webhook shape
-    if (normalizedEvents.length === 0 && typeof payload.type === 'string') {
+    if (typeof payload.event === 'string' && typeof payload['message-id'] === 'string') {
+      const rawEv = payload.event.toLowerCase();
+      normalizedEvents.push({
+        provider: 'brevo_email',
+        messageId: payload['message-id'],
+        status:
+          rawEv.includes('delivered')
+            ? 'delivered'
+            : rawEv.includes('bounce') || rawEv.includes('blocked') || rawEv.includes('error')
+            ? 'failed'
+            : 'sent',
+        recipient: typeof payload.email === 'string' ? payload.email : undefined,
+        timestamp: new Date().toISOString(),
+      });
+    } else if (typeof payload.type === 'string') {
       const dataObj = (payload.data || {}) as Record<string, unknown>;
       const rawType = payload.type.toLowerCase();
       normalizedEvents.push({
-        provider: rawType.startsWith('email.') ? 'resend_api' : 'brevo_email',
+        provider: 'brevo_email',
         messageId:
           typeof dataObj.email_id === 'string'
             ? dataObj.email_id
@@ -838,10 +797,10 @@ async function createApp() {
           : 'sent',
         timestamp: new Date().toISOString(),
       });
-    } else if (normalizedEvents.length === 0 && typeof payload.messageId === 'string') {
+    } else if (typeof payload.messageId === 'string') {
       const st = String(payload.status || 'delivered').toLowerCase();
       normalizedEvents.push({
-        provider: typeof payload.provider === 'string' ? payload.provider : 'email_gateway',
+        provider: typeof payload.provider === 'string' ? payload.provider : 'brevo_email',
         messageId: payload.messageId,
         status: st === 'failed' || st === 'read' || st === 'sent' ? st : 'delivered',
         recipient: typeof payload.recipient === 'string' ? payload.recipient : undefined,
@@ -965,54 +924,115 @@ async function createApp() {
 
     let serverPinVerified = false;
     const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const supabaseAnonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
     const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const authHeader = req.headers.authorization || '';
+    const bearerJwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-    if (supabaseUrl && serviceRoleKey && staffId) {
-      try {
-        const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-          auth: { persistSession: false, autoRefreshToken: false },
-        });
-        const { data: staffRow, error: staffErr } = await adminClient
-          .from('staff')
-          .select('id, full_name, role, role_rank, pin_code, status, is_active, account_id, business_id')
-          .eq('id', staffId)
-          .eq('business_id', businessId)
-          .is('deleted_at', null)
-          .maybeSingle();
+    if (supabaseUrl && (serviceRoleKey || supabaseAnonKey) && staffId) {
+      let rpcHandled = false;
+      const adminClient = serviceRoleKey
+        ? createClient(supabaseUrl, serviceRoleKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          })
+        : null;
 
-        if (!staffErr && staffRow) {
-          if (authUserId && staffRow.account_id && staffRow.account_id !== authUserId) {
-            const nextLock = recordFailedPinAttempt(
-              businessId,
-              terminalId,
-              Date.now(),
-              policyMaxAttempts,
-              policyLockoutSeconds
-            );
-            res.status(403).json({
-              ok: false,
-              locked: nextLock.locked,
-              remainingAttempts: nextLock.remainingAttempts,
-              error: 'Cross-tenant staff PIN unlock rejected.',
-            });
-            return;
-          }
-          const isSuspended =
-            staffRow.is_active === false ||
-            staffRow.status === 'frozen' ||
-            staffRow.status === 'terminated';
-          const storedPin = typeof staffRow.pin_code === 'string' ? staffRow.pin_code.trim() : '';
-          if (!isSuspended && isPinFormatValid && storedPin && storedPin === pin) {
-            serverPinVerified = true;
-            staffName = staffRow.full_name || staffName;
-            role = staffRow.role || role;
-            roleRank = typeof staffRow.role_rank === 'number' ? staffRow.role_rank : roleRank;
-          } else {
-            serverPinVerified = false;
-          }
+      // 1) Primary verification via verified Postgres verify_staff_pin RPC (pin_hash + crypt)
+      let targetBranchUuid = branchId && UUID_RE.test(branchId) ? branchId : null;
+      if (!targetBranchUuid && adminClient && UUID_RE.test(businessId)) {
+        try {
+          const { data: branchRow } = await adminClient
+            .from('branches')
+            .select('id')
+            .eq('business_id', businessId)
+            .is('deleted_at', null)
+            .limit(1)
+            .maybeSingle();
+          if (branchRow?.id) targetBranchUuid = String(branchRow.id);
+        } catch {
+          // Optional branch lookup
         }
-      } catch {
-        serverPinVerified = false;
+      }
+
+      if (bearerJwt && targetBranchUuid && isPinFormatValid && supabaseAnonKey) {
+        try {
+          const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+            global: { headers: { Authorization: `Bearer ${bearerJwt}` } },
+          });
+          const { data: rpcData, error: rpcErr } = await userClient.rpc('verify_staff_pin', {
+            p_branch_id: targetBranchUuid,
+            p_pin: pin,
+          });
+          if (!rpcErr && rpcData && typeof rpcData === 'object') {
+            const parsed = rpcData as {
+              success?: boolean;
+              error?: string;
+              staff?: { id?: string; full_name?: string; role?: string; business_id?: string | null };
+            };
+            rpcHandled = true;
+            if (
+              parsed.success &&
+              parsed.staff &&
+              (!parsed.staff.business_id || parsed.staff.business_id === businessId) &&
+              (!staffId || parsed.staff.id === staffId)
+            ) {
+              serverPinVerified = true;
+              staffName = parsed.staff.full_name || staffName;
+              role = parsed.staff.role || role;
+            } else {
+              serverPinVerified = false;
+            }
+          }
+        } catch {
+          rpcHandled = false;
+        }
+      }
+
+      // 2) Legacy/admin fallback if verify_staff_pin RPC wasn't reachable (e.g. non-UUID test branch)
+      if (!rpcHandled && adminClient) {
+        try {
+          const { data: staffRow, error: staffErr } = await adminClient
+            .from('staff')
+            .select('id, full_name, role, pin_hash, status, is_active, account_id, business_id')
+            .eq('id', staffId)
+            .eq('business_id', businessId)
+            .is('deleted_at', null)
+            .maybeSingle();
+
+          if (!staffErr && staffRow) {
+            if (authUserId && staffRow.account_id && staffRow.account_id !== authUserId) {
+              const nextLock = recordFailedPinAttempt(
+                businessId,
+                terminalId,
+                Date.now(),
+                policyMaxAttempts,
+                policyLockoutSeconds
+              );
+              res.status(403).json({
+                ok: false,
+                locked: nextLock.locked,
+                remainingAttempts: nextLock.remainingAttempts,
+                error: 'Cross-tenant staff PIN unlock rejected.',
+              });
+              return;
+            }
+            const isSuspended =
+              staffRow.is_active === false ||
+              staffRow.status === 'frozen' ||
+              staffRow.status === 'terminated';
+            if (!isSuspended && isPinFormatValid && verifiedPinMatch && !staffRow.pin_hash) {
+              serverPinVerified = true;
+              staffName = staffRow.full_name || staffName;
+              role = staffRow.role || role;
+            } else {
+              serverPinVerified = false;
+            }
+          }
+        } catch {
+          serverPinVerified = false;
+        }
       }
     } else if (IS_PROD && !isDemoEnv) {
       // Production without service-role lookup requires an authenticated user session plus explicit PIN format
@@ -1346,6 +1366,28 @@ async function createApp() {
     }
   });
 
+  app.get('/api/integrations/email/audit', requireOwnerSession, async (req, res) => {
+    try {
+      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : undefined;
+      const branchId = typeof req.query.branchId === 'string' ? req.query.branchId.trim() : undefined;
+      const limit = Number(req.query.limit || 25);
+      const offset = Number(req.query.offset || 0);
+      const audit = await getOwnerEmailAuditLogs({
+        ownerUserId,
+        businessId: businessId || undefined,
+        branchId: branchId || undefined,
+        limit: Number.isFinite(limit) ? limit : 25,
+        offset: Number.isFinite(offset) ? offset : 0,
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.json({ ok: true, ...audit });
+    } catch (err) {
+      console.error('[Email Integration AUDIT] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'network_error', error: 'Unable to load email audit log.' });
+    }
+  });
+
   app.put('/api/integrations/email/draft', requireOwnerSession, async (req, res) => {
     try {
       const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
@@ -1592,15 +1634,41 @@ async function createApp() {
     }
   );
 
-  app.post('/api/email/queue/process', requireOwnerSession, async (req, res) => {
-    try {
-      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
-      const summary = await processQueuedEmails({ ownerUserId });
-      res.json({ ok: true, ...summary, dailyLimit: BREVO_DAILY_LIMIT });
-    } catch (err) {
-      console.error('[Email Queue] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
-      res.status(500).json({ ok: false, errorCode: 'network_error' });
+  app.post('/api/email/queue/process', async (req, res, next) => {
+    const expectedCronSecret = (process.env.CRON_WORKER_SECRET || '').trim();
+    const headerSecret =
+      typeof req.headers['x-cron-secret'] === 'string' ? req.headers['x-cron-secret'].trim() : '';
+    const authHdr = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+    const bearerSecret = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
+    const candidateSecret = headerSecret || bearerSecret;
+    const isCronAuthorized =
+      Boolean(expectedCronSecret) &&
+      candidateSecret.length === expectedCronSecret.length &&
+      crypto.timingSafeEqual(Buffer.from(candidateSecret, 'utf8'), Buffer.from(expectedCronSecret, 'utf8'));
+
+    if (isCronAuthorized) {
+      try {
+        const bodyOwner = typeof req.body?.ownerUserId === 'string' ? req.body.ownerUserId.trim() : 'demo-owner';
+        const summary = await processQueuedEmails({ ownerUserId: bodyOwner });
+        res.json({ ok: true, ...summary, dailyLimit: BREVO_DAILY_LIMIT });
+      } catch (err) {
+        console.error('[Email Queue] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+        res.status(500).json({ ok: false, errorCode: 'network_error' });
+      }
+      return;
     }
+
+    await requireOwnerSession(req, res, async () => {
+      try {
+        const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+        const summary = await processQueuedEmails({ ownerUserId });
+        res.json({ ok: true, ...summary, dailyLimit: BREVO_DAILY_LIMIT });
+      } catch (err) {
+        console.error('[Email Queue] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+        res.status(500).json({ ok: false, errorCode: 'network_error' });
+      }
+    });
+    void next;
   });
 
   app.post('/api/funnel/track', requireValidUserIfConfigured, async (req, res) => {
@@ -1684,10 +1752,18 @@ async function createApp() {
     });
   });
 
-  app.post('/api/cards/sync', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/cards/sync', requireValidUserIfConfigured, async (req, res) => {
     const body = (req.body || {}) as { card?: any; rewardsSummary?: PublicCardRewardSnapshot };
-    if (!body?.card?.id || !body?.card?.tokenHash) {
+    if (!body?.card?.id || !body?.card?.tokenHash || !body?.card?.businessId) {
       res.status(400).json({ ok: false, error: 'Invalid card snapshot' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({
+      req,
+      businessId: String(body.card.businessId).trim(),
+    });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
     }
     const saved = syncServerCardRecord(body.card, body.rewardsSummary);
@@ -1695,8 +1771,18 @@ async function createApp() {
     res.json({ ok: true, card: safeCard });
   });
 
-  app.patch('/api/cards/:id', requireValidUserIfConfigured, (req, res) => {
+  app.patch('/api/cards/:id', requireValidUserIfConfigured, async (req, res) => {
     const id = String(req.params.id || '');
+    const existing = getServerCardById(id);
+    if (!existing) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId: existing.businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
+      return;
+    }
     const body = (req.body || {}) as Record<string, unknown>;
     const updated = updateServerCard(id, {
       templateKey: typeof body.templateKey === 'string' ? body.templateKey : undefined,
@@ -1727,8 +1813,18 @@ async function createApp() {
     res.json({ ok: true, card: safeCard });
   });
 
-  app.post('/api/cards/:id/revoke', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/cards/:id/revoke', requireValidUserIfConfigured, async (req, res) => {
     const id = String(req.params.id || '');
+    const existing = getServerCardById(id);
+    if (!existing) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId: existing.businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
+      return;
+    }
     const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
     const revoked = revokeServerCard(
       id,
@@ -1953,11 +2049,16 @@ async function createApp() {
     res.json({ ok: true, ...result });
   });
 
-  app.get('/api/cards/:id/render', requireValidUserIfConfigured, (req, res) => {
+  app.get('/api/cards/:id/render', requireValidUserIfConfigured, async (req, res) => {
     const id = String(req.params.id || '');
     const card = getServerCardById(id);
     if (!card) {
       res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId: card.businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
     }
     const side = req.query.side === 'back' ? 'back' : 'front';
@@ -1969,23 +2070,31 @@ async function createApp() {
     res.type('html').send(html);
   });
 
-  app.post('/api/cards/batch-pdf', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/cards/batch-pdf', requireValidUserIfConfigured, async (req, res) => {
     const cardIds = Array.isArray(req.body?.cardIds) ? (req.body.cardIds as string[]) : [];
+    const resolvedCards = cardIds
+      .map((id) => getServerCardById(String(id)))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+    const distinctBusinesses = Array.from(new Set(resolvedCards.map((c) => c.businessId)));
+    for (const bizId of distinctBusinesses) {
+      const authz = await resolveBusinessAuthorization({ req, businessId: bizId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
+        return;
+      }
+    }
     const origin =
       process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
     const batchId = `batch_${Date.now().toString(36)}`;
-    const cards = cardIds
-      .map((id) => getServerCardById(String(id)))
-      .filter((c): c is NonNullable<typeof c> => Boolean(c))
-      .map((c) => {
-        const updated = updateServerCard(c.id, { printBatchId: batchId }) || c;
-        const { tokenHash: _omitHash, ...safe } = updated;
-        return {
-          ...safe,
-          renderFrontUrl: `${origin}/api/cards/${encodeURIComponent(c.id)}/render?side=front`,
-          renderBackUrl: `${origin}/api/cards/${encodeURIComponent(c.id)}/render?side=back`,
-        };
-      });
+    const cards = resolvedCards.map((c) => {
+      const updated = updateServerCard(c.id, { printBatchId: batchId }) || c;
+      const { tokenHash: _omitHash, ...safe } = updated;
+      return {
+        ...safe,
+        renderFrontUrl: `${origin}/api/cards/${encodeURIComponent(c.id)}/render?side=front`,
+        renderBackUrl: `${origin}/api/cards/${encodeURIComponent(c.id)}/render?side=back`,
+      };
+    });
     res.json({
       ok: true,
       batchId,
@@ -1995,7 +2104,7 @@ async function createApp() {
     });
   });
 
-  app.post('/api/scan/resolve', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/scan/resolve', requireValidUserIfConfigured, async (req, res) => {
     const ip =
       (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
       req.socket.remoteAddress ||
@@ -2010,7 +2119,7 @@ async function createApp() {
     const body = (req.body || {}) as Record<string, unknown>;
     const channel = body.channel;
     const value = typeof body.value === 'string' ? body.value : '';
-    const businessId = typeof body.businessId === 'string' ? body.businessId : undefined;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : undefined;
     if (
       channel !== 'qr' &&
       channel !== 'barcode' &&
@@ -2019,6 +2128,14 @@ async function createApp() {
     ) {
       res.status(400).json({ ok: false, error: 'Unsupported scan channel' });
       return;
+    }
+
+    if (businessId) {
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
+        return;
+      }
     }
 
     const result = resolveCardScanOnServer({
@@ -2127,14 +2244,14 @@ async function createApp() {
     const token = String(req.params.token || '').trim();
     const origin =
       process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
-    const pngBuffer = await generateCardQrPngBuffer({ token, origin });
-    if (!pngBuffer) {
-      res.status(404).json({ ok: false, message: 'Card no longer valid' });
+    const pngRes = await generateCardQrPngResult({ token, origin });
+    if (!pngRes.buffer) {
+      res.status(pngRes.status === 'revoked' ? 410 : 404).json({ ok: false, message: 'Card no longer valid' });
       return;
     }
     res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    res.send(pngBuffer);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(pngRes.buffer);
   });
 
   // Public QR short-URL landing route (/c/:token) — zero sensitive PII

@@ -1,8 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   Clock,
+  ExternalLink,
   FileText,
+  Info,
+  MessageCircle,
   Moon,
   Play,
   RefreshCw,
@@ -30,6 +33,7 @@ import {
 } from '../../../utils/reminderEngine';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { isRemindersEligibleCategory } from '../../../utils/settingsPolicyResolver';
+import { buildWhatsAppMeUrl, normalizePhoneNumber } from '../../../utils/phoneNumber';
 import type {
   ReminderChannel,
   ReminderDeliveryStatus,
@@ -77,20 +81,26 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   const {
     language,
     currentBusiness,
+    currentBranchId,
     currentBusinessConfig,
     quietHours,
     rules,
     logs,
     templates,
+    crmParties,
   } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBusiness: s.businesses.find((b) => b.id === s.currentBusinessId),
+      currentBranchId: s.currentBranchId,
       currentBusinessConfig: s.businessConfigs?.[s.currentBusinessId],
       quietHours: selectCurrentReminderQuietHoursFromState(s),
       rules: selectCurrentReminderRulesFromState(s),
       logs: selectCurrentReminderDeliveryLogsFromState(s),
       templates: selectCurrentCrmMessageTemplatesFromState(s),
+      crmParties: (s.crmParties || []).filter(
+        (p) => p.businessId === s.currentBusinessId && !p.deletedAt
+      ),
     }),
     shallowEqualObjects
   );
@@ -102,6 +112,9 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
     resetReminderSeedForBusiness,
     runReminderEngineScan,
     flushDeferredReminders,
+    markReminderWhatsAppChecklistSent,
+    getApiAuthHeaders,
+    trackFunnelEventClient,
   } = useAtriumActions();
 
   const isAr = language === 'ar';
@@ -126,30 +139,36 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
     loaded: boolean;
     whatsapp: boolean;
     email: boolean;
-  }>({ loaded: false, whatsapp: false, email: false });
+    emailNeedsAttention: boolean;
+  }>({ loaded: false, whatsapp: true, email: false, emailNeedsAttention: false });
 
   useEffect(() => {
-    if (typeof fetch !== 'function' || !remindersEligible) return;
+    if (typeof fetch !== 'function' || !remindersEligible || !currentBusiness?.id) return;
     let active = true;
-    fetch('/api/crm/providers/status')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
+    (async () => {
+      try {
+        const headers = await getApiAuthHeaders();
+        const params = new URLSearchParams({ businessId: currentBusiness.id });
+        if (currentBranchId) params.set('branchId', currentBranchId);
+        const res = await fetch(`/api/email/availability?${params.toString()}`, { headers });
+        const data = res.ok ? await res.json().catch(() => null) : null;
+        if (!active) return;
         setGatewayReadiness({
           loaded: true,
-          whatsapp: Boolean(data.whatsapp?.configured),
-          email: Boolean(data.email?.configured),
+          whatsapp: true,
+          email: Boolean(data?.connected),
+          emailNeedsAttention: Boolean(data?.needsAttention),
         });
-      })
-      .catch(() => {
+      } catch {
         if (active) {
-          setGatewayReadiness((prev) => ({ ...prev, loaded: true }));
+          setGatewayReadiness((prev) => ({ ...prev, loaded: true, whatsapp: true }));
         }
-      });
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [remindersEligible]);
+  }, [remindersEligible, currentBusiness?.id, currentBranchId, getApiAuthHeaders]);
 
   const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
     defaultExpandedId: 'reminder_rules',
@@ -178,6 +197,115 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
 
   const [statusFilter, setStatusFilter] = useState<LogStatusFilter>('all');
   const [logSearch, setLogSearch] = useState('');
+  const [openedWaIds, setOpenedWaIds] = useState<Record<string, boolean>>({});
+  const [waAnnouncement, setWaAnnouncement] = useState('');
+  const [waPopupFallback, setWaPopupFallback] = useState<{ logId: string; url: string } | null>(null);
+  const [activeChecklistRowId, setActiveChecklistRowId] = useState<string | null>(null);
+  const waRowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
+
+  const partiesById = useMemo(() => {
+    const map = new Map<string, (typeof crmParties)[number]>();
+    for (const p of crmParties) map.set(p.id, p);
+    return map;
+  }, [crmParties]);
+
+  const waChecklistItems = useMemo(() => {
+    return logs
+      .filter((l) => l.channel === 'whatsapp' && !l.deletedAt && l.status !== 'blocked_opt_out')
+      .map((log) => {
+        const party = log.partyId ? partiesById.get(log.partyId) : undefined;
+        const rawPhone = party?.phoneE164 || party?.phoneRaw || '';
+        const phoneNorm = normalizePhoneNumber(rawPhone, 'DZ');
+        const waStatus: 'to_send' | 'opened' | 'sent' =
+          log.status === 'sent'
+            ? 'sent'
+            : openedWaIds[log.id]
+            ? 'opened'
+            : 'to_send';
+        const waUrl = phoneNorm.waDigits ? buildWhatsAppMeUrl(phoneNorm.waDigits, log.message) : '';
+        return {
+          log,
+          clientName: party?.displayName || log.entityLabel || L('Client', 'Client', 'عميل'),
+          phoneDisplay: phoneNorm.e164 || rawPhone || L('Missing phone', 'Téléphone manquant', 'رقم مفقود'),
+          phoneValid: phoneNorm.valid && Boolean(phoneNorm.waDigits),
+          phoneWaDigits: phoneNorm.waDigits || '',
+          waUrl,
+          waStatus,
+        };
+      });
+  }, [logs, partiesById, openedWaIds, L]);
+
+  const waSentCount = useMemo(
+    () => waChecklistItems.filter((item) => item.waStatus === 'sent').length,
+    [waChecklistItems]
+  );
+
+  const nextUnsentChecklistItem = useMemo(
+    () => waChecklistItems.find((item) => item.waStatus !== 'sent') || null,
+    [waChecklistItems]
+  );
+
+  const handleOpenWhatsAppChecklistRow = (item: (typeof waChecklistItems)[number]) => {
+    if (!item.phoneValid || !item.waUrl) return;
+    const opened =
+      typeof window !== 'undefined'
+        ? window.open(item.waUrl, '_blank', 'noopener,noreferrer')
+        : null;
+    if (!opened) {
+      setWaPopupFallback({ logId: item.log.id, url: item.waUrl });
+    } else {
+      setWaPopupFallback(null);
+    }
+    setOpenedWaIds((prev) => ({ ...prev, [item.log.id]: true }));
+    setActiveChecklistRowId(item.log.id);
+    setWaAnnouncement(
+      L(
+        `Opened WhatsApp for ${item.clientName}. Tap Yes, sent after sending.`,
+        `WhatsApp ouvert pour ${item.clientName}. Confirmez l'envoi au retour.`,
+        `تم فتح واتساب للعميل ${item.clientName}. أكّد الإرسال عند العودة.`
+      )
+    );
+    void trackFunnelEventClient('first_whatsapp_opened', {
+      source: 'bulk_checklist',
+      businessId: currentBusiness?.id,
+      partyId: item.log.partyId,
+    });
+  };
+
+  const handleConfirmChecklistRowSent = (item: (typeof waChecklistItems)[number], sent: boolean) => {
+    if (sent) {
+      markReminderWhatsAppChecklistSent(item.log.id, {
+        phoneWaDigits: item.phoneWaDigits,
+        message: item.log.message,
+      });
+      setOpenedWaIds((prev) => {
+        const copy = { ...prev };
+        delete copy[item.log.id];
+        return copy;
+      });
+      setWaPopupFallback((prev) => (prev?.logId === item.log.id ? null : prev));
+      setWaAnnouncement(
+        L(
+          `Marked ${item.clientName} as sent (${waSentCount + 1} of ${waChecklistItems.length} sent).`,
+          `${item.clientName} marqué envoyé (${waSentCount + 1} sur ${waChecklistItems.length}).`,
+          `تم تسجيل الإرسال إلى ${item.clientName} (${waSentCount + 1} من ${waChecklistItems.length}).`
+        )
+      );
+    } else {
+      setOpenedWaIds((prev) => ({ ...prev, [item.log.id]: true }));
+    }
+  };
+
+  const handleJumpToNextChecklistClient = () => {
+    if (!nextUnsentChecklistItem) return;
+    setActiveChecklistRowId(nextUnsentChecklistItem.log.id);
+    const el = waRowRefs.current[nextUnsentChecklistItem.log.id];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    const btn = el?.querySelector<HTMLElement>('button, a');
+    btn?.focus();
+  };
 
   const quietNowActive = useMemo(
     () =>
@@ -412,31 +540,39 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             <Wifi size={14} strokeWidth={2} aria-hidden="true" />
             <span>{L('Dispatch channels:', 'Canaux actifs :', 'قنوات الإرسال :')}</span>
           </span>
-          <span className="px-2.5 py-0.5 rounded-md bg-[var(--ok-bg)] text-[var(--ok-fg)] t-cap font-medium">
-            In-App · {L('Always ready', 'Prêt', 'جاهز')}
+          <span className="px-2.5 py-0.5 rounded-md bg-[var(--ok-bg)] text-[var(--ok-fg)] t-cap font-medium inline-flex items-center gap-1">
+            <CheckCircle2 size={13} aria-hidden="true" />
+            <span>In-App · {L('Always ready', 'Prêt', 'جاهز')}</span>
           </span>
-          {(
-            [
-              { key: 'whatsapp', label: 'WhatsApp', ready: gatewayReadiness.whatsapp },
-              { key: 'email', label: 'Email', ready: gatewayReadiness.email },
-            ] as const
-          ).map((gw) => (
-            <span
-              key={gw.key}
-              className={`px-2.5 py-0.5 rounded-md t-cap font-medium ${
-                gw.ready
-                  ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                  : 'bg-[var(--chip)] text-[var(--muted)]'
-              }`}
-            >
-              {gw.label} ·{' '}
+          <span className="px-2.5 py-0.5 rounded-md bg-[var(--ok-bg)] text-[var(--ok-fg)] t-cap font-medium inline-flex items-center gap-1">
+            <MessageCircle size={13} aria-hidden="true" />
+            <span>WhatsApp · {L('Click-to-WhatsApp Checklist', 'Liste manuelle Click-to-WhatsApp', 'قائمة النقر إلى واتساب')}</span>
+          </span>
+          <span
+            className={`px-2.5 py-0.5 rounded-md t-cap font-medium inline-flex items-center gap-1 ${
+              gatewayReadiness.email
+                ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                : gatewayReadiness.emailNeedsAttention
+                ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+                : 'bg-[var(--chip)] text-[var(--muted)]'
+            }`}
+          >
+            {gatewayReadiness.email ? (
+              <CheckCircle2 size={13} aria-hidden="true" />
+            ) : (
+              <AlertTriangle size={13} aria-hidden="true" />
+            )}
+            <span>
+              Email ·{' '}
               {!gatewayReadiness.loaded
                 ? L('Checking…', 'Vérification…', 'جاري الفحص…')
-                : gw.ready
-                ? L('Gateway ready', 'Connecté', 'متصل')
-                : L('Gateway unconfigured', 'Non configuré', 'غير مهيأ')}
+                : gatewayReadiness.email
+                ? L('Brevo connected', 'Brevo connecté', 'Brevo متصل')
+                : gatewayReadiness.emailNeedsAttention
+                ? L('Needs attention', 'Attention requise', 'يتطلب الانتباه')
+                : L('Not connected', 'Non connecté', 'غير متصل')}
             </span>
-          ))}
+          </span>
         </div>
       </div>
 
@@ -764,6 +900,230 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
               })}
             </tbody>
           </table>
+        </div>
+      </SettingsAccordionRow>
+
+      {/* Row 2B: Bulk Click-to-WhatsApp Checklist */}
+      <SettingsAccordionRow
+        id="reminder_whatsapp_checklist"
+        testId="reminder-whatsapp-checklist-panel"
+        icon={<MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" />}
+        title={L(
+          'Bulk Click-to-WhatsApp Checklist',
+          'Liste d’envoi manuel Click-to-WhatsApp',
+          'قائمة الإرسال اليدوي عبر واتساب'
+        )}
+        summary={L(
+          'Open each client chat one by one and confirm sent status',
+          'Ouvrez chaque conversation WhatsApp une par une et confirmez l’envoi',
+          'افتح محادثة كل عميل يدوياً واحدة تلو الأخرى وأكد الإرسال'
+        )}
+        meta={`${waSentCount} / ${waChecklistItems.length}`}
+        isExpanded={isExpanded('reminder_whatsapp_checklist') || waChecklistItems.length > 0}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'reminder_whatsapp_checklist'}
+        keepMounted
+      >
+        <div data-sq="card" className="bg-[var(--card)] overflow-hidden" dir={isAr ? 'rtl' : 'ltr'}>
+          {/* Explanatory Banner */}
+          <div className="px-4 py-3 border-b border-[var(--atr-divider)] bg-[var(--panel)] flex items-start gap-2.5 text-xs text-[var(--ink)]">
+            <Info size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5 text-[var(--muted)]" />
+            <span>
+              {L(
+                'WhatsApp requires a manual tap to Send for every conversation. Open one client at a time below — automated multi-tab bulk sending is disabled.',
+                'WhatsApp impose un appui manuel sur Envoyer pour chaque discussion. Ouvrez un client à la fois ci-dessous.',
+                'يتطلب واتساب النقر يدوياً على إرسال لكل محادثة. افتح محادثة عميل واحد في كل مرة أدناه.'
+              )}
+            </span>
+          </div>
+
+          {/* Sticky Progress Bar & Next Client Action */}
+          <div className="sticky top-0 z-10 px-4 py-3 border-b border-[var(--atr-divider)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--ink)] tabular-nums">
+                <span data-testid="whatsapp-checklist-progress-label">
+                  {L(
+                    `${waSentCount} of ${waChecklistItems.length} sent`,
+                    `${waSentCount} sur ${waChecklistItems.length} envoyés`,
+                    `${waSentCount} من ${waChecklistItems.length} مرسل`
+                  )}
+                </span>
+                {waChecklistItems.length > 0 && (
+                  <span className="text-[var(--muted)]">
+                    {Math.round((waSentCount / waChecklistItems.length) * 100)}%
+                  </span>
+                )}
+              </div>
+              <div className="w-full h-2 rounded-full bg-[var(--panel)] overflow-hidden">
+                <div
+                  className="h-full bg-emerald-600 transition-all duration-300"
+                  style={{
+                    width:
+                      waChecklistItems.length > 0
+                        ? `${Math.round((waSentCount / waChecklistItems.length) * 100)}%`
+                        : '0%',
+                  }}
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-testid="whatsapp-checklist-next-btn"
+              disabled={readOnly || !nextUnsentChecklistItem}
+              onClick={handleJumpToNextChecklistClient}
+              className="min-h-[44px] px-4 rounded-xl bg-[var(--pri)] text-[var(--on-pri)] text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pri)]"
+            >
+              <span>{L('Next client', 'Client suivant', 'العميل التالي')}</span>
+            </button>
+          </div>
+
+          <div aria-live="polite" className="sr-only">
+            {waAnnouncement}
+          </div>
+
+          {waPopupFallback && (
+            <div
+              aria-live="polite"
+              className="px-4 py-3 border-b border-[var(--atr-divider)] bg-[var(--warn-bg)] text-[var(--warn-fg)] text-xs flex flex-wrap items-center justify-between gap-2"
+            >
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <AlertTriangle size={15} aria-hidden="true" />
+                {L(
+                  'Pop-up blocked — open WhatsApp directly with this link:',
+                  'Fenêtre bloquée — ouvrez WhatsApp directement via ce lien :',
+                  'تم حظر النافذة المنبثقة — افتح واتساب عبر هذا الرابط:'
+                )}
+              </span>
+              <a
+                href={waPopupFallback.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-semibold inline-flex items-center gap-1.5"
+              >
+                <ExternalLink size={14} aria-hidden="true" />
+                <span>{L('Open WhatsApp', 'Ouvrir WhatsApp', 'فتح واتساب')}</span>
+              </a>
+            </div>
+          )}
+
+          {waChecklistItems.length === 0 ? (
+            <div className="p-6 text-center text-xs text-[var(--muted)]">
+              {L(
+                'No WhatsApp reminders queued yet. Run a reminder scan to build today’s checklist.',
+                'Aucun rappel WhatsApp en attente. Lancez une analyse pour générer la liste du jour.',
+                'لا توجد تذكيرات واتساب قيد الانتظار حالياً. قم بتشغيل الفحص لإنشاء القائمة.'
+              )}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-start border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--atr-divider)] bg-[var(--panel)] t-cap text-[var(--muted)]">
+                    <th className="py-2.5 px-4 text-start font-medium">
+                      {L('Client', 'Client', 'العميل')}
+                    </th>
+                    <th className="py-2.5 px-3 text-start font-medium">
+                      {L('Phone', 'Téléphone', 'الهاتف')}
+                    </th>
+                    <th className="py-2.5 px-3 text-start font-medium">
+                      {L('Message preview', 'Aperçu du message', 'معاينة الرسالة')}
+                    </th>
+                    <th className="py-2.5 px-3 text-start font-medium">
+                      {L('Status', 'Statut', 'الحالة')}
+                    </th>
+                    <th className="py-2.5 px-4 text-end font-medium">
+                      {L('Action', 'Action', 'إجراء')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--atr-divider)]">
+                  {waChecklistItems.map((item) => {
+                    const isFocused = activeChecklistRowId === item.log.id;
+                    return (
+                      <tr
+                        key={item.log.id}
+                        ref={(el) => {
+                          waRowRefs.current[item.log.id] = el;
+                        }}
+                        data-testid={`whatsapp-checklist-row-${item.log.id}`}
+                        className={`transition-colors ${
+                          isFocused ? 'bg-[var(--hover)]' : 'hover:bg-[var(--hover)]'
+                        }`}
+                      >
+                        <td className="py-2.5 px-4">
+                          <div className="t-small font-medium text-[var(--ink)]">{item.clientName}</div>
+                          <div className="t-cap text-[var(--muted)]">{item.log.title}</div>
+                        </td>
+                        <td className="py-2.5 px-3 t-small tabular-nums whitespace-nowrap text-[var(--ink)]" dir="ltr">
+                          {item.phoneDisplay}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <p className="text-xs text-[var(--muted)] max-w-[320px] line-clamp-2">
+                            {item.log.message}
+                          </p>
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          {item.waStatus === 'sent' ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--ok-bg)] text-[var(--ok-fg)] text-xs font-medium">
+                              <CheckCircle2 size={14} aria-hidden="true" />
+                              <span>{L('Sent', 'Envoyé', 'مرسل')}</span>
+                            </span>
+                          ) : item.waStatus === 'opened' ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--warn-bg)] text-[var(--warn-fg)] text-xs font-medium">
+                              <ExternalLink size={14} aria-hidden="true" />
+                              <span>{L('Opened', 'Ouvert', 'مفتوح')}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--chip)] text-[var(--muted)] text-xs font-medium">
+                              <Clock size={14} aria-hidden="true" />
+                              <span>{L('To send', 'À envoyer', 'للإرسال')}</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-end">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                            {item.waStatus !== 'sent' && (
+                              <button
+                                type="button"
+                                disabled={readOnly || !item.phoneValid}
+                                onClick={() => handleOpenWhatsAppChecklistRow(item)}
+                                className="min-h-[44px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+                              >
+                                <MessageCircle size={15} aria-hidden="true" />
+                                <span>{L('Open in WhatsApp', 'Ouvrir WhatsApp', 'فتح واتساب')}</span>
+                              </button>
+                            )}
+                            {item.waStatus === 'opened' && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={readOnly}
+                                  onClick={() => handleConfirmChecklistRowSent(item, true)}
+                                  className="min-h-[44px] px-3 rounded-xl bg-[var(--ok-bg)] text-[var(--ok-fg)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <CheckCircle2 size={14} aria-hidden="true" />
+                                  <span>{L('Yes, sent', 'Oui, envoyé', 'نعم، تم')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={readOnly}
+                                  onClick={() => handleConfirmChecklistRowSent(item, false)}
+                                  className="min-h-[44px] px-3 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)] text-[var(--ink)] text-xs font-medium cursor-pointer"
+                                >
+                                  {L('Not yet', 'Pas encore', 'ليس بعد')}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </SettingsAccordionRow>
 

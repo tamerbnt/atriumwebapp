@@ -84,6 +84,7 @@ import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { CardCanvasPreview, type CardCanvasPreviewHandle } from './CardCanvasPreview';
 import { SendEmailSidePanel } from '../messaging/SendEmailSidePanel';
 import { ClickToWhatsAppButton } from '../messaging/ClickToWhatsAppButton';
+import { deleteSiteAssetByUrl, uploadSanitizedLogoToSiteAssets } from '../../../utils/logoStorageHelper';
 
 export interface CardStudioModalBodyProps {
   subject: ClientSmartPassSubject;
@@ -387,7 +388,14 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
       if (!res.ok || !res.dataUrl) {
         setLogoError(res.error || L('Invalid logo file.', 'Logo invalide.', 'ملف الشعار غير صالح.'));
       } else {
-        setLogoUrl(res.dataUrl);
+        const resolvedUrl = await uploadSanitizedLogoToSiteAssets({
+          processed: res,
+          accountId: currentBusiness.accountId,
+          businessId: currentBusiness.id,
+          previousLogoUrl: logoUrl,
+          prefix: 'card_logo',
+        });
+        setLogoUrl(resolvedUrl);
         setLogoHasTransparency(Boolean(res.hasTransparency));
         showToast(L('Logo applied to card', 'Logo appliqué à la carte', 'تم تطبيق الشعار'));
       }
@@ -1629,6 +1637,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                           tone="soft"
                           size={36}
                           onClick={() => {
+                            void deleteSiteAssetByUrl(logoUrl);
                             setLogoUrl('');
                             setLogoHasTransparency(false);
                           }}

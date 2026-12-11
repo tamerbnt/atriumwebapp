@@ -7312,7 +7312,7 @@ export type CrmTaskChannel = 'in_app' | 'whatsapp' | 'email' | 'call';
 
 export type CrmTaskStatus = 'open' | 'done' | 'snoozed' | 'cancelled';
 
-export type CrmCommunicationStatus = 'queued' | 'sent' | 'failed' | 'blocked_opt_out';
+export type CrmCommunicationStatus = 'queued' | 'opened' | 'sent' | 'failed' | 'blocked_opt_out';
 
 export type CrmCredentialType = 'qr' | 'barcode_128' | 'barcode_ean13' | 'nfc_uid';
 

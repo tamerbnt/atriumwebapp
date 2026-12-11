@@ -392,6 +392,51 @@ export function getDefaultCrmMessageTemplates(
         'Hello {client_name},\n\nThis is a friendly reminder that {amount} is due on {due_date}.\n\nYour card: {card_link}',
       variables: ['client_name', 'amount', 'due_date', 'card_link'],
     },
+    {
+      code: 'PAYMENT_FOLLOWUP',
+      channel: 'email',
+      name: 'Payment Follow-up',
+      subjectFr: 'Suivi règlement {doc_number} — {business_name}',
+      subjectAr: 'متابعة الدفع {doc_number} — {business_name}',
+      subjectEn: 'Payment Follow-up {doc_number} — {business_name}',
+      bodyFr:
+        'Bonjour {name}, un montant de {amount} pour {doc_number} est attendu le {due_date}. Cordialement, {business_name}.',
+      bodyAr:
+        'مرحباً {name}، نذكركم بمبلغ {amount} الخاص بالمستند {doc_number} المستحق بتاريخ {due_date}. مع تحيات {business_name}.',
+      bodyEn:
+        'Hello {name}, a payment of {amount} for {doc_number} is due on {due_date}. Regards, {business_name}.',
+      variables: ['name', 'doc_number', 'amount', 'due_date', 'business_name'],
+    },
+    {
+      code: 'RENEWAL_NOTICE',
+      channel: 'email',
+      name: 'Membership Renewal Notice',
+      subjectFr: 'Renouvellement abonnement — {business_name}',
+      subjectAr: 'تجديد الاشتراك — {business_name}',
+      subjectEn: 'Membership Renewal — {business_name}',
+      bodyFr:
+        'Bonjour {client_name}, votre abonnement arrive à échéance le {due_date}.',
+      bodyAr:
+        'مرحباً {client_name}، سينتهي اشتراككم بتاريخ {due_date}.',
+      bodyEn:
+        'Hello {client_name}, your membership expires on {due_date}.',
+      variables: ['client_name', 'due_date'],
+    },
+    {
+      code: 'APPT_REMINDER',
+      channel: 'email',
+      name: 'Appointment Reminder',
+      subjectFr: 'Rappel rendez-vous — {business_name}',
+      subjectAr: 'تذكير بالموعد — {business_name}',
+      subjectEn: 'Appointment Reminder — {business_name}',
+      bodyFr:
+        'Bonjour {client_name}, rappel pour votre rendez-vous prévu le {due_date}.',
+      bodyAr:
+        'مرحباً {client_name}، تذكير بموعدكم المقرر بتاريخ {due_date}.',
+      bodyEn:
+        'Hello {client_name}, reminder for your appointment on {due_date}.',
+      variables: ['client_name', 'due_date'],
+    },
   ];
 
   return defs.map((d) => ({
@@ -410,6 +455,19 @@ export interface RenderedCrmMessage {
   subject: string;
   body: string;
   missingVariables: string[];
+}
+
+export function resolveCrmText(
+  template: Pick<CrmMessageTemplate, 'bodyFr' | 'bodyAr' | 'bodyEn'>,
+  language: 'en' | 'fr' | 'ar'
+): string {
+  if (language === 'ar') {
+    return template.bodyAr || template.bodyFr || template.bodyEn || '';
+  }
+  if (language === 'en') {
+    return template.bodyEn || template.bodyFr || template.bodyAr || '';
+  }
+  return template.bodyFr || template.bodyEn || template.bodyAr || '';
 }
 
 export function renderCrmTemplate(

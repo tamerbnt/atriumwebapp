@@ -382,25 +382,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     Boolean(preferencesOnly) || settingsScreenMode === 'none';
   const isSettingsViewOnly =
     !effectivePreferencesOnly && settingsScreenMode === 'view_only';
-  const phase2_5On = isPhase2_5Enabled();
-  const isRequestedTabVisible = isSettingsTabVisibleForContext({
-    tab: settingsTab,
-    category: canonicalCat,
-    capabilities: categoryCapabilities,
-    businessSize,
-    preferencesOnly: effectivePreferencesOnly,
-    phase2_5On,
-  });
-  const effectiveTab: SettingsTabId = isRequestedTabVisible
-    ? settingsTab
-    : effectivePreferencesOnly
-    ? 'preferences'
-    : 'business_fiscal';
-  const tabTransition = useTabTransition(effectiveTab, { kind: 'bead' });
-  const displayTab = tabTransition.settledTab;
-  const { isSyncing, networkMode, lastSyncedAt, retryCloudSync } = useDashboardShellState();
-  const syncLedger = useSyncLedgerSnapshot();
-  const isSupabaseConfigured = checkSupabaseConfigured();
   const {
     setTheme,
     setThemeMode,
@@ -428,7 +409,29 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setWorkspaceDefaultMotionTier,
     setSoundMuted,
     setSoundVolume,
+    isCurrentSessionOwner,
   } = useAtriumActions();
+  const isOwnerSession = isCurrentSessionOwner();
+  const phase2_5On = isPhase2_5Enabled();
+  const isRequestedTabVisible = isSettingsTabVisibleForContext({
+    tab: settingsTab,
+    category: canonicalCat,
+    capabilities: categoryCapabilities,
+    businessSize,
+    preferencesOnly: effectivePreferencesOnly,
+    phase2_5On,
+    isOwner: isOwnerSession,
+  });
+  const effectiveTab: SettingsTabId = isRequestedTabVisible
+    ? settingsTab
+    : effectivePreferencesOnly
+    ? 'preferences'
+    : 'business_fiscal';
+  const tabTransition = useTabTransition(effectiveTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
+  const { isSyncing, networkMode, lastSyncedAt, retryCloudSync } = useDashboardShellState();
+  const syncLedger = useSyncLedgerSnapshot();
+  const isSupabaseConfigured = checkSupabaseConfigured();
 
   const darkToggleRef = useRef<HTMLButtonElement | null>(null);
   const darkToggleOriginRef = useRef<{ x: number; y: number; at: number } | null>(null);
@@ -570,9 +573,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         businessSize,
         preferencesOnly: effectivePreferencesOnly,
         phase2_5On,
+        isOwner: isOwnerSession,
       })
     );
-  }, [language, canonicalCat, categoryCapabilities, businessSize, effectivePreferencesOnly, phase2_5On]);
+  }, [language, canonicalCat, categoryCapabilities, businessSize, effectivePreferencesOnly, phase2_5On, isOwnerSession]);
 
   const allowedTabsSet = useMemo(
     () => new Set(settingsTabOptions.map((tab) => tab.value)),
@@ -1116,6 +1120,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       )}
 
+      {isSettingsViewOnly && (
+        <div
+          data-testid="settings-view-only-banner"
+          data-sq="card"
+          className="p-[var(--s3,12px)] bg-[var(--warn-bg)] text-[var(--warn-fg)] t-small flex items-center gap-[var(--s2,8px)]"
+        >
+          <Lock size={18} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
+          <span>
+            {language === 'ar'
+              ? 'للعرض فقط — إعدادات المؤسسة للقراءة فقط بينما تبقى التفضيلات الشخصية قابلة للتعديل.'
+              : language === 'fr'
+              ? 'Lecture seule — les paramètres d’organisation sont en consultation seule, vos préférences restent modifiables.'
+              : 'View Only — Organization settings are read-only while personal preferences remain editable.'}
+          </span>
+        </div>
+      )}
+
       {exportedStatus && (
         <div
           data-sq="card"
@@ -1128,7 +1149,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {/* Single-line Horizontal Tab Bar */}
-      <div data-guide-target="settings-tabs">
+      <div
+        data-guide-target="settings-tabs"
+        data-testid={!effectivePreferencesOnly ? 'settings-two-part-bar' : undefined}
+      >
         <BeadTabs
           value={effectiveTab}
           onValueChange={handleSettingsTabChange}
@@ -1177,7 +1201,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         />
       )}
 
-      {displayTab === 'integrations' && (
+      {displayTab === 'integrations' && isOwnerSession && (
         <SettingsEmailIntegrationsTab
           isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}

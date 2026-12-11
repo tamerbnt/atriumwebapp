@@ -40,6 +40,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { CardCanvasPreview, type CardCanvasPreviewHandle } from '../../common/cards/CardCanvasPreview';
 import { SettingsAccordionRow } from './SettingsAccordionRow';
+import { deleteSiteAssetByUrl, uploadSanitizedLogoToSiteAssets } from '../../../utils/logoStorageHelper';
 
 interface CardBrandingDefaultsPodProps {
   canEdit: boolean;
@@ -163,15 +164,22 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
         setLogoError(res.error || L('Invalid logo file.', 'Logo invalide.', 'ملف شعار غير صالح.'));
         return;
       }
-      setLogoUrl(res.dataUrl);
+      const resolvedUrl = await uploadSanitizedLogoToSiteAssets({
+        processed: res,
+        accountId: currentBusiness.accountId,
+        businessId: currentBusiness.id,
+        previousLogoUrl: logoUrl,
+        prefix: 'card_logo',
+      });
+      setLogoUrl(resolvedUrl);
       setLogoHasTransparency(Boolean(res.hasTransparency));
       showToast({
         type: 'success',
         title: L('Card Logo Ready', 'Logo carte prêt', 'شعار البطاقة جاهز'),
         message: L(
-          'Sanitized & cropped automatically.',
-          'Nettoyé et recadré automatiquement.',
-          'تمت معالجة الشعار بنجاح.'
+          'Sanitized WebP logo saved cleanly.',
+          'Logo WebP nettoyé et enregistré.',
+          'تمت معالجة الشعار وحفظه بنجاح.'
         ),
       });
     } finally {
@@ -664,6 +672,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                       size="sm"
                       variant="ghost"
                       onClick={() => {
+                        void deleteSiteAssetByUrl(logoUrl);
                         setLogoUrl('');
                         setLogoError(null);
                       }}

@@ -177,7 +177,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
   const L = useCallback((en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr), [isAr, isEn]);
 
   const activeBusinesses = useMemo(
-    () => businesses.filter((b) => !b.deletedAt),
+    () => businesses.filter((b) => !b.archivedAt && b.isActive !== false),
     [businesses]
   );
 
@@ -211,8 +211,61 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
   const [togglingMode, setTogglingMode] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
 
+  // Audit Log
+  const [auditLogs, setAuditLogs] = useState<
+    Array<{
+      id: string;
+      businessId: string;
+      branchId: string | null;
+      recipientEmail: string;
+      subject: string;
+      status: 'sent' | 'failed' | 'queued';
+      errorCode: string | null;
+      createdAt: string;
+    }>
+  >([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditOffset, setAuditOffset] = useState(0);
+  const [loadingAudit, setLoadingAudit] = useState(false);
+
   const openedTrackedRef = useRef(false);
   const pasteTrackedRef = useRef(false);
+
+  const fetchAuditLogs = useCallback(
+    async (nextOffset = 0) => {
+      if (!isOwner) return;
+      setLoadingAudit(true);
+      try {
+        const headers = await getApiAuthHeaders();
+        const qs = new URLSearchParams({ limit: '10', offset: String(Math.max(0, nextOffset)) });
+        const resp = await fetch(`/api/integrations/email/audit?${qs.toString()}`, { headers });
+        const data = (await resp.json().catch(() => null)) as {
+          ok?: boolean;
+          logs?: Array<{
+            id: string;
+            businessId: string;
+            branchId: string | null;
+            recipientEmail: string;
+            subject: string;
+            status: 'sent' | 'failed' | 'queued';
+            errorCode: string | null;
+            createdAt: string;
+          }>;
+          total?: number;
+        } | null;
+        if (resp.ok && data?.ok && Array.isArray(data.logs)) {
+          setAuditLogs(data.logs);
+          setAuditTotal(Number(data.total || data.logs.length));
+          setAuditOffset(nextOffset);
+        }
+      } catch {
+        // Non-blocking audit fetch
+      } finally {
+        setLoadingAudit(false);
+      }
+    },
+    [isOwner, getApiAuthHeaders]
+  );
 
   const fetchEmailState = useCallback(async () => {
     if (!isOwner) {
@@ -262,7 +315,8 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
 
   useEffect(() => {
     void fetchEmailState();
-  }, [fetchEmailState]);
+    void fetchAuditLogs(0);
+  }, [fetchEmailState, fetchAuditLogs]);
 
   useEffect(() => {
     if (isOwner && !openedTrackedRef.current) {
@@ -808,6 +862,11 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
                     {activeConnection.senderName}
                   </span>
                   <span className="t-cap text-[var(--muted)] truncate">{activeConnection.senderEmail}</span>
+                  {activeConnection.replyToEmail && (
+                    <span className="t-cap text-[var(--muted)] truncate">
+                      {L('Reply-To:', 'Réponse :', 'الرد إلى:')} {activeConnection.replyToEmail}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <span className="t-cap text-[var(--muted)]">{L('API Key (masked)', 'Clé API (masquée)', 'مفتاح API (مخفي)')}</span>
@@ -984,23 +1043,142 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
                         emailState.assignments.some(
                           (a) => a.businessId === biz.id && !a.branchId && a.connectionId === activeConnection.id
                         );
+                      const bizBranches = branches.filter(
+                        (br) => br.businessId === biz.id && br.isActive !== false
+                      );
                       return (
-                        <button
-                          key={biz.id}
-                          type="button"
-                          onClick={() => void handleAssignBusiness(biz.id, null)}
-                          className={`min-h-[44px] px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 cursor-pointer ${
-                            assigned
-                              ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
-                              : 'border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]'
-                          }`}
-                        >
-                          <span className="t-small font-medium truncate">{biz.name}</span>
-                          {assigned && <Check size={16} className="text-[var(--pri)] shrink-0" aria-hidden="true" />}
-                        </button>
+                        <div key={biz.id} className="flex flex-col gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleAssignBusiness(biz.id, null)}
+                            className={`min-h-[44px] px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 cursor-pointer ${
+                              assigned
+                                ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
+                                : 'border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]'
+                            }`}
+                          >
+                            <span className="t-small font-medium truncate">{biz.name}</span>
+                            {assigned && <Check size={16} className="text-[var(--pri)] shrink-0" aria-hidden="true" />}
+                          </button>
+                          {bizBranches.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 ps-3">
+                              {bizBranches.map((br) => {
+                                const branchAssigned =
+                                  activeConnection.assignedBranchKeys.includes(`${biz.id}:${br.id}`) ||
+                                  emailState.assignments.some(
+                                    (a) =>
+                                      a.businessId === biz.id &&
+                                      a.branchId === br.id &&
+                                      a.connectionId === activeConnection.id
+                                  );
+                                return (
+                                  <button
+                                    key={br.id}
+                                    type="button"
+                                    onClick={() => void handleAssignBusiness(biz.id, br.id)}
+                                    className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer ${
+                                      branchAssigned
+                                        ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)] font-semibold'
+                                        : 'border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]'
+                                    }`}
+                                  >
+                                    <span>{br.name}</span>
+                                    {branchAssigned && <Check size={13} className="text-[var(--pri)] shrink-0" aria-hidden="true" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Owner Email Delivery Audit Log */}
+          {!loading && activeConnection && (
+            <div className="p-4 rounded-[var(--r-card,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col gap-0.5">
+                  <span className="t-small font-semibold text-[var(--ink)]">
+                    {L('Recent email delivery log', 'Journal récent d’envoi d’e-mails', 'سجل إرسال البريد الإلكتروني')}
+                  </span>
+                  <span className="t-cap text-[var(--muted)] tabular-nums">
+                    {L(`${auditTotal} recorded deliveries`, `${auditTotal} envoi(s) journalisé(s)`, `${auditTotal} رسالة مسجلة`)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={loadingAudit}
+                  onClick={() => void fetchAuditLogs(auditOffset)}
+                  className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--panel)] hover:bg-[var(--hover)] t-cap font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw size={14} className={loadingAudit ? 'animate-spin' : ''} aria-hidden="true" />
+                  <span>{L('Refresh', 'Actualiser', 'تحديث')}</span>
+                </button>
+              </div>
+
+              {auditLogs.length === 0 ? (
+                <p className="t-cap text-[var(--muted)] m-0">
+                  {L('No email deliveries logged yet.', 'Aucun e-mail envoyé pour le moment.', 'لم يتم تسجيل رسائل بريد بعد.')}
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {auditLogs.map((row) => (
+                    <div
+                      key={row.id}
+                      className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line)] t-cap"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-[var(--ink)] truncate">
+                          {row.recipientEmail} · {row.subject}
+                        </div>
+                        <div className="text-[var(--muted)] tabular-nums">
+                          {row.createdAt ? new Date(row.createdAt).toLocaleString() : ''}
+                          {row.errorCode ? ` · ${row.errorCode}` : ''}
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold ${
+                          row.status === 'sent'
+                            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                            : row.status === 'queued'
+                            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+                            : 'bg-[var(--bad-bg)] text-[var(--bad-fg)]'
+                        }`}
+                      >
+                        {row.status === 'sent' ? (
+                          <CheckCircle2 size={12} aria-hidden="true" />
+                        ) : (
+                          <AlertTriangle size={12} aria-hidden="true" />
+                        )}
+                        <span>{row.status}</span>
+                      </span>
+                    </div>
+                  ))}
+                  {auditTotal > 10 && (
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={auditOffset === 0 || loadingAudit}
+                        onClick={() => void fetchAuditLogs(Math.max(0, auditOffset - 10))}
+                        className="min-h-[36px] px-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] t-cap font-semibold disabled:opacity-45 cursor-pointer"
+                      >
+                        {L('Previous', 'Précédent', 'السابق')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={auditOffset + 10 >= auditTotal || loadingAudit}
+                        onClick={() => void fetchAuditLogs(auditOffset + 10)}
+                        className="min-h-[36px] px-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] t-cap font-semibold disabled:opacity-45 cursor-pointer"
+                      >
+                        {L('Next', 'Suivant', 'التالي')}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1369,7 +1547,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
             ? L('Use one connection for all businesses?', 'Utiliser une connexion unique ?', 'استخدام اتصال واحد لجميع المنشآت؟')
             : L('Switch to per-business email assignments?', 'Revenir aux affectations séparées ?', 'التبديل إلى تخصيص كل منشأة؟')
         }
-        size="sm"
+        maxWidth="sm"
       >
         <div className="flex flex-col gap-3">
           <p className="t-small text-[var(--muted)]">
@@ -1418,7 +1596,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
         isOpen={Boolean(confirmDisconnectConn)}
         onClose={() => setConfirmDisconnectConn(null)}
         title={L('Disconnect Brevo email?', 'Déconnecter Brevo ?', 'فصل بريد Brevo؟')}
-        size="sm"
+        maxWidth="sm"
       >
         <div className="flex flex-col gap-3">
           <p className="t-small text-[var(--muted)]">

@@ -43,6 +43,7 @@ import {
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { DEFAULT_NEGATIVE_VARIANCE_PIN_THRESHOLD_CENTIMES } from '../../../utils/step6Persistence';
 import { storageService } from '../../../lib/supabase/services/storageService';
+import { deleteSiteAssetByUrl } from '../../../utils/logoStorageHelper';
 import {
   DEFAULT_ATRIUM_BRAND_HEX,
   computeBusinessMonogram,
@@ -461,6 +462,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
   const handleRemoveLogo = () => {
     if (!canEdit) return;
+    void deleteSiteAssetByUrl(bizLogoUrl);
     setBizLogoUrl('');
     setLogoHasTransparency(false);
     setLogoError(null);

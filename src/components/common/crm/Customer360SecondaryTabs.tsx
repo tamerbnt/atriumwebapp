@@ -260,17 +260,35 @@ const Customer360CommsTab: React.FC<{
   language: Language;
   partyComms: CrmCommunicationLog[];
 }> = ({ activeParty, displayName, phoneNorm, language, partyComms }) => {
-  const { templates, currentBusiness } = useAtriumSelector(
+  const { templates, currentBusiness, staffMembers, currentUser, account } = useAtriumSelector(
     (s) => ({
       templates: selectCurrentCrmMessageTemplatesFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      staffMembers: s.staff || [],
+      currentUser: s.currentUser,
+      account: s.account,
     }),
     shallowEqualObjects
   );
   const {
     upsertCrmMessageTemplate,
     retryCrmCommunication,
+    getApiAuthHeaders,
   } = useAtriumActions();
+
+  const staffNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const st of staffMembers) {
+      if (st?.id && st?.fullName) map.set(st.id, st.fullName);
+    }
+    if (currentUser?.id && currentUser?.fullName) {
+      map.set(currentUser.id, currentUser.fullName);
+    }
+    if (account?.id && account?.fullName) {
+      map.set(account.id, account.fullName);
+    }
+    return map;
+  }, [staffMembers, currentUser, account]);
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -304,22 +322,27 @@ const Customer360CommsTab: React.FC<{
   useEffect(() => {
     if (typeof fetch !== 'function') return;
     let active = true;
-    fetch(`/api/email/availability?businessId=${encodeURIComponent(activeParty.businessId || 'default')}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    (async () => {
+      try {
+        const headers = await getApiAuthHeaders();
+        const res = await fetch(
+          `/api/email/availability?businessId=${encodeURIComponent(activeParty.businessId || 'default')}`,
+          { headers }
+        );
+        const data = res.ok ? await res.json() : null;
         if (!active || !data) return;
         setGatewayStatus({
           whatsapp: true,
           email: Boolean(data.connected),
         });
-      })
-      .catch((err) => {
-        void err;
-      });
+      } catch {
+        // Ignore offline/network probe failure
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [activeParty.businessId]);
+  }, [activeParty.businessId, getApiAuthHeaders]);
 
   useEffect(() => {
     if (!selectedTplId && templates.length > 0) {
@@ -601,7 +624,30 @@ const Customer360CommsTab: React.FC<{
               {L('No outbound messages logged yet.', 'Aucun envoi journalisé.', 'لا توجد رسائل مسجلة بعد.')}
             </p>
           ) : (
-            partyComms.map((log) => (
+            partyComms.map((log) => {
+              const actorName =
+                (log.sentByStaffId && staffNameById.get(log.sentByStaffId)) ||
+                currentUser?.fullName ||
+                account?.fullName ||
+                L('Team', 'Équipe', 'الفريق');
+              const statusLabel =
+                log.status === 'sent'
+                  ? L('Sent', 'Envoyé', 'مُرسَل')
+                  : log.status === 'opened'
+                  ? L('Opened', 'Ouvert', 'تم الفتح')
+                  : log.status === 'blocked_opt_out'
+                  ? L('Blocked', 'Bloqué', 'محظور')
+                  : log.status === 'queued'
+                  ? L('Queued', 'En file', 'في الانتظار')
+                  : L('Failed', 'Échec', 'فشل');
+              const statusCls =
+                log.status === 'sent'
+                  ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                  : log.status === 'opened' || log.status === 'blocked_opt_out' || log.status === 'queued'
+                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                  : 'bg-rose-500/12 text-[var(--atr-danger)]';
+
+              return (
               <div
                 key={log.id}
                 className="atr-cv-auto flex items-start justify-between gap-2 p-3 rounded-xl bg-[var(--card)] text-[var(--ink)] t-small"
@@ -614,23 +660,29 @@ const Customer360CommsTab: React.FC<{
                       <MessageSquare size={15} aria-hidden="true" className="text-emerald-600 shrink-0" />
                     )}
                     <span>
-                      {log.channel === 'whatsapp' && log.status === 'sent'
-                        ? L('WhatsApp sent', 'WhatsApp envoyé', 'تم إرسال واتساب')
-                        : log.channel.toUpperCase()}
+                      {log.channel === 'whatsapp'
+                        ? log.status === 'opened'
+                          ? L('WhatsApp opened', 'WhatsApp ouvert', 'تم فتح واتساب')
+                          : log.status === 'sent'
+                          ? L('WhatsApp sent', 'WhatsApp envoyé', 'تم إرسال واتساب')
+                          : 'WhatsApp'
+                        : L('Email', 'E-mail', 'البريد')}
                     </span>
                     <span className="tabular-nums text-[var(--muted)]">
                       → {log.recipientAddress || '—'}
                     </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full t-cap font-semibold ${
-                        log.status === 'sent'
-                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                          : log.status === 'blocked_opt_out'
-                          ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                          : 'bg-rose-500/12 text-[var(--atr-danger)]'
-                      }`}
-                    >
-                      {log.status}
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-cap font-semibold ${statusCls}`}>
+                      {log.status === 'sent' ? (
+                        <CheckCircle2 size={12} aria-hidden="true" />
+                      ) : log.status === 'opened' || log.status === 'queued' ? (
+                        <Clock size={12} aria-hidden="true" />
+                      ) : (
+                        <AlertTriangle size={12} aria-hidden="true" />
+                      )}
+                      <span>{statusLabel}</span>
+                    </span>
+                    <span className="t-cap text-[var(--muted)]">
+                      · {actorName}
                     </span>
                     <span className="t-cap text-[var(--muted)] tabular-nums">
                       {log.createdAt ? `${log.createdAt.slice(0, 10)} ${log.createdAt.slice(11, 16)}` : `#${log.attempts}`}
@@ -658,7 +710,8 @@ const Customer360CommsTab: React.FC<{
                   </Button>
                 )}
               </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

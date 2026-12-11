@@ -222,6 +222,17 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
             text: messageDraft,
             files: [file],
           });
+          if (party) {
+            logCrmCommunicationEvent({
+              partyId: party.id,
+              channel: 'whatsapp',
+              status: 'opened',
+              recipientAddress: phoneNorm.waDigits || effectivePhone,
+              body: messageDraft,
+              templateId: selectedTplId || undefined,
+              providerName: 'click_to_whatsapp',
+            });
+          }
           setPendingBody(messageDraft);
           setAwaitingConfirm(true);
           void trackFunnelEventClient('first_whatsapp_opened', {
@@ -240,6 +251,17 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
     const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
     if (!opened) {
       setPopupBlockedUrl(waUrl);
+    }
+    if (party) {
+      logCrmCommunicationEvent({
+        partyId: party.id,
+        channel: 'whatsapp',
+        status: 'opened',
+        recipientAddress: phoneNorm.waDigits || effectivePhone,
+        body: messageDraft,
+        templateId: selectedTplId || undefined,
+        providerName: 'click_to_whatsapp',
+      });
     }
     setPendingBody(messageDraft);
     setAwaitingConfirm(true);

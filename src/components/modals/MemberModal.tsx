@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { X, AlertCircle } from 'lucide-react';
 import {
+  useAtriumActions,
   useAtriumSelector,
   selectCurrentPlansFromState,
   selectCurrentBranchFromState,
+  selectCurrentCrmPartiesFromState,
   selectTerminologyFromState,
   addMemberAction,
   updateMemberAction,
 } from '../../services/store';
+import { WhatsAppReadyBadge } from '../common/messaging/ClientContactMenu';
 import { Member, Gender } from '../../types/index';
 import {
   MODAL_FOCUS_DELAY_MS,
@@ -42,7 +45,9 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
 }) => {
   const plans = useAtriumSelector(selectCurrentPlansFromState);
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
+  const crmParties = useAtriumSelector(selectCurrentCrmPartiesFromState);
   const terminology = useAtriumSelector(selectTerminologyFromState);
+  const { ensurePartyForEntity, upsertCrmParty } = useAtriumActions();
   const addMember = addMemberAction;
   const updateMember = updateMemberAction;
   const language = useAtriumSelector((s) => s.language);
@@ -81,6 +86,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   const [emergencyPhone, setEmergencyPhone] = useState('');
   const [source, setSource] = useState('Walk-in');
   const [notes, setNotes] = useState('');
+  const [consentContact, setConsentContact] = useState(true);
 
   // Validation errors
   const [errors, setErrors] = useState<{ fullName?: string; email?: string }>({});
@@ -105,6 +111,17 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         setEmergencyPhone(target.emergencyContactPhone || '');
         setSource(target.source || 'Walk-in');
         setNotes(target.notes || '');
+        const existingParty = crmParties.find(
+          (p) =>
+            !p.deletedAt &&
+            (p.email?.toLowerCase() === (target.email || '').toLowerCase() ||
+              p.displayName === target.fullName)
+        );
+        setConsentContact(
+          existingParty
+            ? Boolean(existingParty.consentWhatsapp && existingParty.consentEmail && !existingParty.optOutAll)
+            : true
+        );
       } else {
         setFullName(initialFullName || '');
         setEmail('');
@@ -118,12 +135,13 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         setEmergencyPhone('');
         setSource('Walk-in');
         setNotes('');
+        setConsentContact(true);
       }
       formDirtyRef.current = false;
       setErrors({});
       setIsSubmitting(false);
     },
-    [plans]
+    [plans, crmParties]
   );
 
   // Sync form only when opening or switching member target
@@ -241,6 +259,24 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
       };
 
       updateMember(targetEdit.id, updatedFields);
+      const { party } = ensurePartyForEntity({
+        businessId: currentBranch?.businessId,
+        branchId: currentBranch?.id,
+        sourceVertical: 'membership_session',
+        entityType: 'member',
+        entityId: targetEdit.id,
+        partyKind: 'person',
+        displayName: fullName.trim(),
+        phone: phoneNumber.trim() || undefined,
+        email: email.trim(),
+        preferredLanguage: language,
+      });
+      upsertCrmParty({
+        id: party.id,
+        displayName: party.displayName,
+        consentWhatsapp: consentContact,
+        consentEmail: consentContact,
+      });
       requestClose();
     } else {
       const newMember = addMember({
@@ -260,6 +296,25 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         emergencyContactName: emergencyName.trim(),
         emergencyContactPhone: emergencyPhone.trim(),
         notes: notes.trim(),
+      });
+
+      const { party } = ensurePartyForEntity({
+        businessId: currentBranch?.businessId,
+        branchId: currentBranch?.id,
+        sourceVertical: 'membership_session',
+        entityType: 'member',
+        entityId: newMember.id,
+        partyKind: 'person',
+        displayName: newMember.fullName,
+        phone: newMember.phoneNumber,
+        email: newMember.email,
+        preferredLanguage: language,
+      });
+      upsertCrmParty({
+        id: party.id,
+        displayName: party.displayName,
+        consentWhatsapp: consentContact,
+        consentEmail: consentContact,
       });
 
       window.dispatchEvent(new CustomEvent('atrium-member-created', { detail: newMember }));
@@ -379,6 +434,25 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                 />
               </div>
 
+            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] cursor-pointer text-xs font-medium text-[var(--ink)]">
+              <input
+                type="checkbox"
+                checked={consentContact}
+                onChange={(e) => {
+                  formDirtyRef.current = true;
+                  setConsentContact(e.target.checked);
+                }}
+                className="w-4 h-4 accent-[var(--pri)] shrink-0"
+              />
+              <span>
+                {language === 'ar'
+                  ? 'موافق على التواصل عبر واتساب / البريد'
+                  : language === 'en'
+                  ? 'OK to contact by WhatsApp/email'
+                  : 'Accord pour contact par WhatsApp/e-mail'}
+              </span>
+            </label>
+
               {/* Email Field */}
               <div>
                 <LabelInput
@@ -404,7 +478,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
               </div>
 
               {/* Phone Field */}
-              <div>
+              <div className="space-y-1.5">
                 <LabelInput
                   field="Phone"
                   label={t('modal_phone', language)}
@@ -418,6 +492,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                   height={40}
                   corner={12}
                 />
+                {phoneNumber.trim().length > 0 && <WhatsAppReadyBadge phone={phoneNumber} language={language} />}
               </div>
 
               {/* Birth Date */}

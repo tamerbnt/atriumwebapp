@@ -87,9 +87,9 @@ export function getEligibleReminderEventsForCategory(
 export const REMINDER_EVENT_CATALOG: ReminderEventCatalogMeta[] = [
   {
     eventType: 'membership_expiring',
-    labelEn: 'Membership Expiring',
-    labelFr: 'Abonnement expirant',
-    labelAr: 'انتهاء صلاحية الاشتراك',
+    labelEn: 'Plan Expiring Soon (Membership)',
+    labelFr: 'Abonnement expirant bientôt',
+    labelAr: 'اشتراك قارب على الانتهاء',
     defaultLeadDays: 7,
     defaultGraceDays: 1,
     defaultChannels: ['in_app', 'whatsapp'],

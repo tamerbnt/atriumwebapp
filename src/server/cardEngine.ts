@@ -1074,16 +1074,16 @@ export async function resolveCardToken(
   };
 }
 
-export async function generateCardQrPngBuffer(params: {
+export async function generateCardQrPngResult(params: {
   token: string;
   origin?: string;
-}): Promise<Buffer | null> {
+}): Promise<{ buffer: Buffer | null; status: UnifiedCardTokenStatus }> {
   const resolved = await resolveCardToken(params.token);
   if (!resolved.found || resolved.status === 'revoked' || resolved.status === 'unknown') {
-    return null;
+    return { buffer: null, status: resolved.status };
   }
   const url = buildCardShortUrl(resolved.plainToken, params.origin);
-  return QRCode.toBuffer(url, {
+  const buffer = await QRCode.toBuffer(url, {
     type: 'png',
     width: 360,
     margin: 2,
@@ -1092,6 +1092,15 @@ export async function generateCardQrPngBuffer(params: {
       light: '#FFFFFF',
     },
   });
+  return { buffer, status: resolved.status };
+}
+
+export async function generateCardQrPngBuffer(params: {
+  token: string;
+  origin?: string;
+}): Promise<Buffer | null> {
+  const res = await generateCardQrPngResult(params);
+  return res.buffer;
 }
 
 export async function recordCardScanLog(params: {

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { StaffCardScannerPanel } from '../../common/cards/StaffCardScannerPanel';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -936,6 +937,23 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
               </div>
             )}
           </ScreenPod>
+
+          <StaffCardScannerPanel
+            compact
+            onCheckInRecorded={(payload) => {
+              const clientId = payload.member?.clientId || payload.card?.clientId;
+              const matchedMember = clientId ? members.find((m) => m.id === clientId) : undefined;
+              if (matchedMember) {
+                playChime('success');
+                setLastCheckInResult({
+                  status: payload.valid ? 'Granted' : 'Denied',
+                  reasonCode: payload.status,
+                  message: isRtl ? 'تم التحقق عبر البطاقة بنجاح' : language === 'en' ? 'Verified card check-in recorded' : 'Passage vérifié par carte enregistré',
+                  member: matchedMember,
+                });
+              }
+            }}
+          />
         </div>
 
         <ScreenPod className="flex flex-col h-[520px]">

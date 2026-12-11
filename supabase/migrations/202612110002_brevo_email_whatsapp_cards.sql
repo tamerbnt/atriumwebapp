@@ -90,6 +90,21 @@ ALTER TABLE public.crm_communication_logs
   ADD CONSTRAINT crm_communication_logs_channel_check
   CHECK (channel IN ('whatsapp', 'email'));
 
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.crm_communication_logs'::regclass
+      AND conname = 'crm_communication_logs_status_check'
+  ) THEN
+    ALTER TABLE public.crm_communication_logs DROP CONSTRAINT crm_communication_logs_status_check;
+  END IF;
+END $$;
+
+ALTER TABLE public.crm_communication_logs
+  ADD CONSTRAINT crm_communication_logs_status_check
+  CHECK (status IN ('queued', 'opened', 'sent', 'failed', 'blocked_opt_out'));
+
 ALTER TABLE public.reward_policies
   ALTER COLUMN notification_channels
   SET DEFAULT '{"receipt":true,"qr":true,"whatsapp":false,"email":false}'::jsonb;

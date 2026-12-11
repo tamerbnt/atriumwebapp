@@ -94,20 +94,30 @@ export function isSettingsTabVisibleForContext(params: {
   businessSize?: BusinessSize | null;
   preferencesOnly?: boolean;
   phase2_5On?: boolean;
+  isOwner?: boolean;
 }): boolean {
-  const { tab, category, capabilities, businessSize, preferencesOnly, phase2_5On = true } = params;
+  const {
+    tab,
+    category,
+    capabilities,
+    businessSize,
+    preferencesOnly,
+    phase2_5On = true,
+    isOwner = false,
+  } = params;
 
   if (preferencesOnly) {
     return tab === 'preferences' || tab === 'guide';
   }
 
   switch (tab) {
+    case 'integrations':
+      return Boolean(isOwner);
     case 'preferences':
     case 'business_fiscal':
     case 'formules':
     case 'modules':
     case 'roles_access':
-    case 'integrations':
     case 'messaging':
     case 'license':
     case 'cloud_backup':
