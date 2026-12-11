@@ -19,7 +19,6 @@ import {
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
-  selectCurrentBranchesFromState,
   selectCurrentFormulesFromState,
   selectCurrentPlansFromState,
   selectCurrentServicesFromState,
@@ -47,7 +46,9 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { Button } from '@/atrium/core';
-import { SettingsAccordionRow, type SettingsExpandGroupController } from './SettingsAccordionRow';
+import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
+
+type SettingsExpandGroupController = ReturnType<typeof useSettingsExpandGroup>;
 
 interface PromotionsSettingsPanelProps {
   canEdit: boolean;
@@ -71,7 +72,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
   const {
     currentBusiness,
     currentBusinessConfig,
-    branches,
+    allBranches,
     currentCategoryFormules,
     plans,
     servicesCatalog,
@@ -84,7 +85,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
-      branches: selectCurrentBranchesFromState(s),
+      allBranches: s.branches || [],
       currentCategoryFormules: selectCurrentFormulesFromState(s),
       plans: selectCurrentPlansFromState(s),
       servicesCatalog: selectCurrentServicesFromState(s),
@@ -95,6 +96,11 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
       language: s.language,
     }),
     shallowEqualObjects
+  );
+
+  const branches = useMemo(
+    () => allBranches.filter((b) => b.businessId === currentBusiness.id),
+    [allBranches, currentBusiness.id]
   );
 
   const {
@@ -160,7 +166,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
     for (const p of plans) items.push({ id: p.id, label: p.name });
     for (const s of servicesCatalog) items.push({ id: s.id, label: s.name });
     for (const u of rentableUnits) items.push({ id: u.id, label: u.name });
-    for (const c of eduCourses) items.push({ id: c.id, label: c.name });
+    for (const c of eduCourses) items.push({ id: c.id, label: c.title });
     for (const f of currentCategoryFormules) items.push({ id: f.id, label: f.name });
     return items;
   }, [plans, servicesCatalog, rentableUnits, eduCourses, currentCategoryFormules]);
@@ -515,23 +521,26 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
                   ? L('No promotions configured yet', 'Aucune promotion configurée', 'لا توجد عروض مضافة بعد')
                   : L('No matching promotions', 'Aucune promotion correspondante', 'لا توجد نتائج مطابقة')
               }
-              subtitle={L(
+              description={L(
                 'Create seasonal percentage discounts, happy-hour reductions, or promo codes automatically applied at checkout before TVA.',
                 'Créez des remises saisonnières, créneaux Happy Hour ou codes promo appliqués automatiquement en caisse avant TVA.',
                 'أنشئ عروض تخفيض موسمية أو رموز خصم تطبق تلقائياً عند الدفع قبل احتساب الضريبة.'
               )}
-              action={
-                canEdit && promotions.length === 0 ? (
-                  <AtriumButton
-                    variant="primary"
-                    size="sm"
-                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                    onClick={openCreateModal}
-                  >
-                    {L('Create First Promotion', 'Créer une promotion', 'إنشاء أول عرض')}
-                  </AtriumButton>
-                ) : undefined
+              primaryActionLabel={
+                canEdit && promotions.length === 0
+                  ? L('Create First Promotion', 'Créer une promotion', 'إنشاء أول عرض')
+                  : undefined
               }
+              onPrimaryAction={canEdit && promotions.length === 0 ? openCreateModal : undefined}
+              totalCount={promotions.length}
+              searchQuery={searchQuery}
+              onClearSearch={() => setSearchQuery('')}
+              hasActiveFilters={statusFilter !== 'all'}
+              onResetFilters={() => {
+                setSearchQuery('');
+                setStatusFilter('all');
+              }}
+              locale={language}
             />
           ) : (
             <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-[var(--r-card,16px)] bg-[var(--card)] overflow-hidden">
@@ -582,7 +591,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
                           <>
                             <span aria-hidden="true">·</span>
                             <span>
-                              {L('Min', 'Min')} {formatMoney(promo.minOrderAmountDzd, currency)}
+                              {L('Min', 'Min', 'الحد الأدنى')} {formatMoney(promo.minOrderAmountDzd, currency)}
                             </span>
                           </>
                         )}
@@ -600,7 +609,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
                         <div className="t-label font-semibold text-[var(--ink)]">{valueDisplay}</div>
                         {promo.discountType === 'percent' && promo.maxDiscountCapDzd != null && (
                           <div className="t-cap text-[var(--muted)]">
-                            {L('Cap', 'Plafond')} {formatMoney(promo.maxDiscountCapDzd, currency)}
+                            {L('Cap', 'Plafond', 'الحد الأقصى')} {formatMoney(promo.maxDiscountCapDzd, currency)}
                           </div>
                         )}
                       </div>

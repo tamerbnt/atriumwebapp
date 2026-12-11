@@ -7,6 +7,7 @@ import { formatShortDateLabel, parseIsoDayMs } from '../../utils/dashboardSelect
 import { selectAppointmentDashboard, selectEducationDashboard, selectFreelanceDashboard, selectMembershipDashboard, selectPosDashboard, selectProjectDashboard, selectTradingDashboard, selectVenueDashboard } from '../../utils/dashboardSelectors/coreVerticals';
 import { selectAgricultureDashboard, selectContractorDashboard, selectGarageDashboard, selectLegalDashboard, selectLogisticsDashboard, selectManufacturingDashboard, selectMedicalDashboard, selectRealEstateDashboard } from '../../utils/dashboardSelectors/specializedVerticals';
 import { shallowEqualObjects, selectCurrentMembersFromState, selectCurrentSalesFromState, selectCurrentLeadsFromState, selectCurrentMemberCheckInsFromState, startTimerAction, pauseTimerAction, resumeTimerAction, resetTimerAction, getTimerState, subscribeAtriumStore, subscribeTimerState } from '../../services/store';
+import { DashboardHeader } from '../../components/common/dashboard/DashboardHeader';
 import { vi, describe } from 'vitest';
 
 // --- Source: dashboardCharts.test.tsx ---
@@ -1023,6 +1024,23 @@ describe('Dashboard performance foundations & isolation guarantees', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('DashboardHeader renders export-only action with monochrome tile-lg icon and omits creation actions', () => {
+    const html = renderToStaticMarkup(
+      <DashboardHeader
+        title="Tableau de bord Commercial"
+        addMemberLabel="Nouveau Membre"
+        onAddMember={() => {}}
+        onExportReport={() => {}}
+      />
+    );
+
+    expect(html).toContain('Tableau de bord Commercial');
+    expect(html).toContain('dash-header-export-btn');
+    expect(html).toContain('data-sq="tile-lg"');
+    expect(html).toContain('bg-[var(--tile)]');
+    expect(html).not.toContain('Nouveau Membre');
   });
 });
 });

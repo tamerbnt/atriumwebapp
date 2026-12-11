@@ -147,30 +147,7 @@ export const AutoGarageDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="garage-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor ? (
-            <div className="flex items-center gap-2 flex-wrap max-w-full">
-              <AtriumButton
-                variant="outline"
-                size="md"
-                icon={<Car size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsVehicleModalOpen(true)}
-              >
-                {localizeText(language, 'Véhicule', 'Vehicle', 'مركبة')}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                size="md"
-                icon={<Wrench size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsOrderModalOpen(true)}
-              >
-                {localizeText(language, 'Nouvel OR', 'New Repair', 'أمر إصلاح')}
-              </AtriumButton>
-            </div>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('garage', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

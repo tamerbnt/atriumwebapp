@@ -25,6 +25,7 @@ import {
   selectCurrentBranchFromState,
   selectCurrentTradingPriceListsFromState,
   selectCurrentStaffFromState,
+  selectCurrentCrmPartyLinksFromState,
   useAtriumActions,
   showToast,
 } from '../../../services/store';
@@ -56,6 +57,10 @@ import {
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
 
 interface CommercialDocComposerModalProps {
   isOpen: boolean;
@@ -70,7 +75,7 @@ interface CommercialDocComposerModalProps {
 
 export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProps> = ({ isOpen, onClose, initialType = "devis", editingDoc, prefillLinkedDoc, onSaved }) => {
 	const { t, isRtl, language } = useTranslation();
-	const { account, b2bClients, warehouses, products, allCommercialDocs, tradingPriceLists, staffList, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch } = useAtriumSelector(
+	const { account, b2bClients, warehouses, products, allCommercialDocs, tradingPriceLists, staffList, crmPartyLinks, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch } = useAtriumSelector(
 	  (s) => ({
 	    account: s.account,
 	    b2bClients: selectCurrentB2bClientsFromState(s),
@@ -79,6 +84,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	    allCommercialDocs: s.commercialDocs || [],
 	    tradingPriceLists: selectCurrentTradingPriceListsFromState(s),
 	    staffList: selectCurrentStaffFromState(s),
+	    crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
 	    currentBusiness: selectCurrentBusinessFromState(s),
 	    currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
 	    currentBranchId: s.currentBranchId,
@@ -86,7 +92,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	  }),
 	  shallowEqualObjects
 	);
-	const { createCommercialDoc, updateCommercialDoc, allocateDocumentNumber } = useAtriumActions();
+	const { createCommercialDoc, updateCommercialDoc, allocateDocumentNumber, recordPromotionRedemptions } = useAtriumActions();
 	const taxContext = useTaxRegimeContext();
 	const businessCurrency = useBusinessCurrency();
 	const { previewFor } = useBusinessNumberingSeries();
@@ -114,6 +120,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	const [repStaffId, setRepStaffId] = React.useState(editingDoc?.repStaffId || "");
 	const [managerPin, setManagerPin] = React.useState("");
 	const [overrideReason, setOverrideReason] = React.useState(editingDoc?.creditOverrideReason || "");
+	const [promoManualCode, setPromoManualCode] = React.useState("");
 	const [tierMetaByRow, setTierMetaByRow] = React.useState<Record<number, { listName?: string; tier?: TradingPriceTier }>>({});
 	const [items, setItems] = React.useState(() => {
 		if (editingDoc?.items && editingDoc.items.length > 0) return editingDoc.items;
@@ -155,6 +162,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 		setRepStaffId(editingDoc?.repStaffId || "");
 		setManagerPin("");
 		setOverrideReason(editingDoc?.creditOverrideReason || "");
+		setPromoManualCode("");
 		setTierMetaByRow({});
 		if (editingDoc?.items && editingDoc.items.length > 0) {
 			setItems(editingDoc.items);
@@ -352,7 +360,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			totalTtc: it.totalHt,
 		}));
 	}, [items, taxContext.isZeroTva]);
-	const calculations = React.useMemo(() => {
+	const rawCalculations = React.useMemo(() => {
 		return calculateCommercialTotals({
 			items: effectiveItems,
 			generalDiscountPercent,
@@ -363,6 +371,52 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	}, [
 		effectiveItems,
 		generalDiscountPercent,
+		guaranteeRetentionPercent,
+		paymentMethod,
+		isCashFiscalStampEnabled
+	]);
+	const selectedClientPartyId = React.useMemo(() => {
+		if (!clientId) return undefined;
+		return crmPartyLinks.find((l) => !l.deletedAt && l.entityId === clientId)?.partyId || clientId;
+	}, [clientId, crmPartyLinks]);
+	const promoItemIds = React.useMemo(
+		() => effectiveItems.map((it: CommercialDocItem) => it.productId || "").filter(Boolean),
+		[effectiveItems]
+	);
+	const effectiveWeightedTvaRate =
+		rawCalculations.totalHtFinal > 0
+			? Math.round((rawCalculations.totalTva / rawCalculations.totalHtFinal) * 100)
+			: defaultLineTva;
+	const promoEval = useCheckoutPromotionEvaluation({
+		branchId: currentBranchId || currentBranch?.id,
+		partyId: selectedClientPartyId,
+		customerName: selectedClient?.companyName,
+		subtotalHtDzd: !isEdit && docType !== "avoir" ? Math.round(rawCalculations.totalHtFinal) : 0,
+		tvaRate: effectiveWeightedTvaRate,
+		itemIds: promoItemIds,
+		manualCode: promoManualCode,
+	});
+	const promoDiscountHtDzd =
+		!isEdit && docType !== "avoir"
+			? Math.min(rawCalculations.totalHtFinal, Math.max(0, Math.round(promoEval.totalDiscountHtDzd || 0)))
+			: 0;
+	const effectiveGeneralDiscountPercent = React.useMemo(() => {
+		if (promoDiscountHtDzd <= 0 || rawCalculations.totalHtRaw <= 0) return generalDiscountPercent;
+		const manualDiscAmt = rawCalculations.totalHtRaw * (generalDiscountPercent / 100);
+		const totalDiscAmt = Math.min(rawCalculations.totalHtRaw, manualDiscAmt + promoDiscountHtDzd);
+		return Math.min(100, Math.round((totalDiscAmt / rawCalculations.totalHtRaw) * 10000) / 100);
+	}, [promoDiscountHtDzd, rawCalculations.totalHtRaw, generalDiscountPercent]);
+	const calculations = React.useMemo(() => {
+		return calculateCommercialTotals({
+			items: effectiveItems,
+			generalDiscountPercent: effectiveGeneralDiscountPercent,
+			guaranteeRetentionPercent,
+			paymentMethod,
+			isCashFiscalStampEnabled
+		});
+	}, [
+		effectiveItems,
+		effectiveGeneralDiscountPercent,
 		guaranteeRetentionPercent,
 		paymentMethod,
 		isCashFiscalStampEnabled
@@ -464,7 +518,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			status: targetStatus,
 			items: effectiveItems.filter((it: any) => it.description.trim() !== ""),
 			totalHtRaw: calculations.totalHtRaw,
-			generalDiscountPercent,
+			generalDiscountPercent: effectiveGeneralDiscountPercent,
 			totalHtFinal: calculations.totalHtFinal,
 			totalTva: calculations.totalTva,
 			timbreFiscal: calculations.timbreFiscal,
@@ -495,6 +549,20 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 		} else {
 			const created = createCommercialDoc(docPayload as any, overrideAuth);
 			if (!created) return;
+			if (promoDiscountHtDzd > 0 && promoEval.appliedPromotions.length > 0) {
+				recordPromotionRedemptions({
+					appliedPromotions: promoEval.appliedPromotions.map((a) => ({
+						promotionId: a.promotion.id,
+						discountDzd: a.discountDzd,
+					})),
+					sourceType: "trading_doc",
+					sourceId: created.id,
+					partyId: selectedClientPartyId,
+					customerName: selectedClient?.companyName || "",
+					orderSubtotalHtDzd: Math.round(rawCalculations.totalHtFinal),
+					tvaRate: effectiveWeightedTvaRate,
+				});
+			}
 			if (onSaved) onSaved(created);
 		}
 		onClose();
@@ -833,17 +901,33 @@ options={[
 </div>
 </div>}
 </div>
+{!isEdit && docType !== "avoir" && (
+<CheckoutPromotionsWidget
+	branchId={currentBranchId || currentBranch?.id}
+	partyId={selectedClientPartyId}
+	customerName={selectedClient?.companyName}
+	subtotalHtDzd={Math.round(rawCalculations.totalHtFinal)}
+	tvaRate={effectiveWeightedTvaRate}
+	itemIds={promoItemIds}
+	manualCode={promoManualCode}
+	onManualCodeChange={setPromoManualCode}
+	evaluation={promoEval}
+	compact
+/>
+)}
 <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-2">
 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 t-cap tabular-nums">
 <div>
 <span className="text-[var(--muted)] block t-cap">{t("trading_composer_total_raw_ht")}</span>
 <span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalHtRaw)}</span>
 </div>
-{generalDiscountPercent > 0 && /* @__PURE__ */ <div>
+{(effectiveGeneralDiscountPercent > 0 || promoDiscountHtDzd > 0) && /* @__PURE__ */ <div>
 <span className="text-[var(--muted)] block t-cap">
-{t("trading_composer_general_discount")}
+{promoDiscountHtDzd > 0
+	? (language === "ar" ? "تخفيض + عرض ترويجي" : language === "en" ? "Discount & Promo" : "Remise & Promo")
+	: t("trading_composer_general_discount")}
 {" ("}
-{generalDiscountPercent}
+{effectiveGeneralDiscountPercent}
 %)
 </span>
 <span className="text-rose-600 font-semibold t-label">

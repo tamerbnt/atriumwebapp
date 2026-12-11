@@ -163,20 +163,7 @@ export const TradingDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="trading-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor ? (
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<FilePlus2 size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setIsComposerOpen(true)}
-            >
-              {localizeText(language, 'Nouveau document B2B', 'New B2B Doc', 'وثيقة تجارية جديدة')}
-            </AtriumButton>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('trading', 'commercial', language)}>
         <DashboardPodGrid layout="split75">

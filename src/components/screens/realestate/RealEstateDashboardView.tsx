@@ -148,30 +148,7 @@ export const RealEstateDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="realestate-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor ? (
-            <div className="flex items-center gap-2 flex-wrap max-w-full">
-              <AtriumButton
-                variant="outline"
-                size="md"
-                icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsPropModalOpen(true)}
-              >
-                {localizeText(language, 'Nouveau bien', 'Property', 'عقار جديد')}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                size="md"
-                icon={<Key size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsLeaseModalOpen(true)}
-              >
-                {localizeText(language, 'Nouveau bail', 'New Lease', 'عقد إيجار')}
-              </AtriumButton>
-            </div>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('realestate', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileText, Plus, Trash2, X, CheckCircle2 } from 'lucide-react';
 import type {
+  PromotionSourceType,
   TimbreCalculationBasis,
   UnifiedCurrency,
   UnifiedDocType,
@@ -18,6 +19,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessConfigFromState,
+  selectCurrentBranchFromState,
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell } from '../../ui/kinetic';
@@ -31,6 +33,10 @@ import {
 } from '../../../hooks/useOrganizationGovernance';
 import { FiscalDateWarningBanner } from '../governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../governance/EntityAttachmentsPod';
+import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../promotions/CheckoutPromotionsWidget';
 
 export interface UnifiedInvoiceComposerPrefill {
   docType?: UnifiedDocType;
@@ -69,11 +75,12 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   const { language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { createUnifiedDocument, updateUnifiedDraft } = useAtriumActions();
-  const { statutoryRate, currentBusinessConfig } = useAtriumSelector(
+  const { createUnifiedDocument, updateUnifiedDraft, recordPromotionRedemptions } = useAtriumActions();
+  const { statutoryRate, currentBusinessConfig, currentBranch } = useAtriumSelector(
     (s) => ({
       statutoryRate: s.effectiveStatutoryRate,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentBranch: selectCurrentBranchFromState(s),
     }),
     shallowEqualObjects
   );
@@ -98,6 +105,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   const [guaranteeRetentionPercent, setGuaranteeRetentionPercent] = useState(0);
   const [includeStampSignature, setIncludeStampSignature] = useState(true);
   const [notesTop, setNotesTop] = useState('');
+  const [promoCode, setPromoCode] = useState('');
   const [items, setItems] = useState<UnifiedLineInput[]>([
     { description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: defaultLineTva, discountPercent: 0 },
   ]);
@@ -151,6 +159,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
     setGuaranteeRetentionPercent(0);
     setIncludeStampSignature(true);
     setNotesTop(prefill?.notesTop || '');
+    setPromoCode('');
     setItems(
       prefill?.items && prefill.items.length > 0
         ? prefill.items.map((it) => ({
@@ -184,7 +193,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
     return previewFor(keyMap[docType] || docType, docDate);
   }, [editingDraft?.docNumber, docType, docDate, previewFor]);
 
-  const totals = useMemo(
+  const rawTotals = useMemo(
     () =>
       calculateUnifiedDocumentTotals({
         items: effectiveItems,
@@ -200,6 +209,61 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
     [
       effectiveItems,
       generalDiscountPercent,
+      guaranteeRetentionPercent,
+      paymentMethod,
+      timbreBasis,
+      currency,
+      fxRate,
+      statutoryRate,
+    ]
+  );
+
+  const rawTotalHtBeforeGenDzd = centimesToDzd(rawTotals.totalHtRawCentimes);
+  const rawHtAfterManualDzd = centimesToDzd(rawTotals.totalHtFinalCentimes);
+  const promoItemIds = useMemo(
+    () => effectiveItems.map((i) => i.productId || '').filter(Boolean),
+    [effectiveItems]
+  );
+  const promoTvaRate =
+    rawHtAfterManualDzd > 0
+      ? Math.round((centimesToDzd(rawTotals.totalTvaCentimes) / rawHtAfterManualDzd) * 100)
+      : defaultLineTva;
+  const promoEval = useCheckoutPromotionEvaluation({
+    branchId: currentBranch?.id,
+    partyId: prefill?.partyId,
+    customerName: partyName,
+    subtotalHtDzd: !editingDraft && docType !== 'avoir' ? rawHtAfterManualDzd : 0,
+    tvaRate: promoTvaRate,
+    itemIds: promoItemIds,
+    manualCode: promoCode,
+  });
+  const promoDiscountHtDzd =
+    !editingDraft && docType !== 'avoir'
+      ? Math.min(rawHtAfterManualDzd, Math.max(0, Math.round(promoEval.totalDiscountHtDzd || 0)))
+      : 0;
+  const effectiveGeneralDiscountPercent = useMemo(() => {
+    if (promoDiscountHtDzd <= 0 || rawTotalHtBeforeGenDzd <= 0) return generalDiscountPercent;
+    const manualDiscAmt = rawTotalHtBeforeGenDzd * (generalDiscountPercent / 100);
+    const totalDiscAmt = Math.min(rawTotalHtBeforeGenDzd, manualDiscAmt + promoDiscountHtDzd);
+    return Math.min(100, Math.round((totalDiscAmt / rawTotalHtBeforeGenDzd) * 10000) / 100);
+  }, [promoDiscountHtDzd, rawTotalHtBeforeGenDzd, generalDiscountPercent]);
+
+  const totals = useMemo(
+    () =>
+      calculateUnifiedDocumentTotals({
+        items: effectiveItems,
+        generalDiscountPercent: effectiveGeneralDiscountPercent,
+        guaranteeRetentionPercent,
+        paymentMethod,
+        timbreBasis,
+        isCashFiscalStampEnabled: paymentMethod === 'cash' && timbreBasis !== 'exempt',
+        currency,
+        fxRate,
+        statutoryRate,
+      }),
+    [
+      effectiveItems,
+      effectiveGeneralDiscountPercent,
       guaranteeRetentionPercent,
       paymentMethod,
       timbreBasis,
@@ -257,7 +321,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
         paymentMethod,
         timbreBasis,
         isCashFiscalStampEnabled: paymentMethod === 'cash' && timbreBasis !== 'exempt',
-        generalDiscountPercent,
+        generalDiscountPercent: effectiveGeneralDiscountPercent,
         guaranteeRetentionPercent,
         includeStampSignature,
         notesTop: notesTop.trim() || undefined,
@@ -266,6 +330,31 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
         items: cleanItems,
         issueImmediately,
       });
+      if (promoDiscountHtDzd > 0 && promoEval.appliedPromotions.length > 0) {
+        const promoSourceByCategory: Record<string, PromotionSourceType> = {
+          pos_inventory: 'pos_sale',
+          membership_session: 'membership',
+          appointment_service: 'appointment',
+          rental_booking: 'rental_booking',
+          education_cohort: 'education_enrollment',
+          auto_garage: 'garage_order',
+          trading_commercial: 'trading_doc',
+        };
+        const resolvedSourceType: PromotionSourceType =
+          promoSourceByCategory[currentBusinessConfig?.category || ''] || 'trading_doc';
+        recordPromotionRedemptions({
+          appliedPromotions: promoEval.appliedPromotions.map((a) => ({
+            promotionId: a.promotion.id,
+            discountDzd: a.discountDzd,
+          })),
+          sourceType: resolvedSourceType,
+          sourceId: created.id,
+          partyId: prefill?.partyId,
+          customerName: partyName.trim(),
+          orderSubtotalHtDzd: rawHtAfterManualDzd,
+          tvaRate: promoTvaRate,
+        });
+      }
       onSaved?.(created);
       onClose();
     } catch {
@@ -569,6 +658,21 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
               <LiveSwitch checked={includeStampSignature} onCheckedChange={setIncludeStampSignature} />
             </div>
           </div>
+
+          {!editingDraft && docType !== 'avoir' && (
+            <CheckoutPromotionsWidget
+              branchId={currentBranch?.id}
+              partyId={prefill?.partyId}
+              customerName={partyName}
+              subtotalHtDzd={rawHtAfterManualDzd}
+              tvaRate={promoTvaRate}
+              itemIds={promoItemIds}
+              manualCode={promoCode}
+              onManualCodeChange={setPromoCode}
+              evaluation={promoEval}
+              compact
+            />
+          )}
 
           <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--line)] grid grid-cols-2 md:grid-cols-5 gap-3 tabular-nums t-cap">
             <div>

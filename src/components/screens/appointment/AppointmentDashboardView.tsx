@@ -162,20 +162,7 @@ export const AppointmentDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="appointment-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor ? (
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<CalendarPlus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setIsNewAptModalOpen(true)}
-            >
-              {localizeText(language, 'Nouveau RDV', 'New Booking', 'موعد جديد')}
-            </AtriumButton>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('appointment', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

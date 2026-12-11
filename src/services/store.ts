@@ -14193,6 +14193,8 @@ function createAtriumActions() {
         voucherId?: string;
         totalDiscountDzd?: number;
       };
+      promoDiscountDzd?: number;
+      promoNote?: string;
     }
   ) => {
     const member = (globalState.members || []).find((m) => m.id === memberId);
@@ -14233,6 +14235,11 @@ function createAtriumActions() {
     });
 
     const grossAmountDzd = Math.max(0, Number(plan?.price?.amount ?? 0));
+    const appliedPromoDzd = Math.min(
+      grossAmountDzd,
+      Math.max(0, Math.round(options?.promoDiscountDzd || 0))
+    );
+    const afterPromoDzd = Math.max(0, grossAmountDzd - appliedPromoDzd);
     let redeemedDzd = 0;
     const redOpts = options?.rewardRedemption;
     if (
@@ -14260,7 +14267,7 @@ function createAtriumActions() {
         return null;
       }
       commitRewardRedemption(res.redemption.id);
-      redeemedDzd = Math.min(grossAmountDzd, Math.round(res.redemption.discountCentimes / 100));
+      redeemedDzd = Math.min(afterPromoDzd, Math.round(res.redemption.discountCentimes / 100));
     }
 
     updateMember(member.id, {
@@ -14270,7 +14277,7 @@ function createAtriumActions() {
       remainingSessions: nextSessions,
     });
 
-    const netCashDzd = Math.max(0, grossAmountDzd - redeemedDzd);
+    const netCashDzd = Math.max(0, afterPromoDzd - redeemedDzd);
     if (netCashDzd > 0) {
       recordUnifiedPayment({
         sourceVertical: 'membership_session',
@@ -14281,6 +14288,9 @@ function createAtriumActions() {
         amountDzd: netCashDzd,
         notes: [
           `Renouvellement abonnement · ${plan?.name || member.membershipPlanName || member.id}`,
+          appliedPromoDzd > 0
+            ? `Promo: -${appliedPromoDzd} DA${options?.promoNote ? ` (${options.promoNote})` : ''}`
+            : '',
           redeemedDzd > 0 ? `Rewards/Avoir: -${redeemedDzd} DA` : '',
         ]
           .filter(Boolean)
@@ -16682,6 +16692,8 @@ function createAtriumActions() {
       allergyOverrideConfirmed?: boolean;
       partyId?: string;
       rewardRedemptionId?: string;
+      promoDiscountDzd?: number;
+      promoNote?: string;
     }
   ) => {
     const apt = (globalState.appointments || []).find((a) => a.id === appointmentId);
@@ -16750,7 +16762,12 @@ function createAtriumActions() {
 
     const nowIso = new Date().toISOString();
     const trace = getTraceContext();
-    const saleAmountDzd = Math.max(0, settlement.netPayableDzd - rewardDiscountDzd);
+    const promoDiscountDzd = Math.min(
+      settlement.netPayableDzd,
+      Math.max(0, Math.round(options?.promoDiscountDzd || 0))
+    );
+    const totalCheckoutDiscountDzd = promoDiscountDzd + rewardDiscountDzd;
+    const saleAmountDzd = Math.max(0, settlement.netPayableDzd - totalCheckoutDiscountDzd);
     const sale: Sale = {
       ...trace,
       id: `sale_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
@@ -16759,7 +16776,7 @@ function createAtriumActions() {
       memberId: apt.clientId,
       memberName: apt.clientName,
       totalAmount: saleAmountDzd,
-      discountAmount: rewardDiscountDzd > 0 ? rewardDiscountDzd : undefined,
+      discountAmount: totalCheckoutDiscountDzd > 0 ? totalCheckoutDiscountDzd : undefined,
       paymentMethod,
       items: [
         {
@@ -16770,7 +16787,7 @@ function createAtriumActions() {
           totalPrice: saleAmountDzd,
         },
       ],
-      notes: `Salon Appointment Checkout — Stylist: ${apt.staffName}${prepaidPackage ? ` · Pack: ${prepaidPackage.packageName}` : ''}${giftCard ? ` · GiftCard: ${giftCard.code}` : ''}${rewardDiscountDzd > 0 ? ` · Rewards: -${rewardDiscountDzd} DZD` : ''}`,
+      notes: `Salon Appointment Checkout — Stylist: ${apt.staffName}${prepaidPackage ? ` · Pack: ${prepaidPackage.packageName}` : ''}${giftCard ? ` · GiftCard: ${giftCard.code}` : ''}${promoDiscountDzd > 0 ? ` · Promo: -${promoDiscountDzd} DZD${options?.promoNote ? ` (${options.promoNote})` : ''}` : ''}${rewardDiscountDzd > 0 ? ` · Rewards: -${rewardDiscountDzd} DZD` : ''}`,
       createdAt: nowIso,
     };
 
@@ -25476,16 +25493,21 @@ function createAtriumActions() {
     enrollmentId: string,
     installmentIndex: number,
     amount: number,
-    paymentMethod: string = 'Cash'
+    paymentMethod: string = 'Cash',
+    options?: { promoDiscountDzd?: number; promoNote?: string }
   ) => {
     const prevEn = (globalState.eduEnrollments || []).find((e) => e.id === enrollmentId);
     if (!prevEn) return;
     const before = captureStoreSlices(['eduEnrollments']);
     const nowIso = new Date().toISOString();
+    const promoDiscountDzd = Math.max(0, Math.round(Number(options?.promoDiscountDzd || 0)));
     const updatedEnrollments = (globalState.eduEnrollments || []).map((en) => {
       if (en.id !== enrollmentId) return en;
-      const newPaid = Math.min(en.agreedTuition, (en.paidAmount || 0) + amount);
-      const newBalance = Math.max(0, en.agreedTuition - newPaid);
+      const effectivePromo = Math.min(en.balanceDue || 0, promoDiscountDzd);
+      const nextAgreedTuition = Math.max(0, (en.agreedTuition || 0) - effectivePromo);
+      const nextDiscountAmount = (en.discountAmount || 0) + effectivePromo;
+      const newPaid = Math.min(nextAgreedTuition, (en.paidAmount || 0) + amount);
+      const newBalance = Math.max(0, nextAgreedTuition - newPaid);
       const newStatus: EnrollmentPaymentStatus = newBalance === 0 ? 'Paid' : 'Partial';
 
       const updatedInstallments = (en.installments || []).map((inst, idx) => {
@@ -25497,6 +25519,12 @@ function createAtriumActions() {
 
       return {
         ...en,
+        agreedTuition: nextAgreedTuition,
+        discountAmount: nextDiscountAmount,
+        discountReason:
+          effectivePromo > 0 && options?.promoNote
+            ? [en.discountReason, options.promoNote].filter(Boolean).join(' · ')
+            : en.discountReason,
         paidAmount: newPaid,
         balanceDue: newBalance,
         paymentStatus: newStatus,

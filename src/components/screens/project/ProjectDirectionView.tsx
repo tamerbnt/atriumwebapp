@@ -1434,36 +1434,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       >
       {displayScreen === 'dashboard' && (
         <DashboardBentoFrame theme={theme} isRtl={isRtl} data-testid="project-dashboard">
-          <DashboardHeader
-            onExportReport={handleExportAuditCsv}
-            extraActions={
-              <div className="flex items-center gap-2 flex-wrap">
-                {totalPendingApprovals > 0 && (
-                  <AtriumButton
-                    variant="outline"
-                    size="md"
-                    icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
-                    onClick={() => setActivePmSubScreen('approvals')}
-                  >
-                    {localizeText(
-                      language,
-                      `Valider (${totalPendingApprovals})`,
-                      `Approvals (${totalPendingApprovals})`,
-                      `موافقات (${totalPendingApprovals})`
-                    )}
-                  </AtriumButton>
-                )}
-                <AtriumButton
-                  variant="primary"
-                  size="md"
-                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => setActivePmSubScreen('new_project')}
-                >
-                  {localizeText(language, 'Nouveau Projet', 'New Project', 'مشروع جديد')}
-                </AtriumButton>
-              </div>
-            }
-          />
+          <DashboardHeader onExportReport={handleExportAuditCsv} />
 
           <DashboardPod title={getDashboardPodTitle('project', 'kpis', language)}>
             <DashboardPodGrid layout="equal">

@@ -144,20 +144,7 @@ export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
       onRetry={retryCloudSync}
       data-testid="pos-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor && canOpenShop ? (
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<ShoppingCart size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setScreen('shop')}
-            >
-              {localizeText(language, 'Ouvrir Caisse', 'Open Register', 'فتح الصندوق')}
-            </AtriumButton>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('pos', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

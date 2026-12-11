@@ -22,6 +22,8 @@ import {
   selectCurrentEduCohortsFromState,
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
+  selectCurrentPromotionRedemptionsFromState,
+  selectCurrentCrmPartyLinksFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -30,6 +32,10 @@ import { EduDiscountType, EduEnrollment } from '../../../types';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import {
   buildVerificationUrl,
@@ -94,7 +100,20 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
 
-  const { eduEnrollments, eduStudents, eduCohorts, currentBusiness, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const {
+    eduEnrollments,
+    eduStudents,
+    eduCohorts,
+    currentBusiness,
+    currentBranch,
+    branches,
+    promotionRedemptions,
+    crmPartyLinks,
+    isSyncing,
+    networkMode,
+    lastSyncedAt,
+    isSyncTimeout,
+  } = useAtriumSelector(
     (s) => ({
       eduEnrollments: selectCurrentEduEnrollmentsFromState(s),
       eduStudents: selectCurrentEduStudentsFromState(s),
@@ -102,6 +121,8 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      promotionRedemptions: selectCurrentPromotionRedemptionsFromState(s),
+      crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -115,6 +136,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
     applyEnrollmentDiscountOrRefund,
     signEduEnrollmentContract,
     createEnrollmentUnifiedInvoice,
+    recordPromotionRedemptions,
     retryCloudSync,
   } = useAtriumActions();
 
@@ -139,6 +161,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
   const [selectedInstallmentIndex, setSelectedInstallmentIndex] = useState<number>(0);
   const [paymentAmount, setPaymentAmount] = useState<number>(15000);
   const [paymentMethod, setPaymentMethod] = useState<string>('Cash');
+  const [paymentPromoCode, setPaymentPromoCode] = useState<string>('');
   const [receiptToPrint, setReceiptToPrint] = useState<{
     studentName: string;
     cohortName: string;
@@ -233,9 +256,44 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
     return eduEnrollments.find((e) => e.id === detailEnrollment.id) || detailEnrollment;
   }, [detailEnrollment, eduEnrollments]);
 
+  const paymentEnrollmentHasPromo = useMemo(() => {
+    if (!selectedEnrollmentForPayment) return false;
+    return promotionRedemptions.some(
+      (r) => r.sourceType === 'education_enrollment' && r.sourceId === selectedEnrollmentForPayment.id
+    );
+  }, [selectedEnrollmentForPayment, promotionRedemptions]);
+  const paymentStudentPartyId = useMemo(() => {
+    if (!selectedEnrollmentForPayment) return undefined;
+    return crmPartyLinks.find(
+      (l) => !l.deletedAt && l.entityId === selectedEnrollmentForPayment.studentId
+    )?.partyId;
+  }, [selectedEnrollmentForPayment, crmPartyLinks]);
+  const paymentCohortItemIds = useMemo(
+    () => (selectedEnrollmentForPayment ? [selectedEnrollmentForPayment.cohortId] : []),
+    [selectedEnrollmentForPayment]
+  );
+  const paymentPromoBaseDzd =
+    selectedEnrollmentForPayment && !paymentEnrollmentHasPromo
+      ? Math.max(0, selectedEnrollmentForPayment.balanceDue || 0)
+      : 0;
+  const paymentPromoEval = useCheckoutPromotionEvaluation({
+    branchId: currentBranch?.id,
+    partyId: paymentStudentPartyId,
+    customerName: selectedEnrollmentForPayment?.studentName,
+    subtotalHtDzd: paymentPromoBaseDzd,
+    tvaRate: 0,
+    itemIds: paymentCohortItemIds,
+    manualCode: paymentPromoCode,
+  });
+  const paymentPromoDiscountDzd = Math.min(
+    paymentPromoBaseDzd,
+    Math.max(0, Math.round(paymentPromoEval.totalDiscountHtDzd || 0))
+  );
+
   const handleOpenPayment = useCallback((enrollment: EduEnrollment, instIndex = 0) => {
     setSelectedEnrollmentForPayment(enrollment);
     setSelectedInstallmentIndex(instIndex);
+    setPaymentPromoCode('');
     const inst = enrollment.installments?.[instIndex];
     setPaymentAmount(inst && !inst.isPaid ? inst.amount : enrollment.balanceDue);
   }, []);
@@ -243,15 +301,49 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
   const handleConfirmPayment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEnrollmentForPayment) return;
-    recordTuitionPayment(selectedEnrollmentForPayment.id, selectedInstallmentIndex, paymentAmount, paymentMethod);
+    const netMaxPayable = Math.max(
+      0,
+      (selectedEnrollmentForPayment.balanceDue || 0) - paymentPromoDiscountDzd
+    );
+    const effectivePaidAmount = Math.min(netMaxPayable, Math.max(0, paymentAmount));
+    const promoNote =
+      paymentPromoDiscountDzd > 0 && paymentPromoEval.appliedPromotions.length > 0
+        ? paymentPromoEval.appliedPromotions
+            .map((a) => `${a.promotion.name} (-${a.discountDzd} DZD)`)
+            .join(', ')
+        : undefined;
+    recordTuitionPayment(
+      selectedEnrollmentForPayment.id,
+      selectedInstallmentIndex,
+      effectivePaidAmount,
+      paymentMethod,
+      paymentPromoDiscountDzd > 0
+        ? { promoDiscountDzd: paymentPromoDiscountDzd, promoNote }
+        : undefined
+    );
+    if (paymentPromoDiscountDzd > 0 && paymentPromoEval.appliedPromotions.length > 0) {
+      recordPromotionRedemptions({
+        appliedPromotions: paymentPromoEval.appliedPromotions.map((a) => ({
+          promotionId: a.promotion.id,
+          discountDzd: a.discountDzd,
+        })),
+        sourceType: 'education_enrollment',
+        sourceId: selectedEnrollmentForPayment.id,
+        partyId: paymentStudentPartyId,
+        customerName: selectedEnrollmentForPayment.studentName,
+        orderSubtotalHtDzd: paymentPromoBaseDzd,
+        tvaRate: 0,
+      });
+    }
     setReceiptToPrint({
       studentName: selectedEnrollmentForPayment.studentName,
       cohortName: selectedEnrollmentForPayment.cohortName,
-      amount: paymentAmount,
+      amount: effectivePaidAmount,
       method: paymentMethod,
       date: new Date().toISOString().split('T')[0],
       receiptNumber: `REC-${Date.now().toString().slice(-6)}`,
     });
+    setPaymentPromoCode('');
     setSelectedEnrollmentForPayment(null);
   };
 
@@ -1275,14 +1367,49 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   </div>
                 </div>
               )}
+              {!paymentEnrollmentHasPromo && retainedPaymentEnrollment.balanceDue > 0 && (
+                <CheckoutPromotionsWidget
+                  branchId={currentBranch?.id}
+                  partyId={paymentStudentPartyId}
+                  customerName={retainedPaymentEnrollment.studentName}
+                  subtotalHtDzd={paymentPromoBaseDzd}
+                  tvaRate={0}
+                  itemIds={paymentCohortItemIds}
+                  manualCode={paymentPromoCode}
+                  onManualCodeChange={setPaymentPromoCode}
+                  evaluation={paymentPromoEval}
+                  compact
+                />
+              )}
+              {paymentPromoDiscountDzd > 0 && (
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="p-3 bg-[var(--panel)] space-y-1 t-cap"
+                >
+                  <div className="flex justify-between text-emerald-600">
+                    <span>{isAr ? 'تخفيض العرض الترويجي' : isEn ? 'Promotional Discount' : 'Remise promotionnelle'}</span>
+                    <span className="tabular-nums font-semibold">-{formatMoney(paymentPromoDiscountDzd, businessCurrency)}</span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-[var(--ink)]">
+                    <span>{isAr ? 'الصافي للدفع بعد الخصم' : isEn ? 'Net Remaining Balance' : 'Solde net à encaisser'}</span>
+                    <span className="tabular-nums">
+                      {formatMoney(Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd), businessCurrency)}
+                    </span>
+                  </div>
+                </div>
+              )}
               <LabelInput
                 field="PaymentAmount"
                 id="payment-amount"
                 label={t('edu_field_pay_amount')}
                 type="number"
-                min="1"
-                max={retainedPaymentEnrollment.balanceDue}
-                value={paymentAmount}
+                min={paymentPromoDiscountDzd >= retainedPaymentEnrollment.balanceDue ? '0' : '1'}
+                max={Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd)}
+                value={Math.min(
+                  Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd),
+                  paymentAmount
+                )}
                 onChange={(v) => setPaymentAmount(parseInt(v, 10) || 0)}
                 width="100%"
                 height={40}

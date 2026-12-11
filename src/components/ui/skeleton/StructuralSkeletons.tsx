@@ -517,7 +517,7 @@ type SkeletonCardKind =
   | 'dumbbell';
 
 const SkeletonPodHeader: React.FC<{ extraActionsCount?: 0 | 1 | 2 }> = ({
-  extraActionsCount = 1,
+  extraActionsCount = 0,
 }) => (
   <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-[var(--s4,16px)] pb-[var(--s2,8px)] min-w-0">
     <div className="flex items-center gap-[var(--ph-gap,16px)] min-w-0">
@@ -743,7 +743,7 @@ interface SkeletonDashboardShellProps extends SkeletonDashboardProps {
 
 const SkeletonDashboardShell: React.FC<SkeletonDashboardShellProps> = ({
   ariaLabel,
-  extraActionsCount = 1,
+  extraActionsCount = 0,
   isOffline,
   isTimedOut,
   lastSyncedAt,
@@ -1252,7 +1252,7 @@ export const SkeletonCollectionScreen: React.FC<SkeletonCollectionScreenProps> =
 // 15. Dedicated Salon & Beauty Dashboard Skeleton (AppointmentDashboardView)
 // ==========================================
 export const SkeletonDashboardSalon: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading salon dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading salon dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="190px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" featured />
@@ -1273,7 +1273,7 @@ export const SkeletonDashboardSalon: React.FC<SkeletonDashboardProps> = (props) 
 // 16. Dedicated POS & Retail Dashboard Skeleton (PosDashboardView)
 // ==========================================
 export const SkeletonDashboardPos: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading POS dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading POS dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="195px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" />
@@ -1294,7 +1294,7 @@ export const SkeletonDashboardPos: React.FC<SkeletonDashboardProps> = (props) =>
 // 17. Dedicated Education & Academy Dashboard Skeleton (EducationDashboardView)
 // ==========================================
 export const SkeletonDashboardEducation: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading education dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading education dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="195px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" featured />
@@ -1315,7 +1315,7 @@ export const SkeletonDashboardEducation: React.FC<SkeletonDashboardProps> = (pro
 // 18. Dedicated Medical & Clinic Dashboard Skeleton (MedicalDashboardView)
 // ==========================================
 export const SkeletonDashboardMedical: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading medical dashboard" extraActionsCount={2} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading medical dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="205px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" />
@@ -1336,7 +1336,7 @@ export const SkeletonDashboardMedical: React.FC<SkeletonDashboardProps> = (props
 // 19. Dedicated Auto Garage Dashboard Skeleton (AutoGarageDashboardView)
 // ==========================================
 export const SkeletonDashboardGarage: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading garage dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading garage dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="200px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" featured />
@@ -1357,7 +1357,7 @@ export const SkeletonDashboardGarage: React.FC<SkeletonDashboardProps> = (props)
 // 20. Dedicated Real Estate Dashboard Skeleton (RealEstateDashboardView)
 // ==========================================
 export const SkeletonDashboardRealEstate: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading real estate dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading real estate dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="210px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" featured />
@@ -1378,7 +1378,7 @@ export const SkeletonDashboardRealEstate: React.FC<SkeletonDashboardProps> = (pr
 // 21. Dedicated Manufacturing Dashboard Skeleton (ManufacturingDashboardView)
 // ==========================================
 export const SkeletonDashboardManufacturing: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading manufacturing dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading manufacturing dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="split84" titleWidth="215px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1 lg:col-span-6" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1 lg:col-span-6" />
@@ -1397,7 +1397,7 @@ export const SkeletonDashboardManufacturing: React.FC<SkeletonDashboardProps> = 
 // 22. Dedicated Legal & Notary Dashboard Skeleton (LegalDashboardView)
 // ==========================================
 export const SkeletonDashboardLegal: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading legal dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading legal dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="195px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" featured />
@@ -1418,7 +1418,7 @@ export const SkeletonDashboardLegal: React.FC<SkeletonDashboardProps> = (props) 
 // 23. Dedicated Logistics & Delivery Dashboard Skeleton (LogisticsDashboardView)
 // ==========================================
 export const SkeletonDashboardLogistics: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading logistics dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading logistics dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="205px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" featured />
@@ -1439,7 +1439,7 @@ export const SkeletonDashboardLogistics: React.FC<SkeletonDashboardProps> = (pro
 // 24. Dedicated Contractor / BTP Dashboard Skeleton (ContractorDashboardView)
 // ==========================================
 export const SkeletonDashboardContractor: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading contractor dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading contractor dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="200px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" />
@@ -1460,7 +1460,7 @@ export const SkeletonDashboardContractor: React.FC<SkeletonDashboardProps> = (pr
 // 25. Dedicated Agriculture Dashboard Skeleton (AgricultureDashboardView)
 // ==========================================
 export const SkeletonDashboardAgriculture: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading agriculture dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading agriculture dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="210px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" featured />
@@ -1481,7 +1481,7 @@ export const SkeletonDashboardAgriculture: React.FC<SkeletonDashboardProps> = (p
 // 26. Dedicated Freelance Dashboard Skeleton (FreelanceDashboardView)
 // ==========================================
 export const SkeletonDashboardFreelance: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading freelance dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading freelance dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="205px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" />
@@ -1502,7 +1502,7 @@ export const SkeletonDashboardFreelance: React.FC<SkeletonDashboardProps> = (pro
 // 27. Dedicated Venue Dashboard Skeleton (VenueDashboardView)
 // ==========================================
 export const SkeletonDashboardVenue: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading venue dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading venue dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="195px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" />
@@ -1523,7 +1523,7 @@ export const SkeletonDashboardVenue: React.FC<SkeletonDashboardProps> = (props) 
 // 28. Dedicated B2B Trading Dashboard Skeleton (TradingDashboardView)
 // ==========================================
 export const SkeletonDashboardTrading: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading trading dashboard" extraActionsCount={1} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading trading dashboard" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="split75" titleWidth="225px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1 lg:col-span-6" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1 lg:col-span-6" featured />
@@ -1542,7 +1542,7 @@ export const SkeletonDashboardTrading: React.FC<SkeletonDashboardProps> = (props
 // 29. Dedicated Project Direction Dashboard Skeleton (ProjectDirectionView)
 // ==========================================
 export const SkeletonDashboardProject: React.FC<SkeletonDashboardProps> = (props) => (
-  <SkeletonDashboardShell ariaLabel="Loading project direction" extraActionsCount={2} {...props}>
+  <SkeletonDashboardShell ariaLabel="Loading project direction" extraActionsCount={0} {...props}>
     <SkeletonPodSection layout="equal" titleWidth="205px">
       <SkeletonPodCard kind="kpi-spark" spanClass="col-span-1" />
       <SkeletonPodCard kind="kpi-inverse" spanClass="col-span-1" />

@@ -126,30 +126,7 @@ export const LogisticsDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="logistics-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor ? (
-            <div className="flex items-center gap-2 flex-wrap max-w-full">
-              <AtriumButton
-                variant="outline"
-                size="md"
-                icon={<MapPin size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsTariffModalOpen(true)}
-              >
-                {localizeText(language, 'Tarifs Wilaya', 'Wilaya Rates', 'تعريفات الولايات')}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                size="md"
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsShipModalOpen(true)}
-              >
-                {localizeText(language, 'Nouvel envoi', 'New Parcel', 'طرد جديد')}
-              </AtriumButton>
-            </div>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('logistics', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

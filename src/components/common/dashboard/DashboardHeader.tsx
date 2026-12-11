@@ -14,7 +14,6 @@ export interface DashboardHeaderProps {
   onResetDemoData?: () => void;
   onExportReport?: () => void;
   exportFileName?: string;
-  extraActions?: React.ReactNode;
 }
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({

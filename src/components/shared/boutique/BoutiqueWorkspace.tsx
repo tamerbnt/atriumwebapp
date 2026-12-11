@@ -49,6 +49,10 @@ import {
   EMPTY_CHECKOUT_REWARDS_DRAFT,
   type CheckoutRewardRedemptionDraft,
 } from '../../common/rewards/CheckoutRewardsWidget';
+import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
 import type {
   BusinessCategory,
   ParkedOrder,
@@ -124,6 +128,10 @@ export interface BoutiqueWorkspaceProps {
     taxAmount: number;
     customerId: string;
     clearTicket: () => void;
+    promoApplied?: Array<{ promotionId: string; discountDzd: number; label: string }>;
+    promoSubtotalHtDzd?: number;
+    promoTvaRate?: number;
+    promoTtcDiscountDzd?: number;
   }) => void;
   resolveAddItem?: (
     item: BoutiqueCatalogItem,
@@ -246,6 +254,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     openPosCashSession,
     reserveRewardRedemption,
     ensurePartyForEntity,
+    recordPromotionRedemptions,
   } = useAtriumActions();
   const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
     useDashboardShellState();
@@ -498,6 +507,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
   const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
     EMPTY_CHECKOUT_REWARDS_DRAFT
   );
+  const [promoManualCode, setPromoManualCode] = useState<string>('');
 
   // PIN verification gate for frontline cashiers
   const [pendingPinAction, setPendingPinAction] = useState<(() => void) | null>(null);
@@ -606,9 +616,18 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     return ticketLines.find((l) => l.lineKey === selectedLineKey)?.item.id || null;
   }, [ticketLines, selectedLineKey]);
 
-  // Totals Calculation (TVA computed after line and ticket discounts)
-  const { grossSubtotal, allDiscountAmount, taxAmount, totalToPay, grossBeforeRewards } = useMemo(() => {
-    const lineInputs = ticketLines.map((l) => {
+  const ticketItemIds = useMemo(
+    () => ticketLines.map((l) => l.item.id),
+    [ticketLines]
+  );
+
+  const selectedCustomerName = useMemo(
+    () => customerOptions.find((c) => c.id === selectedCustomerId)?.name || '',
+    [customerOptions, selectedCustomerId]
+  );
+
+  const { lineInputs, beforePromoTotals, beforePromoHtDzd } = useMemo(() => {
+    const inputs = ticketLines.map((l) => {
       const unitP =
         l.unitPriceOverride ??
         Math.max(0, l.item.priceDzd + (l.modifiersUnitDeltaDzd || 0));
@@ -622,31 +641,82 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       };
     });
 
-    const beforeRewards = computeTicketTotalsWithRewards({
-      lines: lineInputs,
+    const beforePromo = computeTicketTotalsWithRewards({
+      lines: inputs,
       ticketDiscountPct: ticketDiscountPct || 0,
       rewardDiscountDzd: 0,
-      taxDiscountMode: rewardsPolicy.taxDiscountMode,
+      taxDiscountMode: 'pre_tax_discount',
     });
 
-    const totals = computeTicketTotalsWithRewards({
+    const htDzd = Math.max(0, Math.round(beforePromo.totalToPayDzd - beforePromo.taxAmountDzd));
+    return {
+      lineInputs: inputs,
+      beforePromoTotals: beforePromo,
+      beforePromoHtDzd: htDzd,
+    };
+  }, [ticketLines, ticketDiscountPct, defaultTvaRate]);
+
+  const promoEval = useCheckoutPromotionEvaluation({
+    branchId: currentBranch?.id,
+    partyId: resolvedCustomerParty?.id,
+    customerName: selectedCustomerName,
+    subtotalHtDzd: beforePromoHtDzd,
+    tvaRate: defaultTvaRate,
+    itemIds: ticketItemIds,
+    manualCode: promoManualCode,
+  });
+
+  const promoTtcDiscountDzd = useMemo(
+    () =>
+      Math.min(
+        beforePromoTotals.totalToPayDzd,
+        Math.round((promoEval.totalDiscountHtDzd || 0) + (promoEval.tvaSavedDzd || 0))
+      ),
+    [beforePromoTotals.totalToPayDzd, promoEval.totalDiscountHtDzd, promoEval.tvaSavedDzd]
+  );
+
+  // Totals Calculation (DGI pre-tax promotions applied before TVA, then Loyalty Rewards)
+  const { grossSubtotal, allDiscountAmount, taxAmount, totalToPay, grossBeforeRewards } = useMemo(() => {
+    const afterPromo = computeTicketTotalsWithRewards({
       lines: lineInputs,
       ticketDiscountPct: ticketDiscountPct || 0,
-      rewardDiscountDzd: rewardsDraft.totalDiscountDzd || 0,
-      taxDiscountMode: rewardsPolicy.taxDiscountMode,
+      rewardDiscountDzd: promoTtcDiscountDzd,
+      taxDiscountMode: 'pre_tax_discount',
     });
 
+    const rawRewardDzd = rewardsDraft.totalDiscountDzd || 0;
+    if (rewardsPolicy.taxDiscountMode === 'pre_tax_discount') {
+      const totals = computeTicketTotalsWithRewards({
+        lines: lineInputs,
+        ticketDiscountPct: ticketDiscountPct || 0,
+        rewardDiscountDzd: promoTtcDiscountDzd + rawRewardDzd,
+        taxDiscountMode: 'pre_tax_discount',
+      });
+      return {
+        grossSubtotal: totals.grossSubtotalDzd,
+        allDiscountAmount: totals.lineDiscountsDzd + totals.ticketDiscountDzd + totals.rewardDiscountDzd,
+        taxAmount: totals.taxAmountDzd,
+        totalToPay: totals.totalToPayDzd,
+        grossBeforeRewards: afterPromo.totalToPayDzd,
+      };
+    }
+
+    const appliedReward = Math.min(afterPromo.totalToPayDzd, Math.max(0, rawRewardDzd));
     return {
-      grossSubtotal: totals.grossSubtotalDzd,
-      allDiscountAmount: totals.lineDiscountsDzd + totals.ticketDiscountDzd + totals.rewardDiscountDzd,
-      taxAmount: totals.taxAmountDzd,
-      totalToPay: totals.totalToPayDzd,
-      grossBeforeRewards: beforeRewards.totalToPayDzd,
+      grossSubtotal: afterPromo.grossSubtotalDzd,
+      allDiscountAmount:
+        afterPromo.lineDiscountsDzd +
+        afterPromo.ticketDiscountDzd +
+        promoTtcDiscountDzd +
+        appliedReward,
+      taxAmount: afterPromo.taxAmountDzd,
+      totalToPay: Math.max(0, afterPromo.totalToPayDzd - appliedReward),
+      grossBeforeRewards: afterPromo.totalToPayDzd,
     };
   }, [
-    ticketLines,
+    lineInputs,
     ticketDiscountPct,
-    defaultTvaRate,
+    promoTtcDiscountDzd,
     rewardsDraft.totalDiscountDzd,
     rewardsPolicy.taxDiscountMode,
   ]);
@@ -782,6 +852,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     setTicketDiscountPct(0);
     setTicketNote('');
     setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+    setPromoManualCode('');
   }, []);
 
   const handleStepLineQty = useCallback(
@@ -1189,6 +1260,11 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
         selectedCustomerId || undefined,
         [
           ticketNote?.trim(),
+          promoTtcDiscountDzd > 0
+            ? `Promotions: -${promoTtcDiscountDzd} DA (${promoEval.appliedPromotions
+                .map((p) => p.promotion.code || p.promotion.name)
+                .join(', ')})`
+            : '',
           rewardsDraft.totalDiscountDzd > 0
             ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} DA${rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''}`
             : '',
@@ -1213,6 +1289,21 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
           rewardRedemptionId: reservedRedemptionId,
         }
       );
+
+      if (promoEval.appliedPromotions.length > 0) {
+        recordPromotionRedemptions({
+          appliedPromotions: promoEval.appliedPromotions.map((a) => ({
+            promotionId: a.promotion.id,
+            discountDzd: a.discountDzd,
+          })),
+          sourceType: 'pos_sale',
+          sourceId: sale?.id || `boutique_${Date.now()}`,
+          partyId: targetPartyId,
+          customerName: cust?.name || strings.walkInTitle,
+          orderSubtotalHtDzd: beforePromoHtDzd,
+          tvaRate: defaultTvaRate,
+        });
+      }
 
       const receipt = buildSnapshotFromDraft(tenderedDzd, changeDueDzd);
       setLastReceipt(receipt);
@@ -1253,6 +1344,12 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       ensurePartyForEntity,
       reserveRewardRedemption,
       language,
+      promoTtcDiscountDzd,
+      promoEval.appliedPromotions,
+      recordPromotionRedemptions,
+      beforePromoHtDzd,
+      defaultTvaRate,
+      businessCurrency,
     ]
   );
 
@@ -1407,6 +1504,22 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
                   totalToPay={totalToPay}
                   ticketNote={ticketNote}
                   extraTicketHeaderSlot={extraTicketHeaderSlot}
+                  promotionsSlot={
+                    ticketLines.length > 0 && perms.canSettleCash ? (
+                      <CheckoutPromotionsWidget
+                        branchId={currentBranch?.id}
+                        partyId={resolvedCustomerParty?.id}
+                        customerName={selectedCustomerName}
+                        subtotalHtDzd={beforePromoHtDzd}
+                        tvaRate={defaultTvaRate}
+                        itemIds={ticketItemIds}
+                        manualCode={promoManualCode}
+                        onManualCodeChange={setPromoManualCode}
+                        evaluation={promoEval}
+                        compact
+                      />
+                    ) : undefined
+                  }
                   rewardsSlot={
                     ticketLines.length > 0 &&
                     perms.canSettleCash &&
@@ -1476,6 +1589,14 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
                               taxAmount,
                               customerId: selectedCustomerId,
                               clearTicket,
+                              promoApplied: promoEval.appliedPromotions.map((a) => ({
+                                promotionId: a.promotion.id,
+                                discountDzd: a.discountDzd,
+                                label: `${a.promotion.name}${a.promotion.code ? ` (${a.promotion.code})` : ''}: -${a.discountDzd.toLocaleString('en-US')} DA`,
+                              })),
+                              promoSubtotalHtDzd: beforePromoHtDzd,
+                              promoTvaRate: defaultTvaRate,
+                              promoTtcDiscountDzd,
                             })
                         : undefined
                     }

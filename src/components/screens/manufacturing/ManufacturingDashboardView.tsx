@@ -153,44 +153,7 @@ export const ManufacturingDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="manufacturing-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              data-testid="mfg-pm-due-badge"
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--r-ctl-sm,10px)] t-cap font-semibold tabular-nums ${
-                pmDueCount > 0
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
-              }`}
-            >
-              <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />
-              <span>
-                {pmDueCount} {localizeText(language, 'PM à planifier', 'PM Due/Alert', 'صيانة وقائية')}
-              </span>
-            </span>
-            <span
-              data-testid="mfg-fg-released-badge"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--r-ctl-sm,10px)] t-cap font-semibold tabular-nums bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-            >
-              <PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" />
-              <span>
-                {releasedFgCount} {localizeText(language, 'Lots PF libérés', 'Released FG', 'منتج نهائي محرر')}
-              </span>
-            </span>
-            {!isReadOnlyAuditor && (
-              <AtriumButton
-                variant="primary"
-                size="md"
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsOrderModalOpen(true)}
-              >
-                {localizeText(language, 'Nouvel OF', 'New Order', 'أمر تصنيع')}
-              </AtriumButton>
-            )}
-          </div>
-        }
-      />
+      <DashboardHeader />
 
       {openAlerts.length > 0 && (
         <div

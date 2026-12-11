@@ -150,20 +150,7 @@ export const VenueDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="venue-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor ? (
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<CalendarPlus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setIsBookingModalOpen(true)}
-            >
-              {localizeText(language, 'Nouvelle réservation', 'New Booking', 'حجز جديد')}
-            </AtriumButton>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('venue', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

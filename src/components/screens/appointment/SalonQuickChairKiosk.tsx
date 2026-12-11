@@ -64,6 +64,10 @@ import {
   type CheckoutRewardRedemptionDraft,
 } from '../../common/rewards/CheckoutRewardsWidget';
 import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
+import {
   KineticEmptyStateMotion,
   KineticModalShell,
   useRetainedModalValue,
@@ -143,6 +147,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     reserveRewardRedemption,
     commitRewardRedemption,
     emitBusinessRewardEvent,
+    recordPromotionRedemptions,
     retryCloudSync,
   } = useAtriumActions();
   const taxContext = useTaxRegimeContext();
@@ -226,12 +231,14 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
   const [checkoutRewardsDraft, setCheckoutRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
     EMPTY_CHECKOUT_REWARDS_DRAFT
   );
+  const [checkoutPromoCode, setCheckoutPromoCode] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [lastReceipt, setLastReceipt] = useState<any>(null);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   useEffect(() => {
     setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+    setCheckoutPromoCode('');
   }, [checkoutModalStationKey]);
   const [isAddClientModalOpen, setIsAddClientModalOpen] = useState(false);
   const [targetStationId, setTargetStationId] = useState('ws_1');
@@ -507,6 +514,40 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     });
   }, [activeStations, workstationsList, handleAdvanceStage, isRtl, crmCredentials, crmPartyLinks, crmParties, members]);
 
+  const activeCheckoutStation = checkoutModalStationKey
+    ? activeStations[checkoutModalStationKey] ?? null
+    : null;
+  const retainedCheckoutStation = useRetainedModalValue(activeCheckoutStation);
+  const retainedReceipt = useRetainedModalValue(lastReceipt);
+
+  const chairStationForPromo = activeCheckoutStation || retainedCheckoutStation;
+  const chairPartyForPromo = useMemo(
+    () => (chairStationForPromo ? resolveStationPartyAndWallet(chairStationForPromo).party : undefined),
+    [chairStationForPromo, resolveStationPartyAndWallet]
+  );
+  const chairMatchedServiceIds = useMemo(() => {
+    if (!chairStationForPromo?.serviceName) return [];
+    const hit = servicesCatalog.find(
+      (s) => s.name.toLowerCase() === chairStationForPromo.serviceName?.toLowerCase()
+    );
+    return hit ? [hit.id] : [];
+  }, [chairStationForPromo?.serviceName, servicesCatalog]);
+  const chairPromoTvaRate = taxContext.isZeroTva ? 0 : (currentBusinessConfig?.defaultTvaRate ?? 0);
+  const chairGrossForPromo = getStationPriceDzd(chairStationForPromo);
+  const chairPromoEval = useCheckoutPromotionEvaluation({
+    branchId: currentBranch?.id,
+    partyId: chairPartyForPromo?.id,
+    customerName: chairStationForPromo?.clientName,
+    subtotalHtDzd: chairGrossForPromo,
+    tvaRate: chairPromoTvaRate,
+    itemIds: chairMatchedServiceIds,
+    manualCode: checkoutPromoCode,
+  });
+  const chairPromoDiscountDzd = Math.min(
+    chairGrossForPromo,
+    Math.max(0, Math.round(chairPromoEval.totalDiscountHtDzd || 0))
+  );
+
   const handleConfirmCheckout = useCallback(async () => {
     if (!checkoutModalStationKey || isCheckingOut) return;
     const current = activeStations[checkoutModalStationKey];
@@ -560,8 +601,13 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           ? crmParties.find((p) => p.id === checkoutRewardsDraft.resolvedPartyId && !p.deletedAt) || null
           : null);
       const partyWalletDzd = walletInfo.spendableDzd;
-      const widgetDiscountDzd = Math.min(priceDzd, checkoutRewardsDraft.totalDiscountDzd || 0);
-      const netPriceDzd = Math.max(0, priceDzd - widgetDiscountDzd);
+      const appliedChairPromoDzd = Math.min(
+        priceDzd,
+        Math.max(0, Math.round(chairPromoEval.totalDiscountHtDzd || 0))
+      );
+      const afterPromoDzd = Math.max(0, priceDzd - appliedChairPromoDzd);
+      const widgetDiscountDzd = Math.min(afterPromoDzd, checkoutRewardsDraft.totalDiscountDzd || 0);
+      const netPriceDzd = Math.max(0, afterPromoDzd - widgetDiscountDzd);
 
       if (paymentMethod === 'wallet' && (!matchedParty || partyWalletDzd < netPriceDzd)) {
         showToast({
@@ -665,6 +711,21 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         });
       }
 
+      if (chairPromoEval.appliedPromotions.length > 0) {
+        recordPromotionRedemptions({
+          appliedPromotions: chairPromoEval.appliedPromotions.map((a) => ({
+            promotionId: a.promotion.id,
+            discountDzd: a.discountDzd,
+          })),
+          sourceType: 'appointment',
+          sourceId: seqRes.data.formattedNumber,
+          partyId: settledParty?.id || matchedParty?.id,
+          customerName: current.clientName,
+          orderSubtotalHtDzd: priceDzd,
+          tvaRate: taxContext.isZeroTva ? 0 : (currentBusinessConfig?.defaultTvaRate ?? 0),
+        });
+      }
+
       updateSalonChairStation({
         workstationId: current.workstationId || checkoutModalStationKey,
         workstationName: current.workstationName || wsMeta?.name || checkoutModalStationKey,
@@ -707,6 +768,11 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     updateSalonChairStation,
     checkoutRewardsDraft,
     crmParties,
+    chairPromoEval.totalDiscountHtDzd,
+    chairPromoEval.appliedPromotions,
+    recordPromotionRedemptions,
+    taxContext.isZeroTva,
+    currentBusinessConfig?.defaultTvaRate,
   ]);
 
   const [addClientError, setAddClientError] = useState<string | null>(null);
@@ -767,12 +833,6 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     },
     [servicesCatalog, selectedServiceId, staff, selectedStylistId, workstationsList, targetStationId, newClientName, newClientPhone, newClientPartyId, resolveStationPartyAndWallet, isRtl, updateSalonChairStation]
   );
-
-  const activeCheckoutStation = checkoutModalStationKey
-    ? activeStations[checkoutModalStationKey] ?? null
-    : null;
-  const retainedCheckoutStation = useRetainedModalValue(activeCheckoutStation);
-  const retainedReceipt = useRetainedModalValue(lastReceipt);
 
   if (showSkeleton && (appointments.length === 0 || networkMode === 'force_skeleton')) {
     return (
@@ -1213,7 +1273,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         {retainedCheckoutStation &&
           (() => {
             const grossPrice = getStationPriceDzd(retainedCheckoutStation);
-            const netAfterRewards = Math.max(0, grossPrice - checkoutRewardsDraft.totalDiscountDzd);
+            const grossAfterPromo = Math.max(0, grossPrice - chairPromoDiscountDzd);
+            const netAfterRewards = Math.max(0, grossAfterPromo - checkoutRewardsDraft.totalDiscountDzd);
             const timbreAmt =
               paymentMethod === 'cash' && netAfterRewards > 0
                 ? calculateArt317Timbre(netAfterRewards)
@@ -1245,6 +1306,12 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                       {formatMoney(grossPrice, businessCurrency)}
                     </span>
                   </div>
+                  {chairPromoDiscountDzd > 0 && (
+                    <div className="flex justify-between text-[var(--ok-fg)] font-medium tabular-nums">
+                      <span>{isRtl ? 'تخفيض العرض' : language === 'en' ? 'Promotion' : 'Remise Promotion'}</span>
+                      <span>-{formatMoney(chairPromoDiscountDzd, businessCurrency)}</span>
+                    </div>
+                  )}
                   {checkoutRewardsDraft.totalDiscountDzd > 0 && (
                     <div className="flex justify-between text-[var(--ok-fg)] font-medium tabular-nums">
                       <span>{isRtl ? 'خصم المكافآت / الرصيد' : 'Déduction Fidélité / Avoir'}</span>
@@ -1265,10 +1332,23 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                   </div>
                 </div>
 
+                <CheckoutPromotionsWidget
+                  branchId={currentBranch?.id}
+                  partyId={matchedParty?.id}
+                  customerName={retainedCheckoutStation.clientName}
+                  subtotalHtDzd={grossPrice}
+                  tvaRate={chairPromoTvaRate}
+                  itemIds={chairMatchedServiceIds}
+                  manualCode={checkoutPromoCode}
+                  onManualCodeChange={setCheckoutPromoCode}
+                  evaluation={chairPromoEval}
+                  compact
+                />
+
                 <CheckoutRewardsWidget
                   partyId={matchedParty?.id}
                   phone={retainedCheckoutStation.clientPhone}
-                  grossPayableDzd={grossPrice}
+                  grossPayableDzd={grossAfterPromo}
                   value={checkoutRewardsDraft}
                   onChange={setCheckoutRewardsDraft}
                   compact

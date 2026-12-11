@@ -54,6 +54,10 @@ import {
   type CheckoutRewardRedemptionDraft,
 } from '../../common/rewards/CheckoutRewardsWidget';
 import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
+import {
   buildOnlineBookingLink,
   buildWhatsappBookingUrl,
   evaluateDepositCancellationPolicy,
@@ -153,6 +157,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     batchUpdateAppointmentStatus,
     reserveRewardRedemption,
     ensurePartyForEntity,
+    recordPromotionRedemptions,
     retryCloudSync,
   } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
@@ -347,6 +352,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   const [checkoutRewardsDraft, setCheckoutRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
     EMPTY_CHECKOUT_REWARDS_DRAFT
   );
+  const [checkoutPromoCode, setCheckoutPromoCode] = useState<string>('');
   const retainedCheckoutApt = useRetainedModalValue(checkoutModalApt);
 
   const resolveAppointmentPartyAndWallet = useCallback(
@@ -378,10 +384,42 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     [crmPartyLinks, crmParties, members, rewardWallets]
   );
 
+  const activeCheckoutForPromo = checkoutModalApt || retainedCheckoutApt;
+  const activeCheckoutPartyInfo = useMemo(
+    () => (activeCheckoutForPromo ? resolveAppointmentPartyAndWallet(activeCheckoutForPromo) : null),
+    [activeCheckoutForPromo, resolveAppointmentPartyAndWallet]
+  );
+  const activeCheckoutBaseAfterDeposit = useMemo(() => {
+    if (!activeCheckoutForPromo) return 0;
+    const depositApplied =
+      activeCheckoutForPromo.depositStatus === 'held'
+        ? centimesToDzd(activeCheckoutForPromo.depositCentimes || 0)
+        : 0;
+    return Math.max(0, activeCheckoutForPromo.price - depositApplied);
+  }, [activeCheckoutForPromo]);
+  const activeCheckoutItemIds = useMemo(
+    () => (activeCheckoutForPromo?.serviceId ? [activeCheckoutForPromo.serviceId] : []),
+    [activeCheckoutForPromo?.serviceId]
+  );
+  const checkoutPromoEval = useCheckoutPromotionEvaluation({
+    branchId: currentBranch?.id,
+    partyId: activeCheckoutPartyInfo?.party?.id,
+    customerName: activeCheckoutForPromo?.clientName,
+    subtotalHtDzd: activeCheckoutBaseAfterDeposit,
+    tvaRate: currentBusinessConfig?.defaultTvaRate ?? 0,
+    itemIds: activeCheckoutItemIds,
+    manualCode: checkoutPromoCode,
+  });
+  const checkoutPromoDiscountDzd = Math.min(
+    activeCheckoutBaseAfterDeposit,
+    Math.max(0, Math.round(checkoutPromoEval.totalDiscountHtDzd || 0))
+  );
+
   const handleOneClickCheckout = useCallback((apt: Appointment) => {
     setCheckoutModalApt(apt);
     setCheckoutPaymentMethod('Cash');
     setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+    setCheckoutPromoCode('');
   }, []);
 
   const handleConfirmAppointmentCheckout = useCallback(() => {
@@ -421,12 +459,32 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
       reservedRedemptionId = res.redemption.id;
     }
 
+    const promoLabel = checkoutPromoEval.appliedPromotions
+      .map((p) => p.promotion.code || p.promotion.name)
+      .join(', ');
     checkoutAppointment(checkoutModalApt.id, checkoutPaymentMethod, {
       partyId: targetPartyId,
       rewardRedemptionId: reservedRedemptionId,
+      promoDiscountDzd: checkoutPromoDiscountDzd > 0 ? checkoutPromoDiscountDzd : undefined,
+      promoNote: promoLabel || undefined,
     });
+    if (checkoutPromoEval.appliedPromotions.length > 0) {
+      recordPromotionRedemptions({
+        appliedPromotions: checkoutPromoEval.appliedPromotions.map((a) => ({
+          promotionId: a.promotion.id,
+          discountDzd: a.discountDzd,
+        })),
+        sourceType: 'appointment',
+        sourceId: checkoutModalApt.id,
+        partyId: targetPartyId,
+        customerName: checkoutModalApt.clientName,
+        orderSubtotalHtDzd: activeCheckoutBaseAfterDeposit,
+        tvaRate: currentBusinessConfig?.defaultTvaRate ?? 0,
+      });
+    }
     setCheckoutModalApt(null);
     setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+    setCheckoutPromoCode('');
   }, [
     checkoutModalApt,
     checkoutPaymentMethod,
@@ -436,6 +494,11 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     ensurePartyForEntity,
     reserveRewardRedemption,
     isAr,
+    checkoutPromoEval.appliedPromotions,
+    checkoutPromoDiscountDzd,
+    recordPromotionRedemptions,
+    activeCheckoutBaseAfterDeposit,
+    currentBusinessConfig?.defaultTvaRate,
   ]);
 
   const handleOpenAddModal = useCallback(
@@ -1518,9 +1581,10 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                 ? centimesToDzd(retainedCheckoutApt.depositCentimes || 0)
                 : 0;
             const grossAfterDeposit = Math.max(0, retainedCheckoutApt.price - depositAppliedDzd);
+            const grossAfterPromo = Math.max(0, grossAfterDeposit - checkoutPromoDiscountDzd);
             const netAfterRewards = Math.max(
               0,
-              grossAfterDeposit - checkoutRewardsDraft.totalDiscountDzd
+              grossAfterPromo - checkoutRewardsDraft.totalDiscountDzd
             );
             const { party, member, walletDzd } =
               resolveAppointmentPartyAndWallet(retainedCheckoutApt);
@@ -1554,6 +1618,14 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                       <span className="tabular-nums">-{formatMoney(depositAppliedDzd)}</span>
                     </div>
                   )}
+                  {checkoutPromoDiscountDzd > 0 && (
+                    <div className="flex justify-between text-[var(--ok-fg)] font-medium">
+                      <span>{isAr ? 'تخفيض العرض' : isEn ? 'Promotion' : 'Remise Promotion'}</span>
+                      <span className="tabular-nums">
+                        -{formatMoney(checkoutPromoDiscountDzd)}
+                      </span>
+                    </div>
+                  )}
                   {checkoutRewardsDraft.totalDiscountDzd > 0 && (
                     <div className="flex justify-between text-[var(--ok-fg)] font-medium">
                       <span>{isAr ? 'خصم المكافآت' : 'Déduction Fidélité / Avoir'}</span>
@@ -1570,10 +1642,23 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                   </div>
                 </div>
 
+                <CheckoutPromotionsWidget
+                  branchId={currentBranch?.id}
+                  partyId={party?.id}
+                  customerName={retainedCheckoutApt.clientName}
+                  subtotalHtDzd={grossAfterDeposit}
+                  tvaRate={currentBusinessConfig?.defaultTvaRate ?? 0}
+                  itemIds={activeCheckoutItemIds}
+                  manualCode={checkoutPromoCode}
+                  onManualCodeChange={setCheckoutPromoCode}
+                  evaluation={checkoutPromoEval}
+                  compact
+                />
+
                 <CheckoutRewardsWidget
                   partyId={party?.id}
                   phone={retainedCheckoutApt.clientPhone || member?.phoneNumber}
-                  grossPayableDzd={grossAfterDeposit}
+                  grossPayableDzd={grossAfterPromo}
                   value={checkoutRewardsDraft}
                   onChange={setCheckoutRewardsDraft}
                   compact

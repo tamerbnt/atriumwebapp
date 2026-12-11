@@ -968,6 +968,7 @@ export function computeGarageInvoiceTotalsCentimes(params: {
   laborTotalDzd: number;
   partsTotalDzd: number;
   partsDiscountPercent?: number;
+  additionalPromoDiscountHtDzd?: number;
   billingType: 'facture_dgi' | 'bon_caisse';
   paymentMethod: 'especes' | 'cib_dahabia' | 'cheque' | 'virement';
   tvaRatePercent?: number;
@@ -984,8 +985,14 @@ export function computeGarageInvoiceTotalsCentimes(params: {
 } {
   const laborCentimes = dzdToCentimes(Math.max(0, params.laborTotalDzd));
   const partsCentimes = dzdToCentimes(Math.max(0, params.partsTotalDzd));
-  const discountCentimes = percentOfCentimes(partsCentimes, Math.max(0, params.partsDiscountPercent || 0));
-  const subtotalCentimes = Math.max(0, subtractCentimes(addCentimes(laborCentimes, partsCentimes), discountCentimes));
+  const partsDiscountCentimes = percentOfCentimes(partsCentimes, Math.max(0, params.partsDiscountPercent || 0));
+  const grossAfterPartsDiscCentimes = Math.max(0, subtractCentimes(addCentimes(laborCentimes, partsCentimes), partsDiscountCentimes));
+  const promoCentimes = Math.min(
+    grossAfterPartsDiscCentimes,
+    dzdToCentimes(Math.max(0, params.additionalPromoDiscountHtDzd || 0))
+  );
+  const discountCentimes = addCentimes(partsDiscountCentimes, promoCentimes);
+  const subtotalCentimes = Math.max(0, subtractCentimes(grossAfterPartsDiscCentimes, promoCentimes));
 
   const tvaRate = params.billingType === 'facture_dgi' ? (params.tvaRatePercent ?? 19) : 0;
   const tvaCentimes = tvaRate > 0 ? percentOfCentimes(subtotalCentimes, tvaRate) : 0;

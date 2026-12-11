@@ -28,6 +28,10 @@ import {
   EMPTY_CHECKOUT_REWARDS_DRAFT,
   type CheckoutRewardRedemptionDraft,
 } from '../../common/rewards/CheckoutRewardsWidget';
+import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
 
 interface PosSplitTipModalProps {
   isOpen: boolean;
@@ -49,6 +53,11 @@ interface PosSplitTipModalProps {
   hasOpenCashSession: boolean;
   onQuickOpenCashDrawer: (openingFloatDzd?: number) => void;
   staff: StaffMember[];
+  branchId?: string | null;
+  customerName?: string;
+  tvaRate?: number;
+  itemIds?: string[];
+  alreadyAppliedPromoSummary?: string[];
   itemTotalsForByItems?: Array<{ id: string; label: string; itemTotalDzd: number }>;
   onConfirm: (payload: {
     paymentMethod: 'Cash' | 'Card' | 'MemberBalance' | 'BankTransfer' | 'Split' | 'Credit';
@@ -64,6 +73,12 @@ interface PosSplitTipModalProps {
     customerPhone?: string;
     notes?: string;
     rewardsRedemption?: CheckoutRewardRedemptionDraft;
+    promoRedemptions?: {
+      appliedPromotions: Array<{ promotionId: string; discountDzd: number }>;
+      orderSubtotalHtDzd: number;
+      tvaRate: number;
+      totalDiscountTtcDzd: number;
+    };
   }) => void;
 }
 
@@ -86,6 +101,11 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   hasOpenCashSession,
   onQuickOpenCashDrawer,
   staff,
+  branchId,
+  customerName,
+  tvaRate = 0,
+  itemIds = [],
+  alreadyAppliedPromoSummary = [],
   itemTotalsForByItems,
   onConfirm,
 }) => {
@@ -118,15 +138,42 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
     EMPTY_CHECKOUT_REWARDS_DRAFT
   );
+  const [promoManualCode, setPromoManualCode] = useState<string>('');
 
   useEffect(() => {
     if (!isOpen) return;
     setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     setCustomerPhone(initialCustomerPhone);
+    setPromoManualCode('');
   }, [isOpen, initialCustomerPhone]);
 
   const effectiveDeliveryFee = orderChannel === 'delivery' ? Math.max(0, deliveryFee || 0) : 0;
-  const grossPayableBeforeRewards = Math.max(0, subtotalDzd - discountDzd);
+  const hasAlreadyAppliedPromos = alreadyAppliedPromoSummary.length > 0;
+  const baseBeforeModalPromo = Math.max(0, subtotalDzd - discountDzd);
+  const modalPromoHtBase = useMemo(() => {
+    if (hasAlreadyAppliedPromos || baseBeforeModalPromo <= 0) return 0;
+    const netHt = Math.max(0, Math.round(baseBeforeModalPromo - Math.max(0, taxDzd || 0)));
+    return netHt > 0 ? netHt : baseBeforeModalPromo;
+  }, [hasAlreadyAppliedPromos, baseBeforeModalPromo, taxDzd]);
+
+  const modalPromoEval = useCheckoutPromotionEvaluation({
+    branchId,
+    partyId: customerPartyId,
+    customerName,
+    subtotalHtDzd: modalPromoHtBase,
+    tvaRate,
+    itemIds,
+    manualCode: promoManualCode,
+  });
+
+  const modalPromoTtcDzd = hasAlreadyAppliedPromos
+    ? 0
+    : Math.min(
+        baseBeforeModalPromo,
+        Math.round((modalPromoEval.totalDiscountHtDzd || 0) + (modalPromoEval.tvaSavedDzd || 0))
+      );
+
+  const grossPayableBeforeRewards = Math.max(0, baseBeforeModalPromo - modalPromoTtcDzd);
 
   const splitComputation = useMemo(() => {
     const shareTemplates: SplitBillShareInput[] =
@@ -141,8 +188,8 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
 
     return computeSplitBillShares({
       billSubtotalDzd: subtotalDzd,
-      discountDzd: discountDzd + rewardsDraft.totalDiscountDzd,
-      taxDzd,
+      discountDzd: discountDzd + modalPromoTtcDzd + rewardsDraft.totalDiscountDzd,
+      taxDzd: Math.max(0, taxDzd - (hasAlreadyAppliedPromos ? 0 : modalPromoEval.tvaSavedDzd || 0)),
       deliveryFeeDzd: effectiveDeliveryFee,
       tipDzd: tipInput,
       mode: splitMode,
@@ -152,8 +199,11 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   }, [
     subtotalDzd,
     discountDzd,
+    modalPromoTtcDzd,
     rewardsDraft.totalDiscountDzd,
     taxDzd,
+    hasAlreadyAppliedPromos,
+    modalPromoEval.tvaSavedDzd,
     effectiveDeliveryFee,
     tipInput,
     splitMode,
@@ -188,7 +238,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
         ? splitComputation.shares
             .filter((s) => s.amountDzd > 0)
             .map((s) => ({
-              method: s.paymentMethod as any,
+              method: s.paymentMethod as PaymentDetail['method'],
               amount: s.amountDzd,
               reference: s.label,
             }))
@@ -208,6 +258,18 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
       customerPhone: customerPhone.trim() || undefined,
       notes: notes.trim() || undefined,
       rewardsRedemption: rewardsDraft.totalDiscountDzd > 0 ? rewardsDraft : undefined,
+      promoRedemptions:
+        !hasAlreadyAppliedPromos && modalPromoEval.appliedPromotions.length > 0
+          ? {
+              appliedPromotions: modalPromoEval.appliedPromotions.map((a) => ({
+                promotionId: a.promotion.id,
+                discountDzd: a.discountDzd,
+              })),
+              orderSubtotalHtDzd: modalPromoHtBase,
+              tvaRate,
+              totalDiscountTtcDzd: modalPromoTtcDzd,
+            }
+          : undefined,
     });
   };
 
@@ -325,6 +387,32 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
             />
           </div>
         </div>
+
+        {hasAlreadyAppliedPromos ? (
+          <div className="p-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line)] space-y-1">
+            <div className="t-cap font-semibold text-[var(--ink)]">
+              {L('Applied Ticket Promotions', 'Promotions appliquées au ticket', 'العروض المطبقة على التذكرة')}
+            </div>
+            {alreadyAppliedPromoSummary.map((line, i) => (
+              <div key={i} className="t-cap text-[var(--ok-fg)] tabular-nums">
+                {line}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <CheckoutPromotionsWidget
+            branchId={branchId}
+            partyId={customerPartyId}
+            customerName={customerName}
+            subtotalHtDzd={modalPromoHtBase}
+            tvaRate={tvaRate}
+            itemIds={itemIds}
+            manualCode={promoManualCode}
+            onManualCodeChange={setPromoManualCode}
+            evaluation={modalPromoEval}
+            compact
+          />
+        )}
 
         <CheckoutRewardsWidget
           partyId={customerPartyId}

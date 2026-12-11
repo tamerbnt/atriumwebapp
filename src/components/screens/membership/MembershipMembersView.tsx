@@ -56,6 +56,10 @@ import {
   EMPTY_CHECKOUT_REWARDS_DRAFT,
   type CheckoutRewardRedemptionDraft,
 } from '../../common/rewards/CheckoutRewardsWidget';
+import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
 import { selectCurrentCrmPartyLinksFromState } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -193,6 +197,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     runReminderEngineScan,
     upsertCrmCredential,
     revokeCrmCredential,
+    recordPromotionRedemptions,
   } = useAtriumActions();
   const selectMember = selectMemberAction;
   const closeDetail = closeDetailAction;
@@ -232,11 +237,54 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const [renewRewardsDraft, setRenewRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
     EMPTY_CHECKOUT_REWARDS_DRAFT
   );
+  const [renewPromoCode, setRenewPromoCode] = useState<string>('');
   const [smartPassMember, setSmartPassMember] = useState<Member | null>(null);
   const [batchBadgeMembers, setBatchBadgeMembers] = useState<Member[] | null>(null);
   const [panelInitialTab, setPanelInitialTab] = useState<'overview' | 'access' | 'billing'>('overview');
   const [isFilterPopoverOpen, setIsFilterPopoverOpen] = useState(false);
   const crmPartyLinks = useAtriumSelector(selectCurrentCrmPartyLinksFromState);
+
+  useEffect(() => {
+    setRenewPromoCode('');
+  }, [renewTargetMember?.id]);
+
+  const renewPlanMatch = useMemo(() => {
+    if (!renewTargetMember) return undefined;
+    return (
+      plans.find((p) => p.id === renewTargetMember.membershipPlanId) ||
+      plans.find(
+        (p) =>
+          renewTargetMember.membershipPlanName &&
+          p.name.toLowerCase() === renewTargetMember.membershipPlanName.toLowerCase()
+      )
+    );
+  }, [renewTargetMember, plans]);
+
+  const renewGrossPlanDzd = Math.max(0, Number(renewPlanMatch?.price?.amount ?? 0));
+  const renewLinkedPartyId = useMemo(
+    () =>
+      renewTargetMember
+        ? crmPartyLinks.find((l) => !l.deletedAt && l.entityId === renewTargetMember.id)?.partyId
+        : undefined,
+    [renewTargetMember, crmPartyLinks]
+  );
+  const renewFormuleIds = useMemo(
+    () => (renewPlanMatch?.id ? [renewPlanMatch.id] : []),
+    [renewPlanMatch?.id]
+  );
+  const renewPromoEval = useCheckoutPromotionEvaluation({
+    branchId: currentBranch?.id,
+    partyId: renewLinkedPartyId,
+    customerName: renewTargetMember?.fullName,
+    subtotalHtDzd: renewGrossPlanDzd,
+    tvaRate: currentBusinessConfig?.defaultTvaRate ?? 0,
+    formuleIds: renewFormuleIds,
+    manualCode: renewPromoCode,
+  });
+  const renewPromoDiscountDzd = Math.min(
+    renewGrossPlanDzd,
+    Math.max(0, Math.round(renewPromoEval.totalDiscountHtDzd || 0))
+  );
 
   const panelOpenerRef = useRef<any>(null);
   const lastSelectedIdxRef = useRef(-1);
@@ -2014,18 +2062,10 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       </KineticModalShell>
 
       {renewTargetMember && (() => {
-        const matchedPlan =
-          plans.find((p) => p.id === renewTargetMember.membershipPlanId) ||
-          plans.find(
-            (p) =>
-              renewTargetMember.membershipPlanName &&
-              p.name.toLowerCase() === renewTargetMember.membershipPlanName.toLowerCase()
-          );
-        const grossPlanDzd = Math.max(0, Number(matchedPlan?.price?.amount ?? 0));
-        const netRenewalDzd = Math.max(0, grossPlanDzd - renewRewardsDraft.totalDiscountDzd);
-        const linkedPartyId = crmPartyLinks.find(
-          (l) => !l.deletedAt && l.entityId === renewTargetMember.id
-        )?.partyId;
+        const grossPlanDzd = renewGrossPlanDzd;
+        const grossAfterPromo = Math.max(0, grossPlanDzd - renewPromoDiscountDzd);
+        const netRenewalDzd = Math.max(0, grossAfterPromo - renewRewardsDraft.totalDiscountDzd);
+        const linkedPartyId = renewLinkedPartyId;
 
         return (
           <KineticModalShell
@@ -2056,12 +2096,18 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1.5 t-cap">
                 <div className="flex justify-between font-semibold">
                   <span>{renewTargetMember.fullName}</span>
-                  <span>{matchedPlan?.name || renewTargetMember.membershipPlanName || '—'}</span>
+                  <span>{renewPlanMatch?.name || renewTargetMember.membershipPlanName || '—'}</span>
                 </div>
                 <div className="flex justify-between tabular-nums text-[var(--muted)]">
                   <span>{language === 'ar' ? 'سعر الباقة' : language === 'en' ? 'Plan Rate' : 'Tarif formule'}</span>
                   <span className="font-semibold text-[var(--ink)]">{formatMoney(grossPlanDzd)}</span>
                 </div>
+                {renewPromoDiscountDzd > 0 && (
+                  <div className="flex justify-between tabular-nums text-[var(--ok-fg)] font-semibold">
+                    <span>{language === 'ar' ? 'تخفيض العرض' : language === 'en' ? 'Promotion Discount' : 'Remise Promotion'}</span>
+                    <span>-{formatMoney(renewPromoDiscountDzd)}</span>
+                  </div>
+                )}
                 {renewRewardsDraft.totalDiscountDzd > 0 && (
                   <div className="flex justify-between tabular-nums text-[var(--ok-fg)] font-semibold">
                     <span>{language === 'ar' ? 'خصم المكافآت' : language === 'en' ? 'Rewards / Avoir' : 'Fidélité / Avoir'}</span>
@@ -2074,10 +2120,23 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                 </div>
               </div>
 
+              <CheckoutPromotionsWidget
+                branchId={currentBranch?.id}
+                partyId={linkedPartyId}
+                customerName={renewTargetMember.fullName}
+                subtotalHtDzd={grossPlanDzd}
+                tvaRate={currentBusinessConfig?.defaultTvaRate ?? 0}
+                formuleIds={renewFormuleIds}
+                manualCode={renewPromoCode}
+                onManualCodeChange={setRenewPromoCode}
+                evaluation={renewPromoEval}
+                compact
+              />
+
               <CheckoutRewardsWidget
                 partyId={linkedPartyId}
                 phone={renewTargetMember.phoneNumber}
-                grossPayableDzd={grossPlanDzd}
+                grossPayableDzd={grossAfterPromo}
                 value={renewRewardsDraft}
                 onChange={setRenewRewardsDraft}
                 compact
@@ -2110,10 +2169,29 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                   tone="accent"
                   size={36}
                   onClick={() => {
+                    const promoLabel = renewPromoEval.appliedPromotions
+                      .map((p) => p.promotion.code || p.promotion.name)
+                      .join(', ');
                     renewMemberSubscription(renewTargetMember.id, {
                       paymentMethod: renewPaymentMethod,
                       rewardRedemption: renewRewardsDraft.totalDiscountDzd > 0 ? renewRewardsDraft : undefined,
+                      promoDiscountDzd: renewPromoDiscountDzd > 0 ? renewPromoDiscountDzd : undefined,
+                      promoNote: promoLabel || undefined,
                     });
+                    if (renewPromoEval.appliedPromotions.length > 0) {
+                      recordPromotionRedemptions({
+                        appliedPromotions: renewPromoEval.appliedPromotions.map((a) => ({
+                          promotionId: a.promotion.id,
+                          discountDzd: a.discountDzd,
+                        })),
+                        sourceType: 'membership',
+                        sourceId: `${renewTargetMember.id}_${Date.now()}`,
+                        partyId: linkedPartyId,
+                        customerName: renewTargetMember.fullName,
+                        orderSubtotalHtDzd: grossPlanDzd,
+                        tvaRate: currentBusinessConfig?.defaultTvaRate ?? 0,
+                      });
+                    }
                     setRenewTargetMember(null);
                   }}
                 >

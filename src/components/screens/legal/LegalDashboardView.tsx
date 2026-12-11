@@ -155,30 +155,7 @@ export const LegalDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="legal-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor ? (
-            <div className="flex items-center gap-2 flex-wrap max-w-full">
-              <AtriumButton
-                variant="outline"
-                size="md"
-                icon={<CalendarClock size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsDeadlineModalOpen(true)}
-              >
-                {localizeText(language, 'Délai CPCA', 'Deadline', 'أجل قضائي')}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                size="md"
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsMatterModalOpen(true)}
-              >
-                {localizeText(language, 'Nouveau dossier', 'New Matter', 'ملف جديد')}
-              </AtriumButton>
-            </div>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('legal', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

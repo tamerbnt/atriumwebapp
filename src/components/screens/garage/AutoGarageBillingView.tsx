@@ -55,6 +55,10 @@ import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons'
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
 import { useResolvedPrintTemplate, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
@@ -122,6 +126,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
     recordUnifiedPayment,
     createCreditNoteForDocument,
     postManualJournalEntry,
+    recordPromotionRedemptions,
   } = useAtriumActions();
   const taxContext = useTaxRegimeContext();
   const businessCurrency = useBusinessCurrency();
@@ -212,6 +217,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
   const [billingType, setBillingType] = useState<'facture_dgi' | 'bon_caisse'>('facture_dgi');
   const [paymentMethod, setPaymentMethod] = useState<'especes' | 'cib_dahabia' | 'cheque' | 'virement'>('especes');
   const [partsDiscountPercent, setPartsDiscountPercent] = useState('0');
+  const [settlePromoCode, setSettlePromoCode] = useState('');
   const [reopenTargetOrder, setReopenTargetOrder] = useState<RepairOrder | null>(null);
   const [reopenReason, setReopenReason] = useState('');
 
@@ -375,10 +381,41 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
     return list;
   }, [filteredInvoices, pinnedInvoiceIds]);
 
+  const settleTargetForPromo = orderToSettle;
+  const settleAmountsForPromo = useMemo(
+    () => (settleTargetForPromo ? resolveOrderAmounts(settleTargetForPromo) : { labor: 0, partsCost: 0 }),
+    [settleTargetForPromo, resolveOrderAmounts]
+  );
+  const settleParsedPartsDiscPct = Math.max(0, Math.min(100, parseFloat(partsDiscountPercent) || 0));
+  const settleSubtotalBeforePromoHt = useMemo(() => {
+    if (!settleTargetForPromo) return 0;
+    const partsAfterDisc = settleAmountsForPromo.partsCost * (1 - settleParsedPartsDiscPct / 100);
+    return Math.max(0, Math.round(settleAmountsForPromo.labor + partsAfterDisc));
+  }, [settleTargetForPromo, settleAmountsForPromo, settleParsedPartsDiscPct]);
+  const settlePartIds = useMemo(
+    () => (settleTargetForPromo?.partsUsed || []).map((p) => p.partId).filter(Boolean),
+    [settleTargetForPromo?.partsUsed]
+  );
+  const settleTvaRate = billingType === 'facture_dgi' ? configuredTvaRate : 0;
+  const settlePromoEval = useCheckoutPromotionEvaluation({
+    branchId: settleTargetForPromo?.branchId || currentBranch?.id,
+    partyId: settleTargetForPromo?.clientCrmPartyId,
+    customerName: settleTargetForPromo?.clientName,
+    subtotalHtDzd: settleSubtotalBeforePromoHt,
+    tvaRate: settleTvaRate,
+    itemIds: settlePartIds,
+    manualCode: settlePromoCode,
+  });
+  const settlePromoDiscountHtDzd = Math.min(
+    settleSubtotalBeforePromoHt,
+    Math.max(0, Math.round(settlePromoEval.totalDiscountHtDzd || 0))
+  );
+
   const openSettlementModal = useCallback((order: RepairOrder) => {
     setOrderToSettle(order);
     setBillingType(order.billingType === 'bon_caisse' ? 'bon_caisse' : 'facture_dgi');
     setPartsDiscountPercent('0');
+    setSettlePromoCode('');
     setIsPaymentModalOpen(true);
   }, []);
 
@@ -412,6 +449,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
       laborTotalDzd: labor,
       partsTotalDzd: partsCost,
       partsDiscountPercent: parsedDiscPct,
+      additionalPromoDiscountHtDzd: settlePromoDiscountHtDzd,
       billingType,
       paymentMethod,
       tvaRatePercent: configuredTvaRate,
@@ -486,6 +524,11 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           : []),
       ];
 
+      const docGeneralPromoPct =
+        settleSubtotalBeforePromoHt > 0 && settlePromoDiscountHtDzd > 0
+          ? Math.min(100, Math.round((settlePromoDiscountHtDzd / settleSubtotalBeforePromoHt) * 10000) / 100)
+          : 0;
+
       if (docItems.length > 0) {
         const createdDoc = createUnifiedDocument({
           docType: billingType === 'facture_dgi' ? 'facture' : 'bl',
@@ -499,6 +542,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           paymentMethod: mappedPaymentMethod,
           timbreBasis: 'art_317',
           isCashFiscalStampEnabled: applyTimbre,
+          generalDiscountPercent: docGeneralPromoPct,
           sourceEntityType: 'garage_work_order',
           sourceEntityId: orderToSettle.id,
           items: docItems,
@@ -631,7 +675,22 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         updateOrder(updatedOrder);
       }
     );
+    if (settlePromoDiscountHtDzd > 0 && settlePromoEval.appliedPromotions.length > 0) {
+      recordPromotionRedemptions({
+        appliedPromotions: settlePromoEval.appliedPromotions.map((a) => ({
+          promotionId: a.promotion.id,
+          discountDzd: a.discountDzd,
+        })),
+        sourceType: 'garage_order',
+        sourceId: orderToSettle.id,
+        partyId: partyId || orderToSettle.clientCrmPartyId,
+        customerName: orderToSettle.clientName,
+        orderSubtotalHtDzd: settleSubtotalBeforePromoHt,
+        tvaRate: settleTvaRate,
+      });
+    }
     if (inspectedOrder?.id === updatedOrder.id) setInspectedOrder(updatedOrder);
+    setSettlePromoCode('');
     setIsPaymentModalOpen(false);
     setActivePrintInvoice(newInvoice);
     setIsPrintModalOpen(true);
@@ -1888,6 +1947,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                   laborTotalDzd: labor,
                   partsTotalDzd: partsCost,
                   partsDiscountPercent: parsedDiscPct,
+                  additionalPromoDiscountHtDzd: settlePromoDiscountHtDzd,
                   billingType,
                   paymentMethod,
                   tvaRatePercent: configuredTvaRate,
@@ -1925,6 +1985,18 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                       height={40}
                       corner={12}
                     />
+                    <CheckoutPromotionsWidget
+                      branchId={retainedOrderToSettle.branchId || currentBranch?.id}
+                      partyId={retainedOrderToSettle.clientCrmPartyId}
+                      customerName={retainedOrderToSettle.clientName}
+                      subtotalHtDzd={settleSubtotalBeforePromoHt}
+                      tvaRate={settleTvaRate}
+                      itemIds={settlePartIds}
+                      manualCode={settlePromoCode}
+                      onManualCodeChange={setSettlePromoCode}
+                      evaluation={settlePromoEval}
+                      compact
+                    />
                     <div
                       data-sq="card"
                       data-sq-border="none"
@@ -1940,7 +2012,11 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                       </div>
                       {totals.discountHt > 0 && (
                         <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                          <span>Remise Pièces ({parsedDiscPct}%) :</span>
+                          <span>
+                            {settlePromoDiscountHtDzd > 0
+                              ? (isAr ? 'التخفيض + العرض (HT) :' : isEn ? 'Parts & Promo Discount (HT):' : 'Remise Pièces & Promo (HT) :')
+                              : `Remise Pièces (${parsedDiscPct}%) :`}
+                          </span>
                           <span>-{formatMoney(totals.discountHt, businessCurrency)}</span>
                         </div>
                       )}

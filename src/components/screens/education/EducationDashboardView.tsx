@@ -163,34 +163,7 @@ export const EducationDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="education-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          canAccessMembers || (!isReadOnlyAuditor && nextSessionId) ? (
-            <div className="flex items-center gap-2 flex-wrap max-w-full">
-              {canAccessMembers && (
-                <AtriumButton
-                  variant="outline"
-                  size="md"
-                  icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => setScreen('members')}
-                >
-                  {localizeText(language, 'Étudiants', 'Students', 'الطلاب')}
-                </AtriumButton>
-              )}
-              {!isReadOnlyAuditor && nextSessionId && (
-                <AtriumButton
-                  variant="primary"
-                  size="md"
-                  icon={<ClipboardCheck size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => setSelectedSessionForRollCall(nextSessionId)}
-                >
-                  {localizeText(language, 'Appel séance', 'Roll Call', 'تحضير الحصة')}
-                </AtriumButton>
-              )}
-            </div>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('education', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

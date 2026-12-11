@@ -41,6 +41,10 @@ import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
+import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import {
   buildStudentCardQrPayload,
@@ -159,6 +163,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
     retryCloudSync,
     upsertCrmCredential,
     revokeCrmCredential,
+    recordPromotionRedemptions,
   } = useAtriumActions();
 
   const isStaff = activeEducationRole === 'staff';
@@ -207,6 +212,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
   const [transferReason, setTransferReason] = useState('');
   const [allowInitialWaitlist, setAllowInitialWaitlist] = useState(false);
   const [applyRegistrationFee, setApplyRegistrationFee] = useState(true);
+  const [enrollPromoCode, setEnrollPromoCode] = useState('');
   const [parentMsgSubject, setParentMsgSubject] = useState('');
   const [parentMsgBody, setParentMsgBody] = useState('');
   const [parentMsgChannel, setParentMsgChannel] = useState<'portal' | 'sms' | 'whatsapp'>('portal');
@@ -323,8 +329,34 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
         )
       : 95;
 
+  const selectedInitialCohort = useMemo(
+    () => (!studentToEdit && formData.initialCohortId ? eduCohorts.find((c) => c.id === formData.initialCohortId) || null : null),
+    [studentToEdit, formData.initialCohortId, eduCohorts]
+  );
+  const enrollGrossTuitionDzd = selectedInitialCohort
+    ? selectedInitialCohort.tuitionFee + (applyRegistrationFee ? registrationFeeDzd : 0)
+    : 0;
+  const enrollCohortItemIds = useMemo(
+    () => (selectedInitialCohort ? [selectedInitialCohort.id] : []),
+    [selectedInitialCohort]
+  );
+  const enrollPromoEval = useCheckoutPromotionEvaluation({
+    branchId: currentBranch?.id,
+    customerName: formData.fullName,
+    subtotalHtDzd: enrollGrossTuitionDzd,
+    tvaRate: 0,
+    itemIds: enrollCohortItemIds,
+    manualCode: enrollPromoCode,
+  });
+  const enrollPromoDiscountDzd = Math.min(
+    enrollGrossTuitionDzd,
+    Math.max(0, Math.round(enrollPromoEval.totalDiscountHtDzd || 0))
+  );
+  const enrollNetTuitionDzd = Math.max(0, enrollGrossTuitionDzd - enrollPromoDiscountDzd);
+
   const handleOpenAdd = useCallback(() => {
     setStudentToEdit(null);
+    setEnrollPromoCode('');
     setFormData({
       fullName: '',
       email: '',
@@ -390,8 +422,15 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
         const cohort = eduCohorts.find((c) => c.id === formData.initialCohortId);
         if (cohort) {
           const appliedRegFee = applyRegistrationFee ? registrationFeeDzd : 0;
-          const totalAgreedTuition = cohort.tuitionFee + appliedRegFee;
-          const tranche1Amount = Math.round(cohort.tuitionFee * 0.5) + appliedRegFee;
+          const grossAgreedTuition = cohort.tuitionFee + appliedRegFee;
+          const appliedPromoDiscount = Math.min(grossAgreedTuition, enrollPromoDiscountDzd);
+          const totalAgreedTuition = Math.max(0, grossAgreedTuition - appliedPromoDiscount);
+          const netCohortPart = Math.max(0, totalAgreedTuition - appliedRegFee);
+          const tranche1Amount = Math.min(totalAgreedTuition, Math.round(netCohortPart * 0.5) + appliedRegFee);
+          const promoSummary =
+            appliedPromoDiscount > 0 && enrollPromoEval.appliedPromotions.length > 0
+              ? enrollPromoEval.appliedPromotions.map((a) => `${a.promotion.name} (-${a.discountDzd} DZD)`).join(', ')
+              : undefined;
           const enrResult = addEduEnrollment(
             {
               studentId: newStudent.id,
@@ -399,18 +438,19 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
               cohortId: cohort.id,
               cohortName: cohort.name,
               agreedTuition: totalAgreedTuition,
-              discountAmount: 0,
+              discountAmount: appliedPromoDiscount,
+              discountReason: promoSummary,
               paidAmount: 0,
               balanceDue: totalAgreedTuition,
               currency: cohort.currency || businessCurrency,
-              paymentStatus: 'Pending',
+              paymentStatus: totalAgreedTuition === 0 ? 'Paid' : 'Pending',
               status: 'Active',
               installments: [
-                { dueDate: cohort.startDate, amount: tranche1Amount, isPaid: false },
+                { dueDate: cohort.startDate, amount: tranche1Amount, isPaid: totalAgreedTuition === 0 },
                 {
                   dueDate: cohort.endDate,
-                  amount: totalAgreedTuition - tranche1Amount,
-                  isPaid: false,
+                  amount: Math.max(0, totalAgreedTuition - tranche1Amount),
+                  isPaid: totalAgreedTuition === 0,
                 },
               ],
             },
@@ -419,6 +459,19 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
           if (!enrResult) {
             setSelectedStudent(newStudent);
             return;
+          }
+          if (appliedPromoDiscount > 0 && enrollPromoEval.appliedPromotions.length > 0) {
+            recordPromotionRedemptions({
+              appliedPromotions: enrollPromoEval.appliedPromotions.map((a) => ({
+                promotionId: a.promotion.id,
+                discountDzd: a.discountDzd,
+              })),
+              sourceType: 'education_enrollment',
+              sourceId: enrResult.id,
+              customerName: newStudent.fullName,
+              orderSubtotalHtDzd: grossAgreedTuition,
+              tvaRate: 0,
+            });
           }
         }
       }
@@ -1841,6 +1894,41 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                         onCheckedChange={setApplyRegistrationFee}
                         aria-label="Apply Registration Fee"
                       />
+                    </div>
+                  )}
+                  {selectedInitialCohort && (
+                    <div className="space-y-2">
+                      <CheckoutPromotionsWidget
+                        branchId={currentBranch?.id}
+                        customerName={formData.fullName}
+                        subtotalHtDzd={enrollGrossTuitionDzd}
+                        tvaRate={0}
+                        itemIds={enrollCohortItemIds}
+                        manualCode={enrollPromoCode}
+                        onManualCodeChange={setEnrollPromoCode}
+                        evaluation={enrollPromoEval}
+                        compact
+                      />
+                      <div
+                        data-sq="card"
+                        data-sq-border="none"
+                        className="p-3 bg-[var(--panel)] space-y-1 t-cap"
+                      >
+                        <div className="flex justify-between text-[var(--atr-ink-2)]">
+                          <span>{isAr ? 'رسوم التكوين الإجمالية' : isEn ? 'Gross Tuition' : 'Frais bruts'}</span>
+                          <span className="tabular-nums font-medium">{formatMoney(enrollGrossTuitionDzd, businessCurrency)}</span>
+                        </div>
+                        {enrollPromoDiscountDzd > 0 && (
+                          <div className="flex justify-between text-emerald-600">
+                            <span>{isAr ? 'تخفيض العرض الترويجي' : isEn ? 'Promotional Discount' : 'Remise promotionnelle'}</span>
+                            <span className="tabular-nums font-semibold">-{formatMoney(enrollPromoDiscountDzd, businessCurrency)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between font-semibold text-[var(--ink)] pt-1 border-t border-[var(--atr-divider)]">
+                          <span>{isAr ? 'المبلغ المستحق الصافي' : isEn ? 'Net Agreed Tuition' : 'Net convenu'}</span>
+                          <span className="tabular-nums">{formatMoney(enrollNetTuitionDzd, businessCurrency)}</span>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </>

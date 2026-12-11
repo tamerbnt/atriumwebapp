@@ -18,6 +18,8 @@ import {
   selectCurrentRentalPricingRulesFromState,
   selectCurrentRentalContractTemplatesFromState,
   selectCurrentBusinessConfigFromState,
+  selectCurrentBranchFromState,
+  selectCurrentCrmPartyLinksFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
@@ -44,6 +46,10 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import {
+  CheckoutPromotionsWidget,
+  useCheckoutPromotionEvaluation,
+} from '../../common/promotions/CheckoutPromotionsWidget';
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -72,6 +78,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     rentalPricingRules,
     rentalContractTemplates,
     currentBusinessConfig,
+    currentBranch,
+    crmPartyLinks,
   } = useAtriumSelector(
     (s) => ({
       rentableUnits: selectCurrentRentableUnitsFromState(s),
@@ -80,6 +88,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       rentalPricingRules: selectCurrentRentalPricingRulesFromState(s),
       rentalContractTemplates: selectCurrentRentalContractTemplatesFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentBranch: selectCurrentBranchFromState(s),
+      crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
     }),
     shallowEqualObjects
   );
@@ -92,7 +102,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     0,
     Number(currentBusinessConfig?.categorySettings?.turnoverBufferHours ?? 2)
   );
-  const { createRentalBooking, updateRentalBooking, createRentalRenter, allocateDocumentNumber } = useAtriumActions();
+  const {
+    createRentalBooking,
+    updateRentalBooking,
+    createRentalRenter,
+    allocateDocumentNumber,
+    recordPromotionRedemptions,
+  } = useAtriumActions();
 
   const todayStr = initialDate || new Date().toISOString().split('T')[0];
   const startHourStr = initialStartTime || '14:00';
@@ -123,6 +139,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [notes, setNotes] = useState('');
   const [selectedPricingRuleId, setSelectedPricingRuleId] = useState<string>('');
   const [useWeddingSchedule, setUseWeddingSchedule] = useState<boolean>(false);
+  const [bookingPromoCode, setBookingPromoCode] = useState<string>('');
 
   // Vehicle / Fleet / Gear inspection fields
   const [driverLicenseNumber, setDriverLicenseNumber] = useState('');
@@ -238,6 +255,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setMileageOut(defUnit?.odometerKm !== undefined ? String(defUnit.odometerKm) : '');
       setFuelOutPct(defUnit?.fuelLevelPct !== undefined ? String(defUnit.fuelLevelPct) : '');
     }
+    setBookingPromoCode('');
   }, [bookingToEdit, isOpen]);
 
   const handleSelectRenter = (renterId: string) => {
@@ -298,7 +316,28 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const durationHours = durationMeta.valid ? durationMeta.durationHours : 0;
   const baseAmount = pricingBreakdown.adjustedBaseDzd;
   const addonsTotal = pricingBreakdown.addonsTotalDzd;
-  const totalAmount = pricingBreakdown.totalDzd;
+  const rawTotalAmount = pricingBreakdown.totalDzd;
+  const linkedRenterPartyId = useMemo(() => {
+    if (!selectedRenterId) return undefined;
+    return crmPartyLinks.find((l) => !l.deletedAt && l.entityId === selectedRenterId)?.partyId;
+  }, [selectedRenterId, crmPartyLinks]);
+  const bookingPromoItemIds = useMemo(
+    () => (selectedUnit?.id ? [selectedUnit.id] : []),
+    [selectedUnit?.id]
+  );
+  const bookingPromoEval = useCheckoutPromotionEvaluation({
+    branchId: currentBranch?.id,
+    partyId: linkedRenterPartyId,
+    customerName: renterName,
+    subtotalHtDzd: !bookingToEdit ? rawTotalAmount : 0,
+    tvaRate: 0,
+    itemIds: bookingPromoItemIds,
+    manualCode: bookingPromoCode,
+  });
+  const bookingPromoDiscountDzd = !bookingToEdit
+    ? Math.min(rawTotalAmount, Math.max(0, Math.round(bookingPromoEval.totalDiscountHtDzd || 0)))
+    : 0;
+  const totalAmount = Math.max(0, rawTotalAmount - bookingPromoDiscountDzd);
   const balanceDue = Math.max(0, totalAmount - paidAmount);
 
   useEffect(() => {
@@ -467,8 +506,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       const allocatedContractRef = bookingToEdit
         ? undefined
         : allocateDocumentNumber('rental_contract', startDate, 'LOC').formattedNumber;
+      const promoNote =
+        !bookingToEdit && bookingPromoDiscountDzd > 0 && bookingPromoEval.appliedPromotions.length > 0
+          ? `[PROMO: ${bookingPromoEval.appliedPromotions.map((a) => `${a.promotion.name} -${a.discountDzd} DZD`).join(', ')}]`
+          : '';
       const mergedNotes = [
         allocatedContractRef ? `[${allocatedContractRef}]` : '',
+        promoNote,
         notes.trim(),
       ]
         .filter(Boolean)
@@ -518,6 +562,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       } else {
         const created = createRentalBooking(commonFields);
         saveSucceeded = Boolean(created);
+        if (created && bookingPromoEval.appliedPromotions.length > 0 && bookingPromoDiscountDzd > 0) {
+          recordPromotionRedemptions({
+            appliedPromotions: bookingPromoEval.appliedPromotions.map((a) => ({
+              promotionId: a.promotion.id,
+              discountDzd: a.discountDzd,
+            })),
+            sourceType: 'rental_booking',
+            sourceId: created.id,
+            partyId: linkedRenterPartyId,
+            customerName: renterName.trim(),
+            orderSubtotalHtDzd: rawTotalAmount,
+            tvaRate: 0,
+          });
+        }
       }
     };
 
@@ -1006,6 +1064,21 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </div>
             </div>
 
+            {!bookingToEdit && (
+              <CheckoutPromotionsWidget
+                branchId={currentBranch?.id}
+                partyId={linkedRenterPartyId}
+                customerName={renterName}
+                subtotalHtDzd={rawTotalAmount}
+                tvaRate={0}
+                itemIds={bookingPromoItemIds}
+                manualCode={bookingPromoCode}
+                onManualCodeChange={setBookingPromoCode}
+                evaluation={bookingPromoEval}
+                compact
+              />
+            )}
+
             <div
               data-sq="card"
               data-sq-border="none"
@@ -1036,6 +1109,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <span>{t('venue_modal_calc_addons')}</span>
                   <span className="font-medium text-[var(--ink)] tabular-nums">
                     +{formatCurrencyAmount(addonsTotal, selectedUnit?.currency)}
+                  </span>
+                </div>
+              )}
+              {bookingPromoDiscountDzd > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span>
+                    {language === 'ar'
+                      ? 'تخفيض العرض الترويجي'
+                      : language === 'fr'
+                      ? 'Remise promotionnelle'
+                      : 'Promotional Discount'}
+                  </span>
+                  <span className="font-semibold tabular-nums">
+                    -{formatCurrencyAmount(bookingPromoDiscountDzd, selectedUnit?.currency)}
                   </span>
                 </div>
               )}

@@ -165,20 +165,7 @@ export const ContractorDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="contractor-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor ? (
-            <AtriumButton
-              variant="primary"
-              size="md"
-              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setIsModalOpen(true)}
-            >
-              {localizeText(language, 'Nouveau chantier', 'New Project', 'ورشة جديدة')}
-            </AtriumButton>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('contractor', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

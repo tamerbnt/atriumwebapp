@@ -166,6 +166,20 @@ import { StaffAttendanceSubView } from '../../components/common/staff/StaffAtten
 import { StaffPayrollSubView } from '../../components/common/staff/StaffPayrollSubView';
 import { PayslipPrintModal } from '../../components/common/staff/PayslipPrintModal';
 import { getLocalCodeBaselineStatutoryRate } from '../../lib/supabase/services/referenceDataService';
+import {
+  computeSinglePromotionDiscountDzd,
+  evaluateApplicablePromotions,
+  getPromotionEffectiveStatus,
+  validateCategoryPromotion,
+} from '../../utils/promotionsEngine';
+import {
+  isPromotionsFormuleEligibleCategory,
+  PROMOTION_ELIGIBLE_CATEGORIES,
+} from '../../utils/settingsPolicyResolver';
+import { PromotionsSettingsPanel } from '../../components/screens/settings/PromotionsSettingsPanel';
+import { useSettingsExpandGroup } from '../../components/screens/settings/SettingsAccordionRow';
+import { CheckoutPromotionsWidget } from '../../components/common/promotions/CheckoutPromotionsWidget';
+import type { BusinessCategory, CategoryPromotion, PromotionRedemption } from '../../types/index';
 
 // --- Source: phase3OperationsDepth.test.tsx ---
 describe("phase3OperationsDepth.test.tsx", () => {
@@ -7936,7 +7950,7 @@ describe('Phase 4: 160 Trade Presets Integration (Store + Onboarding + Settings)
     expect(terminologies.facility.toLowerCase()).toContain('dev web');
   });
 
-  it('switches trade preset on existing business via applyTradePreset and surfaces it in SettingsFormulesTab', () => {
+  it('switches trade preset on existing business via applyTradePreset and keeps Préréglage Métier hidden in SettingsFormulesTab', () => {
     atriumActions.completeOnboarding({
       fullName: 'Samir Retail',
       email: 'samir.retail@example.dz',
@@ -7960,9 +7974,12 @@ describe('Phase 4: 160 Trade Presets Integration (Store + Onboarding + Settings)
     expect(updatedConfig).toBeTruthy();
     expect(updatedConfig?.tradePresetId).toBe('trade_clothing_boutique');
 
+    const { state } = snapshotStore();
+    const formules = selectCurrentFormulesFromState(state);
+    expect(formules.length).toBeGreaterThan(0);
+
     const html = renderToStaticMarkup(<SettingsFormulesTab />);
-    expect(html).toContain('Préréglage Métier');
-    expect(html).toContain('Boutique de Prêt-à-Porter');
+    expect(html).not.toContain('Préréglage Métier');
     expect(html).not.toContain('undefined');
     expect(html).not.toContain('NaN');
   });
@@ -8442,4 +8459,367 @@ describe('Step 7b Workforce Payroll & Attendance Workflows', () => {
     expect(storedRun?.status).toBe('draft');
   });
 });
+});
+
+describe('Promotions & Discounts Formule + Settings & Eligibility Workflows', () => {
+  beforeEach(() => {
+    clearOfflineQueue();
+    clearQuarantinedMutations();
+    if (typeof localStorage !== 'undefined') {
+      localStorage.clear();
+    }
+    atriumActions.resetAllData();
+    setLanguageAction('fr');
+    const pinResult = loginWithPinAction('1234');
+    expect(pinResult.success).toBe(true);
+  });
+
+  it('enforces category eligibility strictly on the 7 core commercial verticals and hides UI on ineligible verticals', () => {
+    const eligible: BusinessCategory[] = [
+      'pos_inventory',
+      'membership_session',
+      'appointment_service',
+      'rental_booking',
+      'education_cohort',
+      'trading_commercial',
+      'auto_garage',
+    ];
+    const ineligible: BusinessCategory[] = [
+      'project_milestone',
+      'freelance_solo',
+      'medical_clinic',
+      'legal_accounting',
+      'manufacturing_production',
+      'construction_contractor',
+      'real_estate',
+      'logistics_delivery',
+      'agriculture_farming',
+    ];
+
+    expect(PROMOTION_ELIGIBLE_CATEGORIES.size).toBe(7);
+    for (const cat of eligible) {
+      expect(isPromotionsFormuleEligibleCategory(cat)).toBe(true);
+    }
+    for (const cat of ineligible) {
+      expect(isPromotionsFormuleEligibleCategory(cat)).toBe(false);
+    }
+
+    const medicalBiz = getGlobalState().businesses.find((b) => b.category === 'medical_clinic');
+    expect(medicalBiz).toBeTruthy();
+    if (medicalBiz) switchBusinessAction(medicalBiz.id);
+
+    const IneligibleHost: React.FC = () => {
+      const expandGroup = useSettingsExpandGroup();
+      return (
+        <>
+          <PromotionsSettingsPanel canEdit expandGroup={expandGroup} />
+          <CheckoutPromotionsWidget
+            subtotalHtDzd={10000}
+            manualCode=""
+            onManualCodeChange={() => {}}
+          />
+        </>
+      );
+    };
+    const ineligibleHtml = renderToStaticMarkup(<IneligibleHost />);
+    expect(ineligibleHtml).toBe('');
+  });
+
+  it('validates promotion form fields cleanly (duplicate code, percent > 100, missing code, time window)', () => {
+    const existing: CategoryPromotion[] = [
+      {
+        id: 'promo_existing_1',
+        accountId: 'acc_demo',
+        businessId: 'biz_pos',
+        category: 'pos_inventory',
+        code: 'EID20',
+        name: 'Eid Promo',
+        discountType: 'percent',
+        discountValue: 20,
+        minOrderAmountDzd: 0,
+        appliesTo: 'all',
+        targetIds: [],
+        autoApply: false,
+        stackable: false,
+        usedCount: 0,
+        isActive: true,
+        taxDiscountMode: 'pre_tax_discount',
+        currency: 'DZD',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ];
+
+    const missingCodeErrors = validateCategoryPromotion(
+      {
+        code: '',
+        name: 'Promo Sans Code',
+        discountType: 'percent',
+        discountValue: 15,
+        minOrderAmountDzd: 0,
+        appliesTo: 'all',
+        autoApply: false,
+      },
+      existing,
+      null,
+      'fr'
+    );
+    expect(missingCodeErrors.code).toBeTruthy();
+
+    const invalidPercentAndDup = validateCategoryPromotion(
+      {
+        code: 'eid20',
+        name: 'Dup + 120%',
+        discountType: 'percent',
+        discountValue: 120,
+        minOrderAmountDzd: 0,
+        appliesTo: 'all',
+        autoApply: false,
+        validFrom: '2026-06-10',
+        validTo: '2026-06-05',
+        happyHourStart: '18:00',
+        happyHourEnd: '14:00',
+      },
+      existing,
+      null,
+      'fr'
+    );
+    expect(invalidPercentAndDup.code).toBeTruthy();
+    expect(invalidPercentAndDup.discountValue).toBeTruthy();
+    expect(invalidPercentAndDup.validTo).toBeTruthy();
+    expect(invalidPercentAndDup.happyHourStart).toBeTruthy();
+  });
+
+  it('evaluates auto-apply vs manual codes, conflict-safe stacking, DGI pre-tax HT reduction before TVA, and quotas', () => {
+    const now = new Date('2026-05-15T15:30:00Z');
+    const makePromo = (overrides: Partial<CategoryPromotion>): CategoryPromotion => ({
+      id: `p_${Math.random().toString(36).slice(2, 7)}`,
+      accountId: 'acc_demo',
+      businessId: 'biz_pos',
+      category: 'pos_inventory',
+      name: 'Offer',
+      discountType: 'percent',
+      discountValue: 10,
+      minOrderAmountDzd: 0,
+      appliesTo: 'all',
+      targetIds: [],
+      autoApply: true,
+      stackable: true,
+      usedCount: 0,
+      isActive: true,
+      taxDiscountMode: 'pre_tax_discount',
+      currency: 'DZD',
+      createdAt: '2026-05-01T00:00:00Z',
+      updatedAt: '2026-05-01T00:00:00Z',
+      ...overrides,
+    });
+
+    const autoStack = makePromo({
+      id: 'p_auto_stack',
+      name: 'Auto 10%',
+      discountType: 'percent',
+      discountValue: 10,
+      autoApply: true,
+      stackable: true,
+    });
+    const autoExclusive = makePromo({
+      id: 'p_auto_excl',
+      name: 'Auto Exclusive 2500 DZD',
+      discountType: 'fixed_amount',
+      discountValue: 2500,
+      autoApply: true,
+      stackable: false,
+    });
+    const manualStack = makePromo({
+      id: 'p_man_stack',
+      code: 'VIP500',
+      name: 'VIP 500 DZD',
+      discountType: 'fixed_amount',
+      discountValue: 500,
+      autoApply: false,
+      stackable: true,
+      usageLimitTotal: 5,
+      usageLimitPerCustomer: 1,
+    });
+    const manualExclusive = makePromo({
+      id: 'p_man_excl',
+      code: 'MEGA30',
+      name: 'Mega 30%',
+      discountType: 'percent',
+      discountValue: 30,
+      maxDiscountCapDzd: 3500,
+      autoApply: false,
+      stackable: false,
+    });
+
+    // 1. Auto-only: best exclusive (2500) beats stackable (10% of 10000 = 1000)
+    const autoOnly = evaluateApplicablePromotions({
+      promotions: [autoStack, autoExclusive, manualStack, manualExclusive],
+      category: 'pos_inventory',
+      subtotalHtDzd: 10000,
+      tvaRate: 19,
+      now,
+    });
+    expect(autoOnly.appliedPromotions.map((a) => a.promotion.id)).toEqual(['p_auto_excl']);
+    expect(autoOnly.totalDiscountHtDzd).toBe(2500);
+    expect(autoOnly.netSubtotalHtDzd).toBe(7500);
+    expect(autoOnly.originalTvaDzd).toBe(1900);
+    expect(autoOnly.netTvaDzd).toBe(1425);
+    expect(autoOnly.tvaSavedDzd).toBe(475);
+    expect(autoOnly.netPayableTtcDzd).toBe(8925);
+
+    // 2. Stackable manual code combines only with stackable auto offer (never with exclusive auto)
+    const stacked = evaluateApplicablePromotions({
+      promotions: [autoStack, autoExclusive, manualStack],
+      category: 'pos_inventory',
+      subtotalHtDzd: 10000,
+      tvaRate: 19,
+      manualCode: 'vip500',
+      now,
+    });
+    expect(stacked.appliedPromotions.map((a) => a.promotion.id)).toEqual([
+      'p_man_stack',
+      'p_auto_stack',
+    ]);
+    // 500 fixed first -> 9500 remaining -> 10% of 9500 = 950 -> total 1450
+    expect(stacked.totalDiscountHtDzd).toBe(1450);
+    expect(stacked.netSubtotalHtDzd).toBe(8550);
+
+    // 3. Exclusive manual code suppresses stackable auto offers & honors maxDiscountCapDzd
+    const exclManual = evaluateApplicablePromotions({
+      promotions: [autoStack, manualExclusive],
+      category: 'pos_inventory',
+      subtotalHtDzd: 20000,
+      tvaRate: 19,
+      manualCode: 'MEGA30',
+      now,
+    });
+    expect(exclManual.appliedPromotions.map((a) => a.promotion.id)).toEqual(['p_man_excl']);
+    expect(computeSinglePromotionDiscountDzd(manualExclusive, 20000)).toBe(3500);
+    expect(exclManual.totalDiscountHtDzd).toBe(3500);
+
+    // 4. Per-customer quota exhaustion blocks repeat manual code use for the same party
+    const pastRedemption: PromotionRedemption = {
+      id: 'pr_1',
+      accountId: 'acc_demo',
+      businessId: 'biz_pos',
+      promotionId: 'p_man_stack',
+      promotionName: 'VIP 500 DZD',
+      partyId: 'party_karim',
+      sourceType: 'pos_sale',
+      sourceId: 'sale_1',
+      orderSubtotalHtDzd: 10000,
+      discountAppliedDzd: 500,
+      tvaRate: 19,
+      tvaSavedDzd: 95,
+      netPayableTtcDzd: 11305,
+      redeemedAt: '2026-05-10T10:00:00Z',
+    };
+    const repeatBlocked = evaluateApplicablePromotions({
+      promotions: [manualStack],
+      redemptions: [pastRedemption],
+      category: 'pos_inventory',
+      partyId: 'party_karim',
+      subtotalHtDzd: 10000,
+      tvaRate: 19,
+      manualCode: 'VIP500',
+      now,
+    });
+    expect(repeatBlocked.manualCodeError).toBeTruthy();
+    expect(repeatBlocked.appliedPromotions).toHaveLength(0);
+
+    // 5. Global quota reached marks status as exhausted
+    expect(getPromotionEffectiveStatus({ ...manualStack, usedCount: 5 }, now)).toBe('exhausted');
+  });
+
+  it('persists store promotion CRUD, increments usedCount on checkout redemption, and guards referenced deletions', () => {
+    const posBiz = getGlobalState().businesses.find((b) => b.category === 'pos_inventory');
+    expect(posBiz).toBeTruthy();
+    if (posBiz) switchBusinessAction(posBiz.id);
+
+    const created = atriumActions.addCategoryPromotion({
+      branchId: null,
+      code: 'RENTREE15',
+      name: 'Rentrée -15%',
+      discountType: 'percent',
+      discountValue: 15,
+      maxDiscountCapDzd: 3000,
+      minOrderAmountDzd: 1000,
+      appliesTo: 'all',
+      targetIds: [],
+      autoApply: true,
+      stackable: false,
+      currency: 'DZD',
+      isActive: true,
+    });
+    expect(created).toBeTruthy();
+    expect(created?.code).toBe('RENTREE15');
+    expect(created?.taxDiscountMode).toBe('pre_tax_discount');
+
+    // Render Settings + Checkout widget on eligible business
+    const EligibleHost: React.FC = () => {
+      const expandGroup = useSettingsExpandGroup();
+      return (
+        <>
+          <PromotionsSettingsPanel canEdit expandGroup={expandGroup} />
+          <CheckoutPromotionsWidget
+            subtotalHtDzd={10000}
+            tvaRate={19}
+            manualCode=""
+            onManualCodeChange={() => {}}
+          />
+        </>
+      );
+    };
+    const eligibleHtml = renderToStaticMarkup(<EligibleHost />);
+    expect(eligibleHtml).toContain('RENTREE15');
+    expect(eligibleHtml).toContain('Rentrée -15%');
+    expect(eligibleHtml).not.toContain('NaN');
+
+    // Toggle active status
+    const toggled = atriumActions.toggleCategoryPromotionActive(created!.id);
+    expect(toggled?.isActive).toBe(false);
+    atriumActions.toggleCategoryPromotionActive(created!.id);
+
+    // Record checkout redemption
+    const redemptions = atriumActions.recordPromotionRedemptions({
+      appliedPromotions: [{ promotionId: created!.id, discountDzd: 1500 }],
+      sourceType: 'pos_sale',
+      sourceId: 'sale_promo_1',
+      customerName: 'Amine',
+      orderSubtotalHtDzd: 10000,
+      tvaRate: 19,
+    });
+    expect(redemptions).toHaveLength(1);
+    expect(redemptions[0].tvaSavedDzd).toBe(285);
+    expect(redemptions[0].netPayableTtcDzd).toBe(10115);
+
+    const afterState = getGlobalState();
+    const updatedPromo = afterState.categoryPromotions.find((p) => p.id === created!.id);
+    expect(updatedPromo?.usedCount).toBe(1);
+
+    // Redeemed promotion cannot be hard-deleted
+    const blockedDelete = atriumActions.deleteCategoryPromotion(created!.id);
+    expect(blockedDelete.success).toBe(false);
+    expect(blockedDelete.blockedByReferences).toBe(true);
+
+    // Unredeemed promotion deletes cleanly
+    const unused = atriumActions.addCategoryPromotion({
+      branchId: null,
+      code: 'TEMP10',
+      name: 'Temp 10%',
+      discountType: 'percent',
+      discountValue: 10,
+      minOrderAmountDzd: 0,
+      appliesTo: 'all',
+      targetIds: [],
+      autoApply: false,
+      stackable: true,
+      currency: 'DZD',
+      isActive: true,
+    });
+    expect(unused).toBeTruthy();
+    const cleanDelete = atriumActions.deleteCategoryPromotion(unused!.id);
+    expect(cleanDelete.success).toBe(true);
+  });
 });

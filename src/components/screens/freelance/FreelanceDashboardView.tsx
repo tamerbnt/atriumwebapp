@@ -197,34 +197,7 @@ export const FreelanceDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="freelance-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          <div className="flex items-center gap-2 flex-wrap max-w-full">
-            {freelanceInvoices[0] && (
-              <AtriumButton
-                variant="outline"
-                size="md"
-                icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setSelectedInvoice(freelanceInvoices[0])}
-              >
-                {localizeText(language, 'Dernière facture', 'Latest Invoice', 'آخر فاتورة')}
-              </AtriumButton>
-            )}
-            {!isReadOnlyAuditor && (
-              <AtriumButton
-                variant="primary"
-                size="md"
-                icon={timerActive ? <Pause size={16} strokeWidth={2} aria-hidden="true" /> : <Play size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={handleTimerToggle}
-              >
-                {timerActive
-                  ? localizeText(language, 'Pause Chrono', 'Pause Timer', 'إيقاف المؤقت')
-                  : localizeText(language, 'Démarrer Chrono', 'Start Timer', 'بدء المؤقت')}
-              </AtriumButton>
-            )}
-          </div>
-        }
-      />
+      <DashboardHeader />
 
       <DashboardPod title={getDashboardPodTitle('freelance', 'kpis', language)}>
         <DashboardPodGrid layout="equal">
