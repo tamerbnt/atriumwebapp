@@ -46,7 +46,6 @@ import {
   HomeHeroRow,
   HomeOperationalRow,
   HomeLiveHistoryPod,
-  HomeSetupPod,
   HomePreviewCard,
   HomeKioskCard,
   HomeAnchorCard,
@@ -383,6 +382,8 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
           }
         />
 
+        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
         <HomeOperationalRow title={l3(language, 'Espaces Autorisés', 'Staff Workspaces', 'المساحات المتاحة')}>
           <HomeKioskCard
             config={{
@@ -427,15 +428,28 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
             }}
           />
         </HomeOperationalRow>
-
-        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-        <HomeSetupPod roleKey={role} />
       </HomeShell>
     );
   }
 
-  // OWNER / MANAGER / AUDITOR ROLE HOME (4-Row Bento Home)
+  // OWNER / MANAGER / AUDITOR ROLE HOME
+  const ownerPriorityCard = (
+    <HomePreviewCard
+      config={{
+        id: 'gym-schedule',
+        tone: 'brown',
+        title: l3(language, 'Planning & Séances', 'Classes & Schedule', 'جدول الحصص'),
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: schedule.length,
+        countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
+        items: scheduleRows,
+        targetScreen: 'scheduler',
+        emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
+        emptyCtaLabel: l3(language, 'Planifier', 'Schedule', 'برمجة حصة'),
+      }}
+    />
+  );
+
   return (
     <HomeShell
       roleKey={role}
@@ -525,25 +539,15 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
           />
         }
         priorityTitle={l3(language, 'Planning & Séances du Jour', 'Today Priority Schedule', 'أولويات الحصص اليوم')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'gym-schedule',
-              tone: 'brown',
-              title: l3(language, 'Planning & Séances', 'Classes & Schedule', 'جدول الحصص'),
-              icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: schedule.length,
-              countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
-              items: scheduleRows,
-              targetScreen: 'scheduler',
-              emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
-              emptyCtaLabel: l3(language, 'Planifier', 'Schedule', 'برمجة حصة'),
-            }}
-          />
-        }
+        priorityChildren={ownerPriorityCard}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces du Club', 'Club Workspaces', 'أقسام النادي')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces du Club', 'Club Workspaces', 'أقسام النادي')}
+        displacedPriorityCard={ownerPriorityCard}
+      >
         <HomePreviewCard
           config={{
             id: 'gym-members-main',
@@ -607,20 +611,16 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };
 
 // ============================================================================
-// 2. APPOINTMENT & SALON (appointment_service) — 4-Row Bento Home
+// 2. APPOINTMENT & SALON (appointment_service)
 // ============================================================================
 export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) => {
   const { language } = useTranslation();
-  const { role, currency, branchName, appointments, members, services, staff } = useAtriumSelector(
+  const { role, currency, branchName, appointments, members, services, staff, sales } = useAtriumSelector(
     (s) => ({
       role: s.activeAppointmentRole || 'owner',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
@@ -629,6 +629,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
       members: selectCurrentMembersFromState(s),
       services: selectCurrentServicesFromState(s),
       staff: selectCurrentStaffFromState(s),
+      sales: selectCurrentSalesFromState(s),
     }),
     shallowEqualObjects
   );
@@ -701,8 +702,11 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
         branchName,
         role,
         appointments,
+        sales,
+        staff,
+        members,
       }),
-    [language, currency, branchName, role, appointments]
+    [language, currency, branchName, role, appointments, sales, staff, members]
   );
 
   const quickActions: HomeQuickAction[] = [
@@ -794,6 +798,8 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
           }
         />
 
+        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
         <HomeOperationalRow title={l3(language, 'Agenda & Fichier Clients', 'Salon Spaces', 'أقسام الصالون')}>
           <HomeKioskCard
             config={{
@@ -838,13 +844,26 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
             }}
           />
         </HomeOperationalRow>
-
-        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-        <HomeSetupPod roleKey={role} />
       </HomeShell>
     );
   }
+
+  const ownerPriorityCard = (
+    <HomePreviewCard
+      config={{
+        id: 'salon-services',
+        tone: 'brown',
+        title: l3(language, 'Carte des Prestations', 'Service Menu', 'قائمة الخدمات'),
+        icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: services.length,
+        countLabel: `${services.length} ${l3(language, 'soins', 'services', 'خدمة')}`,
+        items: serviceRows,
+        targetScreen: 'shop',
+        emptyTitle: l3(language, 'Aucune prestation configurée.', 'No services configured.', 'لا توجد خدمات مضافة.'),
+        emptyCtaLabel: l3(language, 'Configurer la carte', 'Manage menu', 'إدارة الخدمات'),
+      }}
+    />
+  );
 
   return (
     <HomeShell
@@ -891,25 +910,15 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
           />
         }
         priorityTitle={l3(language, 'Carte & Prestations Phares', 'Featured Service Menu', 'الخدمات والأسعار')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'salon-services',
-              tone: 'brown',
-              title: l3(language, 'Carte des Prestations', 'Service Menu', 'قائمة الخدمات'),
-              icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: services.length,
-              countLabel: `${services.length} ${l3(language, 'soins', 'services', 'خدمة')}`,
-              items: serviceRows,
-              targetScreen: 'shop',
-              emptyTitle: l3(language, 'Aucune prestation configurée.', 'No services configured.', 'لا توجد خدمات مضافة.'),
-              emptyCtaLabel: l3(language, 'Configurer la carte', 'Manage menu', 'إدارة الخدمات'),
-            }}
-          />
-        }
+        priorityChildren={ownerPriorityCard}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces du Salon', 'Salon Workspaces', 'أقسام الصالون')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces du Salon', 'Salon Workspaces', 'أقسام الصالون')}
+        displacedPriorityCard={ownerPriorityCard}
+      >
         <HomePreviewCard
           config={{
             id: 'salon-scheduler',
@@ -989,20 +998,16 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };
 
 // ============================================================================
-// 3. POS & INVENTORY (pos_inventory) — 4-Row Bento Home
+// 3. POS & INVENTORY (pos_inventory)
 // ============================================================================
 export const PosHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
-  const { role, currency, branchName, products, sales, parkedOrders, staff } = useAtriumSelector(
+  const { role, currency, branchName, products, sales, parkedOrders, staff, members } = useAtriumSelector(
     (s) => ({
       role: s.activePosRole || 'owner',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
@@ -1011,6 +1016,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
       sales: selectCurrentSalesFromState(s),
       parkedOrders: selectCurrentParkedOrdersFromState(s),
       staff: selectCurrentStaffFromState(s),
+      members: selectCurrentMembersFromState(s),
     }),
     shallowEqualObjects
   );
@@ -1079,8 +1085,10 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
         sales,
         parkedOrders,
         products,
+        staff,
+        members,
       }),
-    [language, currency, branchName, sales, parkedOrders, products]
+    [language, currency, branchName, sales, parkedOrders, products, staff, members]
   );
 
   const quickActions: HomeQuickAction[] = [
@@ -1204,6 +1212,8 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
           }
         />
 
+        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
         <HomeOperationalRow title={l3(language, 'Commandes & Rayon', 'Store Modules', 'المخزون والفريق')}>
           <HomeKioskCard
             config={{
@@ -1246,13 +1256,26 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
             }}
           />
         </HomeOperationalRow>
-
-        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-        <HomeSetupPod roleKey={role} />
       </HomeShell>
     );
   }
+
+  const ownerPriorityCard = (
+    <HomePreviewCard
+      config={{
+        id: 'pos-parked',
+        tone: 'brown',
+        title: l3(language, 'Paniers Suspendus & Caisse', 'Live Register & Parked', 'الصندوق والطلبات المعلقة'),
+        icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: parkedOrders.length,
+        countLabel: `${parkedOrders.length} ${l3(language, 'suspendus', 'parked', 'معلق')}`,
+        items: parkedRows,
+        targetScreen: 'shop',
+        emptyTitle: l3(language, 'Aucun panier en attente.', 'No parked carts right now.', 'لا توجد سلال معلقة.'),
+        emptyCtaLabel: l3(language, 'Ouvrir la caisse', 'Open register', 'فتح الصندوق'),
+      }}
+    />
+  );
 
   return (
     <HomeShell
@@ -1314,25 +1337,15 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
           />
         }
         priorityTitle={l3(language, 'Paniers Suspendus & Comptoir', 'Live Register & Parked', 'الصندوق والطلبات المعلقة')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'pos-parked',
-              tone: 'brown',
-              title: l3(language, 'Paniers Suspendus & Caisse', 'Live Register & Parked', 'الصندوق والطلبات المعلقة'),
-              icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: parkedOrders.length,
-              countLabel: `${parkedOrders.length} ${l3(language, 'suspendus', 'parked', 'معلق')}`,
-              items: parkedRows,
-              targetScreen: 'shop',
-              emptyTitle: l3(language, 'Aucun panier en attente.', 'No parked carts right now.', 'لا توجد سلال معلقة.'),
-              emptyCtaLabel: l3(language, 'Ouvrir la caisse', 'Open register', 'فتح الصندوق'),
-            }}
-          />
-        }
+        priorityChildren={ownerPriorityCard}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Magasin', 'Store Workspaces', 'أقسام المتجر')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Magasin', 'Store Workspaces', 'أقسام المتجر')}
+        displacedPriorityCard={ownerPriorityCard}
+      >
         <HomePreviewCard
           config={{
             id: 'pos-inventory',
@@ -1399,10 +1412,6 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };
@@ -1500,8 +1509,10 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
         sessions,
         admissions,
         enrollments,
+        cohorts,
+        students,
       }),
-    [language, currency, branchName, role, sessions, admissions, enrollments]
+    [language, currency, branchName, role, sessions, admissions, enrollments, cohorts, students]
   );
 
   const quickActions: HomeQuickAction[] = [
@@ -1593,6 +1604,8 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
           }
         />
 
+        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
         <HomeOperationalRow title={l3(language, 'Classes & Apprenants', 'Classes & Learners', 'الأفواج والطلبة')}>
           <HomeKioskCard
             config={{
@@ -1635,13 +1648,26 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
             }}
           />
         </HomeOperationalRow>
-
-        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-        <HomeSetupPod roleKey={role} />
       </HomeShell>
     );
   }
+
+  const ownerPriorityCard = (
+    <HomePreviewCard
+      config={{
+        id: 'edu-sessions',
+        tone: 'brown',
+        title: l3(language, 'Emploi du Temps', 'Timetable & Rooms', 'جدول الحصص والقاعات'),
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: sessions.length,
+        countLabel: `${sessions.length} ${l3(language, 'séances', 'sessions', 'حصص')}`,
+        items: sessionRows,
+        targetScreen: 'scheduler',
+        emptyTitle: l3(language, 'Aucune séance planifiée.', 'No sessions yet.', 'لا توجد حصص بعد.'),
+        emptyCtaLabel: l3(language, 'Planifier', 'Open timetable', 'فتح الجدول'),
+      }}
+    />
+  );
 
   return (
     <HomeShell
@@ -1716,25 +1742,15 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
           />
         }
         priorityTitle={l3(language, 'Emploi du Temps & Salles', 'Today Class Schedule', 'جدول الحصص اليوم')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'edu-sessions',
-              tone: 'brown',
-              title: l3(language, 'Emploi du Temps', 'Timetable & Rooms', 'جدول الحصص والقاعات'),
-              icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: sessions.length,
-              countLabel: `${sessions.length} ${l3(language, 'séances', 'sessions', 'حصص')}`,
-              items: sessionRows,
-              targetScreen: 'scheduler',
-              emptyTitle: l3(language, 'Aucune séance planifiée.', 'No sessions yet.', 'لا توجد حصص بعد.'),
-              emptyCtaLabel: l3(language, 'Planifier', 'Open timetable', 'فتح الجدول'),
-            }}
-          />
-        }
+        priorityChildren={ownerPriorityCard}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Académie', 'Academy Workspaces', 'أقسام الأكاديمية')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Académie', 'Academy Workspaces', 'أقسام الأكاديمية')}
+        displacedPriorityCard={ownerPriorityCard}
+      >
         <HomePreviewCard
           config={{
             id: 'edu-students',
@@ -1802,10 +1818,6 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };

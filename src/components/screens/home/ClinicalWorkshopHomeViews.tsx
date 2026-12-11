@@ -32,7 +32,6 @@ import {
   HomeHeroRow,
   HomeOperationalRow,
   HomeLiveHistoryPod,
-  HomeSetupPod,
   HomePreviewCard,
   HomeKioskCard,
   HomeAnchorCard,
@@ -177,8 +176,11 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
         appointments,
         prescriptions,
         chifaClaims,
+        isEmergencyAlarmActive,
+        consumables,
+        patients,
       }),
-    [language, currency, branchName, consultations, appointments, prescriptions, chifaClaims]
+    [language, currency, branchName, consultations, appointments, prescriptions, chifaClaims, isEmergencyAlarmActive, consumables, patients]
   );
 
   const quickActions: HomeQuickAction[] = [
@@ -205,11 +207,28 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
     },
   ];
 
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'med-agenda',
+        tone: 'brown',
+        title: l3(language, 'Agenda & Rendez-vous', 'Doctor Agenda', 'مواعيد العيادة'),
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: appointments.length,
+        items: agendaRows,
+        targetScreen: 'agenda',
+        emptyTitle: l3(language, 'Aucun rendez-vous prévu.', 'No appointments scheduled.', 'لا توجد مواعيد.'),
+        emptyCtaLabel: l3(language, 'Ouvrir agenda', 'Open agenda', 'فتح المواعيد'),
+      }}
+    />
+  );
+
   return (
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
+      setupOverrides={{ medicalConsultations: consultations }}
       testId="home-medical"
     >
       <HomeHeroRow
@@ -252,24 +271,15 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
           />
         }
         priorityTitle={l3(language, 'Agenda & Rendez-vous du Jour', 'Doctor Priority Agenda', 'أولويات مواعيد الأطباء')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'med-agenda',
-              tone: 'brown',
-              title: l3(language, 'Agenda & Rendez-vous', 'Doctor Agenda', 'مواعيد العيادة'),
-              icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: appointments.length,
-              items: agendaRows,
-              targetScreen: 'agenda',
-              emptyTitle: l3(language, 'Aucun rendez-vous prévu.', 'No appointments scheduled.', 'لا توجد مواعيد.'),
-              emptyCtaLabel: l3(language, 'Ouvrir agenda', 'Open agenda', 'فتح المواعيد'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Cliniques', 'Clinical Spaces', 'أقسام العيادة')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Cliniques', 'Clinical Spaces', 'أقسام العيادة')}
+        displacedPriorityCard={priorityCardNode}
+      >
         <HomePreviewCard
           config={{
             id: 'med-queue',
@@ -327,13 +337,6 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod
-        roleKey={role}
-        setupOverrides={{ medicalConsultations: consultations }}
-      />
     </HomeShell>
   );
 };
@@ -423,8 +426,10 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
         orders,
         invoices,
         parts,
+        bays,
+        vehicles,
       }),
-    [language, currency, branchName, role, orders, invoices, parts]
+    [language, currency, branchName, role, orders, invoices, parts, bays, vehicles]
   );
 
   const isTech = role === 'mecanicien';
@@ -469,6 +474,30 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
       ? ('finance' as const)
       : ('dashboard' as const);
 
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'gar-bays',
+        tone: 'brown',
+        title: l3(language, 'État des Ponts & Flottes', 'Workshop Bays Status', 'حالة الأرصفة والأساطيل'),
+        icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: bays.length,
+        items: bays.slice(0, 4).map((b) => ({
+          id: b.id,
+          primary: b.name,
+          secondary: b.assignedTechnicianName || b.bayType,
+          trailing: b.isOccupied
+            ? l3(language, 'Occupé', 'Busy', 'مشغول')
+            : l3(language, 'Libre', 'Free', 'متاح'),
+          statusTone: b.isOccupied ? 'warning' : 'positive',
+        })),
+        targetScreen: 'scheduler',
+        emptyTitle: l3(language, 'Aucun pont configuré.', 'No workshop bays listed.', 'لا توجد أرصفة.'),
+        emptyCtaLabel: l3(language, 'Ouvrir ponts', 'Open bays', 'فتح الأرصفة'),
+      }}
+    />
+  );
+
   return (
     <HomeShell
       roleKey={role}
@@ -481,6 +510,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
           ? l3(language, 'Magasin Pièces', 'Parts Queue', 'قطع الغيار')
           : undefined
       }
+      setupOverrides={{ garageOrders: orders }}
       testId={`home-garage-${role}`}
     >
       <HomeHeroRow
@@ -559,32 +589,15 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
           />
         }
         priorityTitle={l3(language, 'État des Ponts & Travaux', 'Priority Workshop Bays', 'أولويات أرصفة الورشة')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'gar-bays',
-              tone: 'brown',
-              title: l3(language, 'État des Ponts & Flottes', 'Workshop Bays Status', 'حالة الأرصفة والأساطيل'),
-              icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: bays.length,
-              items: bays.slice(0, 4).map((b) => ({
-                id: b.id,
-                primary: b.name,
-                secondary: b.assignedTechnicianName || b.bayType,
-                trailing: b.isOccupied
-                  ? l3(language, 'Occupé', 'Busy', 'مشغول')
-                  : l3(language, 'Libre', 'Free', 'متاح'),
-                statusTone: b.isOccupied ? 'warning' : 'positive',
-              })),
-              targetScreen: 'scheduler',
-              emptyTitle: l3(language, 'Aucun pont configuré.', 'No workshop bays listed.', 'لا توجد أرصفة.'),
-              emptyCtaLabel: l3(language, 'Ouvrir ponts', 'Open bays', 'فتح الأرصفة'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Atelier Auto', 'Garage Workspaces', 'أقسام الورشة')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Atelier Auto', 'Garage Workspaces', 'أقسام الورشة')}
+        displacedPriorityCard={priorityCardNode}
+      >
         <HomePreviewCard
           config={{
             id: 'gar-orders',
@@ -646,13 +659,6 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
           />
         )}
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod
-        roleKey={role}
-        setupOverrides={{ garageOrders: orders }}
-      />
     </HomeShell>
   );
 };
@@ -756,8 +762,10 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
         quittances,
         mandates,
         inspections,
+        leases,
+        properties,
       }),
-    [language, currency, branchName, role, visits, quittances, mandates, inspections]
+    [language, currency, branchName, role, visits, quittances, mandates, inspections, leases, properties]
   );
 
   const isNegociateur = role === 'negociateur';
@@ -800,11 +808,40 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
       : []),
   ];
 
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 're-side-activity',
+        tone: 'brown',
+        title: isLocatif
+          ? l3(language, 'États des Lieux', 'Property Inspections', 'معاينة العقارات')
+          : l3(language, 'Bons de Visite GPS', 'Signed Visit Slips', 'وصولات الزيارة'),
+        icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: isLocatif ? inspections.length : visits.length,
+        items: isLocatif
+          ? inspections.slice(0, 4).map((ins) => ({
+              id: ins.id,
+              primary: ins.propertyTitle,
+              secondary: `${ins.inspectionDate} · ${ins.generalCondition}`,
+              trailing: ins.isSigned
+                ? l3(language, 'Signé', 'Signed', 'موقع')
+                : l3(language, 'Brouillon', 'Draft', 'مسودة'),
+              statusTone: ins.isSigned ? 'positive' : 'warning',
+            }))
+          : visitRows,
+        targetScreen: isNotaireCompta ? 'finance' : 'registrations',
+        emptyTitle: l3(language, 'Aucune visite récente.', 'No recent visits logged.', 'لا توجد زيارات.'),
+        emptyCtaLabel: l3(language, 'Voir suivi', 'Open view', 'عرض القائمة'),
+      }}
+    />
+  );
+
   return (
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
+      setupOverrides={{ reProperties: properties }}
       testId={`home-realestate-${role}`}
     >
       <HomeHeroRow
@@ -898,36 +935,15 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
             ? l3(language, 'États des Lieux Récents', 'Property Inspections', 'معاينة العقارات')
             : l3(language, 'Bons de Visite GPS', 'Signed Visit Slips', 'وصولات الزيارة')
         }
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 're-side-activity',
-              tone: 'brown',
-              title: isLocatif
-                ? l3(language, 'États des Lieux', 'Property Inspections', 'معاينة العقارات')
-                : l3(language, 'Bons de Visite GPS', 'Signed Visit Slips', 'وصولات الزيارة'),
-              icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: isLocatif ? inspections.length : visits.length,
-              items: isLocatif
-                ? inspections.slice(0, 4).map((ins) => ({
-                    id: ins.id,
-                    primary: ins.propertyTitle,
-                    secondary: `${ins.inspectionDate} · ${ins.generalCondition}`,
-                    trailing: ins.isSigned
-                      ? l3(language, 'Signé', 'Signed', 'موقع')
-                      : l3(language, 'Brouillon', 'Draft', 'مسودة'),
-                    statusTone: ins.isSigned ? 'positive' : 'warning',
-                  }))
-                : visitRows,
-              targetScreen: isNotaireCompta ? 'finance' : 'registrations',
-              emptyTitle: l3(language, 'Aucune visite récente.', 'No recent visits logged.', 'لا توجد زيارات.'),
-              emptyCtaLabel: l3(language, 'Voir suivi', 'Open view', 'عرض القائمة'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Agence Immobilière', 'Real Estate Spaces', 'أقسام الوكالة')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Agence Immobilière', 'Real Estate Spaces', 'أقسام الوكالة')}
+        displacedPriorityCard={priorityCardNode}
+      >
         {!isLocatif && (
           <HomePreviewCard
             config={{
@@ -992,13 +1008,6 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
           />
         )}
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod
-        roleKey={role}
-        setupOverrides={{ reProperties: properties }}
-      />
     </HomeShell>
   );
 };
@@ -1095,16 +1104,19 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
     () =>
       buildManufacturingHistorique({
         language,
+        currency,
         branchName,
         role,
         orders,
         qcRecords,
         materials,
+        vouchers,
+        boms,
       }),
-    [language, branchName, role, orders, qcRecords, materials]
+    [language, currency, branchName, role, orders, qcRecords, materials, vouchers, boms]
   );
 
-  // OPERATOR KIOSK ROLE (4-Row without executive Row 4)
+  // OPERATOR KIOSK ROLE (non-executive)
   if (role === 'operateur') {
     return (
       <HomeShell
@@ -1127,6 +1139,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
         ]}
         dashboardTarget="dashboard"
         dashboardLabel={l3(language, 'Ouvrir Poste Machine', 'Open Station', 'فتح محطة الآلة')}
+        setupOverrides={{ mfgBomRecipes: boms }}
         testId="home-manufacturing-operateur"
       >
         <HomeHeroRow
@@ -1183,6 +1196,8 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           }
         />
 
+        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
         <HomeOperationalRow title={l3(language, 'Suivi Atelier & Consommation', 'Shop Floor Resources', 'موارد خط الإنتاج')}>
           <HomeKioskCard
             config={{
@@ -1224,10 +1239,6 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
             }}
           />
         </HomeOperationalRow>
-
-        <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-        <HomeSetupPod roleKey="operateur" setupOverrides={{ mfgBomRecipes: boms }} />
       </HomeShell>
     );
   }
@@ -1271,11 +1282,30 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
       : []),
   ];
 
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'mfg-boms',
+        tone: 'brown',
+        title: isQuality
+          ? l3(language, 'Lots en Quarantaine', 'Quarantined & Alert Batches', 'الدفعات المحجوزة')
+          : l3(language, 'Nomenclatures (BOM)', 'Recipes & BOMs', 'وصفات التصنيع'),
+        icon: isQuality ? <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> : <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: isQuality ? qcRecords.length : boms.length,
+        items: isQuality ? qcRows : bomRows,
+        targetScreen: isQuality ? 'finance' : 'shop',
+        emptyTitle: l3(language, 'Aucune fiche enregistrée.', 'No entries yet.', 'لا توجد بيانات.'),
+        emptyCtaLabel: l3(language, 'Ouvrir module', 'Open module', 'فتح القسم'),
+      }}
+    />
+  );
+
   return (
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
+      setupOverrides={{ mfgBomRecipes: boms }}
       testId={`home-manufacturing-${role}`}
     >
       <HomeHeroRow
@@ -1344,26 +1374,15 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
             ? l3(language, 'Lots & Arbitrages Qualité', 'Quarantined & QC Lots', 'الدفعات ومراقبة الجودة')
             : l3(language, 'Nomenclatures Actives (BOM)', 'Active Recipes & BOMs', 'وصفات التصنيع النشطة')
         }
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'mfg-boms',
-              tone: 'brown',
-              title: isQuality
-                ? l3(language, 'Lots en Quarantaine', 'Quarantined & Alert Batches', 'الدفعات المحجوزة')
-                : l3(language, 'Nomenclatures (BOM)', 'Recipes & BOMs', 'وصفات التصنيع'),
-              icon: isQuality ? <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> : <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: isQuality ? qcRecords.length : boms.length,
-              items: isQuality ? qcRows : bomRows,
-              targetScreen: isQuality ? 'finance' : 'shop',
-              emptyTitle: l3(language, 'Aucune fiche enregistrée.', 'No entries yet.', 'لا توجد بيانات.'),
-              emptyCtaLabel: l3(language, 'Ouvrir module', 'Open module', 'فتح القسم'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Atelier & Stock', 'Factory Spaces', 'أقسام المصنع')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Atelier & Stock', 'Factory Spaces', 'أقسام المصنع')}
+        displacedPriorityCard={priorityCardNode}
+      >
         {!isStorekeeper && (
           <HomePreviewCard
             config={{
@@ -1429,13 +1448,6 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           />
         )}
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod
-        roleKey={role}
-        setupOverrides={{ mfgBomRecipes: boms }}
-      />
     </HomeShell>
   );
 };

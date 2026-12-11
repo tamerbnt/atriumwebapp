@@ -728,16 +728,28 @@ function switchToCategoryBusiness(category: string) {
 
 function expectHas4RowCoreBento(html: string) {
   expect(html).toContain('home-row-hero');
-  expect(html).toContain('home-row-operations');
   expect(html).toContain('home-row-historique');
+  expect(html).toContain('home-row-operations');
+  const heroIdx = html.indexOf('home-row-hero');
+  const histIdx = html.indexOf('home-row-historique');
+  const opsIdx = html.indexOf('home-row-operations');
+  expect(heroIdx).toBeGreaterThan(-1);
+  expect(histIdx).toBeGreaterThan(heroIdx);
+  expect(opsIdx).toBeGreaterThan(histIdx);
   expect(html).not.toContain('undefined');
   expect(html).not.toContain('NaN');
 }
 
 function expectHasSetupPodOrCompleteBanner(html: string) {
-  const hasSetup =
-    html.includes('home-row-setup') || html.includes('home-setup-banner-complete');
-  expect(hasSetup).toBe(true);
+  const setupIdx =
+    html.indexOf('home-row-setup') >= 0
+      ? html.indexOf('home-row-setup')
+      : html.indexOf('home-setup-banner-complete');
+  expect(setupIdx).toBeGreaterThan(-1);
+  const histIdx = html.indexOf('home-row-historique');
+  expect(setupIdx).toBeLessThan(histIdx);
+  expect(html).toContain('data-guide-target="home-setup-pod"');
+  expect(html).toContain('#100D0B');
 }
 
 describe("Salle d'accueil 4-Row Category Home Screens", () => {
@@ -769,10 +781,16 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     expect(readStoreSnapshot().activeScreen).toBe('home');
   });
 
-  it('renders 4-row skeletons for all 16 categories with standardized 42/58 agriculture ratio', () => {
+  it('renders 3-row Home skeletons (Hero + Obsidian Setup -> Row 2 Historique -> Row 3 Operations) for all 16 categories with 42/58 agriculture ratio', () => {
     for (const cat of CATEGORIES) {
       const html = renderToStaticMarkup(<SkeletonHomeView category={cat} />);
       expect(html.length).toBeGreaterThan(200);
+      expect(html).toContain('#100D0B');
+      expect(html).toContain('skeleton-row-historique');
+      expect(html).toContain('skeleton-row-operations');
+      expect(html.indexOf('skeleton-row-historique')).toBeLessThan(
+        html.indexOf('skeleton-row-operations')
+      );
       expect(html).not.toContain('undefined');
       expect(html).not.toContain('NaN');
       expect(html).not.toContain('lg:grid-cols-[58fr_42fr]');
@@ -996,11 +1014,110 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     expect(ownerHtml).toContain('data-surface="dark"');
     expect(ownerHtml).toContain('text-[var(--hero-b)]');
     expect(ownerHtml).toContain('var(--pod-head-pad-compact');
+    expect(ownerHtml).toContain('#100D0B');
+    expect(ownerHtml).toContain('data-no-edge-nav="true"');
+    expect(ownerHtml).toContain('data-guide-target="home-setup-pod"');
     if (ownerHtml.includes('home-row-setup')) {
       expect(ownerHtml).toContain('home-setup-step-');
-      expect(ownerHtml).toContain('t-cap text-[var(--muted)] line-clamp-2');
-      expect(ownerHtml).toContain('Cours collectifs &amp; capacité studios');
+      expect(ownerHtml).toContain('atr-edge-fab');
+      expect(ownerHtml).toContain('line-clamp-1');
+    } else if (ownerHtml.includes('home-setup-banner-complete')) {
+      expect(ownerHtml).toContain('home-setup-dismiss-btn');
     }
+  });
+
+  it('relocates displaced priority card into bottom grid during active setup and restores it to Hero-right on dismiss after 5/5 completion', () => {
+    const { storeActions } = readStoreSnapshot();
+    switchToCategoryBusiness('membership_session');
+    storeActions.setActiveMembershipRole('owner');
+
+    // 1) Incomplete setup: Hero-right shows obsidian setup carousel & displaced priority card lives in Row 3 operations
+    const duringSetup = renderToStaticMarkup(<MembershipHomeView />);
+    expect(duringSetup).toContain('home-row-setup');
+    const opsStartBefore = duringSetup.indexOf('home-row-operations');
+    expect(opsStartBefore).toBeGreaterThan(-1);
+    expect(duringSetup.indexOf('Planning &amp; Séances', opsStartBefore)).toBeGreaterThan(
+      opsStartBefore
+    );
+
+    // 2) Dismiss while < 5/5 does NOT hide the active setup carousel
+    atriumActions.dismissSetupBanner();
+    const afterEarlyDismiss = renderToStaticMarkup(<MembershipHomeView />);
+    expect(afterEarlyDismiss).toContain('home-row-setup');
+
+    // 3) Complete all 5 membership_session requirements -> transitions into 5/5 Celebration card
+    const currentBiz = getGlobalState().businesses.find((b) => b.category === 'membership_session');
+    if (currentBiz && (!currentBiz.address || !currentBiz.phone)) {
+      atriumActions.updateBusinessIdentity({
+        address: currentBiz.address || '12 Rue Didouche Mourad',
+        phone: currentBiz.phone || '+213 550 00 00 00',
+      });
+    }
+    const cfg = atriumActions.updateBusinessConfig({
+      fiscalProfile: {
+        nif: '001122334455667',
+        rc: '16/00-1234567B24',
+        ifu: '',
+        licenseNumber: '',
+      },
+      categorySettings: {
+        rfidExpiryWarningDays: 7,
+        maxFreezeDaysPerYear: 30,
+      },
+      setupState: { dismissed: false },
+    });
+    expect(cfg).toBeTruthy();
+    if (storeActions.plans.filter((p) => p.isActive).length === 0) {
+      atriumActions.addMembershipPlan({
+        name: 'Mensuel Standard',
+        description: 'Accès illimité',
+        durationDays: 30,
+        price: { amount: 4500, currency: 'DZD' },
+        isActive: true,
+        sessionsPerWeek: 0,
+        isWalkIn: false,
+        isPersonalTraining: false,
+        genderRule: 0,
+      });
+    }
+    if (storeActions.schedule.length === 0) {
+      atriumActions.upsertScheduleEvent({
+        id: 'test-sched-1',
+        tenantId: currentBiz?.accountId || 'acc-1',
+        facilityId: getGlobalState().currentBranchId || 'branch-1',
+        title: 'Cross Training',
+        dayOfWeek: 1,
+        startTime: '18:00',
+        endTime: '19:00',
+        trainerOrStaff: 'Coach Amine',
+        roomOrArea: 'Studio A',
+        capacity: 20,
+        enrolledCount: 5,
+        category: 'Fitness',
+      });
+    }
+
+    const celebrationHtml = renderToStaticMarkup(<MembershipHomeView />);
+    expect(celebrationHtml).toContain('home-setup-banner-complete');
+    expect(celebrationHtml).toContain('home-setup-dismiss-btn');
+    expect(celebrationHtml).toContain('5/5');
+
+    // 4) Dismissing Celebration restores priority card back to Hero-right and removes duplicate from operations grid
+    atriumActions.dismissSetupBanner();
+    const afterDismiss = renderToStaticMarkup(<MembershipHomeView />);
+    expect(afterDismiss).not.toContain('home-row-setup');
+    expect(afterDismiss).not.toContain('home-setup-banner-complete');
+
+    const histStartAfter = afterDismiss.indexOf('home-row-historique');
+    const opsStartAfter = afterDismiss.indexOf('home-row-operations');
+    const firstScheduleIdx = afterDismiss.indexOf('Planning &amp; Séances');
+    expect(firstScheduleIdx).toBeGreaterThan(-1);
+    expect(firstScheduleIdx).toBeLessThan(histStartAfter);
+    expect(afterDismiss.indexOf('Planning &amp; Séances', opsStartAfter)).toBe(-1);
+
+    // Cleanly reset store state so subsequent tests start fresh
+    atriumActions.resetAllData();
+    loginWithPinAction('1234');
   });
 
   it('enforces reference-safe archive vs delete rules on category formules', () => {

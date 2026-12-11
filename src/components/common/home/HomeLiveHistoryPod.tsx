@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { History, RotateCcw, Search, ChevronDown } from 'lucide-react';
 import { DashboardPod } from '../dashboard';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -18,6 +18,8 @@ export interface HomeLiveHistoryPodProps {
   className?: string;
 }
 
+const INCREMENT_STEP = 12;
+
 export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
   title,
   events,
@@ -31,7 +33,11 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState<boolean>(false);
+  const [visibleCount, setVisibleCount] = useState<number>(initialLimit);
+
+  useEffect(() => {
+    setVisibleCount(initialLimit);
+  }, [initialLimit, activeFilter, searchQuery]);
 
   const accessibleEvents = useMemo(
     () =>
@@ -73,12 +79,13 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
         ev.actorOrBranch.toLowerCase().includes(q)
       );
     });
-  }, [events, activeFilter, searchQuery]);
+  }, [accessibleEvents, activeFilter, searchQuery]);
 
-  const visibleEvents = useMemo(() => {
-    if (showAll) return filteredEvents;
-    return filteredEvents.slice(0, initialLimit);
-  }, [filteredEvents, showAll, initialLimit]);
+  const visibleEvents = useMemo(
+    () => filteredEvents.slice(0, visibleCount),
+    [filteredEvents, visibleCount]
+  );
+  const isShowingAll = visibleCount >= filteredEvents.length;
 
   const hasFilters = activeFilter !== 'all' || searchQuery.trim().length > 0;
 
@@ -196,14 +203,25 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
             <AtriumButton
               variant="outline"
               size="sm"
-              onClick={() => setShowAll((prev) => !prev)}
+              onClick={() =>
+                setVisibleCount((prev) =>
+                  prev >= filteredEvents.length
+                    ? initialLimit
+                    : Math.min(filteredEvents.length, prev + INCREMENT_STEP)
+                )
+              }
               icon={
-                <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-150 ${showAll ? 'rotate-180' : ''}`} />
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`transition-transform duration-150 ${isShowingAll ? 'rotate-180' : ''}`}
+                />
               }
               iconPosition="right"
               className="whitespace-nowrap"
             >
-              {showAll
+              {isShowingAll
                 ? strings.historiqueShowLess
                 : `${strings.historiqueShowAll} (${filteredEvents.length})`}
             </AtriumButton>

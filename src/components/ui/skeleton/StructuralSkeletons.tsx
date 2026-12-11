@@ -1696,7 +1696,7 @@ export const SkeletonHomeView: React.FC<{
         </div>
       </div>
 
-      {/* Row 1: Hero Anchor Pod + Priority Action Pod */}
+      {/* Row 1: Hero Anchor Pod + Obsidian Setup Showcase */}
       <div className={`grid grid-cols-1 ${ratioClass} gap-[var(--pod-gap,16px)] items-stretch`}>
         <div
           data-sq="panel"
@@ -1731,37 +1731,38 @@ export const SkeletonHomeView: React.FC<{
         </div>
 
         <div
+          data-surface="dark"
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
+          style={{
+            backgroundColor: '#100D0B',
+            '--sq-stroke': 'rgba(251, 248, 245, 0.14)',
+          } as React.CSSProperties}
+          className="bg-[#100D0B] min-h-[300px] sm:min-h-[310px] p-6 gap-[var(--s3,12px)] flex flex-col justify-between"
         >
-          <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-            <SkeletonText size="base" width="165px" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="h-3.5 w-20 rounded bg-white/10" />
+            <div className="flex items-center gap-1.5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={`hseg_${i}`} className="h-1 w-5 rounded-full bg-white/15" />
+              ))}
+            </div>
+            <div className="w-9 h-9 rounded-full bg-white/10" />
           </div>
-          <SkeletonHomePreviewBlock rows={4} />
+          <div className="my-auto flex flex-col items-center gap-3">
+            <div className="h-7 w-48 rounded bg-white/12" />
+            <div className="h-3.5 w-64 rounded bg-white/8" />
+            <div className="mt-2 h-11 w-40 rounded-full bg-white/16" />
+          </div>
+          <div className="h-2" />
         </div>
       </div>
 
-      {/* Row 2: Full-Width Operational Modules Row */}
+      {/* Row 2: Full-Width Live Daily Historique Feed Skeleton */}
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
-      >
-        <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-          <SkeletonText size="base" width="180px" />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--card-gap,12px)] auto-rows-fr">
-          <SkeletonHomePreviewBlock rows={3} />
-          <SkeletonHomePreviewBlock rows={3} />
-          <SkeletonHomePreviewBlock rows={3} />
-        </div>
-      </div>
-
-      {/* Row 3: Live Daily Historique Feed Skeleton */}
-      <div
-        data-sq="panel"
-        data-sq-border="solid"
+        data-testid="skeleton-row-historique"
         className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
       >
         <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)] flex flex-wrap items-center justify-between gap-3">
@@ -1792,29 +1793,20 @@ export const SkeletonHomeView: React.FC<{
         </div>
       </div>
 
-      {/* Row 4: Category Setup Checklist Strip Skeleton */}
-        <div
-          data-sq="panel"
-          data-sq-border="solid"
-          className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
-        >
-          <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)] flex items-center justify-between gap-3">
-            <SkeletonText size="base" width="210px" />
-            <SkeletonButton width={130} height={32} />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-[var(--card-gap,12px)]">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={`hstep_${i}`}
-                data-sq="card"
-                data-sq-border="solid"
-                className="bg-[var(--card)] p-[var(--s3,14px)] flex flex-col gap-2"
-            >
-              <SkeletonText size="xs" width="52%" />
-              <SkeletonText size="sm" width="84%" />
-              <SkeletonText size="xs" width="66%" />
-            </div>
-          ))}
+      {/* Row 3: Operational Modules Grid Skeleton (including Displaced Priority Card) */}
+      <div
+        data-sq="panel"
+        data-sq-border="solid"
+        data-testid="skeleton-row-operations"
+        className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
+      >
+        <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
+          <SkeletonText size="base" width="180px" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--card-gap,12px)] auto-rows-fr">
+          <SkeletonHomePreviewBlock rows={3} />
+          <SkeletonHomePreviewBlock rows={3} />
+          <SkeletonHomePreviewBlock rows={3} />
         </div>
       </div>
     </div>

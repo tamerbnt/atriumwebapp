@@ -62,7 +62,6 @@ import {
   HomeHeroRow,
   HomeOperationalRow,
   HomeLiveHistoryPod,
-  HomeSetupPod,
   HomePreviewCard,
   HomeAnchorCard,
   HomePreviewRow,
@@ -940,8 +939,15 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         attendances,
         expenses,
         payrollBatches,
+        ccpSlips,
+        equipment,
+        talents,
       }),
-    [language, currency, branchName, role, projects, printOrders, bats, missions, attendances, expenses, payrollBatches]
+    [language, currency, branchName, role, projects, printOrders, bats, missions, attendances, expenses, payrollBatches, ccpSlips, equipment, talents]
+  );
+
+  const priorityCardNode = (
+    <HomePreviewCard config={{ ...roleConfig.priorityCard, tone: 'brown' }} />
   );
 
   return (
@@ -972,12 +978,15 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           />
         }
         priorityTitle={l3(language, 'Priorités Immédiates', 'Role Priority Queue', 'الأولويات العاجلة')}
-        priorityChildren={
-          <HomePreviewCard config={{ ...roleConfig.priorityCard, tone: 'brown' }} />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Opérationnels', 'Agency Spaces', 'أقسام الوكالة')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Opérationnels', 'Agency Spaces', 'أقسام الوكالة')}
+        displacedPriorityCard={priorityCardNode}
+      >
         {roleConfig.primaryCards.map((card, idx) => (
           <HomePreviewCard
             key={card.id}
@@ -988,10 +997,6 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           />
         ))}
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };
@@ -1075,8 +1080,10 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
         branchName,
         bookings,
         deposits,
+        units,
+        renters,
       }),
-    [language, currency, branchName, bookings, deposits]
+    [language, currency, branchName, bookings, deposits, units, renters]
   );
 
   const quickActions: HomeQuickAction[] = [
@@ -1095,6 +1102,23 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
       onClick: () => setScreenAction('scheduler'),
     },
   ];
+
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'venue-timeline',
+        tone: 'brown',
+        title: l3(language, 'Planning Chronologique', 'Booking Timeline', 'الجدول الزمني'),
+        icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: bookings.length,
+        countLabel: `${bookings.filter((b) => b.status === 'Confirmed' || b.status === 'CheckedIn').length} ${l3(language, 'confirmées', 'confirmed', 'مؤكدة')}`,
+        items: bookingRows.slice(0, 3),
+        targetScreen: 'scheduler',
+        emptyTitle: l3(language, 'Aucune occupation prévue.', 'No scheduled slots.', 'لا توجد حجوزات مبرمجة.'),
+        emptyCtaLabel: l3(language, 'Voir planning', 'Open timeline', 'عرض الجدول'),
+      }}
+    />
+  );
 
   return (
     <HomeShell
@@ -1161,25 +1185,15 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
           />
         }
         priorityTitle={l3(language, 'Planning Chronologique', 'Booking Timeline', 'الجدول الزمني')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'venue-timeline',
-              tone: 'brown',
-              title: l3(language, 'Planning Chronologique', 'Booking Timeline', 'الجدول الزمني'),
-              icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: bookings.length,
-              countLabel: `${bookings.filter((b) => b.status === 'Confirmed' || b.status === 'CheckedIn').length} ${l3(language, 'confirmées', 'confirmed', 'مؤكدة')}`,
-              items: bookingRows.slice(0, 3),
-              targetScreen: 'scheduler',
-              emptyTitle: l3(language, 'Aucune occupation prévue.', 'No scheduled slots.', 'لا توجد حجوزات مبرمجة.'),
-              emptyCtaLabel: l3(language, 'Voir planning', 'Open timeline', 'عرض الجدول'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces & Locations', 'Venue Spaces', 'مساحات التأجير')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces & Locations', 'Venue Spaces', 'مساحات التأجير')}
+        displacedPriorityCard={priorityCardNode}
+      >
         <HomePreviewCard
           config={{
             id: 'venue-bookings',
@@ -1240,10 +1254,6 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };
@@ -1350,8 +1360,10 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
         invoices,
         proposals,
         projects,
+        clients,
+        activeTimer: timerPreview,
       }),
-    [language, currency, branchName, timeLogs, invoices, proposals, projects]
+    [language, currency, branchName, timeLogs, invoices, proposals, projects, clients, timerPreview]
   );
 
   const quickActions: HomeQuickAction[] = [
@@ -1379,6 +1391,29 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
   ];
 
   const elapsedMinutes = timerPreview.elapsedMinutes;
+
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'solo-timelogs',
+        tone: 'brown',
+        title: l3(language, 'Chronomètre & Feuilles', 'Time Logs', 'سجل الساعات'),
+        icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: timeLogs.length,
+        countLabel: `${timeLogs.filter((t) => !t.isInvoiced).length} ${l3(language, 'à facturer', 'unbilled', 'غير مفوترة')}`,
+        items: timeLogs.slice(0, 3).map((tl) => ({
+          id: tl.id,
+          primary: tl.taskDescription,
+          secondary: `${tl.projectTitle} · ${tl.date}`,
+          trailing: `${(tl.durationSeconds / 3600).toFixed(1)}h`,
+          statusTone: tl.isInvoiced ? 'positive' : 'warning',
+        })),
+        targetScreen: 'analytics',
+        emptyTitle: l3(language, 'Aucune session chronométrée.', 'No time logs yet.', 'لا توجد ساعات مسجلة.'),
+        emptyCtaLabel: l3(language, 'Lancer chrono', 'Start timer', 'بدء المؤقت'),
+      }}
+    />
+  );
 
   return (
     <HomeShell
@@ -1472,31 +1507,15 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
           />
         }
         priorityTitle={l3(language, 'Chronomètre & Feuilles de Temps', 'Recent Billable Hours', 'سجل الساعات')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'solo-timelogs',
-              tone: 'brown',
-              title: l3(language, 'Chronomètre & Feuilles', 'Time Logs', 'سجل الساعات'),
-              icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: timeLogs.length,
-              countLabel: `${timeLogs.filter((t) => !t.isInvoiced).length} ${l3(language, 'à facturer', 'unbilled', 'غير مفوترة')}`,
-              items: timeLogs.slice(0, 3).map((tl) => ({
-                id: tl.id,
-                primary: tl.taskDescription,
-                secondary: `${tl.projectTitle} · ${tl.date}`,
-                trailing: `${(tl.durationSeconds / 3600).toFixed(1)}h`,
-                statusTone: tl.isInvoiced ? 'positive' : 'warning',
-              })),
-              targetScreen: 'analytics',
-              emptyTitle: l3(language, 'Aucune session chronométrée.', 'No time logs yet.', 'لا توجد ساعات مسجلة.'),
-              emptyCtaLabel: l3(language, 'Lancer chrono', 'Start timer', 'بدء المؤقت'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Studio Solo', 'Studio Spaces', 'أقسام المكتب')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Studio Solo', 'Studio Spaces', 'أقسام المكتب')}
+        displacedPriorityCard={priorityCardNode}
+      >
         <HomePreviewCard
           config={{
             id: 'solo-projects',
@@ -1557,10 +1576,6 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };
@@ -1655,8 +1670,10 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
         salesDocs,
         purchaseDocs,
         warehouses,
+        clients,
+        products,
       }),
-    [language, currency, branchName, salesDocs, purchaseDocs, warehouses]
+    [language, currency, branchName, salesDocs, purchaseDocs, warehouses, clients, products]
   );
 
   const quickActions: HomeQuickAction[] = [
@@ -1682,6 +1699,23 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
       onClick: () => setScreenAction('trading_inventory'),
     },
   ];
+
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'trd-warehouses',
+        tone: 'brown',
+        title: l3(language, 'Dépôts & Stocks', 'Warehouses & Stock', 'المخازن والسلع'),
+        icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: warehouses.length,
+        countLabel: `${products.length} ${l3(language, 'articles', 'SKUs', 'صنف')}`,
+        items: warehouseRows,
+        targetScreen: 'trading_inventory',
+        emptyTitle: l3(language, 'Aucun dépôt configuré.', 'No warehouses configured.', 'لا توجد مخازن.'),
+        emptyCtaLabel: l3(language, 'Gérer dépôts', 'Open stock', 'فتح المخزون'),
+      }}
+    />
+  );
 
   return (
     <HomeShell
@@ -1747,25 +1781,15 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
           />
         }
         priorityTitle={l3(language, 'Dépôts & Valorisation Stock', 'Warehouses & Stock', 'المخازن والسلع')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'trd-warehouses',
-              tone: 'brown',
-              title: l3(language, 'Dépôts & Stocks', 'Warehouses & Stock', 'المخازن والسلع'),
-              icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: warehouses.length,
-              countLabel: `${products.length} ${l3(language, 'articles', 'SKUs', 'صنف')}`,
-              items: warehouseRows,
-              targetScreen: 'trading_inventory',
-              emptyTitle: l3(language, 'Aucun dépôt configuré.', 'No warehouses configured.', 'لا توجد مخازن.'),
-              emptyCtaLabel: l3(language, 'Gérer dépôts', 'Open stock', 'فتح المخزون'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Cycle Commercial B2B', 'Commercial Modules', 'أقسام التجارة والجملة')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Cycle Commercial B2B', 'Commercial Modules', 'أقسام التجارة والجملة')}
+        displacedPriorityCard={priorityCardNode}
+      >
         <HomePreviewCard
           config={{
             id: 'trd-sales',
@@ -1826,10 +1850,6 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };

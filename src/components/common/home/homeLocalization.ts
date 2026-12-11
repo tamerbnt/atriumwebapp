@@ -91,7 +91,7 @@ export const getHomeStrings = (language: SupportedLanguage) => ({
     'لا توجد عمليات مسجلة مطابقة للبحث.'
   ),
   historiqueEmptyCta: l3(language, 'Effacer les filtres', 'Clear filters', 'مسح الفلاتر'),
-  // Row 4: Executive Setup Progress
+  // Row 4 / Hero Right: Executive Setup Progress & Celebration
   setupPodTitle: l3(language, 'Configuration de l’Espace', 'Workspace Configuration', 'إعداد مساحة العمل'),
   setupConfiguredBadge: l3(language, 'Configuré', 'Configured', 'مهيأ'),
   setupActionNeededBadge: l3(language, 'À configurer', 'Action needed', 'يحتاج إعداد'),
@@ -101,6 +101,35 @@ export const getHomeStrings = (language: SupportedLanguage) => ({
     'Workspace fully configured (5/5)',
     'تم إعداد مساحة العمل بالكامل (5/5)'
   ),
+  setupCelebrationHeadline: l3(
+    language,
+    'Espace Configuré',
+    'Workspace Ready',
+    'مساحتك جاهزة'
+  ),
+  setupCelebrationSubtitle: l3(
+    language,
+    'Tous les paramètres clés sont actifs et prêts.',
+    'All essential settings are active and ready.',
+    'جميع الإعدادات الأساسية مفعّلة وجاهزة للعمل.'
+  ),
+  setupCarouselAria: l3(
+    language,
+    'Assistant de configuration de l’espace',
+    'Workspace setup showcase',
+    'معرض خطوات إعداد مساحة العمل'
+  ),
+  setupPrevStep: l3(language, 'Préc.', 'Prev', 'السابق'),
+  setupNextStep: l3(language, 'Suiv.', 'Next', 'التالي'),
+  setupPrevStepAria: l3(language, 'Étape précédente', 'Previous setup step', 'الخطوة السابقة'),
+  setupNextStepAria: l3(language, 'Étape suivante', 'Next setup step', 'الخطوة التالية'),
+  setupSettingsAria: l3(
+    language,
+    'Ouvrir les paramètres de l’espace',
+    'Open workspace settings',
+    'فتح إعدادات مساحة العمل'
+  ),
   setupEditInSettings: l3(language, 'Modifier dans Paramètres', 'Edit in Settings', 'تعديل في الإعدادات'),
   setupDismiss: l3(language, 'Masquer', 'Dismiss', 'إخفاء'),
 });
+

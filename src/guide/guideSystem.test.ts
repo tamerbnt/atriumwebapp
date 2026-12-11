@@ -290,6 +290,14 @@ test('v7 Native Emblems: 16 categories cover all 4 families & generators with ze
   );
   assert.ok(!rendererSrc.includes('<animate'), 'v7 emblems must remain static (no <animate>)');
   assert.ok(!rendererSrc.includes('@keyframes'), 'v7 emblems must remain static (no keyframes)');
+
+  const artworkSrc = fs.readFileSync(
+    path.resolve('src/components/common/V7MembershipArtwork.tsx'),
+    'utf8'
+  );
+  assert.ok(!artworkSrc.includes('<animate'), 'v7 artwork must remain static (no <animate>)');
+  assert.ok(!artworkSrc.includes('@keyframes'), 'v7 artwork must remain static (no keyframes)');
+  assert.ok(!artworkSrc.includes('animation:'), 'v7 artwork must remain static (no CSS animation)');
 });
 
 test('GuideController: tour -> explore -> micro -> end -> closed state machine & scoped storage', async () => {

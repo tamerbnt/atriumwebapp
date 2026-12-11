@@ -4,14 +4,23 @@ export {
   HomeCardsGrid,
   useHomeRole,
   useHomeAccess,
+  useHomeSetupState,
   HOME_POD_PULSE_CLASS,
   HOME_POD_DIRECTORY_CLASS,
   HOME_POD_HISTORIQUE_CLASS,
 } from './HomeShell';
-export type { HomeShellProps, HomePodGridProps, HomeCardsGridProps } from './HomeShell';
+export type {
+  HomeShellProps,
+  HomePodGridProps,
+  HomeCardsGridProps,
+  HomeSetupContextValue,
+} from './HomeShell';
 
 export { HomeHeroRow } from './HomeHeroRow';
 export type { HomeHeroRowProps } from './HomeHeroRow';
+
+export { HomeHeroSetupCard } from './HomeHeroSetupCard';
+export type { HomeHeroSetupCardProps, SetupCardMode } from './HomeHeroSetupCard';
 
 export { HomeOperationalRow } from './HomeOperationalRow';
 export type { HomeOperationalRowProps } from './HomeOperationalRow';

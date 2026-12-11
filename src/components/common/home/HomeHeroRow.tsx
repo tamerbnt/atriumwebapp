@@ -1,6 +1,7 @@
 import React from 'react';
 import { DashboardPod } from '../dashboard';
-import { HomePodGrid, HOME_POD_DIRECTORY_CLASS } from './HomeShell';
+import { HomeHeroSetupCard } from './HomeHeroSetupCard';
+import { HomePodGrid, HOME_POD_DIRECTORY_CLASS, useHomeSetupState } from './HomeShell';
 import type { HomeColumnRatio } from './homeTypes';
 
 export interface HomeHeroRowProps {
@@ -27,22 +28,35 @@ export const HomeHeroRow: React.FC<HomeHeroRowProps> = ({
   priorityChildren,
   className = '',
 }) => {
+  const setupState = useHomeSetupState();
+
   return (
     <HomePodGrid ratio={ratio} className={className} data-testid="home-row-hero">
       <div className="flex flex-col min-w-0 h-full">
         {heroChildren}
       </div>
 
-      <DashboardPod
-        title={priorityTitle}
-        icon={priorityIcon}
-        badge={priorityBadge}
-        className={HOME_POD_DIRECTORY_CLASS}
-      >
-        <div className="flex-1 flex flex-col gap-[var(--card-gap,12px)] min-w-0">
-          {priorityChildren}
+      {setupState.isHeroSetupActive ? (
+        <div className="flex flex-col min-w-0 h-full">
+          <HomeHeroSetupCard
+            category={setupState.category}
+            progress={setupState.progress}
+            onStepAction={setupState.onStepAction}
+          />
         </div>
-      </DashboardPod>
+      ) : (
+        <DashboardPod
+          title={priorityTitle}
+          icon={priorityIcon}
+          badge={priorityBadge}
+          className={HOME_POD_DIRECTORY_CLASS}
+        >
+          <div className="flex-1 flex flex-col gap-[var(--card-gap,12px)] min-w-0">
+            {priorityChildren}
+          </div>
+        </DashboardPod>
+      )}
     </HomePodGrid>
   );
 };
+

@@ -7,14 +7,17 @@ import {
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
+  selectHomeSetupProgressFromState,
   useAtriumSelector,
   shallowEqualObjects,
   setScreenAction,
   openQuickTaskModalAction,
 } from '../../../services/store';
 import { isTasksModuleEnabled } from '../../../config/featureFlags';
+import { isExecutiveRole, type SetupEvaluationContext } from '../../../utils/businessConfig';
 import { canAccessRoute } from '../../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
+import type { BusinessCategory, HomeSetupProgress } from '../../../types/index';
 import { useTranslation } from '../../../utils/useTranslation';
 import { DashboardBentoFrame } from '../dashboard';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -32,12 +35,40 @@ const HomeAccessContext = createContext<{
   canAccessScreen: () => true,
 });
 
+export interface HomeSetupContextValue {
+  isHeroSetupActive: boolean;
+  canManageSetup: boolean;
+  category: BusinessCategory;
+  progress: HomeSetupProgress;
+  onStepAction?: (stepId: string) => boolean | void;
+}
+
+const DEFAULT_HOME_SETUP_PROGRESS: HomeSetupProgress = {
+  completedCount: 0,
+  totalCount: 5,
+  percent: 0,
+  isComplete: false,
+  isDismissed: false,
+  steps: [],
+};
+
+const HomeSetupContext = createContext<HomeSetupContextValue>({
+  isHeroSetupActive: false,
+  canManageSetup: false,
+  category: 'membership_session',
+  progress: DEFAULT_HOME_SETUP_PROGRESS,
+});
+
 export function useHomeRole(): string {
   return useContext(HomeRoleContext);
 }
 
 export function useHomeAccess(): { canAccessScreen: (screen: ActiveScreen) => boolean } {
   return useContext(HomeAccessContext);
+}
+
+export function useHomeSetupState(): HomeSetupContextValue {
+  return useContext(HomeSetupContext);
 }
 
 /** Tokenized Pod surface for Hero Pulse column */
@@ -61,6 +92,8 @@ export interface HomeShellProps {
   dashboardLabel?: string;
   onNavigateDashboard?: () => void;
   extraHeaderActions?: React.ReactNode;
+  setupOverrides?: Partial<SetupEvaluationContext>;
+  onSetupStepAction?: (stepId: string) => boolean | void;
   testId?: string;
   children: React.ReactNode;
 }
@@ -72,6 +105,8 @@ export const HomeShell: React.FC<HomeShellProps> = ({
   dashboardLabel,
   onNavigateDashboard,
   extraHeaderActions,
+  setupOverrides,
+  onSetupStepAction,
   testId = 'category-home-view',
   children,
 }) => {
@@ -136,7 +171,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
   const firstName = extractFirstName(currentUser?.fullName);
   const greeting = getTimeGreeting(language);
 
-  const homeCategory = normalizeBusinessCategory(currentBusiness?.category);
+  const homeCategory = normalizeBusinessCategory(currentBusiness?.category) as BusinessCategory;
   const homePermState = useMemo(
     () => ({
       currentUser,
@@ -194,6 +229,28 @@ export const HomeShell: React.FC<HomeShellProps> = ({
   );
 
   const homeAccessValue = useMemo(() => ({ canAccessScreen }), [canAccessScreen]);
+
+  const setupProgress = useAtriumSelector((s) =>
+    selectHomeSetupProgressFromState(s, setupOverrides)
+  );
+  const canManageSetup =
+    isExecutiveRole(roleKey, undefined, homeCategory) &&
+    (currentUser
+      ? isExecutiveRole(currentUser.role, currentUser.roleRank, homeCategory)
+      : true);
+  const isHeroSetupActive =
+    canManageSetup && !(setupProgress.isComplete && setupProgress.isDismissed);
+
+  const homeSetupValue = useMemo<HomeSetupContextValue>(
+    () => ({
+      isHeroSetupActive,
+      canManageSetup,
+      category: homeCategory,
+      progress: setupProgress,
+      onStepAction: onSetupStepAction,
+    }),
+    [isHeroSetupActive, canManageSetup, homeCategory, setupProgress, onSetupStepAction]
+  );
 
   const canQuickCreateTask =
     isTasksModuleEnabled(accountId) && canAccessScreen('tasks');
@@ -254,7 +311,8 @@ export const HomeShell: React.FC<HomeShellProps> = ({
   return (
     <HomeRoleContext.Provider value={roleKey}>
       <HomeAccessContext.Provider value={homeAccessValue}>
-        <DashboardBentoFrame
+        <HomeSetupContext.Provider value={homeSetupValue}>
+          <DashboardBentoFrame
           theme={theme}
           isRtl={isRtl}
           isOffline={networkMode === 'offline'}
@@ -346,6 +404,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
           {children}
         </div>
         </DashboardBentoFrame>
+        </HomeSetupContext.Provider>
       </HomeAccessContext.Provider>
     </HomeRoleContext.Provider>
   );

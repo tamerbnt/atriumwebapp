@@ -36,7 +36,7 @@ function pal(spec: EmblemVisualSpec, idx: number): string {
  * - Widely spaced harmonic hairlines (zero moiré)
  * - Generator-native lines extending to the bleeding canvas edge
  */
-function buildGeneratorBackdrop(
+export function buildGeneratorBackdrop(
   spec: EmblemVisualSpec,
   compact: boolean
 ): React.ReactNode {

@@ -33,7 +33,6 @@ import {
   HomeHeroRow,
   HomeOperationalRow,
   HomeLiveHistoryPod,
-  HomeSetupPod,
   HomePreviewCard,
   HomeAnchorCard,
   HomePreviewRow,
@@ -200,6 +199,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
         notaryDeeds,
         scfEntries,
         cashReceipts,
+        escrowAccounts,
       }),
     [
       language,
@@ -212,6 +212,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
       notaryDeeds,
       scfEntries,
       cashReceipts,
+      escrowAccounts,
     ]
   );
 
@@ -251,6 +252,24 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
     },
   ];
 
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'legal-deadlines',
+        tone: 'brown',
+        title: isNotary
+          ? l3(language, 'Comptes Séquestre', 'Escrow Accounts', 'حسابات الضمان')
+          : l3(language, 'Délais de Recours CPCA', 'Statutory Deadlines', 'آجال الطعن القانونية'),
+        icon: isNotary ? <Lock size={20} strokeWidth={1.8} aria-hidden="true" /> : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: isNotary ? escrowAccounts.length : deadlines.length,
+        items: isNotary ? escrowRows : deadlineRows,
+        targetScreen: isNotary ? 'finance' : 'scheduler',
+        emptyTitle: l3(language, 'Aucune échéance urgente.', 'No urgent deadlines.', 'لا توجد مواعيد طارئة.'),
+        emptyCtaLabel: l3(language, 'Ouvrir suivi', 'Open schedule', 'فتح المتابعة'),
+      }}
+    />
+  );
+
   return (
     <HomeShell
       roleKey={role}
@@ -261,6 +280,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
           ? l3(language, 'Caisse & Formalités', 'Cashier & Desk', 'الصندوق والاستقبال')
           : undefined
       }
+      setupOverrides={{ legalMatters: matters }}
       testId={`home-legal-${role}`}
     >
       <HomeHeroRow
@@ -372,26 +392,15 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
             ? l3(language, 'Comptes Séquestre Actifs', 'Active Escrow Accounts', 'حسابات الضمان النشطة')
             : l3(language, 'Délais de Recours CPCA', 'Statutory Deadlines CPCA', 'آجال الطعن القانونية')
         }
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'legal-deadlines',
-              tone: 'brown',
-              title: isNotary
-                ? l3(language, 'Comptes Séquestre', 'Escrow Accounts', 'حسابات الضمان')
-                : l3(language, 'Délais de Recours CPCA', 'Statutory Deadlines', 'آجال الطعن القانونية'),
-              icon: isNotary ? <Lock size={20} strokeWidth={1.8} aria-hidden="true" /> : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: isNotary ? escrowAccounts.length : deadlines.length,
-              items: isNotary ? escrowRows : deadlineRows,
-              targetScreen: isNotary ? 'finance' : 'scheduler',
-              emptyTitle: l3(language, 'Aucune échéance urgente.', 'No urgent deadlines.', 'لا توجد مواعيد طارئة.'),
-              emptyCtaLabel: l3(language, 'Ouvrir suivi', 'Open schedule', 'فتح المتابعة'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces du Cabinet', 'Cabinet Spaces', 'أقسام المكتب')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces du Cabinet', 'Cabinet Spaces', 'أقسام المكتب')}
+        displacedPriorityCard={priorityCardNode}
+      >
         <HomePreviewCard
           config={{
             id: 'legal-matters',
@@ -472,13 +481,6 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod
-        roleKey={role}
-        setupOverrides={{ legalMatters: matters }}
-      />
     </HomeShell>
   );
 };
@@ -580,8 +582,9 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
         manifests,
         bags,
         remittances,
+        discharges,
       }),
-    [language, currency, branchName, shipments, manifests, bags, remittances]
+    [language, currency, branchName, shipments, manifests, bags, remittances, discharges]
   );
 
   const isFieldScanRole = role === 'hub_sorter' || role === 'stop_desk_agent';
@@ -610,6 +613,22 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
       onClick: () => setScreenAction('members'),
     },
   ];
+
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'log-bags',
+        tone: 'brown',
+        title: l3(language, 'Sacs-Navette & Scanner', 'Shuttle Bags & Scanner', 'الأكياس والماسح'),
+        icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: bags.length,
+        items: bagRows,
+        targetScreen: 'registrations',
+        emptyTitle: l3(language, 'Aucun sac en transit.', 'No shuttle bags open.', 'لا توجد أكياس فرز.'),
+        emptyCtaLabel: l3(language, 'Ouvrir scanner', 'Open scanner', 'فتح الماسح'),
+      }}
+    />
+  );
 
   return (
     <HomeShell
@@ -707,24 +726,15 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
           />
         }
         priorityTitle={l3(language, 'Sacs-Navette & Scanner', 'Shuttle Bags Priority', 'أولويات الأكياس والفرز')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'log-bags',
-              tone: 'brown',
-              title: l3(language, 'Sacs-Navette & Scanner', 'Shuttle Bags & Scanner', 'الأكياس والماسح'),
-              icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: bags.length,
-              items: bagRows,
-              targetScreen: 'registrations',
-              emptyTitle: l3(language, 'Aucun sac en transit.', 'No shuttle bags open.', 'لا توجد أكياس فرز.'),
-              emptyCtaLabel: l3(language, 'Ouvrir scanner', 'Open scanner', 'فتح الماسح'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Dispatch & Guichet', 'Dispatch Spaces', 'أقسام التوزيع')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Dispatch & Guichet', 'Dispatch Spaces', 'أقسام التوزيع')}
+        displacedPriorityCard={priorityCardNode}
+      >
         <HomePreviewCard
           config={{
             id: 'log-shipments',
@@ -770,10 +780,6 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
           />
         )}
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };
@@ -858,8 +864,10 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
         dgps,
         serviceOrders,
         concretePours,
+        projects,
+        boqItems,
       }),
-    [language, currency, branchName, dailyLogs, dgps, serviceOrders, concretePours]
+    [language, currency, branchName, dailyLogs, dgps, serviceOrders, concretePours, projects, boqItems]
   );
 
   const isForeman = role === 'chef_chantier';
@@ -887,6 +895,28 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
     },
   ];
 
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'btp-os-concrete',
+        tone: 'brown',
+        title: l3(language, 'Ordres de Service & Béton', 'Service Orders & Concrete', 'أوامر الخدمة والخرسانة'),
+        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: serviceOrders.length + concretePours.length,
+        items: serviceOrders.slice(0, 4).map((os) => ({
+          id: os.id,
+          primary: `${os.osNumber} · ${os.osType}`,
+          secondary: os.effectiveDate,
+          trailing: os.status,
+          statusTone: os.status === 'Executed' ? 'positive' : 'warning',
+        })),
+        targetScreen: 'members',
+        emptyTitle: l3(language, 'Aucun ordre de service.', 'No service orders logged.', 'لا توجد أوامر خدمة.'),
+        emptyCtaLabel: l3(language, 'Voir chantiers', 'Open sites', 'فتح الورشات'),
+      }}
+    />
+  );
+
   return (
     <HomeShell
       roleKey={role}
@@ -897,6 +927,7 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
           ? l3(language, 'Journal Chantier', 'Open Site Log', 'فتح اليومية')
           : undefined
       }
+      setupOverrides={{ btpProjects: projects }}
       testId={`home-contractor-${role}`}
     >
       <HomeHeroRow
@@ -948,30 +979,15 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
           );
         })()}
         priorityTitle={l3(language, 'Ordres de Service & Béton', 'Service Orders & Concrete', 'أوامر الخدمة والخرسانة')}
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'btp-os-concrete',
-              tone: 'brown',
-              title: l3(language, 'Ordres de Service & Béton', 'Service Orders & Concrete', 'أوامر الخدمة والخرسانة'),
-              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: serviceOrders.length + concretePours.length,
-              items: serviceOrders.slice(0, 4).map((os) => ({
-                id: os.id,
-                primary: `${os.osNumber} · ${os.osType}`,
-                secondary: os.effectiveDate,
-                trailing: os.status,
-                statusTone: os.status === 'Executed' ? 'positive' : 'warning',
-              })),
-              targetScreen: 'members',
-              emptyTitle: l3(language, 'Aucun ordre de service.', 'No service orders logged.', 'لا توجد أوامر خدمة.'),
-              emptyCtaLabel: l3(language, 'Voir chantiers', 'Open sites', 'فتح الورشات'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces Chantiers & Études', 'Site Workspaces', 'أقسام الأشغال')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces Chantiers & Études', 'Site Workspaces', 'أقسام الأشغال')}
+        displacedPriorityCard={priorityCardNode}
+      >
         <HomePreviewCard
           config={{
             id: 'btp-projects',
@@ -1028,13 +1044,6 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
           }}
         />
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod
-        roleKey={role}
-        setupOverrides={{ btpProjects: projects }}
-      />
     </HomeShell>
   );
 };
@@ -1161,8 +1170,11 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         milkingRecords,
         weighbridgeTickets,
         cropCycles,
+        parcels,
+        dairyCows,
+        workers,
       }),
-    [language, currency, branchName, role, pointages, milkingRecords, weighbridgeTickets, cropCycles]
+    [language, currency, branchName, role, pointages, milkingRecords, weighbridgeTickets, cropCycles, parcels, dairyCows, workers]
   );
 
   const isGerant = role === 'gerant';
@@ -1312,6 +1324,32 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
     ? ('finance' as const)
     : ('dashboard' as const);
 
+  const priorityCardNode = (
+    <HomePreviewCard
+      config={{
+        id: 'agri-side-highlight',
+        tone: 'brown',
+        title: isZootech
+          ? l3(language, 'Collecte Lait ONIL', 'ONIL Milk Deliveries', 'تسليم الحليب')
+          : l3(language, 'Expéditions Gros & Bascule', 'Wholesale Weighbridge', 'مبيعات الجملة والميزان'),
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: isZootech ? milkingRecords.length : weighbridgeTickets.length,
+        items: isZootech
+          ? milkingRecords.slice(0, 4).map((m) => ({
+              id: m.id,
+              primary: `${m.sessionDate} · ${m.destinationDairy}`,
+              secondary: `${m.conformingLiters} L`,
+              trailing: formatMoney(m.onilTotalSubsidyDzd, currency),
+              statusTone: m.rejectedWithholdingLiters > 0 ? 'warning' : 'positive',
+            }))
+          : weighRows,
+        targetScreen: isZootech ? 'registrations' : isChefCulture ? 'shop' : 'finance',
+        emptyTitle: l3(language, 'Aucune opération récente.', 'No recent activity.', 'لا توجد عمليات حديثة.'),
+        emptyCtaLabel: l3(language, 'Ouvrir module', 'Open workspace', 'فتح القسم'),
+      }}
+    />
+  );
+
   return (
     <HomeShell
       roleKey={role}
@@ -1322,6 +1360,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           ? l3(language, 'Ouvrir Poste Métier', 'Open Role Space', 'فتح مساحة الدور')
           : undefined
       }
+      setupOverrides={{ agriParcels: parcels }}
       testId={`home-agriculture-${role}`}
     >
       {/* Standardized 42/58 Hero Left / Priority Right */}
@@ -1401,45 +1440,19 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
             ? l3(language, 'Collecte Lait ONIL', 'ONIL Milk Deliveries', 'تسليم الحليب')
             : l3(language, 'Expéditions Gros & Bascule', 'Wholesale Weighbridge', 'مبيعات الجملة والميزان')
         }
-        priorityChildren={
-          <HomePreviewCard
-            config={{
-              id: 'agri-side-highlight',
-              tone: 'brown',
-              title: isZootech
-                ? l3(language, 'Collecte Lait ONIL', 'ONIL Milk Deliveries', 'تسليم الحليب')
-                : l3(language, 'Expéditions Gros & Bascule', 'Wholesale Weighbridge', 'مبيعات الجملة والميزان'),
-              icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: isZootech ? milkingRecords.length : weighbridgeTickets.length,
-              items: isZootech
-                ? milkingRecords.slice(0, 4).map((m) => ({
-                    id: m.id,
-                    primary: `${m.sessionDate} · ${m.destinationDairy}`,
-                    secondary: `${m.conformingLiters} L`,
-                    trailing: formatMoney(m.onilTotalSubsidyDzd, currency),
-                    statusTone: m.rejectedWithholdingLiters > 0 ? 'warning' : 'positive',
-                  }))
-                : weighRows,
-              targetScreen: isZootech ? 'registrations' : isChefCulture ? 'shop' : 'finance',
-              emptyTitle: l3(language, 'Aucune opération récente.', 'No recent activity.', 'لا توجد عمليات حديثة.'),
-              emptyCtaLabel: l3(language, 'Ouvrir module', 'Open workspace', 'فتح القسم'),
-            }}
-          />
-        }
+        priorityChildren={priorityCardNode}
       />
 
-      <HomeOperationalRow title={l3(language, 'Espaces du Domaine', 'Estate Workspaces', 'أقسام المزرعة')}>
+      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
+
+      <HomeOperationalRow
+        title={l3(language, 'Espaces du Domaine', 'Estate Workspaces', 'أقسام المزرعة')}
+        displacedPriorityCard={priorityCardNode}
+      >
         {primaryCards.map((card) => (
           <HomePreviewCard key={card.id} config={card} />
         ))}
       </HomeOperationalRow>
-
-      <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
-
-      <HomeSetupPod
-        roleKey={role}
-        setupOverrides={{ agriParcels: parcels }}
-      />
     </HomeShell>
   );
 };
