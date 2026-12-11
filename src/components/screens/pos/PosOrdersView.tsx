@@ -51,6 +51,7 @@ import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal'
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { computeRefundableQuantities, type RefundLineRequest } from '../../../utils/step6Persistence';
 import { formatMoney } from '../../../utils/rules';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -153,6 +154,7 @@ export const PosOrdersView: React.FC = () => {
     shallowEqualObjects
   );
 
+  const taxContext = useTaxRegimeContext();
   const isOpticalTrade = currentBusinessConfig.onboardingContext?.selectedTradeId === 'trade_optical_store';
   const [activeSubTab, setActiveSubTab] = useState<'sales' | 'parked' | 'carnet' | 'optical'>('sales');
   useGuideEnsureTab(['registrations', 'members'], ['sales', 'parked', 'carnet', 'optical'], setActiveSubTab);
@@ -218,12 +220,12 @@ export const PosOrdersView: React.FC = () => {
           quantity: it.quantity,
           unit: 'u',
           unitPriceHt: it.unitPrice,
-          tvaPercent: 19,
+          tvaPercent: taxContext.defaultTvaRate,
           discountPercent: 0,
         })),
       });
     },
-    [unifiedDocuments, t]
+    [unifiedDocuments, t, taxContext.defaultTvaRate]
   );
 
   const refundableLines = useMemo(

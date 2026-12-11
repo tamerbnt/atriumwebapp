@@ -457,14 +457,29 @@ export const FreelanceInvoicesView: React.FC = () => {
       items: formattedItems,
       paymentDetails: {
         bankName:
-          currency === 'DZD'
-            ? 'Algérie Poste / BaridiMob & BEA'
-            : "Banque Extérieure d'Algérie (BEA) / Euro Wire",
+          currentBusinessConfig?.fiscalProfile?.ccp ||
+          currentBusinessConfig?.fiscalProfile?.rib ||
+          currentBusinessConfig?.fiscalProfile?.ribCcp
+            ? currency === 'DZD'
+              ? 'CCP / RIB'
+              : 'Bank Wire / IBAN'
+            : '',
         accountHolder:
-          currentUser?.fullName || account?.fullName || currentBusiness?.name || 'Amine Bentouati',
+          currentBusinessConfig?.fiscalProfile?.companyLegalName ||
+          currentUser?.fullName ||
+          account?.fullName ||
+          currentBusiness?.name ||
+          '',
         ribOrIban:
-          currency === 'DZD' ? '007 99999 0001234567 89' : 'DZ98 0020 0012 3456 7890 1234',
-        swift: 'BEXADZAL',
+          currency === 'DZD'
+            ? currentBusinessConfig?.fiscalProfile?.ccp ||
+              currentBusinessConfig?.fiscalProfile?.ribCcp ||
+              currentBusinessConfig?.fiscalProfile?.rib ||
+              ''
+            : currentBusinessConfig?.fiscalProfile?.rib ||
+              currentBusinessConfig?.fiscalProfile?.ribCcp ||
+              '',
+        swift: '',
       },
     });
     setIsCreateModalOpen(false);

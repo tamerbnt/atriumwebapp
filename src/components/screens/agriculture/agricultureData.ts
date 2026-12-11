@@ -20,8 +20,6 @@ import { atriumActions, getGlobalState, showToast, useAtriumSelector } from '../
 import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
-import { useIdlePersist } from '../../../hooks/useIdlePersist';
-import type { Dispatch, SetStateAction } from 'react';
 import {
   cloneSnapshot,
   pickLocalizedText,
@@ -31,6 +29,12 @@ import { isSupabaseConfigured, agricultureService, realtimeService, syncCoordina
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
+import {
+  hydrateUnifiedSliceFromRemote,
+  pruneUnifiedBranchSlice,
+  registerUnifiedCategoryHydrator,
+  useUnifiedBranchSlice,
+} from '../../../lib/unifiedCategoryStore';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 import {
   assertHarvestAllowedForParcel,
@@ -44,14 +48,6 @@ import {
   recalculateWeighbridgeTicket,
   validateWorkerPointageAdvance,
 } from '../../../utils/agricultureDepth';
-
-function mergeAgriById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
-  if (remote.length === 0) return prev;
-  const map = new Map<string, T>();
-  for (const item of prev) map.set(item.id, item);
-  for (const item of remote) map.set(item.id, item);
-  return Array.from(map.values());
-}
 
 export const INITIAL_PARCELS: AgriParcel[] = [
   {
@@ -847,15 +843,170 @@ export const INITIAL_TRADE_BATCHES: AgriTradeBatch[] = [
   },
 ];
 
-function readAgriCache<T>(key: string, demoFallback: T[]): T[] {
-  try {
-    const saved = localStorage.getItem(key);
-    if (saved) return JSON.parse(saved);
-  } catch {
-    // ignore storage read error
+const agriDemoSeed = <T,>(items: T[]): (() => T[]) => () => (isDemoModeEnabled() ? items : []);
+
+registerUnifiedCategoryHydrator('agriculture_farming', ({ branchId, onlyTables }) => {
+  const should = (table: string) => (!onlyTables || onlyTables.has(table)) && !isPhase2_5TableQuarantined(table);
+  const tier1Tasks: Array<() => Promise<void>> = [];
+  const tier2Tasks: Array<() => Promise<void>> = [];
+
+  if (should('agri_parcels')) {
+    tier1Tasks.push(async () => {
+      const rows = await agricultureService.fetchParcels(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_parcels', rows as AgriParcel[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_PARCELS : [],
+          legacyLocalStorageKey: 'atrium_agri_parcels_v2',
+        });
+      }
+    });
   }
-  return isDemoModeEnabled() ? demoFallback : [];
-}
+  if (should('agri_crop_cycles')) {
+    tier1Tasks.push(async () => {
+      const rows = await agricultureService.fetchCropCycles(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_crop_cycles', rows as AgriCropCycle[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_CYCLES : [],
+          legacyLocalStorageKey: 'atrium_agri_cycles_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_treatments')) {
+    tier1Tasks.push(async () => {
+      const rows = await agricultureService.fetchTreatments(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_treatments', rows as AgriTreatmentLog[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_TREATMENTS : [],
+          legacyLocalStorageKey: 'atrium_agri_treatments_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_staff')) {
+    tier1Tasks.push(async () => {
+      const rows = await agricultureService.fetchWorkers(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_workers', rows as AgriWorker[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_WORKERS : [],
+          legacyLocalStorageKey: 'atrium_agri_workers_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_sales')) {
+    tier1Tasks.push(async () => {
+      const rows = await agricultureService.fetchPointages(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_pointages', rows as AgriDailyPointage[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_POINTAGES : [],
+          legacyLocalStorageKey: 'atrium_agri_pointages_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_harvests')) {
+    tier1Tasks.push(async () => {
+      const rows = await agricultureService.fetchHarvestTickets(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_weighbridge', rows as AgriWeighbridgeTicket[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_WEIGHBRIDGE_TICKETS : [],
+          legacyLocalStorageKey: 'atrium_agri_weighbridge_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_livestock')) {
+    tier2Tasks.push(async () => {
+      const rows = await agricultureService.fetchLivestock(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_dairy_cows', rows as AgriDairyCow[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_DAIRY_COWS : [],
+          legacyLocalStorageKey: 'atrium_agri_dairy_cows_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_milking_logs')) {
+    tier2Tasks.push(async () => {
+      const rows = await agricultureService.fetchMilkingLogs(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_milking_logs', rows as AgriMilkingRecord[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_MILKING_RECORDS : [],
+          legacyLocalStorageKey: 'atrium_agri_milking_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_cold_storage')) {
+    tier2Tasks.push(async () => {
+      const rows = await agricultureService.fetchColdStorage(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_cold_storage', rows as AgriColdStorageChamber[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_COLD_STORAGE : [],
+          legacyLocalStorageKey: 'atrium_agri_cold_storage_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_stock_items')) {
+    tier2Tasks.push(async () => {
+      const rows = await agricultureService.fetchStockItems(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_stock_items', rows as AgriStockItem[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_STOCK_ITEMS : [],
+          legacyLocalStorageKey: 'atrium_agri_stock_items_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_stock_movements')) {
+    tier2Tasks.push(async () => {
+      const rows = await agricultureService.fetchStockMovements(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_stock_movements', rows as AgriStockMovement[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_STOCK_MOVEMENTS : [],
+          legacyLocalStorageKey: 'atrium_agri_stock_movements_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_herd_health_events')) {
+    tier2Tasks.push(async () => {
+      const rows = await agricultureService.fetchHerdHealthEvents(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_herd_health', rows as AgriHerdHealthEvent[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_HERD_HEALTH : [],
+          legacyLocalStorageKey: 'atrium_agri_herd_health_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_irrigation_schedules')) {
+    tier2Tasks.push(async () => {
+      const rows = await agricultureService.fetchIrrigationSchedules(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_irrigation_schedules', rows as AgriIrrigationSchedule[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_IRRIGATION_SCHEDULES : [],
+          legacyLocalStorageKey: 'atrium_agri_irrigation_schedules_v2',
+        });
+      }
+    });
+  }
+  if (should('agri_trade_batches')) {
+    tier2Tasks.push(async () => {
+      const rows = await agricultureService.fetchTradeBatches(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'agri_trade_batches', rows as AgriTradeBatch[], {
+          defaultValue: isDemoModeEnabled() ? INITIAL_TRADE_BATCHES : [],
+          legacyLocalStorageKey: 'atrium_agri_trade_batches_v2',
+        });
+      }
+    });
+  }
+
+  return { tier1Tasks, tier2Tasks };
+});
 
 export const useAgricultureData = () => {
   const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
@@ -882,149 +1033,106 @@ export const useAgricultureData = () => {
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',
     }) as T;
 
-  const [parcels, setParcels] = useState<AgriParcel[]>(() =>
-    readAgriCache('atrium_agri_parcels_v2', INITIAL_PARCELS)
+  const [parcels, setParcels] = useUnifiedBranchSlice<AgriParcel[]>(
+    'agri_parcels',
+    activeBranchId,
+    agriDemoSeed(INITIAL_PARCELS),
+    'atrium_agri_parcels_v2'
+  );
+  const [cropCycles, setCropCycles] = useUnifiedBranchSlice<AgriCropCycle[]>(
+    'agri_crop_cycles',
+    activeBranchId,
+    agriDemoSeed(INITIAL_CYCLES),
+    'atrium_agri_cycles_v2'
+  );
+  const [treatmentLogs, setTreatmentLogs] = useUnifiedBranchSlice<AgriTreatmentLog[]>(
+    'agri_treatments',
+    activeBranchId,
+    agriDemoSeed(INITIAL_TREATMENTS),
+    'atrium_agri_treatments_v2'
+  );
+  const [workers, setWorkers] = useUnifiedBranchSlice<AgriWorker[]>(
+    'agri_workers',
+    activeBranchId,
+    agriDemoSeed(INITIAL_WORKERS),
+    'atrium_agri_workers_v2'
+  );
+  const [pointages, setPointages] = useUnifiedBranchSlice<AgriDailyPointage[]>(
+    'agri_pointages',
+    activeBranchId,
+    agriDemoSeed(INITIAL_POINTAGES),
+    'atrium_agri_pointages_v2'
+  );
+  const [dairyCows, setDairyCows] = useUnifiedBranchSlice<AgriDairyCow[]>(
+    'agri_dairy_cows',
+    activeBranchId,
+    agriDemoSeed(INITIAL_DAIRY_COWS),
+    'atrium_agri_dairy_cows_v2'
+  );
+  const [milkingRecords, setMilkingRecords] = useUnifiedBranchSlice<AgriMilkingRecord[]>(
+    'agri_milking_logs',
+    activeBranchId,
+    agriDemoSeed(INITIAL_MILKING_RECORDS),
+    'atrium_agri_milking_v2'
+  );
+  const [weighbridgeTickets, setWeighbridgeTickets] = useUnifiedBranchSlice<AgriWeighbridgeTicket[]>(
+    'agri_weighbridge',
+    activeBranchId,
+    agriDemoSeed(INITIAL_WEIGHBRIDGE_TICKETS),
+    'atrium_agri_weighbridge_v2'
+  );
+  const [coldStorageChambers, setColdStorageChambers] = useUnifiedBranchSlice<AgriColdStorageChamber[]>(
+    'agri_cold_storage',
+    activeBranchId,
+    agriDemoSeed(INITIAL_COLD_STORAGE),
+    'atrium_agri_cold_storage_v2'
+  );
+  const [stockItems, setStockItems] = useUnifiedBranchSlice<AgriStockItem[]>(
+    'agri_stock_items',
+    activeBranchId,
+    agriDemoSeed(INITIAL_STOCK_ITEMS),
+    'atrium_agri_stock_items_v2'
+  );
+  const [stockMovements, setStockMovements] = useUnifiedBranchSlice<AgriStockMovement[]>(
+    'agri_stock_movements',
+    activeBranchId,
+    agriDemoSeed(INITIAL_STOCK_MOVEMENTS),
+    'atrium_agri_stock_movements_v2'
+  );
+  const [herdHealthEvents, setHerdHealthEvents] = useUnifiedBranchSlice<AgriHerdHealthEvent[]>(
+    'agri_herd_health',
+    activeBranchId,
+    agriDemoSeed(INITIAL_HERD_HEALTH),
+    'atrium_agri_herd_health_v2'
+  );
+  const [irrigationSchedules, setIrrigationSchedules] = useUnifiedBranchSlice<AgriIrrigationSchedule[]>(
+    'agri_irrigation_schedules',
+    activeBranchId,
+    agriDemoSeed(INITIAL_IRRIGATION_SCHEDULES),
+    'atrium_agri_irrigation_schedules_v2'
+  );
+  const [tradeBatches, setTradeBatches] = useUnifiedBranchSlice<AgriTradeBatch[]>(
+    'agri_trade_batches',
+    activeBranchId,
+    agriDemoSeed(INITIAL_TRADE_BATCHES),
+    'atrium_agri_trade_batches_v2'
+  );
+  const [activeTradeMode, setActiveTradeMode] = useUnifiedBranchSlice<AgriTradeGapMode>(
+    'agri_trade_mode',
+    activeBranchId,
+    'poultry',
+    'atrium_agri_trade_mode_v2'
   );
 
-  const [cropCycles, setCropCycles] = useState<AgriCropCycle[]>(() =>
-    readAgriCache('atrium_agri_cycles_v2', INITIAL_CYCLES)
-  );
-
-  const [treatmentLogs, setTreatmentLogs] = useState<AgriTreatmentLog[]>(() =>
-    readAgriCache('atrium_agri_treatments_v2', INITIAL_TREATMENTS)
-  );
-
-  const [workers, setWorkers] = useState<AgriWorker[]>(() =>
-    readAgriCache('atrium_agri_workers_v2', INITIAL_WORKERS)
-  );
-
-  const [pointages, setPointages] = useState<AgriDailyPointage[]>(() =>
-    readAgriCache('atrium_agri_pointages_v2', INITIAL_POINTAGES)
-  );
-
-  const [dairyCows, setDairyCows] = useState<AgriDairyCow[]>(() =>
-    readAgriCache('atrium_agri_dairy_cows_v2', INITIAL_DAIRY_COWS)
-  );
-
-  const [milkingRecords, setMilkingRecords] = useState<AgriMilkingRecord[]>(() =>
-    readAgriCache('atrium_agri_milking_v2', INITIAL_MILKING_RECORDS)
-  );
-
-  const [weighbridgeTickets, setWeighbridgeTickets] = useState<AgriWeighbridgeTicket[]>(() =>
-    readAgriCache('atrium_agri_weighbridge_v2', INITIAL_WEIGHBRIDGE_TICKETS)
-  );
-
-  const [coldStorageChambers, setColdStorageChambers] = useState<AgriColdStorageChamber[]>(() =>
-    readAgriCache('atrium_agri_cold_storage_v2', INITIAL_COLD_STORAGE)
-  );
-  const [stockItems, setStockItems] = useState<AgriStockItem[]>(() =>
-    readAgriCache('atrium_agri_stock_items_v2', INITIAL_STOCK_ITEMS)
-  );
-  const [stockMovements, setStockMovements] = useState<AgriStockMovement[]>(() =>
-    readAgriCache('atrium_agri_stock_movements_v2', INITIAL_STOCK_MOVEMENTS)
-  );
-  const [herdHealthEvents, setHerdHealthEvents] = useState<AgriHerdHealthEvent[]>(() =>
-    readAgriCache('atrium_agri_herd_health_v2', INITIAL_HERD_HEALTH)
-  );
-  const [irrigationSchedules, setIrrigationSchedules] = useState<AgriIrrigationSchedule[]>(() =>
-    readAgriCache('atrium_agri_irrigation_schedules_v2', INITIAL_IRRIGATION_SCHEDULES)
-  );
-  const [tradeBatches, setTradeBatches] = useState<AgriTradeBatch[]>(() =>
-    readAgriCache('atrium_agri_trade_batches_v2', INITIAL_TRADE_BATCHES)
-  );
-  const [activeTradeMode, setActiveTradeMode] = useState<AgriTradeGapMode>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_agri_trade_mode_v2');
-      return (saved as AgriTradeGapMode) || 'poultry';
-    } catch {
-      return 'poultry';
-    }
-  });
-
-  const [selectedParcelId, setSelectedParcelId] = useState<string>('parc_01');
-
-  // Persistence hooks (idle-deferred)
-  useIdlePersist('atrium_agri_parcels_v2', parcels);
-  useIdlePersist('atrium_agri_cycles_v2', cropCycles);
-  useIdlePersist('atrium_agri_treatments_v2', treatmentLogs);
-  useIdlePersist('atrium_agri_workers_v2', workers);
-  useIdlePersist('atrium_agri_pointages_v2', pointages);
-  useIdlePersist('atrium_agri_dairy_cows_v2', dairyCows);
-  useIdlePersist('atrium_agri_milking_v2', milkingRecords);
-  useIdlePersist('atrium_agri_weighbridge_v2', weighbridgeTickets);
-  useIdlePersist('atrium_agri_cold_storage_v2', coldStorageChambers);
-  useIdlePersist('atrium_agri_stock_items_v2', stockItems);
-  useIdlePersist('atrium_agri_stock_movements_v2', stockMovements);
-  useIdlePersist('atrium_agri_herd_health_v2', herdHealthEvents);
-  useIdlePersist('atrium_agri_irrigation_schedules_v2', irrigationSchedules);
-  useIdlePersist('atrium_agri_trade_batches_v2', tradeBatches);
-  useIdlePersist('atrium_agri_trade_mode_v2', activeTradeMode);
+  const [selectedParcelId, setSelectedParcelId] = useState<string>(() => (isDemoModeEnabled() ? 'parc_01' : ''));
 
   useEffect(() => {
     atriumActions.syncGroupBEntities({ agriTickets: weighbridgeTickets }, activeBranchId);
   }, [weighbridgeTickets, activeBranchId]);
 
-  // Hydrate agriculture domain records from Supabase when configured
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    let cancelled = false;
-
-    void syncCoordinator.runSingleFlight(`agriculture:${activeBranchId}`, async () => {
-      await syncCoordinator.flushQueue().catch(() => {});
-      const [
-        remoteParcels,
-        remoteCycles,
-        remoteTreatments,
-        remoteWorkers,
-        remotePointages,
-        remoteLivestock,
-        remoteMilking,
-        remoteHarvests,
-        remoteColdStorage,
-        remoteStockItems,
-        remoteStockMovements,
-        remoteHerdHealth,
-        remoteIrrigation,
-        remoteTradeBatches,
-      ] = await runWithConcurrency(
-        [
-          () => agricultureService.fetchParcels(activeBranchId),
-          () => agricultureService.fetchCropCycles(activeBranchId),
-          () => agricultureService.fetchTreatments(activeBranchId),
-          () => agricultureService.fetchWorkers(activeBranchId),
-          () => agricultureService.fetchPointages(activeBranchId),
-          () => agricultureService.fetchLivestock(activeBranchId),
-          () => agricultureService.fetchMilkingLogs(activeBranchId),
-          () => agricultureService.fetchHarvestTickets(activeBranchId),
-          () => agricultureService.fetchColdStorage(activeBranchId),
-          () => agricultureService.fetchStockItems(activeBranchId),
-          () => isPhase2_5TableQuarantined('agri_stock_movements') ? Promise.resolve([]) : agricultureService.fetchStockMovements(activeBranchId),
-          () => isPhase2_5TableQuarantined('agri_herd_health_events') ? Promise.resolve([]) : agricultureService.fetchHerdHealthEvents(activeBranchId),
-          () => isPhase2_5TableQuarantined('agri_irrigation_schedules') ? Promise.resolve([]) : agricultureService.fetchIrrigationSchedules(activeBranchId),
-          () => isPhase2_5TableQuarantined('agri_trade_batches') ? Promise.resolve([]) : agricultureService.fetchTradeBatches(activeBranchId),
-        ],
-        4
-      );
-      if (cancelled) return;
-      if (remoteParcels.length > 0) setParcels((prev) => mergeAgriById(prev, remoteParcels as AgriParcel[]));
-      if (remoteCycles.length > 0) setCropCycles((prev) => mergeAgriById(prev, remoteCycles as AgriCropCycle[]));
-      if (remoteTreatments.length > 0) setTreatmentLogs((prev) => mergeAgriById(prev, remoteTreatments as AgriTreatmentLog[]));
-      if (remoteWorkers.length > 0) setWorkers((prev) => mergeAgriById(prev, remoteWorkers as AgriWorker[]));
-      if (remotePointages.length > 0) setPointages((prev) => mergeAgriById(prev, remotePointages as AgriDailyPointage[]));
-      if (remoteLivestock.length > 0) setDairyCows((prev) => mergeAgriById(prev, remoteLivestock as AgriDairyCow[]));
-      if (remoteMilking.length > 0) setMilkingRecords((prev) => mergeAgriById(prev, remoteMilking as AgriMilkingRecord[]));
-      if (remoteHarvests.length > 0) setWeighbridgeTickets((prev) => mergeAgriById(prev, remoteHarvests as AgriWeighbridgeTicket[]));
-      if (remoteColdStorage.length > 0) setColdStorageChambers((prev) => mergeAgriById(prev, remoteColdStorage as AgriColdStorageChamber[]));
-      if (remoteStockItems.length > 0) setStockItems((prev) => mergeAgriById(prev, remoteStockItems as AgriStockItem[]));
-      if (remoteStockMovements.length > 0) setStockMovements((prev) => mergeAgriById(prev, remoteStockMovements as AgriStockMovement[]));
-      if (remoteHerdHealth.length > 0) setHerdHealthEvents((prev) => mergeAgriById(prev, remoteHerdHealth as AgriHerdHealthEvent[]));
-      if (remoteIrrigation.length > 0) setIrrigationSchedules((prev) => mergeAgriById(prev, remoteIrrigation as AgriIrrigationSchedule[]));
-      if (remoteTradeBatches.length > 0) setTradeBatches((prev) => mergeAgriById(prev, remoteTradeBatches as AgriTradeBatch[]));
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    void atriumActions.ensureCategoryHydrated(activeBranchId, 'agriculture_farming');
   }, [activeBranchId]);
 
   useEffect(() => {
@@ -1048,27 +1156,26 @@ export const useAgricultureData = () => {
     ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
-      const prune = <T extends { id: string }>(table: string, setter: Dispatch<SetStateAction<T[]>>) => {
+      const prune = (table: string, sliceKey: string) => {
         const ids = deletedIdsByTable[table];
         if (!ids || ids.length === 0) return;
-        const idSet = new Set(ids);
-        setter((prev) => prev.filter((item) => !idSet.has(item.id)));
+        pruneUnifiedBranchSlice(activeBranchId, sliceKey, ids);
       };
 
-      prune('agri_parcels', setParcels);
-      prune('agri_crop_cycles', setCropCycles);
-      prune('agri_treatments', setTreatmentLogs);
-      prune('agri_staff', setWorkers);
-      prune('agri_sales', setPointages);
-      prune('agri_livestock', setDairyCows);
-      prune('agri_milking_logs', setMilkingRecords);
-      prune('agri_harvests', setWeighbridgeTickets);
-      prune('agri_cold_storage', setColdStorageChambers);
-      prune('agri_stock_items', setStockItems);
-      prune('agri_stock_movements', setStockMovements);
-      prune('agri_herd_health_events', setHerdHealthEvents);
-      prune('agri_irrigation_schedules', setIrrigationSchedules);
-      prune('agri_trade_batches', setTradeBatches);
+      prune('agri_parcels', 'agri_parcels');
+      prune('agri_crop_cycles', 'agri_crop_cycles');
+      prune('agri_treatments', 'agri_treatments');
+      prune('agri_staff', 'agri_workers');
+      prune('agri_sales', 'agri_pointages');
+      prune('agri_livestock', 'agri_dairy_cows');
+      prune('agri_milking_logs', 'agri_milking_logs');
+      prune('agri_harvests', 'agri_weighbridge');
+      prune('agri_cold_storage', 'agri_cold_storage');
+      prune('agri_stock_items', 'agri_stock_items');
+      prune('agri_stock_movements', 'agri_stock_movements');
+      prune('agri_herd_health_events', 'agri_herd_health');
+      prune('agri_irrigation_schedules', 'agri_irrigation_schedules');
+      prune('agri_trade_batches', 'agri_trade_batches');
 
       const changedSet = new Set(changedTables);
       const tasks: Array<() => Promise<void>> = [];
@@ -1076,85 +1183,85 @@ export const useAgricultureData = () => {
       if (changedSet.has('agri_parcels')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchParcels(activeBranchId);
-          if (!cancelled && rows.length > 0) setParcels((prev) => mergeAgriById(prev, rows as AgriParcel[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_parcels', rows as AgriParcel[]);
         });
       }
       if (changedSet.has('agri_crop_cycles')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchCropCycles(activeBranchId);
-          if (!cancelled && rows.length > 0) setCropCycles((prev) => mergeAgriById(prev, rows as AgriCropCycle[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_crop_cycles', rows as AgriCropCycle[]);
         });
       }
       if (changedSet.has('agri_treatments')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchTreatments(activeBranchId);
-          if (!cancelled && rows.length > 0) setTreatmentLogs((prev) => mergeAgriById(prev, rows as AgriTreatmentLog[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_treatments', rows as AgriTreatmentLog[]);
         });
       }
       if (changedSet.has('agri_staff')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchWorkers(activeBranchId);
-          if (!cancelled && rows.length > 0) setWorkers((prev) => mergeAgriById(prev, rows as AgriWorker[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_workers', rows as AgriWorker[]);
         });
       }
       if (changedSet.has('agri_sales')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchPointages(activeBranchId);
-          if (!cancelled && rows.length > 0) setPointages((prev) => mergeAgriById(prev, rows as AgriDailyPointage[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_pointages', rows as AgriDailyPointage[]);
         });
       }
       if (changedSet.has('agri_livestock')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchLivestock(activeBranchId);
-          if (!cancelled && rows.length > 0) setDairyCows((prev) => mergeAgriById(prev, rows as AgriDairyCow[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_dairy_cows', rows as AgriDairyCow[]);
         });
       }
       if (changedSet.has('agri_milking_logs')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchMilkingLogs(activeBranchId);
-          if (!cancelled && rows.length > 0) setMilkingRecords((prev) => mergeAgriById(prev, rows as AgriMilkingRecord[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_milking_logs', rows as AgriMilkingRecord[]);
         });
       }
       if (changedSet.has('agri_harvests')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchHarvestTickets(activeBranchId);
-          if (!cancelled && rows.length > 0) setWeighbridgeTickets((prev) => mergeAgriById(prev, rows as AgriWeighbridgeTicket[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_weighbridge', rows as AgriWeighbridgeTicket[]);
         });
       }
       if (changedSet.has('agri_cold_storage')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchColdStorage(activeBranchId);
-          if (!cancelled && rows.length > 0) setColdStorageChambers((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_cold_storage', rows as AgriColdStorageChamber[]);
         });
       }
       if (changedSet.has('agri_stock_items')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchStockItems(activeBranchId);
-          if (!cancelled && rows.length > 0) setStockItems((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_stock_items', rows as AgriStockItem[]);
         });
       }
       if (changedSet.has('agri_stock_movements')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchStockMovements(activeBranchId);
-          if (!cancelled && rows.length > 0) setStockMovements((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_stock_movements', rows as AgriStockMovement[]);
         });
       }
       if (changedSet.has('agri_herd_health_events')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchHerdHealthEvents(activeBranchId);
-          if (!cancelled && rows.length > 0) setHerdHealthEvents((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_herd_health', rows as AgriHerdHealthEvent[]);
         });
       }
       if (changedSet.has('agri_irrigation_schedules')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchIrrigationSchedules(activeBranchId);
-          if (!cancelled && rows.length > 0) setIrrigationSchedules((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_irrigation_schedules', rows as AgriIrrigationSchedule[]);
         });
       }
       if (changedSet.has('agri_trade_batches')) {
         tasks.push(async () => {
           const rows = await agricultureService.fetchTradeBatches(activeBranchId);
-          if (!cancelled && rows.length > 0) setTradeBatches((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_trade_batches', rows as AgriTradeBatch[]);
         });
       }
 
@@ -1176,72 +1283,72 @@ export const useAgricultureData = () => {
       if (evt.table === 'agri_parcels') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchParcels(activeBranchId);
-          if (!cancelled && rows.length > 0) setParcels((prev) => mergeAgriById(prev, rows as AgriParcel[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_parcels', rows as AgriParcel[]);
         });
       } else if (evt.table === 'agri_crop_cycles') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchCropCycles(activeBranchId);
-          if (!cancelled && rows.length > 0) setCropCycles((prev) => mergeAgriById(prev, rows as AgriCropCycle[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_crop_cycles', rows as AgriCropCycle[]);
         });
       } else if (evt.table === 'agri_treatments') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchTreatments(activeBranchId);
-          if (!cancelled && rows.length > 0) setTreatmentLogs((prev) => mergeAgriById(prev, rows as AgriTreatmentLog[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_treatments', rows as AgriTreatmentLog[]);
         });
       } else if (evt.table === 'agri_staff') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchWorkers(activeBranchId);
-          if (!cancelled && rows.length > 0) setWorkers((prev) => mergeAgriById(prev, rows as AgriWorker[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_workers', rows as AgriWorker[]);
         });
       } else if (evt.table === 'agri_sales') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchPointages(activeBranchId);
-          if (!cancelled && rows.length > 0) setPointages((prev) => mergeAgriById(prev, rows as AgriDailyPointage[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_pointages', rows as AgriDailyPointage[]);
         });
       } else if (evt.table === 'agri_livestock') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchLivestock(activeBranchId);
-          if (!cancelled && rows.length > 0) setDairyCows((prev) => mergeAgriById(prev, rows as AgriDairyCow[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_dairy_cows', rows as AgriDairyCow[]);
         });
       } else if (evt.table === 'agri_milking_logs') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchMilkingLogs(activeBranchId);
-          if (!cancelled && rows.length > 0) setMilkingRecords((prev) => mergeAgriById(prev, rows as AgriMilkingRecord[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_milking_logs', rows as AgriMilkingRecord[]);
         });
       } else if (evt.table === 'agri_harvests') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchHarvestTickets(activeBranchId);
-          if (!cancelled && rows.length > 0) setWeighbridgeTickets((prev) => mergeAgriById(prev, rows as AgriWeighbridgeTicket[]));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_weighbridge', rows as AgriWeighbridgeTicket[]);
         });
       } else if (evt.table === 'agri_cold_storage') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchColdStorage(activeBranchId);
-          if (!cancelled && rows.length > 0) setColdStorageChambers((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_cold_storage', rows as AgriColdStorageChamber[]);
         });
       } else if (evt.table === 'agri_stock_items') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchStockItems(activeBranchId);
-          if (!cancelled && rows.length > 0) setStockItems((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_stock_items', rows as AgriStockItem[]);
         });
       } else if (evt.table === 'agri_stock_movements') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchStockMovements(activeBranchId);
-          if (!cancelled && rows.length > 0) setStockMovements((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_stock_movements', rows as AgriStockMovement[]);
         });
       } else if (evt.table === 'agri_herd_health_events') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchHerdHealthEvents(activeBranchId);
-          if (!cancelled && rows.length > 0) setHerdHealthEvents((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_herd_health', rows as AgriHerdHealthEvent[]);
         });
       } else if (evt.table === 'agri_irrigation_schedules') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchIrrigationSchedules(activeBranchId);
-          if (!cancelled && rows.length > 0) setIrrigationSchedules((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_irrigation_schedules', rows as AgriIrrigationSchedule[]);
         });
       } else if (evt.table === 'agri_trade_batches') {
         tasks.push(async () => {
           const rows = await agricultureService.fetchTradeBatches(activeBranchId);
-          if (!cancelled && rows.length > 0) setTradeBatches((prev) => mergeAgriById(prev, rows));
+          if (!cancelled && rows.length > 0) hydrateUnifiedSliceFromRemote(activeBranchId, 'agri_trade_batches', rows as AgriTradeBatch[]);
         });
       }
 
@@ -1292,7 +1399,7 @@ export const useAgricultureData = () => {
   };
 
   const restoreAt = <T extends { id: string }>(
-    setter: Dispatch<SetStateAction<T[]>>,
+    setter: (updater: T[] | ((prev: T[]) => T[])) => void,
     snapshot: T,
     index: number
   ) => {

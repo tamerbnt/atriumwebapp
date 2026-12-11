@@ -51,11 +51,11 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
 
   const [clientFullName, setClientFullName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
-  const [targetWilaya, setTargetWilaya] = useState('Alger');
-  const [targetCommune, setTargetCommune] = useState('Hydra');
+  const [targetWilaya, setTargetWilaya] = useState(currentBranch?.address || '');
+  const [targetCommune, setTargetCommune] = useState('');
   const [propertyType, setPropertyType] = useState<BuyerDemandProfile['propertyType']>('Apartment');
-  const [maxBudgetDzd, setMaxBudgetDzd] = useState('25000000');
-  const [minSurfaceM2, setMinSurfaceM2] = useState('90');
+  const [maxBudgetDzd, setMaxBudgetDzd] = useState('');
+  const [minSurfaceM2, setMinSurfaceM2] = useState('');
 
   const selectedProperty = useMemo(
     () => properties.find((p) => p.id === selectedPropertyId) || properties[0],
@@ -82,7 +82,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
       staffId: currentUser?.id || '',
       clientFullName: clientFullName.trim(),
       clientPhone: clientPhone.trim(),
-      targetWilaya: targetWilaya.trim() || 'Alger',
+      targetWilaya: targetWilaya.trim() || currentBranch?.address || '',
       targetCommune: targetCommune.trim() || undefined,
       propertyType,
       maxBudgetDzd: Math.max(0, Number(maxBudgetDzd) || 0),

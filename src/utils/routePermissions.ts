@@ -69,20 +69,101 @@ export interface EffectivePermissionContext {
   isExecutive: boolean;
 }
 
+const FINANCE_HOST_BY_CATEGORY: Record<string, string> = {
+  membership_session: 'dashboard',
+  appointment_service: 'scheduler',
+  pos_inventory: 'shop',
+  project_milestone: 'pm_rh_talents',
+  rental_booking: 'registrations',
+  education_cohort: 'members',
+  freelance_solo: 'shop',
+  trading_commercial: 'trading_sales',
+  medical_clinic: 'scheduler',
+  auto_garage: 'scheduler',
+  real_estate: 'scheduler',
+  manufacturing_production: 'scheduler',
+  legal_accounting: 'members',
+  logistics_delivery: 'clients',
+  construction_contractor: 'members',
+  agriculture_farming: 'shop',
+};
+
+const PM_CONSOLIDATED_SCREEN_ALIAS: Record<string, string> = {
+  pm_dir_dashboard: 'pm_dir_dashboard',
+  pm_dir_new_project: 'pm_dir_dashboard',
+  pm_dir_projects: 'pm_dir_dashboard',
+  pm_dir_approvals: 'pm_dir_dashboard',
+  pm_dir_reports: 'pm_dir_dashboard',
+  pm_cp_projects: 'pm_cp_projects',
+  pm_cp_catalog: 'pm_cp_projects',
+  pm_cp_orders: 'pm_cp_projects',
+  pm_cp_files: 'pm_cp_projects',
+  pm_cp_deliverables: 'pm_cp_projects',
+  pm_cp_expenses: 'pm_cp_projects',
+  pm_crea_kanban: 'pm_crea_kanban',
+  pm_crea_production: 'pm_crea_kanban',
+  pm_crea_upload: 'pm_crea_kanban',
+  pm_crea_briefs: 'pm_crea_kanban',
+  pm_sup_missions: 'pm_sup_missions',
+  pm_sup_attendance: 'pm_sup_missions',
+  pm_sup_staffing: 'pm_sup_missions',
+  pm_sup_expenses: 'pm_sup_missions',
+  pm_rh_talents: 'pm_rh_talents',
+  pm_rh_dossier: 'pm_rh_talents',
+  pm_rh_walkin: 'pm_rh_talents',
+  pm_compta_payroll: 'pm_rh_talents',
+  pm_compta_ccp: 'pm_rh_talents',
+  pm_compta_expenses: 'pm_rh_talents',
+  pm_compta_stock: 'pm_rh_talents',
+};
+
 export function resolveSemanticRoute(
   category: BusinessCategory | string,
   _state: RolePermissionState,
   screen: string
 ): string {
   const canonicalCategory = normalizeBusinessCategory(category);
+  if (canonicalCategory === 'project_milestone' && screen in PM_CONSOLIDATED_SCREEN_ALIAS) {
+    return PM_CONSOLIDATED_SCREEN_ALIAS[screen];
+  }
   switch (screen) {
+    case 'finance':
+    case 'trading_finance':
+      return FINANCE_HOST_BY_CATEGORY[canonicalCategory] || 'dashboard';
+    case 'analytics':
+      if (canonicalCategory === 'education_cohort' || canonicalCategory === 'freelance_solo') {
+        return 'scheduler';
+      }
+      if (canonicalCategory === 'project_milestone') return 'pm_sup_missions';
+      if (canonicalCategory === 'trading_commercial') return 'trading_dashboard';
+      return 'dashboard';
+    case 'registrations':
+      if (canonicalCategory === 'appointment_service') return 'scheduler';
+      if (canonicalCategory === 'auto_garage') return 'scheduler';
+      if (canonicalCategory === 'construction_contractor') return 'members';
+      if (canonicalCategory === 'trading_commercial') return 'trading_sales';
+      if (canonicalCategory === 'project_milestone') return 'pm_crea_kanban';
+      return 'registrations';
+    case 'members':
+      if (canonicalCategory === 'pos_inventory') return 'clients';
+      if (canonicalCategory === 'trading_commercial') return 'trading_directory';
+      if (canonicalCategory === 'project_milestone') return 'pm_rh_talents';
+      return 'members';
+    case 'dashboard':
+      if (canonicalCategory === 'trading_commercial') return 'trading_dashboard';
+      if (canonicalCategory === 'project_milestone') return 'pm_dir_dashboard';
+      return 'dashboard';
+    case 'scheduler':
+      if (canonicalCategory === 'trading_commercial') return 'trading_purchases';
+      if (canonicalCategory === 'project_milestone') return 'pm_cp_projects';
+      return 'scheduler';
     case 'qc':
-      if (canonicalCategory === 'manufacturing_production') return 'finance';
+      if (canonicalCategory === 'manufacturing_production') return 'scheduler';
       if (canonicalCategory === 'construction_contractor') return 'scheduler';
-      if (canonicalCategory === 'project_milestone') return 'pm_cp_deliverables';
+      if (canonicalCategory === 'project_milestone') return 'pm_cp_projects';
       return 'qc';
     case 'orders':
-      if (canonicalCategory === 'project_milestone') return 'pm_cp_orders';
+      if (canonicalCategory === 'project_milestone') return 'pm_cp_projects';
       if (
         canonicalCategory === 'auto_garage' ||
         canonicalCategory === 'manufacturing_production'
@@ -93,22 +174,102 @@ export function resolveSemanticRoute(
       if (canonicalCategory === 'trading_commercial') return 'trading_purchases';
       return 'orders';
     case 'attendance':
-      if (canonicalCategory === 'project_milestone') return 'pm_sup_attendance';
-      if (canonicalCategory === 'education_cohort') return 'analytics';
+      if (canonicalCategory === 'project_milestone') return 'pm_sup_missions';
+      if (canonicalCategory === 'education_cohort') return 'scheduler';
       if (canonicalCategory === 'construction_contractor') return 'scheduler';
       if (canonicalCategory === 'agriculture_farming') return 'shop';
       return 'staff';
     case 'shop':
       if (canonicalCategory === 'real_estate') return 'realestate_mandates';
+      if (canonicalCategory === 'trading_commercial') return 'trading_inventory';
+      if (canonicalCategory === 'project_milestone') return 'pm_rh_talents';
       return 'shop';
     case 'realestate_mandates':
       if (canonicalCategory !== 'real_estate') return 'shop';
       return 'realestate_mandates';
-    case 'pm_cp_files':
-      return 'pm_cp_deliverables';
     default:
       return screen;
   }
+}
+
+export function getSemanticTabHint(
+  category: BusinessCategory | string,
+  roleKey: string | undefined | null,
+  rawScreen: string
+): string | null {
+  const cat = normalizeBusinessCategory(category);
+  const canonicalRole = normalizeCategoryRoleKey(cat, roleKey);
+
+  if (rawScreen === 'finance' || rawScreen === 'trading_finance') {
+    const map: Record<string, string> = {
+      membership_session: 'expenses',
+      appointment_service: 'deposits',
+      pos_inventory: 'drawer',
+      project_milestone: 'payroll',
+      rental_booking: 'deposits',
+      education_cohort: 'tuition',
+      freelance_solo: 'taxes',
+      trading_commercial: 'receivables',
+      medical_clinic: 'billing',
+      auto_garage: 'billing',
+      real_estate: 'quittances',
+      manufacturing_production: 'qc',
+      legal_accounting: 'escrow',
+      logistics_delivery: 'cod',
+      construction_contractor: 'dgp',
+      agriculture_farming: 'weighbridge',
+    };
+    return map[cat] || null;
+  }
+  if (rawScreen === 'analytics') {
+    if (cat === 'education_cohort') return 'attendance';
+    if (cat === 'freelance_solo') return 'timetracker';
+  }
+  if (rawScreen === 'attendance') {
+    if (cat === 'education_cohort') return 'attendance';
+    if (cat === 'project_milestone') return 'attendance';
+  }
+  if (rawScreen === 'qc') return 'qc';
+  if (rawScreen === 'registrations' && cat === 'appointment_service') return 'walkins';
+  if (cat === 'project_milestone') {
+    const pmTabs: Record<string, string> = {
+      pm_dir_new_project: 'new_project',
+      pm_dir_projects: 'projects',
+      pm_dir_approvals: 'approvals',
+      pm_dir_reports: 'reports',
+      pm_cp_catalog: 'catalog',
+      pm_cp_orders: 'orders',
+      pm_cp_files: 'bat',
+      pm_cp_deliverables: 'bat',
+      pm_cp_expenses: 'expenses',
+      pm_crea_production: 'production',
+      pm_crea_upload: 'upload',
+      pm_crea_briefs: 'briefs',
+      pm_sup_attendance: 'attendance',
+      pm_sup_staffing: 'staffing',
+      pm_sup_expenses: 'expense',
+      pm_rh_dossier: 'dossier',
+      pm_rh_walkin: 'walkin',
+      pm_compta_payroll: 'payroll',
+      pm_compta_ccp: 'ccp',
+      pm_compta_expenses: 'expenses',
+      pm_compta_stock: 'stock',
+    };
+    if (pmTabs[rawScreen]) return pmTabs[rawScreen];
+  }
+  if (rawScreen === 'members' && cat === 'membership_session' && canonicalRole === 'front_desk') {
+    return 'kiosk';
+  }
+  if (rawScreen === 'scheduler' && cat === 'appointment_service' && canonicalRole === 'stylist') {
+    return 'kiosk';
+  }
+  if (rawScreen === 'scheduler' && cat === 'education_cohort' && canonicalRole === 'instructor') {
+    return 'attendance';
+  }
+  if (rawScreen === 'members' && cat === 'legal_accounting' && canonicalRole === 'secretaire_caisse') {
+    return 'escrow';
+  }
+  return null;
 }
 
 export function isOtherRoleConfigured(
@@ -156,14 +317,12 @@ export function getEffectivePermissionContext(
 
 const PM_DIRECTION_ROUTES = new Set([
   'home',
-  'dashboard',
-  'scheduler',
-  'registrations',
-  'analytics',
-  'members',
+  'pm_dir_dashboard',
+  'pm_cp_projects',
+  'pm_crea_kanban',
+  'pm_sup_missions',
+  'pm_rh_talents',
   'clients',
-  'finance',
-  'shop',
   'history',
   'settings',
   'staff',
@@ -171,32 +330,6 @@ const PM_DIRECTION_ROUTES = new Set([
   'bi_reports',
   'tasks',
   'website',
-  'pm_dir_dashboard',
-  'pm_dir_new_project',
-  'pm_dir_projects',
-  'pm_dir_approvals',
-  'pm_dir_reports',
-  'pm_cp_projects',
-  'pm_cp_catalog',
-  'pm_cp_orders',
-  'pm_cp_files',
-  'pm_cp_deliverables',
-  'pm_cp_expenses',
-  'pm_crea_kanban',
-  'pm_crea_production',
-  'pm_crea_upload',
-  'pm_crea_briefs',
-  'pm_sup_missions',
-  'pm_sup_attendance',
-  'pm_sup_staffing',
-  'pm_sup_expenses',
-  'pm_rh_talents',
-  'pm_rh_dossier',
-  'pm_rh_walkin',
-  'pm_compta_payroll',
-  'pm_compta_ccp',
-  'pm_compta_expenses',
-  'pm_compta_stock',
 ]);
 
 function getExecutiveRoutesForCategory(category: string): Set<string> {
@@ -234,12 +367,16 @@ function getAliasFallbackScreenId(
       scheduler: 'trading_purchases',
       shop: 'trading_inventory',
       members: 'trading_directory',
-      finance: 'trading_finance',
+      finance: 'trading_sales',
+      trading_finance: 'trading_sales',
     };
     return map[targetScreen] || null;
   }
   if (category === 'pos_inventory' && targetScreen === 'members') {
-    return 'registrations';
+    return 'clients';
+  }
+  if (category === 'appointment_service' && targetScreen === 'registrations') {
+    return 'scheduler';
   }
   if (category === 'auto_garage' && targetScreen === 'registrations') {
     return 'scheduler';
@@ -255,8 +392,8 @@ function getAliasFallbackScreenId(
       registrations: 'pm_crea_kanban',
       analytics: 'pm_sup_missions',
       members: 'pm_rh_talents',
-      finance: 'pm_compta_payroll',
-      shop: 'pm_compta_payroll',
+      finance: 'pm_rh_talents',
+      shop: 'pm_rh_talents',
     };
     return map[targetScreen] || null;
   }
@@ -852,6 +989,19 @@ export function getAllowedRoutesForCategoryRole(
   const candidateScreens = new Set<string>(
     canonicalCategory === 'project_milestone'
       ? PM_DIRECTION_ROUTES
+      : canonicalCategory === 'trading_commercial'
+      ? [
+          'home',
+          'trading_dashboard',
+          'trading_sales',
+          'trading_purchases',
+          'trading_inventory',
+          'trading_directory',
+          'trading_catalog',
+          'history',
+          'staff',
+          'settings',
+        ]
       : [
           'home',
           'dashboard',
@@ -861,21 +1011,12 @@ export function getAllowedRoutesForCategoryRole(
           'shop',
           'scheduler',
           'agenda',
-          'finance',
           'history',
-          'analytics',
           'staff',
           'settings',
           ...(canonicalCategory === 'real_estate'
             ? ['realestate_mandates']
             : []),
-          'trading_dashboard',
-          'trading_sales',
-          'trading_purchases',
-          'trading_inventory',
-          'trading_directory',
-          'trading_catalog',
-          'trading_finance',
         ]
   );
 

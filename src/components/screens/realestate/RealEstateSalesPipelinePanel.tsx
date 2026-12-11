@@ -102,8 +102,10 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [notaryName, setNotaryName] = useState('');
-  const [salePriceDzd, setSalePriceDzd] = useState(() => String(properties[0]?.priceDzd || 25000000));
-  const [depositPaidDzd, setDepositPaidDzd] = useState('2500000');
+  const [salePriceDzd, setSalePriceDzd] = useState(() =>
+    properties[0]?.priceDzd ? String(properties[0].priceDzd) : ''
+  );
+  const [depositPaidDzd, setDepositPaidDzd] = useState('');
   const [primaryAgentStaffId, setPrimaryAgentStaffId] = useState(() => staffList[0]?.id || currentUser?.id || '');
   const [secondaryAgentStaffId, setSecondaryAgentStaffId] = useState('');
   const [primarySplitPct, setPrimarySplitPct] = useState('70');

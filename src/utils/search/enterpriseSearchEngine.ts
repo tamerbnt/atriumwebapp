@@ -68,6 +68,7 @@ import type {
 import { canAccessRoute, type RolePermissionState } from '../routePermissions';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../staffRules';
 import { getLocalStorageItem, setLocalStorageItem } from '../../config/localStorageRegistry';
+import { readUnifiedOrLegacyArray } from '../../lib/unifiedCategoryStore';
 import { registerSearchCacheReset } from './searchCacheRegistry';
 import { expandSearchTokens } from './searchDictionaries';
 import {
@@ -193,8 +194,50 @@ export function getSearchCacheDebugInfo(): {
   };
 }
 
+const LEGACY_CACHE_TO_SLICE_KEY: Record<string, string> = {
+  atrium_medical_patients_v2: 'patients',
+  atrium_medical_consultations_v2: 'consultations',
+  atrium_medical_prescriptions_v2: 'medical_prescriptions',
+  atrium_medical_chifa_v2: 'medical_chifa',
+  atrium_garage_vehicles_v2: 'vehicles',
+  atrium_garage_orders_v2: 'orders',
+  atrium_garage_parts_v2: 'garage_parts',
+  atrium_realestate_props_v2: 'properties',
+  atrium_realestate_mandates_v2: 'mandates',
+  atrium_realestate_leases_v2: 'leases',
+  atrium_realestate_quittances_v2: 'quittances',
+  atrium_mfg_orders: 'orders',
+  atrium_mfg_boms: 'boms',
+  atrium_mfg_raw_materials_v2: 'mfg_materials',
+  atrium_mfg_qc_records: 'mfg_qc_records',
+  atrium_legal_matters: 'legal_matters',
+  atrium_legal_notary_deeds: 'legal_notary_deeds',
+  atrium_legal_escrow_accounts: 'legal_escrow_accounts',
+  atrium_logistics_shipments_v2: 'logistics_shipments',
+  atrium_logistics_manifests_v2: 'logistics_manifests',
+  atrium_contractor_projects: 'btp_projects',
+  atrium_contractor_dgps: 'btp_dgps',
+  atrium_agri_parcels_v2: 'agri_parcels',
+  atrium_agri_cycles_v2: 'agri_crop_cycles',
+  atrium_agri_weighbridge_v2: 'agri_weighbridge',
+  atrium_agri_dairy_cows_v2: 'agri_dairy_cows',
+};
+
 function safeReadLocalArray<T extends object>(key: string, activeBranchId: string): T[] {
+  const filterRows = (rows: T[]): T[] =>
+    rows.filter((row) => {
+      const r = row as { deletedAt?: string | null; branchId?: string; facilityId?: string };
+      if (r.deletedAt) return false;
+      const b = r.branchId || r.facilityId;
+      return !b || !activeBranchId || b === activeBranchId;
+    });
+
   try {
+    const sliceKey = LEGACY_CACHE_TO_SLICE_KEY[key];
+    if (sliceKey && activeBranchId) {
+      const unified = readUnifiedOrLegacyArray<T>(activeBranchId, sliceKey, key);
+      if (unified.length > 0) return filterRows(unified);
+    }
     const raw =
       getLocalStorageItem(key) ??
       (typeof window !== 'undefined' && window.localStorage
@@ -203,13 +246,7 @@ function safeReadLocalArray<T extends object>(key: string, activeBranchId: strin
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const rows = parsed as T[];
-    return rows.filter((row) => {
-      const r = row as { deletedAt?: string | null; branchId?: string; facilityId?: string };
-      if (r.deletedAt) return false;
-      const b = r.branchId || r.facilityId;
-      return !b || !activeBranchId || b === activeBranchId;
-    });
+    return filterRows(parsed as T[]);
   } catch {
     return [];
   }
@@ -888,7 +925,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
       indexStoreProducts('scheduler', true);
       indexStoreMembers('clients', 'client', L('Client', 'Client', 'زبون'));
       indexSales('registrations');
-      indexCommercialAndUnifiedDocs('registrations', 'finance');
+      indexCommercialAndUnifiedDocs('registrations', 'shop');
 
       if (canAccessRoute(category, permState, 'shop')) {
         for (const tbl of selectCurrentPosFloorTablesFromState(state)) {
@@ -970,8 +1007,8 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
     case 'membership_session': {
       indexStoreMembers('members', 'member', terminology.memberSingle);
       indexStoreProducts('shop', false);
-      indexSales('finance');
-      indexCommercialAndUnifiedDocs('finance', 'finance');
+      indexSales('shop');
+      indexCommercialAndUnifiedDocs('shop', 'dashboard');
 
       if (canAccessRoute(category, permState, 'shop')) {
         for (const f of selectCurrentFormulesFromState(state)) {
@@ -1018,8 +1055,8 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
     case 'appointment_service': {
       indexStoreMembers('members', 'client', terminology.memberSingle);
       indexStoreProducts('shop', false);
-      indexSales('finance');
-      indexCommercialAndUnifiedDocs('finance', 'finance');
+      indexSales('scheduler');
+      indexCommercialAndUnifiedDocs('scheduler', 'members');
 
       if (canAccessRoute(category, permState, 'shop')) {
         for (const svc of selectCurrentServicesFromState(state)) {
@@ -1067,7 +1104,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
       indexStoreProducts('trading_inventory', false);
       indexCrmParties('trading_directory');
       indexStoreMembers('trading_directory', 'client', L('Client', 'Client', 'عميل'));
-      indexCommercialAndUnifiedDocs('trading_sales', 'trading_finance');
+      indexCommercialAndUnifiedDocs('trading_sales', 'trading_sales');
       indexSales('trading_sales');
       break;
     }
@@ -1136,7 +1173,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
           });
         }
       }
-      indexCommercialAndUnifiedDocs('registrations', 'finance');
+      indexCommercialAndUnifiedDocs('registrations', 'registrations');
       break;
     }
 
@@ -1205,7 +1242,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
           });
         }
       }
-      indexCommercialAndUnifiedDocs('shop', 'finance');
+      indexCommercialAndUnifiedDocs('shop', 'members');
       break;
     }
 
@@ -1316,7 +1353,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
           });
         }
       }
-      if (canAccessRoute(category, permState, 'pm_cp_orders')) {
+      if (canAccessRoute(category, permState, 'pm_cp_projects')) {
         for (const o of selectCurrentPmPrintOrdersFromState(state)) {
           addDoc({
             id: `pm_print:${o.id}`,
@@ -1331,7 +1368,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
             priorityWeight: 0.87,
             identifiers: [o.id, o.orderNumber],
             keywords: ['print', 'bat', 'impression', o.status],
-            primaryAction: { type: 'navigate', screen: 'pm_cp_orders', entityId: o.id, focusMode: 'entity' },
+            primaryAction: { type: 'navigate', screen: 'pm_cp_projects', entityId: o.id, focusMode: 'entity' },
           });
         }
       }
@@ -1457,7 +1494,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
           });
         }
       }
-      if (canAccessRoute(category, permState, 'finance')) {
+      if (canAccessRoute(category, permState, 'scheduler')) {
         const claims = safeReadLocalArray<ChifaClaimRecord>('atrium_medical_chifa_v2', branchId);
         for (const cl of claims) {
           addDoc({
@@ -1473,7 +1510,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
             priorityWeight: 0.87,
             identifiers: [cl.id, cl.claimNumber || '', cl.chifaNumber, cl.bordereauNumber || ''].filter(Boolean),
             keywords: ['chifa', 'cnas', cl.ngapCode, 'شفاء'],
-            primaryAction: { type: 'navigate', screen: 'finance', entityId: cl.id, focusMode: 'entity' },
+            primaryAction: { type: 'navigate', screen: 'scheduler', entityId: cl.id, focusMode: 'entity' },
           });
         }
       }
@@ -1613,7 +1650,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
           });
         }
       }
-      if (canAccessRoute(category, permState, 'finance')) {
+      if (canAccessRoute(category, permState, 'scheduler')) {
         const quittances = safeReadLocalArray<RentalQuittanceRecord>('atrium_realestate_quittances_v2', branchId);
         for (const q of quittances) {
           const period = `${String(q.periodMonth).padStart(2, '0')}/${q.periodYear}`;
@@ -1630,7 +1667,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
             priorityWeight: 0.86,
             identifiers: [q.id, q.quittanceNumber].filter(Boolean),
             keywords: ['quittance', 'loyer', period, 'وصل كراء'],
-            primaryAction: { type: 'navigate', screen: 'finance', entityId: q.id, focusMode: 'entity' },
+            primaryAction: { type: 'navigate', screen: 'scheduler', entityId: q.id, focusMode: 'entity' },
           });
         }
       }
@@ -1700,7 +1737,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
           });
         }
       }
-      if (canAccessRoute(category, permState, 'finance')) {
+      if (canAccessRoute(category, permState, 'scheduler')) {
         const qcs = safeReadLocalArray<QualityInspectionRecord>('atrium_mfg_qc_records', branchId);
         for (const q of qcs) {
           addDoc({
@@ -1716,7 +1753,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
             priorityWeight: 0.82,
             identifiers: [q.id, q.inspectionNumber || '', q.orderNumber || '', q.batchLotNumber || ''].filter(Boolean),
             keywords: ['qc', 'qualite', 'جودة'],
-            primaryAction: { type: 'navigate', screen: 'finance', entityId: q.id, focusMode: 'entity' },
+            primaryAction: { type: 'navigate', screen: 'scheduler', entityId: q.id, focusMode: 'entity' },
           });
         }
       }
@@ -1766,7 +1803,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
           });
         }
       }
-      if (canAccessRoute(category, permState, 'finance')) {
+      if (canAccessRoute(category, permState, 'members')) {
         const escrows = safeReadLocalArray<EscrowAccount>('atrium_legal_escrow_accounts', branchId);
         for (const e of escrows) {
           addDoc({
@@ -1782,7 +1819,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
             priorityWeight: 0.85,
             identifiers: [e.id, e.matterReference || '', e.bankAccountRef || ''].filter(Boolean),
             keywords: ['sequestre', 'carpa', 'escrow', 'امانة'],
-            primaryAction: { type: 'navigate', screen: 'finance', entityId: e.id, focusMode: 'entity' },
+            primaryAction: { type: 'navigate', screen: 'members', entityId: e.id, focusMode: 'entity' },
           });
         }
       }
@@ -1858,7 +1895,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
           });
         }
       }
-      if (canAccessRoute(category, permState, 'finance')) {
+      if (canAccessRoute(category, permState, 'members')) {
         const dgps = safeReadLocalArray<ContractorDgp>('atrium_contractor_dgps', branchId);
         for (const d of dgps) {
           addDoc({
@@ -1874,7 +1911,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
             priorityWeight: 0.90,
             identifiers: [d.id, d.dgpNumber].filter(Boolean),
             keywords: ['dgp', 'decompte', 'situation', d.periodLabel || '', 'كشف'],
-            primaryAction: { type: 'navigate', screen: 'finance', entityId: d.id, focusMode: 'entity' },
+            primaryAction: { type: 'navigate', screen: 'members', entityId: d.id, focusMode: 'entity' },
           });
         }
       }

@@ -163,7 +163,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
             <span className={`w-[var(--s2,8px)] h-[var(--s2,8px)] rounded-full ${activeTimer.isPaused ? 'bg-[var(--atr-warn)]' : 'bg-[var(--ok-fg)] animate-pulse'}`} />
             <button
               type="button"
-              onClick={() => setScreen(isFreelance ? 'analytics' : 'scheduler')}
+              onClick={() => setScreen('scheduler')}
               className="t-small text-[var(--ink)] tabular-nums hover:text-[var(--brand-text)] transition-colors cursor-pointer"
               title={t('topbar_tt_view_timer', language)}
             >
@@ -211,7 +211,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
         ) : (
           <button
             type="button"
-            onClick={() => setScreen(isFreelance ? 'analytics' : 'scheduler')}
+            onClick={() => setScreen('scheduler')}
             className="flex items-center gap-[var(--s2,8px)] t-small text-[var(--ink)] hover:text-[var(--brand-text)] transition-colors cursor-pointer"
             title={t('topbar_tt_open_timer', language)}
           >
@@ -618,7 +618,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
     const homeLabel = t('nav_home', language);
     const dashboardCrumbLabel =
-      language === 'ar' ? 'لوحة القيادة' : language === 'fr' ? 'Tableau de bord' : 'Dashboard';
+      language === 'ar' ? 'التحليلات' : language === 'fr' ? 'Analytique' : 'Analytics';
 
     const goHome = () => {
       if (selectedMember) selectMember(null);
@@ -687,17 +687,17 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
     // Project & Milestone category / PM screens
     if (isProjectMilestone || activeScreen.startsWith('pm_')) {
-      const pmRoleLandings: Record<string, { role: 'direction' | 'chef_projet' | 'crea' | 'superviseur' | 'rh' | 'compta'; screen: 'pm_dir_dashboard' | 'pm_cp_projects' | 'pm_crea_kanban' | 'pm_sup_missions' | 'pm_rh_talents' | 'pm_compta_payroll'; sub: string }> = {
+      const pmRoleLandings: Record<string, { role: 'direction' | 'chef_projet' | 'crea' | 'superviseur' | 'rh' | 'compta'; screen: 'pm_dir_dashboard' | 'pm_cp_projects' | 'pm_crea_kanban' | 'pm_sup_missions' | 'pm_rh_talents'; sub: string }> = {
         direction: { role: 'direction', screen: 'pm_dir_dashboard', sub: 'dashboard' },
         chef_projet: { role: 'chef_projet', screen: 'pm_cp_projects', sub: 'portfolio' },
         crea: { role: 'crea', screen: 'pm_crea_kanban', sub: 'demandes' },
         superviseur: { role: 'superviseur', screen: 'pm_sup_missions', sub: 'missions' },
         rh: { role: 'rh', screen: 'pm_rh_talents', sub: 'talents' },
-        compta: { role: 'compta', screen: 'pm_compta_payroll', sub: 'payroll' },
+        compta: { role: 'compta', screen: 'pm_rh_talents', sub: 'payroll' },
       };
 
       const pmScreenTitles: Record<string, { roleKey: keyof typeof pmRoleLandings; role: string; screen: string; icon: BreadcrumbIcon }> = {
-        pm_dir_dashboard: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('pm_screen_dir_dashboard'), icon: TrendingUp },
+        pm_dir_dashboard: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: dashboardCrumbLabel, icon: Activity },
         pm_dir_new_project: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('pm_screen_dir_new_project'), icon: FileText },
         pm_dir_projects: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('pm_screen_dir_projects'), icon: Kanban },
         pm_dir_approvals: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('pm_screen_dir_approvals'), icon: ShieldCheck },
@@ -716,18 +716,18 @@ const TopBarInner: React.FC<TopBarProps> = ({
         pm_sup_attendance: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_attendance'), icon: Clock },
         pm_sup_staffing: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_staffing'), icon: Users },
         pm_sup_expenses: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_expenses'), icon: FileText },
-        pm_rh_talents: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_talents'), icon: Users },
+        pm_rh_talents: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('الفريق والمالية', 'Équipe & Finances', 'Team & Finance'), icon: Users },
         pm_rh_dossier: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_dossier'), icon: FileText },
         pm_rh_walkin: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_walkin'), icon: DoorOpen },
         pm_compta_payroll: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_payroll'), icon: Wallet },
         pm_compta_ccp: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_ccp'), icon: CreditCard },
         pm_compta_expenses: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_expenses'), icon: Receipt },
         pm_compta_stock: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_stock'), icon: Boxes },
-        dashboard: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('pm_screen_dir_dashboard'), icon: TrendingUp },
+        dashboard: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: dashboardCrumbLabel, icon: Activity },
         scheduler: { roleKey: 'chef_projet', role: t('pm_role_chef_projet_name'), screen: t('pm_screen_cp_projects'), icon: Kanban },
         registrations: { roleKey: 'crea', role: t('pm_role_crea_name'), screen: t('pm_screen_crea_kanban'), icon: Layers },
         analytics: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_missions'), icon: Radio },
-        members: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_talents'), icon: Users },
+        members: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('الفريق والمالية', 'Équipe & Finances', 'Team & Finance'), icon: Users },
         clients: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: l3('العملاء', 'Clients', 'Clients'), icon: Users },
         finance: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_payroll'), icon: Wallet },
         shop: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_stock'), icon: Boxes },
@@ -759,7 +759,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             : t('pm_role_compta_name'),
         screen:
           fallbackRoleKey === 'direction'
-            ? t('pm_screen_dir_dashboard')
+            ? dashboardCrumbLabel
             : fallbackRoleKey === 'chef_projet'
             ? t('pm_screen_cp_projects')
             : fallbackRoleKey === 'crea'
@@ -767,11 +767,11 @@ const TopBarInner: React.FC<TopBarProps> = ({
             : fallbackRoleKey === 'superviseur'
             ? t('pm_screen_sup_missions')
             : fallbackRoleKey === 'rh'
-            ? t('pm_screen_rh_talents')
+            ? l3('الفريق والمالية', 'Équipe & Finances', 'Team & Finance')
             : t('pm_screen_compta_payroll'),
         icon:
           fallbackRoleKey === 'direction'
-            ? TrendingUp
+            ? Activity
             : fallbackRoleKey === 'chef_projet'
             ? Kanban
             : fallbackRoleKey === 'crea'
@@ -799,11 +799,11 @@ const TopBarInner: React.FC<TopBarProps> = ({
       ]);
     }
 
-    // Explicit Dashboard screen (child of Home)
+    // Explicit Analytics screen (child of Home)
     if (activeScreen === 'dashboard' || activeScreen === 'trading_dashboard') {
       return renderBreadcrumbTrail([
         homeNode,
-        { id: activeScreen, label: dashboardCrumbLabel, icon: LayoutDashboard },
+        { id: activeScreen, label: dashboardCrumbLabel, icon: Activity },
       ]);
     }
 

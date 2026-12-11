@@ -486,7 +486,7 @@ export const CROSS_APP_MODULE_DEFS: readonly ModuleCatalogDef[] = [
       'agriculture_farming',
     ],
     label: { en: 'Platform & API', fr: 'Plateforme & API', ar: 'المنصة وواجهة البرمجة' },
-    description: { en: 'External integrations & API workspace (Coming Soon).', fr: 'Intégrations externes et API (Bientôt disponible).', ar: 'التكاملات الخارجية وواجهة البرمجة (قريباً).' },
+    description: { en: 'External webhooks & API integrations workspace.', fr: 'Intégrations externes et API.', ar: 'التكاملات الخارجية وواجهة البرمجة.' },
   },
   {
     id: 'wilaya_tariffs',
@@ -1144,14 +1144,8 @@ export function resolveCategoryCapabilities(
         if (screen === 'scheduler') return isModuleEnabled('stylist_calendar');
         if (screen === 'shop') return isModuleEnabled('service_catalog');
         break;
-      case 'project_milestone':
-        if (screen === 'pm_crea_production') {
-          return isModuleEnabled('posm_print') || isModuleEnabled('bat_proofing');
-        }
-        break;
       case 'freelance_solo':
         if (screen === 'registrations') return isModuleEnabled('client_proposals');
-        if (screen === 'analytics') return isModuleEnabled('time_tracker');
         break;
       case 'trading_commercial':
         if (screen === 'trading_sales') return isModuleEnabled('commercial_docs');
@@ -1169,9 +1163,6 @@ export function resolveCategoryCapabilities(
       case 'logistics_delivery':
         if (screen === 'registrations') return isModuleEnabled('parcel_tracking');
         if (screen === 'scheduler') return isModuleEnabled('driver_manifests');
-        if (screen === 'finance') {
-          return isModuleEnabled('cod_discharge') || isModuleEnabled('driver_payroll');
-        }
         break;
       case 'construction_contractor':
         if (screen === 'shop') {

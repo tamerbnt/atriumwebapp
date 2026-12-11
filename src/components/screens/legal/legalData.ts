@@ -756,7 +756,26 @@ export const useLegalData = () => {
   const [dailyClosure, setDailyClosure] = useUnifiedBranchSlice<DailyCashClosure>(
     'legal_daily_closure',
     activeBranchId,
-    INITIAL_DAILY_CLOSURE,
+    () =>
+      isDemoModeEnabled()
+        ? INITIAL_DAILY_CLOSURE
+        : {
+            id: `close_${activeBranchId}`,
+            accountId: currentAccountId || '',
+            businessId: activeBusinessId,
+            branchId: activeBranchId,
+            staffId: currentStaffId || '',
+            closureDate: new Date().toISOString().slice(0, 10),
+            openingFloatDzd: 0,
+            totalCashReceivedDzd: 0,
+            totalCashDisbursedDzd: 0,
+            theoreticalCashDzd: 0,
+            actualPhysicalCashCountedDzd: 0,
+            discrepancyDzd: 0,
+            totalTimbreAccruedDzd: 0,
+            status: 'balanced',
+            notes: '',
+          },
     'atrium_legal_daily_closure'
   );
   const [timeEntries, setTimeEntries] = useUnifiedBranchSlice<LegalTimeEntry[]>(
@@ -1816,8 +1835,26 @@ export const useLegalData = () => {
     setEscrowAccounts((prev) => prev.filter((a) => !belongsToActiveBranch(a)));
     setScfEntries((prev) => prev.filter((s) => !belongsToActiveBranch(s)));
     setCashReceipts((prev) => prev.filter((c) => !belongsToActiveBranch(c)));
-    if (activeBranchId === 'branch_legal_main') {
+    if (activeBranchId === 'branch_legal_main' && isDemoModeEnabled()) {
       setDailyClosure(INITIAL_DAILY_CLOSURE);
+    } else {
+      setDailyClosure({
+        id: `close_${activeBranchId}`,
+        accountId: currentAccountId || '',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        staffId: currentStaffId || '',
+        closureDate: new Date().toISOString().slice(0, 10),
+        openingFloatDzd: 0,
+        totalCashReceivedDzd: 0,
+        totalCashDisbursedDzd: 0,
+        theoreticalCashDzd: 0,
+        actualPhysicalCashCountedDzd: 0,
+        discrepancyDzd: 0,
+        totalTimbreAccruedDzd: 0,
+        status: 'balanced',
+        notes: '',
+      });
     }
 
     registerUndoEntry({

@@ -28,6 +28,7 @@ import {
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatCurrencyAmount } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   buildDefaultFreelanceContractTemplates,
   renderFreelanceContractBody,
@@ -82,6 +83,7 @@ import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const FreelanceProposalsView: React.FC = () => {
   const { t, language } = useTranslation();
+  const businessCurrency = (useBusinessCurrency() || 'DZD') as CurrencyCode;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -140,7 +142,7 @@ export const FreelanceProposalsView: React.FC = () => {
   const [contractTitle, setContractTitle] = useState('');
   const [contractScope, setContractScope] = useState('');
   const [contractValue, setContractValue] = useState(150000);
-  const [contractCurrency, setContractCurrency] = useState<CurrencyCode>('DZD');
+  const [contractCurrency, setContractCurrency] = useState<CurrencyCode>(() => businessCurrency);
   const [contractEffectiveDate, setContractEffectiveDate] = useState(
     new Date().toISOString().split('T')[0]
   );
@@ -189,7 +191,7 @@ export const FreelanceProposalsView: React.FC = () => {
     scopeItems: [],
     pricingModel: 'Fixed',
     proposedBudget: 0,
-    currency: 'DZD',
+    currency: businessCurrency,
     estimatedTimelineWeeks: 4,
     validUntil: '',
   });
@@ -220,7 +222,7 @@ export const FreelanceProposalsView: React.FC = () => {
           ],
     pricingModel: 'Fixed' as PricingModel,
     proposedBudget: 250000,
-    currency: 'DZD' as CurrencyCode,
+    currency: businessCurrency as CurrencyCode,
     estimatedTimelineWeeks: 4,
     validUntil: new Date(Date.now() + 1814400000).toISOString().split('T')[0],
   });

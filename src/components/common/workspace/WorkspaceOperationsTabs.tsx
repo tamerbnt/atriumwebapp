@@ -1669,7 +1669,8 @@ export const WorkspaceFinanceTab: React.FC<{
                 id: 'finance',
                 label: otxt(language, 'Open Finance', 'Finances', 'المالية'),
                 icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => onDrilldown(r.id, r.defaultBranchId, 'finance', r.name),
+                onClick: () =>
+                  onDrilldown(r.id, r.defaultBranchId, resolveWorkspaceDrilldownScreen(r.category, 'finance'), r.name),
               },
             ]}
             getDetailActions={(r) => [
@@ -1677,7 +1678,8 @@ export const WorkspaceFinanceTab: React.FC<{
                 id: 'finance',
                 label: otxt(language, 'Open Business Finance', 'Ouvrir finances', 'فتح المالية'),
                 icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => onDrilldown(r.id, r.defaultBranchId, 'finance', r.name),
+                onClick: () =>
+                  onDrilldown(r.id, r.defaultBranchId, resolveWorkspaceDrilldownScreen(r.category, 'finance'), r.name),
               },
             ]}
           />

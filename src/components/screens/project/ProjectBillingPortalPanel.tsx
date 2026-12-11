@@ -30,6 +30,7 @@ import {
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
 import { useAtriumActions, useAtriumSelector, shallowEqualObjects } from '../../../services/store';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { useTranslation } from '../../../utils/useTranslation';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -66,6 +67,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
   defaultSubView = 'billing',
 }) => {
   const { t, language, isRtl } = useTranslation();
+  const taxContext = useTaxRegimeContext();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -189,7 +191,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
           quantity: 1,
           unit: 'forfait',
           unitPriceHt: budgetInCurrency,
-          tvaPercent: 19,
+          tvaPercent: taxContext.defaultTvaRate,
         },
       ],
     });
@@ -221,7 +223,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
           quantity: 1,
           unit: 'jalon',
           unitPriceHt: check.invoiceAmountInProjectCurrency,
-          tvaPercent: 19,
+          tvaPercent: taxContext.defaultTvaRate,
         },
       ],
     });

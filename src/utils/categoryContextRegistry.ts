@@ -20,7 +20,7 @@ import {
 } from '../types/index';
 import { ALGERIAN_WILAYAS } from './algerianWilayas';
 import { dzdToCentimes } from './money';
-import { canAccessRoute, type RolePermissionState } from './routePermissions';
+import { canAccessRoute, resolveSemanticRoute, type RolePermissionState } from './routePermissions';
 import { normalizeBusinessCategory } from './staffRules';
 
 export const ALGERIA_TIMEZONE = 'Africa/Algiers';
@@ -62,18 +62,18 @@ export function resolveTaskTargetScreen(
   linkType?: TaskLinkType | null
 ): string {
   const cat = normalizeBusinessCategory(category);
-  if (!linkType) return 'dashboard';
+  if (!linkType) return cat === 'trading_commercial' ? 'trading_dashboard' : cat === 'project_milestone' ? 'pm_dir_dashboard' : 'dashboard';
   if (linkType === 'site_submission') return 'website';
   if (cat === 'project_milestone') {
-    if (linkType === 'invoice') return 'pm_compta_payroll';
+    if (linkType === 'invoice') return 'pm_rh_talents';
     if (linkType === 'member') return 'clients';
-    return 'pm_cp_deliverables';
+    return 'pm_cp_projects';
   }
   switch (linkType) {
     case 'member':
-      return 'members';
+      return cat === 'pos_inventory' ? 'clients' : cat === 'trading_commercial' ? 'trading_directory' : 'members';
     case 'invoice':
-      return cat === 'trading_commercial' ? 'trading_finance' : 'finance';
+      return resolveSemanticRoute(cat, {}, 'finance');
     case 'appointment':
     case 'patient_appointment':
       return cat === 'medical_clinic' ? 'agenda' : 'scheduler';
@@ -94,7 +94,7 @@ export function resolveTaskTargetScreen(
     case 'harvest_batch':
       return 'registrations';
     case 'project_deliverable':
-      return 'pm_cp_deliverables';
+      return 'pm_cp_projects';
     default:
       return 'dashboard';
   }

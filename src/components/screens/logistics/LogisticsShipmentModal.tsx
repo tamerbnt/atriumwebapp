@@ -27,6 +27,7 @@ import {
 } from '../../../utils/logisticsDepth';
 import { isSupabaseConfigured, logisticsService, referenceDataService } from '../../../lib/supabase';
 import type { WilayaReferenceRow } from '../../../lib/supabase/services/referenceDataService';
+import { useUnifiedBranchSlice } from '../../../lib/unifiedCategoryStore';
 import { formatMoney } from '../../../utils/rules';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -96,14 +97,12 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
   const [isFragile, setIsFragile] = useState(false);
 
   const [wilayasRef, setWilayasRef] = useState<WilayaReferenceRow[] | null>(null);
-  const [savedTariffs, setSavedTariffs] = useState<Record<WilayaZone, TariffRule>>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_logistics_tariffs_v1');
-      return saved ? { ...DEFAULT_TARIFF_RULES, ...JSON.parse(saved) } : DEFAULT_TARIFF_RULES;
-    } catch {
-      return DEFAULT_TARIFF_RULES;
-    }
-  });
+  const [savedTariffs, setSavedTariffs] = useUnifiedBranchSlice<Record<WilayaZone, TariffRule>>(
+    'logistics_wilaya_tariffs',
+    currentBranch?.id || 'global',
+    DEFAULT_TARIFF_RULES,
+    'atrium_logistics_tariffs_v1'
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -113,18 +112,10 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
     }).catch((err) => {
       console.warn('[LogisticsShipmentModal] Failed to load wilayas reference:', err);
     });
-    try {
-      const saved = localStorage.getItem('atrium_logistics_tariffs_v1');
-      if (saved) {
-        setSavedTariffs({ ...DEFAULT_TARIFF_RULES, ...JSON.parse(saved) });
-      }
-    } catch (err) {
-      console.warn('[LogisticsShipmentModal] Failed to parse local tariffs cache:', err);
-    }
     if (isSupabaseConfigured() && currentBranch?.id) {
       void logisticsService.fetchWilayaTariffs(currentBranch.id).then((remote) => {
         if (!cancelled && Object.keys(remote).length > 0) {
-          setSavedTariffs((prev) => ({ ...prev, ...remote }));
+          setSavedTariffs((prev) => ({ ...DEFAULT_TARIFF_RULES, ...prev, ...remote }));
         }
       }).catch((err) => {
         console.warn('[LogisticsShipmentModal] Failed to fetch remote tariffs:', err);
@@ -133,7 +124,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, currentBranch?.id]);
+  }, [isOpen, currentBranch?.id, setSavedTariffs]);
 
   useEffect(() => {
     if (shipmentToEdit) {

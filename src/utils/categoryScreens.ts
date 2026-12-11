@@ -32,12 +32,12 @@ const L = (
 const DASHBOARD_SCREEN: CategoryScreenDef = {
   id: 'dashboard',
   group: 'principal',
-  iconKey: 'dashboard',
-  label: L('Dashboard', 'Tableau de bord', 'لوحة القيادة'),
+  iconKey: 'activity',
+  label: L('Analytics', 'Analytique', 'التحليلات'),
   description: L(
-    'Activity overview and daily workspace KPIs.',
-    'Vue d’ensemble et indicateurs quotidiens.',
-    'نظرة عامة ومؤشرات النشاط اليومي.'
+    'Performance analytics, KPIs and revenue trends.',
+    'Analyse d’activité, indicateurs clés et tendances.',
+    'تحليلات الأداء ومؤشرات النشاط والاتجاهات.'
   ),
 };
 
@@ -132,8 +132,8 @@ export function getCategoryScreenDefs(
           id: 'members',
           group: 'operations',
           iconKey: 'users',
-          label: L('Members', 'Adhérents', 'الأعضاء'),
-          description: L('Member profiles, passes and subscriptions.', 'Fiches adhérents, cartes et abonnements.', 'ملفات الأعضاء والاشتراكات.'),
+          label: L('Members & Check-In', 'Adhérents & Accès', 'الأعضاء والدخول'),
+          description: L('Member profiles, passes, subscriptions and front-desk check-in.', 'Fiches adhérents, abonnements et borne d’accueil.', 'ملفات الأعضاء والاشتراكات وتسجيل الدخول.'),
         },
         {
           id: 'scheduler',
@@ -149,20 +149,6 @@ export function getCategoryScreenDefs(
           label: L('Pro Shop & POS', 'Boutique & Comptoir', 'المتجر والمبيعات'),
           description: L('Supplements, gear and counter checkout.', 'Compléments, équipements et caisse comptoir.', 'المكملات والمعدات ونقطة البيع.'),
         },
-        {
-          id: 'analytics',
-          group: 'operations',
-          iconKey: 'activity',
-          label: L('Club Analytics', 'Analytique Club', 'تحليلات النادي'),
-          description: L('Check-in attendance trends and utilization.', 'Fréquentation et taux d’occupation.', 'إحصائيات الحضور والإقبال.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Finance & Invoices', 'Finances & Factures', 'المالية والفواتير'),
-          description: L('Subscription revenue, cashbox and invoices.', 'Recettes abonnements, caisse et factures.', 'إيرادات الاشتراكات والفواتير.'),
-        },
         STAFF_SCREEN(),
         ...buildGestionTail(),
         SETTINGS_SCREEN,
@@ -175,8 +161,8 @@ export function getCategoryScreenDefs(
           id: 'scheduler',
           group: 'operations',
           iconKey: 'calendar',
-          label: L('Appointments', 'Rendez-vous', 'المواعيد'),
-          description: L('Chair & specialist calendar bookings.', 'Agenda fauteuils et rendez-vous clients.', 'جدول المواعيد والمختصين.'),
+          label: L('Appointments & Walk-Ins', 'Rendez-vous & File', 'المواعيد والانتظار'),
+          description: L('Chair calendar, quick chair board, walk-in queue and deposits.', 'Agenda fauteuils, file d’attente, acomptes et caisse.', 'جدول المواعيد، قائمة الانتظار، والمدفوعات.'),
         },
         {
           id: 'members',
@@ -189,24 +175,10 @@ export function getCategoryScreenDefs(
           id: 'shop',
           group: 'operations',
           iconKey: 'shopping_bag',
-          label: L('Services & Products', 'Prestations & Produits', 'الخدمات والمنتجات'),
-          description: L('Service menu pricing and retail checkout.', 'Tarifs prestations et ventes comptoir.', 'قائمة الخدمات والمبيعات.'),
+          label: L('Services, Packs & Retail', 'Prestations & Forfaits', 'الخدمات والباقات'),
+          description: L('Service menu pricing, prepaid packages, gift cards and retail.', 'Tarifs prestations, forfaits, cartes cadeaux et boutique.', 'قائمة الخدمات، الباقات، والمبيعات.'),
         },
-        {
-          id: 'registrations',
-          group: 'operations',
-          iconKey: 'file_text',
-          label: L('Walk-Ins & Queue', 'File & Demandes', 'قائمة الانتظار'),
-          description: L('Pending booking requests and walk-in queue.', 'Demandes en attente et passage sans RDV.', 'طلبات الحجز وقائمة الانتظار.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Finance & POS', 'Finances & Caisse', 'المالية والصندوق'),
-          description: L('Daily takings, commissions and expenses.', 'Recettes journalières, commissions et frais.', 'المداخيل اليومية والمصاريف.'),
-        },
-        STAFF_SCREEN(),
+        STAFF_SCREEN(L('Team & Commissions', 'Équipe & Commissions', 'الفريق والعمولات')),
         ...buildGestionTail(),
         SETTINGS_SCREEN,
       ];
@@ -218,36 +190,29 @@ export function getCategoryScreenDefs(
           id: 'shop',
           group: 'operations',
           iconKey: 'shopping_bag',
-          label: L('POS Register', 'Caisse & Ticket', 'الصندوق (نقطة البيع)'),
-          description: L('Checkout register, receipts and tables.', 'Caisse enregistreuse, tickets et tables.', 'نقطة البيع والفواتير والطاولات.'),
+          label: L('POS Register & Z', 'Caisse & Clôture Z', 'الصندوق وإغلاق اليوم'),
+          description: L('Checkout register, tables, cash drawer shifts and Z-reports.', 'Caisse enregistreuse, tables, tiroir-caisse et clôture Z.', 'نقطة البيع، الطاولات، وإغلاق الصندوق.'),
         },
         {
           id: 'scheduler',
           group: 'operations',
           iconKey: 'package',
-          label: L('Inventory & Stock', 'Stock & Inventaire', 'المخزون والجرد'),
-          description: L('Product catalog, stock levels and restock.', 'Catalogue articles, seuils et réappro.', 'المنتجات والكميات وإعادة التموين.'),
+          label: L('Inventory & Stock', 'Stock & Mouvements', 'المخزون والحركات'),
+          description: L('Product catalog, stock levels, movements and restock.', 'Catalogue articles, seuils, mouvements et réappro.', 'المنتجات والكميات والحركات وإعادة التموين.'),
         },
         {
           id: 'registrations',
           group: 'operations',
           iconKey: 'file_text',
           label: L('Orders & KDS', 'Commandes & Cuisine', 'الطلبات والتحضير'),
-          description: L('Active tickets, parked orders and KDS.', 'Commandes en cours, mises en attente et cuisine.', 'الطلبات الجارية والمطبخ.'),
+          description: L('Active tickets, parked orders and kitchen display queue.', 'Commandes en cours, mises en attente et cuisine KDS.', 'الطلبات الجارية وشاشة المطبخ.'),
         },
         {
           id: 'clients',
           group: 'operations',
           iconKey: 'users',
           label: L('Customers & Credit', 'Clients & Crédits', 'العملاء والديون'),
-          description: L('Customer accounts, loyalty and balances.', 'Comptes clients, fidélité et encours.', 'حسابات العملاء والأرصدة.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Finance & Z-Report', 'Finances & Clôture Z', 'المالية وإغلاق اليوم'),
-          description: L('Register closures, expenses and invoices.', 'Clôtures de caisse, dépenses et factures.', 'إغلاق الصندوق والمصاريف.'),
+          description: L('Customer accounts, loyalty, carnet credit and optical records.', 'Comptes clients, fidélité, ardoises et fiches optiques.', 'حسابات العملاء والأرصدة والديون.'),
         },
         STAFF_SCREEN(),
         ...buildGestionTail(L('Sales Ledger', 'Journal des ventes', 'سجل المبيعات')),
@@ -260,183 +225,39 @@ export function getCategoryScreenDefs(
         {
           id: 'pm_dir_dashboard',
           group: 'principal',
-          iconKey: 'dashboard',
-          label: L('Direction Dashboard', 'Tableau de bord Direction', 'لوحة الإدارة'),
-          description: L('Executive agency margins, milestones and overview.', 'Rentabilité, jalons et pilotage global.', 'مؤشرات الأداء والربحية للمشاريع.'),
-        },
-        {
-          id: 'pm_dir_new_project',
-          group: 'operations',
-          iconKey: 'file_text',
-          label: L('New Project Specs', 'Cahier des Charges', 'مواصفات مشروع جديد'),
-          description: L('Create project briefs and client specifications.', 'Créer des cahiers des charges clients.', 'إنشاء مواصفات المشاريع الجديدة.'),
-        },
-        {
-          id: 'pm_dir_projects',
-          group: 'operations',
-          iconKey: 'kanban',
-          label: L('Projects Portfolio', 'Portefeuille Projets', 'محفظة المشاريع'),
-          description: L('Global oversight of active client engagements.', 'Suivi global du portefeuille projets.', 'متابعة جميع المشاريع النشطة.'),
-        },
-        {
-          id: 'pm_dir_approvals',
-          group: 'operations',
-          iconKey: 'check',
-          label: L('Approvals', 'Validations', 'الموافقات'),
-          description: L('Sign off budgets, expenses and milestones.', 'Approuver budgets, notes de frais et jalons.', 'اعتماد الميزانيات والمصاريف.'),
-        },
-        {
-          id: 'pm_dir_reports',
-          group: 'gestion',
-          iconKey: 'bi',
-          label: L('Agency Reports', 'Rapports Agence', 'تقارير الوكالة'),
-          description: L('Profitability and project cost breakdowns.', 'Bilans analytiques et coûts par projet.', 'تقارير التكاليف والأرباح.'),
+          iconKey: 'activity',
+          label: L('Analytics', 'Analytique', 'التحليلات'),
+          description: L('Executive agency margins, new specs, approvals and reports.', 'Rentabilité, nouveaux projets, validations et bilans.', 'مؤشرات الأداء، الموافقات والتقارير للمشاريع.'),
         },
         {
           id: 'pm_cp_projects',
           group: 'operations',
           iconKey: 'kanban',
-          label: L('Project Operations', 'Gestion Projets', 'عمليات المشاريع'),
-          description: L('Assign tasks, milestones and timelines.', 'Planifier tâches, jalons et équipes.', 'تخطيط المهام والمراحل.'),
-        },
-        ...(!nonPrint
-          ? [
-              {
-                id: 'pm_cp_catalog',
-                group: 'operations' as const,
-                iconKey: 'shopping_bag',
-                label: L('Print Catalog', 'Catalogue Print', 'كتالوج الطباعة'),
-                description: L('PLV, print specs and supplier rates.', 'Référentiel supports PLV et tarifs.', 'كتالوج المطبوعات والأسعار.'),
-              },
-              {
-                id: 'pm_cp_orders',
-                group: 'operations' as const,
-                iconKey: 'sparkles',
-                label: L('Print Orders', 'Commandes Impression', 'طلبات الطباعة'),
-                description: L('Manage external print & fabrication orders.', 'Commandes fournisseurs et fabrication.', 'إدارة طلبات الطباعة والتصنيع.'),
-              },
-            ]
-          : []),
-        {
-          id: 'pm_cp_deliverables',
-          group: 'operations',
-          iconKey: 'file_text',
           label: nonPrint
-            ? L('Deliverables & Sign-Off', 'Livrables & Recettes', 'التسليمات والاعتماد')
-            : L('Deliverables & BAT', 'Livrables & BAT', 'التسليمات والنماذج'),
-          description: L('Track client proofs, sign-offs and files.', 'Suivi des validations BAT et livrables.', 'متابعة التسليمات وموافقة العملاء.'),
-        },
-        {
-          id: 'pm_cp_expenses',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Project Expenses', 'Frais Projets', 'مصاريف المشاريع'),
-          description: L('Monitor project-allocated budgets and spend.', 'Suivi des dépenses imputées aux projets.', 'متابعة مصاريف المشاريع.'),
+            ? L('Projects & Deliverables', 'Projets & Livrables', 'المشاريع والتسليمات')
+            : L('Projects & Print Orders', 'Projets & Commandes', 'المشاريع والطلبيات'),
+          description: L('Portfolio timelines, print catalog/orders, BAT sign-offs and project billing.', 'Portefeuille projets, print, validations BAT et facturation.', 'تخطيط المشاريع، الطلبات، التسليمات والفوترة.'),
         },
         {
           id: 'pm_crea_kanban',
           group: 'operations',
           iconKey: 'layers',
-          label: L('Creative Kanban', 'Kanban Créa', 'لوحة التصميم'),
-          description: L('Studio task board and creative queue.', 'Tableau de bord des créations en cours.', 'لوحة مهام الاستوديو الإبداعي.'),
-        },
-        {
-          id: 'pm_crea_production',
-          group: 'operations',
-          iconKey: 'sparkles',
-          label: L('Production Queue', 'File Production', 'قائمة الإنتاج'),
-          description: L('Active studio production & mockups.', 'Suivi de fabrication et pré-presse.', 'متابعة الإنتاج والتنفيذ.'),
-        },
-        {
-          id: 'pm_crea_upload',
-          group: 'operations',
-          iconKey: 'file_text',
-          label: L('Upload Proofs', 'Dépôt Maquettes', 'رفع التصاميم'),
-          description: L('Submit design proofs and artwork files.', 'Déposer les maquettes et fichiers finaux.', 'رفع ملفات التصميم للمراجعة.'),
-        },
-        {
-          id: 'pm_crea_briefs',
-          group: 'operations',
-          iconKey: 'file_text',
-          label: L('Creative Briefs', 'Briefs Créatifs', 'ملخصات التصميم'),
-          description: L('Review assigned project creative briefs.', 'Consulter les briefs projets assignés.', 'مراجعة ملخصات المشاريع.'),
+          label: L('Creative Studio', 'Studio Créa', 'الاستوديو الإبداعي'),
+          description: L('Creative Kanban, production queue, artwork uploads and briefs.', 'Kanban créatif, file production, dépôt maquettes et briefs.', 'لوحة التصميم، قائمة الإنتاج وملفات النماذج.'),
         },
         {
           id: 'pm_sup_missions',
           group: 'operations',
           iconKey: 'kanban',
-          label: L('Field Missions', 'Missions Terrain', 'المهام الميدانية'),
-          description: L('Coordinate on-site activations and crews.', 'Piloter les déploiements sur site.', 'تنسيق المهام الميدانية والفرق.'),
-        },
-        {
-          id: 'pm_sup_staffing',
-          group: 'operations',
-          iconKey: 'users',
-          label: L('Mission Staffing', 'Affectation Équipes', 'تعيين الفرق'),
-          description: L('Assign field agents and promoters.', 'Affecter les animateurs aux missions.', 'توزيع الأفراد على المهام.'),
-        },
-        {
-          id: 'pm_sup_attendance',
-          group: 'operations',
-          iconKey: 'calendar',
-          label: L('Field Attendance', 'Pointage Terrain', 'الحضور الميداني'),
-          description: L('Daily check-in and on-site attendance logs.', 'Pointage terrain et validation des journées.', 'تسجيل حضور الفرق الميدانية.'),
-        },
-        {
-          id: 'pm_sup_expenses',
-          group: 'gestion',
-          iconKey: 'file_text',
-          label: L('Field Expenses', 'Notes de Frais', 'مصاريف الميدان'),
-          description: L('Submit and review field expense claims.', 'Saisie des frais de déplacement terrain.', 'إدخال مصاريف التنقل والميدان.'),
+          label: L('Field Ops', 'Missions Terrain', 'المهام الميدانية'),
+          description: L('On-site missions, crew staffing, roll-call attendance and field expenses.', 'Missions terrain, affectations, pointage et notes de frais.', 'المهام الميدانية، الحضور، وتوزيع الفرق والمصاريف.'),
         },
         {
           id: 'pm_rh_talents',
           group: 'gestion',
           iconKey: 'users',
-          label: L('Talent & Staff', 'Talents & Équipe', 'المواهب والفريق'),
-          description: L('Manage staff, field talents and rosters.', 'Gérer l’équipe, les talents et le personnel.', 'إدارة الفريق وقائمة المواهب.'),
-        },
-        {
-          id: 'pm_rh_dossier',
-          group: 'operations',
-          iconKey: 'file_text',
-          label: L('Talent Dossiers', 'Dossiers Talents', 'ملفات المواهب'),
-          description: L('ID documents, contracts and compliance files.', 'Pièces administratives et contrats talents.', 'الوثائق الإدارية وعقود المواهب.'),
-        },
-        {
-          id: 'pm_rh_walkin',
-          group: 'operations',
-          iconKey: 'users',
-          label: L('Walk-in Recruitment', 'Entretiens Walk-in', 'مقابلات التوظيف'),
-          description: L('Fast candidate intake and onboarding queue.', 'Accueil et intégration des nouveaux profils.', 'استقبال وتقييم المترشحين.'),
-        },
-        {
-          id: 'pm_compta_payroll',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Payroll & CCP', 'Paie & CCP', 'الأجور والبريد'),
-          description: L('Prepare staff & talent payroll runs.', 'Calcul de paie et salaires équipe/talents.', 'إعداد كشوف الأجور والرواتب.'),
-        },
-        {
-          id: 'pm_compta_ccp',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('CCP Slips', 'Bordereaux CCP', 'حوالات CCP'),
-          description: L('Generate postal payment & bank transfer slips.', 'Édition des bordereaux de virement CCP.', 'إصدار حوالات الدفع البريدية.'),
-        },
-        {
-          id: 'pm_compta_expenses',
-          group: 'gestion',
-          iconKey: 'file_text',
-          label: L('Accounting Expenses', 'Dépenses Comptables', 'المصاريف المحاسبية'),
-          description: L('Audit invoices and validate accounting spend.', 'Contrôle des justificatifs et dépenses.', 'مراجعة الفواتير والمصاريف.'),
-        },
-        {
-          id: 'pm_compta_stock',
-          group: 'gestion',
-          iconKey: 'package',
-          label: L('Print & Promo Stock', 'Stock Matériel', 'مخزون المعدات'),
-          description: L('Warehouse inventory of promo & field kits.', 'Stock de matériel et dotations terrain.', 'مخزون المعدات واللوازم.'),
+          label: L('Talents & Payroll', 'Talents & Paie', 'المواهب والأجور'),
+          description: L('Talents, dossiers, recruitment, payroll, CCP slips, expenses and stock.', 'Vivier talents, paie CCP, justificatifs et stock matériel.', 'المواهب، كشوف الأجور، الحوالات والمصاريف.'),
         },
         {
           id: 'clients',
@@ -464,8 +285,8 @@ export function getCategoryScreenDefs(
           id: 'registrations',
           group: 'operations',
           iconKey: 'file_text',
-          label: L('Bookings & Contracts', 'Réservations & Contrats', 'الحجوزات والعقود'),
-          description: L('Reservations, check-in/out and agreements.', 'Dossiers de réservation et états des lieux.', 'ملفات الحجز والعقود.'),
+          label: L('Bookings & Deposits', 'Réservations & Cautions', 'الحجوزات والضمانات'),
+          description: L('Reservations, check-in/out, security deposits and settlements.', 'Dossiers de réservation, états des lieux et cautions.', 'ملفات الحجز، العقود، والودائع الضمانية.'),
         },
         {
           id: 'shop',
@@ -481,20 +302,6 @@ export function getCategoryScreenDefs(
           label: L('Renters & Guests', 'Locataires & Clients', 'المستأجرون والعملاء'),
           description: L('Renter profiles, ID verification and history.', 'Fiches locataires et historique séjours.', 'ملفات المستأجرين والسجل.'),
         },
-        {
-          id: 'analytics',
-          group: 'operations',
-          iconKey: 'activity',
-          label: L('Occupancy Overview', 'Taux d’Occupation', 'معدل الإشغال'),
-          description: L('Utilization and revenue per asset.', 'Performance par espace ou unité.', 'متابعة الأداء والإشغال.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Finance & Deposits', 'Finances & Cautions', 'المالية والضمانات'),
-          description: L('Rentals billing, security deposits and refunds.', 'Facturation, cautions et encaissements.', 'الفوترة والودائع الضمانية.'),
-        },
         STAFF_SCREEN(),
         ...buildGestionTail(),
         SETTINGS_SCREEN,
@@ -507,15 +314,15 @@ export function getCategoryScreenDefs(
           id: 'scheduler',
           group: 'operations',
           iconKey: 'calendar',
-          label: L('Timetable', 'Emploi du temps', 'الجدول الزمني'),
-          description: L('Cohort sessions, rooms and instructors.', 'Séances de cours, salles et enseignants.', 'جدول الحصص والقاعات والأساتذة.'),
+          label: L('Timetable & Roll Call', 'Emploi du temps & Appel', 'الجدول والحضور'),
+          description: L('Cohort sessions, rooms, instructors and daily attendance roll call.', 'Séances de cours, salles, enseignants et feuilles d’appel.', 'جدول الحصص، القاعات، وكشف الحضور اليومي.'),
         },
         {
           id: 'members',
           group: 'operations',
           iconKey: 'users',
-          label: L('Students', 'Apprenants & Élèves', 'الطلبة والمتدربون'),
-          description: L('Enrollments, student profiles and grades.', 'Inscriptions, fiches élèves et suivi.', 'ملفات الطلبة والتسجيلات.'),
+          label: L('Students & Tuition', 'Apprenants & Scolarité', 'الطلبة والأقساط'),
+          description: L('Enrollments, student profiles, grades and tuition installments.', 'Inscriptions, fiches élèves, tranches de scolarité et reçus.', 'ملفات الطلبة والتسجيلات وأقساط الدراسة.'),
         },
         {
           id: 'shop',
@@ -523,20 +330,6 @@ export function getCategoryScreenDefs(
           iconKey: 'graduation',
           label: L('Cohorts & Programs', 'Groupes & Programmes', 'الأفواج والبرامج'),
           description: L('Courses, tuition formulas and capacities.', 'Cycles, formations et formules d’inscription.', 'الدورات والبرامج التعليمية.'),
-        },
-        {
-          id: 'analytics',
-          group: 'operations',
-          iconKey: 'award',
-          label: L('Attendance & Roll Call', 'Présences & Appel', 'الحضور والغياب'),
-          description: L('Daily roll call and attendance sheets.', 'Feuilles d’appel et suivi d’assiduité.', 'كشف الحضور اليومي للطلبة.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Tuition & Finance', 'Scolarité & Finances', 'الرسوم والمالية'),
-          description: L('Tuition installments, receipts and expenses.', 'Échéanciers scolarité, reçus et charges.', 'أقساط الدراسة والمصاريف.'),
         },
         STAFF_SCREEN(L('Staff & Instructors', 'Équipe & Enseignants', 'الفريق والأساتذة')),
         ...buildGestionTail(),
@@ -557,15 +350,8 @@ export function getCategoryScreenDefs(
           id: 'scheduler',
           group: 'operations',
           iconKey: 'kanban',
-          label: L('Missions & Deliverables', 'Missions & Livrables', 'المهام والتسليمات'),
-          description: L('Active missions, milestones and delivery.', 'Suivi des missions et livrables.', 'متابعة المشاريع والتسليمات.'),
-        },
-        {
-          id: 'analytics',
-          group: 'operations',
-          iconKey: 'clock',
-          label: L('Time Tracker', 'Suivi du Temps', 'تتبع الوقت'),
-          description: L('Billable hours, timers and logs.', 'Heures facturables et journaux de temps.', 'ساعات العمل والفوترة الزمنية.'),
+          label: L('Missions & Time Tracker', 'Missions & Chrono', 'المهام وتتبع الوقت'),
+          description: L('Active missions, deliverables, billable timers and logs.', 'Suivi des missions, livrables et heures facturables.', 'متابعة المشاريع والتسليمات وساعات العمل.'),
         },
         {
           id: 'registrations',
@@ -578,15 +364,8 @@ export function getCategoryScreenDefs(
           id: 'shop',
           group: 'operations',
           iconKey: 'file_text',
-          label: L('Invoices', 'Factures', 'الفواتير'),
-          description: L('Client invoicing and payment reminders.', 'Facturation clients et relances.', 'إصدار الفواتير ومتابعة التحصيل.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Finance & Expenses', 'Finances & Charges', 'المالية والمصاريف'),
-          description: L('Cashflow, CASNOS/IFU taxes and receipts.', 'Trésorerie, charges et suivi fiscal.', 'التدفق النقدي والمصاريف.'),
+          label: L('Invoices & Taxes', 'Factures & Fiscalité', 'الفواتير والضرائب'),
+          description: L('Client invoicing, expenses, cashflow and IFU/CASNOS tracking.', 'Facturation clients, dépenses, trésorerie et suivi IFU/CASNOS.', 'إصدار الفواتير، المصاريف ومتابعة الضرائب.'),
         },
         STAFF_SCREEN(L('Assistants & Team', 'Assistants & Équipe', 'المساعدون والفريق')),
         ...buildGestionTail(),
@@ -598,16 +377,16 @@ export function getCategoryScreenDefs(
         {
           id: 'trading_dashboard',
           group: 'principal',
-          iconKey: 'dashboard',
-          label: L('Trading Dashboard', 'Tableau de bord Négoce', 'لوحة القيادة التجارية'),
-          description: L('Wholesale revenue, margins and stock alerts.', 'Chiffre d’affaires, marges et alertes stock.', 'المبيعات والأرباح وتنبيهات المخزون.'),
+          iconKey: 'activity',
+          label: L('Analytics', 'Analytique', 'التحليلات'),
+          description: L('Wholesale revenue, margins, SCF overview and stock alerts.', 'Chiffre d’affaires, marges, SCF et alertes stock.', 'المبيعات والأرباح وتنبيهات المخزون.'),
         },
         {
           id: 'trading_sales',
           group: 'operations',
           iconKey: 'file_text',
-          label: L('Sales & Invoices', 'Ventes & Factures', 'المبيعات والفواتير'),
-          description: L('Quotes, BL delivery slips, and B2B invoices.', 'Devis, bons de livraison et factures.', 'عروض الأسعار، وصولات التسليم والفواتير.'),
+          label: L('Sales, Invoices & Treasury', 'Ventes, Factures & Règlements', 'المبيعات والتحصيل'),
+          description: L('Quotes, BL, B2B invoices, receivables aging, cheques and collections.', 'Devis, BL, factures, créances, chèques et encaissements.', 'عروض الأسعار، الفواتير، المستحقات والتحصيل.'),
         },
         {
           id: 'trading_purchases',
@@ -637,13 +416,6 @@ export function getCategoryScreenDefs(
           label: L('Product Catalog', 'Articles & Tarifs', 'كتالوج المنتجات'),
           description: L('SKUs, wholesale price tiers and barcodes.', 'Références, grilles tarifaires et codes-barres.', 'المنتجات وقوائم الأسعار.'),
         },
-        {
-          id: 'trading_finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Treasury & Credit', 'Finances & Trésorerie', 'المالية والخزينة'),
-          description: L('Collections, receivables, SCF and expenses.', 'Encaissements, créances et dépenses.', 'التحصيل، المستحقات والمصاريف.'),
-        },
         STAFF_SCREEN(),
         ...buildGestionTail(),
         SETTINGS_SCREEN,
@@ -656,8 +428,8 @@ export function getCategoryScreenDefs(
           id: 'scheduler',
           group: 'operations',
           iconKey: 'clock',
-          label: L('Waiting Queue', 'File d’attente', 'قائمة الانتظار'),
-          description: L('Live patient check-in and triage queue.', 'Accueil patients et file de consultation.', 'قائمة انتظار المرضى والفرز.'),
+          label: L('Queue & Billing', 'File d’attente & Caisse', 'الانتظار والفوترة'),
+          description: L('Patient triage queue, consultation cashbox, Chifa/CNAS and daily closure.', 'Accueil patients, encaissements actes, Chifa/CNAS et clôture.', 'قائمة انتظار المرضى، الفوترة وتصفية الضمان الاجتماعي.'),
         },
         {
           id: 'agenda',
@@ -687,14 +459,7 @@ export function getCategoryScreenDefs(
           label: L('Medical Certificates', 'Certificats Médicaux', 'الشهادات الطبية'),
           description: L('Sick leaves, fitness and clinical certificates.', 'Arrêts de travail, aptitude et certificats.', 'الشهادات والتقارير الطبية.'),
         },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Billing & Cash', 'Honoraires & Caisse', 'الفوترة والصندوق'),
-          description: L('Consultation fees, mutual insurance & cashbox.', 'Encaissements actes et caisse clinique.', 'رسوم الاستشارات والصندوق.'),
-        },
-        STAFF_SCREEN(L('Medical & Admin Staff', 'Équipe Médicale & Admin', 'الطاقم الطبي والإداري')),
+        STAFF_SCREEN(L('Medical Staff & Honoraires', 'Équipe & Honoraires', 'الطاقم والأتعاب')),
         ...buildGestionTail(),
         SETTINGS_SCREEN,
       ];
@@ -706,8 +471,8 @@ export function getCategoryScreenDefs(
           id: 'scheduler',
           group: 'operations',
           iconKey: 'wrench',
-          label: L('Repair Orders (OR)', 'Ordres de Réparation', 'أوامر التصليح'),
-          description: L('Active bays, diagnostics and repair orders.', 'Ponts, diagnostics et ordres de réparation.', 'متابعة أوامر التصليح والورشات.'),
+          label: L('Repair Orders & Billing', 'Ordres (OR) & Factures', 'أوامر التصليح والفوترة'),
+          description: L('Active bays, diagnostics, OR settlements, DGI invoices and fleet billing.', 'Ponts, ordres de réparation, devis, factures DGI et flottes.', 'متابعة أوامر التصليح، العروض والفواتير.'),
         },
         {
           id: 'members',
@@ -729,13 +494,6 @@ export function getCategoryScreenDefs(
           iconKey: 'package',
           label: L('Spare Parts', 'Pièces de Rechange', 'قطع الغيار'),
           description: L('OEM stock, parts requisitions and pricing.', 'Magasin pièces détachées et sorties atelier.', 'مخزون قطع الغيار والطلبات.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Quotes & Billing', 'Devis & Facturation', 'العروض والفوترة'),
-          description: L('Estimates, work invoices and payments.', 'Devis réparations, factures et caisse.', 'عروض التصليح والفواتير.'),
         },
         STAFF_SCREEN(L('Mechanics & Team', 'Mécaniciens & Équipe', 'الميكانيكيون والفريق')),
         ...buildGestionTail(),
@@ -770,8 +528,8 @@ export function getCategoryScreenDefs(
           id: 'scheduler',
           group: 'operations',
           iconKey: 'key',
-          label: L('Leases & Contracts', 'Baux & Contrats', 'عقود الإيجار والبيع'),
-          description: L('Lease renewals, notarized contracts & closings.', 'Contrats de location, ventes et échéances.', 'عقود الإيجار وتجديدها.'),
+          label: L('Leases & Quittances', 'Baux & Quittances', 'عقود الإيجار والوصولات'),
+          description: L('Leases, rent quittances, landlord payouts and notarized closings.', 'Contrats de location, quittances de loyer et reversements.', 'عقود الإيجار، الوصولات وتحويلات الملاك.'),
         },
         {
           id: 'registrations',
@@ -779,13 +537,6 @@ export function getCategoryScreenDefs(
           iconKey: 'file_check',
           label: L('Visits & Inspections', 'Visites & États des lieux', 'الزيارات والمعاينة'),
           description: L('Scheduled property viewings and handovers.', 'Visites programmées et états des lieux.', 'مواعيد المعاينة وتسليم المفاتيح.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'receipt',
-          label: L('Rent Receipts & Closing', 'Quittances & Comptes', 'الوصولات والحسابات'),
-          description: L('Rent quittances, agency commissions & payouts.', 'Quittances de loyer, reversements et caisse.', 'وصولات الإيجار والعمولات.'),
         },
         STAFF_SCREEN(L('Agents & Team', 'Négociateurs & Équipe', 'الوسطاء والفريق')),
         ...buildGestionTail(),
@@ -799,15 +550,15 @@ export function getCategoryScreenDefs(
           id: 'scheduler',
           group: 'operations',
           iconKey: 'factory',
-          label: L('Work Orders (OF)', 'Ordres de Fabrication', 'أوامر التصنيع'),
-          description: L('Production batches, lines and scheduling.', 'Lancement des lots et suivi des lignes.', 'أوامر التصنيع وجدولة الإنتاج.'),
+          label: L('Work Orders & QC', 'Ordres (OF) & Qualité', 'أوامر التصنيع والجودة'),
+          description: L('Production batches, scheduling, quality control inspections and quarantine.', 'Lancement des lots OF, lignes, contrôle qualité et quarantaine.', 'أوامر التصنيع، جدولة الإنتاج ومراقبة الجودة.'),
         },
         {
           id: 'registrations',
           group: 'operations',
           iconKey: 'clipboard',
-          label: L('Run Queue & Workstation', 'Poste & File Atelier', 'قائمة التشغيل'),
-          description: L('Operator station queue and batch logging.', 'File de production et saisie opérateur.', 'متابعة التنفيذ في الورشة.'),
+          label: L('Workstation & Queue', 'Poste Atelier & File', 'محطة التشغيل'),
+          description: L('Operator station terminal, batch execution timer and QC declaration.', 'Tablette poste opérateur, chrono OF et déclaration qualité.', 'واجهة التنفيذ في الورشة وتسجيل الإنتاج.'),
         },
         {
           id: 'shop',
@@ -827,15 +578,8 @@ export function getCategoryScreenDefs(
           id: 'clients',
           group: 'operations',
           iconKey: 'users',
-          label: L('B2B Clients', 'Clients B2B', 'العملاء التجاريون'),
-          description: L('Industrial buyers and distribution orders.', 'Clients industriels et commandes B2B.', 'العملاء الصناعيون والطلبات.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'shield',
-          label: L('Quality Control (QC)', 'Contrôle Qualité', 'مراقبة الجودة'),
-          description: L('Batch inspection, quarantine and lab checks.', 'Contrôles conformité, quarantaine et coûts.', 'فحص الجودة والحجر الصحي.'),
+          label: L('B2B Clients & Billing', 'Clients B2B & Factures', 'العملاء والفوترة'),
+          description: L('Industrial buyers, distribution orders and factory B2B invoicing.', 'Clients industriels, commandes B2B et facturation usine.', 'العملاء الصناعيون والطلبات والفوترة.'),
         },
         STAFF_SCREEN(L('Operators & Team', 'Opérateurs & Équipe', 'العمال والفريق')),
         ...buildGestionTail(),
@@ -853,11 +597,11 @@ export function getCategoryScreenDefs(
           group: 'operations',
           iconKey: 'scale',
           label: isNotary
-            ? L('Deeds & Acts', 'Actes Notariés', 'العقود التوثيقية')
+            ? L('Deeds & Escrow', 'Actes & Séquestre', 'العقود والودائع')
             : isAccounting
-            ? L('Client Mandates', 'Dossiers & Mandats', 'ملفات الشركات')
-            : L('Cases & Matters', 'Dossiers & Affaires', 'القضايا والملفات'),
-          description: L('Active client files, references and status.', 'Suivi des dossiers, parties et statuts.', 'متابعة الملفات والوضعيات.'),
+            ? L('Mandates & Fees', 'Mandats & Honoraires', 'الملفات والأتعاب')
+            : L('Cases, Fees & Escrow', 'Dossiers, Honoraires & Séquestre', 'القضايا والأتعاب والودائع'),
+          description: L('Active files, client escrow accounts, retainers, cash receipts and fee billing.', 'Suivi des dossiers, séquestre client, provisions et honoraires.', 'متابعة الملفات، الأتعاب، وحسابات الودائع.'),
         },
         {
           id: 'clients',
@@ -886,17 +630,6 @@ export function getCategoryScreenDefs(
             : L('Confidential Vault', 'Archives & Coffre', 'الأرشيف السري'),
           description: L('Protected legal archives, evidence and seals.', 'Pièces confidentielles et archives scellées.', 'حفظ المستندات والأدلة السرية.'),
         },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'scale',
-          label: isNotary
-            ? L('Escrow & Stamp Fees', 'Séquestre & Frais', 'الودائع والأتعاب')
-            : isAccounting
-            ? L('SCF Ledger & Fees', 'Comptabilité & Honoraires', 'المحاسبة والأتعاب')
-            : L('Fees & Escrow Trust', 'Honoraires & Séquestre', 'الأتعاب والودائع'),
-          description: L('Retainers, billing and client escrow accounts.', 'Provision, facturation et séquestre client.', 'الأتعاب وحسابات الودائع.'),
-        },
         STAFF_SCREEN(L('Associates & Clerks', 'Collaborateurs & Clercs', 'المعاونون والفريق')),
         ...buildGestionTail(),
         SETTINGS_SCREEN,
@@ -917,15 +650,15 @@ export function getCategoryScreenDefs(
           id: 'clients',
           group: 'operations',
           iconKey: 'users',
-          label: L('Merchants & Recipients', 'Expéditeurs & Clients', 'التجار والمستلمون'),
-          description: L('Sender accounts and recipient contacts.', 'Comptes marchands expéditeurs et destinataires.', 'حسابات التجار والمستلمين.'),
+          label: L('Merchants & COD Payouts', 'Expéditeurs & Virements COD', 'التجار وتسويات COD'),
+          description: L('Sender accounts, merchant COD remittances and SFP01 payouts.', 'Comptes marchands, rapprochement COD et virements SFP01.', 'حسابات التجار وتسوية الدفع عند الاستلام.'),
         },
         {
           id: 'scheduler',
           group: 'operations',
           iconKey: 'truck',
-          label: L('Routes & Manifests', 'Tournées & Feuilles', 'المسارات وأوراق الطريق'),
-          description: L('Driver dispatches, shuttle bags and manifests.', 'Feuilles de route, navettes et livreurs.', 'توزيع المسارات والسائقين.'),
+          label: L('Routes & Cash Discharges', 'Tournées & Décharges', 'المسارات والتحصيل'),
+          description: L('Driver dispatches, manifests, courier COD discharges and fleet ops.', 'Feuilles de route, navettes, décharges livreurs et flotte.', 'توزيع المسارات والسائقين وتصفية المبالغ.'),
         },
         {
           id: 'registrations',
@@ -933,13 +666,6 @@ export function getCategoryScreenDefs(
           iconKey: 'clipboard',
           label: L('Hub Scanner & Desk', 'Station Scan & Guichet', 'الماسح وشباك الاستلام'),
           description: L('Parcel scanning, sorting and OTP pickup.', 'Tri par wilaya, scan et remise OTP.', 'فرز الطرود والتسليم برمز OTP.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('COD & Payouts', 'Encaissements COD', 'التحصيل والدفع'),
-          description: L('Cash-on-delivery reconciliation and merchant payouts.', 'Décharge COD livreurs et virements marchands.', 'تسوية الدفع عند الاستلام.'),
         },
         STAFF_SCREEN(L('Drivers & Hub Staff', 'Livreurs & Équipe Hub', 'السائقون وطاقم المحور')),
         ...buildGestionTail(),
@@ -953,8 +679,8 @@ export function getCategoryScreenDefs(
           id: 'members',
           group: 'operations',
           iconKey: 'hardhat',
-          label: L('Sites & Projects', 'Chantiers & Projets', 'الورشات والمشاريع'),
-          description: L('Active construction sites, permits and teams.', 'Chantiers actifs, permis et avancement.', 'الورشات الجارية ونسب الإنجاز.'),
+          label: L('Sites & Situations DGP', 'Chantiers & Décomptes', 'الورشات والوضعيات المالية'),
+          description: L('Active sites, permits, DGP progress billing, retention guarantees and payouts.', 'Chantiers actifs, situations travaux, retenues et décomptes.', 'الورشات الجارية، كشوف الأشغال والضمانات المالية.'),
         },
         {
           id: 'clients',
@@ -977,14 +703,7 @@ export function getCategoryScreenDefs(
           label: L('Daily Logs & Attendance', 'Journal & Pointage', 'اليومية والحضور'),
           description: L('Site logs, crew attendance and milestones.', 'Journal de chantier, pointage et délais.', 'دفتر الورشة وحضور العمال.'),
         },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'landmark',
-          label: L('Statements & Treasury', 'Situations & Trésorerie', 'الكشوف والخزينة'),
-          description: L('Progress billings (DGP), retention & payouts.', 'Situations travaux, retenues et décomptes.', 'كشوف الأشغال والضمانات المالية.'),
-        },
-        STAFF_SCREEN(L('Site Crews & Team', 'Équipes Chantier', 'فرق الورشة والموظفون')),
+        STAFF_SCREEN(L('Site Crews & Subcontractors', 'Équipes & Sous-traitants', 'فرق الورشة والمقاولون')),
         ...buildGestionTail(),
         SETTINGS_SCREEN,
       ];
@@ -1017,8 +736,8 @@ export function getCategoryScreenDefs(
           id: 'shop',
           group: 'operations',
           iconKey: 'scale',
-          label: L('Harvest & Cold Stock', 'Récoltes & Stocks', 'الحصاد والمخزون'),
-          description: L('Harvest tickets, cold rooms and seasonal crew.', 'Tickets de récolte, chambres froides et stock.', 'كميات الحصاد وغرف التبريد.'),
+          label: L('Harvest, Bascule & Sales', 'Récoltes, Bascule & Gros', 'الحصاد والميزان والمبيعات'),
+          description: L('Harvest tickets, cold rooms, weighbridge tickets and wholesale billing.', 'Tickets de récolte, chambres froides, pont-bascule et ventes gros.', 'كميات الحصاد، غرف التبريد، تذاكر الميزان والمبيعات.'),
         },
         {
           id: 'registrations',
@@ -1026,13 +745,6 @@ export function getCategoryScreenDefs(
           iconKey: 'layers',
           label: L('Livestock & Dairy', 'Cheptel & Laiterie', 'المواشي والحليب'),
           description: L('Herd registry, milking logs and vet records.', 'Suivi troupeau, traites et soins vétérinaires.', 'سجل المواشي وإنتاج الحليب.'),
-        },
-        {
-          id: 'finance',
-          group: 'gestion',
-          iconKey: 'credit_card',
-          label: L('Weighbridge & Sales', 'Bascule & Ventes Gros', 'الميزان والمبيعات'),
-          description: L('Weighbridge tickets, subsidies and wholesale.', 'Pesées pont-bascule, ventes et primes.', 'تذاكر الميزان ومبيعات الجملة.'),
         },
         STAFF_SCREEN(L('Farm Workers & Team', 'Ouvriers & Équipe', 'العمال والفريق')),
         ...buildGestionTail(),
@@ -1062,20 +774,20 @@ export function isScreenValidForCategory(
   const defs = getCategoryScreenDefs(cat, options);
   if (defs.some((d) => d.id === screenId)) return true;
 
-  // Semantic aliases that route to one of the category's real screens
+  // Backward-compatible semantic aliases that resolve to one of the category's real screens
+  if (screenId === 'finance' || screenId === 'analytics') return true;
+  if (cat === 'appointment_service' && screenId === 'registrations') return true;
   if (cat === 'pos_inventory' && screenId === 'members') return true;
   if (cat === 'auto_garage' && screenId === 'registrations') return true;
   if (cat === 'construction_contractor' && screenId === 'registrations') return true;
   if (cat === 'real_estate' && screenId === 'shop') return true;
   if (cat === 'project_milestone') {
     if (
-      screenId === 'pm_cp_files' ||
+      screenId.startsWith('pm_') ||
       screenId === 'dashboard' ||
       screenId === 'scheduler' ||
       screenId === 'registrations' ||
-      screenId === 'analytics' ||
       screenId === 'members' ||
-      screenId === 'finance' ||
       screenId === 'shop'
     ) {
       return true;
@@ -1088,8 +800,7 @@ export function isScreenValidForCategory(
       screenId === 'registrations' ||
       screenId === 'shop' ||
       screenId === 'members' ||
-      screenId === 'finance' ||
-      screenId === 'analytics'
+      screenId === 'trading_finance'
     ) {
       return true;
     }

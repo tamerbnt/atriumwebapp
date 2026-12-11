@@ -25,12 +25,14 @@ import {
   runUndoBatch,
 } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { t as i18nT } from '../../../utils/i18n';
 import { calculateArt317Timbre } from '../../../utils/agriRules';
 import { AgriHarvestTicket } from '../../../types';
 import { useAgricultureData } from './agricultureData';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AgriWeighbridgePrintModal } from './AgriWeighbridgePrintModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
+import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -107,9 +109,13 @@ export const AgricultureWholesaleView: React.FC = () => {
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const [settledTickets, setSettledTickets] = useState<string[]>(['pes_01']);
+  const [settledTickets, setSettledTickets] = useState<string[]>(() =>
+    isDemoModeEnabled() ? ['pes_01'] : []
+  );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
-  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>(['pes_01']));
+  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() =>
+    new Set<string>(isDemoModeEnabled() ? ['pes_01'] : [])
+  );
   const [sortBy, setSortBy] = useState<string>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -119,6 +125,7 @@ export const AgricultureWholesaleView: React.FC = () => {
 
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [ticketForPrint, setTicketForPrint] = useState<AgriHarvestTicket | null>(null);
+  const [shareTicket, setShareTicket] = useState<AgriHarvestTicket | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -1034,11 +1041,9 @@ export const AgricultureWholesaleView: React.FC = () => {
               },
               {
                 id: 'share',
-                label: isAr ? 'مشاركة الوصل' : 'Partager Bordereau',
+                label: isAr ? 'مشاركة الوصل' : isEn ? 'Share Slip' : 'Partager Bordereau',
                 icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
-                disabled: true,
-                tooltip: i18nT('feature_not_available_phase2', language),
-                onClick: () => {},
+                onClick: () => setShareTicket(t),
               },
             ];
           }}
@@ -1160,10 +1165,9 @@ export const AgricultureWholesaleView: React.FC = () => {
                 </InspectorSection>
                 <InspectorSection index={1}>
                   <InspectorWideButton
-                    label={isAr ? 'مشاركة رابط التتبع' : 'Partager lien télé-déclaration'}
-                    disabled
-                    tooltip={i18nT('feature_not_available_phase2', language)}
-                    onClick={() => {}}
+                    label={isAr ? 'مشاركة رابط التتبع' : isEn ? 'Share Dispatch Verification' : 'Partager lien de suivi'}
+                    icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={() => setShareTicket(item)}
                   />
                 </InspectorSection>
               </>
@@ -1208,11 +1212,9 @@ export const AgricultureWholesaleView: React.FC = () => {
                     },
                     {
                       id: 'share',
-                      label: isAr ? 'مشاركة' : 'Partager',
+                      label: isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager',
                       icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
-                      disabled: true,
-                      tooltip: i18nT('feature_not_available_phase2', language),
-                      onClick: () => {},
+                      onClick: () => setShareTicket(item),
                     },
                     {
                       id: 'csv',
@@ -1263,6 +1265,29 @@ export const AgricultureWholesaleView: React.FC = () => {
         onClose={() => setIsPrintModalOpen(false)}
         ticket={ticketForPrint}
       />
+
+      {shareTicket && (
+        <ShareArtifactModal
+          isOpen={Boolean(shareTicket)}
+          onClose={() => setShareTicket(null)}
+          language={language}
+          title={`${shareTicket.ticketNumber} · ${shareTicket.cropDesignation}`}
+          subtitle={shareTicket.destinationWholesaleMarket}
+          qrValue={`AGRI-PESEE-${shareTicket.ticketNumber}`}
+          verifyUrl={buildVerificationUrl('agri_weighbridge', shareTicket.id)}
+          shareText={[
+            `${shareTicket.ticketNumber} — ${shareTicket.cropDesignation}`,
+            `${shareTicket.netWeightKg.toLocaleString()} kg · ${formatMoney(getTicketNet(shareTicket), businessCurrency)}`,
+            `${shareTicket.destinationWholesaleMarket} (${shareTicket.date})`,
+          ].join('\n')}
+          filenameBase={`agri-pesee-${shareTicket.ticketNumber}`}
+          onOpenPrintPdf={() => {
+            setTicketForPrint(shareTicket);
+            setShareTicket(null);
+            setIsPrintModalOpen(true);
+          }}
+        />
+      )}
     </div>
   );
 };

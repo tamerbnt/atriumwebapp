@@ -1441,7 +1441,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                       const clientEntity = entities.find(
                         (ent) => ent.nameFr.toLowerCase() === (linkedMatter?.clientName || '').toLowerCase()
                       );
-                      const phoneRaw = linkedMatter?.clientPhone || clientEntity?.phone || '0550000000';
+                      const phoneRaw = linkedMatter?.clientPhone || clientEntity?.phone || '';
                       const digits = phoneRaw.replace(/\D+/g, '');
                       const partyObj: CrmParty = {
                         id: clientEntity?.id || `party_${h.id}`,
@@ -1450,7 +1450,11 @@ export const LegalHearingsView: React.FC<any> = () => {
                         displayName: linkedMatter?.clientName || clientEntity?.nameFr || h.matterNumber || 'Client',
                         partyKind: clientEntity?.clientType === 'personne_morale' ? 'company' : 'person',
                         phoneRaw,
-                        phoneE164: digits.startsWith('213') ? `+${digits}` : `+213${digits.replace(/^0/, '')}`,
+                        phoneE164: digits
+                          ? digits.startsWith('213')
+                            ? `+${digits}`
+                            : `+213${digits.replace(/^0/, '')}`
+                          : '',
                         phoneValid: digits.length >= 9,
                         email: clientEntity?.email,
                         consentSms: true,

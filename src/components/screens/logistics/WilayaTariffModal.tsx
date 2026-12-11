@@ -9,6 +9,7 @@ import { isSupabaseConfigured, logisticsService, referenceDataService, syncCoord
 import type { WilayaReferenceRow } from '../../../lib/supabase/services/referenceDataService';
 import { buildZoneExamplesFromCatalog } from '../../../utils/logisticsDepth';
 import { cloneSnapshot, pickLocalizedText, registerUndoEntry } from '../../../services/undoEngine';
+import { useUnifiedBranchSlice } from '../../../lib/unifiedCategoryStore';
 import { KineticModalShell } from '../../ui/kinetic';
 
 interface WilayaTariffModalProps {
@@ -16,17 +17,12 @@ interface WilayaTariffModalProps {
   onClose: () => void;
 }
 
-function persistTariffRules(
+function syncRemoteTariffRules(
   rules: Record<WilayaZone, TariffRule>,
   ctx: { accountId: string; businessId: string; branchId: string; staffId: string }
 ): boolean {
   if (!ctx.accountId || !ctx.businessId || !ctx.branchId) {
     return false;
-  }
-  try {
-    localStorage.setItem('atrium_logistics_tariffs_v1', JSON.stringify(rules));
-  } catch (err) {
-    console.warn('[WilayaTariffModal] Failed to cache tariff rules locally:', err);
   }
   void logisticsService.upsertWilayaTariffs(rules, ctx).catch((err) => {
     console.warn('[WilayaTariffModal] Failed to sync tariff rules:', err);
@@ -46,27 +42,23 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
   const activeBranchId = currentBranchId || '';
   const isAr = language === 'ar';
 
-  const [tariffRules, setTariffRules] = useState<Record<WilayaZone, TariffRule>>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_logistics_tariffs_v1');
-      return saved ? JSON.parse(saved) : DEFAULT_TARIFF_RULES;
-    } catch {
-      return DEFAULT_TARIFF_RULES;
-    }
-  });
+  const [persistedTariffs, setPersistedTariffs] = useUnifiedBranchSlice<Record<WilayaZone, TariffRule>>(
+    'logistics_wilaya_tariffs',
+    activeBranchId || 'global',
+    DEFAULT_TARIFF_RULES,
+    'atrium_logistics_tariffs_v1'
+  );
+  const [tariffRules, setTariffRules] = useState<Record<WilayaZone, TariffRule>>(() =>
+    cloneSnapshot({ ...DEFAULT_TARIFF_RULES, ...persistedTariffs })
+  );
   const [wilayasRef, setWilayasRef] = useState<WilayaReferenceRow[] | null>(null);
   const savedRulesRef = useRef<Record<WilayaZone, TariffRule>>(cloneSnapshot(tariffRules));
 
   useEffect(() => {
     if (!isOpen) return;
-    try {
-      const saved = localStorage.getItem('atrium_logistics_tariffs_v1');
-      const parsed = saved ? (JSON.parse(saved) as Record<WilayaZone, TariffRule>) : DEFAULT_TARIFF_RULES;
-      savedRulesRef.current = cloneSnapshot(parsed);
-      setTariffRules(cloneSnapshot(parsed));
-    } catch {
-      savedRulesRef.current = cloneSnapshot(DEFAULT_TARIFF_RULES);
-    }
+    const base = cloneSnapshot({ ...DEFAULT_TARIFF_RULES, ...persistedTariffs });
+    savedRulesRef.current = base;
+    setTariffRules(cloneSnapshot(base));
     let cancelled = false;
     void referenceDataService.fetchWilayasRef().then(({ wilayas }) => {
       if (!cancelled) setWilayasRef(wilayas);
@@ -76,7 +68,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
     return () => {
       cancelled = true;
     };
-  }, [isOpen]);
+  }, [isOpen, persistedTariffs]);
 
   useEffect(() => {
     if (!isOpen || !isSupabaseConfigured() || !activeBranchId) return;
@@ -84,16 +76,10 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
     void syncCoordinator.runSingleFlight(`logistics:tariffs:${activeBranchId}`, async () => {
       const remote = await logisticsService.fetchWilayaTariffs(activeBranchId);
       if (cancelled || Object.keys(remote).length === 0) return;
-      setTariffRules((prev) => {
-        const merged = { ...DEFAULT_TARIFF_RULES, ...prev, ...remote } as Record<WilayaZone, TariffRule>;
-        savedRulesRef.current = cloneSnapshot(merged);
-        try {
-          localStorage.setItem('atrium_logistics_tariffs_v1', JSON.stringify(merged));
-        } catch (err) {
-          console.warn('[WilayaTariffModal] Failed to update local tariff rules cache:', err);
-        }
-        return merged;
-      });
+      const merged = { ...DEFAULT_TARIFF_RULES, ...persistedTariffs, ...remote } as Record<WilayaZone, TariffRule>;
+      savedRulesRef.current = cloneSnapshot(merged);
+      setPersistedTariffs(merged);
+      setTariffRules(cloneSnapshot(merged));
     });
     return () => {
       cancelled = true;
@@ -136,7 +122,8 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
     }
     const prevSnapshot = cloneSnapshot(savedRulesRef.current);
     const nextSnapshot = cloneSnapshot(tariffRules);
-    if (!persistTariffRules(nextSnapshot, upsertCtx)) return;
+    if (!syncRemoteTariffRules(nextSnapshot, upsertCtx)) return;
+    setPersistedTariffs(nextSnapshot);
     savedRulesRef.current = cloneSnapshot(nextSnapshot);
     registerUndoEntry({
       vertical: 'logistics_delivery',
@@ -149,13 +136,15 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
       toastType: 'success',
       undo: () => {
         setTariffRules(cloneSnapshot(prevSnapshot));
+        setPersistedTariffs(cloneSnapshot(prevSnapshot));
         savedRulesRef.current = cloneSnapshot(prevSnapshot);
-        persistTariffRules(prevSnapshot, upsertCtx);
+        syncRemoteTariffRules(prevSnapshot, upsertCtx);
       },
       redo: () => {
         setTariffRules(cloneSnapshot(nextSnapshot));
+        setPersistedTariffs(cloneSnapshot(nextSnapshot));
         savedRulesRef.current = cloneSnapshot(nextSnapshot);
-        persistTariffRules(nextSnapshot, upsertCtx);
+        syncRemoteTariffRules(nextSnapshot, upsertCtx);
       },
     });
     onClose();
@@ -181,8 +170,9 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
     const prevSnapshot = cloneSnapshot(savedRulesRef.current);
     const nextSnapshot = cloneSnapshot(DEFAULT_TARIFF_RULES);
     setTariffRules(cloneSnapshot(nextSnapshot));
+    setPersistedTariffs(cloneSnapshot(nextSnapshot));
     savedRulesRef.current = cloneSnapshot(nextSnapshot);
-    persistTariffRules(nextSnapshot, upsertCtx);
+    syncRemoteTariffRules(nextSnapshot, upsertCtx);
     registerUndoEntry({
       vertical: 'logistics_delivery',
       operationType: 'edit',
@@ -194,13 +184,15 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
       toastType: 'info',
       undo: () => {
         setTariffRules(cloneSnapshot(prevSnapshot));
+        setPersistedTariffs(cloneSnapshot(prevSnapshot));
         savedRulesRef.current = cloneSnapshot(prevSnapshot);
-        persistTariffRules(prevSnapshot, upsertCtx);
+        syncRemoteTariffRules(prevSnapshot, upsertCtx);
       },
       redo: () => {
         setTariffRules(cloneSnapshot(nextSnapshot));
+        setPersistedTariffs(cloneSnapshot(nextSnapshot));
         savedRulesRef.current = cloneSnapshot(nextSnapshot);
-        persistTariffRules(nextSnapshot, upsertCtx);
+        syncRemoteTariffRules(nextSnapshot, upsertCtx);
       },
     });
   };

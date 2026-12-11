@@ -161,7 +161,7 @@ export function resolveMissionTargetForRole(
     if (!permState || !roleCtx) return true;
     // Real estate role-specific guards enforced in App.tsx
     if (canonicalCategory === 'real_estate') {
-      if (effectiveRole === 'negociateur' && (screen === 'scheduler' || screen === 'finance')) {
+      if (effectiveRole === 'negociateur' && screen === 'scheduler') {
         return false;
       }
       if (
@@ -177,9 +177,9 @@ export function resolveMissionTargetForRole(
         return false;
       }
     }
-    // Manufacturing magasinier routes shop & finance to MaterialsView without BOM/QC primary actions
+    // Manufacturing magasinier routes shop to MaterialsView without BOM/QC primary actions
     if (canonicalCategory === 'manufacturing_production' && effectiveRole === 'magasinier') {
-      if (screen === 'shop' || screen === 'finance') return false;
+      if (screen === 'shop') return false;
     }
     // Auto garage mechanic sees read-only PartsView (canManageCatalogue=false)
     if (canonicalCategory === 'auto_garage' && effectiveRole === 'mecanicien') {

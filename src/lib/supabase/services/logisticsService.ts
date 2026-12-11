@@ -425,7 +425,7 @@ export const logisticsService = {
       id: driverUuid,
       ...trace,
       full_name: `Livreur ${discharge.courierStaffId}`,
-      phone: '0550000000',
+      phone: '',
       is_active: true,
     });
     const payload = {
@@ -520,7 +520,7 @@ export const logisticsService = {
       id: merchantUuid,
       ...trace,
       store_name: batch.merchantName,
-      phone: '0550000000',
+      phone: '',
       rib_ccp: `${batch.ccpAccount}${batch.ccpKey ? '-' + batch.ccpKey : ''}`,
     });
     const payload = {

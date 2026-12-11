@@ -105,12 +105,13 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'mem_finance',
-        navIds: ['finance'],
-        targetScreen: 'finance',
+        navIds: ['dashboard'],
+        targetScreen: 'dashboard',
+        targetTab: 'expenses',
         actionSelector: '[data-guide-action="finance-entry"], [data-guide-action="finance-reminders"]',
         completionActions: ['add_finance_entry', 'add_expense'],
         emblemKey: 'mem_finance',
-        moduleLabel: { fr: 'Finances', en: 'Finance', ar: 'المالية' },
+        moduleLabel: { fr: 'Analytique & Finances', en: 'Analytics & Finance', ar: 'التحليلات والمالية' },
         title: { fr: 'Suivez les encaissements', en: 'Review daily collections', ar: 'راجعوا التحصيل اليومي' },
         body: {
           fr: 'Contrôlez les paiements reçus et saisissez une dépense courante. Votre solde net reste juste à chaque clôture.',
@@ -230,12 +231,13 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'apt_finance',
-        navIds: ['finance'],
-        targetScreen: 'finance',
+        navIds: ['staff'],
+        targetScreen: 'staff',
+        targetTab: 'commissions',
         actionSelector: '[data-guide-action="finance-entry"], [data-guide-action="add-record"]',
         completionActions: ['add_finance_entry', 'add_sale'],
         emblemKey: 'apt_finance',
-        moduleLabel: { fr: 'Finances', en: 'Finance', ar: 'المالية' },
+        moduleLabel: { fr: 'Équipe & Commissions', en: 'Staff & Commissions', ar: 'الفريق والعمولات' },
         title: { fr: 'Validez les commissions', en: 'Approve pending payouts', ar: 'اعتمدوا العمولات المستحقة' },
         body: {
           fr: 'Validez les parts intervenants en attente et vérifiez les encaissements cumulés. Le journal financier reste équilibré.',
@@ -357,12 +359,13 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'pos_finance',
-        navIds: ['finance'],
-        targetScreen: 'finance',
+        navIds: ['shop'],
+        targetScreen: 'shop',
+        targetTab: 'drawer',
         actionSelector: '[data-guide-action="finance-entry"], [data-guide-action="pos-close-z"], [data-guide-action="add-record"]',
         completionActions: ['add_finance_entry'],
         emblemKey: 'pos_finance',
-        moduleLabel: { fr: 'Finances', en: 'Finance', ar: 'المالية' },
+        moduleLabel: { fr: 'Caisse & Clôture Z', en: 'Register & Z-Report', ar: 'الصندوق وإغلاق Z' },
         title: { fr: 'Clôturez votre journée', en: 'Verify daily settlement', ar: 'راجعوا إغلاق اليوم' },
         body: {
           fr: 'Comparez espèces, cartes et marges nettes sur la période choisie. Saisissez une sortie de caisse ou émettez le Z.',
@@ -397,18 +400,18 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
     missions: [
       {
         moduleId: 'pm_new',
-        navIds: ['pm_dir_new_project', 'pm_cp_projects'],
-        targetScreen: 'pm_dir_new_project',
+        navIds: ['pm_dir_dashboard', 'pm_cp_projects'],
+        targetScreen: 'pm_dir_dashboard',
         targetTab: 'new_project',
         actionSelector: '[data-guide-action="pm-create-project"], [data-guide-action="add-project"], [data-guide-action="add-record"]',
         navOverrides: {
-          pm_dir_new_project: {
-            targetScreen: 'pm_dir_new_project',
+          pm_dir_dashboard: {
+            targetScreen: 'pm_dir_dashboard',
             targetTab: 'new_project',
             actionSelector: '[data-guide-action="pm-create-project"], [data-guide-action="add-project"]',
           },
           pm_cp_projects: {
-            targetScreen: 'scheduler',
+            targetScreen: 'pm_cp_projects',
             targetTab: 'catalog',
             actionSelector: '[data-guide-action="open-print-cart"], [data-guide-action="pm-create-project"]',
             hint: {
@@ -436,18 +439,18 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'pm_board',
-        navIds: ['pm_dir_projects', 'pm_crea_kanban', 'pm_sup_missions'],
-        targetScreen: 'pm_dir_projects',
+        navIds: ['pm_dir_dashboard', 'pm_crea_kanban', 'pm_sup_missions'],
+        targetScreen: 'pm_dir_dashboard',
         targetTab: 'projects',
         actionSelector: '[data-guide-action="add-project"], [data-guide-action="pm-advance-task"], [data-guide-action="add-record"]',
         navOverrides: {
-          pm_dir_projects: {
-            targetScreen: 'pm_dir_projects',
+          pm_dir_dashboard: {
+            targetScreen: 'pm_dir_dashboard',
             targetTab: 'projects',
             actionSelector: '[data-guide-action="add-project"], [data-guide-action="pm-advance-task"]',
           },
           pm_crea_kanban: {
-            targetScreen: 'registrations',
+            targetScreen: 'pm_crea_kanban',
             targetTab: 'kanban',
             actionSelector: '[data-guide-action="pm-advance-task"], [data-guide-action="nav-upload-bat"], [data-guide-action="upload-bat"]',
             hint: {
@@ -457,7 +460,8 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
             },
           },
           pm_sup_missions: {
-            targetScreen: 'analytics',
+            targetScreen: 'pm_sup_missions',
+            targetTab: 'missions',
             actionSelector: '[data-guide-action="close-rollcall"], [data-guide-action="open-rollcall"]',
             hint: {
               fr: 'Validez ou clôturez l’appel mission terrain',
@@ -484,18 +488,18 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'pm_approvals',
-        navIds: ['pm_dir_approvals', 'pm_cp_files', 'pm_crea_upload'],
-        targetScreen: 'pm_dir_approvals',
+        navIds: ['pm_dir_dashboard', 'pm_cp_projects', 'pm_crea_kanban'],
+        targetScreen: 'pm_dir_dashboard',
         targetTab: 'approvals',
         actionSelector: '[data-guide-action="pm-approve"], [data-guide-action="add-project"], [data-guide-action="add-record"]',
         navOverrides: {
-          pm_dir_approvals: {
-            targetScreen: 'pm_dir_approvals',
+          pm_dir_dashboard: {
+            targetScreen: 'pm_dir_dashboard',
             targetTab: 'approvals',
             actionSelector: '[data-guide-action="pm-approve"], [data-guide-action="add-project"]',
           },
-          pm_cp_files: {
-            targetScreen: 'scheduler',
+          pm_cp_projects: {
+            targetScreen: 'pm_cp_projects',
             targetTab: 'bat',
             actionSelector: '[data-guide-action="pm-approve"], [data-guide-action="open-print-cart"]',
             hint: {
@@ -504,8 +508,8 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
               ar: 'انقروا على «اعتماد BAT»',
             },
           },
-          pm_crea_upload: {
-            targetScreen: 'registrations',
+          pm_crea_kanban: {
+            targetScreen: 'pm_crea_kanban',
             targetTab: 'upload',
             actionSelector: '[data-guide-action="upload-bat"]',
             hint: {
@@ -554,18 +558,19 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'pm_reports',
-        navIds: ['pm_dir_reports', 'pm_compta_payroll', 'pm_cp_expenses'],
-        targetScreen: 'pm_dir_reports',
+        navIds: ['pm_dir_dashboard', 'pm_rh_talents', 'pm_cp_projects'],
+        targetScreen: 'pm_dir_dashboard',
         targetTab: 'reports',
         actionSelector: '[data-guide-action="pm-export"], [data-guide-action="add-project"], [data-guide-action="add-record"]',
         navOverrides: {
-          pm_dir_reports: {
-            targetScreen: 'pm_dir_reports',
+          pm_dir_dashboard: {
+            targetScreen: 'pm_dir_dashboard',
             targetTab: 'reports',
             actionSelector: '[data-guide-action="pm-export"], [data-guide-action="add-project"]',
           },
-          pm_compta_payroll: {
-            targetScreen: 'finance',
+          pm_rh_talents: {
+            targetScreen: 'pm_rh_talents',
+            targetTab: 'payroll',
             actionSelector: '[data-guide-action="generate-all-ccp"], [data-guide-action="export-ccp-csv"]',
             hint: {
               fr: 'Générez ou exportez le virement CCP',
@@ -573,8 +578,8 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
               ar: 'أنشئوا أو صدّروا حوالة CCP',
             },
           },
-          pm_cp_expenses: {
-            targetScreen: 'scheduler',
+          pm_cp_projects: {
+            targetScreen: 'pm_cp_projects',
             targetTab: 'expenses',
             actionSelector: '[data-guide-action="pm-expense"], [data-guide-action="open-print-cart"]',
             hint: {
@@ -685,12 +690,13 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'rent_deposits',
-        navIds: ['finance'],
-        targetScreen: 'finance',
+        navIds: ['registrations'],
+        targetScreen: 'registrations',
+        targetTab: 'deposits',
         actionSelector: '[data-guide-action="finance-entry"], [data-guide-action="add-record"]',
         completionActions: ['add_finance_entry', 'release_deposit'],
         emblemKey: 'rent_deposits',
-        moduleLabel: { fr: 'Cautions & finances', en: 'Deposits', ar: 'الضمانات' },
+        moduleLabel: { fr: 'Cautions & réservations', en: 'Bookings & Deposits', ar: 'الحجوزات والضمانات' },
         title: { fr: 'Suivez cautions et retours', en: 'Track security deposits', ar: 'تابعوا الضمانات' },
         body: {
           fr: 'Consultez ou exportez l’état des dépôts de garantie puis libérez les cautions après état des lieux.',
@@ -789,8 +795,8 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'edu_attendance',
-        navIds: ['analytics'],
-        targetScreen: 'analytics',
+        navIds: ['scheduler'],
+        targetScreen: 'scheduler',
         targetTab: 'attendance',
         actionSelector: '[data-guide-action="edu-rollcall"], [data-guide-action="edu-rollcall-unlock"], [data-guide-action="add-record"]',
         completionActions: ['record_edu_attendance'],
@@ -851,8 +857,9 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'solo_timer',
-        navIds: ['analytics'],
-        targetScreen: 'analytics',
+        navIds: ['scheduler'],
+        targetScreen: 'scheduler',
+        targetTab: 'timetracker',
         actionSelector: '[data-guide-action="add-manual-time"], [data-guide-action="solo-timer"], [data-guide-action="add-record"]',
         completionActions: ['log_freelance_time'],
         emblemKey: 'solo_timer',

@@ -322,21 +322,21 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     keywords: ['pin', 'lockout', 'staff', 'attempts', 'verrouillage', 'tentatives', 'رمز سري', 'حظر'],
   },
 
-  // ── Platform & API (Coming Soon) ──
+  // ── Platform Governance ──
   {
-    id: 'plat_coming_soon',
+    id: 'plat_governance',
     tab: 'platform_governance',
-    focusSection: 'platform_coming_soon',
-    titleEn: 'Platform & API (Coming Soon)',
-    titleFr: 'Plateforme & API (Bientôt disponible)',
-    titleAr: 'المنصة وAPI (قريباً)',
-    tabLabelEn: 'Platform & API',
-    tabLabelFr: 'Plateforme & API',
-    tabLabelAr: 'المنصة وAPI',
-    summaryEn: 'Developer API tokens, webhooks and maker-checker workflows arriving in an upcoming release',
-    summaryFr: 'Clés API, webhooks et workflows d’approbation prévus dans une prochaine mise à jour',
-    summaryAr: 'مفاتيح API وروابط Webhooks وسير عمل الموافقات قادمة في تحديث قادم',
-    keywords: ['api', 'token', 'webhook', 'platform', 'coming soon', 'integration', 'clé api', 'منصة', 'قريباً'],
+    focusSection: 'platform_governance',
+    titleEn: 'Approval Workflows & Document Vault',
+    titleFr: 'Circuits de validation & Coffre documentaire',
+    titleAr: 'مسارات الموافقة وخزنة الوثائق',
+    tabLabelEn: 'Governance',
+    tabLabelFr: 'Gouvernance',
+    tabLabelAr: 'الحوكمة',
+    summaryEn: 'Maker-checker approval thresholds and legal-hold retention governance',
+    summaryFr: 'Seuils de double validation et conservation légale des pièces jointes',
+    summaryAr: 'حدود الموافقة الثنائية والاحتفاظ القانوني بالمرفقات',
+    keywords: ['approval', 'maker-checker', 'vault', 'legal hold', 'governance', 'validation', 'coffre', 'حوكمة', 'موافقة'],
   },
 
   // ── Branches & Devices ──

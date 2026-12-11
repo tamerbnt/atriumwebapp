@@ -1194,7 +1194,7 @@ registerUnifiedCategoryHydrator('auto_garage', ({ branchId, updatedAfter, onlyTa
       const rows = await garageService.fetchFleetAccounts(branchId, updatedAfter);
       if (Array.isArray(rows) && rows.length > 0) {
         hydrateUnifiedSliceFromRemote(branchId, 'garage_fleets', rows as CorporateFleetAccount[], {
-          defaultValue: INITIAL_FLEETS,
+          defaultValue: isDemoModeEnabled() ? INITIAL_FLEETS : [],
           legacyLocalStorageKey: 'atrium_garage_fleets_v2',
         });
       }
@@ -1215,7 +1215,7 @@ registerUnifiedCategoryHydrator('auto_garage', ({ branchId, updatedAfter, onlyTa
       const rows = await garageService.fetchSuppliers(branchId, updatedAfter);
       if (Array.isArray(rows) && rows.length > 0) {
         hydrateUnifiedSliceFromRemote(branchId, 'garage_suppliers', rows as GarageSupplierRecord[], {
-          defaultValue: INITIAL_GARAGE_SUPPLIERS,
+          defaultValue: isDemoModeEnabled() ? INITIAL_GARAGE_SUPPLIERS : [],
           legacyLocalStorageKey: 'atrium_garage_suppliers_v1',
         });
       }
@@ -1236,7 +1236,7 @@ registerUnifiedCategoryHydrator('auto_garage', ({ branchId, updatedAfter, onlyTa
       const rows = await garageService.fetchFlatRateLabor(branchId);
       if (Array.isArray(rows) && rows.length > 0) {
         hydrateUnifiedSliceFromRemote(branchId, 'garage_flat_rates', rows as FlatRateLaborItem[], {
-          defaultValue: INITIAL_FLAT_RATE_LABOR,
+          defaultValue: isDemoModeEnabled() ? INITIAL_FLAT_RATE_LABOR : [],
           legacyLocalStorageKey: 'atrium_garage_flat_rates_v1',
         });
       }
@@ -1277,7 +1277,7 @@ registerUnifiedCategoryHydrator('auto_garage', ({ branchId, updatedAfter, onlyTa
       const rows = await garageService.fetchDetailingPackages(branchId);
       if (Array.isArray(rows) && rows.length > 0) {
         hydrateUnifiedSliceFromRemote(branchId, 'garage_detailing_packages', rows as DetailingPackage[], {
-          defaultValue: INITIAL_DETAILING_PACKAGES,
+          defaultValue: isDemoModeEnabled() ? INITIAL_DETAILING_PACKAGES : [],
           legacyLocalStorageKey: 'atrium_garage_detailing_v1',
         });
       }
@@ -1350,14 +1350,14 @@ export const useGarageData = () => {
   const [bays, setBays] = useUnifiedBranchSlice<WorkshopBay[]>(
     'garage_bays',
     activeBranchId,
-    INITIAL_BAYS,
+    () => (isDemoModeEnabled() ? INITIAL_BAYS : []),
     'atrium_garage_bays_v2'
   );
 
   const [fleets, setFleets] = useUnifiedBranchSlice<CorporateFleetAccount[]>(
     'garage_fleets',
     activeBranchId,
-    INITIAL_FLEETS,
+    () => (isDemoModeEnabled() ? INITIAL_FLEETS : []),
     'atrium_garage_fleets_v2'
   );
 
@@ -1378,7 +1378,7 @@ export const useGarageData = () => {
   const [suppliers, setSuppliers] = useUnifiedBranchSlice<GarageSupplierRecord[]>(
     'garage_suppliers',
     activeBranchId,
-    INITIAL_GARAGE_SUPPLIERS,
+    () => (isDemoModeEnabled() ? INITIAL_GARAGE_SUPPLIERS : []),
     'atrium_garage_suppliers_v1'
   );
 
@@ -1392,7 +1392,7 @@ export const useGarageData = () => {
   const [flatRateCatalog, setFlatRateCatalog] = useUnifiedBranchSlice<FlatRateLaborItem[]>(
     'garage_flat_rates',
     activeBranchId,
-    INITIAL_FLAT_RATE_LABOR,
+    () => (isDemoModeEnabled() ? INITIAL_FLAT_RATE_LABOR : []),
     'atrium_garage_flat_rates_v1'
   );
 
@@ -1420,7 +1420,7 @@ export const useGarageData = () => {
   const [detailingPackages, setDetailingPackages] = useUnifiedBranchSlice<DetailingPackage[]>(
     'garage_detailing_packages',
     activeBranchId,
-    INITIAL_DETAILING_PACKAGES,
+    () => (isDemoModeEnabled() ? INITIAL_DETAILING_PACKAGES : []),
     'atrium_garage_detailing_v1'
   );
 

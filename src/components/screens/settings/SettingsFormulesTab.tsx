@@ -556,15 +556,12 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                     value={selectedPresetId}
                     onChange={(val) => setSelectedPresetId(val)}
                     height={38}
-                    options={categoryTrades.map((t) => ({
-                      value: t.tradeId,
-                      disabled: t.availability === 'coming_soon',
-                      label:
-                        (t.terminologyOverrides[language]?.facility || t.tradeId) +
-                        (t.availability === 'coming_soon'
-                          ? L(' (Coming soon)', ' (Bientôt)', ' (قريباً)')
-                          : ''),
-                    }))}
+                    options={categoryTrades
+                      .filter((t) => t.availability !== 'coming_soon')
+                      .map((t) => ({
+                        value: t.tradeId,
+                        label: t.terminologyOverrides[language]?.facility || t.tradeId,
+                      }))}
                   />
                 </div>
                 <AtriumButton

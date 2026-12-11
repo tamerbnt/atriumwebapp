@@ -53,7 +53,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
   const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
   const [supName, setSupName] = useState('');
   const [supPhone, setSupPhone] = useState('');
-  const [supCity, setSupCity] = useState('Alger');
+  const [supCity, setSupCity] = useState('');
   const [supSpecialty, setSupSpecialty] = useState('');
 
   // New PO modal
@@ -86,7 +86,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
     const created = addSupplier({
       name: supName.trim(),
       phone: supPhone.trim() || '—',
-      wilaya: supCity.trim() || 'Alger',
+      wilaya: supCity.trim() || '—',
       specialty: supSpecialty.trim() || 'Pièces multi-marques',
       paymentTermsDays: 30,
       balanceDzd: 0,
@@ -320,7 +320,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                   className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-1"
                 >
                   <div className="font-semibold text-[var(--ink)]">{sup.name}</div>
-                  <div className="text-[var(--muted)]">{sup.specialty || 'Multi-marques'} · {sup.wilaya || 'Alger'}</div>
+                  <div className="text-[var(--muted)]">{sup.specialty || 'Multi-marques'} · {sup.wilaya || '—'}</div>
                   <div className="text-[var(--muted)] tabular-nums">{sup.phone} · {sup.paymentTermsDays || 30}j</div>
                 </div>
               ))}

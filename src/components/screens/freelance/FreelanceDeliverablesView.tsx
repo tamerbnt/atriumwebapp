@@ -39,6 +39,7 @@ import {
   detectPhotoShootOverlap,
   canTransitionGalleryStage,
 } from '../../../utils/freelanceDepth';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   FreelanceProject,
   FreelanceDeliverable,
@@ -132,6 +133,7 @@ const STAGES: Array<{ id: DeliverableStage; countColor: string }> = [
 
 export const FreelanceDeliverablesView: React.FC = () => {
   const { t, language } = useTranslation();
+  const businessCurrency = (useBusinessCurrency() || 'DZD') as CurrencyCode;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -186,7 +188,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
   const [trPricingUnit, setTrPricingUnit] = useState<TranslationPricingUnit>('page');
   const [trUnitCount, setTrUnitCount] = useState(3);
   const [trUnitRate, setTrUnitRate] = useState(1200);
-  const [trCurrency, setTrCurrency] = useState<CurrencyCode>('DZD');
+  const [trCurrency, setTrCurrency] = useState<CurrencyCode>(() => businessCurrency);
   const [trIssuedDate, setTrIssuedDate] = useState(new Date().toISOString().split('T')[0]);
   const [trSealRef, setTrSealRef] = useState('');
 
@@ -198,7 +200,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
   const [phEndTime, setPhEndTime] = useState('12:00');
   const [phPackageName, setPhPackageName] = useState('Full Editorial Coverage');
   const [phPackageFee, setPhPackageFee] = useState(45000);
-  const [phCurrency, setPhCurrency] = useState<CurrencyCode>('DZD');
+  const [phCurrency, setPhCurrency] = useState<CurrencyCode>(() => businessCurrency);
   const [phGalleryUrl, setPhGalleryUrl] = useState('');
 
   const [viewLayout, setViewLayout] = useState<'kanban' | 'collection'>('kanban');
@@ -261,7 +263,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
     title: '',
     description: '',
     pricingModel: 'Fixed' as PricingModel,
-    currency: 'DZD' as CurrencyCode,
+    currency: businessCurrency as CurrencyCode,
     budget: 150000,
     estimatedHours: 40,
     deadline: new Date(Date.now() + 2592000000).toISOString().split('T')[0],

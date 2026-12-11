@@ -1040,7 +1040,13 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                       label: dtxt(language, 'Open Finance', 'Ouvrir finances', 'فتح المالية'),
                       icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
                       primary: true,
-                      onClick: () => onRequestSwitch(cf.id, cf.defaultBranchId, 'finance', cf.name),
+                      onClick: () =>
+                        onRequestSwitch(
+                          cf.id,
+                          cf.defaultBranchId,
+                          resolveWorkspaceDrilldownScreen(cf.category, 'finance'),
+                          cf.name
+                        ),
                     },
                   ]}
                 />
@@ -1053,7 +1059,13 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                   )}`}
                   action={{
                     label: dtxt(language, 'Switch to Business Finance', 'Ouvrir trésorerie', 'الانتقال إلى مالية المنشأة'),
-                    onClick: () => onRequestSwitch(cf.id, cf.defaultBranchId, 'finance', cf.name),
+                    onClick: () =>
+                      onRequestSwitch(
+                        cf.id,
+                        cf.defaultBranchId,
+                        resolveWorkspaceDrilldownScreen(cf.category, 'finance'),
+                        cf.name
+                      ),
                   }}
                 />
               </>
@@ -1661,7 +1673,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               switchTarget = {
                 businessId: activeItem.businessId,
                 branchId: activeItem.lead.facilityId,
-                screen: 'registrations',
+                screen: resolveWorkspaceDrilldownScreen(activeItem.category || 'membership_session', 'sale'),
               };
               break;
             case 'sale':
@@ -1675,7 +1687,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               switchTarget = {
                 businessId: activeItem.cashflow.id,
                 branchId: activeItem.cashflow.defaultBranchId,
-                screen: 'finance',
+                screen: resolveWorkspaceDrilldownScreen(activeItem.cashflow.category, 'finance'),
               };
               break;
             case 'transfer':

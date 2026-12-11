@@ -1148,18 +1148,45 @@ export function resolveWorkspaceDrilldownScreen(
   }
   if (domain === 'sale') {
     if (cat === 'trading_commercial') return 'trading_sales';
-    if (cat === 'project_milestone') return 'pm_cp_orders';
+    if (cat === 'project_milestone') return 'pm_cp_projects';
     if (cat === 'real_estate') return 'realestate_mandates';
+    if (cat === 'appointment_service') return 'scheduler';
     return 'registrations';
   }
   if (domain === 'finance') {
-    if (cat === 'trading_commercial') return 'trading_finance';
-    if (cat === 'project_milestone') return 'pm_compta_payroll';
-    return 'finance';
+    switch (cat) {
+      case 'membership_session':
+        return 'dashboard';
+      case 'appointment_service':
+      case 'medical_clinic':
+      case 'auto_garage':
+      case 'real_estate':
+      case 'manufacturing_production':
+        return 'scheduler';
+      case 'pos_inventory':
+      case 'freelance_solo':
+      case 'agriculture_farming':
+        return 'shop';
+      case 'project_milestone':
+        return 'pm_rh_talents';
+      case 'rental_booking':
+        return 'registrations';
+      case 'education_cohort':
+      case 'legal_accounting':
+      case 'construction_contractor':
+        return 'members';
+      case 'trading_commercial':
+        return 'trading_sales';
+      case 'logistics_delivery':
+        return 'clients';
+      default:
+        return 'dashboard';
+    }
   }
   if (domain === 'stock') {
     if (cat === 'trading_commercial') return 'trading_inventory';
-    if (cat === 'project_milestone') return 'pm_compta_stock';
+    if (cat === 'project_milestone') return 'pm_rh_talents';
+    if (cat === 'pos_inventory') return 'scheduler';
     return 'shop';
   }
   if (domain === 'staff') {

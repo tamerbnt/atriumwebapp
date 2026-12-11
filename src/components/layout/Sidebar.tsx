@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { Sidebar as AtriumSidebar, AtriumLogo, SidebarItem } from '@/atrium/core';
 import {
   Home,
+  Activity,
   BarChart2,
   Users,
   ClipboardList,
@@ -14,7 +15,6 @@ import {
   FileText,
   DoorOpen,
   ShieldCheck,
-  TrendingUp,
   Sparkles,
   Radio,
   Layers,
@@ -64,6 +64,7 @@ import {
   canAccessRoute,
   getEffectivePermissionContext,
   isWebsiteScopedToInboxOnly,
+  resolveSemanticRoute,
   type RolePermissionState,
 } from '../../utils/routePermissions';
 import {
@@ -266,7 +267,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
   }>>(() => {
     const lang = language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
     const dashboardLabel =
-      lang === 'ar' ? 'لوحة القيادة' : lang === 'fr' ? 'Tableau de bord' : 'Dashboard';
+      lang === 'ar' ? 'التحليلات' : lang === 'fr' ? 'Analytique' : 'Analytics';
     const pick = (en: string, fr: string, ar: string) =>
       lang === 'ar' ? ar : lang === 'en' ? en : fr;
 
@@ -360,30 +361,9 @@ const SidebarInner: React.FC<SidebarProps> = ({
           if (id === 'pm_dir_dashboard') {
             return {
               id,
-              icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: t('nav_pm_dir_dashboard', language),
+              icon: <Activity size={20} strokeWidth={1.8} aria-hidden="true" />,
+              title: dashboardLabel,
               label: dashboardLabel,
-            };
-          }
-          if (id === 'pm_dir_new_project') {
-            const l = t('nav_pm_dir_specs', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_dir_projects') {
-            const l = t('nav_pm_dir_projects', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_dir_approvals') {
-            const l = t('nav_pm_dir_approvals', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_dir_reports') {
-            const l = t('nav_pm_dir_reports', language);
-            return {
-              id,
-              icon: <BarChart2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
             };
           }
           if (id === 'pm_cp_projects') {
@@ -395,43 +375,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
               label: l,
             };
           }
-          if (id === 'pm_cp_catalog') {
-            const l = t('nav_pm_cp_catalog', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_cp_orders') {
-            const l = t('nav_pm_cp_orders', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_cp_deliverables') {
-            const l = isNonPrintProjectTrade
-              ? t('pm_depth_nav_deliverables', language)
-              : t('nav_pm_cp_files', language);
-            return {
-              id,
-              icon: isAcctDir ? <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" /> : icon,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'pm_cp_expenses') {
-            const l = t('nav_pm_cp_expenses', language);
-            return { id, icon, title: l, label: l };
-          }
           if (id === 'pm_crea_kanban') {
             const l = t('nav_pm_crea_kanban', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_crea_production') {
-            const l = t('nav_pm_crea_production', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_crea_upload') {
-            const l = t('nav_pm_crea_upload', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_crea_briefs') {
-            const l = t('nav_pm_crea_briefs', language);
             return { id, icon, title: l, label: l };
           }
           if (id === 'pm_sup_missions') {
@@ -443,54 +388,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
               label: l,
             };
           }
-          if (id === 'pm_sup_staffing') {
-            const l = t('nav_pm_sup_staffing', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_sup_attendance') {
-            const l = t('nav_pm_sup_attendance', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_sup_expenses') {
-            const l = t('nav_pm_sup_expenses', language);
-            return { id, icon, title: l, label: l };
-          }
           if (id === 'pm_rh_talents') {
-            const l = t('nav_pm_rh_talents', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_rh_dossier') {
-            const l = t('nav_pm_rh_dossier', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_rh_walkin') {
-            const l = t('nav_pm_rh_walkin', language);
-            return {
-              id,
-              icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'pm_compta_payroll') {
-            const l = t('nav_pm_compta_payroll', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_compta_ccp') {
-            const l = t('nav_pm_compta_ccp', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_compta_expenses') {
-            const l = t('nav_pm_compta_expenses', language);
-            return {
-              id,
-              icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'pm_compta_stock') {
-            const l = t('nav_pm_compta_stock', language);
+            const l = pick('Team & Finance', 'Équipe & Finances', 'الفريق والمالية');
             return { id, icon, title: l, label: l };
           }
           if (id === 'clients') {
@@ -504,10 +403,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
           if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
           if (id === 'members') return { id, icon, title: t('nav_solo_clients', language), label: terminology.members };
           if (id === 'scheduler') return { id, icon, title: t('nav_solo_deliverables', language), label: terminology.scheduler };
-          if (id === 'analytics') {
-            const l = t('nav_solo_timetracker', language);
-            return { id, icon, title: l, label: l };
-          }
           if (id === 'registrations') {
             return {
               id,
@@ -517,15 +412,13 @@ const SidebarInner: React.FC<SidebarProps> = ({
             };
           }
           if (id === 'shop') return { id, icon, title: t('nav_solo_invoices', language), label: terminology.shop };
-          if (id === 'finance') return { id, icon, title: t('nav_solo_finance', language), label: t('nav_finance', language) };
           break;
         }
 
         case 'pos_inventory': {
           const isKitchen = activePosRole === 'kitchen';
           if (id === 'dashboard') {
-            const l = isKitchen ? pick('Kitchen Display', 'Écran Cuisine', 'شاشة التحضير') : dashboardLabel;
-            return { id, icon, title: l, label: l };
+            return { id, icon, title: dashboardLabel, label: dashboardLabel };
           }
           if (id === 'shop') {
             const l = pick('Register', 'Caisse', 'الصندوق');
@@ -537,7 +430,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
           }
           if (id === 'registrations') {
             const l = isKitchen
-              ? pick('Kitchen Orders', 'Commandes KDS', 'الطلبات')
+              ? pick('Kitchen Orders', 'Commandes KDS', 'طلبات المطبخ')
               : pick('Orders', 'Commandes', 'الطلبات');
             return {
               id,
@@ -550,42 +443,16 @@ const SidebarInner: React.FC<SidebarProps> = ({
             const l = pick('Clients', 'Clients', 'العملاء');
             return { id, icon, title: l, label: l };
           }
-          if (id === 'finance') {
-            const l = t('nav_finance', language);
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
 
         case 'appointment_service': {
-          const isChairRole = activeAppointmentRole === 'stylist';
           if (id === 'dashboard') {
-            const l = isChairRole ? pick('Stations', 'Fauteuils', 'المحطات') : dashboardLabel;
-            return {
-              id,
-              icon: isChairRole
-                ? <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />
-                : icon,
-              title: l,
-              label: l,
-            };
+            return { id, icon, title: dashboardLabel, label: dashboardLabel };
           }
           if (id === 'scheduler') return { id, icon, title: terminology.scheduler, label: terminology.scheduler };
           if (id === 'members') return { id, icon, title: terminology.members, label: terminology.members };
           if (id === 'shop') return { id, icon, title: terminology.shop, label: terminology.shop };
-          if (id === 'registrations') {
-            const l = pick('Walk-Ins', 'File & Demandes', 'قائمة الانتظار');
-            return {
-              id,
-              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'finance') {
-            const l = t('nav_finance', language);
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
 
@@ -602,38 +469,14 @@ const SidebarInner: React.FC<SidebarProps> = ({
           }
           if (id === 'shop') return { id, icon, title: terminology.shop, label: terminology.shop };
           if (id === 'members') return { id, icon, title: terminology.members, label: terminology.members };
-          if (id === 'analytics') {
-            const l = pick('Occupancy', 'Occupation', 'معدل الإشغال');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'finance') {
-            const l = t('nav_finance', language);
-            return {
-              id,
-              icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
           break;
         }
 
         case 'education_cohort': {
-          const isEduInstructor = activeEducationRole === 'instructor';
           if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
           if (id === 'scheduler') return { id, icon, title: terminology.scheduler, label: terminology.scheduler };
           if (id === 'members') return { id, icon, title: terminology.members, label: terminology.members };
           if (id === 'shop') return { id, icon, title: terminology.plan, label: terminology.plan };
-          if (id === 'analytics') {
-            const l = isEduInstructor
-              ? pick('Roll Call', 'Appel', 'الحضور')
-              : t('nav_edu_attendance', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'finance') {
-            const l = t('nav_finance', language);
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
 
@@ -657,10 +500,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
           }
           if (id === 'trading_catalog') {
             const l = pick('Catalog', 'Articles', 'المنتجات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'trading_finance') {
-            const l = t('nav_finance', language);
             return { id, icon, title: l, label: l };
           }
           break;
@@ -703,10 +542,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
               label: l,
             };
           }
-          if (id === 'finance') {
-            const l = t('nav_finance', language);
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
 
@@ -738,13 +573,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
               gRole === 'reception'
                 ? pick('Handover', 'Sorties', 'التسليم')
                 : pick('Parts', 'Pièces', 'قطع الغيار');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'finance') {
-            const l =
-              gRole === 'reception'
-                ? pick('Quotes', 'Devis', 'العروض')
-                : t('nav_finance', language);
             return { id, icon, title: l, label: l };
           }
           break;
@@ -779,34 +607,26 @@ const SidebarInner: React.FC<SidebarProps> = ({
                 : pick('Visits', 'Visites', 'الزيارات');
             return { id, icon, title: l, label: l };
           }
-          if (id === 'finance') {
-            const l =
-              reRole === 'notaire_compta'
-                ? pick('Closing', 'Comptes', 'الحسابات')
-                : pick('Receipts', 'Quittances', 'الوصولات');
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
 
         case 'manufacturing_production': {
           const mfgRole = activeManufacturingRole as string;
           if (id === 'dashboard') {
-            const l =
-              mfgRole === 'operateur'
-                ? pick('Station', 'Poste', 'المحطة')
-                : dashboardLabel;
-            return { id, icon, title: l, label: l };
+            return { id, icon, title: dashboardLabel, label: dashboardLabel };
           }
           if (id === 'scheduler') {
             const l =
-              mfgRole === 'operateur'
-                ? pick('My Tasks', 'Mes Tâches', 'مهامي')
-                : pick('Orders', 'Production', 'التصنيع');
+              mfgRole === 'qualite'
+                ? pick('Quality & Calibration', 'Qualité & Mesures', 'الجودة والمعايرة')
+                : pick('Orders & QC', 'Production & QC', 'التصنيع والجودة');
             return { id, icon, title: l, label: l };
           }
           if (id === 'registrations') {
-            const l = pick('Run Queue', 'Ordres OF', 'الأوامر');
+            const l =
+              mfgRole === 'operateur'
+                ? pick('Workstation', 'Poste Atelier', 'محطة العمل')
+                : pick('Workstation & OF', 'Poste & Ordres OF', 'محطة العمل');
             return { id, icon, title: l, label: l };
           }
           if (id === 'shop') {
@@ -821,10 +641,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
             const l = pick('Clients', 'Clients B2B', 'العملاء');
             return { id, icon, title: l, label: l };
           }
-          if (id === 'finance') {
-            const l = pick('Quality', 'Qualité', 'الجودة');
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
 
@@ -832,10 +648,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
           if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
           if (id === 'members') {
             const l = isNotary
-              ? pick('Deeds', 'Actes', 'العقود')
+              ? pick('Deeds & Escrow', 'Actes & Dépôts', 'العقود والودائع')
               : isAccounting
-              ? pick('Mandates', 'Mandats', 'الشركات')
-              : pick('Cases', 'Dossiers', 'القضايا');
+              ? pick('Mandates & Ledger', 'Mandats & Compta', 'الشركات والمحاسبة')
+              : pick('Cases & Fees', 'Dossiers & Honoraires', 'القضايا والأتعاب');
             return {
               id,
               icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
@@ -879,14 +695,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
               label: l,
             };
           }
-          if (id === 'finance') {
-            const l = isNotary
-              ? pick('Escrow', 'Dépôts', 'الودائع')
-              : isAccounting
-              ? pick('Ledger', 'Comptabilité', 'المحاسبة')
-              : pick('Fees', 'Honoraires', 'الأتعاب');
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
 
@@ -905,7 +713,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
             };
           }
           if (id === 'clients') {
-            const l = pick('Clients', 'Expéditeurs', 'التجار والمستلمون');
+            const l = pick('Clients & COD', 'Expéditeurs & COD', 'التجار والتحصيل');
             return { id, icon, title: l, label: l };
           }
           if (id === 'scheduler') {
@@ -921,10 +729,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
               label: l,
             };
           }
-          if (id === 'finance') {
-            const l = pick('Payouts', 'Encaissements', 'التحصيل');
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
 
@@ -935,7 +739,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
             const l =
               btpRole === 'gerant'
                 ? pick('Projects', 'Projets', 'المشاريع')
-                : pick('Sites', 'Chantiers', 'الورشات');
+                : pick('Sites & Billing', 'Chantiers & DGP', 'الورشات والكشوف');
             return { id, icon, title: l, label: l };
           }
           if (id === 'clients') {
@@ -960,10 +764,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
               label: l,
             };
           }
-          if (id === 'finance') {
-            const l = pick('Treasury', 'Trésorerie', 'الخزينة');
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
 
@@ -982,15 +782,11 @@ const SidebarInner: React.FC<SidebarProps> = ({
             return { id, icon, title: l, label: l };
           }
           if (id === 'shop') {
-            const l = pick('Harvest & Crew', 'Récoltes & Pointage', 'الحصاد والعمال');
+            const l = pick('Harvest & Weighbridge', 'Récoltes & Bascule', 'الحصاد والميزان');
             return { id, icon, title: l, label: l };
           }
           if (id === 'registrations') {
             const l = pick('Livestock', 'Cheptel', 'المواشي');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'finance') {
-            const l = pick('Weighbridge', 'Bascule', 'الميزان');
             return { id, icon, title: l, label: l };
           }
           break;
@@ -998,29 +794,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
 
         default: {
           // membership_session & fallback
-          const isGymDesk = activeMembershipRole === 'front_desk';
           if (id === 'dashboard') {
-            const l = isGymDesk ? pick('Front Desk', 'Accueil', 'الاستقبال') : dashboardLabel;
-            return {
-              id,
-              icon: isGymDesk
-                ? <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />
-                : icon,
-              title: l,
-              label: l,
-            };
+            return { id, icon, title: dashboardLabel, label: dashboardLabel };
           }
           if (id === 'members') return { id, icon, title: terminology.members, label: terminology.members };
           if (id === 'scheduler') return { id, icon, title: terminology.scheduler, label: terminology.scheduler };
           if (id === 'shop') return { id, icon, title: terminology.shop, label: terminology.shop };
-          if (id === 'finance') {
-            const l = t('nav_finance', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'analytics') {
-            const l = pick('Analytics', 'Analytique', 'التحليلات');
-            return { id, icon, title: l, label: l };
-          }
           break;
         }
       }
@@ -1085,34 +864,16 @@ const SidebarInner: React.FC<SidebarProps> = ({
     ]);
     const SYSTEME_IDS = new Set<string>(['settings', 'preferences']);
     const GESTION_IDS = new Set<string>([
-      'finance',
-      'trading_finance',
       'history',
       'tasks',
       'website',
       'bi_reports',
-      'pm_dir_reports',
-      'pm_cp_expenses',
-      'pm_sup_expenses',
-      'pm_compta_payroll',
-      'pm_compta_ccp',
-      'pm_compta_expenses',
-      'pm_compta_stock',
     ]);
     const GESTION_ORDER: Record<string, number> = {
-      finance: 1,
-      trading_finance: 2,
-      pm_compta_payroll: 3,
-      pm_compta_ccp: 4,
-      pm_compta_expenses: 5,
-      pm_cp_expenses: 6,
-      pm_sup_expenses: 7,
-      pm_compta_stock: 8,
-      history: 9,
-      tasks: 10,
-      website: 11,
-      pm_dir_reports: 12,
-      bi_reports: 13,
+      history: 1,
+      tasks: 2,
+      website: 3,
+      bi_reports: 4,
     };
 
     const OPS_GROUP_LABELS: Record<string, { fr: string; en: string; ar: string }> = {
@@ -1537,27 +1298,45 @@ const SidebarInner: React.FC<SidebarProps> = ({
     ]
   );
 
-  // Resolve current active item id
-  let activeId: string = activeScreen;
-  if (!sidebarItems.some(it => it.id === activeId)) {
-    if (activeScreen === 'pm_cp_files' && sidebarItems.some(it => it.id === 'pm_cp_deliverables')) {
-      activeId = 'pm_cp_deliverables';
-    } else if (activeScreen === 'trading_dashboard' && sidebarItems.some(it => it.id === 'dashboard')) {
+  // Resolve current active item id (with canonical alias fallback)
+  let activeId: string = resolveSemanticRoute(
+    category,
+    {
+      currentUser,
+      accountId,
+      businessId: currentBusinessId,
+      branchId: currentBranchId,
+      activePmRole,
+      activeGarageRole,
+      activeRealEstateRole,
+      activeManufacturingRole,
+      activeLegalRole,
+      activeLogisticsRole,
+      activeContractorRole,
+      activeAgriRole,
+      activeMembershipRole,
+      activeAppointmentRole,
+      activePosRole,
+      activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
+      regionalBranchAssignments,
+      businessConfig,
+    },
+    activeScreen
+  );
+  if (!sidebarItems.some((it) => it.id === activeId)) {
+    if (activeScreen === 'trading_dashboard' && sidebarItems.some((it) => it.id === 'dashboard')) {
       activeId = 'dashboard';
-    } else if (activeScreen === 'dashboard' && sidebarItems.some(it => it.id === 'trading_dashboard')) {
+    } else if (activeScreen === 'dashboard' && sidebarItems.some((it) => it.id === 'trading_dashboard')) {
       activeId = 'trading_dashboard';
-    } else if (activeScreen === 'dashboard' && sidebarItems.some(it => it.id.includes('dashboard'))) {
-      activeId = sidebarItems.find(it => it.id.includes('dashboard'))!.id;
-    } else if (category === 'project_milestone') {
-      const match = sidebarItems.find(it => 
-        it.id === activeScreen || 
-        it.id.startsWith(`pm_${activePmRole}`) ||
-        (activeScreen.includes('project') && it.id.includes('project'))
-      );
-      if (match) activeId = match.id;
+    } else if (activeScreen === 'dashboard' && sidebarItems.some((it) => it.id.includes('dashboard'))) {
+      activeId = sidebarItems.find((it) => it.id.includes('dashboard'))!.id;
     } else {
-      const directMatch = sidebarItems.find(it => 
-        activeScreen.startsWith(it.id) || it.id.startsWith(activeScreen)
+      const directMatch = sidebarItems.find(
+        (it) => activeId.startsWith(it.id) || it.id.startsWith(activeId)
       );
       if (directMatch) {
         activeId = directMatch.id;

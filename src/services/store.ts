@@ -549,6 +549,10 @@ import {
   readUnifiedOrLegacyArray,
   updateUnifiedOrLegacyArray,
 } from '../lib/unifiedCategoryStore';
+import {
+  buildGroupAVaultHydrationPatch,
+  syncGroupABranchSlicesToVault,
+} from '../lib/groupAContractBridge';
 
 import {
   isSupabaseConfigured,
@@ -2382,6 +2386,10 @@ export function flushAtriumPersist(): void {
   hasPendingPersist = false;
   lastPersistedSnapshot = globalState;
   try {
+    syncGroupABranchSlicesToVault(
+      globalState as unknown as Record<string, unknown>,
+      globalState.currentBranchId
+    );
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(buildPersistableState(globalState)));
       publishTabSyncEvent('state_updated', STORAGE_KEY);
@@ -5063,8 +5071,14 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
       ? 'home'
       : globalState.activeScreen;
 
+  const vaultPatch = buildGroupAVaultHydrationPatch(
+    globalState as unknown as Record<string, unknown>,
+    targetBranchId
+  );
+
   globalState = {
     ...globalState,
+    ...vaultPatch,
     currentBusinessId: businessId,
     currentBranchId: targetBranchId,
     activeScreen: nextScreen,
@@ -41111,6 +41125,191 @@ export const atriumStoreContracts = {
     remote: {
       upsert: (lead) => memberService.createRegistrationRequest(lead),
       softDelete: (id, staffId) => memberService.deleteLead(id, staffId),
+    },
+  }),
+  appointments: createStoreCollectionContract<Appointment>({
+    table: 'salon_appointments',
+    vertical: 'appointment_service',
+    getSlice: (s) => s.appointments || [],
+    setSlice: (s, next) => ({ ...s, appointments: next }),
+    remote: {
+      upsert: (apt) => appointmentService.upsertAppointment(apt),
+      softDelete: (id, staffId) => appointmentService.deleteAppointment(id, staffId),
+    },
+  }),
+  servicesCatalog: createStoreCollectionContract<ServiceItem>({
+    table: 'salon_services',
+    vertical: 'appointment_service',
+    getSlice: (s) => s.servicesCatalog || [],
+    setSlice: (s, next) => ({ ...s, servicesCatalog: next }),
+    remote: {
+      upsert: (srv) => appointmentService.upsertService(srv),
+      softDelete: (id, staffId) => appointmentService.deleteService(id, staffId),
+    },
+  }),
+  products: createStoreCollectionContract<Product>({
+    table: 'pos_products',
+    vertical: 'pos_inventory',
+    getSlice: (s) => s.products || [],
+    setSlice: (s, next) => ({ ...s, products: next }),
+    remote: {
+      upsert: (prod) => posService.upsertProduct(prod),
+      softDelete: (id, staffId) => posService.deleteProduct(id, staffId),
+    },
+  }),
+  sales: createStoreCollectionContract<Sale>({
+    table: 'pos_sales',
+    vertical: 'pos_inventory',
+    getSlice: (s) => s.sales || [],
+    setSlice: (s, next) => ({ ...s, sales: next }),
+  }),
+  pmProjects: createStoreCollectionContract<PMProject>({
+    table: 'pm_projects',
+    vertical: 'project_milestone',
+    getSlice: (s) => s.pmProjects || [],
+    setSlice: (s, next) => ({ ...s, pmProjects: next }),
+    remote: {
+      upsert: (proj) => projectMilestoneService.upsertProject(proj),
+      softDelete: (id, staffId) => projectMilestoneService.deleteProject(id, staffId),
+    },
+  }),
+  pmMilestones: createStoreCollectionContract<PMMilestone>({
+    table: 'pm_milestones',
+    vertical: 'project_milestone',
+    getSlice: (s) => s.pmMilestones || [],
+    setSlice: (s, next) => ({ ...s, pmMilestones: next }),
+    remote: {
+      upsert: (ms) => projectMilestoneService.upsertMilestone(ms),
+      softDelete: (id, staffId) => projectMilestoneService.deleteMilestone(id, staffId),
+    },
+  }),
+  pmExpenses: createStoreCollectionContract<PMExpense>({
+    table: 'pm_expenses',
+    vertical: 'project_milestone',
+    getSlice: (s) => s.pmExpenses || [],
+    setSlice: (s, next) => ({ ...s, pmExpenses: next }),
+    remote: {
+      upsert: (exp) => projectMilestoneService.upsertExpense(exp),
+      softDelete: (id, staffId) => projectMilestoneService.deleteExpense(id, staffId),
+    },
+  }),
+  rentableUnits: createStoreCollectionContract<RentableUnit>({
+    table: 'rental_units',
+    vertical: 'rental_booking',
+    getSlice: (s) => s.rentableUnits || [],
+    setSlice: (s, next) => ({ ...s, rentableUnits: next }),
+    remote: {
+      upsert: (unit) => rentalService.upsertUnit(unit),
+      softDelete: (id, staffId) => rentalService.deleteUnit(id, staffId),
+    },
+  }),
+  rentalBookings: createStoreCollectionContract<RentalBooking>({
+    table: 'rental_bookings',
+    vertical: 'rental_booking',
+    getSlice: (s) => s.rentalBookings || [],
+    setSlice: (s, next) => ({ ...s, rentalBookings: next }),
+    remote: {
+      upsert: (booking) => rentalService.upsertBooking(booking),
+      softDelete: (id, staffId) => rentalService.deleteBooking(id, staffId),
+    },
+  }),
+  eduCourses: createStoreCollectionContract<EduCourse>({
+    table: 'edu_courses',
+    vertical: 'education_cohort',
+    getSlice: (s) => s.eduCourses || [],
+    setSlice: (s, next) => ({ ...s, eduCourses: next }),
+    remote: {
+      upsert: (course) => educationService.upsertCourse(course),
+    },
+  }),
+  eduCohorts: createStoreCollectionContract<EduCohort>({
+    table: 'edu_cohorts',
+    vertical: 'education_cohort',
+    getSlice: (s) => s.eduCohorts || [],
+    setSlice: (s, next) => ({ ...s, eduCohorts: next }),
+    remote: {
+      upsert: (cohort) => educationService.upsertCohort(cohort),
+      softDelete: (id, staffId) => educationService.deleteCohort(id, staffId),
+    },
+  }),
+  eduStudents: createStoreCollectionContract<EduStudent>({
+    table: 'edu_students',
+    vertical: 'education_cohort',
+    getSlice: (s) => s.eduStudents || [],
+    setSlice: (s, next) => ({ ...s, eduStudents: next }),
+    remote: {
+      upsert: (student) => educationService.upsertStudent(student),
+      softDelete: (id, staffId) => educationService.deleteStudent(id, staffId),
+    },
+  }),
+  freelanceClients: createStoreCollectionContract<FreelanceClient>({
+    table: 'freelance_clients',
+    vertical: 'freelance_solo',
+    getSlice: (s) => s.freelanceClients || [],
+    setSlice: (s, next) => ({ ...s, freelanceClients: next }),
+    remote: {
+      upsert: (clientItem) => freelanceService.upsertClient(clientItem),
+      softDelete: (id, staffId) => freelanceService.deleteClient(id, staffId),
+    },
+  }),
+  freelanceInvoices: createStoreCollectionContract<FreelanceInvoice>({
+    table: 'freelance_invoices',
+    vertical: 'freelance_solo',
+    getSlice: (s) => s.freelanceInvoices || [],
+    setSlice: (s, next) => ({ ...s, freelanceInvoices: next }),
+    remote: {
+      upsert: (inv) => freelanceService.upsertInvoice(inv),
+      softDelete: (id, staffId) => freelanceService.deleteInvoice(id, staffId),
+    },
+  }),
+  freelanceProposals: createStoreCollectionContract<FreelanceProposal>({
+    table: 'freelance_proposals',
+    vertical: 'freelance_solo',
+    getSlice: (s) => s.freelanceProposals || [],
+    setSlice: (s, next) => ({ ...s, freelanceProposals: next }),
+    remote: {
+      upsert: (prop) => freelanceService.upsertProposal(prop),
+      softDelete: (id, staffId) => freelanceService.deleteProposal(id, staffId),
+    },
+  }),
+  b2bClients: createStoreCollectionContract<B2bClient>({
+    table: 'trading_b2b_clients',
+    vertical: 'trading_commercial',
+    getSlice: (s) => s.b2bClients || [],
+    setSlice: (s, next) => ({ ...s, b2bClients: next }),
+    remote: {
+      upsert: (c) => tradingService.upsertClient(c),
+      softDelete: (id, staffId) => tradingService.deleteClient(id, staffId),
+    },
+  }),
+  commercialDocs: createStoreCollectionContract<CommercialDocument>({
+    table: 'trading_commercial_docs',
+    vertical: 'trading_commercial',
+    getSlice: (s) => s.commercialDocs || [],
+    setSlice: (s, next) => ({ ...s, commercialDocs: next }),
+    remote: {
+      upsert: (doc) => tradingService.upsertCommercialDoc(doc),
+      softDelete: (id, staffId) => tradingService.deleteCommercialDoc(id, staffId),
+    },
+  }),
+  purchaseDocs: createStoreCollectionContract<PurchaseDocument>({
+    table: 'trading_purchase_docs',
+    vertical: 'trading_commercial',
+    getSlice: (s) => s.purchaseDocs || [],
+    setSlice: (s, next) => ({ ...s, purchaseDocs: next }),
+    remote: {
+      upsert: (doc) => tradingService.upsertPurchaseDoc(doc),
+      softDelete: (id, staffId) => tradingService.deletePurchaseDoc(id, staffId),
+    },
+  }),
+  warehouses: createStoreCollectionContract<WarehouseDepot>({
+    table: 'trading_warehouses',
+    vertical: 'trading_commercial',
+    getSlice: (s) => s.warehouses || [],
+    setSlice: (s, next) => ({ ...s, warehouses: next }),
+    remote: {
+      upsert: (w) => tradingService.upsertWarehouse(w),
+      softDelete: (id, staffId) => tradingService.deleteWarehouse(id, staffId),
     },
   }),
 } as const;

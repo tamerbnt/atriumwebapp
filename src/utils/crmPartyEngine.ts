@@ -1,4 +1,5 @@
 import { validateAlgerianPhone } from './logisticsRules';
+import { readUnifiedOrLegacyArray } from '../lib/unifiedCategoryStore';
 import type {
   AgriWeighbridgeTicket,
   Appointment,
@@ -558,19 +559,40 @@ export interface GroupBTimelineCacheData {
   notaryDeeds: NotaryDeed[];
 }
 
+const CRM_LEGACY_TO_SLICE_KEY: Record<string, string> = {
+  atrium_garage_orders_v2: 'orders',
+  atrium_realestate_leases_v2: 'leases',
+  atrium_medical_prescriptions_v2: 'medical_prescriptions',
+  atrium_medical_chifa_v2: 'medical_chifa',
+  atrium_contractor_projects: 'btp_projects',
+  atrium_contractor_dgps: 'btp_dgps',
+  atrium_logistics_shipments_v2: 'logistics_shipments',
+  atrium_agri_weighbridge_v2: 'agri_weighbridge',
+  atrium_mfg_orders: 'orders',
+  atrium_legal_matters: 'legal_matters',
+  atrium_legal_notary_deeds: 'legal_notary_deeds',
+};
+
 function readLocalArray<T extends object>(key: string, branchId?: string): T[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
+  const filterByBranch = (rows: T[]): T[] => {
+    if (!branchId) return rows;
+    return rows.filter((r) => {
+      const b = (r as { branchId?: string; facilityId?: string }).branchId || (r as { facilityId?: string }).facilityId;
+      return !b || b === branchId;
+    });
+  };
   try {
+    const sliceKey = CRM_LEGACY_TO_SLICE_KEY[key];
+    if (sliceKey && branchId) {
+      const unified = readUnifiedOrLegacyArray<T>(branchId, sliceKey, key);
+      if (unified.length > 0) return filterByBranch(unified);
+    }
+    if (typeof window === 'undefined' || !window.localStorage) return [];
     const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const rows = parsed as T[];
-    if (!branchId) return rows;
-    return rows.filter((r) => {
-      const b = (r as { branchId?: string }).branchId;
-      return !b || b === branchId;
-    });
+    return filterByBranch(parsed as T[]);
   } catch (err) {
     void err;
     return [];

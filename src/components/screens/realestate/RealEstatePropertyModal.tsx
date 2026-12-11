@@ -48,8 +48,8 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
   const [surfaceM2, setSurfaceM2] = useState(propertyToEdit ? String(propertyToEdit.surfaceM2) : '120');
   const [roomsCount, setRoomsCount] = useState(propertyToEdit ? String(propertyToEdit.roomsCount) : '3');
   const [address, setAddress] = useState(propertyToEdit?.address || '');
-  const [cityWilaya, setCityWilaya] = useState(propertyToEdit?.cityWilaya || 'Hydra, Alger');
-  const [priceDzd, setPriceDzd] = useState(propertyToEdit ? String(propertyToEdit.priceDzd) : '150000');
+  const [cityWilaya, setCityWilaya] = useState(propertyToEdit?.cityWilaya || currentBranch?.address || '');
+  const [priceDzd, setPriceDzd] = useState(propertyToEdit ? String(propertyToEdit.priceDzd) : '');
   const [ownerName, setOwnerName] = useState(propertyToEdit?.ownerName || '');
   const [ownerPhone, setOwnerPhone] = useState(propertyToEdit?.ownerPhone || '');
   const [ownerNationalId, setOwnerNationalId] = useState(propertyToEdit?.ownerNationalId || '');
@@ -184,8 +184,8 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
       surfaceM2: parseFloat(surfaceM2) || 100,
       roomsCount: parseInt(roomsCount, 10) || 3,
       address: address.trim(),
-      cityWilaya: cityWilaya.trim() || 'Alger',
-      priceDzd: parseFloat(priceDzd) || 100000,
+      cityWilaya: cityWilaya.trim() || currentBranch?.address || '',
+      priceDzd: parseFloat(priceDzd) || 0,
       ownerName: ownerName.trim(),
       ownerPhone: ownerPhone.trim(),
       ownerNationalId: ownerNationalId.trim() || undefined,

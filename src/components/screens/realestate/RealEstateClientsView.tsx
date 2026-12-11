@@ -127,7 +127,7 @@ export const RealEstateClientsView: React.FC = () => {
               <InspectorSection index={0} title="Fiche Recherche Acquéreur">
                 <InspectorCard>
                   <InspectorKeyValue label="Typologie" value={buyerDemand.propertyType || 'Apartment'} />
-                  <InspectorKeyValue label="Secteur" value={buyerDemand.targetCommune || buyerDemand.targetWilaya || 'Alger'} isLast />
+                  <InspectorKeyValue label="Secteur" value={buyerDemand.targetCommune || buyerDemand.targetWilaya || '—'} isLast />
                 </InspectorCard>
               </InspectorSection>
             )}

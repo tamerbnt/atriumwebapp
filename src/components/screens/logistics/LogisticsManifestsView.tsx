@@ -370,7 +370,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       return {
         avatarText: (m.driverName || 'TR').slice(0, 2).toUpperCase(),
         subline: `${m.manifestNumber} · ${m.vehiclePlate}`,
-        categoryLabel: m.zoneWilaya || 'Alger',
+        categoryLabel: m.zoneWilaya || '—',
         statusVariant: isCompleted ? 'active' : 'info',
         statusLabel: isCompleted
           ? isAr ? 'مكتملة' : isEn ? 'Completed' : 'Clôturée'
@@ -389,7 +389,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         },
         detailCol3: {
           heading: isAr ? 'المنطقة والمركز' : isEn ? 'Zone & Hub' : 'Zone & Agence',
-          primaryText: m.zoneWilaya || 'Alger',
+          primaryText: m.zoneWilaya || '—',
           secondaryText: `${m.dispatchDate} · ${branchInfo.name}`,
         },
       };
@@ -603,7 +603,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         renderCell: (m) => (
           <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] min-w-0">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-            <span className="truncate">{m.zoneWilaya || 'Alger'}</span>
+            <span className="truncate">{m.zoneWilaya || '—'}</span>
           </div>
         ),
       },
@@ -1115,7 +1115,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                     onCopied={() => showToast('Téléphone copié', 'info')}
                   />
                   <InspectorKeyValue label={isAr ? 'المركبة' : 'Véhicule'} value={m.vehiclePlate} tone="accent" />
-                  <InspectorKeyValue label={isAr ? 'المنطقة' : 'Secteur'} value={m.zoneWilaya || 'Alger'} mono={false} />
+                  <InspectorKeyValue label={isAr ? 'المنطقة' : 'Secteur'} value={m.zoneWilaya || '—'} mono={false} />
                   <InspectorKeyValue label={isAr ? 'التاريخ' : "Date d'expédition"} value={m.dispatchDate} isLast />
                 </InspectorCard>
               </InspectorSection>

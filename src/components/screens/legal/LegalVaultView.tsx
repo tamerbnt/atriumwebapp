@@ -28,6 +28,10 @@ import { localizeStatus } from '../../../utils/rules';
 import { computeSha256Hex } from '../../../utils/legalDepth';
 import { legalService } from '../../../lib/supabase';
 import { useLegalData } from './legalData';
+import {
+  hydrateUnifiedSliceFromRemote,
+  useUnifiedBranchSlice,
+} from '../../../lib/unifiedCategoryStore';
 import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
@@ -105,40 +109,6 @@ interface VaultItem {
 
 const LEGACY_LEGAL_VAULT_CACHE_KEY = 'atrium_legal_vault_v2';
 
-function buildScopedVaultCacheKey(businessId?: string, branchId?: string): string {
-  return `${LEGACY_LEGAL_VAULT_CACHE_KEY}_${businessId || 'global'}_${branchId || 'global'}`;
-}
-
-function readScopedVaultCache(scopedKey: string): VaultItem[] {
-  try {
-    const storage = (globalThis as { localStorage?: Storage }).localStorage;
-    if (!storage || typeof storage.getItem !== 'function') return [];
-    const scopedRaw = storage.getItem(scopedKey);
-    if (scopedRaw) {
-      const parsed = JSON.parse(scopedRaw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-    const legacyRaw = storage.getItem(LEGACY_LEGAL_VAULT_CACHE_KEY);
-    if (legacyRaw) {
-      const parsed = JSON.parse(legacyRaw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (err) {
-    console.warn('[LegalVault] Failed to read cached vault items:', err);
-  }
-  return [];
-}
-
-function writeScopedVaultCache(scopedKey: string, items: VaultItem[]): void {
-  try {
-    const storage = (globalThis as { localStorage?: Storage }).localStorage;
-    if (!storage || typeof storage.setItem !== 'function') return;
-    storage.setItem(scopedKey, JSON.stringify(items));
-  } catch (err) {
-    console.warn('[LegalVault] Failed to persist vault items to storage:', err);
-  }
-}
-
 function mapSignedDocToVaultItem(signedDoc: LegalSignedDocument): VaultItem {
   const resolvedHash =
     signedDoc.sha256Hash ||
@@ -210,15 +180,12 @@ export const LegalVaultView: React.FC<any> = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const scopedVaultKey = useMemo(
-    () => buildScopedVaultCacheKey(currentBusiness?.id || currentBranch?.businessId, currentBranch?.id),
-    [currentBusiness?.id, currentBranch?.businessId, currentBranch?.id]
-  );
-
-  const [vaultItems, setVaultItems] = useState<VaultItem[]>(() =>
-    readScopedVaultCache(
-      buildScopedVaultCacheKey(currentBusiness?.id || currentBranch?.businessId, currentBranch?.id)
-    )
+  const activeBranchId = currentBranch?.id || 'branch_legal_main';
+  const [vaultItems, setVaultItems] = useUnifiedBranchSlice<VaultItem[]>(
+    'legal_vault_items',
+    activeBranchId,
+    [],
+    LEGACY_LEGAL_VAULT_CACHE_KEY
   );
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -262,9 +229,8 @@ export const LegalVaultView: React.FC<any> = () => {
   const saveVault = useCallback(
     (items: VaultItem[]) => {
       setVaultItems(items);
-      writeScopedVaultCache(scopedVaultKey, items);
     },
-    [scopedVaultKey]
+    [setVaultItems]
   );
 
   const toSignedVaultDocument = useCallback(
@@ -306,20 +272,17 @@ export const LegalVaultView: React.FC<any> = () => {
   );
 
   useEffect(() => {
-    const localItems = readScopedVaultCache(scopedVaultKey);
-    setVaultItems(localItems);
-    const activeBranchId = currentBranch?.id;
-    if (!activeBranchId) return;
+    const branchId = currentBranch?.id;
+    if (!branchId) return;
     let cancelled = false;
     legalService
-      .fetchSignedVaultDocuments(activeBranchId)
+      .fetchSignedVaultDocuments(branchId)
       .then((cloudDocs) => {
         if (cancelled || !Array.isArray(cloudDocs) || cloudDocs.length === 0) return;
         const mappedCloud = cloudDocs.map(mapSignedDocToVaultItem);
-        const cloudIds = new Set(mappedCloud.map((d) => d.id));
-        const merged = [...mappedCloud, ...localItems.filter((item) => !cloudIds.has(item.id))];
-        setVaultItems(merged);
-        writeScopedVaultCache(scopedVaultKey, merged);
+        hydrateUnifiedSliceFromRemote(branchId, 'legal_vault_items', mappedCloud, {
+          legacyLocalStorageKey: LEGACY_LEGAL_VAULT_CACHE_KEY,
+        });
       })
       .catch((err) => {
         console.warn('[LegalVault] Failed to hydrate cloud vault documents:', err);
@@ -327,7 +290,7 @@ export const LegalVaultView: React.FC<any> = () => {
     return () => {
       cancelled = true;
     };
-  }, [scopedVaultKey, currentBranch?.id]);
+  }, [currentBranch?.id]);
 
   const targetScope = useMemo<'avocat' | 'notaire' | 'comptable' | 'secretaire'>(() => {
     if (activeLegalRole === 'notaire_titulaire') return 'notaire';

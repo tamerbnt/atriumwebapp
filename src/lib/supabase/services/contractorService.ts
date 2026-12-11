@@ -406,7 +406,7 @@ export const contractorService = {
           retentionGuaranteePercent: 5,
           retentionGuaranteeDzd: Number(row.retention_deducted_dzd || 0),
           advanceAmortizationDzd: 0,
-          tvaPercent: 19,
+          tvaPercent: 0,
           tvaAmountDzd: 0,
           netPayableDzd: Number(row.net_payable_ttc_dzd || 0),
           avenantRef: row.avenant_ref || undefined,

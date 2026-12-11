@@ -70,7 +70,7 @@ export function buildCanonicalBiKpiDefinitions(params: {
       'SUM(issued invoices − credit notes) + unbridged settled sales',
       'centimes',
       ['unified_documents', 'sales'],
-      15_000_000
+      null
     ),
     base(
       'cash_collections',
@@ -81,7 +81,7 @@ export function buildCanonicalBiKpiDefinitions(params: {
       'SUM(posted inbound unified_payments − bounced/reversed) + unbridged settled sales',
       'centimes',
       ['unified_payments', 'sales'],
-      12_000_000
+      null
     ),
     base(
       'receivables_outstanding',
@@ -92,7 +92,7 @@ export function buildCanonicalBiKpiDefinitions(params: {
       'SUM(balance_due_centimes on unpaid issued invoices)',
       'centimes',
       ['unified_documents'],
-      0
+      null
     ),
     base(
       'collection_efficiency_pct',
@@ -103,7 +103,7 @@ export function buildCanonicalBiKpiDefinitions(params: {
       '(cash_collections / MAX(1, gross_invoiced_revenue)) × 100',
       'percent',
       ['unified_documents', 'unified_payments', 'sales'],
-      85
+      null
     ),
     base(
       'inventory_valuation_cmup',
@@ -125,7 +125,7 @@ export function buildCanonicalBiKpiDefinitions(params: {
       'SUM(qty_on_hand × unit_cost_centimes for lots expiring ≤ 30d)',
       'centimes',
       ['wms_stock_lots'],
-      0
+      null
     ),
     base(
       'workforce_payroll_cost',
@@ -158,7 +158,7 @@ export function buildCanonicalBiKpiDefinitions(params: {
       '((gross_invoiced_revenue − operating_expenses − payroll) / revenue) × 100',
       'percent',
       ['unified_documents', 'scf_journal_entries', 'hr_payroll_runs'],
-      22
+      null
     ),
   ];
 }

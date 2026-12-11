@@ -42,29 +42,31 @@ import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
 import {
+  getUnifiedSliceSnapshot,
   hydrateUnifiedSliceFromRemote,
   pruneUnifiedBranchSlice,
   registerUnifiedCategoryHydrator,
+  setUnifiedSliceValue,
   useUnifiedBranchSlice,
 } from '../../../lib/unifiedCategoryStore';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
 export function nextLogisticsSequentialCode(docKey: string, prefix: string, pad = 5): string {
   const year = new Date().getFullYear();
-  let map: Record<string, number> = {};
-  try {
-    const raw = localStorage.getItem('atrium_logistics_local_seq_v1');
-    map = raw ? JSON.parse(raw) : {};
-  } catch {
-    map = {};
-  }
-  const current = Number(map[docKey] || 0) + 1;
-  map[docKey] = current;
-  try {
-    localStorage.setItem('atrium_logistics_local_seq_v1', JSON.stringify(map));
-  } catch {
-    // ignore storage quota errors
-  }
+  const map = getUnifiedSliceSnapshot<Record<string, number>>(
+    'global',
+    'logistics_seq_counters',
+    {},
+    'atrium_logistics_local_seq_v1'
+  );
+  const current = Number((map && map[docKey]) || 0) + 1;
+  setUnifiedSliceValue<Record<string, number>>(
+    'global',
+    'logistics_seq_counters',
+    (prev) => ({ ...(prev || {}), [docKey]: current }),
+    {},
+    'atrium_logistics_local_seq_v1'
+  );
   return `${prefix}-${year}-${String(current).padStart(pad, '0')}`;
 }
 

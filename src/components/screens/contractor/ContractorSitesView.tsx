@@ -27,6 +27,7 @@ import {
   showToast,
 } from '../../../services/store';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { requireActorStaffId } from '../../../lib/supabase/tenantContext';
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
@@ -110,6 +111,7 @@ export const ContractorSitesView: React.FC = () => {
     [currentUser?.role, currentBusinessConfig]
   );
   const { retryCloudSync } = useAtriumActions();
+  const taxContext = useTaxRegimeContext();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -518,7 +520,7 @@ export const ContractorSitesView: React.FC = () => {
         partsCostDzd: parts,
         laborHours: hours,
         hourlyRateDzd: 2500,
-        tvaPercent: 19,
+        tvaPercent: taxContext.defaultTvaRate,
       });
       if (!currentUser?.id) {
         showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
@@ -535,13 +537,13 @@ export const ContractorSitesView: React.FC = () => {
         quoteNumber: `DEV-${String(quickQuotes.length + 1).padStart(3, '0')}`,
         tradeDomain: newQuoteDomain,
         clientName: newQuoteClient.trim(),
-        siteAddress: activeProject?.siteLocation || 'Alger',
+        siteAddress: activeProject?.siteLocation || currentBranch?.address || '',
         interventionSummary: newQuoteDomain === 'electrical' ? 'Tableau électrique & câblage' : newQuoteDomain === 'plumbing' ? 'Réseau PER/Multicouche & sanitaire' : 'Climatisation & gaine',
         partsCostDzd: parts,
         laborHours: hours,
         hourlyRateDzd: 2500,
         totalHtDzd: calc.totalHtDzd,
-        tvaPercent: 19,
+        tvaPercent: taxContext.defaultTvaRate,
         totalTtcDzd: calc.totalTtcDzd,
         status: 'Quote',
         scheduledDate: new Date().toISOString().slice(0, 10),
@@ -551,7 +553,7 @@ export const ContractorSitesView: React.FC = () => {
       setNewQuoteParts('');
       showToast(isAr ? 'تم إنشاء عرض السعر السريع' : 'Devis intervention rapide créé', 'success');
     },
-    [newQuoteParts, newQuoteHours, newQuoteClient, newQuoteDomain, isAr, addQuickQuote, currentBranch, account?.id, currentUser?.id, activeProject, projects, quickQuotes.length]
+    [newQuoteParts, newQuoteHours, newQuoteClient, newQuoteDomain, isAr, addQuickQuote, currentBranch, account?.id, currentUser?.id, activeProject, projects, quickQuotes.length, taxContext.defaultTvaRate]
   );
 
   const handleCreateAvenant = useCallback(
