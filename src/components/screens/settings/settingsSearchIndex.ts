@@ -1,4 +1,5 @@
-import { SettingsTabId } from '../../../types/index';
+import type { BusinessCategory, BusinessSize, SettingsTabId } from '../../../types/index';
+import { isSecurityPinLockoutRelevant } from '../../../utils/settingsPolicyResolver';
 
 export interface SettingsSearchEntry {
   id: string;
@@ -242,120 +243,39 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     keywords: ['plan', 'formule', 'subscription', 'pricing', 'rewards', 'loyalty', 'points', 'voucher', 'fidélité', 'abonnement', 'اشتراك', 'ولاء', 'نقاط'],
   },
 
-  // ── Reference Rates ──
-  {
-    id: 'ref_tariffs',
-    tab: 'reference_rates',
-    focusSection: 'wilaya_tariffs',
-    titleEn: 'Delivery Wilaya Tariffs (58 Wilayas)',
-    titleFr: 'Tarifs de livraison par Wilaya (58 Wilayas)',
-    titleAr: 'تعريفات التوصيل للولايات (58 ولاية)',
-    tabLabelEn: 'Statutory & Wilayas',
-    tabLabelFr: 'Barèmes & Wilayas',
-    tabLabelAr: 'التعريفات والولايات',
-    summaryEn: 'Per-branch stopdesk & home delivery shipping zones',
-    summaryFr: 'Zones de livraison domicile et stopdesk par agence',
-    summaryAr: 'تسعير التوصيل للمنزل والمكتب حسب الولاية',
-    keywords: ['wilaya', 'shipping', 'delivery', 'tariff', 'stopdesk', 'cod', 'tarif', 'livraison', 'ولاية', 'توصيل'],
-  },
-  {
-    id: 'ref_statutory',
-    tab: 'reference_rates',
-    focusSection: 'statutory_rates',
-    titleEn: 'Algerian Statutory Payroll & Tax Rates (CNAS / IRG / SNMG)',
-    titleFr: 'Barèmes légaux Paie & Impôts (CNAS / IRG / SNMG)',
-    titleAr: 'المعدلات القانونية للرواتب والضرائب',
-    tabLabelEn: 'Statutory & Wilayas',
-    tabLabelFr: 'Barèmes & Wilayas',
-    tabLabelAr: 'التعريفات والولايات',
-    summaryEn: 'Active CNAS, IRG threshold, SNMG baseline & version history',
-    summaryFr: 'Taux CNAS, seuil IRG, SNMG actif et historique des versions',
-    summaryAr: 'نسب الضمان الاجتماعي، الضريبة على الدخل، الأجر المضمون',
-    keywords: ['cnas', 'irg', 'snmg', 'payroll', 'statutory', 'rate', 'paie', 'barème', 'رواتب', 'ضرائب'],
-  },
-
   // ── Reminders Engine ──
   {
     id: 'rem_quiet',
     tab: 'reminders',
     focusSection: 'reminder_quiet_hours',
-    titleEn: 'Reminder Quiet Hours & Scan Controls',
+    titleEn: 'Reminder Quiet Hours & Auto-Scan Controls',
     titleFr: 'Heures calmes & Analyse des rappels',
     titleAr: 'ساعات الهدوء وفحص التذكيرات',
-    tabLabelEn: 'Reminders',
-    tabLabelFr: 'Rappels',
-    tabLabelAr: 'التذكيرات',
-    summaryEn: 'Quiet schedule, timezone & manual scan / deferred flush',
-    summaryFr: 'Plage silencieuse, fuseau horaire & envoi différé',
-    summaryAr: 'جدول ساعات الهدوء وتشغيل الفحص والرسائل المؤجلة',
+    tabLabelEn: 'Reminders & Alerts',
+    tabLabelFr: 'Rappels & Alertes',
+    tabLabelAr: 'التذكيرات والتنبيهات',
+    summaryEn: 'Quiet schedule, timezone, session auto-scan & live gateway flush',
+    summaryFr: 'Plage silencieuse, fuseau horaire, scan auto & passerelle CRM',
+    summaryAr: 'جدول ساعات الهدوء، الفحص التلقائي وبوابة الإرسال',
     keywords: ['quiet hours', 'reminder', 'schedule', 'scan', 'flush', 'heures calmes', 'rappel', 'تذكير', 'هدوء'],
   },
   {
     id: 'rem_rules',
     tab: 'reminders',
     focusSection: 'reminder_rules',
-    titleEn: 'Automated Reminder Event Rules (13 Triggers)',
-    titleFr: 'Règles de déclenchement des rappels (13 événements)',
-    titleAr: 'قواعد التنبيه التلقائي (13 حدثاً)',
-    tabLabelEn: 'Reminders',
-    tabLabelFr: 'Rappels',
-    tabLabelAr: 'التذكيرات',
-    summaryEn: 'Lead days, WhatsApp / SMS / Email / In-App channels & templates',
-    summaryFr: 'Préavis (jours), canaux WhatsApp/SMS/Email et modèles',
-    summaryAr: 'المهلة بالأيام، قنوات واتساب وSMS والبريد والقوالب',
+    titleEn: 'Automated Reminder Event Rules',
+    titleFr: 'Règles de déclenchement des rappels',
+    titleAr: 'قواعد التنبيه التلقائي',
+    tabLabelEn: 'Reminders & Alerts',
+    tabLabelFr: 'Rappels & Alertes',
+    tabLabelAr: 'التذكيرات والتنبيهات',
+    summaryEn: 'Sector-adapted rules, lead days, WhatsApp / SMS / Email / In-App channels',
+    summaryFr: 'Règles adaptées au secteur, préavis, canaux WhatsApp/SMS/Email',
+    summaryAr: 'قواعد مخصصة للنشاط، المهلة بالأيام، قنوات واتساب وSMS والبريد',
     keywords: ['trigger', 'whatsapp', 'sms', 'email', 'lead days', 'channels', 'déclencheur', 'قواعد', 'واتساب'],
   },
 
-  // ── Notifications & PWA ──
-  {
-    id: 'notif_pwa',
-    tab: 'notifications_pwa',
-    focusSection: 'pwa_push',
-    titleEn: 'App Install (PWA) & Browser Web Push',
-    titleFr: 'Installation App (PWA) & Notifications Push',
-    titleAr: 'تثبيت التطبيق وإشعارات المتصفح',
-    tabLabelEn: 'Notifications & PWA',
-    tabLabelFr: 'Notifications & App',
-    tabLabelAr: 'الإشعارات والتطبيق',
-    summaryEn: 'Install desktop/mobile app and activate push alerts on this device',
-    summaryFr: 'Installer l’application et activer les alertes push',
-    summaryAr: 'تثبيت التطبيق على الجهاز وتفعيل تنبيهات المتصفح',
-    keywords: ['pwa', 'install', 'push', 'web push', 'desktop', 'mobile', 'installer', 'تثبيت', 'إشعارات'],
-  },
-  {
-    id: 'notif_matrix',
-    tab: 'notifications_pwa',
-    focusSection: 'notif_matrix',
-    titleEn: 'Notification Channels Matrix & Presets',
-    titleFr: 'Matrice des canaux de notification',
-    titleAr: 'مصفوفة قنوات الإشعارات',
-    tabLabelEn: 'Notifications & PWA',
-    tabLabelFr: 'Notifications & App',
-    tabLabelAr: 'الإشعارات والتطبيق',
-    summaryEn: 'Toggle In-App, Push & Email per event + Recommended / Minimal presets',
-    summaryFr: 'Activer In-App, Push et Email par type d’alerte',
-    summaryAr: 'تخصيص الإشعارات الداخلية والبريد والدفع حسب الحدث',
-    keywords: ['notification', 'preset', 'minimal', 'recommended', 'dead letter', 'alerte', 'قناة', 'تنبيهات'],
-  },
-
-  // ── Data Import ──
-  {
-    id: 'imp_upload',
-    tab: 'data_import',
-    focusSection: 'import_source',
-    titleEn: 'CSV & Excel Data Import',
-    titleFr: 'Importation de données CSV & Excel',
-    titleAr: 'استيراد بيانات CSV وExcel',
-    tabLabelEn: 'Data Import',
-    tabLabelFr: 'Import CSV/Excel',
-    tabLabelAr: 'استيراد البيانات',
-    summaryEn: 'Upload spreadsheet, column mapping, dry-run validation & rollback',
-    summaryFr: 'Importer un fichier, mapper les colonnes, simuler & annuler',
-    summaryAr: 'رفع الملفات، ربط الأعمدة، المعاينة والتراجع عن الاستيراد',
-    keywords: ['import', 'csv', 'excel', 'xlsx', 'upload', 'mapping', 'rollback', 'importer', 'استيراد', 'إكسل'],
-  },
-
-  // ── Roles & Access + Security & Law 18-07 ──
+  // ── Roles & Access + Security ──
   {
     id: 'roles_access_screens',
     tab: 'roles_access',
@@ -375,63 +295,48 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     id: 'sec_auth',
     tab: 'security_rbac',
     focusSection: 'sec_auth_policy',
-    titleEn: 'Owner 2FA (TOTP) & PIN Lockout Policy',
-    titleFr: 'Double authentification 2FA & Verrouillage PIN',
-    titleAr: 'المصادقة الثنائية وقفل الرمز السري',
-    tabLabelEn: 'Security & Privacy',
-    tabLabelFr: 'Sécurité & Confidentialité',
-    tabLabelAr: 'الأمان والخصوصية',
-    summaryEn: 'Enroll TOTP authenticator, recovery codes & failed PIN lockout',
-    summaryFr: 'Configurer 2FA, codes de secours et tentatives PIN',
-    summaryAr: 'تفعيل رمز المصادقة الثنائية، رموز الاسترداد وحظر المحاولات',
-    keywords: ['2fa', 'totp', 'pin', 'lockout', 'password', 'authenticator', 'verrouillage', 'مصادقة', 'رمز سري'],
+    titleEn: 'Owner 2FA (TOTP) & Session Security',
+    titleFr: 'Double authentification 2FA & Sécurité session',
+    titleAr: 'المصادقة الثنائية وأمان الجلسة',
+    tabLabelEn: 'Security & 2FA',
+    tabLabelFr: 'Sécurité & 2FA',
+    tabLabelAr: 'الأمان والمصادقة',
+    summaryEn: 'Enroll TOTP authenticator, recovery codes & idle session lock',
+    summaryFr: 'Configurer 2FA, codes de secours et verrouillage d’inactivité',
+    summaryAr: 'تفعيل رمز المصادقة الثنائية، رموز الاسترداد وقفل الجلسة',
+    keywords: ['2fa', 'totp', 'password', 'authenticator', 'idle', 'session', 'verrouillage', 'مصادقة', 'جلسة'],
   },
   {
-    id: 'sec_law1807',
+    id: 'sec_pin',
     tab: 'security_rbac',
-    focusSection: 'sec_law_18_07',
-    titleEn: 'Law 18-07 Data Protection & DSR Requests',
-    titleFr: 'Protection des données (Loi 18-07) & Droits',
-    titleAr: 'حماية المعطيات الشخصية (القانون 18-07)',
-    tabLabelEn: 'Security & Privacy',
-    tabLabelFr: 'Sécurité & Confidentialité',
-    tabLabelAr: 'الأمان والخصوصية',
-    summaryEn: 'Subject consents, portable data export & erasure audit',
-    summaryFr: 'Consentements, export portable et effacement des données',
-    summaryAr: 'إدارة الموافقات وطلبات التصدير والمحو القانوني',
-    keywords: ['law 18-07', 'privacy', 'gdpr', 'consent', 'erasure', 'loi 18-07', 'confidentialité', 'حماية', 'خصوصية'],
+    focusSection: 'sec_pin_lockout',
+    titleEn: 'Staff PIN Lockout Policy',
+    titleFr: 'Politique de verrouillage PIN équipe',
+    titleAr: 'سياسة قفل الرمز السري للفريق',
+    tabLabelEn: 'Security & 2FA',
+    tabLabelFr: 'Sécurité & 2FA',
+    tabLabelAr: 'الأمان والمصادقة',
+    summaryEn: 'Max failed PIN attempts & lockout duration enforced server-side',
+    summaryFr: 'Nombre max d’essais PIN et durée de blocage côté serveur',
+    summaryAr: 'الحد الأقصى لمحاولات الرمز السري ومدة القفل على الخادم',
+    keywords: ['pin', 'lockout', 'staff', 'attempts', 'verrouillage', 'tentatives', 'رمز سري', 'حظر'],
   },
 
-  // ── Platform & API ──
+  // ── Platform & API (Coming Soon) ──
   {
-    id: 'plat_approvals',
+    id: 'plat_coming_soon',
     tab: 'platform_governance',
-    focusSection: 'plat_approvals',
-    titleEn: 'Maker-Checker Approval Rules & Thresholds',
-    titleFr: 'Règles de validation & Seuils Maker-Checker',
-    titleAr: 'قواعد المصادقة المزدوجة والحدود',
+    focusSection: 'platform_coming_soon',
+    titleEn: 'Platform & API (Coming Soon)',
+    titleFr: 'Plateforme & API (Bientôt disponible)',
+    titleAr: 'المنصة وAPI (قريباً)',
     tabLabelEn: 'Platform & API',
     tabLabelFr: 'Plateforme & API',
     tabLabelAr: 'المنصة وAPI',
-    summaryEn: 'Dual-control limits for discounts, refunds and waivers',
-    summaryFr: 'Double validation pour remises, avoirs et annulations',
-    summaryAr: 'حدود الموافقة الثنائية للخصومات والاسترجاعات',
-    keywords: ['approval', 'maker-checker', 'dual control', 'discount limit', 'validation', 'approbation', 'موافقة', 'مصادقة'],
-  },
-  {
-    id: 'plat_api',
-    tab: 'platform_governance',
-    focusSection: 'plat_api_keys',
-    titleEn: 'API Keys & Signed Webhooks',
-    titleFr: 'Clés API & Webhooks signés (HMAC)',
-    titleAr: 'مفاتيح API وروابط Webhooks',
-    tabLabelEn: 'Platform & API',
-    tabLabelFr: 'Plateforme & API',
-    tabLabelAr: 'المنصة وAPI',
-    summaryEn: 'Scoped integration tokens, rate limits and webhook deliveries',
-    summaryFr: 'Jetons API, scopes et journaux de livraison webhooks',
-    summaryAr: 'إصدار مفاتيح API وتكوين إشعارات Webhook',
-    keywords: ['api', 'token', 'webhook', 'hmac', 'integration', 'clé api', 'مفتاح', 'تكامل'],
+    summaryEn: 'Developer API tokens, webhooks and maker-checker workflows arriving in an upcoming release',
+    summaryFr: 'Clés API, webhooks et workflows d’approbation prévus dans une prochaine mise à jour',
+    summaryAr: 'مفاتيح API وروابط Webhooks وسير عمل الموافقات قادمة في تحديث قادم',
+    keywords: ['api', 'token', 'webhook', 'platform', 'coming soon', 'integration', 'clé api', 'منصة', 'قريباً'],
   },
 
   // ── Branches & Devices ──
@@ -518,31 +423,16 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     id: 'cld_backup',
     tab: 'cloud_backup',
     focusSection: 'local_backup',
-    titleEn: 'JSON Backup Export & Restore',
-    titleFr: 'Sauvegarde & Restauration JSON',
-    titleAr: 'النسخ الاحتياطي واستعادة البيانات JSON',
+    titleEn: 'JSON Backup Export & Encrypted Restore',
+    titleFr: 'Sauvegarde JSON & Restauration chiffrée',
+    titleAr: 'النسخ الاحتياطي المشفر واستعادة البيانات JSON',
     tabLabelEn: 'Cloud & Backup',
     tabLabelFr: 'Cloud & Sauvegarde',
     tabLabelAr: 'السحابة والنسخ',
-    summaryEn: 'Download full encrypted-scrubbed snapshot or restore from file',
-    summaryFr: 'Exporter l’archive complète ou restaurer une sauvegarde',
-    summaryAr: 'تنزيل نسخة احتياطية كاملة أو استعادتها من ملف',
-    keywords: ['backup', 'restore', 'export', 'json', 'import backup', 'sauvegarde', 'restaurer', 'نسخ احتياطي', 'استعادة'],
-  },
-  {
-    id: 'cld_payroll',
-    tab: 'cloud_backup',
-    focusSection: 'payroll_migration',
-    titleEn: 'Payroll Migration Inspector & Backfill',
-    titleFr: 'Inspecteur & Reprise Paie Cloud',
-    titleAr: 'فحص وترحيل بيانات الرواتب السحابي',
-    tabLabelEn: 'Cloud & Backup',
-    tabLabelFr: 'Cloud & Sauvegarde',
-    tabLabelAr: 'السحابة والنسخ',
-    summaryEn: 'Read-only dry-run audit, UUID mappings & DB backfill status',
-    summaryFr: 'Inspection à vide, mappings UUID et reprise en base',
-    summaryAr: 'فحص البيانات المحلية ومعاينة الترحيل السحابي',
-    keywords: ['payroll', 'migration', 'dry run', 'backfill', 'uuid', 'paie', 'reprise', 'ترحيل', 'رواتب'],
+    summaryEn: 'Download plain or AES-256 passphrase-protected JSON snapshot or restore from file',
+    summaryFr: 'Exporter en JSON ou archive protégée par mot de passe AES-256',
+    summaryAr: 'تنزيل نسخة احتياطية JSON أو محمية بكلمة مرور AES-256',
+    keywords: ['backup', 'restore', 'export', 'json', 'encrypt', 'passphrase', 'import backup', 'sauvegarde', 'restaurer', 'نسخ احتياطي', 'استعادة'],
   },
 
   // ── User Guide ──
@@ -607,10 +497,31 @@ export function searchSettingsEntries(
   query: string,
   allowedTabs: Set<SettingsTabId>,
   language: 'en' | 'fr' | 'ar',
-  limit = 10
+  limit = 10,
+  context?: {
+    category?: BusinessCategory;
+    businessSize?: BusinessSize;
+    supportsClientCardStudio?: boolean;
+  }
 ): SettingsSearchEntry[] {
   const q = normalizeSearchToken(query);
-  const pool = SETTINGS_SEARCH_ENTRIES.filter((entry) => allowedTabs.has(entry.tab));
+  const pool = SETTINGS_SEARCH_ENTRIES.filter((entry) => {
+    if (!allowedTabs.has(entry.tab)) return false;
+    if (
+      entry.id === 'sec_pin' &&
+      context?.category &&
+      !isSecurityPinLockoutRelevant(context.category, context.businessSize)
+    ) {
+      return false;
+    }
+    if (
+      entry.id === 'biz_cards' &&
+      context?.supportsClientCardStudio === false
+    ) {
+      return false;
+    }
+    return true;
+  });
   if (!q) {
     return pool.slice(0, limit);
   }

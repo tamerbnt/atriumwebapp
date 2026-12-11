@@ -307,8 +307,6 @@ const MODULE_VISUAL_RULES: Record<string, GrammarMotifRule> = {
   stock: { grammar: 'isometric_extrusion', motif: 'stock_cubes', defaultGround: 'ink' },
   wms_inventory: { grammar: 'isometric_extrusion', motif: 'wms_depots', defaultGround: 'ivory' },
   reminders_automation: { grammar: 'constructivist_vector', motif: 'reminders_arc', defaultGround: 'ink' },
-  data_import: { grammar: 'cast_monolith', motif: 'import_columns', defaultGround: 'ivory' },
-  notifications_pwa: { grammar: 'radial_burst', motif: 'notifications_chime', defaultGround: 'ink' },
   platform_webhooks: { grammar: 'constructivist_vector', motif: 'webhooks_nodes', defaultGround: 'ink' },
   wilaya_tariffs: { grammar: 'constructivist_vector', motif: 'wilaya_network', defaultGround: 'ivory' },
 

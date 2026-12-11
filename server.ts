@@ -729,13 +729,21 @@ async function createApp() {
     let roleRank = typeof body.roleRank === 'number' ? body.roleRank : 1;
     const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
     const verifiedPinMatch = Boolean(body.verifiedPinMatch);
+    const policyMaxAttempts =
+      typeof body.maxAttempts === 'number' && Number.isFinite(body.maxAttempts)
+        ? Math.max(3, Math.min(20, Math.round(body.maxAttempts)))
+        : undefined;
+    const policyLockoutSeconds =
+      typeof body.lockoutSeconds === 'number' && Number.isFinite(body.lockoutSeconds)
+        ? Math.max(30, Math.min(3600, Math.round(body.lockoutSeconds)))
+        : undefined;
 
     if (!businessId) {
       res.status(400).json({ ok: false, error: 'Missing businessId' });
       return;
     }
 
-    const lock = getPinLockStatus(businessId, terminalId);
+    const lock = getPinLockStatus(businessId, terminalId, Date.now(), policyMaxAttempts);
     if (lock.locked) {
       res.status(429).json({
         ok: false,
@@ -769,7 +777,13 @@ async function createApp() {
 
         if (!staffErr && staffRow) {
           if (authUserId && staffRow.account_id && staffRow.account_id !== authUserId) {
-            const nextLock = recordFailedPinAttempt(businessId, terminalId);
+            const nextLock = recordFailedPinAttempt(
+              businessId,
+              terminalId,
+              Date.now(),
+              policyMaxAttempts,
+              policyLockoutSeconds
+            );
             res.status(403).json({
               ok: false,
               locked: nextLock.locked,
@@ -804,14 +818,20 @@ async function createApp() {
     }
 
     if (!serverPinVerified || !staffId) {
-      const nextLock = recordFailedPinAttempt(businessId, terminalId);
+      const nextLock = recordFailedPinAttempt(
+        businessId,
+        terminalId,
+        Date.now(),
+        policyMaxAttempts,
+        policyLockoutSeconds
+      );
       res.status(nextLock.locked ? 429 : 401).json({
         ok: false,
         locked: nextLock.locked,
         remainingAttempts: nextLock.remainingAttempts,
         retryAfterSeconds: nextLock.retryAfterSeconds,
         error: nextLock.locked
-          ? 'Terminal locked after 5 failed PIN attempts.'
+          ? `Terminal locked after ${policyMaxAttempts ?? 5} failed PIN attempts.`
           : 'Invalid PIN code.',
       });
       return;

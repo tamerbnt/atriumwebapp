@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Receipt,
@@ -64,6 +64,7 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { getCategoryGovernanceBlueprint } from '../../../utils/organizationGovernanceEngine';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { resolveOrganizationContextForCategory } from '../../../utils/settingsPolicyResolver';
 import type { BusinessProfileType, BusinessTaxRegime } from '../../../types/index';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 
@@ -72,6 +73,7 @@ const BUSINESS_SECTION_ALIASES: Record<string, string> = {
   fiscal_calendar: 'fiscal_closure',
   doc_numbering: 'numbering',
   doc_templates: 'templates',
+  template_defaults: 'templates',
   org_attachments: 'attachments',
 };
 
@@ -199,12 +201,24 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [showSecondaryLegalIds, setShowSecondaryLegalIds] = useState(false);
 
-  const capabilities = resolveCategoryCapabilities(
-    currentBusiness.category,
-    'owner',
-    currentBusinessConfig
+  const [templateInitialView, setTemplateInitialView] = useState<'templates' | 'defaults'>(() =>
+    settingsBusinessSubTab === 'template_defaults' ? 'defaults' : 'templates'
   );
-  const recommendedIdsSet = new Set<string>(blueprint.recommendedLegalIds || []);
+
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
+    [currentBusiness.category, currentBusinessConfig]
+  );
+  const orgContext = useMemo(
+    () =>
+      resolveOrganizationContextForCategory({
+        category,
+        config: currentBusinessConfig,
+        capabilities,
+      }),
+    [category, currentBusinessConfig, capabilities]
+  );
+  const recommendedIdsSet = new Set<string>(orgContext.recommendedLegalIds || []);
   const shouldShowLegalId = (idKey: string, hasValue?: string | null) =>
     showSecondaryLegalIds || recommendedIdsSet.has(idKey) || Boolean(hasValue && hasValue.trim());
 
@@ -212,7 +226,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const fiscalRef = useRef<HTMLDivElement>(null);
   const rulesRef = useRef<HTMLDivElement>(null);
 
-  // Sync local form state when switching business or receiving cloud updates
+  // Sync local form state when switching business, category, or receiving cloud updates
   useEffect(() => {
     setBizName(currentBusiness.name || '');
     setBizDisplayName(currentBusiness.displayName || currentBusiness.name || '');
@@ -243,7 +257,14 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     );
     setPosReceipt({ ...receiptConfig });
     setErrors({});
-  }, [currentBusiness.id, currentBusinessConfig.updatedAt, cardBranding.brandHex, cardBranding.logoUrl, cardBranding.logoHasTransparency]);
+  }, [
+    currentBusiness.id,
+    currentBusiness.category,
+    currentBusinessConfig.updatedAt,
+    cardBranding.brandHex,
+    cardBranding.logoUrl,
+    cardBranding.logoHasTransparency,
+  ]);
 
   const expandGroup = useSettingsExpandGroup({
     defaultExpandedId: null,
@@ -260,9 +281,11 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     } else if (focusSection === 'doc_numbering' || focusSection === 'numbering') {
       setSettingsBusinessSubTab('numbering');
     } else if (focusSection === 'doc_templates' || focusSection === 'templates') {
+      setTemplateInitialView('templates');
       setSettingsBusinessSubTab('templates');
     } else if (focusSection === 'template_defaults') {
-      setSettingsBusinessSubTab('template_defaults');
+      setTemplateInitialView('defaults');
+      setSettingsBusinessSubTab('templates');
     } else if (focusSection === 'org_attachments' || focusSection === 'attachments') {
       setSettingsBusinessSubTab('attachments');
     } else if (focusSection === 'category_rules') {
@@ -483,24 +506,25 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const isAccentReadableOnPaper = paperContrast >= 3.0;
   const tileForeground = pickTextOnBrand(accentHex);
 
+  const normalizedBusinessSubTab =
+    settingsBusinessSubTab === 'template_defaults' ? 'templates' : settingsBusinessSubTab;
+
   const activeSubTab = (
     [
       'profile_ids',
       'fiscal_closure',
       'numbering',
       'templates',
-      'template_defaults',
       'attachments',
       'category_rules',
-    ].includes(settingsBusinessSubTab)
-      ? settingsBusinessSubTab
+    ].includes(normalizedBusinessSubTab)
+      ? normalizedBusinessSubTab
       : 'profile_ids'
   ) as
     | 'profile_ids'
     | 'fiscal_closure'
     | 'numbering'
     | 'templates'
-    | 'template_defaults'
     | 'attachments'
     | 'category_rules';
 
@@ -512,7 +536,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
   return (
     <div className="flex flex-col gap-[var(--pod-gap,16px)]">
-      {/* Mon Entreprise Organization Governance Sub-navigation (Always visible for all 16 categories) */}
+      {/* Mon Entreprise Organization Governance Sub-navigation (6 consolidated tabs, reactive to category) */}
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <h2 className="t-pod text-[var(--text-1)]">
@@ -524,15 +548,19 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         </div>
         <BeadTabs
           value={activeSubTab}
-          onValueChange={(val) => setSettingsBusinessSubTab(val)}
+          onValueChange={(val) => {
+            if (val === 'templates') {
+              setTemplateInitialView('templates');
+            }
+            setSettingsBusinessSubTab(val);
+          }}
           onTransitionSettle={subTabTransition.notifySettled}
           aria-label={L('Organization governance sections', "Sections Mon entreprise", 'أقسام المؤسسة')}
           options={[
             { value: 'profile_ids', label: L('Profile & Legal IDs', 'Profil & Identifiants', 'الملف والمعرفات') },
             { value: 'fiscal_closure', label: L('Fiscal Year & Closure', 'Exercice comptable', 'السنة المالية') },
             { value: 'numbering', label: L('Numbering', 'Numérotation', 'الترقيم') },
-            { value: 'templates', label: L('Templates', 'Modèles de documents', 'نماذج المستندات') },
-            { value: 'template_defaults', label: L('Defaults', 'Modèles par défaut', 'النماذج الافتراضية') },
+            { value: 'templates', label: L('Print Templates', 'Modèles d’impression', 'نماذج الطباعة') },
             { value: 'attachments', label: L('Attachments', 'Pièces jointes', 'المرفقات') },
             { value: 'category_rules', label: L('Sector Rules', 'Paramètres métier', 'قواعد النشاط') },
           ]}
@@ -547,7 +575,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
             preset={
               activeSubTab === 'numbering' || activeSubTab === 'attachments'
                 ? 'collection_table'
-                : activeSubTab === 'templates' || activeSubTab === 'template_defaults'
+                : activeSubTab === 'templates'
                 ? 'collection_grid'
                 : 'form_cards'
             }
@@ -574,27 +602,30 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
       {displaySubTab === 'fiscal_closure' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
-          <FiscalCalendarClosurePod highlighted={highlighted === 'fiscal_closure'} />
+          <FiscalCalendarClosurePod
+            key={`fiscal:${currentBusiness.id}:${category}`}
+            highlighted={highlighted === 'fiscal_closure'}
+          />
         </React.Suspense>
       )}
       {displaySubTab === 'numbering' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
-          <DocumentNumberingPod />
+          <DocumentNumberingPod key={`numbering:${currentBusiness.id}:${category}`} />
         </React.Suspense>
       )}
       {displaySubTab === 'templates' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
-          <DocumentTemplatesStudioPod key="studio_templates" initialView="templates" />
-        </React.Suspense>
-      )}
-      {displaySubTab === 'template_defaults' && (
-        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
-          <DocumentTemplatesStudioPod key="studio_defaults" initialView="defaults" />
+          <DocumentTemplatesStudioPod
+            key={`studio:${currentBusiness.id}:${category}`}
+            initialView={
+              settingsBusinessSubTab === 'template_defaults' ? 'defaults' : templateInitialView
+            }
+          />
         </React.Suspense>
       )}
       {displaySubTab === 'attachments' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
-          <OrganizationAttachmentsPod />
+          <OrganizationAttachmentsPod key={`attachments:${currentBusiness.id}:${category}`} />
         </React.Suspense>
       )}
 
@@ -959,7 +990,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       </form>
 
       {/* Row 2: Default Branded Client Card Studio (Only when CR80 Smart Pass capability is active) */}
-      {capabilities.supportsClientCardStudio && (
+      {orgContext.supportsClientCardStudio && (
         <React.Suspense
           fallback={
             <div className="p-4 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">
@@ -968,6 +999,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
           }
         >
           <CardBrandingDefaultsPod
+            key={`card_branding:${currentBusiness.id}:${category}`}
             canEdit={canEdit}
             isExpanded={expandGroup.isExpanded('card_branding')}
             isHighlighted={expandGroup.highlightedId === 'card_branding'}

@@ -186,7 +186,6 @@ export const STORE_PASSTHROUGH_ACTION_KEYS = new Set<string>([
   'syncWithSupabase',
   'ensureCategoryHydrated',
   'syncGroupBEntities',
-  'recordSensitiveDataRead',
   'lockActiveSession',
   'touchSessionActivity',
   'unlockActiveSessionWithPinAnd2fa',
@@ -212,13 +211,6 @@ export const CFO_EXECUTIVE_APPROVAL_ACTION_KEYS = new Set<string>([
   'updatePmProjectStatus',
   'batchUpdatePmProjectStatus',
   'decidePlatformApprovalRequest',
-]);
-
-export const LAW_18_07_ACTION_KEYS = new Set<string>([
-  'captureDataConsent',
-  'withdrawDataConsent',
-  'createDataSubjectRequest',
-  'processDataSubjectRequestAction',
 ]);
 
 const RESULT_OBJECT_BLOCKED_KEYS = new Set<string>([

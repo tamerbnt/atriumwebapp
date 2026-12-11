@@ -338,20 +338,10 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
         </div>
       );
 
-    case 'reference_rates':
-      return (
-        <div role="status" aria-label="Loading reference rates" className="flex flex-col gap-4">
-          <span className="sr-only">Loading reference rates...</span>
-          <SkeletonKpiGrid count={3} columns="grid-cols-1 sm:grid-cols-3" />
-          <SkeletonTable rowCount={6} />
-        </div>
-      );
-
     case 'reminders':
-    case 'notifications_pwa':
       return (
-        <div role="status" aria-label="Loading notifications and reminders" className="flex flex-col gap-4">
-          <span className="sr-only">Loading notifications...</span>
+        <div role="status" aria-label="Loading reminders" className="flex flex-col gap-4">
+          <span className="sr-only">Loading reminders...</span>
           <div data-sq="panel" className="bg-[var(--pod)] p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <SkeletonText size="lg" width={200} />
@@ -369,26 +359,6 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
               ))}
             </div>
           </div>
-        </div>
-      );
-
-    case 'data_import':
-      return (
-        <div role="status" aria-label="Loading data import" className="flex flex-col gap-4">
-          <span className="sr-only">Loading data import...</span>
-          <div data-sq="panel" className="bg-[var(--pod)] p-5 flex flex-col gap-4">
-            <div className="flex gap-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <SkeletonBox key={i} width={150} height={36} sq="ctl" />
-              ))}
-            </div>
-            <div className="rounded-2xl border-2 border-dashed border-[var(--line)] p-8 flex flex-col items-center gap-3 bg-[var(--card)]/60">
-              <SkeletonCircle size={44} />
-              <SkeletonText size="base" width={220} />
-              <SkeletonText size="xs" width={160} />
-            </div>
-          </div>
-          <SkeletonTable rowCount={4} showHeaderControls={false} />
         </div>
       );
 

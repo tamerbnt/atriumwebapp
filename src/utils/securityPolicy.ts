@@ -1,10 +1,7 @@
 import type {
-  DataProtectionConsent,
-  DataSubjectRequest,
   PinAttemptTracker,
   SecurityWorkspacePolicy,
 } from '../types/index';
-import { normalizeCategoryKey } from './roleCatalog';
 
 // ============================================================================
 // Pure RFC-6238 HMAC-SHA1 TOTP + Recovery Code Verification (Node & Browser)
@@ -352,110 +349,5 @@ export function evaluateSessionIdleTimeout(
     shouldLock: Boolean(requirePinOnIdle && idleMs >= thresholdMs),
     idleMs,
     thresholdMs,
-  };
-}
-
-// ============================================================================
-// Sensitive Read Audit Classification & Law 18-07 Subject Export Bundle
-// ============================================================================
-
-export function isSensitiveVerticalScreen(
-  category: string,
-  screen: string
-): { targetTable: string; recordLabel: string; vertical: string } | null {
-  const cat = normalizeCategoryKey(category);
-  const scr = (screen || '').trim();
-  if (cat === 'medical_clinic') {
-    if (scr === 'members') return { targetTable: 'medical_patients', recordLabel: 'patient_dossiers', vertical: cat };
-    if (scr === 'registrations') return { targetTable: 'medical_prescriptions', recordLabel: 'prescriptions_and_consultations', vertical: cat };
-    if (scr === 'scheduler' || scr === 'agenda') return { targetTable: 'medical_appointments', recordLabel: 'clinical_agenda', vertical: cat };
-    if (scr === 'finance') return { targetTable: 'medical_billing', recordLabel: 'medical_billing', vertical: cat };
-    if (scr === 'history') return { targetTable: 'medical_certificates', recordLabel: 'medical_certificates', vertical: cat };
-  }
-  if (cat === 'legal_accounting') {
-    if (scr === 'members') return { targetTable: 'legal_cases', recordLabel: 'client_matters_and_dossiers', vertical: cat };
-    if (scr === 'registrations') return { targetTable: 'legal_vault_documents', recordLabel: 'notary_and_defense_vault', vertical: cat };
-    if (scr === 'scheduler') return { targetTable: 'legal_hearings', recordLabel: 'hearings_and_cpca_deadlines', vertical: cat };
-    if (scr === 'finance') return { targetTable: 'legal_trust_accounts', recordLabel: 'carpa_and_escrow_trust', vertical: cat };
-  }
-  return null;
-}
-
-export function buildPersonalDataExportPayload(params: {
-  businessId: string;
-  businessName: string;
-  subjectType: DataSubjectRequest['subjectType'];
-  subjectId: string;
-  subjectName: string;
-  members?: any[];
-  eduStudents?: any[];
-  crmParties?: any[];
-  staff?: any[];
-  sales?: any[];
-  unifiedDocuments?: any[];
-  unifiedPayments?: any[];
-  consents?: DataProtectionConsent[];
-}): Record<string, any> {
-  const normId = (params.subjectId || '').trim();
-  const normName = (params.subjectName || '').trim().toLowerCase();
-
-  const matches = (row: any, nameField = 'fullName'): boolean => {
-    if (!row) return false;
-    if (normId && String(row.id || '') === normId) return true;
-    const candidateName = String(row[nameField] || row.displayName || row.partyName || '').trim().toLowerCase();
-    return Boolean(normName && candidateName && candidateName === normName);
-  };
-
-  const memberRecords = (params.members || []).filter((m) => matches(m, 'fullName'));
-  const studentRecords = (params.eduStudents || []).filter((st) => matches(st, 'fullName'));
-  const partyRecords = (params.crmParties || []).filter((p) => matches(p, 'displayName'));
-  const staffRecords = (params.staff || [])
-    .filter((s) => matches(s, 'fullName'))
-    .map(({ pinCode: _pin, ...safeStaff }) => safeStaff);
-
-  const saleRecords = (params.sales || []).filter(
-    (s) => (normId && s.memberId === normId) || (normName && String(s.memberName || '').toLowerCase() === normName)
-  );
-  const documentRecords = (params.unifiedDocuments || []).filter(
-    (d) => (normId && d.partyId === normId) || (normName && String(d.partyName || '').toLowerCase() === normName)
-  );
-  const paymentRecords = (params.unifiedPayments || []).filter(
-    (p) => (normId && p.partyId === normId) || (normName && String(p.partyName || '').toLowerCase() === normName)
-  );
-  const consentRecords = (params.consents || []).filter(
-    (c) => (normId && c.subjectId === normId) || (normName && c.subjectName.toLowerCase() === normName)
-  );
-
-  return {
-    schemaVersion: 'atrium-dsr-export-v1',
-    frameworkNote: 'Law 18-07 configuration aid export — review with legal counsel before external release',
-    exportedAt: new Date().toISOString(),
-    businessId: params.businessId,
-    businessName: params.businessName,
-    subject: {
-      subjectType: params.subjectType,
-      subjectId: params.subjectId,
-      subjectName: params.subjectName,
-    },
-    counts: {
-      members: memberRecords.length,
-      students: studentRecords.length,
-      crmParties: partyRecords.length,
-      staff: staffRecords.length,
-      sales: saleRecords.length,
-      documents: documentRecords.length,
-      payments: paymentRecords.length,
-      consents: consentRecords.length,
-    },
-    records: {
-      members: memberRecords,
-      students: studentRecords,
-      crmParties: partyRecords,
-      staff: staffRecords,
-      sales: saleRecords,
-      documents: documentRecords,
-      payments: paymentRecords,
-      consents: consentRecords,
-    },
   };
 }

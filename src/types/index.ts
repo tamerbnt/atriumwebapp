@@ -2156,8 +2156,7 @@ export type LegalRole =
   | 'clerc_notaire'
   | 'auditeur_comptable'
   | 'premier_clerc'
-  | 'managing_partner'
-  | 'compliance_dpo';
+  | 'managing_partner';
 
 // ============================================================================
 // Logistics, Couriers & Parcel Dispatch — Dedicated Operational Roles
@@ -6179,7 +6178,7 @@ export type PosRole = 'owner' | 'cashier' | 'waiter' | 'kitchen' | 'shift_superv
 export type EducationRole = 'owner' | 'instructor' | 'pedagogical_coordinator' | 'scolarite_caisse' | 'campus_director' | 'hq_registrar_finance' | 'staff';
 export type FreelanceRole = 'owner' | 'subcontractor' | 'external_accountant' | 'lead_consultant';
 export type TradingRole = 'gerant' | 'commercial' | 'magasinier' | 'directeur_commercial' | 'responsable_depot' | 'comptable_daf' | 'branch_depot_manager' | 'purchasing_import_director' | 'credit_controller';
-export type MedicalRole = 'medecin_chef' | 'secretaire_medicale' | 'infirmier' | 'doctor' | 'cadre_sante' | 'caisse_facturation' | 'branch_medical_director' | 'dpo_compliance_officer';
+export type MedicalRole = 'medecin_chef' | 'secretaire_medicale' | 'infirmier' | 'doctor' | 'cadre_sante' | 'caisse_facturation' | 'branch_medical_director';
 export type RentalRole = 'owner' | 'booking_agent' | 'booking_manager' | 'logistics_tech' | 'caisse_compta' | 'branch_manager' | 'fleet_auditor';
 
 export interface MemberCheckInLog {
@@ -6511,10 +6510,7 @@ export type SettingsTabId =
   | 'formules'
   | 'modules'
   | 'roles_access'
-  | 'reference_rates'
   | 'reminders'
-  | 'notifications_pwa'
-  | 'data_import'
   | 'security_rbac'
   | 'platform_governance'
   | 'branches_devices'
@@ -6536,6 +6532,7 @@ export interface FiscalCalendarConfig {
   fiscalStartMonth: number; // 1-12
   fiscalStartDay: number; // 1-31
   fiscalYearNaming: FiscalYearNaming;
+  closureMode?: 'warn' | 'strict';
   softClosedUntil?: string; // YYYY-MM-DD
   hardClosedUntil?: string; // YYYY-MM-DD
   hardClosedAt?: string;
@@ -7581,6 +7578,8 @@ export interface ReminderRule {
   name: string;
   isEnabled: boolean;
   leadDays: number;
+  graceDays?: number;
+  odometerBufferKm?: number;
   channels: ReminderChannel[];
   templateId?: string;
   respectQuietHours: boolean;

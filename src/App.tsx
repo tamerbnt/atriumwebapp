@@ -40,7 +40,6 @@ import {
   canAccessRoute,
   getEffectivePermissionContext,
   getScreenAccessMode,
-  isLaw1807OnlySettingsRole,
   recordRouteAccessDenied,
   resolveSemanticRoute,
   type RolePermissionState,
@@ -50,7 +49,6 @@ import { resolveCategoryCapabilities } from './utils/categoryCapabilities';
 import {
   createDefaultSecurityPolicy,
   evaluateSessionIdleTimeout,
-  isSensitiveVerticalScreen,
 } from './utils/securityPolicy';
 import { isPhase2_5Enabled } from './config/featureFlags';
 import { isDemoModeEnabled } from './lib/supabase/tenantContext';
@@ -987,15 +985,12 @@ export default function App() {
     });
   }, [isAuthenticated, isRouteAllowed, activeScreen, canonicalCategory, permissionState]);
 
-  // Sensitive vertical read audit log (Medical Clinic & Legal Accounting — Phase 2-5 gated)
   useEffect(() => {
-    if (!isPhase2_5Enabled() || !isAuthenticated || !isRouteAllowed) return;
-    if (!isSensitiveVerticalScreen(canonicalCategory, resolvedScreen)) return;
-    atriumActions.recordSensitiveDataRead({
-      category: canonicalCategory,
-      screen: resolvedScreen,
-    });
-  }, [isAuthenticated, isRouteAllowed, canonicalCategory, resolvedScreen, currentBusinessId, currentUser?.id]);
+    if (!isPhase2_5Enabled() || !isAuthenticated || sessionLockState?.isLocked || !currentBusinessId) {
+      return;
+    }
+    atriumActions.runSessionStartReminderScanIfNeeded();
+  }, [isAuthenticated, sessionLockState?.isLocked, currentBusinessId]);
 
   // Idle session timeout auto-lock (Phase 2-5 gated)
   useEffect(() => {

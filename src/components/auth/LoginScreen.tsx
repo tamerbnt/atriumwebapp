@@ -55,6 +55,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [pending2fa, setPending2fa] = useState<{
+    mode: 'password' | 'pin';
+    identifier?: string;
+    password?: string;
+    pin?: string;
+    matchedUserName?: string;
+  } | null>(null);
+  const [twoFaCode, setTwoFaCode] = useState('');
 
   const handleGoogleLogin = async () => {
     setIsGoogleLoading(true);
@@ -73,7 +81,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
 
   const handleFastOwnerLogin = (ownerEmail: string = 'mehdisamih79@gmail.com') => {
     if (!isDemoModeEnabled()) return;
-    login(ownerEmail, 'owner2026');
+    const res = login(ownerEmail, 'owner2026');
+    if (!res.success && res.requires2fa) {
+      setPending2fa({
+        mode: 'password',
+        identifier: ownerEmail,
+        password: 'owner2026',
+        matchedUserName: res.matchedUserName,
+      });
+      setTwoFaCode('');
+      setError(null);
+    } else if (!res.success) {
+      setError(res.message || 'Login failed.');
+    }
   };
 
   const handlePasswordSubmit = (e: React.FormEvent) => {
@@ -95,7 +115,43 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     }
     const res = login(email, password);
     if (!res.success) {
+      if (res.requires2fa) {
+        setPending2fa({
+          mode: 'password',
+          identifier: email,
+          password,
+          matchedUserName: res.matchedUserName,
+        });
+        setTwoFaCode('');
+        return;
+      }
       setError(res.message || 'Login failed. Please check credentials.');
+    }
+  };
+
+  const handle2faSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pending2fa) return;
+    const cleanCode = twoFaCode.trim();
+    if (!cleanCode) {
+      setError(t('phase2_sec_2fa_enter_code', language));
+      return;
+    }
+    const res =
+      pending2fa.mode === 'password'
+        ? login(pending2fa.identifier || email, pending2fa.password || password, cleanCode)
+        : loginWithPin(pending2fa.pin || pin, cleanCode);
+    if (res.success) {
+      setPending2fa(null);
+      setTwoFaCode('');
+      setError(null);
+    } else {
+      setError(res.message || t('phase2_sec_2fa_invalid_code', language));
+      if (res.locked) {
+        setPending2fa(null);
+        setTwoFaCode('');
+        setPin('');
+      }
     }
   };
 
@@ -107,6 +163,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
         // Auto-submit 4th digit
         const res = loginWithPin(newPin);
         if (!res.success) {
+          if (res.requires2fa) {
+            setPending2fa({
+              mode: 'pin',
+              pin: newPin,
+              matchedUserName: res.matchedUserName,
+            });
+            setTwoFaCode('');
+            setError(null);
+            return;
+          }
           setError(res.message || 'Invalid PIN code');
           setTimeout(() => setPin(''), 600);
         }
@@ -132,10 +198,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     if (authMode === 'pin') {
       const res = loginWithPin(staffPin);
       if (!res.success) {
-        setError(res.message || 'Invalid PIN');
+        if (res.requires2fa) {
+          setPending2fa({ mode: 'pin', pin: staffPin, matchedUserName: res.matchedUserName });
+          setTwoFaCode('');
+        } else {
+          setError(res.message || 'Invalid PIN');
+        }
       }
     } else {
-      login(staffEmail, 'demo123');
+      const res = login(staffEmail, 'demo123');
+      if (!res.success && res.requires2fa) {
+        setPending2fa({
+          mode: 'password',
+          identifier: staffEmail,
+          password: 'demo123',
+          matchedUserName: res.matchedUserName,
+        });
+        setTwoFaCode('');
+      }
     }
   };
 
@@ -362,8 +442,69 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
             </div>
           )}
 
-          {/* PASSWORD FORM */}
-          {authMode === 'password' ? (
+          {/* OWNER 2FA CHALLENGE FORM */}
+          {pending2fa ? (
+            <form onSubmit={handle2faSubmit} className="flex flex-col gap-[var(--s3,12px)]">
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.12)] flex items-center gap-[var(--s2,8px)]"
+              >
+                <KeyRound size={18} strokeWidth={1.8} className="text-[var(--brand-on-dark)] shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="t-small font-semibold text-white">
+                    {pending2fa.matchedUserName || (language === 'ar' ? 'المالك' : language === 'fr' ? 'Propriétaire' : 'Owner')}
+                  </div>
+                  <div className="t-cap text-[var(--text-dark-2)]">
+                    {language === 'ar'
+                      ? 'أدخل رمز المصادقة الثنائي (6 أرقام) أو رمز الاسترداد للمتابعة.'
+                      : language === 'fr'
+                      ? 'Entrez le code d’authentification à 6 chiffres ou un code de secours.'
+                      : 'Enter your 6-digit authenticator code or recovery code to sign in.'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-center w-full">
+                <LabelInput
+                  field="2FACode"
+                  label={language === 'ar' ? 'رمز 2FA / الاسترداد' : language === 'fr' ? 'Code 2FA / secours' : '2FA or Recovery Code'}
+                  value={twoFaCode}
+                  onChange={setTwoFaCode}
+                  type="text"
+                  width={360}
+                  height={48}
+                  corner={12}
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-sq="ctl"
+                  onClick={() => {
+                    setPending2fa(null);
+                    setTwoFaCode('');
+                    setPin('');
+                    setError(null);
+                  }}
+                  className="h-[var(--btn-h,40px)] px-4 rounded-[var(--r-ctl,12px)] bg-white/[0.08] text-white t-btn cursor-pointer hover:bg-white/[0.14]"
+                >
+                  {language === 'ar' ? 'رجوع' : language === 'fr' ? 'Retour' : 'Back'}
+                </button>
+                <AtriumButton
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  className="flex-1"
+                  icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+                  iconPosition="right"
+                >
+                  {language === 'ar' ? 'تحقق وسجّل الدخول' : language === 'fr' ? 'Vérifier et entrer' : 'Verify & Sign In'}
+                </AtriumButton>
+              </div>
+            </form>
+          ) : authMode === 'password' ? (
             <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-[var(--s3,12px)]">
               <div className="flex justify-center w-full">
                 <LabelInput

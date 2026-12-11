@@ -23,7 +23,7 @@ export interface RoleDefinition {
   websiteMode?: 'full' | 'inbox' | 'none';
   biReportsDefault?: boolean;
   tasksManageAutomations?: boolean;
-  settingsScope?: 'full' | 'preferences' | 'law_18_07' | 'none';
+  settingsScope?: 'full' | 'preferences' | 'none';
   switcherRole: string;
   posSubRole?: PosSubRole;
   staffRoleValue: string;
@@ -1170,19 +1170,6 @@ const MEDICAL_ROLES: RoleDefinition[] = [
     description: { en: 'Campus-scoped clinical, billing, audit & staff oversight', fr: 'Direction clinique, facturation et personnel de son site', ar: 'إدارة الفرع الطبي والمالية والطاقم' },
     aliases: ['branch_director', 'branch_manager'],
   },
-  {
-    key: 'dpo_compliance_officer',
-    category: 'medical_clinic',
-    tier: 'large',
-    rank: 4,
-    biReportsDefault: true,
-    settingsScope: 'law_18_07',
-    switcherRole: 'dpo_compliance_officer',
-    staffRoleValue: 'dpo_compliance_officer',
-    allowedScreens: ['home', 'history', 'settings', 'bi_reports', 'preferences'],
-    label: { en: 'DPO / Law 18-07 Officer', fr: 'DPO / Conformité Loi 18-07', ar: 'مسؤول الامتثال القانون 18-07' },
-    description: { en: 'Law 18-07 consent registry, DSR exports & read-access audits', fr: 'Registre consentements Loi 18-07, exports DSR et audits d’accès', ar: 'سجلات الموافقة القانونية وتدقيق الاطلاع' },
-  },
 ];
 
 const GARAGE_ROLES: RoleDefinition[] = [
@@ -1692,19 +1679,6 @@ const LEGAL_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'finance', ...UNIVERSAL_OWNER_TAIL],
     label: { en: 'Managing Partner', fr: 'Associé Gérant', ar: 'الشريك المدير' },
     description: { en: 'Full executive partner authority across multi-branch offices', fr: 'Direction associée complète multi-bureaux et gouvernance RBAC', ar: 'صلاحيات الشريك التنفيذي الكاملة عبر الفروع' },
-  },
-  {
-    key: 'compliance_dpo',
-    category: 'legal_accounting',
-    tier: 'large',
-    rank: 4,
-    biReportsDefault: true,
-    settingsScope: 'law_18_07',
-    switcherRole: 'compliance_dpo',
-    staffRoleValue: 'compliance_dpo',
-    allowedScreens: ['home', 'history', 'settings', 'bi_reports', 'preferences'],
-    label: { en: 'Compliance & DPO Officer', fr: 'DPO / Conformité Loi 18-07', ar: 'مسؤول الامتثال وحماية المعطيات' },
-    description: { en: 'Sensitive vault read audits, Law 18-07 DSR & BI compliance', fr: 'Audits de lecture sensible, Loi 18-07 DSR et rapports BI', ar: 'تدقيق الوصول السري وسجلات القانون 18-07' },
   },
 ];
 

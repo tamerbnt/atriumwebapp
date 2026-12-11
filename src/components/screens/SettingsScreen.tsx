@@ -25,12 +25,11 @@ import {
   ChevronUp,
   History,
   Layers,
-  Scale,
   Bell,
-  FileSpreadsheet,
   Lock,
   Sliders,
-  Smartphone,
+  Pencil,
+  Shield,
   Rows2,
   Rows3,
   Rows4,
@@ -54,17 +53,17 @@ import {
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentDevicesFromState,
-  selectCurrentMembersFromState,
-  selectCurrentProductsFromState,
-  selectCurrentFreelanceClientsFromState,
-  selectCurrentFreelanceInvoicesFromState,
-  selectCurrentSalesFromState,
   selectQuotasFromState,
   isSupabaseConfigured as checkSupabaseConfigured,
   showToast,
   validateBackupSnapshot,
   type BackupValidationResult,
 } from '../../services/store';
+import { useSyncLedgerSnapshot } from '../../lib/supabase/syncStatusStore';
+import { decryptBackupJson, encryptBackupJson, isEncryptedBackupEnvelope } from '../../utils/backupCrypto';
+import { getDefaultBrowserTerminalLabel, getOrCreateBrowserTerminalHardwareId } from '../../utils/terminalBinding';
+import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
+import { computeCategoryBackupCounts, isSettingsTabVisibleForContext } from '../../utils/settingsPolicyResolver';
 import { AppPalette, AppThemeMode, SettingsTabId } from '../../types/index';
 import { Modal } from '../ui/Modal';
 import { AuditLogViewerModal } from '../modals/AuditLogViewerModal';
@@ -86,14 +85,10 @@ import { SettingsAccordionRow, useSettingsExpandGroup } from './settings/Setting
 import { searchSettingsEntries, type SettingsSearchEntry } from './settings/settingsSearchIndex';
 const loadSettingsBusinessFiscalTab = () => import('./settings/SettingsBusinessFiscalTab');
 const loadSettingsFormulesTab = () => import('./settings/SettingsFormulesTab');
-const loadSettingsReferenceRatesTab = () => import('./settings/SettingsReferenceRatesTab');
 const loadAutoIdPeripheralsPod = () => import('./settings/AutoIdPeripheralsPod');
 const loadReminderEngineWorkspace = () => import('../common/reminders/ReminderEngineWorkspace');
-const loadDataImportWorkspace = () => import('../common/import/DataImportWorkspace');
 const loadSecurityRbacWorkspace = () => import('../common/security/SecurityRbacWorkspace');
 const loadPlatformGovernanceWorkspace = () => import('../common/platform/PlatformGovernanceWorkspace');
-const loadPayrollMigrationDryRunPanel = () => import('../common/staff/PayrollMigrationDryRunPanel');
-const loadNotificationsPwaTab = () => import('./settings/NotificationsPwaTab');
 const loadSettingsGuideDocsTab = () => import('./settings/SettingsGuideDocsTab');
 const loadSettingsModulesTab = () => import('./settings/SettingsModulesTab');
 const loadSettingsRolesAccessTab = () => import('./settings/SettingsRolesAccessTab');
@@ -104,29 +99,17 @@ const SettingsBusinessFiscalTab = React.lazy(() =>
 const SettingsFormulesTab = React.lazy(() =>
   loadSettingsFormulesTab().then((m) => ({ default: m.SettingsFormulesTab }))
 );
-const SettingsReferenceRatesTab = React.lazy(() =>
-  loadSettingsReferenceRatesTab().then((m) => ({ default: m.SettingsReferenceRatesTab }))
-);
 const AutoIdPeripheralsPod = React.lazy(() =>
   loadAutoIdPeripheralsPod().then((m) => ({ default: m.AutoIdPeripheralsPod }))
 );
 const ReminderEngineWorkspace = React.lazy(() =>
   loadReminderEngineWorkspace().then((m) => ({ default: m.ReminderEngineWorkspace }))
 );
-const DataImportWorkspace = React.lazy(() =>
-  loadDataImportWorkspace().then((m) => ({ default: m.DataImportWorkspace }))
-);
 const SecurityRbacWorkspace = React.lazy(() =>
   loadSecurityRbacWorkspace().then((m) => ({ default: m.SecurityRbacWorkspace }))
 );
 const PlatformGovernanceWorkspace = React.lazy(() =>
   loadPlatformGovernanceWorkspace().then((m) => ({ default: m.PlatformGovernanceWorkspace }))
-);
-const PayrollMigrationDryRunPanel = React.lazy(() =>
-  loadPayrollMigrationDryRunPanel().then((m) => ({ default: m.PayrollMigrationDryRunPanel }))
-);
-const NotificationsPwaTab = React.lazy(() =>
-  loadNotificationsPwaTab().then((m) => ({ default: m.NotificationsPwaTab }))
 );
 const SettingsGuideDocsTab = React.lazy(() =>
   loadSettingsGuideDocsTab().then((m) => ({ default: m.SettingsGuideDocsTab }))
@@ -143,50 +126,29 @@ const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>
   formules: loadSettingsFormulesTab,
   modules: loadSettingsModulesTab,
   roles_access: loadSettingsRolesAccessTab,
-  reference_rates: loadSettingsReferenceRatesTab,
   reminders: loadReminderEngineWorkspace,
-  notifications_pwa: loadNotificationsPwaTab,
-  data_import: loadDataImportWorkspace,
   security_rbac: loadSecurityRbacWorkspace,
   platform_governance: loadPlatformGovernanceWorkspace,
-  cloud_backup: loadPayrollMigrationDryRunPanel,
   branches_devices: loadAutoIdPeripheralsPod,
   guide: loadSettingsGuideDocsTab,
 };
-const QUARANTINED_SETTINGS_TABS = new Set<SettingsTabId>([
-  'reminders',
-  'notifications_pwa',
-  'data_import',
-  'security_rbac',
-  'platform_governance',
-]);
 import {
   getEffectivePermissionContext,
   getScreenAccessMode,
-  isLaw1807OnlySettingsRole,
 } from '../../utils/routePermissions';
-import { normalizeBusinessCategory } from '../../utils/staffRules';
-import { isPhase2_5Enabled, isTasksModuleEnabled } from '../../config/featureFlags';
+import { getEffectiveUserRole, normalizeBusinessCategory } from '../../utils/staffRules';
+import { isPhase2_5Enabled } from '../../config/featureFlags';
 
 const SettingsBackupStatsGrid: React.FC<{
   businessesCount: number;
   branchesCount: number;
   language: 'en' | 'fr' | 'ar';
 }> = React.memo(({ businessesCount, branchesCount, language }) => {
-  const {
-    membersCount,
-    productsCount,
-    freelanceClientsCount,
-    freelanceInvoicesCount,
-    salesCount,
-  } = useAtriumSelector(
-    (s) => ({
-      membersCount: selectCurrentMembersFromState(s).length,
-      productsCount: selectCurrentProductsFromState(s).length,
-      freelanceClientsCount: selectCurrentFreelanceClientsFromState(s).length,
-      freelanceInvoicesCount: selectCurrentFreelanceInvoicesFromState(s).length,
-      salesCount: selectCurrentSalesFromState(s).length,
-    }),
+  const counts = useAtriumSelector(
+    (s) => {
+      const biz = selectCurrentBusinessFromState(s);
+      return computeCategoryBackupCounts(s, s.currentBusinessId, biz?.category);
+    },
     shallowEqualObjects
   );
 
@@ -206,48 +168,50 @@ const SettingsBackupStatsGrid: React.FC<{
 
       <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
         <span className="t-small text-[var(--muted)] block">
-          {language === 'ar' ? 'عملاء CRM' : language === 'fr' ? 'Clients CRM' : 'CRM Clients'}
+          {language === 'ar' ? 'جهات الاتصال والعملاء' : language === 'fr' ? 'Contacts & Clients' : 'Contacts & Clients'}
         </span>
         <span className="t-card text-[var(--ink)] block tabular-nums">
-          {membersCount + freelanceClientsCount} {language === 'ar' ? 'جهة اتصال' : language === 'fr' ? 'Contacts' : 'Contacts'}
+          {counts.contactsCount} {language === 'ar' ? 'جهة اتصال' : language === 'fr' ? 'Contacts' : 'Contacts'}
         </span>
         <span className="t-cap text-[var(--muted)] block">
-          {language === 'ar' ? 'ملفات الحسابات النشطة' : language === 'fr' ? 'Profils comptables actifs' : 'Active ledger profiles'}
+          {language === 'ar' ? 'حسب تصنيف النشاط' : language === 'fr' ? 'Selon le secteur actif' : 'Scoped to active category'}
         </span>
       </div>
 
       <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
         <span className="t-small text-[var(--muted)] block">
-          {language === 'ar' ? 'المخزون والمنتجات' : language === 'fr' ? 'Inventaire' : 'Inventory'}
+          {language === 'ar' ? 'الأصول والكتالوج' : language === 'fr' ? 'Catalogue & Actifs' : 'Catalog & Assets'}
         </span>
         <span className="t-card text-[var(--ink)] block tabular-nums">
-          {productsCount} {language === 'ar' ? 'عنصر' : language === 'fr' ? 'Articles' : 'Items'}
+          {counts.inventoryOrAssetsCount} {language === 'ar' ? 'عنصر' : language === 'fr' ? 'Éléments' : 'Items'}
         </span>
         <span className="t-cap text-[var(--muted)] block">
-          {language === 'ar' ? 'البضائع والباقات' : language === 'fr' ? 'Articles & forfaits' : 'SKUs & packages'}
+          {language === 'ar' ? 'المنتجات، العقارات أو المركبات' : language === 'fr' ? 'Produits, biens ou équipements' : 'Products, units or assets'}
         </span>
       </div>
 
       <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
         <span className="t-small text-[var(--muted)] block">
-          {language === 'ar' ? 'المعاملات' : language === 'fr' ? 'Transactions' : 'Transactions'}
+          {language === 'ar' ? 'العمليات والفواتير' : language === 'fr' ? 'Opérations & Factures' : 'Operations & Docs'}
         </span>
         <span className="t-card text-[var(--ink)] block tabular-nums">
-          {salesCount + freelanceInvoicesCount} {language === 'ar' ? 'سجل' : language === 'fr' ? 'Enregistrements' : 'Records'}
+          {counts.operationsCount + counts.financialDocsCount} {language === 'ar' ? 'سجل' : language === 'fr' ? 'Dossiers' : 'Records'}
         </span>
         <span className="t-cap text-[var(--muted)] block">
-          {language === 'ar' ? 'الطلبات والفواتير' : language === 'fr' ? 'Commandes & factures' : 'Orders & invoices'}
+          {language === 'ar' ? 'المبيعات، الملفات والمستندات' : language === 'fr' ? 'Activité & documents' : 'Activity & financial docs'}
         </span>
       </div>
 
       <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-[var(--card)] col-span-2 sm:col-span-1 flex flex-col gap-[var(--s1,4px)]">
         <span className="t-small text-[var(--muted)] block">
-          {language === 'ar' ? 'محرك التخزين' : language === 'fr' ? 'Moteur stockage' : 'Storage Engine'}
+          {language === 'ar' ? 'حالة التخزين المحلي' : language === 'fr' ? 'Cache navigateur' : 'Local Storage'}
         </span>
-        <span className="t-card text-[var(--ok-fg)] block">
-          {language === 'ar' ? 'مشفر محلياً' : language === 'fr' ? 'Chiffré' : 'Encrypted'}
+        <span className="t-card text-[var(--ink)] block">
+          {language === 'ar' ? 'JSON غير مشفر' : language === 'fr' ? 'JSON brut local' : 'Plain JSON'}
         </span>
-        <span className="t-cap text-[var(--muted)] block">LocalStorage v2</span>
+        <span className="t-cap text-[var(--muted)] block">
+          {language === 'ar' ? 'التشفير متاح عند التصدير' : language === 'fr' ? 'Chiffrement possible à l’export' : 'Optional on export'}
+        </span>
       </div>
     </div>
   );
@@ -376,32 +340,54 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     activeRentalRole,
     activeFreelanceRole,
   };
+  const effectiveRole = getEffectiveUserRole(canonicalCat, {
+    currentUser,
+    activePmRole,
+    activeGarageRole,
+    activeRealEstateRole,
+    activeManufacturingRole,
+    activeLegalRole,
+    activeLogisticsRole,
+    activeContractorRole,
+    activeAgriRole,
+    activeMembershipRole,
+    activeAppointmentRole,
+    activePosRole,
+    activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
+  });
+  const categoryCapabilities = useMemo(
+    () => resolveCategoryCapabilities(canonicalCat, effectiveRole, currentBusinessConfig),
+    [canonicalCat, effectiveRole, currentBusinessConfig]
+  );
+  const businessSize = currentBusinessConfig.businessSize || 'small';
   const permissionContext = getEffectivePermissionContext(canonicalCat, rolePermState);
   const settingsScreenMode = getScreenAccessMode(canonicalCat, rolePermState, 'settings');
   const effectivePreferencesOnly =
     Boolean(preferencesOnly) || settingsScreenMode === 'none';
-  const isLaw1807Only =
-    !effectivePreferencesOnly && isLaw1807OnlySettingsRole(canonicalCat, rolePermState);
   const isSettingsViewOnly =
     !effectivePreferencesOnly && settingsScreenMode === 'view_only';
   const phase2_5On = isPhase2_5Enabled();
-  const tasksAndNotifsOn = phase2_5On && isTasksModuleEnabled(account?.id);
-  const effectiveTab: SettingsTabId = effectivePreferencesOnly
-    ? settingsTab === 'guide'
-      ? 'guide'
-      : 'preferences'
-    : isLaw1807Only
-    ? settingsTab === 'guide'
-      ? 'guide'
-      : phase2_5On && settingsTab === 'security_rbac'
-      ? 'security_rbac'
-      : 'preferences'
-    : !phase2_5On && QUARANTINED_SETTINGS_TABS.has(settingsTab)
-    ? 'business_fiscal'
-    : settingsTab;
+  const isRequestedTabVisible = isSettingsTabVisibleForContext({
+    tab: settingsTab,
+    category: canonicalCat,
+    capabilities: categoryCapabilities,
+    businessSize,
+    preferencesOnly: effectivePreferencesOnly,
+    phase2_5On,
+  });
+  const effectiveTab: SettingsTabId = isRequestedTabVisible
+    ? settingsTab
+    : effectivePreferencesOnly
+    ? 'preferences'
+    : 'business_fiscal';
   const tabTransition = useTabTransition(effectiveTab, { kind: 'bead' });
   const displayTab = tabTransition.settledTab;
   const { isSyncing, networkMode, lastSyncedAt, retryCloudSync } = useDashboardShellState();
+  const syncLedger = useSyncLedgerSnapshot();
   const isSupabaseConfigured = checkSupabaseConfigured();
   const {
     setTheme,
@@ -413,6 +399,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     toggleTopBarAutoHide,
     toggleFocusMode,
     addBranch,
+    updateBranchDetails,
     registerDevice,
     revokeDevice,
     openOnboarding,
@@ -507,28 +494,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         icon: <UserCog size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
-        value: 'reference_rates',
-        label: t('settings_tab_reference_rates', language),
-        icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-      },
-      {
         value: 'reminders',
         label: t('phase2_reminder_tab', language),
         icon: <Bell size={20} strokeWidth={1.8} aria-hidden="true" />,
-      },
-      ...(tasksAndNotifsOn
-        ? [
-            {
-              value: 'notifications_pwa' as SettingsTabId,
-              label: t('settings_tab_notifications_pwa', language),
-              icon: <Smartphone size={20} strokeWidth={1.8} aria-hidden="true" />,
-            },
-          ]
-        : []),
-      {
-        value: 'data_import',
-        label: t('phase2_import_tab', language),
-        icon: <FileSpreadsheet size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'security_rbac',
@@ -562,22 +530,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       },
     ];
 
-    if (effectivePreferencesOnly) {
-      return tabs.filter((tab) => tab.value === 'preferences' || tab.value === 'guide');
-    }
-    if (isLaw1807Only) {
-      return tabs.filter(
-        (tab) =>
-          tab.value === 'preferences' ||
-          tab.value === 'guide' ||
-          (phase2_5On && tab.value === 'security_rbac')
-      );
-    }
-    if (phase2_5On) {
-      return tabs;
-    }
-    return tabs.filter((tab) => !QUARANTINED_SETTINGS_TABS.has(tab.value));
-  }, [language, tasksAndNotifsOn, effectivePreferencesOnly, isLaw1807Only, phase2_5On]);
+    return tabs.filter((tab) =>
+      isSettingsTabVisibleForContext({
+        tab: tab.value,
+        category: canonicalCat,
+        capabilities: categoryCapabilities,
+        businessSize,
+        preferencesOnly: effectivePreferencesOnly,
+        phase2_5On,
+      })
+    );
+  }, [language, canonicalCat, categoryCapabilities, businessSize, effectivePreferencesOnly, phase2_5On]);
 
   const allowedTabsSet = useMemo(
     () => new Set(settingsTabOptions.map((tab) => tab.value)),
@@ -588,8 +551,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     language === 'ar' ? 'ar' : language === 'fr' ? 'fr' : 'en';
 
   const searchResults = useMemo(
-    () => searchSettingsEntries(settingsSearch, allowedTabsSet, searchLang, 12),
-    [settingsSearch, allowedTabsSet, searchLang]
+    () =>
+      searchSettingsEntries(settingsSearch, allowedTabsSet, searchLang, 12, {
+        category: canonicalCat,
+        businessSize,
+        supportsClientCardStudio: categoryCapabilities.supportsClientCardStudio,
+      }),
+    [
+      settingsSearch,
+      allowedTabsSet,
+      searchLang,
+      canonicalCat,
+      businessSize,
+      categoryCapabilities.supportsClientCardStudio,
+    ]
   );
 
   const handleSelectSearchEntry = useCallback(
@@ -628,16 +603,49 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [deviceHwId, setDeviceHwId] = useState('');
   const [deviceError, setDeviceError] = useState<string | null>(null);
   const [exportedStatus, setExportedStatus] = useState<string | null>(null);
+  const [encryptExportEnabled, setEncryptExportEnabled] = useState(false);
+  const [exportPassphrase, setExportPassphrase] = useState('');
+  const [pendingEncryptedEnvelope, setPendingEncryptedEnvelope] = useState<string | null>(null);
+  const [restorePassphrase, setRestorePassphrase] = useState('');
+  const [restoreDecryptError, setRestoreDecryptError] = useState<string | null>(null);
+  const [editingBranch, setEditingBranch] = useState<{
+    id: string;
+    name: string;
+    code: string;
+    address: string;
+    phone: string;
+  } | null>(null);
+  const [editBranchError, setEditBranchError] = useState<string | null>(null);
+  const currentBrowserHwId = useMemo(() => getOrCreateBrowserTerminalHardwareId(), []);
 
-  const handleExportDataBackup = () => {
+  const handleExportDataBackup = async () => {
     try {
       const fullJson = exportDatabase();
-      const blob = new Blob([fullJson], { type: 'application/json' });
+      let payloadToDownload = fullJson;
+      let fileSuffix = 'json';
+      if (encryptExportEnabled) {
+        if (exportPassphrase.trim().length < 6) {
+          showToast({
+            type: 'warning',
+            title: language === 'ar' ? 'كلمة المرور قصيرة' : language === 'fr' ? 'Mot de passe trop court' : 'Passphrase too short',
+            message:
+              language === 'ar'
+                ? 'أدخل كلمة مرور من 6 أحرف على الأقل لتشفير النسخة الاحتياطية.'
+                : language === 'fr'
+                ? 'Saisissez au moins 6 caractères pour chiffrer la sauvegarde.'
+                : 'Enter at least 6 characters to encrypt the backup file.',
+          });
+          return;
+        }
+        payloadToDownload = await encryptBackupJson(fullJson, exportPassphrase);
+        fileSuffix = 'encrypted.json';
+      }
+      const blob = new Blob([payloadToDownload], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       const dateStr = new Date().toISOString().split('T')[0];
-      a.download = `atrium_full_backup_${currentBusiness.name.toLowerCase().replace(/\s+/g, '_')}_${dateStr}.json`;
+      a.download = `atrium_full_backup_${currentBusiness.name.toLowerCase().replace(/\s+/g, '_')}_${dateStr}.${fileSuffix}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -645,10 +653,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       showToast({
         type: 'success',
-        title: 'Backup Exported',
-        message: `Database backup for ${currentBusiness.name} downloaded as JSON.`,
+        title: encryptExportEnabled
+          ? language === 'ar' ? 'تم تصدير النسخة المشفرة' : language === 'fr' ? 'Sauvegarde chiffrée exportée' : 'Encrypted Backup Exported'
+          : 'Backup Exported',
+        message: `Database backup for ${currentBusiness.name} downloaded.`,
       });
-      setExportedStatus('Complete database JSON backup downloaded successfully!');
+      setExportedStatus(
+        encryptExportEnabled
+          ? language === 'ar'
+            ? 'تم تنزيل النسخة الاحتياطية المشفرة (AES-256-GCM) بنجاح!'
+            : language === 'fr'
+            ? 'Sauvegarde chiffrée (AES-256-GCM) téléchargée avec succès !'
+            : 'Encrypted AES-256-GCM backup downloaded successfully!'
+          : 'Complete database JSON backup downloaded successfully!'
+      );
       setTimeout(() => setExportedStatus(null), 4000);
     } catch (err: any) {
       showToast({
@@ -659,37 +677,82 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   };
 
+  const applyPlainBackupPreview = (plainText: string) => {
+    const validation = validateBackupSnapshot(plainText);
+    if (!validation.valid || !validation.parsed) {
+      showToast({
+        type: 'error',
+        title: 'Invalid Backup File',
+        message:
+          validation.errors[0] ||
+          'Expected a valid Atrium JSON database export containing account, businesses, and branches.',
+      });
+      return false;
+    }
+    const parsed = validation.parsed;
+    const primaryBiz = parsed.businesses?.[0];
+    const catCounts = computeCategoryBackupCounts(
+      parsed,
+      primaryBiz?.id,
+      primaryBiz?.category || currentBusiness?.category
+    );
+    setPendingBackupContent(plainText);
+    setPendingBackupMeta({
+      exportedAt: validation.exportedAt || parsed.exportedAt || 'Unknown Date',
+      businessesCount: validation.entityCounts.businesses ?? parsed.businesses?.length ?? 0,
+      primaryBusiness: validation.primaryBusiness || primaryBiz?.name || 'Unknown Business',
+      membersCount: catCounts.contactsCount,
+      validation,
+    });
+    return true;
+  };
+
   const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (event) => {
       const text = (event.target?.result as string) || '';
-      const validation = validateBackupSnapshot(text);
-      if (!validation.valid || !validation.parsed) {
-        showToast({
-          type: 'error',
-          title: 'Invalid Backup File',
-          message:
-            validation.errors[0] ||
-            'Expected a valid Atrium JSON database export containing account, businesses, and branches.',
-        });
+      setPendingEncryptedEnvelope(null);
+      setPendingBackupContent(null);
+      setPendingBackupMeta(null);
+      setRestorePassphrase('');
+      setRestoreDecryptError(null);
+
+      if (isEncryptedBackupEnvelope(text)) {
+        setPendingEncryptedEnvelope(text);
+        setIsRestoreModalOpen(true);
         return;
       }
 
-      const parsed = validation.parsed;
-      setPendingBackupContent(text);
-      setPendingBackupMeta({
-        exportedAt: validation.exportedAt || parsed.exportedAt || 'Unknown Date',
-        businessesCount: validation.entityCounts.businesses ?? parsed.businesses?.length ?? 0,
-        primaryBusiness: validation.primaryBusiness || parsed.businesses?.[0]?.name || 'Unknown Business',
-        membersCount: validation.entityCounts.members ?? parsed.members?.length ?? 0,
-        validation,
-      });
-      setIsRestoreModalOpen(true);
+      if (applyPlainBackupPreview(text)) {
+        setIsRestoreModalOpen(true);
+      }
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleDecryptPendingBackup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingEncryptedEnvelope) return;
+    setRestoreDecryptError(null);
+    try {
+      const plainJson = await decryptBackupJson(pendingEncryptedEnvelope, restorePassphrase);
+      if (applyPlainBackupPreview(plainJson)) {
+        setPendingEncryptedEnvelope(null);
+        setRestorePassphrase('');
+      }
+    } catch (err: any) {
+      setRestoreDecryptError(
+        err?.message ||
+          (language === 'ar'
+            ? 'كلمة المرور غير صحيحة أو الملف تالف.'
+            : language === 'fr'
+            ? 'Mot de passe incorrect ou fichier corrompu.'
+            : 'Incorrect passphrase or corrupted encrypted backup.')
+      );
+    }
   };
 
   const handleConfirmRestore = () => {
@@ -708,6 +771,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setIsRestoreModalOpen(false);
     setPendingBackupContent(null);
     setPendingBackupMeta(null);
+    setPendingEncryptedEnvelope(null);
+    setRestorePassphrase('');
+    setRestoreDecryptError(null);
   };
 
   const handleOpenAddBranch = () => {
@@ -733,6 +799,29 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   };
 
+  const handleSaveBranchEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBranch) return;
+    setEditBranchError(null);
+    try {
+      updateBranchDetails({
+        branchId: editingBranch.id,
+        name: editingBranch.name,
+        code: editingBranch.code,
+        address: editingBranch.address,
+        phone: editingBranch.phone,
+      });
+      setEditingBranch(null);
+      showToast({
+        type: 'success',
+        title: editingBranch.name,
+        message: language === 'ar' ? 'تم تحديث الفرع' : language === 'fr' ? 'Succursale mise à jour' : 'Branch updated',
+      });
+    } catch (err: any) {
+      setEditBranchError(err?.message || 'Failed to update branch');
+    }
+  };
+
   const handleRegisterDevice = (e: React.FormEvent) => {
     e.preventDefault();
     setDeviceError(null);
@@ -743,6 +832,29 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       setDeviceHwId('');
     } catch (err: any) {
       setDeviceError(err.message || 'Failed to register terminal');
+    }
+  };
+
+  const handleRegisterThisBrowserTerminal = () => {
+    if (isSettingsViewOnly) return;
+    try {
+      registerDevice(getDefaultBrowserTerminalLabel(), currentBrowserHwId);
+      showToast({
+        type: 'success',
+        title: t('settings_terminals_title', language),
+        message:
+          language === 'ar'
+            ? `تم ربط هذا المتصفح (${currentBrowserHwId})`
+            : language === 'fr'
+            ? `Ce navigateur est enregistré (${currentBrowserHwId})`
+            : `This browser terminal bound (${currentBrowserHwId})`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: t('settings_terminals_title', language),
+        message: err?.message || 'Failed to register terminal',
+      });
     }
   };
 
@@ -1025,9 +1137,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             type="button"
             data-testid="settings-scope-account-btn"
             data-sq="card"
-            onClick={() =>
-              setSettingsTab(isLaw1807Only ? 'security_rbac' : 'business_fiscal')
-            }
+            onClick={() => setSettingsTab('business_fiscal')}
             className={`px-[var(--s3,12px)] py-[var(--s2,10px)] text-start flex items-center justify-between gap-2 transition-colors cursor-pointer ${
               effectiveTab !== 'preferences' && effectiveTab !== 'guide'
                 ? 'bg-[var(--panel)] border border-[var(--pri)]'
@@ -1121,14 +1231,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         />
       )}
 
-      {displayTab === 'reference_rates' && (
-        <SettingsReferenceRatesTab
-          isViewOnly={isSettingsViewOnly}
-          focusSection={settingsFocusSection}
-          onClearFocus={clearSettingsFocusSection}
-        />
-      )}
-
       {phase2_5On && displayTab === 'reminders' && (
         <ReminderEngineWorkspace
           isViewOnly={isSettingsViewOnly}
@@ -1137,25 +1239,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         />
       )}
 
-      {tasksAndNotifsOn && displayTab === 'notifications_pwa' && (
-        <NotificationsPwaTab
-          isViewOnly={isSettingsViewOnly}
-          focusSection={settingsFocusSection}
-          onClearFocus={clearSettingsFocusSection}
-        />
-      )}
-
-      {phase2_5On && displayTab === 'data_import' && (
-        <DataImportWorkspace
-          isViewOnly={isSettingsViewOnly}
-          focusSection={settingsFocusSection}
-          onClearFocus={clearSettingsFocusSection}
-        />
-      )}
-
       {phase2_5On && displayTab === 'security_rbac' && (
         <SecurityRbacWorkspace
-          law1807Only={isLaw1807Only}
           isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
@@ -2369,37 +2454,37 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             icon={<Database size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={t('settings_supabase_title', language)}
             summary={`${
-              supabaseStatus === 'connected'
+              !isSupabaseConfigured
                 ? language === 'ar'
-                  ? 'متصل'
+                  ? 'تخزين محلي فقط'
                   : language === 'fr'
-                  ? 'Connecté'
-                  : 'Connected'
-                : supabaseStatus === 'connecting'
+                  ? 'Mode local'
+                  : 'Local-Only'
+                : !syncLedger.isOnline || supabaseStatus === 'offline'
                 ? language === 'ar'
-                  ? 'مزامنة'
-                  : language === 'fr'
-                  ? 'Sync...'
-                  : 'Syncing'
-                : supabaseStatus === 'offline'
-                ? language === 'ar'
-                  ? 'محلي'
+                  ? 'غير متصل'
                   : language === 'fr'
                   ? 'Hors-ligne'
                   : 'Offline'
+                : isSyncing || syncLedger.isSyncingQueue || supabaseStatus === 'connecting'
+                ? language === 'ar'
+                  ? 'مزامنة...'
+                  : language === 'fr'
+                  ? 'Sync...'
+                  : 'Syncing'
                 : language === 'ar'
-                ? 'هجين'
+                ? 'متصل بالسحابة'
                 : language === 'fr'
-                ? 'Local'
-                : 'Local'
+                ? 'Connecté'
+                : 'Connected'
             } · ${
-              lastSyncedAt
-                ? new Date(lastSyncedAt).toLocaleTimeString()
+              syncLedger.lastSyncedAt || lastSyncedAt
+                ? new Date(syncLedger.lastSyncedAt || lastSyncedAt!).toLocaleTimeString()
                 : language === 'ar'
-                ? 'جاهز'
+                ? 'لم تتم المزامنة'
                 : language === 'fr'
-                ? 'Prêt'
-                : 'Ready'
+                ? 'Jamais synchronisé'
+                : 'Never synced'
             }`}
             isExpanded={isCoreExpanded('cloud_sync')}
             isHighlighted={highlightedCoreRow === 'cloud_sync'}
@@ -2418,8 +2503,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <button
                   type="button"
                   data-sq="ctl-sm"
-                  onClick={() => syncWithSupabase()}
-                  disabled={isSyncing || isSettingsViewOnly}
+                  onClick={() => (syncErrorMessage || syncLedger.lastError ? retryCloudSync() : syncWithSupabase())}
+                  disabled={isSyncing || isSettingsViewOnly || !isSupabaseConfigured}
                   className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-small font-semibold bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] flex items-center gap-[var(--btn-sm-gap,6px)] cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   <RotateCw size={16} strokeWidth={2} aria-hidden="true" className={isSyncing ? 'animate-spin' : ''} />
@@ -2444,48 +2529,92 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
                 <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
                   <span className="t-small text-[var(--muted)]">
-                    {language === 'ar' ? 'قاعدة البيانات' : language === 'fr' ? 'Structure' : 'Database'}
+                    {language === 'ar' ? 'حالة الاتصال' : language === 'fr' ? 'Connexion Cloud' : 'Cloud Connection'}
                   </span>
-                  <span className="t-card text-[var(--ink)]">
-                    {language === 'ar' ? 'مفعل وآمن' : language === 'fr' ? 'Actif & Sécurisé' : 'Active & Isolated'}
-                  </span>
-                </div>
-                <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
-                  <span className="t-small text-[var(--muted)]">
-                    {language === 'ar' ? 'التحديث المباشر' : language === 'fr' ? 'Temps Réel' : 'Live Updates'}
-                  </span>
-                  <span className="t-card text-[var(--ok-fg)]">
-                    {language === 'ar' ? 'متصل' : language === 'fr' ? 'Actif' : 'Active'}
-                  </span>
-                </div>
-                <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
-                  <span className="t-small text-[var(--muted)]">
-                    {language === 'ar' ? 'التخزين' : language === 'fr' ? 'Mode stockage' : 'Storage'}
-                  </span>
-                  <span className="t-card text-[var(--ink)]">
-                    {isSupabaseConfigured
+                  <span
+                    className={`t-card ${
+                      isSupabaseConfigured && syncLedger.isOnline && supabaseStatus === 'connected'
+                        ? 'text-[var(--ok-fg)]'
+                        : 'text-[var(--ink)]'
+                    }`}
+                  >
+                    {!isSupabaseConfigured
                       ? language === 'ar'
-                        ? 'سحابة نشطة'
+                        ? 'غير مفعّل (وضع محلي)'
                         : language === 'fr'
-                        ? 'Cloud actif'
-                        : 'Cloud active'
+                        ? 'Non configuré (local)'
+                        : 'Unconfigured (Local)'
+                      : !syncLedger.isOnline
+                      ? language === 'ar'
+                        ? 'الشبكة مقطوعة'
+                        : language === 'fr'
+                        ? 'Navigateur hors-ligne'
+                        : 'Browser Offline'
+                      : supabaseStatus === 'connected'
+                      ? language === 'ar'
+                        ? 'متصل'
+                        : language === 'fr'
+                        ? 'Connecté'
+                        : 'Connected'
+                      : supabaseStatus === 'connecting'
+                      ? language === 'ar'
+                        ? 'جاري الاتصال...'
+                        : language === 'fr'
+                        ? 'Connexion...'
+                        : 'Connecting...'
                       : language === 'ar'
-                      ? 'تخزين محلي'
+                      ? 'متوقف مؤقتاً'
                       : language === 'fr'
-                      ? 'Stockage local'
-                      : 'Local storage'}
+                      ? 'Déconnecté'
+                      : 'Disconnected'}
+                  </span>
+                </div>
+
+                <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
+                  <span className="t-small text-[var(--muted)]">
+                    {language === 'ar' ? 'طابور التغييرات والتعارضات' : language === 'fr' ? 'File d’attente & Conflits' : 'Pending Queue & Conflicts'}
+                  </span>
+                  <span className="t-card text-[var(--ink)] tabular-nums">
+                    {syncLedger.pendingQueueCount} {language === 'ar' ? 'معلق' : language === 'fr' ? 'en attente' : 'queued'} ·{' '}
+                    {syncLedger.inFlightCount} {language === 'ar' ? 'قيد الإرسال' : language === 'fr' ? 'en cours' : 'saving'}
+                  </span>
+                  {(syncLedger.quarantinedCount > 0 || syncLedger.conflictsCount > 0) && (
+                    <span className="t-cap text-amber-700 dark:text-amber-300 tabular-nums">
+                      {syncLedger.quarantinedCount} {language === 'ar' ? 'متعثر' : language === 'fr' ? 'en erreur' : 'failed'} ·{' '}
+                      {syncLedger.conflictsCount} {language === 'ar' ? 'تعارض' : language === 'fr' ? 'conflit(s)' : 'conflict(s)'}
+                    </span>
+                  )}
+                </div>
+
+                <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
+                  <span className="t-small text-[var(--muted)]">
+                    {language === 'ar' ? 'آخر مزامنة سحابية' : language === 'fr' ? 'Dernière synchro' : 'Last Cloud Sync'}
+                  </span>
+                  <span className="t-card text-[var(--ink)] tabular-nums">
+                    {syncLedger.lastSyncedAt || lastSyncedAt
+                      ? new Date(syncLedger.lastSyncedAt || lastSyncedAt!).toLocaleString()
+                      : language === 'ar'
+                      ? 'لم تتم المزامنة بعد'
+                      : language === 'fr'
+                      ? 'Aucune synchro'
+                      : 'Not synced yet'}
                   </span>
                 </div>
               </div>
 
-              {syncErrorMessage && (
+              {(syncErrorMessage || syncLedger.lastError) && (
                 <div
                   data-sq="card"
                   style={{ '--sq-stroke': 'rgba(244,63,94,0.4)' } as React.CSSProperties}
-                  className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/40 t-cap text-rose-700 dark:text-rose-300 flex items-center gap-[var(--s2,8px)]"
+                  className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/40 t-cap text-rose-700 dark:text-rose-300 flex items-center justify-between gap-[var(--s2,8px)]"
                 >
-                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
-                  <span>{syncErrorMessage}</span>
+                  <div className="flex items-center gap-[var(--s2,8px)]">
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
+                    <span>{syncErrorMessage || syncLedger.lastError}</span>
+                  </div>
+                  <Button type="button" tone="soft" size={28} onClick={() => retryCloudSync()}>
+                    {language === 'ar' ? 'إعادة المحاولة' : language === 'fr' ? 'Réessayer' : 'Retry'}
+                  </Button>
                 </div>
               )}
             </div>
@@ -2515,7 +2644,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     done: language === 'ar' ? 'تم' : language === 'fr' ? 'Exporté' : 'Exported',
                   }}
                   onPress={async () => {
-                    await Promise.resolve(handleExportDataBackup());
+                    await handleExportDataBackup();
                   }}
                 />
                 <LiquidButton
@@ -2536,6 +2665,53 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             }
           >
             <div className="flex flex-col gap-[var(--card-gap,12px)]">
+              {/* Optional AES-256-GCM Export Encryption Control */}
+              <div
+                data-sq="card"
+                className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+              >
+                <div className="flex items-center gap-[var(--s2,8px)]">
+                  <Shield size={18} strokeWidth={1.8} className="text-[var(--brand-text)] shrink-0" aria-hidden="true" />
+                  <div className="flex flex-col">
+                    <span className="t-small font-semibold text-[var(--ink)]">
+                      {language === 'ar'
+                        ? 'تشفير ملف النسخة بكلمة مرور (AES-256-GCM)'
+                        : language === 'fr'
+                        ? 'Chiffrer l’export par mot de passe (AES-256-GCM)'
+                        : 'Encrypt exported backup with passphrase (AES-256-GCM)'}
+                    </span>
+                    <span className="t-cap text-[var(--muted)]">
+                      {language === 'ar'
+                        ? 'يحمي ملف التصدير المحمول فقط ولا يغيّر التخزين المحلي'
+                        : language === 'fr'
+                        ? 'Protège uniquement le fichier exporté avec PBKDF2-SHA256'
+                        : 'Protects downloaded backup file using PBKDF2-SHA256 + AES-GCM'}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-[var(--s2,8px)]">
+                  {encryptExportEnabled && (
+                    <input
+                      type="password"
+                      value={exportPassphrase}
+                      onChange={(e) => setExportPassphrase(e.target.value)}
+                      placeholder={language === 'ar' ? 'كلمة المرور (6+ أحرف)' : language === 'fr' ? 'Mot de passe (6+ car.)' : 'Passphrase (6+ chars)'}
+                      aria-label="Export encryption passphrase"
+                      data-sq="ctl"
+                      className="h-[34px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small w-48"
+                    />
+                  )}
+                  <Toggle
+                    aria-label="Encrypt backup export"
+                    checked={encryptExportEnabled}
+                    onCheckedChange={(checked) => {
+                      setEncryptExportEnabled(checked);
+                      if (!checked) setExportPassphrase('');
+                    }}
+                  />
+                </div>
+              </div>
+
               <SettingsBackupStatsGrid
                 businessesCount={businesses.length}
                 branchesCount={branches.length}
@@ -2553,31 +2729,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
               )}
             </div>
-          </SettingsAccordionRow>
-
-          {/* 3. Payroll Ledger Migration Inspector */}
-          <SettingsAccordionRow
-            id="payroll_migration"
-            icon={<Database size={20} strokeWidth={1.8} aria-hidden="true" />}
-            title={
-              language === 'ar'
-                ? 'فحص وترحيل بيانات الرواتب السحابي'
-                : language === 'fr'
-                ? 'Inspecteur & Reprise Paie Cloud'
-                : 'Payroll Migration Inspector & Backfill'
-            }
-            summary={
-              language === 'ar'
-                ? 'معاينة الترحيل السحابي وتعيينات UUID'
-                : language === 'fr'
-                ? 'Diagnostic localStorage et reprise base de données'
-                : 'Read-only dry-run audit & insert-only backfill'
-            }
-            isExpanded={isCoreExpanded('payroll_migration')}
-            isHighlighted={highlightedCoreRow === 'payroll_migration'}
-            onToggle={toggleCoreRow}
-          >
-            <PayrollMigrationDryRunPanel language={language} />
           </SettingsAccordionRow>
         </div>
       )}
@@ -2657,10 +2808,30 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       </div>
                     </div>
 
-                    <span className="t-small font-semibold text-[var(--ok-fg)] flex items-center gap-[var(--pill-gap,6px)] bg-[var(--ok-bg)] px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] rounded-full">
-                      <span className="w-[var(--pill-dot,6px)] h-[var(--pill-dot,6px)] rounded-full bg-[var(--ok-fg)]" />
-                      {language === 'ar' ? 'متصل' : language === 'fr' ? 'En ligne' : 'Online'}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="t-cap text-[var(--muted)] px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] inline-flex items-center bg-[var(--panel)] rounded-full">
+                        {b.operationalStatus === 'maintenance'
+                          ? language === 'ar' ? 'صيانة' : language === 'fr' ? 'Maintenance' : 'Maintenance'
+                          : language === 'ar' ? 'مفتوح' : language === 'fr' ? 'Ouvert' : 'Configured'}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isSettingsViewOnly}
+                        onClick={() =>
+                          setEditingBranch({
+                            id: b.id,
+                            name: b.name,
+                            code: b.code || '',
+                            address: b.address || '',
+                            phone: b.phone || '',
+                          })
+                        }
+                        aria-label={`Edit ${b.name}`}
+                        className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] rounded-full cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -2679,50 +2850,70 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             isHighlighted={highlightedCoreRow === 'devices_list'}
             onToggle={toggleCoreRow}
             inlineControl={
-              <AtriumButton
-                disabled={isSettingsViewOnly}
-                onClick={() => setIsAddDeviceOpen(true)}
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                size="xs"
-              >
-                {t('settings_register_terminal', language)}
-              </AtriumButton>
+              <div className="flex items-center gap-2">
+                {!devices.some((d) => d.hardwareId === currentBrowserHwId) && (
+                  <AtriumButton
+                    disabled={isSettingsViewOnly}
+                    variant="secondary"
+                    onClick={handleRegisterThisBrowserTerminal}
+                    size="xs"
+                  >
+                    {language === 'ar' ? 'ربط هذا المتصفح' : language === 'fr' ? 'Lier ce terminal' : 'Bind This Browser'}
+                  </AtriumButton>
+                )}
+                <AtriumButton
+                  disabled={isSettingsViewOnly}
+                  onClick={() => setIsAddDeviceOpen(true)}
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  size="xs"
+                >
+                  {t('settings_register_terminal', language)}
+                </AtriumButton>
+              </div>
             }
           >
             <div className="flex flex-col gap-[var(--row-gap,8px)]">
-              {devices.map((dev) => (
-                <div key={dev.id} data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex items-center justify-between gap-[var(--s4,16px)]">
-                  <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-                    <div data-sq="tile" className="w-9 h-9 bg-[var(--tile)] flex items-center justify-center text-[var(--ink)] shrink-0">
-                      <Monitor size={20} strokeWidth={1.8} aria-hidden="true" />
-                    </div>
-                    <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
-                      <div className="t-card text-[var(--ink)]">{dev.label}</div>
-                      <div className="t-cap text-[var(--muted)] tabular-nums">
-                        ID: {dev.hardwareId} · {new Date(dev.registeredAt).toLocaleDateString()}
+              {devices.map((dev) => {
+                const isThisBrowser = dev.hardwareId === currentBrowserHwId;
+                return (
+                  <div key={dev.id} data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex items-center justify-between gap-[var(--s4,16px)]">
+                    <div className="flex items-center gap-[var(--card-head-gap,12px)]">
+                      <div data-sq="tile" className="w-9 h-9 bg-[var(--tile)] flex items-center justify-center text-[var(--ink)] shrink-0">
+                        <Monitor size={20} strokeWidth={1.8} aria-hidden="true" />
+                      </div>
+                      <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
+                        <div className="t-card text-[var(--ink)]">{dev.label}</div>
+                        <div className="t-cap text-[var(--muted)] tabular-nums">
+                          ID: {dev.hardwareId} · {new Date(dev.registeredAt).toLocaleDateString()}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-[var(--s3,12px)]">
-                    <span className="t-small text-[var(--ok-fg)] font-semibold bg-[var(--ok-bg)] px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] rounded-full flex items-center gap-[var(--pill-gap,6px)]">
-                      <span className="w-[var(--pill-dot,6px)] h-[var(--pill-dot,6px)] rounded-full bg-[var(--ok-fg)]" />
-                      {language === 'ar' ? 'نشط' : language === 'fr' ? 'Actif' : 'Active'}
-                    </span>
-                    {devices.length > 1 && (
-                      <button
-                        type="button"
-                        disabled={isSettingsViewOnly}
-                        onClick={() => !isSettingsViewOnly && revokeDevice(dev.id)}
-                        className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center t-small text-rose-600 hover:text-rose-700 cursor-pointer rounded-full hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                        title={language === 'ar' ? 'حذف' : language === 'fr' ? 'Révoquer' : 'Revoke'}
-                      >
-                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                    )}
+                    <div className="flex items-center gap-[var(--s3,12px)]">
+                      {isThisBrowser ? (
+                        <span className="t-small text-[var(--brand-text)] font-semibold bg-[var(--atr-hl)] px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] rounded-full inline-flex items-center">
+                          {language === 'ar' ? 'هذا المتصفح' : language === 'fr' ? 'Ce navigateur' : 'This Browser'}
+                        </span>
+                      ) : (
+                        <span className="t-cap text-[var(--muted)] bg-[var(--panel)] px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] rounded-full inline-flex items-center">
+                          {language === 'ar' ? 'مسجّل' : language === 'fr' ? 'Enregistré' : 'Registered'}
+                        </span>
+                      )}
+                      {devices.length > 1 && (
+                        <button
+                          type="button"
+                          disabled={isSettingsViewOnly}
+                          onClick={() => !isSettingsViewOnly && revokeDevice(dev.id)}
+                          className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center t-small text-rose-600 hover:text-rose-700 cursor-pointer rounded-full hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          title={language === 'ar' ? 'حذف' : language === 'fr' ? 'Révoquer' : 'Revoke'}
+                        >
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </SettingsAccordionRow>
         </div>
@@ -2872,6 +3063,91 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </form>
       </Modal>
 
+      {/* Edit Branch Modal */}
+      <Modal
+        isOpen={Boolean(editingBranch)}
+        onClose={() => {
+          setEditingBranch(null);
+          setEditBranchError(null);
+        }}
+        title={language === 'ar' ? 'تعديل الفرع' : language === 'fr' ? 'Modifier la succursale' : 'Edit Branch'}
+      >
+        {editingBranch && (
+          <form onSubmit={handleSaveBranchEdit} className="flex flex-col gap-[var(--modal-gap,20px)]">
+            {editBranchError && (
+              <div
+                data-sq="card"
+                style={{ '--sq-stroke': 'rgba(244,63,94,0.4)' } as React.CSSProperties}
+                className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 t-cap"
+              >
+                {editBranchError}
+              </div>
+            )}
+
+            <LabelInput
+              field="EditBranchName"
+              label={language === 'ar' ? 'اسم الفرع *' : language === 'fr' ? 'Nom *' : 'Branch Name *'}
+              required
+              value={editingBranch.name}
+              onChange={(v) => setEditingBranch((prev) => (prev ? { ...prev, name: v } : prev))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--card-gap,12px)]">
+              <LabelInput
+                field="EditBranchCode"
+                label={language === 'ar' ? 'الرمز *' : language === 'fr' ? 'Code *' : 'Code *'}
+                required
+                value={editingBranch.code}
+                onChange={(v) => setEditingBranch((prev) => (prev ? { ...prev, code: v } : prev))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field="EditBranchPhone"
+                label={language === 'ar' ? 'الهاتف' : language === 'fr' ? 'Téléphone' : 'Phone'}
+                type="tel"
+                value={editingBranch.phone}
+                onChange={(v) => setEditingBranch((prev) => (prev ? { ...prev, phone: v } : prev))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            </div>
+
+            <LabelInput
+              field="EditBranchAddress"
+              label={language === 'ar' ? 'العنوان' : language === 'fr' ? 'Adresse' : 'Address'}
+              value={editingBranch.address}
+              onChange={(v) => setEditingBranch((prev) => (prev ? { ...prev, address: v } : prev))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+
+            <div className="flex justify-end gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
+                onClick={() => {
+                  setEditingBranch(null);
+                  setEditBranchError(null);
+                }}
+              >
+                {language === 'ar' ? 'إلغاء' : language === 'fr' ? 'Annuler' : 'Cancel'}
+              </Button>
+              <AtriumButton type="submit" size="md">
+                {language === 'ar' ? 'حفظ' : language === 'fr' ? 'Enregistrer' : 'Save'}
+              </AtriumButton>
+            </div>
+          </form>
+        )}
+      </Modal>
+
       {/* Restore Database Modal */}
       <Modal
         isOpen={isRestoreModalOpen}
@@ -2879,9 +3155,79 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           setIsRestoreModalOpen(false);
           setPendingBackupContent(null);
           setPendingBackupMeta(null);
+          setPendingEncryptedEnvelope(null);
+          setRestorePassphrase('');
+          setRestoreDecryptError(null);
         }}
         title={language === 'ar' ? 'استعادة قاعدة البيانات من النسخة الاحتياطية' : language === 'fr' ? 'Restaurer la base de données' : 'Restore Database from Backup'}
       >
+        {pendingEncryptedEnvelope && !pendingBackupMeta ? (
+          <form onSubmit={(e) => void handleDecryptPendingBackup(e)} className="flex flex-col gap-[var(--modal-gap,20px)]">
+            <div
+              data-sq="card"
+              className="p-[var(--s4,16px)] bg-[var(--panel)] flex items-start gap-[var(--s3,12px)]"
+            >
+              <Shield size={20} strokeWidth={1.8} className="text-[var(--brand-text)] shrink-0" aria-hidden="true" />
+              <div className="flex flex-col gap-[var(--s1,4px)]">
+                <p className="t-label font-semibold text-[var(--ink)]">
+                  {language === 'ar'
+                    ? 'نسخة احتياطية مشفرة (AES-256-GCM)'
+                    : language === 'fr'
+                    ? 'Sauvegarde chiffrée (AES-256-GCM)'
+                    : 'Encrypted Backup Detected (AES-256-GCM)'}
+                </p>
+                <p className="t-cap text-[var(--muted)]">
+                  {language === 'ar'
+                    ? 'أدخل كلمة المرور لفك التشفير ومعاينة المحتوى قبل الاستعادة.'
+                    : language === 'fr'
+                    ? 'Entrez le mot de passe pour déchiffrer et vérifier la sauvegarde.'
+                    : 'Enter the export passphrase to decrypt and validate this snapshot before restoring.'}
+                </p>
+              </div>
+            </div>
+
+            {restoreDecryptError && (
+              <div
+                data-sq="card"
+                style={{ '--sq-stroke': 'rgba(244,63,94,0.4)' } as React.CSSProperties}
+                className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 t-cap"
+              >
+                {restoreDecryptError}
+              </div>
+            )}
+
+            <LabelInput
+              field="RestorePassphrase"
+              label={language === 'ar' ? 'كلمة مرور فك التشفير *' : language === 'fr' ? 'Mot de passe de déchiffrement *' : 'Decryption Passphrase *'}
+              required
+              type="password"
+              value={restorePassphrase}
+              onChange={setRestorePassphrase}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+
+            <div className="flex justify-end gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
+                onClick={() => {
+                  setIsRestoreModalOpen(false);
+                  setPendingEncryptedEnvelope(null);
+                  setRestorePassphrase('');
+                  setRestoreDecryptError(null);
+                }}
+              >
+                {language === 'ar' ? 'إلغاء' : language === 'fr' ? 'Annuler' : 'Cancel'}
+              </Button>
+              <AtriumButton type="submit" size="md">
+                {language === 'ar' ? 'فك التشفير والمعاينة' : language === 'fr' ? 'Déchiffrer et prévisualiser' : 'Decrypt & Preview'}
+              </AtriumButton>
+            </div>
+          </form>
+        ) : (
         <div className="flex flex-col gap-[var(--modal-gap,20px)]">
           <div
             data-sq="card"
@@ -2943,7 +3289,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
                 <div className="flex justify-between py-[var(--s1,4px)]">
                   <span className="text-[var(--text-2)]">
-                    {language === 'ar' ? 'الأعضاء / جهات الاتصال:' : language === 'fr' ? 'Membres / Contacts :' : 'Members / Contacts:'}
+                    {language === 'ar' ? 'جهات الاتصال / العملاء:' : language === 'fr' ? 'Contacts / Clients :' : 'Contacts / Clients:'}
                   </span>
                   <span className="t-small font-semibold text-[var(--text-1)] tabular-nums">
                     {pendingBackupMeta.membersCount} {language === 'ar' ? 'سجل' : language === 'fr' ? 'enregistrements' : 'records'}
@@ -2984,6 +3330,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 setIsRestoreModalOpen(false);
                 setPendingBackupContent(null);
                 setPendingBackupMeta(null);
+                setPendingEncryptedEnvelope(null);
+                setRestorePassphrase('');
+                setRestoreDecryptError(null);
               }}
             >
               {language === 'ar' ? 'إلغاء' : language === 'fr' ? 'Annuler' : 'Cancel'}
@@ -2997,6 +3346,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </AtriumButton>
           </div>
         </div>
+        )}
       </Modal>
 
       </TabTransitionPanel>

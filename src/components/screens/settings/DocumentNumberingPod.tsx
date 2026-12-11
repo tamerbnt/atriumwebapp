@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronRight,
   Coins,
@@ -25,12 +25,14 @@ import type {
   DocumentResetCadence,
 } from '../../../types/index';
 import { isExecutiveRole } from '../../../utils/businessConfig';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import {
   buildDefaultNumberingSeriesForBusiness,
   formatDocumentNumberPattern,
   getCategoryGovernanceBlueprint,
   resolveNextSeriesPreview,
 } from '../../../utils/organizationGovernanceEngine';
+import { resolveOrganizationContextForCategory } from '../../../utils/settingsPolicyResolver';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -76,14 +78,32 @@ export const DocumentNumberingPod: React.FC = () => {
   const branchCode = (currentBranch?.code || currentBranch?.name || 'HQ').slice(0, 6);
   const blueprint = getCategoryGovernanceBlueprint(currentBusiness.category);
 
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
+    [currentBusiness.category, currentBusinessConfig]
+  );
+  const orgContext = useMemo(
+    () =>
+      resolveOrganizationContextForCategory({
+        category: currentBusiness.category,
+        config: currentBusinessConfig,
+        capabilities,
+      }),
+    [currentBusiness.category, currentBusinessConfig, capabilities]
+  );
+  const allowedDomainsSet = useMemo(
+    () => new Set<DocumentNumberingDomain>(orgContext.allowedNumberingDomains),
+    [orgContext.allowedNumberingDomains]
+  );
+
   const seriesList = useMemo(
     () =>
       buildDefaultNumberingSeriesForBusiness({
         businessId: currentBusiness.id,
         category: currentBusiness.category,
         existing: currentBusinessConfig.numberingSeries,
-      }),
-    [currentBusiness.id, currentBusiness.category, currentBusinessConfig.numberingSeries]
+      }).filter((s) => allowedDomainsSet.has(s.domain)),
+    [currentBusiness.id, currentBusiness.category, currentBusinessConfig.numberingSeries, allowedDomainsSet]
   );
 
   const [query, setQuery] = useState('');
@@ -94,6 +114,18 @@ export const DocumentNumberingPod: React.FC = () => {
   const [draftDigits, setDraftDigits] = useState(5);
   const [draftNextNumber, setDraftNextNumber] = useState(1);
   const [draftCadence, setDraftCadence] = useState<DocumentResetCadence>('annual');
+
+  useEffect(() => {
+    setDomainFilter('all');
+    setQuery('');
+    setEditingSeries(null);
+  }, [currentBusiness.id, currentBusiness.category]);
+
+  useEffect(() => {
+    if (domainFilter !== 'all' && !allowedDomainsSet.has(domainFilter)) {
+      setDomainFilter('all');
+    }
+  }, [domainFilter, allowedDomainsSet]);
 
   const usedCount = useMemo(
     () => seriesList.filter((s) => (s.usedCount || 0) > 0).length,
@@ -127,8 +159,9 @@ export const DocumentNumberingPod: React.FC = () => {
   }, [seriesList, domainFilter, query, branchCode, currentBusinessConfig.fiscalCalendar]);
 
   const groupedByDomain = useMemo(() => {
+    const allowedOrder = DOMAIN_ORDER.filter((d) => allowedDomainsSet.has(d));
     const map = new Map<DocumentNumberingDomain, DocumentNumberingSeries[]>();
-    for (const d of DOMAIN_ORDER) {
+    for (const d of allowedOrder) {
       map.set(d, []);
     }
     for (const item of filteredSeries) {
@@ -136,10 +169,10 @@ export const DocumentNumberingPod: React.FC = () => {
       arr.push(item);
       map.set(item.domain, arr);
     }
-    return DOMAIN_ORDER.map((d) => ({ domain: d, items: map.get(d) || [] })).filter(
-      (g) => g.items.length > 0
-    );
-  }, [filteredSeries]);
+    return allowedOrder
+      .map((d) => ({ domain: d, items: map.get(d) || [] }))
+      .filter((g) => g.items.length > 0);
+  }, [filteredSeries, allowedDomainsSet]);
 
   const domainMeta = (domain: DocumentNumberingDomain) => {
     switch (domain) {
@@ -303,20 +336,22 @@ export const DocumentNumberingPod: React.FC = () => {
                 { id: 'stock', label: L('Stock', 'Stock', 'المخزون') },
                 { id: 'expenses', label: L('Expenses', 'Dépenses', 'المصاريف') },
               ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setDomainFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-[8px] t-cap font-medium transition-colors cursor-pointer ${
-                  domainFilter === tab.id
-                    ? 'bg-[var(--pri)] text-[var(--on-pri)]'
-                    : 'bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)] border border-[var(--line)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            )
+              .filter((tab) => tab.id === 'all' || allowedDomainsSet.has(tab.id))
+              .map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setDomainFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-[8px] t-cap font-medium transition-colors cursor-pointer ${
+                    domainFilter === tab.id
+                      ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                      : 'bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)] border border-[var(--line)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
           </div>
         </div>
 

@@ -11,7 +11,6 @@ import {
   CFO_EXECUTIVE_APPROVAL_ACTION_KEYS,
   getAuditorBlockedMessage,
   isBlockedResultShape,
-  LAW_18_07_ACTION_KEYS,
   STORE_PASSTHROUGH_ACTION_KEYS,
 } from '../utils/auditorGuard';
 import {
@@ -454,7 +453,6 @@ import {
   buildResetRoleScreenAccessSettings,
   buildUpdatedRoleScreenAccessSettings,
   getScreenAccessMode,
-  isLaw1807OnlySettingsRole,
   resolveSemanticRoute,
 } from '../utils/routePermissions';
 import {
@@ -835,11 +833,14 @@ import {
   REMINDER_EVENT_CATALOG,
   getDefaultReminderQuietHours,
   getDefaultReminderRules,
+  getEligibleReminderEventsForCategory,
   isWithinQuietHours,
   scanStateForReminderCandidates,
   planReminderDispatches,
   type ReminderScanInput,
 } from '../utils/reminderEngine';
+import { resolveCategoryCapabilities } from '../utils/categoryCapabilities';
+import { isRemindersEligibleCategory } from '../utils/settingsPolicyResolver';
 import {
   evaluateMemberCheckIn,
   CheckInEvaluationResult,
@@ -864,25 +865,18 @@ import {
   type ReorderSuggestion,
 } from '../utils/wmsEngine';
 import {
-  executeChunkedImportCommit,
-  runImportDryRun,
-  type ImportDryRunResult,
-  type NormalizedImportRecord,
-} from '../utils/dataImportEngine';
-import {
   buildOtpAuthUri,
-  buildPersonalDataExportPayload,
   consumeRecoveryCode,
   createDefaultSecurityPolicy,
   evaluatePinAttemptLockout,
   generateRecoveryCodes,
   generateTotpSecretBase32,
   hashSecurityCode,
-  isSensitiveVerticalScreen,
   maskTotpSecret,
   recordFailedPinAttempt,
   verifyTotpToken,
 } from '../utils/securityPolicy';
+import { getOrCreateBrowserTerminalHardwareId } from '../utils/terminalBinding';
 import {
   buildDefaultApprovalRules,
   buildDefaultPrintTemplate,
@@ -4771,15 +4765,25 @@ function resolveSubRolesForUserGlobal(user: CurrentUser) {
 async function issueActingStaffTokenFromServer(params: {
   businessId: string;
   branchId?: string;
+  terminalId?: string;
   staffId: string;
   staffName: string;
   role: string;
   roleRank: number;
   verifiedPinMatch: boolean;
   pin?: string;
+  maxAttempts?: number;
+  lockoutSeconds?: number;
 }) {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
   try {
+    const policy = selectCurrentSecurityPolicyFromState(globalState);
+    const resolvedPayload = {
+      ...params,
+      terminalId: params.terminalId || getOrCreateBrowserTerminalHardwareId(),
+      maxAttempts: params.maxAttempts ?? policy.pinLockMaxAttempts,
+      lockoutSeconds: params.lockoutSeconds ?? policy.pinLockoutSeconds,
+    };
     const supabaseClient = getSupabaseClient();
     const sessionRes = supabaseClient ? await supabaseClient.auth.getSession().catch(() => null) : null;
     const accessToken = sessionRes?.data?.session?.access_token;
@@ -4789,7 +4793,7 @@ async function issueActingStaffTokenFromServer(params: {
         'Content-Type': 'application/json',
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-      body: JSON.stringify(params),
+      body: JSON.stringify(resolvedPayload),
     });
     const data = (await resp.json().catch(() => ({}))) as {
       ok?: boolean;
@@ -8434,9 +8438,30 @@ export function validateBackupSnapshot(
     'rentalBookings',
     'eduStudents',
     'eduCohorts',
+    'eduEnrollments',
     'pmProjects',
     'commercialDocs',
     'purchaseDocs',
+    'unifiedDocuments',
+    'unifiedPayments',
+    'crmParties',
+    'expenses',
+    'employees',
+    'garageVehicles',
+    'garageRepairOrders',
+    'reProperties',
+    'reLeases',
+    'medicalPatients',
+    'medicalConsultations',
+    'logisticsShipments',
+    'legalCases',
+    'contractorProjects',
+    'contractorSituations',
+    'mfgBomRecipes',
+    'mfgOrders',
+    'agriParcels',
+    'agriCropCycles',
+    'agriLivestock',
     'categoryFormules',
   ] as const;
 
@@ -19109,6 +19134,29 @@ function createAtriumActions() {
   };
 
   const registerDevice = (label: string, hardwareId: string) => {
+    const cleanHwId = hardwareId.trim();
+    const cleanLabel = label.trim() || 'Terminal';
+    const existingForBranch = (globalState.devices || []).find(
+      (d) => d.hardwareId === cleanHwId && d.branchId === globalState.currentBranchId
+    );
+    if (existingForBranch) {
+      const nowIso = new Date().toISOString();
+      const updatedDevice: Device = {
+        ...existingForBranch,
+        label: cleanLabel,
+        isActive: true,
+        lastSeenAt: nowIso,
+      };
+      globalState = {
+        ...globalState,
+        devices: (globalState.devices || []).map((d) =>
+          d.id === existingForBranch.id ? updatedDevice : d
+        ),
+      };
+      notify();
+      return;
+    }
+
     const plan = globalState.subscription?.plan || INITIAL_PLANS[0];
     const deviceQuota = checkQuota((globalState.devices || []).length, plan?.maxDevices || 1);
     if (!deviceQuota.isAllowed) {
@@ -19121,8 +19169,8 @@ function createAtriumActions() {
       id: `dev_${Date.now()}`,
       accountId: globalState.account.id,
       branchId: globalState.currentBranchId,
-      label,
-      hardwareId,
+      label: cleanLabel,
+      hardwareId: cleanHwId,
       isActive: true,
       lastSeenAt: new Date().toISOString(),
       registeredAt: new Date().toISOString(),
@@ -19352,7 +19400,65 @@ function createAtriumActions() {
 
   const resolveSubRolesForUser = resolveSubRolesForUserGlobal;
 
-  const login = (identifier: string, password?: string) => {
+  const verifyOwner2faForCandidate = (
+    candidateUser: CurrentUser,
+    totpOrRecoveryCode?: string
+  ):
+    | {
+        ok: true;
+        updatedPolicyRecoveryHashes: string[] | null;
+      }
+    | {
+        ok: false;
+        requires2fa: true;
+        matchedUserName: string;
+        message?: string;
+      } => {
+    const policy = selectCurrentSecurityPolicyFromState(globalState);
+    const isOwnerCandidate =
+      isExecutiveRole(candidateUser.role, candidateUser.roleRank) || candidateUser.roleRank >= 8;
+    if (!isOwnerCandidate || !policy.owner2faEnabled) {
+      return { ok: true, updatedPolicyRecoveryHashes: null };
+    }
+    const code = (totpOrRecoveryCode || '').trim();
+    if (!code) {
+      return {
+        ok: false,
+        requires2fa: true,
+        matchedUserName: candidateUser.fullName,
+      };
+    }
+    const nowMs = Date.now();
+    const validTotp =
+      Boolean(policy.owner2faVerifier) && verifyTotpToken(policy.owner2faVerifier!, code, nowMs);
+    const rec = consumeRecoveryCode(code, policy.owner2faRecoveryHashes || []);
+    if (!validTotp && !rec.matched) {
+      const lang = globalState.language || 'fr';
+      return {
+        ok: false,
+        requires2fa: true,
+        matchedUserName: candidateUser.fullName,
+        message:
+          lang === 'ar'
+            ? 'رمز التحقق الثنائي أو رمز الاسترداد غير صحيح.'
+            : lang === 'en'
+            ? 'Invalid 2FA authenticator or recovery code.'
+            : 'Code 2FA ou code de récupération invalide.',
+      };
+    }
+    return {
+      ok: true,
+      updatedPolicyRecoveryHashes: rec.matched ? rec.remainingHashes : null,
+    };
+  };
+
+  const login = (identifier: string, password?: string, totpOrRecoveryCode?: string): {
+    success: boolean;
+    user?: CurrentUser;
+    requires2fa?: boolean;
+    matchedUserName?: string;
+    message?: string;
+  } => {
     const cleanInput = identifier.trim().toLowerCase();
     const norm = normalizePhone(identifier);
     if (!isDemoModeEnabled() && (!password || !password.trim())) {
@@ -19398,15 +19504,41 @@ function createAtriumActions() {
         branchId: staffMatch.facilityId,
         pinCode: staffMatch.pinCode,
       };
+      const twoFaCheck = verifyOwner2faForCandidate(user, totpOrRecoveryCode);
+      if (!twoFaCheck.ok) {
+        return {
+          success: false,
+          requires2fa: twoFaCheck.requires2fa,
+          matchedUserName: twoFaCheck.matchedUserName,
+          message: twoFaCheck.message,
+        };
+      }
+      const bizId = globalState.currentBusinessId || 'default';
+      const currentPolicy = selectCurrentSecurityPolicyFromState(globalState);
+      const nextPolicies =
+        twoFaCheck.updatedPolicyRecoveryHashes !== null
+          ? {
+              ...(globalState.securityPolicyByBusiness || {}),
+              [bizId]: {
+                ...currentPolicy,
+                owner2faRecoveryHashes: twoFaCheck.updatedPolicyRecoveryHashes,
+                updatedAt: new Date().toISOString(),
+              },
+            }
+          : globalState.securityPolicyByBusiness;
       globalState = {
         ...globalState,
         currentUser: user,
         isAuthenticated: true,
+        securityPolicyByBusiness: nextPolicies,
         ...resolveSubRolesForUser(user),
       };
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
       notify();
+      if (twoFaCheck.updatedPolicyRecoveryHashes !== null && isSupabaseConfigured() && nextPolicies?.[bizId]) {
+        securityService.upsertSecurityPolicy(nextPolicies[bizId], user.id).catch(() => {});
+      }
       return { success: true, user };
     }
 
@@ -19428,15 +19560,41 @@ function createAtriumActions() {
         roleRank: 8,
         pinCode: '1234',
       };
+      const twoFaCheck = verifyOwner2faForCandidate(ownerUser, totpOrRecoveryCode);
+      if (!twoFaCheck.ok) {
+        return {
+          success: false,
+          requires2fa: twoFaCheck.requires2fa,
+          matchedUserName: twoFaCheck.matchedUserName,
+          message: twoFaCheck.message,
+        };
+      }
+      const bizId = globalState.currentBusinessId || 'default';
+      const currentPolicy = selectCurrentSecurityPolicyFromState(globalState);
+      const nextPolicies =
+        twoFaCheck.updatedPolicyRecoveryHashes !== null
+          ? {
+              ...(globalState.securityPolicyByBusiness || {}),
+              [bizId]: {
+                ...currentPolicy,
+                owner2faRecoveryHashes: twoFaCheck.updatedPolicyRecoveryHashes,
+                updatedAt: new Date().toISOString(),
+              },
+            }
+          : globalState.securityPolicyByBusiness;
       globalState = {
         ...globalState,
         currentUser: ownerUser,
         isAuthenticated: true,
+        securityPolicyByBusiness: nextPolicies,
         ...resolveSubRolesForUser(ownerUser),
       };
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
       notify();
+      if (twoFaCheck.updatedPolicyRecoveryHashes !== null && isSupabaseConfigured() && nextPolicies?.[bizId]) {
+        securityService.upsertSecurityPolicy(nextPolicies[bizId], ownerUser.id).catch(() => {});
+      }
       return { success: true, user: ownerUser };
     }
 
@@ -19453,9 +19611,43 @@ function createAtriumActions() {
     };
   };
 
-  const loginWithPin = (pin: string) => {
+  const loginWithPin = (pin: string, totpOrRecoveryCode?: string): {
+    success: boolean;
+    user?: CurrentUser;
+    requires2fa?: boolean;
+    locked?: boolean;
+    remainingSeconds?: number;
+    matchedUserName?: string;
+    message?: string;
+  } => {
+    const bizId = globalState.currentBusinessId || 'default';
+    const policy = selectCurrentSecurityPolicyFromState(globalState);
+    const tracker = globalState.pinAttemptTrackerByBusiness?.[bizId];
+    const nowMs = Date.now();
+    const lockCheck = evaluatePinAttemptLockout(
+      tracker,
+      policy.pinLockMaxAttempts,
+      policy.pinLockoutSeconds,
+      nowMs
+    );
+    if (lockCheck.isLocked) {
+      const lang = globalState.language || 'fr';
+      return {
+        success: false,
+        locked: true,
+        remainingSeconds: lockCheck.remainingSeconds,
+        message:
+          lang === 'ar'
+            ? `تم قفل محاولات PIN مؤقتاً (${lockCheck.remainingSeconds} ثانية).`
+            : lang === 'en'
+            ? `PIN attempts temporarily locked (${lockCheck.remainingSeconds}s remaining).`
+            : `Tentatives PIN bloquées temporairement (${lockCheck.remainingSeconds}s).`,
+      };
+    }
+
     const cleanPin = pin.trim();
     const staffMatch = globalState.staff.find((s) => s.pinCode === cleanPin);
+    let candidateUser: CurrentUser | null = null;
     if (staffMatch) {
       if (
         (staffMatch.status === 'frozen' || staffMatch.status === 'terminated') &&
@@ -19472,7 +19664,7 @@ function createAtriumActions() {
               : 'Ce compte est actuellement suspendu ou désactivé.',
         };
       }
-      const user: CurrentUser = {
+      candidateUser = {
         id: staffMatch.id,
         fullName: staffMatch.fullName,
         email: staffMatch.email,
@@ -19481,25 +19673,11 @@ function createAtriumActions() {
         branchId: staffMatch.facilityId,
         pinCode: staffMatch.pinCode,
       };
-      globalState = {
-        ...globalState,
-        currentUser: user,
-        isAuthenticated: true,
-        isFastSwitchOpen: false,
-        activeScreen: 'home',
-        ...resolveSubRolesForUser(user),
-      };
-      syncResolvedMotionTierFromGlobalState();
-      syncResolvedSoundPrefFromGlobalState();
-      notify();
-      return { success: true, user };
-    }
-
-    if (cleanPin === '1234' && isDemoModeEnabled()) {
+    } else if (cleanPin === '1234' && isDemoModeEnabled()) {
       const ownerStaffId =
         globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
         DEMO_SEED_OWNER_STAFF_ID;
-      const ownerUser: CurrentUser = {
+      candidateUser = {
         id: ownerStaffId,
         fullName: globalState.account.fullName,
         email: globalState.account.email,
@@ -19507,21 +19685,133 @@ function createAtriumActions() {
         roleRank: 8,
         pinCode: '1234',
       };
-      globalState = {
-        ...globalState,
-        currentUser: ownerUser,
-        isAuthenticated: true,
-        isFastSwitchOpen: false,
-        activeScreen: 'home',
-        ...resolveSubRolesForUser(ownerUser),
-      };
-      syncResolvedMotionTierFromGlobalState();
-      syncResolvedSoundPrefFromGlobalState();
-      notify();
-      return { success: true, user: ownerUser };
     }
 
-    return { success: false, message: 'Invalid 4-digit PIN code. (Try 1234 for Owner, 5566 for Manager, 9988 for Cashier)' };
+    if (!candidateUser) {
+      const nextTracker = recordFailedPinAttempt(
+        tracker,
+        policy.pinLockMaxAttempts,
+        policy.pinLockoutSeconds,
+        nowMs
+      );
+      const nextLock = evaluatePinAttemptLockout(
+        nextTracker,
+        policy.pinLockMaxAttempts,
+        policy.pinLockoutSeconds,
+        nowMs
+      );
+      globalState = {
+        ...globalState,
+        pinAttemptTrackerByBusiness: {
+          ...(globalState.pinAttemptTrackerByBusiness || {}),
+          [bizId]: nextTracker,
+        },
+      };
+      notify();
+      void issueActingStaffTokenFromServer({
+        businessId: bizId,
+        branchId: globalState.currentBranchId,
+        staffId: '',
+        staffName: '',
+        role: 'Staff',
+        roleRank: 1,
+        verifiedPinMatch: false,
+        maxAttempts: policy.pinLockMaxAttempts,
+        lockoutSeconds: policy.pinLockoutSeconds,
+      });
+      return {
+        success: false,
+        locked: nextLock.isLocked,
+        remainingSeconds: nextLock.remainingSeconds,
+        message: nextLock.isLocked
+          ? `Too many failed PIN attempts. Locked for ${nextLock.remainingSeconds}s.`
+          : 'Invalid 4-digit PIN code.',
+      };
+    }
+
+    const twoFaCheck = verifyOwner2faForCandidate(candidateUser, totpOrRecoveryCode);
+    if (!twoFaCheck.ok) {
+      if (twoFaCheck.message) {
+        const nextTracker = recordFailedPinAttempt(
+          tracker,
+          policy.pinLockMaxAttempts,
+          policy.pinLockoutSeconds,
+          nowMs
+        );
+        const nextLock = evaluatePinAttemptLockout(
+          nextTracker,
+          policy.pinLockMaxAttempts,
+          policy.pinLockoutSeconds,
+          nowMs
+        );
+        globalState = {
+          ...globalState,
+          pinAttemptTrackerByBusiness: {
+            ...(globalState.pinAttemptTrackerByBusiness || {}),
+            [bizId]: nextTracker,
+          },
+        };
+        notify();
+        return {
+          success: false,
+          requires2fa: true,
+          locked: nextLock.isLocked,
+          remainingSeconds: nextLock.remainingSeconds,
+          matchedUserName: twoFaCheck.matchedUserName,
+          message: twoFaCheck.message,
+        };
+      }
+      return {
+        success: false,
+        requires2fa: true,
+        matchedUserName: twoFaCheck.matchedUserName,
+      };
+    }
+
+    const nextPolicies =
+      twoFaCheck.updatedPolicyRecoveryHashes !== null
+        ? {
+            ...(globalState.securityPolicyByBusiness || {}),
+            [bizId]: {
+              ...policy,
+              owner2faRecoveryHashes: twoFaCheck.updatedPolicyRecoveryHashes,
+              updatedAt: new Date(nowMs).toISOString(),
+            },
+          }
+        : globalState.securityPolicyByBusiness;
+
+    globalState = {
+      ...globalState,
+      currentUser: candidateUser,
+      isAuthenticated: true,
+      isFastSwitchOpen: false,
+      activeScreen: 'home',
+      securityPolicyByBusiness: nextPolicies,
+      pinAttemptTrackerByBusiness: {
+        ...(globalState.pinAttemptTrackerByBusiness || {}),
+        [bizId]: { failedAttempts: 0 },
+      },
+      ...resolveSubRolesForUser(candidateUser),
+    };
+    syncResolvedMotionTierFromGlobalState();
+    syncResolvedSoundPrefFromGlobalState();
+    notify();
+    if (twoFaCheck.updatedPolicyRecoveryHashes !== null && isSupabaseConfigured() && nextPolicies?.[bizId]) {
+      securityService.upsertSecurityPolicy(nextPolicies[bizId], candidateUser.id).catch(() => {});
+    }
+    void issueActingStaffTokenFromServer({
+      businessId: bizId,
+      branchId: candidateUser.branchId || globalState.currentBranchId,
+      staffId: candidateUser.id,
+      staffName: candidateUser.fullName,
+      role: candidateUser.role,
+      roleRank: candidateUser.roleRank,
+      verifiedPinMatch: true,
+      pin: cleanPin,
+      maxAttempts: policy.pinLockMaxAttempts,
+      lockoutSeconds: policy.pinLockoutSeconds,
+    });
+    return { success: true, user: candidateUser };
   };
 
   const switchStaffUser = (staffId: string) => {
@@ -33888,8 +34178,20 @@ function createAtriumActions() {
     const docDate = input.docDate || new Date().toISOString().slice(0, 10);
     const cfg = globalState.businessConfigs?.[ctx.businessId];
     const docDateEval = evaluateFiscalDatePolicy(docDate, cfg, globalState.language);
+    if (docDateEval.blocked) {
+      showToast({
+        type: 'error',
+        title: ul('Closed Fiscal Period', 'Période clôturée (Strict)', 'فترة مالية مغلقة'),
+        message: docDateEval.message,
+      });
+      throw new Error(docDateEval.code || 'STRICT_CLOSURE_BLOCKED');
+    }
     if (docDateEval.severity !== 'ok') {
-      console.info('[store] Non-blocking fiscal date audit notice on document:', docDateEval.code, docDate);
+      showToast({
+        type: 'warning',
+        title: ul('Fiscal Date Notice', 'Alerte date comptable', 'تنبيه التاريخ المالي'),
+        message: docDateEval.message,
+      });
     }
 
     const before = captureStoreSlices(['unifiedDocuments']);
@@ -34401,8 +34703,20 @@ function createAtriumActions() {
     const paymentDate = input.paymentDate || new Date().toISOString().slice(0, 10);
     const cfg = globalState.businessConfigs?.[ctx.businessId];
     const payDateEval = evaluateFiscalDatePolicy(paymentDate, cfg, globalState.language);
+    if (payDateEval.blocked) {
+      showToast({
+        type: 'error',
+        title: ul('Closed Fiscal Period', 'Période clôturée (Strict)', 'فترة مالية مغلقة'),
+        message: payDateEval.message,
+      });
+      return null;
+    }
     if (payDateEval.severity !== 'ok') {
-      console.info('[store] Non-blocking fiscal date audit notice on payment:', payDateEval.code, paymentDate);
+      showToast({
+        type: 'warning',
+        title: ul('Fiscal Date Notice', 'Alerte date comptable', 'تنبيه التاريخ المالي'),
+        message: payDateEval.message,
+      });
     }
 
     const method = normalizeUnifiedPaymentMethod(input.method);
@@ -34741,16 +35055,22 @@ function createAtriumActions() {
     const businessPeriods = (globalState.scfPeriods || []).filter(
       (p) => p.businessId === businessId
     );
-    const legacyClosedMonths =
-      globalState.businessConfigs?.[businessId]?.accountingPeriodClosedMonths || [];
+    const bizConfigForScf = globalState.businessConfigs?.[businessId];
+    const legacyClosedMonths = bizConfigForScf?.accountingPeriodClosedMonths || [];
     const periodClosed = isScfPeriodClosed(entryDate, businessPeriods, legacyClosedMonths);
+    const fiscalEval = evaluateFiscalDatePolicy(entryDate, bizConfigForScf, globalState.language);
+    const fiscalBlocked = periodClosed || fiscalEval.blocked;
     const validation = validateScfJournalLines(draft.lines);
 
-    if (periodClosed || !validation.isValid) {
-      const errorCode = periodClosed
+    if (fiscalBlocked || !validation.isValid) {
+      const errorCode = fiscalEval.blocked
+        ? 'STRICT_CLOSURE_BLOCKED'
+        : periodClosed
         ? 'SCF_PERIOD_CLOSED'
         : validation.errorCode || 'SCF_ENTRY_UNBALANCED';
-      const errorMessage = periodClosed
+      const errorMessage = fiscalEval.blocked
+        ? fiscalEval.message
+        : periodClosed
         ? ul(
             `Accounting period ${periodKey} is closed`,
             `La période comptable ${periodKey} est clôturée`,
@@ -36225,6 +36545,17 @@ function createAtriumActions() {
   // =========================================================================
   // PHASE 2 STEP 4 (6.5): REMINDER & NOTIFICATION ENGINE
   // =========================================================================
+  const resolveEligibleReminderEventsForBiz = (businessId: string): ReminderEventType[] => {
+    const biz =
+      (globalState.businesses || []).find((b) => b.id === businessId) ||
+      selectCurrentBusinessFromState(globalState);
+    const cfg =
+      globalState.businessConfigs?.[businessId] ||
+      selectCurrentBusinessConfigFromState(globalState);
+    const caps = resolveCategoryCapabilities(cfg, biz.category);
+    return getEligibleReminderEventsForCategory(biz.category, caps);
+  };
+
   const ensureRemindersSeededForBusiness = (
     accountId: string,
     businessId: string,
@@ -36233,6 +36564,9 @@ function createAtriumActions() {
     const hasQh = (globalState.reminderQuietHoursConfigs || []).some(
       (q) => q.businessId === businessId && !q.deletedAt
     );
+    const eligibleEventTypes = resolveEligibleReminderEventsForBiz(businessId);
+    const eligibleSet = new Set(eligibleEventTypes);
+    const cfg = globalState.businessConfigs?.[businessId];
     const existingRules = (globalState.reminderRules || []).filter(
       (r) => r.businessId === businessId && !r.deletedAt
     );
@@ -36240,10 +36574,26 @@ function createAtriumActions() {
     const templates = (globalState.crmMessageTemplates || []).filter(
       (t) => t.businessId === businessId && !t.deletedAt
     );
-    const defaultRules = getDefaultReminderRules(accountId, businessId, branchId, templates);
+    const defaultRules = getDefaultReminderRules(
+      accountId,
+      businessId,
+      branchId,
+      templates,
+      new Date().toISOString(),
+      {
+        language: globalState.language || 'fr',
+        eligibleEventTypes,
+        categorySettings: cfg?.categorySettings,
+      }
+    );
     const missingRules = defaultRules.filter((dr) => !existingEventSet.has(dr.eventType));
+    const hasIneligibleRules = existingRules.some((r) => !eligibleSet.has(r.eventType));
 
-    if (!hasQh || missingRules.length > 0) {
+    if (!hasQh || missingRules.length > 0 || hasIneligibleRules) {
+      const nextBizRules = [
+        ...missingRules,
+        ...existingRules.filter((r) => eligibleSet.has(r.eventType)),
+      ];
       globalState = {
         ...globalState,
         reminderQuietHoursConfigs: hasQh
@@ -36252,10 +36602,10 @@ function createAtriumActions() {
               getDefaultReminderQuietHours(accountId, businessId),
               ...(globalState.reminderQuietHoursConfigs || []),
             ],
-        reminderRules:
-          missingRules.length > 0
-            ? [...missingRules, ...(globalState.reminderRules || [])]
-            : globalState.reminderRules,
+        reminderRules: [
+          ...nextBizRules,
+          ...(globalState.reminderRules || []).filter((r) => r.businessId !== businessId || r.deletedAt),
+        ],
       };
     }
   };
@@ -36323,6 +36673,8 @@ function createAtriumActions() {
     name?: string;
     isEnabled?: boolean;
     leadDays?: number;
+    graceDays?: number;
+    odometerBufferKm?: number;
     channels?: ReminderChannel[];
     templateId?: string;
     respectQuietHours?: boolean;
@@ -36336,6 +36688,14 @@ function createAtriumActions() {
       (r) => r.businessId === ctx.businessId && r.eventType === input.eventType && !r.deletedAt
     );
     const meta = REMINDER_EVENT_CATALOG.find((c) => c.eventType === input.eventType);
+    const lang = globalState.language || 'fr';
+    const localizedLabel = meta
+      ? lang === 'ar'
+        ? meta.labelAr
+        : lang === 'en'
+        ? meta.labelEn
+        : meta.labelFr
+      : input.eventType;
     const nextChannels =
       input.channels && input.channels.length > 0
         ? input.channels
@@ -36348,6 +36708,14 @@ function createAtriumActions() {
           isEnabled: input.isEnabled !== undefined ? input.isEnabled : existing.isEnabled,
           leadDays:
             input.leadDays !== undefined ? Math.max(0, Math.round(input.leadDays)) : existing.leadDays,
+          graceDays:
+            input.graceDays !== undefined
+              ? Math.max(0, Math.round(input.graceDays))
+              : existing.graceDays,
+          odometerBufferKm:
+            input.odometerBufferKm !== undefined
+              ? Math.max(0, Math.round(input.odometerBufferKm))
+              : existing.odometerBufferKm,
           channels: nextChannels,
           templateId:
             input.templateId !== undefined ? input.templateId || undefined : existing.templateId,
@@ -36368,9 +36736,17 @@ function createAtriumActions() {
           businessId: ctx.businessId,
           branchId: ctx.branchId,
           eventType: input.eventType,
-          name: input.name || meta?.labelFr || input.eventType,
+          name: input.name || localizedLabel,
           isEnabled: input.isEnabled ?? true,
           leadDays: input.leadDays ?? meta?.defaultLeadDays ?? 3,
+          graceDays:
+            input.graceDays !== undefined
+              ? Math.max(0, Math.round(input.graceDays))
+              : meta?.defaultGraceDays,
+          odometerBufferKm:
+            input.odometerBufferKm !== undefined
+              ? Math.max(0, Math.round(input.odometerBufferKm))
+              : meta?.defaultOdometerBufferKm,
           channels: nextChannels,
           templateId: input.templateId || undefined,
           respectQuietHours: input.respectQuietHours ?? true,
@@ -36401,6 +36777,8 @@ function createAtriumActions() {
   const resetReminderSeedForBusiness = (): ReminderRule[] => {
     const ctx = resolveUnifiedContext();
     ensureCrmTemplatesSeededForBusiness(ctx.accountId, ctx.businessId);
+    const eligibleEventTypes = resolveEligibleReminderEventsForBiz(ctx.businessId);
+    const cfg = globalState.businessConfigs?.[ctx.businessId];
     const templates = (globalState.crmMessageTemplates || []).filter(
       (t) => t.businessId === ctx.businessId && !t.deletedAt
     );
@@ -36408,7 +36786,13 @@ function createAtriumActions() {
       ctx.accountId,
       ctx.businessId,
       ctx.branchId,
-      templates
+      templates,
+      new Date().toISOString(),
+      {
+        language: globalState.language || 'fr',
+        eligibleEventTypes,
+        categorySettings: cfg?.categorySettings,
+      }
     );
     const defaultQh = getDefaultReminderQuietHours(ctx.accountId, ctx.businessId);
     globalState = {
@@ -36428,6 +36812,134 @@ function createAtriumActions() {
     return defaults;
   };
 
+  interface ExternalReminderDispatchJob {
+    logId: string;
+    commLogId?: string;
+    businessId: string;
+    partyId: string;
+    channel: 'whatsapp' | 'sms' | 'email';
+    recipientAddress: string;
+    subject: string;
+    body: string;
+    language: SupportedLanguage;
+  }
+
+  const dispatchExternalReminderBatch = async (jobs: ExternalReminderDispatchJob[]) => {
+    if (jobs.length === 0 || typeof fetch !== 'function') return;
+    let token: string | undefined;
+    try {
+      const supabaseClient = getSupabaseClient();
+      const sessionRes = supabaseClient ? await supabaseClient.auth.getSession() : null;
+      token = sessionRes?.data?.session?.access_token;
+    } catch {
+      token = undefined;
+    }
+
+    for (const job of jobs) {
+      let nextStatus: ReminderDeliveryStatus = 'failed';
+      let providerName = 'crm_dispatch_gateway';
+      let providerMessageId: string | undefined;
+      let errorCode: string | undefined = 'CRM_DISPATCH_FAILED';
+      let errorMessage: string | undefined = 'External gateway dispatch failed';
+
+      try {
+        const resp = await fetch('/api/crm/dispatch', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            businessId: job.businessId,
+            partyId: job.partyId,
+            channel: job.channel,
+            recipientAddress: job.recipientAddress,
+            subject: job.subject,
+            body: job.body,
+            language: job.language,
+          }),
+        });
+        const json = (await resp.json().catch(() => ({}))) as {
+          ok?: boolean;
+          configured?: boolean;
+          providerName?: string;
+          providerMessageId?: string;
+          errorCode?: string;
+          errorMessage?: string;
+          error?: string;
+        };
+        providerName = json.providerName || providerName;
+        if (resp.ok && json.ok) {
+          nextStatus = 'sent';
+          providerMessageId = json.providerMessageId;
+          errorCode = undefined;
+          errorMessage = undefined;
+        } else {
+          nextStatus = 'failed';
+          errorCode =
+            json.configured === false
+              ? 'CRM_GATEWAY_UNCONFIGURED'
+              : json.errorCode || 'CRM_DISPATCH_FAILED';
+          errorMessage = json.errorMessage || json.error || 'Gateway provider error';
+        }
+      } catch (err) {
+        nextStatus = 'failed';
+        errorCode = 'CRM_NETWORK_ERROR';
+        errorMessage = err instanceof Error ? err.message : 'Network error calling CRM dispatch';
+      }
+
+      const settledAt = new Date().toISOString();
+      let updatedLog: ReminderDeliveryLog | undefined;
+      let updatedComm: CrmCommunicationLog | undefined;
+
+      globalState = {
+        ...globalState,
+        reminderDeliveryLogs: (globalState.reminderDeliveryLogs || []).map((l) => {
+          if (l.id !== job.logId) return l;
+          updatedLog = {
+            ...l,
+            status: nextStatus,
+            deliveredAt: nextStatus === 'sent' ? settledAt : l.deliveredAt,
+            errorCode,
+            errorMessage,
+            updatedAt: settledAt,
+          };
+          return updatedLog;
+        }),
+        crmCommunicationLogs:
+          job.commLogId
+            ? (globalState.crmCommunicationLogs || []).map((c) => {
+                if (c.id !== job.commLogId) return c;
+                updatedComm = {
+                  ...c,
+                  status: nextStatus === 'sent' ? 'sent' : 'failed',
+                  providerName,
+                  providerMessageId,
+                  errorCode,
+                  errorMessage,
+                  sentAt: nextStatus === 'sent' ? settledAt : c.sentAt,
+                  lastAttemptAt: settledAt,
+                  updatedAt: settledAt,
+                };
+                return updatedComm;
+              })
+            : globalState.crmCommunicationLogs,
+      };
+      notify();
+
+      if (isSupabaseConfigured()) {
+        if (updatedLog) {
+          reminderService
+            .retryDeferredOrFailedReminder(updatedLog, globalState.currentUser?.id)
+            .catch(() => {});
+        }
+        if (updatedComm) {
+          crmService.recordCommunicationAttempt(updatedComm).catch(() => {});
+        }
+      }
+    }
+  };
+
   const runReminderEngineScan = (options?: {
     nowIso?: string;
     externalSources?: Partial<ReminderScanInput>;
@@ -36443,6 +36955,17 @@ function createAtriumActions() {
       return { createdCount: 0, sentCount: 0, deferredCount: 0, blockedCount: 0, logs: [] };
     }
     const ctx = resolveUnifiedContext();
+    const biz = selectCurrentBusinessFromState(globalState);
+    const cfg = selectCurrentBusinessConfigFromState(globalState);
+    const caps = resolveCategoryCapabilities(cfg, biz.category);
+    if (!isRemindersEligibleCategory(biz.category, caps)) {
+      return { createdCount: 0, sentCount: 0, deferredCount: 0, blockedCount: 0, logs: [] };
+    }
+    const allowedEventTypes = getEligibleReminderEventsForCategory(biz.category, caps);
+    if (allowedEventTypes.length === 0) {
+      return { createdCount: 0, sentCount: 0, deferredCount: 0, blockedCount: 0, logs: [] };
+    }
+
     ensureCrmTemplatesSeededForBusiness(ctx.accountId, ctx.businessId);
     ensureRemindersSeededForBusiness(ctx.accountId, ctx.businessId, ctx.branchId);
     const nowIso = options?.nowIso || new Date().toISOString();
@@ -36471,9 +36994,62 @@ function createAtriumActions() {
       return b ? bizBranchIds.has(b) : false;
     };
 
+    const garageVehicles = readUnifiedOrLegacyArray(
+      ctx.branchId,
+      'vehicles',
+      'atrium_garage_vehicles_v2'
+    ) as GarageVehicle[];
+    const logisticsLogs = readUnifiedOrLegacyArray(
+      ctx.branchId,
+      'logistics_vehicle_logs',
+      'atrium_logistics_vehicle_logs_v2'
+    ) as Array<{
+      id?: string;
+      vehiclePlate?: string;
+      logKind?: string;
+      odometerKm?: number;
+      loggedAt?: string;
+      nextDueDate?: string;
+      nextServiceDate?: string;
+      nextServiceOdometer?: number;
+    }>;
+    const fleetVehiclesFromLogs = logisticsLogs
+      .filter((l) => l.vehiclePlate && (l.nextDueDate || l.nextServiceDate || l.nextServiceOdometer))
+      .map((l, idx) => ({
+        id: l.id || `fleet_${l.vehiclePlate}_${idx}`,
+        plate: String(l.vehiclePlate),
+        insuranceExpiry: l.logKind === 'Insurance' ? l.nextDueDate : undefined,
+        nextServiceDate: l.nextServiceDate || (l.logKind === 'Maintenance' ? l.nextDueDate : undefined),
+        currentOdometer: l.odometerKm,
+        nextServiceOdometer: l.nextServiceOdometer,
+      }));
+    const dairyCows = readUnifiedOrLegacyArray(
+      ctx.branchId,
+      'agri_dairy_cows',
+      'atrium_agri_dairy_cows_v2'
+    ) as AgriDairyCow[];
+    const cpcaDeadlines = readUnifiedOrLegacyArray(
+      ctx.branchId,
+      'legal_deadlines',
+      'atrium_legal_cpca_deadlines'
+    ) as CPCADeadline[];
+    const reLeases = readUnifiedOrLegacyArray(
+      ctx.branchId,
+      'leases',
+      'atrium_realestate_leases_v2'
+    ) as RealEstateLease[];
+    const reMandates = readUnifiedOrLegacyArray(
+      ctx.branchId,
+      'mandates',
+      'atrium_realestate_mandates_v2'
+    ) as RealEstateMandate[];
+
     const scanInput: ReminderScanInput = {
       businessId: ctx.businessId,
       branchId: ctx.branchId,
+      allowedEventTypes,
+      categorySettings: cfg.categorySettings,
+      lowStockThreshold: cfg.categorySettings?.lowStockThreshold,
       members: (globalState.members || []).filter((m) =>
         inBizBranch(m.branchId, m.facilityId, m.businessId)
       ),
@@ -36498,6 +37074,12 @@ function createAtriumActions() {
       products: (globalState.products || []).filter((p) =>
         inBizBranch(p.branchId, p.facilityId, p.businessId)
       ),
+      garageVehicles,
+      fleetVehicles: fleetVehiclesFromLogs,
+      dairyCows,
+      cpcaDeadlines,
+      leases: reLeases,
+      mandates: reMandates,
       ...(options?.externalSources || {}),
     };
 
@@ -36537,12 +37119,18 @@ function createAtriumActions() {
 
     const newLogs: ReminderDeliveryLog[] = [];
     const newCommLogs: CrmCommunicationLog[] = [];
+    const externalJobs: ExternalReminderDispatchJob[] = [];
     let sentCount = 0;
     let deferredCount = 0;
     let blockedCount = 0;
 
     for (const d of planned) {
+      const logId = generateClientUuid();
       let linkedCommLogId: string | undefined;
+      let logStatus: ReminderDeliveryStatus = d.status;
+      let errCode = d.errorCode;
+      let errMessage = d.errorMessage;
+      let deliveredAt = d.status === 'sent' && d.channel === 'in_app' ? nowIso : undefined;
 
       if (d.status === 'sent' && d.channel === 'in_app') {
         const notifId = `rem_${d.idempotencyKey}`;
@@ -36564,43 +37152,92 @@ function createAtriumActions() {
         }
       }
 
-      if (d.channel !== 'in_app' && d.party && (d.status === 'sent' || d.status === 'blocked_opt_out')) {
-        const commLog: CrmCommunicationLog = {
-          id: generateClientUuid(),
-          accountId: ctx.accountId,
-          businessId: ctx.businessId,
-          branchId: ctx.branchId,
-          partyId: d.party.id,
-          templateId: d.rule.templateId,
-          channel: d.channel,
-          recipientAddress:
-            d.channel === 'email'
-              ? d.party.email || ''
-              : d.party.phoneE164 || d.party.phoneRaw || '',
-          language: d.party.preferredLanguage || globalState.language || 'fr',
-          subject: d.title,
-          renderedBody: d.message,
-          missingVariables: [],
-          status: d.status === 'sent' ? 'sent' : 'blocked_opt_out',
-          providerName: 'atrium_reminder_engine',
-          errorCode: d.errorCode,
-          errorMessage: d.errorMessage,
-          attempts: 1,
-          lastAttemptAt: nowIso,
-          sentAt: d.status === 'sent' ? nowIso : undefined,
-          sentByStaffId: globalState.currentUser?.id,
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        };
-        linkedCommLogId = commLog.id;
-        newCommLogs.push(commLog);
-        if (isSupabaseConfigured()) {
-          crmService.recordCommunicationAttempt(commLog).catch(() => {});
+      if (d.channel !== 'in_app' && (d.status === 'sent' || d.status === 'blocked_opt_out')) {
+        const recipientAddress =
+          d.channel === 'email'
+            ? d.party?.email || ''
+            : d.party?.phoneE164 || d.party?.phoneRaw || d.candidate.partyPhone || '';
+        const partyId = d.party?.id || d.candidate.partyLookupId || d.candidate.entityId;
+        const lang = (d.party?.preferredLanguage || globalState.language || 'fr') as SupportedLanguage;
+
+        if (d.status === 'blocked_opt_out') {
+          if (d.party) {
+            const commLog: CrmCommunicationLog = {
+              id: generateClientUuid(),
+              accountId: ctx.accountId,
+              businessId: ctx.businessId,
+              branchId: ctx.branchId,
+              partyId: d.party.id,
+              templateId: d.rule.templateId,
+              channel: d.channel,
+              recipientAddress,
+              language: lang,
+              subject: d.title,
+              renderedBody: d.message,
+              missingVariables: [],
+              status: 'blocked_opt_out',
+              providerName: 'crm_policy_guard',
+              errorCode: d.errorCode,
+              errorMessage: d.errorMessage,
+              attempts: 1,
+              lastAttemptAt: nowIso,
+              sentByStaffId: globalState.currentUser?.id,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            };
+            linkedCommLogId = commLog.id;
+            newCommLogs.push(commLog);
+            if (isSupabaseConfigured()) {
+              crmService.recordCommunicationAttempt(commLog).catch(() => {});
+            }
+          }
+        } else if (!recipientAddress.trim()) {
+          logStatus = 'failed';
+          errCode = 'CRM_MISSING_RECIPIENT';
+          errMessage = 'No phone number or email on file for this recipient.';
+        } else {
+          // Real outbound dispatch pending HTTP /api/crm/dispatch settlement (never fake 'sent')
+          logStatus = 'scheduled';
+          deliveredAt = undefined;
+          const commLog: CrmCommunicationLog = {
+            id: generateClientUuid(),
+            accountId: ctx.accountId,
+            businessId: ctx.businessId,
+            branchId: ctx.branchId,
+            partyId,
+            templateId: d.rule.templateId,
+            channel: d.channel,
+            recipientAddress: recipientAddress.trim(),
+            language: lang,
+            subject: d.title,
+            renderedBody: d.message,
+            missingVariables: [],
+            status: 'queued',
+            providerName: 'crm_dispatch_gateway',
+            attempts: 1,
+            lastAttemptAt: nowIso,
+            sentByStaffId: globalState.currentUser?.id,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          linkedCommLogId = commLog.id;
+          newCommLogs.push(commLog);
+          externalJobs.push({
+            logId,
+            commLogId: commLog.id,
+            businessId: ctx.businessId,
+            partyId,
+            channel: d.channel,
+            recipientAddress: recipientAddress.trim(),
+            subject: d.title,
+            body: d.message,
+            language: lang,
+          });
         }
       }
 
       const log: ReminderDeliveryLog = {
-        id: generateClientUuid(),
+        id: logId,
         accountId: ctx.accountId,
         businessId: ctx.businessId,
         branchId: ctx.branchId,
@@ -36612,23 +37249,23 @@ function createAtriumActions() {
         partyId: d.party?.id,
         channel: d.channel,
         idempotencyKey: d.idempotencyKey,
-        status: d.status,
+        status: logStatus,
         scheduledFor: d.scheduledFor,
-        deliveredAt: d.status === 'sent' ? nowIso : undefined,
+        deliveredAt,
         title: d.title,
         message: d.message,
         crmCommLogId: linkedCommLogId,
-        errorCode: d.errorCode,
-        errorMessage: d.errorMessage,
+        errorCode: errCode,
+        errorMessage: errMessage,
         attempts: 1,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
       newLogs.push(log);
 
-      if (d.status === 'sent') sentCount += 1;
-      else if (d.status === 'deferred_quiet_hours') deferredCount += 1;
-      else if (d.status === 'blocked_opt_out') blockedCount += 1;
+      if (logStatus === 'sent') sentCount += 1;
+      else if (logStatus === 'deferred_quiet_hours') deferredCount += 1;
+      else if (logStatus === 'blocked_opt_out') blockedCount += 1;
 
       if (isSupabaseConfigured()) {
         reminderService.dispatchReminderIdempotent(log).catch(() => {});
@@ -36645,14 +37282,18 @@ function createAtriumActions() {
     };
     notify();
 
+    if (externalJobs.length > 0) {
+      void dispatchExternalReminderBatch(externalJobs);
+    }
+
     if (options?.showSummaryToast !== false) {
       showToast({
         type: blockedCount > 0 && sentCount === 0 ? 'warning' : 'success',
-        title: ul('Reminder Scan Dispatched', 'Rappels générés', 'تم تنفيذ التذكيرات'),
+        title: ul('Reminder Scan Complete', 'Analyse rappels exécutée', 'تم فحص التذكيرات'),
         message: ul(
-          `${sentCount} sent · ${deferredCount} deferred (quiet hours) · ${blockedCount} blocked (opt-out)`,
-          `${sentCount} envoyé(s) · ${deferredCount} différé(s) · ${blockedCount} bloqué(s) opt-out`,
-          `${sentCount} مرسل · ${deferredCount} مؤجل · ${blockedCount} محظور`
+          `${sentCount} in-app · ${externalJobs.length} queued via CRM · ${deferredCount} deferred · ${blockedCount} opt-out`,
+          `${sentCount} in-app · ${externalJobs.length} en file CRM · ${deferredCount} différé(s) · ${blockedCount} opt-out`,
+          `${sentCount} داخل التطبيق · ${externalJobs.length} عبر البوابة · ${deferredCount} مؤجل · ${blockedCount} محظور`
         ),
       });
     }
@@ -36664,6 +37305,33 @@ function createAtriumActions() {
       blockedCount,
       logs: newLogs,
     };
+  };
+
+  const runSessionStartReminderScanIfNeeded = (nowIso?: string): { ran: boolean } => {
+    if (!isPhase2_5Enabled() || !globalState.isAuthenticated || !globalState.currentBusinessId) {
+      return { ran: false };
+    }
+    const biz = selectCurrentBusinessFromState(globalState);
+    const cfg = selectCurrentBusinessConfigFromState(globalState);
+    const caps = resolveCategoryCapabilities(cfg, biz.category);
+    if (!isRemindersEligibleCategory(biz.category, caps)) {
+      return { ran: false };
+    }
+    const iso = nowIso || new Date().toISOString();
+    const today = iso.slice(0, 10);
+    const throttleKey = `atrium_rem_autoscan_${biz.id}`;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage.getItem(throttleKey) === today) {
+        return { ran: false };
+      }
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(throttleKey, today);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    runReminderEngineScan({ nowIso: iso, showSummaryToast: false });
+    return { ran: true };
   };
 
   const flushDeferredReminders = (options?: {
@@ -36708,6 +37376,7 @@ function createAtriumActions() {
 
     const updatedMap = new Map<string, ReminderDeliveryLog>();
     const newCommLogs: CrmCommunicationLog[] = [];
+    const externalJobs: ExternalReminderDispatchJob[] = [];
     let flushedCount = 0;
     let blockedCount = 0;
 
@@ -36723,8 +37392,17 @@ function createAtriumActions() {
           (log.channel === 'whatsapp' && !party!.consentWhatsapp) ||
           (log.channel === 'email' && !party!.consentEmail));
 
-      const nextStatus: ReminderDeliveryStatus = isChannelOptedOut ? 'blocked_opt_out' : 'sent';
+      let nextStatus: ReminderDeliveryStatus = isChannelOptedOut ? 'blocked_opt_out' : 'sent';
+      let errCode: string | undefined = isChannelOptedOut
+        ? party?.optOutAll
+          ? 'CRM_OPT_OUT_ALL'
+          : 'CRM_CHANNEL_OPT_OUT'
+        : undefined;
+      let errMsg: string | undefined = isChannelOptedOut
+        ? 'Opted out before quiet hours flush.'
+        : undefined;
       let linkedCommLogId = log.crmCommLogId;
+      let deliveredAt = nextStatus === 'sent' && log.channel === 'in_app' ? nowIso : log.deliveredAt;
 
       if (nextStatus === 'sent' && log.channel === 'in_app') {
         const notifId = `rem_${log.idempotencyKey}`;
@@ -36740,60 +37418,96 @@ function createAtriumActions() {
         }
       }
 
-      if (log.channel !== 'in_app' && party) {
-        const commLog: CrmCommunicationLog = {
-          id: generateClientUuid(),
-          accountId: ctx.accountId,
-          businessId: ctx.businessId,
-          branchId: ctx.branchId,
-          partyId: party.id,
-          channel: log.channel,
-          recipientAddress:
-            log.channel === 'email'
-              ? party.email || ''
-              : party.phoneE164 || party.phoneRaw || '',
-          language: party.preferredLanguage || globalState.language || 'fr',
-          subject: log.title,
-          renderedBody: log.message,
-          missingVariables: [],
-          status: nextStatus === 'sent' ? 'sent' : 'blocked_opt_out',
-          providerName: 'atrium_reminder_engine',
-          errorCode: isChannelOptedOut
-            ? party.optOutAll
-              ? 'CRM_OPT_OUT_ALL'
-              : 'CRM_CHANNEL_OPT_OUT'
-            : undefined,
-          errorMessage: isChannelOptedOut ? 'Opted out before quiet hours flush.' : undefined,
-          attempts: 1,
-          lastAttemptAt: nowIso,
-          sentAt: nextStatus === 'sent' ? nowIso : undefined,
-          sentByStaffId: globalState.currentUser?.id,
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        };
-        linkedCommLogId = commLog.id;
-        newCommLogs.push(commLog);
-        if (isSupabaseConfigured()) {
-          crmService.recordCommunicationAttempt(commLog).catch(() => {});
+      if (log.channel !== 'in_app') {
+        const recipientAddress =
+          log.channel === 'email'
+            ? party?.email || ''
+            : party?.phoneE164 || party?.phoneRaw || '';
+        const lang = (party?.preferredLanguage || globalState.language || 'fr') as SupportedLanguage;
+        if (isChannelOptedOut && party) {
+          const commLog: CrmCommunicationLog = {
+            id: generateClientUuid(),
+            accountId: ctx.accountId,
+            businessId: ctx.businessId,
+            branchId: ctx.branchId,
+            partyId: party.id,
+            channel: log.channel,
+            recipientAddress,
+            language: lang,
+            subject: log.title,
+            renderedBody: log.message,
+            missingVariables: [],
+            status: 'blocked_opt_out',
+            providerName: 'crm_policy_guard',
+            errorCode: errCode,
+            errorMessage: errMsg,
+            attempts: 1,
+            lastAttemptAt: nowIso,
+            sentByStaffId: globalState.currentUser?.id,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          linkedCommLogId = commLog.id;
+          newCommLogs.push(commLog);
+          if (isSupabaseConfigured()) {
+            crmService.recordCommunicationAttempt(commLog).catch(() => {});
+          }
+        } else if (!recipientAddress.trim()) {
+          nextStatus = 'failed';
+          errCode = 'CRM_MISSING_RECIPIENT';
+          errMsg = 'No phone number or email on file for this recipient.';
+        } else {
+          nextStatus = 'scheduled';
+          deliveredAt = undefined;
+          const partyId = party?.id || log.partyId || log.entityId;
+          const commLog: CrmCommunicationLog = {
+            id: generateClientUuid(),
+            accountId: ctx.accountId,
+            businessId: ctx.businessId,
+            branchId: ctx.branchId,
+            partyId,
+            channel: log.channel,
+            recipientAddress: recipientAddress.trim(),
+            language: lang,
+            subject: log.title,
+            renderedBody: log.message,
+            missingVariables: [],
+            status: 'queued',
+            providerName: 'crm_dispatch_gateway',
+            attempts: 1,
+            lastAttemptAt: nowIso,
+            sentByStaffId: globalState.currentUser?.id,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          linkedCommLogId = commLog.id;
+          newCommLogs.push(commLog);
+          externalJobs.push({
+            logId: log.id,
+            commLogId: commLog.id,
+            businessId: ctx.businessId,
+            partyId,
+            channel: log.channel,
+            recipientAddress: recipientAddress.trim(),
+            subject: log.title,
+            body: log.message,
+            language: lang,
+          });
         }
       }
 
       const nextLog: ReminderDeliveryLog = {
         ...log,
         status: nextStatus,
-        deliveredAt: nextStatus === 'sent' ? nowIso : log.deliveredAt,
+        deliveredAt,
         crmCommLogId: linkedCommLogId,
-        errorCode: isChannelOptedOut
-          ? party?.optOutAll
-            ? 'CRM_OPT_OUT_ALL'
-            : 'CRM_CHANNEL_OPT_OUT'
-          : undefined,
-        errorMessage: isChannelOptedOut ? 'Opted out before quiet hours flush.' : undefined,
+        errorCode: errCode,
+        errorMessage: errMsg,
         attempts: (log.attempts || 1) + 1,
         updatedAt: nowIso,
       };
       updatedMap.set(log.id, nextLog);
-      if (nextStatus === 'sent') flushedCount += 1;
+      if (nextStatus === 'sent' || nextStatus === 'scheduled') flushedCount += 1;
       else blockedCount += 1;
 
       if (isSupabaseConfigured()) {
@@ -36815,13 +37529,17 @@ function createAtriumActions() {
     };
     notify();
 
+    if (externalJobs.length > 0) {
+      void dispatchExternalReminderBatch(externalJobs);
+    }
+
     showToast({
       type: 'success',
-      title: ul('Deferred Reminders Flushed', 'Rappels différés traités', 'تم إرسال التذكيرات المؤجلة'),
+      title: ul('Deferred Reminders Processed', 'Rappels différés traités', 'تم معالجة التذكيرات المؤجلة'),
       message: ul(
-        `${flushedCount} sent · ${blockedCount} blocked (opt-out)`,
-        `${flushedCount} envoyé(s) · ${blockedCount} bloqué(s)`,
-        `${flushedCount} مرسل · ${blockedCount} محظور`
+        `${flushedCount} dispatched/queued · ${blockedCount} blocked/failed`,
+        `${flushedCount} envoyé(s)/en file · ${blockedCount} bloqué(s)`,
+        `${flushedCount} مرسل/في الانتظار · ${blockedCount} محظور`
       ),
     });
 
@@ -37938,829 +38656,9 @@ function createAtriumActions() {
     return entry;
   };
 
-  // ==========================================================================
-  // PHASE 2 SECTION 6.7: CSV / EXCEL IMPORT & ONBOARDING DATA TOOLS
-  // ==========================================================================
-
-  const saveImportColumnMapping = (input: {
-    id?: string;
-    entityType: ImportEntityType;
-    templateName: string;
-    encoding?: ImportEncoding;
-    delimiter?: ImportDelimiter;
-    duplicatePolicy?: ImportDuplicatePolicy;
-    columnMap: Record<string, string>;
-  }): ImportColumnMapping => {
-    const nowIso = new Date().toISOString();
-    const existing = input.id
-      ? (globalState.importColumnMappings || []).find((m) => m.id === input.id)
-      : (globalState.importColumnMappings || []).find(
-          (m) =>
-            m.businessId === globalState.currentBusinessId &&
-            m.entityType === input.entityType &&
-            m.templateName.toLowerCase() === input.templateName.trim().toLowerCase() &&
-            !m.deletedAt
-        );
-
-    const mapping: ImportColumnMapping = {
-      id: existing?.id || generateClientUuid(),
-      accountId: existing?.accountId || globalState.account?.id || '',
-      businessId: globalState.currentBusinessId || '',
-      branchId: globalState.currentBranchId || undefined,
-      entityType: input.entityType,
-      templateName: input.templateName.trim(),
-      encoding: input.encoding || 'auto',
-      delimiter: input.delimiter || 'auto',
-      duplicatePolicy: input.duplicatePolicy || 'skip',
-      columnMap: { ...input.columnMap },
-      createdByStaffId: globalState.currentUser?.id,
-      version: (existing?.version || 0) + 1,
-      createdAt: existing?.createdAt || nowIso,
-      updatedAt: nowIso,
-    };
-
-    globalState = {
-      ...globalState,
-      importColumnMappings: existing
-        ? (globalState.importColumnMappings || []).map((m) => (m.id === existing.id ? mapping : m))
-        : [mapping, ...(globalState.importColumnMappings || [])],
-    };
-    notify();
-    if (isSupabaseConfigured()) {
-      importService.upsertMapping(mapping, globalState.currentUser?.id).catch(() => {});
-    }
-    return mapping;
-  };
-
-  const deleteImportColumnMapping = (mappingId: string) => {
-    const existing = (globalState.importColumnMappings || []).find((m) => m.id === mappingId);
-    if (!existing) return;
-    globalState = {
-      ...globalState,
-      importColumnMappings: (globalState.importColumnMappings || []).filter(
-        (m) => m.id !== mappingId
-      ),
-    };
-    notify();
-    if (isSupabaseConfigured()) {
-      importService.deleteMapping(mappingId, globalState.currentUser?.id).catch(() => {});
-    }
-  };
-
-  const getExistingItemsForImportEntity = (
-    entityType: ImportEntityType
-  ): Array<Record<string, any>> => {
-    const bizId = globalState.currentBusinessId;
-    const branchId = globalState.currentBranchId;
-    if (entityType === 'members') {
-      return (globalState.members || []).filter((m) => m.facilityId === branchId);
-    }
-    if (entityType === 'products') {
-      return (globalState.products || []).filter((p) => p.facilityId === branchId);
-    }
-    if (entityType === 'clients') {
-      return (globalState.crmParties || []).filter(
-        (c) => c.businessId === bizId && !c.deletedAt
-      );
-    }
-    if (entityType === 'suppliers') {
-      return (globalState.b2bSuppliers || []).filter((s) => s.businessId === bizId);
-    }
-    if (entityType === 'staff') {
-      return (globalState.staff || [])
-        .filter((s) => s.facilityId === branchId)
-        .map((s) => ({ ...s, phone: s.phoneNumber }));
-    }
-    if (entityType === 'students') {
-      return (globalState.eduStudents || []).filter((s) => s.facilityId === branchId);
-    }
-    const readGroupB = (key: string): any[] => {
-      if (key === 'atrium_medical_patients_v2') return readUnifiedOrLegacyArray(branchId, 'patients', key);
-      if (key === 'atrium_garage_vehicles_v2') return readUnifiedOrLegacyArray(branchId, 'vehicles', key);
-      if (key === 'atrium_logistics_shipments_v2') return readUnifiedOrLegacyArray(branchId, 'shipments', key);
-      if (key === 'atrium_realestate_props_v2') return readUnifiedOrLegacyArray(branchId, 'properties', key);
-      return [];
-    };
-    if (entityType === 'patients') return readGroupB('atrium_medical_patients_v2');
-    if (entityType === 'vehicles') return readGroupB('atrium_garage_vehicles_v2');
-    if (entityType === 'parcels') return readGroupB('atrium_logistics_shipments_v2');
-    if (entityType === 'properties') {
-      return readGroupB('atrium_realestate_props_v2').map((p) => ({
-        ...p,
-        reference: p.mandateNumber || p.reference || p.id,
-      }));
-    }
-    return [];
-  };
-
-  const commitDataImportBatch = (input: {
-    entityType: ImportEntityType;
-    fileName: string;
-    encoding?: ImportEncoding;
-    delimiter?: ImportDelimiter;
-    duplicatePolicy: ImportDuplicatePolicy;
-    mappingId?: string;
-    headers: string[];
-    rows: string[][];
-    columnMap: Record<string, string>;
-    chunkSize?: number;
-    simulateFailChunkIndex?: number;
-  }): ImportJob => {
-    const nowIso = new Date().toISOString();
-    const accountId = requireTenantAccountId(globalState.account?.id);
-    const businessId = globalState.currentBusinessId || '';
-    const branchId = globalState.currentBranchId || '';
-    const existingItems = getExistingItemsForImportEntity(input.entityType);
-
-    const dryRun: ImportDryRunResult = runImportDryRun({
-      entityType: input.entityType,
-      headers: input.headers,
-      rows: input.rows,
-      columnMap: input.columnMap,
-      duplicatePolicy: input.duplicatePolicy,
-      existingItems,
-    });
-
-    const writeSnapshot = captureStoreSlices([
-      'members',
-      'crmParties',
-      'products',
-      'b2bClients',
-      'b2bSuppliers',
-      'staff',
-      'eduStudents',
-    ]);
-
-    const sliceKeyForLegacy = (key: string) =>
-      key === 'atrium_medical_patients_v2'
-        ? 'patients'
-        : key === 'atrium_garage_vehicles_v2'
-          ? 'vehicles'
-          : key === 'atrium_logistics_shipments_v2'
-            ? 'shipments'
-            : 'properties';
-
-    const readGroupB = (key: string): any[] =>
-      readUnifiedOrLegacyArray(branchId, sliceKeyForLegacy(key), key);
-    const writeGroupB = (key: string, rows: any[]) => {
-      updateUnifiedOrLegacyArray(branchId, sliceKeyForLegacy(key), rows, key);
-    };
-    const groupBKey =
-      input.entityType === 'patients'
-        ? 'atrium_medical_patients_v2'
-        : input.entityType === 'vehicles'
-        ? 'atrium_garage_vehicles_v2'
-        : input.entityType === 'parcels'
-        ? 'atrium_logistics_shipments_v2'
-        : input.entityType === 'properties'
-        ? 'atrium_realestate_props_v2'
-        : null;
-    const prevGroupBRows = groupBKey ? readGroupB(groupBKey) : null;
-
-    const commitRes = executeChunkedImportCommit({
-      records: dryRun.normalizedRecords,
-      chunkSize: input.chunkSize || 500,
-      rollbackOnFailure: true,
-      applyChunk: (chunk: NormalizedImportRecord[], chunkIdx: number) => {
-        if (
-          input.simulateFailChunkIndex !== undefined &&
-          chunkIdx === input.simulateFailChunkIndex
-        ) {
-          return {
-            ok: false,
-            error: `Injected chunk failure at chunk ${chunkIdx + 1}`,
-          };
-        }
-
-        const chunkIds: string[] = [];
-        for (const rec of chunk) {
-          if (rec.action === 'skip') continue;
-          const v = rec.values;
-          const recId = rec.matchedExistingId || generateClientUuid();
-
-          if (input.entityType === 'members') {
-            const existing = (globalState.members || []).find((m) => m.id === recId);
-            const defaultPlan = selectCurrentPlansFromState(globalState)[0];
-            const member: Member = {
-              ...(existing || {
-                id: recId,
-                tenantId: accountId,
-                accountId,
-                businessId,
-                branchId,
-                facilityId: branchId,
-                fullName: String(v.fullName || 'Member'),
-                phoneNumber: String(v.phoneNumber || ''),
-                email: String(v.email || ''),
-                membershipPlanId: defaultPlan?.id || '',
-                membershipPlanName: String(v.planName || defaultPlan?.name || 'Standard'),
-                status: 'Active',
-                startDate: String(v.startDate || nowIso.slice(0, 10)),
-                expirationDate: String(v.expirationDate || nowIso.slice(0, 10)),
-                remainingSessions: Number(v.remainingSessions ?? 12),
-                gender: 'Other',
-                balance: 0,
-                createdAt: nowIso,
-                updatedAt: nowIso,
-              }),
-              fullName: String(v.fullName || existing?.fullName || 'Member'),
-              phoneNumber: String(v.phoneNumber || existing?.phoneNumber || ''),
-              email: String(v.email || existing?.email || ''),
-              membershipPlanName: String(v.planName || existing?.membershipPlanName || 'Standard'),
-              startDate: String(v.startDate || existing?.startDate || nowIso.slice(0, 10)),
-              expirationDate: String(
-                v.expirationDate || existing?.expirationDate || nowIso.slice(0, 10)
-              ),
-              remainingSessions:
-                v.remainingSessions !== undefined
-                  ? Number(v.remainingSessions)
-                  : existing?.remainingSessions ?? 12,
-              balance:
-                v.balanceDue !== undefined
-                  ? Number(v.balanceDue)
-                  : existing?.balance ?? 0,
-              updatedAt: nowIso,
-            };
-            globalState = {
-              ...globalState,
-              members: existing
-                ? globalState.members.map((m) => (m.id === recId ? member : m))
-                : [member, ...globalState.members],
-            };
-            if (isSupabaseConfigured()) {
-              (existing
-                ? memberService.updateMember(member)
-                : memberService.createMember(member)
-              ).catch(() => {});
-            }
-            chunkIds.push(recId);
-          } else if (input.entityType === 'products') {
-            const existing = (globalState.products || []).find((p) => p.id === recId);
-            const priceAmt =
-              v.priceAmount !== undefined
-                ? Number(v.priceAmount)
-                : existing?.price?.amount ?? 0;
-            const prod: Product = {
-              ...(existing || {
-                id: recId,
-                tenantId: accountId,
-                accountId,
-                businessId,
-                branchId,
-                facilityId: branchId,
-                name: String(v.name || 'Product'),
-                description: '',
-                category: 'General',
-                price: { amount: priceAmt, currency: 'DZD' },
-                cost: { amount: Number(v.costPrice ?? 0), currency: 'DZD' },
-                stockQuantity: 0,
-                sku: v.sku ? String(v.sku) : `SKU-${recId.slice(0, 6).toUpperCase()}`,
-                reorderLevel: 5,
-                isActive: true,
-                isPinned: false,
-              }),
-              name: String(v.name || existing?.name || 'Product'),
-              sku: v.sku
-                ? String(v.sku)
-                : existing?.sku || `SKU-${recId.slice(0, 6).toUpperCase()}`,
-              barcode: v.barcode ? String(v.barcode) : existing?.barcode,
-              category: String(v.category || existing?.category || 'General'),
-              price: { amount: priceAmt, currency: existing?.price?.currency || 'DZD' },
-              costPrice:
-                v.costPrice !== undefined ? Number(v.costPrice) : existing?.costPrice,
-              cost:
-                v.costPrice !== undefined
-                  ? { amount: Number(v.costPrice), currency: existing?.cost?.currency || 'DZD' }
-                  : existing?.cost || { amount: 0, currency: 'DZD' },
-              stockQuantity:
-                v.stockQuantity !== undefined
-                  ? Number(v.stockQuantity)
-                  : existing?.stockQuantity ?? 0,
-              reorderLevel:
-                v.lowStockThreshold !== undefined
-                  ? Number(v.lowStockThreshold)
-                  : existing?.reorderLevel ?? 5,
-            };
-            globalState = {
-              ...globalState,
-              products: existing
-                ? globalState.products.map((p) => (p.id === recId ? prod : p))
-                : [prod, ...globalState.products],
-            };
-            if (isSupabaseConfigured()) {
-              posService.upsertProduct(prod).catch(() => {});
-            }
-            chunkIds.push(recId);
-          } else if (input.entityType === 'clients') {
-            const existingParty = (globalState.crmParties || []).find((c) => c.id === recId);
-            const party: CrmParty = {
-              ...(existingParty || {
-                id: recId,
-                accountId,
-                businessId,
-                branchId,
-                partyKind: v.nif || v.rc ? 'company' : 'person',
-                displayName: String(v.displayName || 'Client'),
-                phoneValid: Boolean(v.phone),
-                sharedPhoneGroup: false,
-                preferredLanguage: globalState.language || 'fr',
-                consentSms: true,
-                consentWhatsapp: true,
-                consentEmail: true,
-                optOutAll: false,
-                createdAt: nowIso,
-                updatedAt: nowIso,
-              }),
-              displayName: String(v.displayName || existingParty?.displayName || 'Client'),
-              phoneRaw: v.phone ? String(v.phone) : existingParty?.phoneRaw,
-              phoneE164: v.phone ? String(v.phone) : existingParty?.phoneE164,
-              phoneValid: Boolean(v.phone || existingParty?.phoneValid),
-              email: v.email ? String(v.email) : existingParty?.email,
-              nif: v.nif ? String(v.nif) : existingParty?.nif,
-              rc: v.rc ? String(v.rc) : existingParty?.rc,
-              address: v.address ? String(v.address) : existingParty?.address,
-              updatedAt: nowIso,
-            };
-            globalState = {
-              ...globalState,
-              crmParties: existingParty
-                ? (globalState.crmParties || []).map((c) => (c.id === recId ? party : c))
-                : [party, ...(globalState.crmParties || [])],
-            };
-            if (isSupabaseConfigured()) {
-              crmService.upsertParty(party, globalState.currentUser?.id).catch(() => {});
-            }
-            chunkIds.push(recId);
-          } else if (input.entityType === 'suppliers') {
-            const existing = (globalState.b2bSuppliers || []).find((s) => s.id === recId);
-            const sup: B2bSupplier = {
-              ...(existing || {
-                id: recId,
-                accountId,
-                businessId,
-                branchId,
-                tenantId: accountId,
-                facilityId: branchId,
-                supplierName: String(v.supplierName || 'Supplier'),
-                nif: '',
-                nis: '',
-                rc: '',
-                ai: '',
-                contactName: '',
-                phone: '',
-                email: '',
-                address: '',
-                city: 'Alger',
-                country: 'DZ',
-                paymentTermsDays: 30,
-                outstandingPayable: 0,
-                createdAt: nowIso,
-                updatedAt: nowIso,
-              }),
-              supplierName: String(v.supplierName || existing?.supplierName || 'Supplier'),
-              phone: String(v.phone || existing?.phone || ''),
-              email: String(v.email || existing?.email || ''),
-              nif: String(v.nif || existing?.nif || ''),
-              rc: String(v.rc || existing?.rc || ''),
-              address: String(v.address || existing?.address || ''),
-              updatedAt: nowIso,
-            };
-            globalState = {
-              ...globalState,
-              b2bSuppliers: existing
-                ? (globalState.b2bSuppliers || []).map((s) => (s.id === recId ? sup : s))
-                : [sup, ...(globalState.b2bSuppliers || [])],
-            };
-            if (isSupabaseConfigured()) {
-              tradingService.upsertSupplier(sup).catch(() => {});
-            }
-            chunkIds.push(recId);
-          } else if (input.entityType === 'staff') {
-            const existing = (globalState.staff || []).find((s) => s.id === recId);
-            const staffMember: StaffMember = {
-              ...(existing || {
-                id: recId,
-                tenantId: accountId,
-                accountId,
-                businessId,
-                branchId,
-                facilityId: branchId,
-                fullName: String(v.fullName || 'Staff'),
-                email: String(v.email || ''),
-                phoneNumber: String(v.phone || ''),
-                role: (v.role as any) || 'Staff',
-                roleRank: 3,
-                pinCode: '1234',
-                salary: Number(v.baseSalaryDzd || 0),
-                hireDate: String(v.hireDate || nowIso.slice(0, 10)),
-                paymentDay: 1,
-                allowedModules: ['dashboard'],
-                isActive: true,
-              }),
-              fullName: String(v.fullName || existing?.fullName || 'Staff'),
-              phoneNumber: v.phone ? String(v.phone) : existing?.phoneNumber || '',
-              email: String(v.email || existing?.email || ''),
-              role: ((v.role as any) || existing?.role || 'Staff') as any,
-              salary:
-                v.baseSalaryDzd !== undefined
-                  ? Number(v.baseSalaryDzd)
-                  : existing?.salary ?? 0,
-              hireDate: v.hireDate
-                ? String(v.hireDate)
-                : existing?.hireDate || nowIso.slice(0, 10),
-              nss: v.cnasNumber ? String(v.cnasNumber) : existing?.nss,
-            };
-            globalState = {
-              ...globalState,
-              staff: existing
-                ? globalState.staff.map((s) => (s.id === recId ? staffMember : s))
-                : [staffMember, ...globalState.staff],
-            };
-            if (isSupabaseConfigured()) {
-              staffService.createStaff(staffMember).catch(() => {});
-            }
-            chunkIds.push(recId);
-          } else if (input.entityType === 'students') {
-            const existing = (globalState.eduStudents || []).find((s) => s.id === recId);
-            const student: EduStudent = {
-              ...(existing || {
-                id: recId,
-                tenantId: accountId,
-                accountId,
-                businessId,
-                branchId,
-                facilityId: branchId,
-                fullName: String(v.fullName || 'Student'),
-                phone: String(v.phone || ''),
-                email: String(v.email || ''),
-                birthDate: String(v.dob || '2005-01-01'),
-                schoolGrade: String(v.cohortName || ''),
-                notes: v.registrationNumber ? String(v.registrationNumber) : undefined,
-                status: 'Active',
-                createdAt: nowIso,
-              }),
-              fullName: String(v.fullName || existing?.fullName || 'Student'),
-              phone: String(v.phone || existing?.phone || ''),
-              email: String(v.email || existing?.email || ''),
-              schoolGrade: String(v.cohortName || existing?.schoolGrade || ''),
-              birthDate: String(v.dob || existing?.birthDate || '2005-01-01'),
-              notes: v.registrationNumber
-                ? String(v.registrationNumber)
-                : existing?.notes,
-            };
-            globalState = {
-              ...globalState,
-              eduStudents: existing
-                ? (globalState.eduStudents || []).map((s) => (s.id === recId ? student : s))
-                : [student, ...(globalState.eduStudents || [])],
-            };
-            if (isSupabaseConfigured()) {
-              educationService.upsertStudent(student).catch(() => {});
-            }
-            chunkIds.push(recId);
-          } else if (input.entityType === 'patients' && groupBKey) {
-            const list = readGroupB(groupBKey) as MedicalPatient[];
-            const existing = list.find((p) => p.id === recId);
-            const patient: MedicalPatient = {
-              ...(existing || {
-                id: recId,
-                accountId,
-                businessId,
-                branchId,
-                staffId: globalState.currentUser?.id || '',
-                fullName: String(v.fullName || 'Patient'),
-                dateOfBirth: String(v.dob || '1990-01-01'),
-                gender: 'Female',
-                phone: String(v.phone || ''),
-                allergies: [],
-                chronicConditions: [],
-                createdAt: nowIso,
-              }),
-              fullName: String(v.fullName || existing?.fullName || 'Patient'),
-              phone: String(v.phone || existing?.phone || ''),
-              dateOfBirth: String(v.dob || existing?.dateOfBirth || '1990-01-01'),
-              bloodGroup: v.bloodGroup ? (String(v.bloodGroup) as any) : existing?.bloodGroup,
-              chifaCardNumber: v.chifaNumber
-                ? String(v.chifaNumber)
-                : existing?.chifaCardNumber,
-              allergies: v.allergies
-                ? String(v.allergies).split(/[;,]/).map((s) => s.trim()).filter(Boolean)
-                : existing?.allergies || [],
-            };
-            const nextList = existing
-              ? list.map((p) => (p.id === recId ? patient : p))
-              : [patient, ...list];
-            writeGroupB(groupBKey, nextList);
-            if (isSupabaseConfigured()) {
-              medicalService.upsertPatient(patient).catch(() => {});
-            }
-            chunkIds.push(recId);
-          } else if (input.entityType === 'vehicles' && groupBKey) {
-            const list = readGroupB(groupBKey) as VehicleAsset[];
-            const existing = list.find((vh) => vh.id === recId);
-            const vehicle: VehicleAsset = {
-              ...(existing || {
-                id: recId,
-                accountId,
-                businessId,
-                branchId,
-                staffId: globalState.currentUser?.id || '',
-                plateNumber: String(v.plateNumber || ''),
-                vin: String(v.vin || ''),
-                brand: String(v.brand || ''),
-                model: String(v.model || ''),
-                year: Number(v.year || new Date().getFullYear()),
-                fuelType: 'Essence',
-                mileageKm: Number(v.mileageKm || 0),
-                ownerName: String(v.ownerPhone || 'Client'),
-                ownerPhone: String(v.ownerPhone || ''),
-              }),
-              plateNumber: String(v.plateNumber || existing?.plateNumber || ''),
-              vin: v.vin ? String(v.vin) : existing?.vin || '',
-              brand: String(v.brand || existing?.brand || ''),
-              model: String(v.model || existing?.model || ''),
-              year: v.year !== undefined ? Number(v.year) : existing?.year || 2024,
-              mileageKm:
-                v.mileageKm !== undefined ? Number(v.mileageKm) : existing?.mileageKm || 0,
-              ownerPhone: String(v.ownerPhone || existing?.ownerPhone || ''),
-            };
-            const nextList = existing
-              ? list.map((vh) => (vh.id === recId ? vehicle : vh))
-              : [vehicle, ...list];
-            writeGroupB(groupBKey, nextList);
-            if (isSupabaseConfigured()) {
-              garageService
-                .upsertVehicle(vehicle, { accountId, businessId, branchId })
-                .catch(() => {});
-            }
-            chunkIds.push(recId);
-          } else if (input.entityType === 'parcels' && groupBKey) {
-            const list = readGroupB(groupBKey) as LogisticsShipment[];
-            const existing = list.find((s) => s.id === recId);
-            const shipment: LogisticsShipment = {
-              ...(existing || {
-                id: recId,
-                accountId,
-                businessId,
-                branchId,
-                staffId: globalState.currentUser?.id || '',
-                trackingCode: String(v.trackingCode || ''),
-                merchantName: globalState.businesses.find((b) => b.id === businessId)?.name || 'Merchant',
-                recipientName: String(v.recipientName || ''),
-                recipientPhone: String(v.recipientPhone || ''),
-                destinationWilaya: String(v.wilayaCode || '16 Alger'),
-                destinationAddress: String(v.commune || ''),
-                codAmountDzd: Number(v.codAmountDzd || 0),
-                shippingFeeDzd: 600,
-                weightKg: Number(v.weightKg || 1),
-                status: 'Created',
-                deliveryMode: 'HomeDelivery',
-                createdAt: nowIso,
-              }),
-              trackingCode: String(v.trackingCode || existing?.trackingCode || ''),
-              recipientName: String(v.recipientName || existing?.recipientName || ''),
-              recipientPhone: String(v.recipientPhone || existing?.recipientPhone || ''),
-              destinationWilaya: String(
-                v.wilayaCode || existing?.destinationWilaya || '16 Alger'
-              ),
-              destinationAddress: String(v.commune || existing?.destinationAddress || ''),
-              codAmountDzd:
-                v.codAmountDzd !== undefined
-                  ? Number(v.codAmountDzd)
-                  : existing?.codAmountDzd || 0,
-              weightKg:
-                v.weightKg !== undefined ? Number(v.weightKg) : existing?.weightKg || 1,
-            };
-            const nextList = existing
-              ? list.map((s) => (s.id === recId ? shipment : s))
-              : [shipment, ...list];
-            writeGroupB(groupBKey, nextList);
-            if (isSupabaseConfigured()) {
-              logisticsService.upsertShipment(shipment).catch(() => {});
-            }
-            chunkIds.push(recId);
-          } else if (input.entityType === 'properties' && groupBKey) {
-            const list = readGroupB(groupBKey) as RealEstateProperty[];
-            const existing = list.find((p) => p.id === recId);
-            const rawType = String(v.propertyType || '').toLowerCase();
-            const mappedPropertyType: RealEstateProperty['propertyType'] = rawType.includes('villa')
-              ? 'Villa'
-              : rawType.includes('local') || rawType.includes('comm')
-              ? 'Commercial'
-              : rawType.includes('bur') || rawType.includes('off')
-              ? 'Office'
-              : rawType.includes('terr') || rawType.includes('land')
-              ? 'Land'
-              : rawType.includes('entrep') || rawType.includes('ware')
-              ? 'Warehouse'
-              : 'Apartment';
-            const prop: RealEstateProperty = {
-              ...(existing || {
-                id: recId,
-                accountId,
-                businessId,
-                branchId,
-                staffId: globalState.currentUser?.id || '',
-                title: String(v.title || ''),
-                propertyType: mappedPropertyType,
-                listingType: 'Rental',
-                cityWilaya: String(v.wilaya || '16 Alger'),
-                address: String(v.wilaya || ''),
-                surfaceM2: Number(v.surfaceM2 || 0),
-                roomsCount: 3,
-                priceDzd: Number(v.priceDzd || 0),
-                ownerName: '',
-                ownerPhone: String(v.ownerPhone || ''),
-                status: 'Available',
-                mandateNumber: String(v.reference || ''),
-                createdAt: nowIso,
-              }),
-              mandateNumber: String(v.reference || existing?.mandateNumber || ''),
-              title: String(v.title || existing?.title || ''),
-              propertyType: v.propertyType
-                ? mappedPropertyType
-                : existing?.propertyType || 'Apartment',
-              cityWilaya: String(v.wilaya || existing?.cityWilaya || '16 Alger'),
-              surfaceM2:
-                v.surfaceM2 !== undefined ? Number(v.surfaceM2) : existing?.surfaceM2 || 0,
-              priceDzd:
-                v.priceDzd !== undefined ? Number(v.priceDzd) : existing?.priceDzd || 0,
-              ownerPhone: String(v.ownerPhone || existing?.ownerPhone || ''),
-            };
-            const nextList = existing
-              ? list.map((p) => (p.id === recId ? prop : p))
-              : [prop, ...list];
-            writeGroupB(groupBKey, nextList);
-            if (isSupabaseConfigured()) {
-              realEstateService.upsertProperty(prop).catch(() => {});
-            }
-            chunkIds.push(recId);
-          }
-        }
-        return { ok: true, createdIds: chunkIds };
-      },
-      rollbackCreatedIds: () => {
-        restoreStoreSlices(writeSnapshot);
-        if (groupBKey && prevGroupBRows) {
-          writeGroupB(groupBKey, prevGroupBRows);
-        }
-      },
-    });
-
-    const job: ImportJob = {
-      id: generateClientUuid(),
-      accountId,
-      businessId,
-      branchId: branchId || undefined,
-      entityType: input.entityType,
-      mappingId: input.mappingId,
-      fileName: input.fileName,
-      encoding: input.encoding || 'utf-8',
-      delimiter: input.delimiter || ',',
-      duplicatePolicy: input.duplicatePolicy,
-      status: commitRes.status,
-      totalRows: dryRun.totalRows,
-      validRows: dryRun.validRows,
-      insertedRows: commitRes.insertedCount,
-      updatedRows: commitRes.updatedCount,
-      mergedRows: commitRes.mergedCount,
-      skippedRows: commitRes.skippedCount,
-      errorRows: dryRun.errorCount,
-      chunkSize: input.chunkSize || 500,
-      chunksTotal: commitRes.chunksTotal,
-      chunksCommitted: commitRes.chunksCommitted,
-      errorSummary: [...dryRun.errors, ...commitRes.errors].slice(0, 200),
-      createdRecordIds: commitRes.createdIds,
-      startedAt: nowIso,
-      completedAt: new Date().toISOString(),
-      createdByStaffId: globalState.currentUser?.id,
-      createdByName: globalState.currentUser?.fullName,
-      version: 1,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-
-    globalState = {
-      ...globalState,
-      importJobs: [job, ...(globalState.importJobs || [])],
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      importService.upsertJob(job, globalState.currentUser?.id).catch(() => {});
-    }
-
-    if (job.status === 'committed') {
-      const afterSnapshot = captureStoreSlices([
-        'members',
-        'crmParties',
-        'products',
-        'b2bClients',
-        'b2bSuppliers',
-        'staff',
-        'eduStudents',
-      ]);
-      registerUndoEntry({
-        vertical: 'settings',
-        operationType: 'bulk',
-        summary: ul(
-          `Imported ${job.insertedRows + job.updatedRows + job.mergedRows} ${job.entityType} rows`,
-          `Importé ${job.insertedRows + job.updatedRows + job.mergedRows} lignes (${job.entityType})`,
-          `تم استيراد ${job.insertedRows + job.updatedRows + job.mergedRows} سجل (${job.entityType})`
-        ),
-        entityLabel: job.fileName,
-        toastType: 'success',
-        undo: () => {
-          restoreStoreSlices(writeSnapshot);
-          if (groupBKey && prevGroupBRows) writeGroupB(groupBKey, prevGroupBRows);
-          globalState = {
-            ...globalState,
-            importJobs: (globalState.importJobs || []).map((j) =>
-              j.id === job.id ? { ...j, status: 'rolled_back', updatedAt: new Date().toISOString() } : j
-            ),
-          };
-          notify();
-          if (isSupabaseConfigured()) {
-            importService.markJobRolledBack(job.id, 'User undo rollback').catch(() => {});
-          }
-        },
-        redo: () => {
-          restoreStoreSlices(afterSnapshot);
-          globalState = {
-            ...globalState,
-            importJobs: (globalState.importJobs || []).map((j) =>
-              j.id === job.id ? { ...j, status: 'committed', updatedAt: new Date().toISOString() } : j
-            ),
-          };
-          notify();
-        },
-      });
-    }
-
-    return job;
-  };
-
-  const rollbackDataImportJob = (jobId: string, reason?: string) => {
-    const job = (globalState.importJobs || []).find((j) => j.id === jobId);
-    if (!job || job.status === 'rolled_back') return;
-    const idSet = new Set(job.createdRecordIds || []);
-    const removeById = <T extends { id: string }>(arr: T[]): T[] =>
-      arr.filter((item) => !idSet.has(item.id));
-
-    const branchId = job.branchId || globalState.currentBranchId || '';
-    const groupBSlices: Record<string, { sliceKey: string; legacyKey: string }> = {
-      patients: { sliceKey: 'patients', legacyKey: 'atrium_medical_patients_v2' },
-      vehicles: { sliceKey: 'vehicles', legacyKey: 'atrium_garage_vehicles_v2' },
-      parcels: { sliceKey: 'shipments', legacyKey: 'atrium_logistics_shipments_v2' },
-      properties: { sliceKey: 'properties', legacyKey: 'atrium_realestate_props_v2' },
-    };
-    const targetGroupB = groupBSlices[job.entityType];
-    if (targetGroupB) {
-      updateUnifiedOrLegacyArray(
-        branchId,
-        targetGroupB.sliceKey,
-        (list) => list.filter((item: any) => !idSet.has(String(item?.id || ''))),
-        targetGroupB.legacyKey
-      );
-    }
-
-    globalState = {
-      ...globalState,
-      members: job.entityType === 'members' ? removeById(globalState.members) : globalState.members,
-      products: job.entityType === 'products' ? removeById(globalState.products) : globalState.products,
-      crmParties:
-        job.entityType === 'clients' ? removeById(globalState.crmParties || []) : globalState.crmParties,
-      b2bSuppliers:
-        job.entityType === 'suppliers'
-          ? removeById(globalState.b2bSuppliers || [])
-          : globalState.b2bSuppliers,
-      staff: job.entityType === 'staff' ? removeById(globalState.staff) : globalState.staff,
-      eduStudents:
-        job.entityType === 'students'
-          ? removeById(globalState.eduStudents || [])
-          : globalState.eduStudents,
-      importJobs: (globalState.importJobs || []).map((j) =>
-        j.id === jobId
-          ? {
-              ...j,
-              status: 'rolled_back',
-              updatedAt: new Date().toISOString(),
-            }
-          : j
-      ),
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      importService.markJobRolledBack(jobId, reason || 'Manual rollback').catch(() => {});
-    }
-  };
-
   // =========================================================================
-  // Phase 2 Section 6.8: Unified 3-State Screen Access, 2FA Policy & Law 18-07
+  // Security & Unified Role Screen Access
   // =========================================================================
-  const recentSensitiveReadDedupe = new Map<string, number>();
-
   const setRoleScreenAccess = (input: {
     roleKey: string;
     screenId: string;
@@ -39065,6 +38963,17 @@ function createAtriumActions() {
         },
       };
       notify();
+      void issueActingStaffTokenFromServer({
+        businessId: bizId,
+        branchId: globalState.currentBranchId,
+        staffId: '',
+        staffName: '',
+        role: 'Staff',
+        roleRank: 1,
+        verifiedPinMatch: false,
+        maxAttempts: policy.pinLockMaxAttempts,
+        lockoutSeconds: policy.pinLockoutSeconds,
+      });
       return {
         success: false,
         locked: nextLock.isLocked,
@@ -39165,297 +39074,20 @@ function createAtriumActions() {
         .catch(() => {});
     }
 
-    return { success: true };
-  };
-
-  const captureDataConsent = (input: {
-    subjectType: DataConsentSubjectType;
-    subjectId: string;
-    subjectName: string;
-    purpose: string;
-    legalBasis?: 'consent' | 'contract' | 'legal_obligation';
-    consentMethod?: 'signed_paper' | 'digital_pin' | 'portal_checkbox';
-    notes?: string;
-  }): DataProtectionConsent => {
-    const accountId = requireTenantAccountId(globalState.account?.id);
-    const businessId = globalState.currentBusinessId || '';
-    if (!businessId) throw new Error('MULTI_TENANT_VIOLATION: active businessId is required.');
-    const ctx = { accountId, businessId };
-    const nowIso = new Date().toISOString();
-    const consent: DataProtectionConsent = {
-      id: generateClientUuid(),
-      accountId: ctx.accountId,
-      businessId: ctx.businessId,
-      branchId: globalState.currentBranchId || undefined,
-      subjectType: input.subjectType,
-      subjectId: input.subjectId.trim() || `subj_${Date.now()}`,
-      subjectName: input.subjectName.trim(),
-      purpose: input.purpose.trim(),
-      legalBasis: input.legalBasis || 'consent',
-      status: 'granted',
-      consentMethod: input.consentMethod || 'digital_pin',
-      capturedByStaffId: globalState.currentUser?.id,
-      grantedAt: nowIso,
-      notes: input.notes?.trim() || undefined,
-      version: 1,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-
-    globalState = {
-      ...globalState,
-      dataProtectionConsents: [consent, ...(globalState.dataProtectionConsents || [])],
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      securityService.upsertDataConsent(consent, globalState.currentUser?.id).catch(() => {});
-    }
-    return consent;
-  };
-
-  const withdrawDataConsent = (consentId: string) => {
-    const nowIso = new Date().toISOString();
-    let updated: DataProtectionConsent | null = null;
-    globalState = {
-      ...globalState,
-      dataProtectionConsents: (globalState.dataProtectionConsents || []).map((c) => {
-        if (c.id !== consentId) return c;
-        updated = {
-          ...c,
-          status: 'withdrawn',
-          withdrawnAt: nowIso,
-          version: (c.version ?? 1) + 1,
-          updatedAt: nowIso,
-        };
-        return updated;
-      }),
-    };
-    notify();
-    if (updated && isSupabaseConfigured()) {
-      securityService.upsertDataConsent(updated, globalState.currentUser?.id).catch(() => {});
-    }
-  };
-
-  const createDataSubjectRequest = (input: {
-    subjectType: DataConsentSubjectType;
-    subjectId: string;
-    subjectName: string;
-    requestType: DataSubjectRequestType;
-    reason?: string;
-  }): DataSubjectRequest => {
-    const accountId = requireTenantAccountId(globalState.account?.id);
-    const businessId = globalState.currentBusinessId || '';
-    if (!businessId) throw new Error('MULTI_TENANT_VIOLATION: active businessId is required.');
-    const ctx = { accountId, businessId };
-    const nowIso = new Date().toISOString();
-    const req: DataSubjectRequest = {
-      id: generateClientUuid(),
-      accountId: ctx.accountId,
-      businessId: ctx.businessId,
-      branchId: globalState.currentBranchId || undefined,
-      subjectType: input.subjectType,
-      subjectId: input.subjectId.trim() || `subj_${Date.now()}`,
-      subjectName: input.subjectName.trim(),
-      requestType: input.requestType,
-      status: 'requested',
-      requestedByStaffId: globalState.currentUser?.id,
-      reason: input.reason?.trim() || undefined,
-      version: 1,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-    globalState = {
-      ...globalState,
-      dataSubjectRequests: [req, ...(globalState.dataSubjectRequests || [])],
-    };
-    notify();
-    if (isSupabaseConfigured()) {
-      securityService.upsertDataSubjectRequest(req, globalState.currentUser?.id).catch(() => {});
-    }
-    return req;
-  };
-
-  const processDataSubjectRequestAction = (input: {
-    requestId: string;
-    action: 'export' | 'erase' | 'reject';
-    reason?: string;
-  }): { ok: boolean; exportPayload?: Record<string, any>; error?: string } => {
-    const activeBiz = selectCurrentBusinessFromState(globalState);
-    const canProcessDsr =
-      hasSettingsEditAccess(globalState) ||
-      isLaw1807OnlySettingsRole(
-        activeBiz?.category || 'membership_session',
-        buildPermissionStateFromAppState(globalState)
-      );
-    if (!canProcessDsr) {
-      return { ok: false, error: 'FORBIDDEN_DATA_PROTECTION' };
-    }
-    const target = (globalState.dataSubjectRequests || []).find((r) => r.id === input.requestId);
-    if (!target) return { ok: false, error: 'DSR_NOT_FOUND' };
-    const biz = selectCurrentBusinessFromState(globalState);
-    const nowIso = new Date().toISOString();
-
-    let exportPayload: Record<string, any> | undefined;
-    if (input.action === 'export') {
-      exportPayload = buildPersonalDataExportPayload({
-        businessId: target.businessId,
-        businessName: biz?.displayName || biz?.name || 'Atrium Workspace',
-        subjectType: target.subjectType,
-        subjectId: target.subjectId,
-        subjectName: target.subjectName,
-        members: globalState.members,
-        eduStudents: globalState.eduStudents,
-        crmParties: globalState.crmParties,
-        staff: globalState.staff,
-        sales: globalState.sales,
-        unifiedDocuments: globalState.unifiedDocuments,
-        unifiedPayments: globalState.unifiedPayments,
-        consents: selectCurrentDataConsentsFromState(globalState),
-      });
-    }
-
-    let nextMembers = globalState.members;
-    let nextStudents = globalState.eduStudents;
-    let nextParties = globalState.crmParties;
-    if (input.action === 'erase') {
-      const normId = target.subjectId.trim();
-      const normName = target.subjectName.trim().toLowerCase();
-      const isMatch = (id?: string, name?: string) =>
-        Boolean((normId && id === normId) || (normName && (name || '').trim().toLowerCase() === normName));
-      nextMembers = (globalState.members || []).map((m) =>
-        isMatch(m.id, m.fullName)
-          ? {
-              ...m,
-              fullName: `[ERASED-${m.id.slice(-4)}]`,
-              email: 'erased@redacted.local',
-              phoneNumber: '0000000000',
-              notes: '[ERASED BY DSR]',
-              updatedAt: nowIso,
-            }
-          : m
-      );
-      nextStudents = (globalState.eduStudents || []).map((st) =>
-        isMatch(st.id, st.fullName)
-          ? {
-              ...st,
-              fullName: `[ERASED-${st.id.slice(-4)}]`,
-              email: undefined,
-              phone: '0000000000',
-              notes: '[ERASED BY DSR]',
-            }
-          : st
-      );
-      nextParties = (globalState.crmParties || []).map((p) =>
-        isMatch(p.id, p.displayName)
-          ? {
-              ...p,
-              displayName: `[ERASED-${p.id.slice(-4)}]`,
-              email: undefined,
-              phoneNormalized: '0000000000',
-              phoneRaw: '0000000000',
-              updatedAt: nowIso,
-            }
-          : p
-      );
-    }
-
-    const nextStatus: DataSubjectRequest['status'] =
-      input.action === 'export' ? 'exported' : input.action === 'erase' ? 'erased' : 'rejected';
-
-    globalState = {
-      ...globalState,
-      members: nextMembers,
-      eduStudents: nextStudents,
-      crmParties: nextParties,
-      dataSubjectRequests: (globalState.dataSubjectRequests || []).map((r) =>
-        r.id === target.id
-          ? {
-              ...r,
-              status: nextStatus,
-              processedByStaffId: globalState.currentUser?.id,
-              exportSummary: exportPayload ? { counts: exportPayload.counts, exportedAt: exportPayload.exportedAt } : r.exportSummary,
-              reason: input.reason?.trim() || r.reason,
-              processedAt: nowIso,
-              updatedAt: nowIso,
-              version: (r.version ?? 1) + 1,
-            }
-          : r
-      ),
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      securityService
-        .processDataSubjectRequest({
-          requestId: target.id,
-          action: input.action,
-          exportSummary: exportPayload ? { counts: exportPayload.counts } : null,
-          reason: input.reason,
-        })
-        .catch(() => {});
-    }
-
-    return { ok: true, exportPayload };
-  };
-
-  const recordSensitiveDataRead = (input: {
-    category: string;
-    screen: string;
-    targetTable?: string;
-    recordLabel?: string;
-  }): SensitiveReadEvent | null => {
-    if (!isPhase2_5Enabled()) return null;
-    const policy = selectCurrentSecurityPolicyFromState(globalState);
-    if (!policy.logSensitiveReads) return null;
-    const classified = isSensitiveVerticalScreen(input.category, input.screen);
-    if (!classified && !input.targetTable) return null;
-
-    const targetTable = input.targetTable || classified!.targetTable;
-    const recordLabel = input.recordLabel || classified!.recordLabel;
-    const vertical = classified?.vertical || normalizeBusinessCategory(input.category);
-    const bizId = globalState.currentBusinessId || '';
-    const userId = globalState.currentUser?.id || 'anonymous';
-    const dedupeKey = `${bizId}:${userId}:${targetTable}:${recordLabel}`;
-    const nowMs = Date.now();
-    const prevMs = recentSensitiveReadDedupe.get(dedupeKey);
-    if (prevMs !== undefined && nowMs - prevMs < 10_000) {
-      return null;
-    }
-    recentSensitiveReadDedupe.set(dedupeKey, nowMs);
-
-    const event: SensitiveReadEvent = {
-      id: `sread_${nowMs}_${Math.random().toString(36).slice(2, 6)}`,
-      accountId: globalState.account?.id || '',
+    void issueActingStaffTokenFromServer({
       businessId: bizId,
-      branchId: globalState.currentBranchId || null,
-      actorStaffId: globalState.currentUser?.id || null,
-      targetTable,
-      recordLabel,
-      vertical,
-      role: getEffectiveUserRole(vertical, globalState),
-      occurredAt: new Date(nowMs).toISOString(),
-    };
+      branchId: candidateUser.branchId || globalState.currentBranchId,
+      staffId: candidateUser.id,
+      staffName: candidateUser.fullName,
+      role: candidateUser.role,
+      roleRank: candidateUser.roleRank,
+      verifiedPinMatch: true,
+      pin: cleanPin,
+      maxAttempts: policy.pinLockMaxAttempts,
+      lockoutSeconds: policy.pinLockoutSeconds,
+    });
 
-    globalState = {
-      ...globalState,
-      sensitiveReadEvents: [event, ...(globalState.sensitiveReadEvents || [])].slice(0, 200),
-    };
-    notify();
-
-    auditService
-      .logSensitiveReadEvent({
-        businessId: bizId,
-        branchId: globalState.currentBranchId || null,
-        targetTable,
-        recordLabel,
-        vertical,
-        role: event.role,
-        occurredAt: event.occurredAt,
-      })
-      .catch(() => {});
-
-    return event;
+    return { success: true };
   };
 
   // ============================================================================
@@ -41271,6 +40903,7 @@ function createAtriumActions() {
     toggleReminderRule,
     resetReminderSeedForBusiness,
     runReminderEngineScan,
+    runSessionStartReminderScanIfNeeded,
     flushDeferredReminders,
     setWmsNegativeStockPolicy,
     upsertWmsBin,
@@ -41290,10 +40923,6 @@ function createAtriumActions() {
     createLandedCostAllocation,
     applyLandedCostAllocation,
     recordWmsConsignmentEntry,
-    saveImportColumnMapping,
-    deleteImportColumnMapping,
-    commitDataImportBatch,
-    rollbackDataImportJob,
     setRoleScreenAccess,
     resetRoleScreenAccess,
     resetAllRoleScreenAccess,
@@ -41304,11 +40933,6 @@ function createAtriumActions() {
     lockActiveSession,
     touchSessionActivity,
     unlockActiveSessionWithPinAnd2fa,
-    captureDataConsent,
-    withdrawDataConsent,
-    createDataSubjectRequest,
-    processDataSubjectRequestAction,
-    recordSensitiveDataRead,
     savePlatformApprovalRule,
     submitPlatformApprovalRequest,
     decidePlatformApprovalRequest,
@@ -41386,11 +41010,8 @@ function createAtriumActions() {
     guardedActions[actionKey] = (...args: unknown[]) => {
       const biz = selectCurrentBusinessFromState(globalState);
       const permState = buildPermissionStateFromAppState(globalState);
-      const isLaw1807Op = LAW_18_07_ACTION_KEYS.has(actionKey);
       const isCfoApprovalOp = CFO_EXECUTIVE_APPROVAL_ACTION_KEYS.has(actionKey);
-      const effectiveScreen = isLaw1807Op
-        ? 'security_law_18_07'
-        : isCfoApprovalOp
+      const effectiveScreen = isCfoApprovalOp
         ? globalState.activeScreen
         : globalState.activeScreen === 'pm_dir_approvals'
         ? 'pm_dir_dashboard'

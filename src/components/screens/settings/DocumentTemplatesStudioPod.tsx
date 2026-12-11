@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -36,6 +36,7 @@ import {
   isTaxRegimeIfu,
 } from '../../../utils/organizationGovernanceEngine';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { resolveOrganizationContextForCategory } from '../../../utils/settingsPolicyResolver';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -103,13 +104,29 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
     () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
     [currentBusiness.category, currentBusinessConfig]
   );
+  const orgContext = useMemo(
+    () =>
+      resolveOrganizationContextForCategory({
+        category: currentBusiness.category,
+        config: currentBusinessConfig,
+        capabilities,
+      }),
+    [currentBusiness.category, currentBusinessConfig, capabilities]
+  );
 
   const docTypeGroups = useMemo(() => {
+    const allowedFormatsSet = new Set(orgContext.allowedTemplateFormats);
+    const allowPurchases = orgContext.allowedNumberingDomains.includes('purchases');
+    const purchaseKeys = new Set([
+      'commande',
+      'facture_fournisseur',
+      'retour_fournisseur',
+      'avoir_fournisseur',
+      'reception',
+    ]);
     const coreEntries = CORE_DOCUMENT_TEMPLATE_CATALOG.filter((c) => {
-      if (c.paperFormat === '80mm' && !capabilities.allows80mmThermal) return false;
-      if (c.paperFormat === 'cr80' && !capabilities.supportsClientCardStudio && !capabilities.supportsStaffBadgeCard) {
-        return false;
-      }
+      if (!allowedFormatsSet.has(c.paperFormat)) return false;
+      if (!allowPurchases && purchaseKeys.has(c.docTypeKey)) return false;
       return true;
     }).map((c) => ({
       docTypeKey: c.docTypeKey,
@@ -119,13 +136,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
       paperFormat: c.paperFormat,
     }));
     const verticalEntries = blueprint.verticalTemplates
-      .filter((v) => {
-        if (v.paperFormat === '80mm' && !capabilities.allows80mmThermal) return false;
-        if (v.paperFormat === 'cr80' && !capabilities.supportsClientCardStudio && !capabilities.supportsStaffBadgeCard) {
-          return false;
-        }
-        return true;
-      })
+      .filter((v) => allowedFormatsSet.has(v.paperFormat))
       .map((v) => ({
         docTypeKey: v.docTypeKey,
         docType: v.docType,
@@ -134,7 +145,14 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
         paperFormat: v.paperFormat,
       }));
     return [...verticalEntries, ...coreEntries];
-  }, [blueprint.verticalTemplates, capabilities, currentBusiness.category, isAr, isFr]);
+  }, [
+    blueprint.verticalTemplates,
+    orgContext.allowedTemplateFormats,
+    orgContext.allowedNumberingDomains,
+    currentBusiness.category,
+    isAr,
+    isFr,
+  ]);
 
   const [viewMode, setViewMode] = useState<'templates' | 'defaults'>(initialView);
   const viewModeTransition = useTabTransition(viewMode, { kind: 'bead' });
@@ -144,6 +162,18 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [editorTemplate, setEditorTemplate] = useState<PlatformPrintTemplate | null>(null);
   const [editorIsNew, setEditorIsNew] = useState(false);
+
+  useEffect(() => {
+    setViewMode(initialView);
+  }, [initialView]);
+
+  useEffect(() => {
+    setTypeFilter('all');
+    setScopeFilter('all');
+    setExpandedGroups({});
+    setEditorTemplate(null);
+    setEditorIsNew(false);
+  }, [currentBusiness.id, currentBusiness.category]);
 
   const visibleGroups = useMemo(() => {
     return docTypeGroups
@@ -650,10 +680,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                     ...(currentBusinessConfig.applyTimbreFiscal !== false || editorTemplate.showTimbreFiscal
                       ? ([['showTimbreFiscal', L('Cash Timbre', 'Timbre espèces', 'الطابع النقدي')]] as const)
                       : []),
-                    ...(currentBusiness.category === 'construction_contractor' ||
-                    currentBusiness.category === 'project_milestone' ||
-                    currentBusiness.category === 'manufacturing_production' ||
-                    editorTemplate.showRetenueGarantie
+                    ...(orgContext.supportsRetenueGarantie || editorTemplate.showRetenueGarantie
                       ? ([['showRetenueGarantie', L('Retenue Garantie', 'Retenue garantie', 'اقتطاع الضمان')]] as const)
                       : []),
                     ['showAmountInWords', L('Amount in Words', 'Arrêté en lettres', 'المبلغ بالحروف')],

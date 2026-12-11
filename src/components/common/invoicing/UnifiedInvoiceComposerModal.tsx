@@ -231,35 +231,39 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
       return;
     }
 
-    const created = createUnifiedDocument({
-      docType,
-      sourceVertical: prefill?.sourceVertical,
-      partyId: prefill?.partyId,
-      partyName: partyName.trim(),
-      partyNif: partyNif.trim() || prefill?.partyNif,
-      partyNis: prefill?.partyNis,
-      partyRc: partyRc.trim() || prefill?.partyRc,
-      partyAi: prefill?.partyAi,
-      partyAddress: partyAddress.trim() || prefill?.partyAddress,
-      partyPhone: prefill?.partyPhone,
-      docDate,
-      dueDate: dueDate || undefined,
-      currency,
-      fxRate,
-      paymentMethod,
-      timbreBasis,
-      isCashFiscalStampEnabled: paymentMethod === 'cash' && timbreBasis !== 'exempt',
-      generalDiscountPercent,
-      guaranteeRetentionPercent,
-      includeStampSignature,
-      notesTop: notesTop.trim() || undefined,
-      sourceEntityType: prefill?.sourceEntityType,
-      sourceEntityId: prefill?.sourceEntityId,
-      items: cleanItems,
-      issueImmediately,
-    });
-    onSaved?.(created);
-    onClose();
+    try {
+      const created = createUnifiedDocument({
+        docType,
+        sourceVertical: prefill?.sourceVertical,
+        partyId: prefill?.partyId,
+        partyName: partyName.trim(),
+        partyNif: partyNif.trim() || prefill?.partyNif,
+        partyNis: prefill?.partyNis,
+        partyRc: partyRc.trim() || prefill?.partyRc,
+        partyAi: prefill?.partyAi,
+        partyAddress: partyAddress.trim() || prefill?.partyAddress,
+        partyPhone: prefill?.partyPhone,
+        docDate,
+        dueDate: dueDate || undefined,
+        currency,
+        fxRate,
+        paymentMethod,
+        timbreBasis,
+        isCashFiscalStampEnabled: paymentMethod === 'cash' && timbreBasis !== 'exempt',
+        generalDiscountPercent,
+        guaranteeRetentionPercent,
+        includeStampSignature,
+        notesTop: notesTop.trim() || undefined,
+        sourceEntityType: prefill?.sourceEntityType,
+        sourceEntityId: prefill?.sourceEntityId,
+        items: cleanItems,
+        issueImmediately,
+      });
+      onSaved?.(created);
+      onClose();
+    } catch {
+      // Strict fiscal closure or validation toast already shown by store
+    }
   };
 
   const tvaOptions = (statutoryRate?.tvaRates?.length ? statutoryRate.tvaRates : [0, 9, 19]).map((r) => ({

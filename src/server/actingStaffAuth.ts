@@ -20,7 +20,19 @@ export interface PinLockoutRecord {
 
 export const ACTING_STAFF_IDLE_SECONDS = 20 * 60; // 20-minute sliding idle timeout
 export const MAX_PIN_ATTEMPTS = 5;
-export const LOCKOUT_SECONDS = 15 * 60; // 15-minute lockout after 5 failures
+export const LOCKOUT_SECONDS = 15 * 60; // 15-minute lockout after failed attempts
+
+function normalizeMaxAttempts(maxAttempts?: number): number {
+  const n = Number(maxAttempts);
+  if (!Number.isFinite(n)) return MAX_PIN_ATTEMPTS;
+  return Math.max(3, Math.min(20, Math.round(n)));
+}
+
+function normalizeLockoutSeconds(lockoutSeconds?: number): number {
+  const n = Number(lockoutSeconds);
+  if (!Number.isFinite(n)) return LOCKOUT_SECONDS;
+  return Math.max(30, Math.min(3600, Math.round(n)));
+}
 
 const lockoutMap = new Map<string, PinLockoutRecord>();
 const EPHEMERAL_ACTING_KEY = crypto.randomBytes(32).toString('hex');
@@ -35,16 +47,22 @@ function getLockKey(businessId: string, terminalId: string): string {
   return `${businessId}::${terminalId || 'default_terminal'}`;
 }
 
-export function getPinLockStatus(businessId: string, terminalId: string, nowMs = Date.now()): {
+export function getPinLockStatus(
+  businessId: string,
+  terminalId: string,
+  nowMs = Date.now(),
+  maxAttempts?: number
+): {
   locked: boolean;
   failedAttempts: number;
   remainingAttempts: number;
   retryAfterSeconds: number;
 } {
+  const effectiveMax = normalizeMaxAttempts(maxAttempts);
   const key = getLockKey(businessId, terminalId);
   const rec = lockoutMap.get(key);
   if (!rec) {
-    return { locked: false, failedAttempts: 0, remainingAttempts: MAX_PIN_ATTEMPTS, retryAfterSeconds: 0 };
+    return { locked: false, failedAttempts: 0, remainingAttempts: effectiveMax, retryAfterSeconds: 0 };
   }
   if (rec.lockedUntilMs && rec.lockedUntilMs > nowMs) {
     return {
@@ -56,33 +74,41 @@ export function getPinLockStatus(businessId: string, terminalId: string, nowMs =
   }
   if (rec.lockedUntilMs && rec.lockedUntilMs <= nowMs) {
     lockoutMap.delete(key);
-    return { locked: false, failedAttempts: 0, remainingAttempts: MAX_PIN_ATTEMPTS, retryAfterSeconds: 0 };
+    return { locked: false, failedAttempts: 0, remainingAttempts: effectiveMax, retryAfterSeconds: 0 };
   }
   return {
     locked: false,
     failedAttempts: rec.failedAttempts,
-    remainingAttempts: Math.max(0, MAX_PIN_ATTEMPTS - rec.failedAttempts),
+    remainingAttempts: Math.max(0, effectiveMax - rec.failedAttempts),
     retryAfterSeconds: 0,
   };
 }
 
-export function recordFailedPinAttempt(businessId: string, terminalId: string, nowMs = Date.now()): {
+export function recordFailedPinAttempt(
+  businessId: string,
+  terminalId: string,
+  nowMs = Date.now(),
+  maxAttempts?: number,
+  lockoutSeconds?: number
+): {
   locked: boolean;
   failedAttempts: number;
   remainingAttempts: number;
   retryAfterSeconds: number;
 } {
+  const effectiveMax = normalizeMaxAttempts(maxAttempts);
+  const effectiveLockoutSec = normalizeLockoutSeconds(lockoutSeconds);
   const key = getLockKey(businessId, terminalId);
   const current = lockoutMap.get(key) || { failedAttempts: 0, lockedUntilMs: null, lastFailedAtMs: null };
   const nextFailures = current.failedAttempts + 1;
   const lockedUntilMs =
-    nextFailures >= MAX_PIN_ATTEMPTS ? nowMs + LOCKOUT_SECONDS * 1000 : null;
+    nextFailures >= effectiveMax ? nowMs + effectiveLockoutSec * 1000 : null;
   lockoutMap.set(key, {
     failedAttempts: nextFailures,
     lockedUntilMs,
     lastFailedAtMs: nowMs,
   });
-  return getPinLockStatus(businessId, terminalId, nowMs);
+  return getPinLockStatus(businessId, terminalId, nowMs, effectiveMax);
 }
 
 export function clearPinLockout(businessId: string, terminalId: string): void {

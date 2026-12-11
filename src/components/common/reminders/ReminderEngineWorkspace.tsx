@@ -12,6 +12,7 @@ import {
   ShieldBan,
   AlertTriangle,
   CheckCircle2,
+  Wifi,
 } from 'lucide-react';
 import {
   shallowEqualObjects,
@@ -24,8 +25,11 @@ import {
 } from '../../../services/store';
 import {
   REMINDER_EVENT_CATALOG,
+  getEligibleReminderEventsForCategory,
   isWithinQuietHours,
 } from '../../../utils/reminderEngine';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { isRemindersEligibleCategory } from '../../../utils/settingsPolicyResolver';
 import type {
   ReminderChannel,
   ReminderDeliveryStatus,
@@ -49,7 +53,13 @@ const CHANNELS: Array<{ id: ReminderChannel; label: string }> = [
   { id: 'email', label: 'Email' },
 ];
 
-type LogStatusFilter = 'all' | 'sent' | 'deferred_quiet_hours' | 'blocked_opt_out' | 'failed';
+type LogStatusFilter =
+  | 'all'
+  | 'sent'
+  | 'scheduled'
+  | 'deferred_quiet_hours'
+  | 'blocked_opt_out'
+  | 'failed';
 
 export interface ReminderEngineWorkspaceProps {
   isViewOnly?: boolean;
@@ -65,9 +75,20 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const settingsMode = useScreenAccessMode('settings');
   const readOnly = Boolean(isViewOnly) || isReadOnlyAuditor || settingsMode === 'view_only';
-  const { language, quietHours, rules, logs, templates } = useAtriumSelector(
+  const {
+    language,
+    currentBusiness,
+    currentBusinessConfig,
+    quietHours,
+    rules,
+    logs,
+    templates,
+  } = useAtriumSelector(
     (s) => ({
       language: s.language,
+      currentBusiness: s.businesses.find((b) => b.id === s.currentBusinessId),
+      currentBusinessConfig:
+        s.businessConfigs?.[s.currentBusinessId] || s.businessConfig,
       quietHours: selectCurrentReminderQuietHoursFromState(s),
       rules: selectCurrentReminderRulesFromState(s),
       logs: selectCurrentReminderDeliveryLogsFromState(s),
@@ -88,6 +109,51 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+
+  const category = currentBusiness?.category || 'membership_session';
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities(currentBusinessConfig, category),
+    [currentBusinessConfig, category]
+  );
+  const remindersEligible = useMemo(
+    () => isRemindersEligibleCategory(category, capabilities),
+    [category, capabilities]
+  );
+  const eligibleEvents = useMemo(
+    () => getEligibleReminderEventsForCategory(category, capabilities),
+    [category, capabilities]
+  );
+
+  const [gatewayReadiness, setGatewayReadiness] = useState<{
+    loaded: boolean;
+    whatsapp: boolean;
+    sms: boolean;
+    email: boolean;
+  }>({ loaded: false, whatsapp: false, sms: false, email: false });
+
+  useEffect(() => {
+    if (typeof fetch !== 'function' || !remindersEligible) return;
+    let active = true;
+    fetch('/api/crm/providers/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setGatewayReadiness({
+          loaded: true,
+          whatsapp: Boolean(data.whatsapp?.configured),
+          sms: Boolean(data.sms?.configured),
+          email: Boolean(data.email?.configured),
+        });
+      })
+      .catch(() => {
+        if (active) {
+          setGatewayReadiness((prev) => ({ ...prev, loaded: true }));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [remindersEligible]);
 
   const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
     defaultExpandedId: 'reminder_rules',
@@ -129,12 +195,12 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   );
 
   const orderedRules = useMemo(() => {
+    const eligibleSet = new Set(eligibleEvents);
     const byEvent = new Map(rules.map((r) => [r.eventType, r]));
-    return REMINDER_EVENT_CATALOG.map((meta) => {
-      const rule = byEvent.get(meta.eventType);
-      return { meta, rule };
-    }).filter((entry) => Boolean(entry.rule));
-  }, [rules]);
+    return REMINDER_EVENT_CATALOG.filter((meta) => eligibleSet.has(meta.eventType))
+      .map((meta) => ({ meta, rule: byEvent.get(meta.eventType) }))
+      .filter((entry) => Boolean(entry.rule));
+  }, [rules, eligibleEvents]);
 
   const deferredCount = useMemo(
     () => logs.filter((l) => l.status === 'deferred_quiet_hours').length,
@@ -145,12 +211,14 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
     const counts = {
       all: logs.length,
       sent: 0,
+      scheduled: 0,
       deferred_quiet_hours: 0,
       blocked_opt_out: 0,
       failed: 0,
     };
     for (const l of logs) {
       if (l.status === 'sent') counts.sent += 1;
+      else if (l.status === 'scheduled') counts.scheduled += 1;
       else if (l.status === 'deferred_quiet_hours') counts.deferred_quiet_hours += 1;
       else if (l.status === 'blocked_opt_out') counts.blocked_opt_out += 1;
       else if (l.status === 'failed') counts.failed += 1;
@@ -179,7 +247,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   ) => {
     const has = currentChannels.includes(channel);
     if (has && currentChannels.length <= 1) {
-      return; // Must keep at least one channel enabled
+      return;
     }
     const next = has
       ? currentChannels.filter((c) => c !== channel)
@@ -194,6 +262,13 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
           <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-medium whitespace-nowrap">
             <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
             <span>{L('Sent', 'Envoyé', 'مرسل')}</span>
+          </span>
+        );
+      case 'scheduled':
+        return (
+          <span className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-300 font-medium whitespace-nowrap">
+            <Clock size={16} strokeWidth={2} aria-hidden="true" />
+            <span>{L('Dispatching', 'Envoi CRM', 'قيد الإرسال')}</span>
           </span>
         );
       case 'deferred_quiet_hours':
@@ -227,6 +302,38 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
     }
   };
 
+  if (!remindersEligible || eligibleEvents.length === 0) {
+    return (
+      <div
+        data-testid="reminder-engine-workspace"
+        data-sq="panel"
+        className="bg-[var(--panel)] p-[var(--pod-pad,18px)] flex flex-col gap-2"
+      >
+        <div className="flex items-center gap-3">
+          <div
+            data-sq="tile"
+            style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
+            className="w-10 h-10 flex items-center justify-center shrink-0"
+          >
+            <Bell size={20} strokeWidth={1.8} aria-hidden="true" />
+          </div>
+          <div className="flex flex-col">
+            <h2 className="t-pod text-[var(--ink)]">
+              {t('phase2_reminder_title', language)}
+            </h2>
+            <p className="t-cap text-[var(--muted)]">
+              {L(
+                'Automated customer & fleet reminders are hidden for Freelance Solo or when the Reminders module is turned off.',
+                'Les relances automatisées ne s’appliquent pas au mode Indépendant Solo ou lorsque le module Rappels est désactivé.',
+                'التذكيرات التلقائية مخفية لنشاط المستقلين أو عند تعطيل وحدة التذكيرات.'
+              )}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const activeRuleCount = orderedRules.filter((x) => x.rule?.isEnabled).length;
 
   return (
@@ -234,68 +341,111 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
       data-testid="reminder-engine-workspace"
       className="flex flex-col gap-[var(--card-gap,12px)] select-text"
     >
-      {/* Compact Header Action Strip */}
+      {/* Compact Header Action Strip + Gateway Readiness */}
       <div
         data-sq="panel"
-        className="bg-[var(--panel)] p-[var(--pod-pad,14px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
+        className="bg-[var(--panel)] p-[var(--pod-pad,14px)] flex flex-col gap-[var(--s3,12px)]"
       >
-        <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
-          <div
-            data-sq="tile"
-            data-sq-border="none"
-            style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-            className="w-10 h-10 flex items-center justify-center shrink-0"
-          >
-            <Bell size={20} strokeWidth={1.8} aria-hidden="true" />
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
+          <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
+            <div
+              data-sq="tile"
+              data-sq-border="none"
+              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
+              className="w-10 h-10 flex items-center justify-center shrink-0"
+            >
+              <Bell size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="t-pod text-[var(--ink)] truncate">
+                {t('phase2_reminder_title', language)}
+              </h2>
+              <p className="t-cap text-[var(--muted)] truncate">
+                {L(
+                  `${orderedRules.length} sector trigger rule(s) · auto-scans daily on session start`,
+                  `${orderedRules.length} règle(s) métier · analyse automatique au démarrage de session`,
+                  `${orderedRules.length} قاعدة مخصصة للنشاط · فحص تلقائي عند بدء الجلسة`
+                )}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 className="t-pod text-[var(--ink)] truncate">
-              {t('phase2_reminder_title', language)}
-            </h2>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <AtriumButton
+              type="button"
+              size="sm"
+              data-testid="reminder-run-scan-btn"
+              disabled={readOnly}
+              onClick={() => runReminderEngineScan()}
+            >
+              <Play size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{t('phase2_reminder_run_scan', language)}</span>
+            </AtriumButton>
+
+            <Button
+              type="button"
+              tone="soft"
+              size={36}
+              data-testid="reminder-flush-deferred-btn"
+              disabled={readOnly}
+              onClick={() => flushDeferredReminders()}
+            >
+              <Send size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="tabular-nums">
+                {t('phase2_reminder_flush_deferred', language)} ({deferredCount})
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              tone="soft"
+              size={36}
+              data-testid="reminder-reset-rules-btn"
+              disabled={readOnly}
+              onClick={() => resetReminderSeedForBusiness()}
+            >
+              <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{L('Reset', 'Réinitialiser', 'إعادة ضبط')}</span>
+            </Button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <AtriumButton
-            type="button"
-            size="sm"
-            data-testid="reminder-run-scan-btn"
-            disabled={readOnly}
-            onClick={() => runReminderEngineScan()}
-          >
-            <Play size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{t('phase2_reminder_run_scan', language)}</span>
-          </AtriumButton>
-
-          <Button
-            type="button"
-            tone="soft"
-            size={36}
-            data-testid="reminder-flush-deferred-btn"
-            disabled={readOnly}
-            onClick={() => flushDeferredReminders()}
-          >
-            <Send size={16} strokeWidth={2} aria-hidden="true" />
-            <span className="tabular-nums">
-              {t('phase2_reminder_flush_deferred', language)} ({deferredCount})
+        {/* Live CRM Channel Readiness Strip */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--atr-divider)]">
+          <span className="inline-flex items-center gap-1.5 t-cap text-[var(--muted)]">
+            <Wifi size={14} strokeWidth={2} aria-hidden="true" />
+            <span>{L('Dispatch channels:', 'Canaux actifs :', 'قنوات الإرسال :')}</span>
+          </span>
+          <span className="px-2.5 py-0.5 rounded-md bg-[var(--ok-bg)] text-[var(--ok-fg)] t-cap font-medium">
+            In-App · {L('Always ready', 'Prêt', 'جاهز')}
+          </span>
+          {(
+            [
+              { key: 'whatsapp', label: 'WhatsApp', ready: gatewayReadiness.whatsapp },
+              { key: 'sms', label: 'SMS', ready: gatewayReadiness.sms },
+              { key: 'email', label: 'Email', ready: gatewayReadiness.email },
+            ] as const
+          ).map((gw) => (
+            <span
+              key={gw.key}
+              className={`px-2.5 py-0.5 rounded-md t-cap font-medium ${
+                gw.ready
+                  ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                  : 'bg-[var(--chip)] text-[var(--muted)]'
+              }`}
+            >
+              {gw.label} ·{' '}
+              {!gatewayReadiness.loaded
+                ? L('Checking…', 'Vérification…', 'جاري الفحص…')
+                : gw.ready
+                ? L('Gateway ready', 'Connecté', 'متصل')
+                : L('Gateway unconfigured', 'Non configuré', 'غير مهيأ')}
             </span>
-          </Button>
-
-          <Button
-            type="button"
-            tone="soft"
-            size={36}
-            data-testid="reminder-reset-rules-btn"
-            disabled={readOnly}
-            onClick={() => resetReminderSeedForBusiness()}
-          >
-            <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{L('Reset', 'Réinitialiser', 'إعادة ضبط')}</span>
-          </Button>
+          ))}
         </div>
       </div>
 
-      {/* Row 1: Quiet Hours Schedule (collapsed by default) */}
+      {/* Row 1: Quiet Hours Schedule */}
       <SettingsAccordionRow
         id="reminder_quiet_hours"
         testId="reminder-quiet-hours-panel"
@@ -400,16 +550,16 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
         </div>
       </SettingsAccordionRow>
 
-      {/* Row 2: 13-Event Trigger Rules */}
+      {/* Row 2: Category-Adaptive Event Trigger Rules */}
       <SettingsAccordionRow
         id="reminder_rules"
         testId="reminder-rules-list"
         icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('phase2_reminder_rules_title', language)}
         summary={L(
-          'Per-event lead days, WhatsApp / SMS / Email / In-App channels & templates',
-          'Préavis (jours), canaux WhatsApp / SMS / Email et modèles',
-          'المهلة بالأيام وقنوات الإرسال والقوالب'
+          'Per-event lead days, buffers, WhatsApp / SMS / Email / In-App channels & templates',
+          'Préavis, tolérances, canaux WhatsApp / SMS / Email et modèles',
+          'المهلة بالأيام والهوامش وقنوات الإرسال والقوالب'
         )}
         meta={`${activeRuleCount}/${orderedRules.length} ${L('active', 'actives', 'نشطة')}`}
         isExpanded={isExpanded('reminder_rules')}
@@ -428,7 +578,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                   {L('Active', 'Actif', 'مفعّل')}
                 </th>
                 <th className="py-2.5 px-3 text-end font-medium whitespace-nowrap">
-                  {L('Lead (days)', 'Préavis (j)', 'المهلة (أيام)')}
+                  {L('Lead / Threshold', 'Préavis / Seuil', 'المهلة / الحد')}
                 </th>
                 <th className="py-2.5 px-4 text-start font-medium">
                   {L('Channels', 'Canaux', 'القنوات')}
@@ -445,6 +595,11 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
               {orderedRules.map(({ meta, rule }) => {
                 if (!rule) return null;
                 const eventLabel = isAr ? meta.labelAr : isEn ? meta.labelEn : meta.labelFr;
+                const showGrace =
+                  meta.eventType === 'membership_expiring' ||
+                  meta.eventType === 'installment_due';
+                const showOdo = meta.eventType === 'service_due';
+
                 return (
                   <tr
                     key={meta.eventType}
@@ -472,31 +627,89 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                       </div>
                     </td>
                     <td className="py-2.5 px-3 text-end">
-                      <input
-                        type="number"
-                        min={0}
-                        max={90}
-                        disabled={readOnly}
-                        aria-label={`${eventLabel} lead days`}
-                        value={rule.leadDays}
-                        onChange={(e) => {
-                          if (readOnly) return;
-                          const val = Math.max(0, Math.min(90, Number(e.target.value) || 0));
-                          upsertReminderRule({ eventType: rule.eventType, leadDays: val });
-                        }}
-                        className="w-16 px-2 py-1 text-end rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] t-small tabular-nums text-[var(--ink)] disabled:opacity-60"
-                      />
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <label className="inline-flex items-center gap-1">
+                          <input
+                            type="number"
+                            min={0}
+                            max={90}
+                            disabled={readOnly}
+                            aria-label={`${eventLabel} lead days`}
+                            value={rule.leadDays}
+                            onChange={(e) => {
+                              if (readOnly) return;
+                              const val = Math.max(0, Math.min(90, Number(e.target.value) || 0));
+                              upsertReminderRule({ eventType: rule.eventType, leadDays: val });
+                            }}
+                            className="w-16 px-2 py-1 text-end rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] t-small tabular-nums text-[var(--ink)] disabled:opacity-60"
+                          />
+                          <span className="t-cap text-[var(--muted)]">j</span>
+                        </label>
+                        {showGrace && (
+                          <label className="inline-flex items-center gap-1" title={L('Grace window (days)', 'Délai de grâce (jours)', 'أيام السماح')}>
+                            <input
+                              type="number"
+                              min={0}
+                              max={90}
+                              disabled={readOnly}
+                              aria-label={`${eventLabel} grace days`}
+                              value={rule.graceDays ?? meta.defaultGraceDays ?? 0}
+                              onChange={(e) => {
+                                if (readOnly) return;
+                                const val = Math.max(0, Math.min(90, Number(e.target.value) || 0));
+                                upsertReminderRule({ eventType: rule.eventType, graceDays: val });
+                              }}
+                              className="w-14 px-2 py-1 text-end rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] t-small tabular-nums text-[var(--ink)] disabled:opacity-60"
+                            />
+                            <span className="t-cap text-[var(--muted)]">+{L('g', 'gr', 'س')}</span>
+                          </label>
+                        )}
+                        {showOdo && (
+                          <label className="inline-flex items-center gap-1" title={L('Odometer pre-alert (km)', 'Seuil km anticipation', 'هامش الكيلومترات')}>
+                            <input
+                              type="number"
+                              min={0}
+                              max={10000}
+                              step={50}
+                              disabled={readOnly}
+                              aria-label={`${eventLabel} odometer buffer km`}
+                              value={rule.odometerBufferKm ?? meta.defaultOdometerBufferKm ?? 500}
+                              onChange={(e) => {
+                                if (readOnly) return;
+                                const val = Math.max(0, Math.min(10000, Number(e.target.value) || 0));
+                                upsertReminderRule({ eventType: rule.eventType, odometerBufferKm: val });
+                              }}
+                              className="w-20 px-2 py-1 text-end rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] t-small tabular-nums text-[var(--ink)] disabled:opacity-60"
+                            />
+                            <span className="t-cap text-[var(--muted)]">km</span>
+                          </label>
+                        )}
+                      </div>
                     </td>
                     <td className="py-2.5 px-4">
                       <div className="flex flex-wrap items-center gap-1">
                         {CHANNELS.map((ch) => {
                           const active = rule.channels.includes(ch.id);
+                          const gwConfigured =
+                            ch.id === 'in_app' ||
+                            (ch.id === 'whatsapp' && gatewayReadiness.whatsapp) ||
+                            (ch.id === 'sms' && gatewayReadiness.sms) ||
+                            (ch.id === 'email' && gatewayReadiness.email);
                           return (
                             <button
                               key={ch.id}
                               type="button"
                               disabled={readOnly}
                               aria-pressed={active}
+                              title={
+                                ch.id !== 'in_app' && gatewayReadiness.loaded && !gwConfigured
+                                  ? L(
+                                      'Server gateway unconfigured for this channel',
+                                      'Passerelle serveur non configurée pour ce canal',
+                                      'البوابة غير مهيأة لهذه القناة'
+                                    )
+                                  : undefined
+                              }
                               onClick={() => {
                                 if (!readOnly) {
                                   handleToggleChannel(rule.eventType, rule.channels, ch.id);
@@ -560,13 +773,13 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
         </div>
       </SettingsAccordionRow>
 
-      {/* Row 3: Delivery Log & Idempotency Audit (collapsed by default) */}
+      {/* Row 3: Delivery Log & Idempotency Audit */}
       <SettingsAccordionRow
         id="reminder_logs"
         testId="reminder-delivery-log-panel"
         icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L('Delivery Log & Idempotency Audit', 'Journal de livraison', 'سجل إرسال التذكيرات')}
-        summary={`${logCounts.sent} ${L('sent', 'envoyés', 'مرسل')} · ${deferredCount} ${L('deferred', 'différés', 'مؤجل')} · ${logCounts.failed} ${L('failed', 'échecs', 'فشل')}`}
+        summary={`${logCounts.sent} ${L('sent', 'envoyés', 'مرسل')} · ${logCounts.scheduled} ${L('queued', 'en file', 'قيد الإرسال')} · ${deferredCount} ${L('deferred', 'différés', 'مؤجل')} · ${logCounts.failed} ${L('failed', 'échecs', 'فشل')}`}
         meta={`${logCounts.all}`}
         isExpanded={isExpanded('reminder_logs')}
         onToggle={toggle}
@@ -580,6 +793,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                 [
                   { id: 'all', label: L('All', 'Tous', 'الكل'), count: logCounts.all },
                   { id: 'sent', label: L('Sent', 'Envoyés', 'مرسل'), count: logCounts.sent },
+                  { id: 'scheduled', label: L('Dispatching', 'En cours', 'قيد الإرسال'), count: logCounts.scheduled },
                   {
                     id: 'deferred_quiet_hours',
                     label: L('Deferred', 'Différés', 'مؤجل'),
@@ -609,7 +823,9 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
             </div>
 
             <div className="relative w-full md:w-64">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" /></span>
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]">
+                <Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </span>
               <input
                 type="text"
                 value={logSearch}
@@ -623,7 +839,9 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
 
           {filteredLogs.length === 0 ? (
             <div className="p-6 text-center flex flex-col items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><RefreshCw size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]">
+                <RefreshCw size={20} strokeWidth={1.8} aria-hidden="true" />
+              </span>
               <p className="t-small font-medium text-[var(--ink)]">
                 {L(
                   'No reminder dispatches recorded yet.',
@@ -656,16 +874,13 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                 </thead>
                 <tbody className="divide-y divide-[var(--atr-divider)]">
                   {filteredLogs.slice(0, 60).map((log) => (
-                    <tr
-                      key={log.id}
-                      className="hover:bg-[var(--hover)] transition-colors"
-                    >
+                    <tr key={log.id} className="hover:bg-[var(--hover)] transition-colors">
                       <td className="py-2.5 px-4">
                         <div className="t-small font-medium text-[var(--ink)]">
                           {log.title}
                         </div>
                         <div className="t-cap text-[var(--muted)] truncate max-w-[360px]">
-                          {log.message}
+                          {log.errorMessage ? `${log.message} · (${log.errorMessage})` : log.message}
                         </div>
                       </td>
                       <td className="py-2.5 px-3 t-cap font-medium uppercase whitespace-nowrap text-[var(--ink)]">
@@ -689,4 +904,3 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
     </div>
   );
 };
-

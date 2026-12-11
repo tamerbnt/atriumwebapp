@@ -25,6 +25,8 @@ import {
   setScreenAction as setScreen,
 } from '../../services/store';
 import { useCanAccessScreen } from '../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
+import { isRemindersEligibleCategory } from '../../utils/settingsPolicyResolver';
 import { AppNotification, SupportedLanguage } from '../../types/index';
 
 interface NotificationDropdownProps {
@@ -51,17 +53,33 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { notifications, unreadNotificationCount, language } = useAtriumSelector(
+  const {
+    notifications,
+    unreadNotificationCount,
+    language,
+    currentBusiness,
+    currentBusinessConfig,
+  } = useAtriumSelector(
     (s) => ({
       notifications: s.notifications || [],
       unreadNotificationCount: selectUnreadNotificationCountFromState(s),
       language: s.language,
+      currentBusiness: s.businesses.find((b) => b.id === s.currentBusinessId),
+      currentBusinessConfig:
+        s.businessConfigs?.[s.currentBusinessId] || s.businessConfig,
     }),
     shallowEqualObjects
   );
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canOpenOrgSettings = useCanAccessScreen('settings');
+  const remindersEligible = isRemindersEligibleCategory(
+    currentBusiness?.category || 'membership_session',
+    resolveCategoryCapabilities(
+      currentBusinessConfig,
+      currentBusiness?.category || 'membership_session'
+    )
+  );
   const isRtl = language === 'ar';
 
   // Close when clicking outside or pressing Escape
@@ -287,44 +305,26 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
       </div>
 
       <div className="px-[var(--s3,12px)] py-[var(--s2,8px)] border-t border-[var(--atr-divider)] flex items-center justify-between gap-2">
-        {canOpenOrgSettings ? (
-          <>
-            <button
-              type="button"
-              data-no-liquid=""
-              data-testid="notif-manage-reminders-btn"
-              onClick={() => {
-                openSettingsTabAction('reminders');
-                onClose();
-              }}
-              className="t-small font-medium text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline flex items-center gap-1.5 cursor-pointer"
-            >
-              <Bell size={16} strokeWidth={2} aria-hidden="true" />
-              <span>
-                {language === 'ar'
-                  ? 'إعدادات وقواعد التذكير'
-                  : language === 'fr'
-                  ? 'Règles de rappels'
-                  : 'Reminder Rules'}
-              </span>
-            </button>
-            <button
-              type="button"
-              data-no-liquid=""
-              data-testid="notif-manage-pwa-btn"
-              onClick={() => {
-                openSettingsTabAction('notifications_pwa');
-                onClose();
-              }}
-              className="t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:underline cursor-pointer"
-            >
+        {canOpenOrgSettings && remindersEligible ? (
+          <button
+            type="button"
+            data-no-liquid=""
+            data-testid="notif-manage-reminders-btn"
+            onClick={() => {
+              openSettingsTabAction('reminders');
+              onClose();
+            }}
+            className="t-small font-medium text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline flex items-center gap-1.5 cursor-pointer"
+          >
+            <Bell size={16} strokeWidth={2} aria-hidden="true" />
+            <span>
               {language === 'ar'
-                ? 'الإشعارات والتطبيق'
+                ? 'إعدادات وقواعد التذكير'
                 : language === 'fr'
-                ? 'Notifs & PWA'
-                : 'Alerts & PWA'}
-            </button>
-          </>
+                ? 'Règles de rappels'
+                : 'Reminder Rules'}
+            </span>
+          </button>
         ) : (
           <button
             type="button"

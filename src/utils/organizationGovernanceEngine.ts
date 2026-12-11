@@ -709,7 +709,13 @@ export function allocateSeriesNumber(
 
 export interface FiscalDatePolicyEvaluation {
   severity: 'ok' | 'soft_closed' | 'hard_closed' | 'future_limit';
-  code: 'OK' | 'HARD_CLOSED_WARNING' | 'SOFT_CLOSED_WARNING' | 'FUTURE_DATE_WARNING';
+  code:
+    | 'OK'
+    | 'HARD_CLOSED_WARNING'
+    | 'SOFT_CLOSED_WARNING'
+    | 'FUTURE_DATE_WARNING'
+    | 'STRICT_CLOSURE_BLOCKED';
+  blocked: boolean;
   dateIso: string;
   periodKey: string;
   message: string;
@@ -727,20 +733,22 @@ export function evaluateFiscalDatePolicy(
       : new Date().toISOString().slice(0, 10);
   const periodKey = safeDate.slice(0, 7);
   const cal = config?.fiscalCalendar;
+  const isStrictMode = cal?.closureMode === 'strict';
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
   if (cal?.hardClosedUntil && safeDate <= cal.hardClosedUntil) {
     return {
       severity: 'hard_closed',
-      code: 'HARD_CLOSED_WARNING',
+      code: 'STRICT_CLOSURE_BLOCKED',
+      blocked: true,
       dateIso: safeDate,
       periodKey,
       message: isAr
-        ? `تنبيه محاسبي: التاريخ (${safeDate}) يقع ضمن فترة مقفلة نهائياً (حتى ${cal.hardClosedUntil}). سيتم تسجيل إشعار تدقيق عند الحفظ.`
+        ? `فترة مقفلة نهائياً (حتى ${cal.hardClosedUntil}): لا يمكن حفظ عمليات بتاريخ ${safeDate}.`
         : isFr
-        ? `Avertissement comptable : la date (${safeDate}) appartient à une période clôturée définitivement (jusqu'au ${cal.hardClosedUntil}). L'enregistrement restera tracé dans l'audit.`
-        : `Accounting notice: date (${safeDate}) falls inside a definitively closed period (through ${cal.hardClosedUntil}). Saving will log an audit notice.`,
+        ? `Période définitivement clôturée (jusqu'au ${cal.hardClosedUntil}) : enregistrement bloqué pour la date ${safeDate}.`
+        : `Definitively closed period (through ${cal.hardClosedUntil}): saving dated ${safeDate} is blocked.`,
     };
   }
 
@@ -749,14 +757,21 @@ export function evaluateFiscalDatePolicy(
     const cutoffLabel = cal?.softClosedUntil && safeDate <= cal.softClosedUntil ? cal.softClosedUntil : periodKey;
     return {
       severity: 'soft_closed',
-      code: 'SOFT_CLOSED_WARNING',
+      code: isStrictMode ? 'STRICT_CLOSURE_BLOCKED' : 'SOFT_CLOSED_WARNING',
+      blocked: isStrictMode,
       dateIso: safeDate,
       periodKey,
-      message: isAr
-        ? `تنبيه الفترة: التاريخ (${safeDate}) يقع ضمن فترة مغلقة (${cutoffLabel}). يمكنك المتابعة مع تسجيل إشعار في سجل التدقيق.`
+      message: isStrictMode
+        ? isAr
+          ? `وضع الإقفال الصارم نشط (${cutoffLabel}): تم حظر الحفظ بتاريخ ${safeDate}.`
+          : isFr
+          ? `Clôture stricte active (${cutoffLabel}) : saisie bloquée pour le ${safeDate}.`
+          : `Strict closure mode active (${cutoffLabel}): posting on ${safeDate} is blocked.`
+        : isAr
+        ? `تنبيه الفترة: التاريخ (${safeDate}) يقع ضمن فترة مغلقة (${cutoffLabel}). يمكنك المتابعة مع تسجيل إشعار.`
         : isFr
-        ? `Période clôturée (${cutoffLabel}) : ce document daté du ${safeDate} générera un avertissement d'audit non bloquant.`
-        : `Closed period (${cutoffLabel}): saving a document dated ${safeDate} is permitted with a non-blocking audit notice.`,
+        ? `Période clôturée (${cutoffLabel}) : ce document daté du ${safeDate} générera un avertissement non bloquant.`
+        : `Closed period (${cutoffLabel}): saving a document dated ${safeDate} is permitted with a non-blocking warning.`,
     };
   }
 
@@ -771,7 +786,8 @@ export function evaluateFiscalDatePolicy(
     if (diffDays > cal.maxFutureDays) {
       return {
         severity: 'future_limit',
-        code: 'FUTURE_DATE_WARNING',
+        code: isStrictMode ? 'STRICT_CLOSURE_BLOCKED' : 'FUTURE_DATE_WARNING',
+        blocked: isStrictMode,
         dateIso: safeDate,
         periodKey,
         message: isAr
@@ -786,6 +802,7 @@ export function evaluateFiscalDatePolicy(
   return {
     severity: 'ok',
     code: 'OK',
+    blocked: false,
     dateIso: safeDate,
     periodKey,
     message: '',

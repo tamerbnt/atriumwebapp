@@ -307,25 +307,25 @@ export const SHARED_TOUR_STEPS: GuideTourStepDef[] = [
   {
     id: 'settings_notifications',
     emblemKey: 'settings_notifications',
-    targetSelector: '[data-guide-target="settings-notifications"]',
+    targetSelector: '[data-guide-target="topbar-tools"]',
     fallbackSelector: '[data-guide-target="settings-tabs"], [data-guide-target="topbar-tools"]',
     side: 'auto',
     ensureScreen: 'settings',
-    ensureSettingsTab: 'notifications_pwa',
+    ensureSettingsTab: 'preferences',
     label: {
       fr: 'Étape 12 / 14',
       en: 'Step 12 / 14',
       ar: 'الخطوة 12 / 14',
     },
     title: {
-      fr: 'Notifications & application PWA',
-      en: 'Alerts & installable PWA',
-      ar: 'التنبيهات وتطبيق المتصفح',
+      fr: 'Centre d’alertes & rappels',
+      en: 'In-app Alerts & Reminders',
+      ar: 'مركز التنبيهات والتذكيرات',
     },
     body: {
-      fr: 'Activez les alertes Web Push, installez Atrium sur bureau ou mobile et choisissez exactement quels canaux vous préviennent.',
-      en: 'Enable background Web Push alerts, install Atrium on desktop or mobile, and pick exactly which channels notify your team.',
-      ar: 'فعّلوا إشعارات الدفع، وثبتوا التطبيق على الهاتف أو الحاسوب، وحددوا القنوات المناسبة لكل نوع تنبيه.',
+      fr: 'Suivez les échéances et alertes en temps réel depuis la cloche d’en-tête et configurez vos relances clients dans l’onglet Rappels.',
+      en: 'Track live workspace alerts from the top header bell and configure automated customer reminders in the Reminders tab.',
+      ar: 'تابعوا التنبيهات المباشرة من جرس الإشعارات العلوي واضبطوا قواعد التذكير التلقائي من تبويب التذكيرات.',
     },
     cta: {
       fr: 'Suivant',

@@ -69,11 +69,6 @@ export interface EffectivePermissionContext {
   isExecutive: boolean;
 }
 
-export const LAW_18_07_SETTINGS_ROLES = new Set([
-  'dpo_compliance_officer',
-  'compliance_dpo',
-]);
-
 export function resolveSemanticRoute(
   category: BusinessCategory | string,
   _state: RolePermissionState,
@@ -370,10 +365,7 @@ export function getDefaultScreenAccessMode(
   }
 
   if (targetScreen === 'settings') {
-    return LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
-      LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole)
-      ? 'full'
-      : 'none';
+    return 'none';
   }
 
   if (targetScreen === 'bi_reports') {
@@ -578,22 +570,6 @@ export function isWebsiteScopedToInboxOnly(
   return !ctx.isExecutive;
 }
 
-export function isLaw1807OnlySettingsRole(
-  category: BusinessCategory | string,
-  state: RolePermissionState
-): boolean {
-  const ctx = getEffectivePermissionContext(category, state);
-  if (
-    normalizeCategoryRoleKey(ctx.category, ctx.effectiveRole) === 'other'
-  ) {
-    return false;
-  }
-  return (
-    LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
-    LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole)
-  );
-}
-
 export function isRoleReadOnlyAuditor(
   category: BusinessCategory | string,
   state: RolePermissionState
@@ -601,14 +577,7 @@ export function isRoleReadOnlyAuditor(
   const ctx = getEffectivePermissionContext(category, state);
   if (ctx.isExecutive) return false;
   const roleDef = getRoleDefinition(ctx.category, ctx.effectiveRole);
-  if (roleDef?.isReadOnlyAuditor) return true;
-  if (
-    LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
-    LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole)
-  ) {
-    return true;
-  }
-  return false;
+  return Boolean(roleDef?.isReadOnlyAuditor);
 }
 
 /**
@@ -626,19 +595,8 @@ export function assertCanMutate(
   const ctx = getEffectivePermissionContext(category, state);
   if (ctx.isExecutive) return { allowed: true };
 
-  const isLaw1807Role =
-    LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
-    LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole);
-  if (
-    isLaw1807Role &&
-    actionContext?.screen === 'security_law_18_07' &&
-    getScreenAccessMode(ctx.category, state, 'settings') === 'full'
-  ) {
-    return { allowed: true };
-  }
-
   const roleDef = getRoleDefinition(ctx.category, ctx.effectiveRole);
-  if (roleDef?.isReadOnlyAuditor || isLaw1807Role) {
+  if (roleDef?.isReadOnlyAuditor) {
     if (
       ctx.normalizedRole === 'cfo_auditor' &&
       (actionContext?.allowCfoExecutiveApproval ||
@@ -653,10 +611,7 @@ export function assertCanMutate(
   }
 
   // Enforce configured ScreenAccessMode ('view_only' / 'none') on operational screens
-  const screenToCheck =
-    actionContext?.screen && actionContext.screen !== 'security_law_18_07'
-      ? actionContext.screen
-      : state.activeScreen;
+  const screenToCheck = actionContext?.screen || state.activeScreen;
 
   if (
     screenToCheck &&

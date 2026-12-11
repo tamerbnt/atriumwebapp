@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ExternalLink,
   FileText,
@@ -11,6 +11,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import {
+  selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
   selectCurrentPlatformAttachmentsFromState,
   shallowEqualObjects,
@@ -19,7 +20,8 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import { storageService } from '../../../lib/supabase/services/storageService';
-import { getCategoryGovernanceBlueprint } from '../../../utils/organizationGovernanceEngine';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { resolveOrganizationContextForCategory } from '../../../utils/settingsPolicyResolver';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
 
@@ -31,10 +33,11 @@ function formatBytes(bytes: number): string {
 }
 
 export const OrganizationAttachmentsPod: React.FC = () => {
-  const { accountId, currentBusiness, currentBranchId, attachmentsRaw, language } = useAtriumSelector(
+  const { accountId, currentBusiness, currentBusinessConfig, currentBranchId, attachmentsRaw, language } = useAtriumSelector(
     (s) => ({
       accountId: s.account?.id || '',
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranchId: s.currentBranchId,
       attachmentsRaw: selectCurrentPlatformAttachmentsFromState(s),
       language: s.language,
@@ -52,32 +55,66 @@ export const OrganizationAttachmentsPod: React.FC = () => {
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
-  const blueprint = getCategoryGovernanceBlueprint(currentBusiness.category);
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
+    [currentBusiness.category, currentBusinessConfig]
+  );
+  const orgContext = useMemo(
+    () =>
+      resolveOrganizationContextForCategory({
+        category: currentBusiness.category,
+        config: currentBusinessConfig,
+        capabilities,
+      }),
+    [currentBusiness.category, currentBusinessConfig, capabilities]
+  );
+
   const entityOptions = useMemo(() => {
+    const allowPurchases = orgContext.allowedNumberingDomains.includes('purchases');
     const base = [
       { value: 'unified_document', label: L('Invoices & Quotes', 'Factures & Devis', 'الفواتير والعروض') },
-      { value: 'trading_doc', label: L('Commercial Documents', 'Documents commerciaux', 'المستندات التجارية') },
-      { value: 'purchase_doc', label: L('Supplier Orders & Bills', 'Achats & Fournisseurs', 'المشتريات والموردون') },
-      { value: 'scf_entry', label: L('Accounting Entries (SCF)', 'Écritures comptables', 'القيود المحاسبية') },
+      ...(currentBusiness.category !== 'freelance_solo'
+        ? [{ value: 'trading_doc', label: L('Commercial Documents', 'Documents commerciaux', 'المستندات التجارية') }]
+        : []),
+      ...(allowPurchases
+        ? [{ value: 'purchase_doc', label: L('Supplier Orders & Bills', 'Achats & Fournisseurs', 'المشتريات والموردون') }]
+        : []),
+      ...(orgContext.showFiscalClosureLocks
+        ? [{ value: 'scf_entry', label: L('Accounting Entries (SCF)', 'Écritures comptables', 'القيود المحاسبية') }]
+        : []),
       { value: 'org_vault', label: L('Company Legal Dossier', 'Dossier juridique société', 'الملف القانوني للشركة') },
     ];
-    for (const v of blueprint.attachmentEntities) {
+    for (const v of orgContext.attachmentEntities) {
       base.unshift({
         value: v.entityType,
         label: isAr ? v.labelAr : isFr ? v.labelFr : v.labelEn,
       });
     }
     return base;
-  }, [blueprint.attachmentEntities, isAr, isFr]);
+  }, [
+    orgContext.attachmentEntities,
+    orgContext.allowedNumberingDomains,
+    orgContext.showFiscalClosureLocks,
+    currentBusiness.category,
+    isAr,
+    isFr,
+  ]);
 
   const [query, setQuery] = useState('');
   const [entityFilter, setEntityFilter] = useState<string>('all');
   const [uploadEntityType, setUploadEntityType] = useState<string>(
-    blueprint.attachmentEntities[0]?.entityType || 'unified_document'
+    orgContext.attachmentEntities[0]?.entityType || 'unified_document'
   );
   const [uploadRefLabel, setUploadRefLabel] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setQuery('');
+    setEntityFilter('all');
+    setUploadEntityType(orgContext.attachmentEntities[0]?.entityType || 'unified_document');
+    setUploadRefLabel('');
+  }, [currentBusiness.id, currentBusiness.category, orgContext.attachmentEntities]);
 
   const attachments = useMemo(() => {
     const q = query.trim().toLowerCase();
