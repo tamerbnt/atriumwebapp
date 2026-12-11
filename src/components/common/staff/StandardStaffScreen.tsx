@@ -157,7 +157,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
           heading: isAr ? 'بيانات الاتصال والوظيفة' : isEn ? 'Contact & Role' : 'Contact & Poste',
           primaryText: s.phoneNumber || '—',
           secondaryText: s.email || roleDisplay || '—',
-          tertiaryText: s.badgeToken ? `RFID: ${s.badgeToken}` : branch.name,
+          tertiaryText: s.badgeToken ? `NFC: ${s.badgeToken}` : branch.name,
         },
         detailCol2: {
           heading: isAr ? 'العقد والراتب' : isEn ? 'Contract & Pay' : 'Contrat & Paie',
@@ -187,7 +187,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
               : isAr
               ? 'سجل نشط متوافق مع البصمة'
               : isEn
-              ? 'Active RFID profile'
+              ? 'Active NFC profile'
               : 'Profil collaborateur actif'),
         },
       };
@@ -523,7 +523,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
           phone: st.phoneNumber,
           email: st.email,
           codeNumber: st.cardId || st.badgeToken || st.id.slice(0, 12).toUpperCase(),
-          rfidUid: st.badgeToken,
+          nfcUid: st.badgeToken,
           statusLabel: st.status,
         });
         const primary = badgeStaff || batchBadgeStaff![0];

@@ -32,7 +32,7 @@ export interface ParsedAutoIdToken {
     | 'atrium_client'
     | 'scale_ean13'
     | 'ean13'
-    | 'rfid_hex'
+    | 'nfc_hex'
     | 'code128';
   tokenType?: 'client' | 'product' | 'lot' | 'parcel' | 'rx' | 'cert' | 'inv' | 'asset' | 'staff';
   businessId?: string;
@@ -393,7 +393,7 @@ export function encodeAutoBarcode(
 // ============================================================================
 // 4. Token & UID Parsing + Server HMAC Signing/Verification Helpers
 // ============================================================================
-export function isRfidOrNfcHexUid(raw: string): boolean {
+export function isNfcHexUid(raw: string): boolean {
   const clean = raw.trim().replace(/[:\-\s]/g, '');
   return /^[0-9a-fA-F]{8,24}$/.test(clean) && !/^\d{8,14}$/.test(clean);
 }
@@ -537,10 +537,10 @@ export function parseAtriumToken(raw: string): ParsedAutoIdToken {
     };
   }
 
-  if (isRfidOrNfcHexUid(trimmed)) {
+  if (isNfcHexUid(trimmed)) {
     return {
       raw: normalizeUid(trimmed),
-      format: 'rfid_hex',
+      format: 'nfc_hex',
       entityId: normalizeUid(trimmed),
       sourceUrl,
     };

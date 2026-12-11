@@ -11,9 +11,12 @@ import {
   X,
   CheckCircle,
   Layers,
+  Mail,
   ShoppingBag,
   Wallet,
 } from 'lucide-react';
+import { SendEmailSidePanel } from '../../common/messaging/SendEmailSidePanel';
+import { ClickToWhatsAppButton } from '../../common/messaging/ClickToWhatsAppButton';
 import {
   showToast,
   useAtriumSelector,
@@ -328,6 +331,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
   const [unifiedEditingDraft, setUnifiedEditingDraft] = useState<UnifiedDocument | null>(null);
   const [unifiedPrefill, setUnifiedPrefill] = useState<UnifiedInvoiceComposerPrefill | null>(null);
   const [printUnifiedDoc, setPrintUnifiedDoc] = useState<UnifiedDocument | null>(null);
+  const [emailCommercialDoc, setEmailCommercialDoc] = useState<CommercialDocument | null>(null);
 
   // Partial conversion modal
   const [partialSourceDoc, setPartialSourceDoc] = useState<CommercialDocument | null>(null);
@@ -1568,6 +1572,23 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                   onClick={() => handleConvert(doc)}
                 />
               )}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEmailCommercialDoc(doc)}
+                  className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] cursor-pointer"
+                >
+                  <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
+                  <span>{isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}</span>
+                </button>
+                <ClickToWhatsAppButton
+                  compact
+                  phone={b2bClients.find((c) => c.id === doc.clientId || c.companyName === doc.clientName)?.phone}
+                  recipientName={doc.clientName}
+                  defaultMessage={`Document ${doc.docNumber} — ${doc.clientName} (${formatMoney(doc.netToPay, businessCurrency)})`}
+                  onOpenEmailFallback={() => setEmailCommercialDoc(doc)}
+                />
+              </div>
             </div>
           );
         }}
@@ -1998,6 +2019,26 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
           />
         </>
       )}
+      <SendEmailSidePanel
+        isOpen={Boolean(emailCommercialDoc)}
+        onClose={() => setEmailCommercialDoc(null)}
+        recipientEmail={
+          emailCommercialDoc
+            ? b2bClients.find(
+                (c) => c.id === emailCommercialDoc.clientId || c.companyName === emailCommercialDoc.clientName
+              )?.email
+            : undefined
+        }
+        recipientName={emailCommercialDoc?.clientName}
+        initialSubject={emailCommercialDoc ? `${emailCommercialDoc.docNumber} · ${emailCommercialDoc.clientName}` : ''}
+        initialAmount={emailCommercialDoc ? formatMoney(emailCommercialDoc.netToPay, businessCurrency) : ''}
+        initialDueDate={emailCommercialDoc?.dueDate || emailCommercialDoc?.date}
+        initialBody={
+          emailCommercialDoc
+            ? `Bonjour {client_name},\n\nVeuillez trouver le document ${emailCommercialDoc.docNumber} d'un montant de {amount}.`
+            : ''
+        }
+      />
     </div>
   );
 };

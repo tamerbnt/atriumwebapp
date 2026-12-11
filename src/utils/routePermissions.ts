@@ -1080,6 +1080,64 @@ export function buildResetAllRoleScreenAccessSettings(
   };
 }
 
+export type RoleFeaturePermissionKey = 'email_send';
+
+export function isRoleFeatureAllowed(params: {
+  category: BusinessCategory | string;
+  roleKey?: string | null;
+  businessConfig?: Partial<BusinessCategoryConfig> | null;
+  featureKey: RoleFeaturePermissionKey;
+}): boolean {
+  const cat = normalizeBusinessCategory(params.category);
+  const rawRole = String(params.roleKey || 'owner');
+  const canonicalRoleKey = normalizeCategoryRoleKey(cat, rawRole);
+  const roleDef = getRoleDefinition(cat, canonicalRoleKey);
+  if (roleDef?.isExecutive || isExecutiveRole(canonicalRoleKey, undefined, cat)) {
+    return true;
+  }
+  const map = params.businessConfig?.categorySettings?.__featureAccessByRole;
+  const roleMap = map?.[canonicalRoleKey] || map?.[rawRole.toLowerCase()];
+  if (roleMap && typeof roleMap[params.featureKey] === 'boolean') {
+    return roleMap[params.featureKey];
+  }
+  // Default: allowed for active operational roles unless explicitly disabled by owner
+  return true;
+}
+
+export function buildUpdatedRoleFeatureAccessSettings(params: {
+  category: BusinessCategory | string;
+  businessConfig?: Partial<BusinessCategoryConfig> | null;
+  roleKey: string;
+  featureKey: RoleFeaturePermissionKey;
+  allowed: boolean;
+}): {
+  ok: boolean;
+  error?: 'CANNOT_LOCK_OUT_OWNER';
+  categorySettings?: BusinessCategoryConfig['categorySettings'];
+} {
+  const cat = normalizeBusinessCategory(params.category);
+  const canonicalRoleKey = normalizeCategoryRoleKey(cat, params.roleKey);
+  const roleDef = getRoleDefinition(cat, canonicalRoleKey);
+  if (roleDef?.isExecutive || isExecutiveRole(canonicalRoleKey, undefined, cat)) {
+    return { ok: false, error: 'CANNOT_LOCK_OUT_OWNER' };
+  }
+  const prevSettings = params.businessConfig?.categorySettings || {};
+  const prevFeatureMap = prevSettings.__featureAccessByRole || {};
+  const prevRoleMap = { ...(prevFeatureMap[canonicalRoleKey] || {}) };
+  prevRoleMap[params.featureKey] = Boolean(params.allowed);
+
+  return {
+    ok: true,
+    categorySettings: {
+      ...prevSettings,
+      __featureAccessByRole: {
+        ...prevFeatureMap,
+        [canonicalRoleKey]: prevRoleMap,
+      },
+    },
+  };
+}
+
 export function getAllowedRoutesForCategoryRole(
   category: BusinessCategory | string,
   state: RolePermissionState,

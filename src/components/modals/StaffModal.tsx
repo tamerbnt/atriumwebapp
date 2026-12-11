@@ -539,7 +539,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                     label={isAr ? 'رمز الشارة' : isEn ? 'Badge Code' : 'Code Badge'}
                     value={cardId}
                     onChange={(val) => setCardId(val.toUpperCase())}
-                    placeholder="RFID-000000"
+                    placeholder="NFC-000000"
                     height={40}
                   />
                 </div>
@@ -971,7 +971,7 @@ function generateBadgeCode(category: string): string {
   };
   const prefix = prefixMap[canonical] || 'STF';
   const rand = Math.floor(10000 + Math.random() * 90000);
-  return `RFID-${prefix}-${rand}`;
+  return `NFC-${prefix}-${rand}`;
 }
 
 function getCategoryPropertiesTitle(_category: string, isAr: boolean, isEn: boolean): string {

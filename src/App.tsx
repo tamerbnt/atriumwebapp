@@ -1080,7 +1080,7 @@ export default function App() {
         event.channel === 'web_nfc'
       ) {
         const scanChannel =
-          event.channel === 'web_nfc' || event.parsed.format === 'rfid_hex'
+          event.channel === 'web_nfc' || event.parsed.format === 'nfc_hex'
             ? 'nfc_uid'
             : /^\d{12}$/.test(event.raw.trim())
             ? 'barcode'

@@ -24,7 +24,7 @@ interface LogisticsTrackingDrawerProps {
   onLogNotification: (params: {
     parcelId: string;
     trackingCode: string;
-    channel: 'sms' | 'whatsapp';
+    channel: 'whatsapp' | 'email';
     recipientPhone: string;
     notes: string;
   }) => void;
@@ -40,7 +40,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
 }) => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const [channel, setChannel] = useState<'sms' | 'whatsapp'>('sms');
+  const [channel, setChannel] = useState<'whatsapp' | 'email'>('whatsapp');
   const [customMessage, setCustomMessage] = useState('');
   const [copied, setCopied] = useState(false);
   const [signedToken, setSignedToken] = useState('');
@@ -283,7 +283,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
             <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MessageSquare size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>
-                {isAr ? 'إرسال إشعار للمستلم (SMS / WhatsApp)' : isEn ? 'Send Recipient Notification' : 'Notifier le Destinataire (SMS / WhatsApp)'}
+                {isAr ? 'إرسال إشعار للمستلم (WhatsApp / Email)' : isEn ? 'Send Recipient Notification' : 'Notifier le Destinataire (WhatsApp / Email)'}
               </span>
             </h3>
             <div className="grid grid-cols-2 gap-2">
@@ -293,11 +293,11 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
                 </span>
                 <select
                   value={channel}
-                  onChange={(e) => setChannel(e.target.value as 'sms' | 'whatsapp')}
+                  onChange={(e) => setChannel(e.target.value as 'whatsapp' | 'email')}
                   className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
                 >
-                  <option value="sms">SMS ({shipment.recipientPhone})</option>
                   <option value="whatsapp">WhatsApp ({shipment.recipientPhone})</option>
+                  <option value="email">Email ({shipment.recipientName})</option>
                 </select>
               </label>
               <div className="flex flex-col justify-end">

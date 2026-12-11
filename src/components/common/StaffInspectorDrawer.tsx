@@ -237,7 +237,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
   const tabs = useMemo(
     () => [
       { id: 'overview', label: isAr ? 'نظرة عامة' : isEn ? 'Overview' : 'Aperçu & Profil' },
-      { id: 'access', label: isAr ? 'الحضور والبادج' : isEn ? 'Attendance & RFID' : 'Pointage & Accès' },
+      { id: 'access', label: isAr ? 'الحضور والبادج' : isEn ? 'Attendance & NFC' : 'Pointage & Accès' },
       { id: 'payroll', label: isAr ? 'العقد والراتب' : isEn ? 'Contract & Payroll' : 'Contrat & Paie' },
     ],
     [isAr, isEn]
@@ -253,7 +253,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
         openerElement={openerElement}
         language={storeSlice.language}
         title={staff?.fullName || (isAr ? 'عضو الفريق' : isEn ? 'Staff Member' : 'Collaborateur')}
-        subtitle={`ID: RFID-${(staff?.id || '00000000').slice(0, 8).toUpperCase()}`}
+        subtitle={`ID: NFC-${(staff?.id || '00000000').slice(0, 8).toUpperCase()}`}
         avatarText={staff ? extractInitials(staff.fullName) : 'ST'}
         avatarColor={staff ? computeInitialsColor(staff.fullName) : 'var(--pri)'}
         branchName={staffBranch?.name}
@@ -302,8 +302,8 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                   <div className="flex flex-col gap-[var(--s3,12px)]">
                     <InspectorCard>
                       <InspectorKeyValue
-                        label={isAr ? 'رقم البادج' : isEn ? 'RFID Badge' : 'Badge'}
-                        value={activeStaff.badgeToken || activeStaff.cardId || `RFID-${activeStaff.id.slice(0, 8).toUpperCase()}`}
+                        label={isAr ? 'رقم البادج' : isEn ? 'NFC Badge' : 'Badge'}
+                        value={activeStaff.badgeToken || activeStaff.cardId || `NFC-${activeStaff.id.slice(0, 8).toUpperCase()}`}
                         copyText={activeStaff.badgeToken || activeStaff.cardId}
                         onCopied={handleCopyToast}
                       />

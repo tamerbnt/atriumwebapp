@@ -6,7 +6,6 @@ import {
   Keyboard,
   Nfc,
   QrCode,
-  Radio,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -15,11 +14,9 @@ import { KineticModalShell } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import {
-  connectSerialRfidReader,
   emitScanEvent,
   getAutoIdHardwareProfile,
   isWebNfcSupported,
-  isWebSerialSupported,
   startWebNfcSession,
   type ScanEvent,
 } from '../../../services/scanBus';
@@ -67,7 +64,6 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualInput, setManualInput] = useState('');
   const [nfcActive, setNfcActive] = useState(false);
-  const [serialActive, setSerialActive] = useState(false);
   const [recentScans, setRecentScans] = useState<ScanEvent[]>([]);
   const [engineLabel, setEngineLabel] = useState<string>('initializing');
 
@@ -76,7 +72,6 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
   const rafRef = useRef<number | null>(null);
   const zxingControlsRef = useRef<{ reset: () => void } | null>(null);
   const nfcStopRef = useRef<(() => void) | null>(null);
-  const serialStopRef = useRef<(() => Promise<void>) | null>(null);
   const lastCaptureRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
 
   const stopAllHardware = useCallback(async () => {
@@ -100,11 +95,6 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
       nfcStopRef.current();
       nfcStopRef.current = null;
       setNfcActive(false);
-    }
-    if (serialStopRef.current) {
-      await serialStopRef.current();
-      serialStopRef.current = null;
-      setSerialActive(false);
     }
   }, []);
 
@@ -142,9 +132,9 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError(
           L(
-            'Camera API unavailable in this browser context. Use manual input, HID USB scanner, NFC, or RFID.',
-            'Caméra indisponible. Utilisez la douchette USB HID, NFC, RFID ou saisie manuelle.',
-            'الكاميرا غير متوفرة. استخدم الماسح USB أو NFC أو RFID أو الإدخال اليدوي.'
+            'Camera API unavailable in this browser context. Use manual input, HID USB scanner, or NFC.',
+            'Caméra indisponible. Utilisez la douchette USB HID, NFC ou la saisie manuelle.',
+            'الكاميرا غير متوفرة. استخدم الماسح USB أو NFC أو الإدخال اليدوي.'
           )
         );
         return;
@@ -269,23 +259,6 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
     setNfcActive(true);
   };
 
-  const handleToggleSerialRfid = async () => {
-    if (serialActive && serialStopRef.current) {
-      await serialStopRef.current();
-      serialStopRef.current = null;
-      setSerialActive(false);
-      return;
-    }
-    const stop = await connectSerialRfidReader({
-      onUidRead: (uid) => {
-        handleDetectedCode(uid, 'web_serial');
-      },
-      onError: (msg) => setCameraError(msg),
-    });
-    serialStopRef.current = stop;
-    setSerialActive(true);
-  };
-
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!manualInput.trim()) return;
@@ -315,9 +288,9 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
             <span className="t-small font-semibold truncate">
               {title ||
                 L(
-                  'Universal Scanner · QR / Barcode / NFC / RFID',
-                  'Scanner Universel · QR / Code-barres / NFC / RFID',
-                  'الماسح الشامل · QR / باركود / NFC / RFID'
+                  'Universal Scanner · QR / Barcode / NFC',
+                  'Scanner Universel · QR / Code-barres / NFC',
+                  'الماسح الشامل · QR / باركود / NFC'
                 )}
             </span>
           </div>
@@ -392,17 +365,6 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
                   ? L('NFC Listening...', 'NFC actif...', 'NFC نشط...')
                   : L('Tap NFC Card', 'Scanner NFC', 'مسح NFC')}
               </AtriumButton>
-              <AtriumButton
-                variant={serialActive ? 'primary' : 'secondary'}
-                size="xs"
-                icon={<Radio size={16} strokeWidth={2} aria-hidden="true" />}
-                disabled={!isWebSerialSupported()}
-                onClick={() => void handleToggleSerialRfid()}
-              >
-                {serialActive
-                  ? L('RFID Serial On', 'RFID Série actif', 'RFID متصل')
-                  : L('Connect RFID Serial', 'Lecteur RFID Série', 'ربط قارئ RFID')}
-              </AtriumButton>
             </div>
             <label className="flex items-center gap-1.5 text-xs text-[var(--muted)] cursor-pointer">
               <input
@@ -419,9 +381,9 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
               <LabelInput
                 field="manualScanCode"
                 label={L(
-                  'Manual / USB Wedge Input (QR, EAN-13, Code-128, RFID UID)',
-                  'Saisie manuelle ou douchette (QR, EAN-13, Code-128, UID RFID)',
-                  'إدخال يدوي أو قارئ باركود / RFID'
+                  'Manual / USB Wedge Input (QR, EAN-13, Code-128, NFC UID)',
+                  'Saisie manuelle ou douchette (QR, EAN-13, Code-128, UID NFC)',
+                  'إدخال يدوي أو قارئ باركود / NFC'
                 )}
                 value={manualInput}
                 onChange={setManualInput}

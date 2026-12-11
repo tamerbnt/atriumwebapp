@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import QRCode from 'qrcode';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   buildCardShortUrl,
@@ -60,11 +61,26 @@ export interface PublicCardRewardSnapshot {
   phoneLast4?: string | null;
 }
 
+export interface CardStaffEnrichment {
+  planName?: string | null;
+  expiryDate?: string | null;
+  balanceDzd?: number;
+  isUnpaid?: boolean;
+  photoUrl?: string | null;
+}
+
 const cardPublicRewardsStore = new Map<string, PublicCardRewardSnapshot>();
+const cardStaffMetaStore = new Map<string, CardStaffEnrichment>();
+const lastCheckinMsByCard = new Map<string, number>();
 
 export function setServerCardRewardSnapshot(cardId: string, snapshot: PublicCardRewardSnapshot): void {
   if (!cardId) return;
   cardPublicRewardsStore.set(cardId, snapshot);
+}
+
+export function setServerCardStaffMetadata(cardId: string, meta: CardStaffEnrichment): void {
+  if (!cardId) return;
+  cardStaffMetaStore.set(cardId, meta);
 }
 
 export function encodeBase32Bytes(bytes: Uint8Array): string {
@@ -829,7 +845,7 @@ export function renderPublicCardTokenLandingHtml(
   if (!card) {
     return {
       statusCode: 404,
-      html: `<!doctype html><html lang="fr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Atrium Card · Introuvable</title><style>body{font-family:Inter,system-ui,sans-serif;background:#F5F1EC;color:#1E1B18;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}.box{max-width:420px;width:100%;background:#fff;border:1px solid #E5DDD5;border-radius:16px;padding:24px;text-align:center}h1{font-size:18px;margin:0 0 8px}p{font-size:14px;color:#5C564F;margin:0}</style></head><body><main class="box"><h1>Carte introuvable ou révoquée</h1><p>Ce jeton n’est plus actif. Demandez une nouvelle carte auprès de votre établissement.</p></main></body></html>`,
+      html: `<!doctype html><html lang="fr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Card no longer valid · Atrium</title><style>body{font-family:Inter,system-ui,sans-serif;background:#F5F1EC;color:#1E1B18;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}.box{max-width:420px;width:100%;background:#fff;border:1px solid #E5DDD5;border-radius:16px;padding:24px;text-align:center}h1{font-size:18px;margin:0 0 8px}p{font-size:14px;color:#5C564F;margin:0}</style></head><body><main class="box"><h1>Card no longer valid</h1><p>Carte invalide ou révoquée · البطاقة لم تعد صالحة. Ce jeton n’est plus actif. Demandez une nouvelle carte auprès de votre établissement.</p></main></body></html>`,
     };
   }
 
@@ -839,7 +855,7 @@ export function renderPublicCardTokenLandingHtml(
     effectiveStatus === 'active'
       ? { label: 'CARTE VALIDE / ACTIVE', bg: '#DCFCE7', fg: '#166534' }
       : effectiveStatus === 'revoked' || effectiveStatus === 'lost'
-      ? { label: 'CARTE RÉVOQUÉE', bg: '#FEE2E2', fg: '#991B1B' }
+      ? { label: 'CARD NO LONGER VALID · CARTE RÉVOQUÉE', bg: '#FEE2E2', fg: '#991B1B' }
       : { label: 'CARTE INACTIVE', bg: '#FEF3C7', fg: '#92400E' };
 
   const tpl = getCardTemplateByKey(card.templateKey);
@@ -910,6 +926,387 @@ export function renderPublicCardTokenLandingHtml(
       card.cardNumber.slice(0, 4) + ' •••• ' + card.cardNumber.slice(-4)
     )}</div>${rewardsBlockHtml}<a class="btn" href="${esc(staffDeepLink)}">Vérification terminal Atrium</a></main></body></html>`,
   };
+}
+
+export function extractCardTokenFromInput(rawInput: string): string {
+  const clean = (rawInput || '').trim();
+  if (!clean) return '';
+  const pathMatch = clean.match(/\/c\/([A-Za-z0-9_-]+)/);
+  if (pathMatch?.[1]) {
+    return pathMatch[1].trim();
+  }
+  return clean;
+}
+
+export type UnifiedCardTokenStatus =
+  | 'valid'
+  | 'expired'
+  | 'unpaid'
+  | 'suspended'
+  | 'revoked'
+  | 'unknown';
+
+export interface UnifiedResolvedCardToken {
+  found: boolean;
+  valid: boolean;
+  status: UnifiedCardTokenStatus;
+  plainToken: string;
+  message: string;
+  card?: CardRecord;
+}
+
+export async function resolveCardToken(
+  rawInput: string,
+  businessId?: string
+): Promise<UnifiedResolvedCardToken> {
+  const token = extractCardTokenFromInput(rawInput);
+  if (!token) {
+    return {
+      found: false,
+      valid: false,
+      status: 'unknown',
+      plainToken: '',
+      message: 'Card no longer valid',
+    };
+  }
+
+  const tokenHash = hashCardPlainToken(token);
+  let cardId = cardTokenIndex.get(tokenHash);
+  let card = cardId ? cardStore.get(cardId) || null : null;
+
+  if (!card) {
+    const admin = getCardAdminSupabase();
+    if (admin) {
+      try {
+        const { data: r } = await admin
+          .from('card')
+          .select(
+            'id, account_id, business_id, client_id, client_name, vertical, template_key, template_version, brand_hex, brand_effective_hex, logo_asset_id, logo_url, logo_has_transparency, logo_engraved, display_name, kind_label, card_number, token_hash, rotation, nfc_uid, nfc_fitted, nfc_ndef_written_at, status, valid_until, print_batch_id, created_at, activated_at, revoked_at'
+          )
+          .eq('token_hash', tokenHash)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (r) {
+          card = {
+            id: String(r.id),
+            tenantId: String(r.account_id),
+            businessId: String(r.business_id),
+            clientId: String(r.client_id || ''),
+            clientName: String(r.client_name || 'Client'),
+            vertical: String(r.vertical || 'membership_session'),
+            templateKey: String(r.template_key || 's1-roman'),
+            templateVersion: Number(r.template_version || 1),
+            brandHex: String(r.brand_hex || DEFAULT_ATRIUM_BRAND_HEX),
+            brandEffectiveHex: String(r.brand_effective_hex || r.brand_hex || DEFAULT_ATRIUM_BRAND_HEX),
+            logoAssetId: (r.logo_asset_id as string | null) || null,
+            logoUrl: (r.logo_url as string | null) || null,
+            logoHasTransparency: Boolean(r.logo_has_transparency),
+            logoEngraved: Boolean(r.logo_engraved),
+            displayName: String(r.display_name || ''),
+            kindLabel: (r.kind_label as string | null) || undefined,
+            cardNumber: String(r.card_number || ''),
+            tokenHash: String(r.token_hash || ''),
+            rotation: Number(r.rotation || 1),
+            nfcUid: (r.nfc_uid as string | null) || null,
+            nfcFitted: Boolean(r.nfc_fitted),
+            nfcNdefWrittenAt: (r.nfc_ndef_written_at as string | null) || null,
+            status: (r.status || 'active') as CardStatus,
+            validUntil: (r.valid_until as string | null) || null,
+            printBatchId: (r.print_batch_id as string | null) || null,
+            createdAt: String(r.created_at || new Date().toISOString()),
+            activatedAt: (r.activated_at as string | null) || null,
+            revokedAt: (r.revoked_at as string | null) || null,
+          };
+          cardStore.set(card.id, card);
+          cardTokenIndex.set(tokenHash, card.id);
+        }
+      } catch {
+        // Ignore transient supabase error
+      }
+    }
+  }
+
+  if (!card) {
+    return {
+      found: false,
+      valid: false,
+      status: 'unknown',
+      plainToken: token,
+      message: 'Card no longer valid',
+    };
+  }
+
+  if (businessId && card.businessId !== businessId) {
+    return {
+      found: false,
+      valid: false,
+      status: 'unknown',
+      plainToken: token,
+      message: 'Card no longer valid',
+    };
+  }
+
+  const meta = cardStaffMetaStore.get(card.id);
+  const isExpired = Boolean(card.validUntil && new Date(card.validUntil).getTime() < Date.now());
+  let normalizedStatus: UnifiedCardTokenStatus = 'valid';
+  if (card.status === 'revoked' || card.status === 'lost') {
+    normalizedStatus = 'revoked';
+  } else if (card.status === 'suspended') {
+    normalizedStatus = 'suspended';
+  } else if (card.status === 'expired' || isExpired) {
+    normalizedStatus = 'expired';
+  } else if (meta?.isUnpaid || (typeof meta?.balanceDzd === 'number' && meta.balanceDzd < 0)) {
+    normalizedStatus = 'unpaid';
+  }
+
+  return {
+    found: true,
+    valid: normalizedStatus === 'valid',
+    status: normalizedStatus,
+    plainToken: token,
+    message:
+      normalizedStatus === 'revoked'
+        ? 'Card no longer valid'
+        : normalizedStatus === 'valid'
+        ? 'Valid'
+        : normalizedStatus,
+    card,
+  };
+}
+
+export async function generateCardQrPngBuffer(params: {
+  token: string;
+  origin?: string;
+}): Promise<Buffer | null> {
+  const resolved = await resolveCardToken(params.token);
+  if (!resolved.found || resolved.status === 'revoked' || resolved.status === 'unknown') {
+    return null;
+  }
+  const url = buildCardShortUrl(resolved.plainToken, params.origin);
+  return QRCode.toBuffer(url, {
+    type: 'png',
+    width: 360,
+    margin: 2,
+    color: {
+      dark: '#111827',
+      light: '#FFFFFF',
+    },
+  });
+}
+
+export async function recordCardScanLog(params: {
+  accountId: string;
+  businessId: string;
+  branchId?: string | null;
+  cardId?: string | null;
+  staffId?: string | null;
+  scanChannel: string;
+  scanResult:
+    | 'valid'
+    | 'expired'
+    | 'unpaid'
+    | 'suspended'
+    | 'revoked'
+    | 'unknown'
+    | 'blocked_double_scan';
+  isCheckin?: boolean;
+}): Promise<void> {
+  const admin = getCardAdminSupabase();
+  if (!admin || !UUID_RE.test(params.accountId) || !UUID_RE.test(params.businessId)) {
+    return;
+  }
+  try {
+    await admin.from('card_scan_logs').insert({
+      account_id: params.accountId,
+      business_id: params.businessId,
+      branch_id: params.branchId && UUID_RE.test(params.branchId) ? params.branchId : null,
+      card_id: params.cardId && UUID_RE.test(params.cardId) ? params.cardId : null,
+      staff_id: params.staffId && UUID_RE.test(params.staffId) ? params.staffId : null,
+      scan_channel: params.scanChannel || 'qr',
+      scan_result: params.scanResult,
+      is_checkin: Boolean(params.isCheckin),
+    });
+  } catch {
+    // Non-fatal scan log persistence
+  }
+}
+
+export const CARD_DOUBLE_CHECKIN_COOLDOWN_MS = 60_000;
+
+export async function recordCardCheckinWithCooldown(params: {
+  cardId: string;
+  businessId: string;
+  tenantId: string;
+  staffId?: string | null;
+  branchId?: string | null;
+  scanChannel?: string;
+  nowMs?: number;
+}): Promise<{
+  allowed: boolean;
+  blocked: boolean;
+  waitSeconds: number;
+  checkinAt?: string;
+  lastCheckinAt?: string;
+  reason?: string;
+}> {
+  const card = cardStore.get(params.cardId);
+  if (!card || card.businessId !== params.businessId) {
+    return { allowed: false, blocked: false, waitSeconds: 0, reason: 'CARD_NOT_FOUND' };
+  }
+  const nowMs = params.nowMs ?? Date.now();
+  let lastMs = lastCheckinMsByCard.get(card.id) || 0;
+
+  const admin = getCardAdminSupabase();
+  if (admin && UUID_RE.test(card.id)) {
+    try {
+      const { data: recentRow } = await admin
+        .from('card_scan_logs')
+        .select('created_at')
+        .eq('card_id', card.id)
+        .eq('is_checkin', true)
+        .eq('scan_result', 'valid')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (recentRow?.created_at) {
+        const dbMs = new Date(String(recentRow.created_at)).getTime();
+        if (Number.isFinite(dbMs) && dbMs > lastMs) {
+          lastMs = dbMs;
+        }
+      }
+    } catch {
+      // Fallback to in-memory timestamp
+    }
+  }
+
+  const elapsed = nowMs - lastMs;
+  if (lastMs > 0 && elapsed < CARD_DOUBLE_CHECKIN_COOLDOWN_MS) {
+    const waitSeconds = Math.max(1, Math.ceil((CARD_DOUBLE_CHECKIN_COOLDOWN_MS - elapsed) / 1000));
+    await recordCardScanLog({
+      accountId: card.tenantId,
+      businessId: card.businessId,
+      branchId: params.branchId,
+      cardId: card.id,
+      staffId: params.staffId,
+      scanChannel: params.scanChannel || 'qr',
+      scanResult: 'blocked_double_scan',
+      isCheckin: false,
+    });
+    return {
+      allowed: false,
+      blocked: true,
+      waitSeconds,
+      lastCheckinAt: new Date(lastMs).toISOString(),
+      reason: 'DOUBLE_SCAN_COOLDOWN_60S',
+    };
+  }
+
+  lastCheckinMsByCard.set(card.id, nowMs);
+  const checkinAt = new Date(nowMs).toISOString();
+  await recordCardScanLog({
+    accountId: card.tenantId,
+    businessId: card.businessId,
+    branchId: params.branchId,
+    cardId: card.id,
+    staffId: params.staffId,
+    scanChannel: params.scanChannel || 'qr',
+    scanResult: 'valid',
+    isCheckin: true,
+  });
+  appendServerCardEvent(card.id, card.tenantId, 'scanned_qr', params.staffId, {
+    checkin: true,
+    channel: params.scanChannel || 'qr',
+  });
+
+  return {
+    allowed: true,
+    blocked: false,
+    waitSeconds: 0,
+    checkinAt,
+  };
+}
+
+export async function enrichCardScanForStaff(params: {
+  card: CardRecord;
+  businessId: string;
+}): Promise<{
+  planName: string | null;
+  expiryDate: string | null;
+  balanceDzd: number;
+  photoUrl: string | null;
+  statusBadge: 'Valid' | 'Expired' | 'Unpaid' | 'Suspended';
+}> {
+  const cached = cardStaffMetaStore.get(params.card.id);
+  const rewardsCached = cardPublicRewardsStore.get(params.card.id);
+  let planName = cached?.planName ?? params.card.kindLabel ?? null;
+  const expiryDate = cached?.expiryDate ?? params.card.validUntil ?? null;
+  let balanceDzd = cached?.balanceDzd ?? rewardsCached?.rewardCreditDzd ?? 0;
+  let isUnpaid = Boolean(cached?.isUnpaid);
+  let photoUrl = cached?.photoUrl ?? null;
+
+  const admin = getCardAdminSupabase();
+  if (admin && UUID_RE.test(params.businessId) && params.card.clientId) {
+    try {
+      const { data: linkRow } = await admin
+        .from('crm_party_links')
+        .select('party_id')
+        .eq('business_id', params.businessId)
+        .eq('entity_id', params.card.clientId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (linkRow?.party_id) {
+        const { data: party } = await admin
+          .from('crm_parties')
+          .select('metadata, tags')
+          .eq('id', String(linkRow.party_id))
+          .maybeSingle();
+        const metaObj = (party?.metadata || {}) as Record<string, unknown>;
+        if (!planName && typeof metaObj.planName === 'string') {
+          planName = metaObj.planName;
+        }
+        if (typeof metaObj.balanceDzd === 'number') {
+          balanceDzd = metaObj.balanceDzd;
+        }
+        if (typeof metaObj.isUnpaid === 'boolean') {
+          isUnpaid = metaObj.isUnpaid;
+        }
+        if (!photoUrl && typeof metaObj.photoUrl === 'string') {
+          photoUrl = metaObj.photoUrl;
+        }
+      }
+    } catch {
+      // Optional enrichment fallback
+    }
+  }
+
+  const isExpired = Boolean(expiryDate && new Date(expiryDate).getTime() < Date.now());
+  let statusBadge: 'Valid' | 'Expired' | 'Unpaid' | 'Suspended' = 'Valid';
+  if (params.card.status === 'suspended' || params.card.status === 'revoked' || params.card.status === 'lost') {
+    statusBadge = 'Suspended';
+  } else if (params.card.status === 'expired' || isExpired) {
+    statusBadge = 'Expired';
+  } else if (isUnpaid || balanceDzd < 0) {
+    statusBadge = 'Unpaid';
+  }
+
+  return {
+    planName,
+    expiryDate,
+    balanceDzd,
+    photoUrl,
+    statusBadge,
+  };
+}
+
+export function resetCardEngineMemoryForTests(): void {
+  cardStore.clear();
+  cardTokenIndex.clear();
+  idempotencyCardIndex.clear();
+  cardEventsStore.length = 0;
+  scanRateBucket.clear();
+  cardPublicRewardsStore.clear();
+  cardStaffMetaStore.clear();
+  lastCheckinMsByCard.clear();
 }
 
 export function listAllServerCardTemplates() {

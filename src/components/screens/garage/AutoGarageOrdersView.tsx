@@ -11,7 +11,10 @@ import {
   Printer,
   Share2,
   Download,
+  Mail,
 } from 'lucide-react';
+import { SendEmailSidePanel } from '../../common/messaging/SendEmailSidePanel';
+import { ClickToWhatsAppButton } from '../../common/messaging/ClickToWhatsAppButton';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -195,6 +198,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
   const [signedRoTokens, setSignedRoTokens] = useState<Record<string, string>>({});
   const [printJobCardPage, setPrintJobCardPage] = useState<PrintSheetPage | null>(null);
   const [shareRoOrder, setShareRoOrder] = useState<RepairOrder | null>(null);
+  const [emailRoOrder, setEmailRoOrder] = useState<RepairOrder | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -1515,6 +1519,29 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                     },
                   ]}
                 />
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEmailRoOrder(order)}
+                    className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] cursor-pointer"
+                  >
+                    <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
+                    <span>{isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}</span>
+                  </button>
+                  <ClickToWhatsAppButton
+                    compact
+                    phone={order.clientPhone}
+                    recipientName={order.clientName}
+                    defaultMessage={
+                      isAr
+                        ? `مرحباً ${order.clientName}، تحديث أمر الإصلاح ${order.orderNumber} (${order.vehiclePlate}): ${getStatusLabel(order.status)}.`
+                        : isEn
+                        ? `Hello ${order.clientName}, update on work order ${order.orderNumber} (${order.vehiclePlate}): ${getStatusLabel(order.status)}.`
+                        : `Bonjour ${order.clientName}, mise à jour sur votre ordre de réparation ${order.orderNumber} (${order.vehiclePlate}) : ${getStatusLabel(order.status)}.`
+                    }
+                    onOpenEmailFallback={() => setEmailRoOrder(order)}
+                  />
+                </div>
               </InspectorSection>
 
               {!isMechanicRole && (
@@ -1877,6 +1904,31 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                 openPrintJobCard(target);
               }
             : undefined
+        }
+      />
+
+      <SendEmailSidePanel
+        isOpen={Boolean(emailRoOrder)}
+        onClose={() => setEmailRoOrder(null)}
+        recipientName={emailRoOrder?.clientName}
+        initialSubject={
+          emailRoOrder
+            ? `${emailRoOrder.orderNumber} · ${emailRoOrder.vehiclePlate}`
+            : ''
+        }
+        initialAmount={
+          emailRoOrder
+            ? formatMoney(emailRoOrder.finalCostDzd || emailRoOrder.estimatedCostDzd, businessCurrency)
+            : ''
+        }
+        initialBody={
+          emailRoOrder
+            ? isAr
+              ? `مرحباً {client_name}،\n\nأمر الإصلاح ${emailRoOrder.orderNumber} (${emailRoOrder.vehiclePlate}) — الحالة: ${getStatusLabel(emailRoOrder.status)}.`
+              : isEn
+              ? `Hello {client_name},\n\nWork order ${emailRoOrder.orderNumber} (${emailRoOrder.vehiclePlate}) — Status: ${getStatusLabel(emailRoOrder.status)}.`
+              : `Bonjour {client_name},\n\nVotre ordre de réparation ${emailRoOrder.orderNumber} (${emailRoOrder.vehiclePlate}) — Statut : ${getStatusLabel(emailRoOrder.status)}.`
+            : ''
         }
       />
     </div>

@@ -1378,7 +1378,7 @@ test('Code-128 Auto switches to dense Code C for numeric runs and preserves Code
   assert.equal(autoFromSku.format, 'code128');
 });
 
-test('Token parser identifies ATRIUM:CLI, RFID hex UIDs, and scale EAN-13', () => {
+test('Token parser identifies ATRIUM:CLI, NFC hex UIDs, and scale EAN-13', () => {
   const cliTok = buildClientQrPassPayload({
     vertical: 'auto_garage',
     clientId: 'cli_01',
@@ -1389,9 +1389,9 @@ test('Token parser identifies ATRIUM:CLI, RFID hex UIDs, and scale EAN-13', () =
   assert.equal(parsedCli.vertical, 'auto_garage');
   assert.equal(parsedCli.entityId, 'cli_01');
 
-  const parsedRfid = parseAtriumToken('04:A1:B2:C3:D4');
-  assert.equal(parsedRfid.format, 'rfid_hex');
-  assert.equal(parsedRfid.entityId, '04A1B2C3D4');
+  const parsedNfc = parseAtriumToken('04:A1:B2:C3:D4');
+  assert.equal(parsedNfc.format, 'nfc_hex');
+  assert.equal(parsedNfc.entityId, '04A1B2C3D4');
 });
 
 test('extractAutoIdTokenFromInput & buildVerificationUrl unwrap full verification URLs and preserve signed tokens', () => {

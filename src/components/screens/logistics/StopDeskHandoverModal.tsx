@@ -181,7 +181,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 						</div>
 						<div className="space-y-1.5">
 							<LabelInput
-								label={isAr ? 'رمز التحقق السري (SMS OTP)' : 'Code de Retrait OTP (SMS Client)'}
+								label={isAr ? 'رمز التحقق السري للعميل (OTP)' : 'Code de Retrait OTP (Client)'}
 								value={enteredOtp}
 								onChange={(v) => {
 									setEnteredOtp(v.slice(0, 6));

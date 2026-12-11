@@ -113,7 +113,7 @@ export const REMINDER_EVENT_CATALOG: ReminderEventCatalogMeta[] = [
     labelAr: 'قسط مستحق الدفع',
     defaultLeadDays: 3,
     defaultGraceDays: 30,
-    defaultChannels: ['in_app', 'sms'],
+    defaultChannels: ['in_app', 'whatsapp'],
     defaultTemplateCode: 'PAYMENT_FOLLOWUP',
     targetScreen: 'finance',
   },
@@ -162,7 +162,7 @@ export const REMINDER_EVENT_CATALOG: ReminderEventCatalogMeta[] = [
     labelAr: 'موعد صيانة المركبة',
     defaultLeadDays: 7,
     defaultOdometerBufferKm: 500,
-    defaultChannels: ['in_app', 'sms'],
+    defaultChannels: ['in_app', 'whatsapp'],
     targetScreen: 'dashboard',
   },
   {
@@ -207,7 +207,7 @@ export const REMINDER_EVENT_CATALOG: ReminderEventCatalogMeta[] = [
     labelFr: 'Documents véhicule (Assurance / CT)',
     labelAr: 'انتهاء وثائق المركبة (تأمين / مراقبة)',
     defaultLeadDays: 15,
-    defaultChannels: ['in_app', 'sms'],
+    defaultChannels: ['in_app', 'whatsapp'],
     targetScreen: 'dashboard',
   },
 ];
@@ -264,8 +264,8 @@ export function getDefaultReminderRules(
       ? templates.find((t) => t.code === meta.defaultTemplateCode && !t.deletedAt)
       : undefined;
     let leadDays = meta.defaultLeadDays;
-    if (meta.eventType === 'membership_expiring' && typeof catSettings?.rfidExpiryWarningDays === 'number') {
-      leadDays = Math.max(0, catSettings.rfidExpiryWarningDays);
+    if (meta.eventType === 'membership_expiring' && typeof catSettings?.passExpiryWarningDays === 'number') {
+      leadDays = Math.max(0, catSettings.passExpiryWarningDays);
     } else if (meta.eventType === 'deadline_cpca' && typeof catSettings?.cpcaAlertDays === 'number') {
       leadDays = Math.max(0, catSettings.cpcaAlertDays);
     }
@@ -517,8 +517,8 @@ export function scanStateForReminderCandidates(
   const getLead = (ev: ReminderEventType): number => {
     const r = rulesByEvent.get(ev);
     if (r) return r.leadDays;
-    if (ev === 'membership_expiring' && typeof input.categorySettings?.rfidExpiryWarningDays === 'number') {
-      return Math.max(0, input.categorySettings.rfidExpiryWarningDays);
+    if (ev === 'membership_expiring' && typeof input.categorySettings?.passExpiryWarningDays === 'number') {
+      return Math.max(0, input.categorySettings.passExpiryWarningDays);
     }
     if (ev === 'deadline_cpca' && typeof input.categorySettings?.cpcaAlertDays === 'number') {
       return Math.max(0, input.categorySettings.cpcaAlertDays);
@@ -1306,7 +1306,6 @@ export function planReminderDispatches(params: {
       if (channel !== 'in_app' && party) {
         const channelRevoked =
           party.optOutAll ||
-          (channel === 'sms' && !party.consentSms) ||
           (channel === 'whatsapp' && !party.consentWhatsapp) ||
           (channel === 'email' && !party.consentEmail);
 

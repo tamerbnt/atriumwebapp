@@ -674,7 +674,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   )}
                 </div>
                 <small className="block mt-1 tabular-nums t-cap text-[var(--muted)]">
-                  ID: RFID-{activeMember.id.slice(0, 8).toUpperCase()}
+                  ID: NFC-{activeMember.id.slice(0, 8).toUpperCase()}
                 </small>
               </div>
 
@@ -1140,7 +1140,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                     <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-2 border-0">
                       <div className="kv flex justify-between items-center gap-3 py-[11px] border-b border-[var(--atr-divider)] t-body">
                         <span className="text-[var(--muted)]">{L('Badge', 'Badge', 'البطاقة')}</span>
-                        <b className="tabular-nums t-body">RFID-{activeMember.id.slice(0, 8).toUpperCase()}</b>
+                        <b className="tabular-nums t-body">NFC-{activeMember.id.slice(0, 8).toUpperCase()}</b>
                       </div>
                       <div className="kv flex justify-between items-center gap-3 py-[11px] border-b border-[var(--atr-divider)] t-body">
                         <span className="text-[var(--muted)]">{L('Status', 'Statut', 'الحالة')}</span>
@@ -1204,7 +1204,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                               <span>
                                 <span className="font-medium block">
                                   {log.checkInMethod === 'nfc_card'
-                                    ? L('RFID Turnstile', 'Portique RFID', 'بوابة RFID')
+                                    ? L('NFC Turnstile', 'Portique NFC', 'بوابة NFC')
                                     : log.checkInMethod === 'barcode_scanner'
                                     ? L('Front Desk Scanner', 'Scanner Accueil', 'ماسح الاستقبال')
                                     : L('Desk Check-in', 'Validation Accueil', 'تأكيد الاستقبال')}

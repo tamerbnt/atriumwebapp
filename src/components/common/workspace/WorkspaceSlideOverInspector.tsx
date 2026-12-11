@@ -1484,7 +1484,6 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                   <InspectorKeyValue label={dtxt(language, 'Business', 'Établissement', 'المنشأة')} value={c.businessName} mono={false} />
                   <InspectorKeyValue label={dtxt(language, 'Branches Used', 'Sites utilisés', 'الفروع المستخدمة')} value={c.branchNames.join(', ') || c.homeBranchName} mono={false} />
                   <InspectorKeyValue label={dtxt(language, 'Last Visit', 'Dernière visite', 'آخر زيارة')} value={c.lastVisitAt ? c.lastVisitAt.slice(0, 10) : '—'} />
-                  <InspectorKeyValue label="SMS" value={c.consentSms && !c.optOutAll ? '✓' : '—'} />
                   <InspectorKeyValue label="WhatsApp" value={c.consentWhatsapp && !c.optOutAll ? '✓' : '—'} />
                   <InspectorKeyValue label="Email" value={c.consentEmail && !c.optOutAll ? '✓' : '—'} isLast />
                 </InspectorCard>

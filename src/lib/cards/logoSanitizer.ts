@@ -386,7 +386,7 @@ export async function processUploadedLogoFile(
     const trimW = maxX - minX + 1;
     const trimH = maxY - minY + 1;
 
-    // Normalize output cleanly to max 512px PNG (strips EXIF automatically)
+    // Normalize output cleanly to max 512px WebP <= 500 KB (strips EXIF automatically)
     const maxDim = 512;
     const scale = Math.min(1, maxDim / Math.max(trimW, trimH));
     const outW = Math.max(1, Math.round(trimW * scale));
@@ -401,14 +401,33 @@ export async function processUploadedLogoFile(
     }
     octx.drawImage(workCanvas, minX, minY, trimW, trimH, 0, 0, outW, outH);
 
-    const dataUrl = outCanvas.toDataURL('image/png', 0.94);
+    const MAX_LOGO_BYTES_OUT = 500 * 1024;
+    let outMime: DetectedLogoMime = 'image/webp';
+    let dataUrl = outCanvas.toDataURL('image/webp', 0.88);
+    if (!dataUrl.startsWith('data:image/webp')) {
+      outMime = 'image/png';
+      dataUrl = outCanvas.toDataURL('image/png', 0.92);
+    } else {
+      for (const q of [0.82, 0.74, 0.65]) {
+        const approxBytes = Math.floor((dataUrl.length * 3) / 4);
+        if (approxBytes <= MAX_LOGO_BYTES_OUT) break;
+        dataUrl = outCanvas.toDataURL('image/webp', q);
+      }
+      if (Math.floor((dataUrl.length * 3) / 4) > MAX_LOGO_BYTES_OUT) {
+        return {
+          ok: false,
+          error: 'Compressed logo still exceeds 500 KB limit.',
+        };
+      }
+    }
+
     return {
       ok: true,
-      mime: 'image/png',
+      mime: outMime,
       dataUrl,
       hasTransparency,
-      width: srcW,
-      height: srcH,
+      width: outW,
+      height: outH,
     };
   } catch (err) {
     return {

@@ -394,7 +394,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
             ((parsedQr.memberId && m.id.toLowerCase() === parsedQr.memberId.toLowerCase()) ||
               (parsedQr.cardTag && m.cardId?.toLowerCase() === parsedQr.cardTag.toLowerCase()))) ||
           m.cardId?.toLowerCase() === trimmed.toLowerCase() ||
-          m.rfidUid?.toLowerCase() === trimmed.toLowerCase() ||
+          m.nfcUid?.toLowerCase() === trimmed.toLowerCase() ||
           m.qrToken?.toLowerCase() === trimmed.toLowerCase() ||
           m.id.toLowerCase() === trimmed.toLowerCase() ||
           (m.phoneNumber && m.phoneNumber.trim() === trimmed)
@@ -424,7 +424,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           keys: [
             m.cardId,
             m.cardNumber,
-            m.rfidUid,
+            m.nfcUid,
             m.qrToken,
             m.id,
             m.phoneNumber,
@@ -462,7 +462,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
             ((parsedQr.memberId && m.id.toLowerCase() === parsedQr.memberId.toLowerCase()) ||
               (parsedQr.cardTag && m.cardId?.toLowerCase() === parsedQr.cardTag.toLowerCase()))) ||
           (m.cardId && m.cardId.toLowerCase() === trimmed.toLowerCase()) ||
-          m.rfidUid?.toLowerCase() === trimmed.toLowerCase() ||
+          m.nfcUid?.toLowerCase() === trimmed.toLowerCase() ||
           m.qrToken?.toLowerCase() === trimmed.toLowerCase() ||
           m.id.toLowerCase() === trimmed.toLowerCase() ||
           (m.phoneNumber && m.phoneNumber.trim() === trimmed)
@@ -737,8 +737,8 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                 className="block t-card font-semibold tracking-[-0.018em] rtl:tracking-normal text-[var(--ink)]"
               >
                 {isRtl
-                  ? 'مسح رمز الباركود أو بطاقة RFID أو الاسم'
-                  : 'Scanner Code-Barres / Badge RFID / Recherche Adhérent'}
+                  ? 'مسح رمز الباركود أو بطاقة NFC أو الاسم'
+                  : 'Scanner Code-Barres / Badge NFC / Recherche Adhérent'}
               </label>
               <div
                 data-sq="card"
@@ -767,7 +767,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   data-sq="ctl"
                   data-sq-border="solid"
                   className="shrink-0 h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer flex items-center gap-1.5"
-                  title={isRtl ? 'مسح بالكاميرا / NFC / RFID' : 'Scanner Caméra / NFC / RFID'}
+                  title={isRtl ? 'مسح بالكاميرا / NFC' : 'Scanner Caméra / NFC'}
                   aria-label="Open front desk camera and NFC scanner"
                 >
                   <QrCode size={16} strokeWidth={2} aria-hidden="true" />
@@ -1153,7 +1153,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
               <InspectorSection index={1} title={isRtl ? 'تفاصيل المسح' : 'Contrôle d’accès'}>
                 <InspectorCard>
                   <InspectorKeyValue label="Badge ID" value={inspectedMember?.cardId || log.memberId} />
-                  <InspectorKeyValue label={isRtl ? 'الطريقة' : 'Méthode'} value={log.checkInMethod || 'RFID / Barcode'} mono={false} />
+                  <InspectorKeyValue label={isRtl ? 'الطريقة' : 'Méthode'} value={log.checkInMethod || 'NFC / QR'} mono={false} />
                   <InspectorKeyValue label={isRtl ? 'التوقيت' : 'Horodatage'} value={new Date(log.timestamp).toLocaleTimeString()} isLast />
                 </InspectorCard>
               </InspectorSection>
@@ -1493,7 +1493,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           isOpen={isScannerModalOpen}
           onClose={() => setIsScannerModalOpen(false)}
           continuous
-          title={isRtl ? 'بوابة الدخول · QR / NFC / RFID' : 'Portique Accueil · Badge QR / NFC / RFID'}
+          title={isRtl ? 'بوابة الدخول · QR / NFC' : 'Portique Accueil · Badge QR / NFC'}
         />
       )}
         </TabTransitionPanel>

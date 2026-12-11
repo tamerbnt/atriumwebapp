@@ -768,7 +768,7 @@ const INITIAL_PARCEL_EVENTS: LogisticsParcelEvent[] = [
     status: 'OutForDelivery',
     location: '16 - Alger (Kouba)',
     notes: 'Remis au livreur Farid Belhadj (Tournée matin)',
-    notificationChannel: 'sms',
+    notificationChannel: 'whatsapp',
     notificationRecipient: '0555 41 22 33',
     notificationStatus: 'Sent',
     occurredAt: daysAgoIso(0, '08:45:00Z'),

@@ -14,7 +14,6 @@ export type CaptureCardPrintChannelKey =
   | 'cameraQr'
   | 'usbHid'
   | 'webNfc'
-  | 'serialRfid'
   | 'clientCardCr80'
   | 'staffBadgeCr80'
   | 'thermal80mm'
@@ -26,7 +25,6 @@ export const CHANNEL_TO_MODULE_ID: Record<CaptureCardPrintChannelKey, string> = 
   cameraQr: 'capture_camera_qr',
   usbHid: 'capture_usb_hid',
   webNfc: 'capture_web_nfc',
-  serialRfid: 'capture_serial_rfid',
   clientCardCr80: 'card_client_cr80',
   staffBadgeCr80: 'card_staff_badge',
   thermal80mm: 'print_thermal_80mm',
@@ -45,7 +43,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'SHOW',
     usbHid: 'SHOW',
     webNfc: 'SHOW',
-    serialRfid: 'SHOW',
     clientCardCr80: 'SHOW',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'SHOW',
@@ -57,7 +54,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'SHOW',
     usbHid: 'SHOW',
     webNfc: 'OPT',
-    serialRfid: 'HIDE',
     clientCardCr80: 'SHOW',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'SHOW',
@@ -69,7 +65,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'SHOW',
     usbHid: 'SHOW',
     webNfc: 'OPT',
-    serialRfid: 'OPT',
     clientCardCr80: 'SHOW',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'SHOW',
@@ -81,7 +76,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'OPT',
     usbHid: 'OPT',
     webNfc: 'HIDE',
-    serialRfid: 'HIDE',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'SHOW',
     thermal80mm: 'HIDE',
@@ -93,7 +87,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'OPT',
     usbHid: 'OPT',
     webNfc: 'OPT',
-    serialRfid: 'HIDE',
     clientCardCr80: 'OPT',
     staffBadgeCr80: 'HIDE',
     thermal80mm: 'OPT',
@@ -105,7 +98,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'SHOW',
     usbHid: 'OPT',
     webNfc: 'OPT',
-    serialRfid: 'HIDE',
     clientCardCr80: 'SHOW',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'HIDE',
@@ -117,7 +109,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'HIDE',
     usbHid: 'HIDE',
     webNfc: 'HIDE',
-    serialRfid: 'HIDE',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'HIDE',
     thermal80mm: 'HIDE',
@@ -129,7 +120,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'SHOW',
     usbHid: 'SHOW',
     webNfc: 'HIDE',
-    serialRfid: 'OPT',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'HIDE',
     thermal80mm: 'HIDE',
@@ -141,7 +131,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'OPT',
     usbHid: 'OPT',
     webNfc: 'OPT',
-    serialRfid: 'HIDE',
     clientCardCr80: 'SHOW',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'OPT',
@@ -153,7 +142,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'SHOW',
     usbHid: 'SHOW',
     webNfc: 'HIDE',
-    serialRfid: 'HIDE',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'OPT',
@@ -165,7 +153,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'OPT',
     usbHid: 'HIDE',
     webNfc: 'HIDE',
-    serialRfid: 'HIDE',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'HIDE',
@@ -177,7 +164,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'SHOW',
     usbHid: 'SHOW',
     webNfc: 'OPT',
-    serialRfid: 'OPT',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'HIDE',
@@ -189,7 +175,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'OPT',
     usbHid: 'HIDE',
     webNfc: 'HIDE',
-    serialRfid: 'HIDE',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'HIDE',
     thermal80mm: 'HIDE',
@@ -201,7 +186,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'SHOW',
     usbHid: 'SHOW',
     webNfc: 'OPT',
-    serialRfid: 'OPT',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'OPT',
@@ -213,7 +197,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'OPT',
     usbHid: 'OPT',
     webNfc: 'OPT',
-    serialRfid: 'HIDE',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'SHOW',
     thermal80mm: 'HIDE',
@@ -225,7 +208,6 @@ export const CAPTURE_CARD_PRINT_MATRIX: Record<
     cameraQr: 'OPT',
     usbHid: 'OPT',
     webNfc: 'OPT',
-    serialRfid: 'OPT',
     clientCardCr80: 'HIDE',
     staffBadgeCr80: 'OPT',
     thermal80mm: 'HIDE',
@@ -462,7 +444,7 @@ export const CROSS_APP_MODULE_DEFS: readonly ModuleCatalogDef[] = [
       'agriculture_farming',
     ],
     label: { en: 'Automated Reminders', fr: 'Rappels & Relances Automatiques', ar: 'التنبيهات والتذكير التلقائي' },
-    description: { en: 'Scheduled SMS/WhatsApp/Email payment & expiry reminders.', fr: 'Relances planifiées d’échéances, factures et renouvellements.', ar: 'تذكير تلقائي بالمواعيد والفواتير المستحقة.' },
+    description: { en: 'Scheduled WhatsApp & Email payment & expiry reminders.', fr: 'Relances planifiées d’échéances, factures et renouvellements.', ar: 'تذكير تلقائي بالمواعيد والفواتير المستحقة.' },
   },
   {
     id: 'platform_webhooks',
@@ -524,12 +506,6 @@ export const CHANNEL_MODULE_DEFS: readonly ModuleCatalogDef[] = [
     description: { en: 'Read/write NDEF NFC cards on supported Android/Chrome devices.', fr: 'Lecture/écriture directe de badges NFC NDEF sur Android Chrome.', ar: 'قراءة وكتابة بطاقات الاتصال القريب NFC.' },
   },
   {
-    id: CHANNEL_MODULE_DEFS_KEY('serialRfid'),
-    group: 'channel',
-    label: { en: 'Serial / UHF RFID Turnstile', fr: 'Lecteur RFID Série / Portique', ar: 'قارئ RFID التسلسلي للبوابات' },
-    description: { en: 'USB/RS-232 serial UHF RFID badge reader for turnstiles and gates.', fr: 'Lecteur badge RFID UHF série (USB/RS-232) pour portiques et accès.', ar: 'قارئ RFID التسلسلي للمراقبة والدخول.' },
-  },
-  {
     id: CHANNEL_MODULE_DEFS_KEY('clientCardCr80'),
     group: 'channel',
     label: { en: 'Client CR80 Smart Pass Studio', fr: 'Studio Cartes Client CR80', ar: 'استوديو بطاقات الزبائن CR80' },
@@ -539,7 +515,7 @@ export const CHANNEL_MODULE_DEFS: readonly ModuleCatalogDef[] = [
     id: CHANNEL_MODULE_DEFS_KEY('staffBadgeCr80'),
     group: 'channel',
     label: { en: 'Staff CR80 Badges', fr: 'Badges Personnel CR80', ar: 'بطاقات الموظفين CR80' },
-    description: { en: 'Printable employee ID & QR/RFID attendance badges.', fr: 'Badges nominatifs employés avec QR code de pointage.', ar: 'طباعة بطاقات الهوية المهنية للطاقم.' },
+    description: { en: 'Printable employee ID & QR/NFC attendance badges.', fr: 'Badges nominatifs employés avec QR code & NFC de pointage.', ar: 'طباعة بطاقات الهوية المهنية للطاقم.' },
   },
   {
     id: CHANNEL_MODULE_DEFS_KEY('thermal80mm'),
@@ -1182,7 +1158,7 @@ export function resolveCategoryCapabilities(
     isModuleEnabled('driver_rounds');
 
   const hasAnyCaptureChannel = Boolean(
-    channels.cameraQr || channels.usbHid || channels.webNfc || channels.serialRfid
+    channels.cameraQr || channels.usbHid || channels.webNfc
   );
 
   return {

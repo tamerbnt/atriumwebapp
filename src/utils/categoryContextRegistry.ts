@@ -903,7 +903,7 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
     highlightsHeadingFr: 'Accueil & Prise en charge',
     highlightsHeadingAr: 'الاستقبال وجودة الخدمة',
     highlights: [
-      { titleFr: 'Durée & tarif affichés', titleAr: 'مدة الخدمة والسعر بوضوح', metaFr: 'Confirmation rapide par SMS/appel', metaAr: 'تأكيد سريع للموعد' },
+      { titleFr: 'Durée & tarif affichés', titleAr: 'مدة الخدمة والسعر بوضوح', metaFr: 'Confirmation rapide par WhatsApp/appel', metaAr: 'تأكيد سريع للموعد' },
       { titleFr: 'Praticiens spécialisés', titleAr: 'فريق مختص ومؤهل', metaFr: 'Soin personnalisé selon créneau', metaAr: 'عناية مخصصة حسب الموعد' },
       { titleFr: 'Hygiène & préparation', titleAr: 'تعقيم وتجهيز مسبق', metaFr: 'Poste préparé avant votre arrivée', metaAr: 'تجهيز قبل وصولكم' },
     ],

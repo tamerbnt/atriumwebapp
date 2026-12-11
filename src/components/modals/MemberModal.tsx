@@ -47,7 +47,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   const updateMember = updateMemberAction;
   const language = useAtriumSelector((s) => s.language);
 
-  const getDefaultCardId = () => `RFID-${Math.floor(100000 + Math.random() * 900000)}`;
+  const getDefaultCardId = () => `NFC-${Math.floor(100000 + Math.random() * 900000)}`;
   const getTodayIso = () => new Date().toISOString().split('T')[0];
 
   const [imperativePayload, setImperativePayload] = useState<{
@@ -499,7 +499,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                     formDirtyRef.current = true;
                     setCardId(val);
                   }}
-                  placeholder="RFID-XXXXXX"
+                  placeholder="NFC-XXXXXX"
                   width="100%"
                   height={40}
                   corner={12}

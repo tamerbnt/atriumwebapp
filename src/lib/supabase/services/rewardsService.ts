@@ -387,7 +387,6 @@ export const rewardsService = {
           receipt: true,
           qr: true,
           whatsapp: false,
-          sms: false,
           email: false,
         }) as RewardsPolicyConfig['notificationChannels'],
         taxDiscountMode: (r.tax_discount_mode || 'pre_tax_discount') as RewardsPolicyConfig['taxDiscountMode'],

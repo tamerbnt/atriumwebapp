@@ -183,7 +183,7 @@ const CATEGORY_CONCEPTS: Partial<Record<BusinessCategory, ConceptGroup[]>> = {
       id: 'gym_access',
       terms: [
         'checkin', 'check in', 'pointage', 'entree', 'acces', 'portique',
-        'qr', 'rfid', 'badge', 'carte', 'kiosk', 'kiosque', 'locker', 'casier',
+        'qr', 'nfc', 'badge', 'carte', 'kiosk', 'kiosque', 'locker', 'casier',
         'class', 'cours', 'seance', 'training', 'musculation', 'fitness', 'yoga', 'crossfit',
         'دخول', 'تسجيل دخول', 'بطاقه', 'خزانه', 'تمرين', 'نادي', 'لياقه', 'قاعه', 'salle', '9a3a',
       ],

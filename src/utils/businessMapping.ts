@@ -20,7 +20,7 @@ export const CATEGORY_METADATA: Record<
 > = {
   membership_session: {
     title: 'Membership',
-    tagline: 'RFID Turnstiles, Subscriptions & Session Plans',
+    tagline: 'NFC Turnstiles, Subscriptions & Session Plans',
     sampleKeywords: ['CrossFit Club', 'Martial Arts Dojo', 'Pilates Studio', 'Boxing Club'],
   },
   appointment_service: {
@@ -940,16 +940,16 @@ export const ONBOARDING_MODULE_OPTIONS: OnboardingModuleOption[] = [
     keyFeature: { fr: 'Planning créneaux & Fauteuils', ar: 'حجز كراسي وجدول مواعيد', en: 'Chair & Time Slot Booking' },
   },
   {
-    id: 'memberships_rfid',
-    label: { fr: 'Abonnements & Cartes RFID', ar: 'الاشتراكات وشارات الدخول الذكية', en: 'Subscriptions & RFID Badges' },
+    id: 'memberships_nfc',
+    label: { fr: 'Abonnements & Cartes NFC', ar: 'الاشتراكات وشارات الدخول الذكية NFC', en: 'Subscriptions & NFC Badges' },
     desc: {
       fr: 'Formules mensuelles/annuelles, carnets de séances et contrôle d’accès aux tourniquets.',
-      ar: 'باقات شهرية وحصص مع التحكم في البوابات وشارات RFID.',
+      ar: 'باقات شهرية وحصص مع التحكم في البوابات وبطاقات NFC.',
       en: 'Monthly/annual passes, session packs and turnstile access control.',
     },
     iconName: 'Dumbbell',
     affinities: { membership_session: 45, rental_booking: 20, education_cohort: 25 },
-    keyFeature: { fr: 'Tourniquets RFID & Forfaits', ar: 'بوابات ذكية واشتراكات دورية', en: 'RFID Access & Memberships' },
+    keyFeature: { fr: 'Tourniquets NFC & Forfaits', ar: 'بوابات ذكية واشتراكات دورية', en: 'NFC Access & Memberships' },
   },
   {
     id: 'inventory_stock',

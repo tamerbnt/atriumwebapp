@@ -303,7 +303,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
       });
       return {
         title: m.fullName,
-        subline: `${m.role || 'Staff'} · ${m.badgeToken || m.cardId || m.phoneNumber || 'RFID'}`,
+        subline: `${m.role || 'Staff'} · ${m.badgeToken || m.cardId || m.phoneNumber || 'NFC'}`,
         avatarText: extractInitials(m.fullName),
         avatarColor: computeInitialsColor(m.fullName),
         categoryLabel: m.role || (m.contractType || 'CDI'),
@@ -322,7 +322,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
           heading: isAr ? 'ملخص الأسبوع' : isEn ? 'Week Summary' : 'Bilan Hebdo',
           primaryText: `${hours} h (${presentDays}/6 ${isAr ? 'أيام' : isEn ? 'days' : 'jours'})`,
           secondaryText: lateDays > 0 ? `${lateDays} ${isAr ? 'تأخر' : isEn ? 'late' : 'retard(s)'}` : isAr ? 'انضباط تام' : isEn ? 'Zero tardiness' : 'Aucun retard',
-          tertiaryText: m.badgeToken ? `RFID: ${m.badgeToken}` : undefined,
+          tertiaryText: m.badgeToken ? `NFC: ${m.badgeToken}` : undefined,
         },
         detailCol2: {
           heading: isAr ? 'السبت - الإثنين' : isEn ? 'Sat – Mon' : 'Sam – Lun',

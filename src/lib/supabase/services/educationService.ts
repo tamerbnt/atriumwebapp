@@ -105,7 +105,7 @@ export const mapEduStudentFromDb = (row: any): EduStudent => ({
   guardianPhone: row.guardian_phone || undefined,
   guardianRelation: row.guardian_relation || undefined,
   birthDate: row.birth_date || undefined,
-  rfidBadgeCode: row.rfid_badge_code || undefined,
+  nfcBadgeCode: row.nfc_badge_code || row.nfc_uid || undefined,
   studentCardNumber: row.student_card_number || undefined,
   studentCardQr: row.student_card_qr || undefined,
   familyGroupId: row.family_group_id || undefined,
@@ -565,7 +565,7 @@ export const educationService = {
       let query = (client as any)
         .from('edu_students')
         .select(
-          'id, account_id, business_id, branch_id, staff_id, full_name, email, phone, guardian_name, guardian_phone, guardian_relation, birth_date, rfid_badge_code, student_card_number, student_card_qr, family_group_id, crm_party_id, portal_access_enabled, portal_token, driving_category, k12_transport_route, k12_canteen_plan, school_grade, attendance_rate_percent, status, notes, version, created_at'
+          'id, account_id, business_id, branch_id, staff_id, full_name, email, phone, guardian_name, guardian_phone, guardian_relation, birth_date, nfc_badge_code, student_card_number, student_card_qr, family_group_id, crm_party_id, portal_access_enabled, portal_token, driving_category, k12_transport_route, k12_canteen_plan, school_grade, attendance_rate_percent, status, notes, version, created_at'
         )
         .eq('branch_id', toValidUuid(branchId))
         .is('deleted_at', null)
@@ -596,7 +596,7 @@ export const educationService = {
       guardian_phone: student.guardianPhone || null,
       guardian_relation: student.guardianRelation || null,
       birth_date: student.birthDate || null,
-      rfid_badge_code: student.rfidBadgeCode || null,
+      nfc_badge_code: student.nfcBadgeCode || null,
       student_card_number: student.studentCardNumber || null,
       student_card_qr: student.studentCardQr || null,
       family_group_id: student.familyGroupId || null,

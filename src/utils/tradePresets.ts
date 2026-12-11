@@ -182,7 +182,7 @@ const CATEGORY_FISCAL_BASES: Record<
     currency: 'DZD',
     defaultTvaRate: 19,
     applyTimbreFiscal: true,
-    categorySettings: { rfidExpiryWarningDays: 5, maxFreezeDaysPerYear: 30, defaultDayPassDzd: 1000, studioCapacity: 45 },
+    categorySettings: { passExpiryWarningDays: 5, maxFreezeDaysPerYear: 30, defaultDayPassDzd: 1000, studioCapacity: 45 },
     formuleType: 'membership_plan',
     defaultPrefix: 'MBR-',
     paperSize: '80mm',

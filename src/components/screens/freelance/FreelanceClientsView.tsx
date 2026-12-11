@@ -668,7 +668,6 @@ export const FreelanceClientsView: React.FC = () => {
       isAr ? 'الساعات غير المفوترة' : 'Unbilled Hours',
       'QR Token',
       'Barcode EAN-13',
-      'RFID UID',
       'NFC UID',
     ];
 
@@ -679,7 +678,6 @@ export const FreelanceClientsView: React.FC = () => {
       const activeCreds = crmCredentials.filter((c) => c.entityId === client.id && c.status === 'active');
       const qr = activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue || buildClientQrPassPayload({ vertical: 'freelance_solo', clientId: client.id, businessId: client.businessId });
       const barcode = activeCreds.find((c) => c.credentialType === 'barcode_ean13' || c.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(client.id.replace(/\D/g, '').slice(-9) || client.id);
-      const rfid = activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue || '';
       const nfc = activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || '';
       return [
         client.id,
@@ -698,7 +696,6 @@ export const FreelanceClientsView: React.FC = () => {
         unbilled.hours,
         qr,
         barcode,
-        rfid,
         nfc,
       ];
     });
@@ -1752,7 +1749,6 @@ export const FreelanceClientsView: React.FC = () => {
             phone: c.phone,
             codeNumber: c.id.slice(0, 12).toUpperCase(),
             qrToken: activeCreds.find((cr) => cr.credentialType === 'qr')?.credentialValue,
-            rfidUid: activeCreds.find((cr) => cr.credentialType === 'rfid_uid')?.credentialValue,
             nfcUid: activeCreds.find((cr) => cr.credentialType === 'nfc_uid')?.credentialValue,
             statusLabel: c.status,
           };

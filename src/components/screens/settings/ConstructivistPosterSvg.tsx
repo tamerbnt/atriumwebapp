@@ -161,7 +161,7 @@ export const ConstructivistPosterSvg: React.FC<ConstructivistPosterSvgProps> = R
             ? 10
             : motif === 'notifications_chime' || motif === 'andon_beacon'
             ? 12
-            : motif === 'nfc_ripples' || motif === 'rfid_portal'
+            : motif === 'nfc_ripples' || motif === 'nfc_portal'
             ? 8
             : 10;
 
@@ -190,7 +190,7 @@ export const ConstructivistPosterSvg: React.FC<ConstructivistPosterSvgProps> = R
             break;
 
           case 'nfc_ripples':
-          case 'rfid_portal':
+          case 'nfc_portal':
           case 'turnstile_pulse':
             centerCore = (
               <g>

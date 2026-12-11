@@ -307,7 +307,6 @@ export const WorkspaceCustomersTab: React.FC<{
         primaryText: r.optOutAll
           ? otxt(language, 'Opted out', 'Désabonné', 'غير مشترك')
           : [
-              r.consentSms ? 'SMS' : null,
               r.consentWhatsapp ? 'WhatsApp' : null,
               r.consentEmail ? 'Email' : null,
             ]
@@ -840,13 +839,7 @@ export const WorkspaceCustomersTab: React.FC<{
           )}
           icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
-            <DashboardMetricCard
-              label="SMS Opt-In"
-              value={baseRows.filter((r) => r.consentSms && !r.optOutAll).length}
-              badgeText={otxt(language, 'Active Opt-In', 'Opt-in actif', 'مفعّل')}
-              badgeVariant="green"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--card-gap,12px)]">
             <DashboardMetricCard
               label="WhatsApp Opt-In"
               value={baseRows.filter((r) => r.consentWhatsapp && !r.optOutAll).length}

@@ -6,7 +6,7 @@ import {
   type ParsedAutoIdToken,
 } from '../utils/autoIdEngine';
 
-export type ScanChannel = 'hid_wedge' | 'camera' | 'web_nfc' | 'web_serial' | 'manual';
+export type ScanChannel = 'hid_wedge' | 'camera' | 'web_nfc' | 'manual';
 
 export interface ScanLookupHit {
   kind: 'client' | 'product' | 'lot' | 'parcel' | 'vehicle' | 'asset' | 'document' | 'staff';
@@ -37,7 +37,6 @@ export interface AutoIdHardwareProfile {
   cameraPreferredDeviceId: string;
   cameraContinuousDefault: boolean;
   webNfcEnabled: boolean;
-  webSerialBaudRate: number;
   defaultLabelSize: '40x25' | '50x30' | '80mm' | '100x150' | 'a4_24up' | 'cr80';
   audioFeedbackEnabled: boolean;
 }
@@ -65,7 +64,6 @@ export const DEFAULT_HARDWARE_PROFILE: AutoIdHardwareProfile = {
   cameraPreferredDeviceId: '',
   cameraContinuousDefault: false,
   webNfcEnabled: true,
-  webSerialBaudRate: 9600,
   defaultLabelSize: '50x30',
   audioFeedbackEnabled: true,
 };
@@ -87,9 +85,6 @@ export function getAutoIdHardwareProfile(): AutoIdHardwareProfile {
       minLength: Number.isFinite(Number(parsed.minLength))
         ? Math.min(24, Math.max(3, Number(parsed.minLength)))
         : DEFAULT_HARDWARE_PROFILE.minLength,
-      webSerialBaudRate: Number.isFinite(Number(parsed.webSerialBaudRate))
-        ? Number(parsed.webSerialBaudRate)
-        : DEFAULT_HARDWARE_PROFILE.webSerialBaudRate,
     };
   } catch (err) {
     void err;
@@ -583,89 +578,5 @@ export async function writeWebNfcTag(
       ok: false,
       error: err instanceof Error ? err.message : 'Failed to write NFC tag',
     };
-  }
-}
-
-// ============================================================================
-// Web Serial USB/RS-232 RFID Reader Adapter
-// ============================================================================
-interface WebSerialPort {
-  open: (opts: { baudRate: number }) => Promise<void>;
-  close: () => Promise<void>;
-  readable: ReadableStream<Uint8Array> | null;
-}
-
-interface NavigatorWithSerial extends Navigator {
-  serial?: {
-    requestPort: () => Promise<WebSerialPort>;
-  };
-}
-
-export function isWebSerialSupported(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  return Boolean((navigator as NavigatorWithSerial).serial?.requestPort);
-}
-
-export async function connectSerialRfidReader(params: {
-  baudRate?: number;
-  onUidRead: (uid: string) => void;
-  onError?: (message: string) => void;
-}): Promise<() => Promise<void>> {
-  const nav = typeof navigator !== 'undefined' ? (navigator as NavigatorWithSerial) : null;
-  if (!nav?.serial?.requestPort) {
-    params.onError?.('Web Serial requires Chrome or Edge desktop over HTTPS/localhost.');
-    return async () => undefined;
-  }
-  let closed = false;
-  let port: WebSerialPort | null = null;
-  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-
-  try {
-    port = await nav.serial.requestPort();
-    const rate = params.baudRate || getAutoIdHardwareProfile().webSerialBaudRate || 9600;
-    await port.open({ baudRate: rate });
-
-    const decoder = new TextDecoder();
-    let lineBuf = '';
-
-    if (port.readable) {
-      reader = port.readable.getReader();
-      void (async () => {
-        while (!closed && reader) {
-          try {
-            const { value, done } = await reader.read();
-            if (done) break;
-            if (value) {
-              lineBuf += decoder.decode(value, { stream: true });
-              const lines = lineBuf.split(/[\r\n]+/);
-              lineBuf = lines.pop() || '';
-              for (const rawLine of lines) {
-                const uid = normalizeUid(rawLine);
-                if (uid.length >= 4) {
-                  params.onUidRead(uid);
-                  emitScanEvent(uid, 'web_serial');
-                }
-              }
-            }
-          } catch (err) {
-            void err;
-            break;
-          }
-        }
-      })();
-    }
-
-    return async () => {
-      closed = true;
-      try {
-        await reader?.cancel();
-        await port?.close();
-      } catch (err) {
-        void err;
-      }
-    };
-  } catch (err) {
-    params.onError?.(err instanceof Error ? err.message : 'Serial port connection cancelled');
-    return async () => undefined;
   }
 }

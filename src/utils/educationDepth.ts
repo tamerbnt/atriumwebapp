@@ -418,7 +418,7 @@ export interface DunningEvaluation {
   overdueAmountDzd: number;
   daysOverdue: number;
   escalationLevel: 0 | 1 | 2 | 3;
-  recommendedChannel: 'in_app' | 'sms' | 'whatsapp';
+  recommendedChannel: 'in_app' | 'email' | 'whatsapp';
 }
 
 export function evaluateEnrollmentDunning(
@@ -474,7 +474,7 @@ export function evaluateEnrollmentDunning(
     overdueAmountDzd,
     daysOverdue,
     escalationLevel,
-    recommendedChannel: escalationLevel >= 2 ? 'whatsapp' : escalationLevel === 1 ? 'sms' : 'in_app',
+    recommendedChannel: escalationLevel >= 2 ? 'whatsapp' : escalationLevel === 1 ? 'email' : 'in_app',
   };
 }
 

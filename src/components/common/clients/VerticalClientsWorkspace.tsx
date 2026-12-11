@@ -624,15 +624,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           vertical: sourceVertical,
         });
       }
-      if (c.rfidUid) {
-        entries.push({
-          token: c.rfidUid,
-          entityKind: 'client',
-          entityId: c.id,
-          label: c.fullName,
-          vertical: sourceVertical,
-        });
-      }
       if (c.nfcUid) {
         entries.push({
           token: c.nfcUid,
@@ -884,7 +875,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         crmPartyId: editingClient?.crmPartyId,
         cardToken: editingClient?.cardToken,
         barcodeValue: editingClient?.barcodeValue,
-        rfidUid: editingClient?.rfidUid,
         nfcUid: editingClient?.nfcUid,
         tags: parsedTags,
         notes: fNotes.trim() || undefined,
@@ -996,7 +986,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         if (c.nif?.trim() && c.rc?.trim()) return false;
       }
       if (q) {
-        const hay = `${c.fullName} ${c.phone || ''} ${c.email || ''} ${c.nif || ''} ${c.rc || ''} ${c.barcodeValue || ''} ${c.rfidUid || ''} ${(c.tags || []).join(' ')}`.toLowerCase();
+        const hay = `${c.fullName} ${c.phone || ''} ${c.email || ''} ${c.nif || ''} ${c.rc || ''} ${c.barcodeValue || ''} ${c.nfcUid || ''} ${(c.tags || []).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1087,7 +1077,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         metricPrimary:
           balDzd > 0 ? `${balDzd.toLocaleString('en-US')} ${tenantCurrency}` : L('Settled', 'À jour', 'مسدد'),
         metricSecondary:
-          client.barcodeValue || client.rfidUid || `PASS-${client.id.slice(0, 6).toUpperCase()}`,
+          client.barcodeValue || client.nfcUid || `PASS-${client.id.slice(0, 6).toUpperCase()}`,
         branchName: branch.name,
         branchCode: branch.code,
         notes: client.notes,
@@ -1105,8 +1095,8 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           heading: L('CRM & Auto-ID', 'CRM & Identification', 'المتابعة والبطاقة'),
           primaryText: LIFECYCLE_LABELS[client.lifecycleStage || 'customer'][locale],
           secondaryText: client.nif ? `NIF ${client.nif}` : `${L('RFM Score', 'Score RFM', 'نقاط RFM')}: ${rfm?.score ?? 50}/100`,
-          tertiaryText: client.rfidUid
-            ? `RFID: ${client.rfidUid}`
+          tertiaryText: client.nfcUid
+            ? `NFC: ${client.nfcUid}`
             : client.barcodeValue
             ? `EAN: ${client.barcodeValue}`
             : L('Smart Pass ready', 'Pass QR prêt', 'البطاقة جاهزة'),
@@ -1274,7 +1264,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       L('Balance (DZD)', 'Solde (DZD)', 'الرصيد (دج)'),
       'QR Token',
       'Barcode EAN-13',
-      'RFID UID',
       'NFC UID',
     ];
     const rows = filteredClients.map((c) => [
@@ -1290,7 +1279,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       String(Math.round(centimesToDzd(c.balanceCentimes || 0))),
       c.cardToken || buildClientQrPassPayload({ vertical: sourceVertical, clientId: c.id, businessId: c.businessId || businessId }),
       c.barcodeValue || '',
-      c.rfidUid || '',
       c.nfcUid || '',
     ]);
     downloadCsvSafe(
@@ -1772,7 +1760,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           language={language}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          searchPlaceholder={L('Search name, phone, NIF, RFID, barcode...', 'Rechercher nom, tél, NIF, RFID, code-barres...', 'بحث بالاسم، الهاتف، NIF، البطاقة...')}
+          searchPlaceholder={L('Search name, phone, NIF, NFC, barcode...', 'Rechercher nom, tél, NIF, NFC, code-barres...', 'بحث بالاسم، الهاتف، NIF، NFC، البطاقة...')}
           statusOptions={[
             { value: 'All', label: L('All', 'Tous', 'الكل') },
             { value: 'Active', label: L('Active', 'Actifs', 'نشط') },
@@ -2532,7 +2520,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         </form>
       </KineticModalShell>
 
-      {/* CR80 Smart Pass (ISO QR + EAN-13 + RFID + WebNFC) */}
+      {/* CR80 Smart Pass (ISO QR + EAN-13 + WebNFC) */}
       {capabilities.supportsClientCardStudio && passTarget && (
         <ClientSmartPassModal
           isOpen={Boolean(passTarget)}
@@ -2551,7 +2539,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             codeNumber: passTarget.barcodeValue,
             qrToken: passTarget.cardToken,
             barcodeValue: passTarget.barcodeValue,
-            rfidUid: passTarget.rfidUid,
             nfcUid: passTarget.nfcUid,
             statusLabel: LIFECYCLE_LABELS[passTarget.lifecycleStage || 'customer'][locale],
           }}
@@ -2567,7 +2554,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             const patch: Partial<VerticalClientRecord> = {};
             if (type === 'qr') patch.cardToken = value;
             if (type === 'barcode_ean13' || type === 'barcode_128') patch.barcodeValue = value;
-            if (type === 'rfid_uid') patch.rfidUid = value;
             if (type === 'nfc_uid') patch.nfcUid = value;
             const nextRec = { ...passTarget, ...patch };
             setPassTarget(nextRec);
@@ -2681,8 +2667,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               value={campaignChannel}
               onChange={(v) => setCampaignChannel(v as CrmChannel)}
               options={[
-                { value: 'whatsapp', label: 'WhatsApp Business' },
-                { value: 'sms', label: 'SMS' },
+                { value: 'whatsapp', label: 'WhatsApp' },
                 { value: 'email', label: 'Email' },
               ]}
             />
@@ -2796,7 +2781,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             codeNumber: badgeSheetClients[0].barcodeValue,
             qrToken: badgeSheetClients[0].cardToken,
             barcodeValue: badgeSheetClients[0].barcodeValue,
-            rfidUid: badgeSheetClients[0].rfidUid,
             nfcUid: badgeSheetClients[0].nfcUid,
             statusLabel: LIFECYCLE_LABELS[badgeSheetClients[0].lifecycleStage || 'customer'][locale],
           }}
@@ -2812,7 +2796,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             codeNumber: client.barcodeValue || generateAlgerianEan13(client.id.replace(/\D/g, '').slice(-9) || client.id),
             qrToken: client.cardToken || buildClientQrPassPayload({ vertical: sourceVertical, clientId: client.id, businessId: client.businessId || businessId }),
             barcodeValue: client.barcodeValue || generateAlgerianEan13(client.id.replace(/\D/g, '').slice(-9) || client.id),
-            rfidUid: client.rfidUid,
             nfcUid: client.nfcUid,
             statusLabel: LIFECYCLE_LABELS[client.lifecycleStage || 'customer'][locale],
           }))}

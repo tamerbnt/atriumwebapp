@@ -945,7 +945,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
               className="px-4 py-2 bg-[var(--pri)] hover:opacity-90 text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
               <Bell size={16} strokeWidth={2} aria-hidden="true" />
-              <span>{isAr ? 'إرسال تذكير بالسداد' : 'Envoyer Rappel SMS'}</span>
+              <span>{isAr ? 'إرسال تذكير بالسداد' : isEn ? 'Send Payment Reminder' : 'Envoyer Relance Paiement'}</span>
             </button>
           </div>
         </div>

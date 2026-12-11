@@ -602,7 +602,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
           m.email,
           m.cardId || '',
           m.cardNumber || '',
-          m.rfidUid || '',
+          m.nfcUid || '',
         ].filter(Boolean),
         keywords: [m.status, m.clientType || '', m.membershipPlanName || '', badge],
         primaryAction: {
@@ -1197,7 +1197,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
               st.email || '',
               st.guardianPhone || '',
               st.studentCardNumber || '',
-              st.rfidBadgeCode || '',
+              st.nfcBadgeCode || '',
             ].filter(Boolean),
             keywords: [st.drivingCategory || '', st.schoolGrade || '', 'student', 'eleve', 'طالب'],
             primaryAction: { type: 'navigate', screen: 'members', entityId: st.id, focusMode: 'client' },

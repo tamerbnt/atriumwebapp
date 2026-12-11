@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Nfc,
-  Radio,
   ScanBarcode,
   Send,
   Volume2,
@@ -13,10 +12,8 @@ import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import {
-  connectSerialRfidReader,
   getAutoIdHardwareProfile,
   isWebNfcSupported,
-  isWebSerialSupported,
   saveAutoIdHardwareProfile,
   startWebNfcSession,
   type AutoIdHardwareProfile,
@@ -85,19 +82,16 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
   const capabilities = resolveCategoryCapabilities(canonicalCat, effectiveRole, currentBusinessConfig);
   const showUsbHid = capabilities.channels.usbHid;
   const showWebNfc = capabilities.channels.webNfc;
-  const showSerialRfid = capabilities.channels.serialRfid;
   const showAnyAutoIdChannel =
-    showUsbHid || showWebNfc || showSerialRfid || capabilities.allowedLabelSizes.length > 0;
+    showUsbHid || showWebNfc || capabilities.allowedLabelSizes.length > 0;
 
   const [profile, setProfile] = useState<AutoIdHardwareProfile>(() => getAutoIdHardwareProfile());
   const [lastTestRead, setLastTestRead] = useState<string>('');
   const [nfcActive, setNfcActive] = useState(false);
-  const [serialActive, setSerialActive] = useState(false);
   const [gatewayStatus, setGatewayStatus] = useState<{
     whatsapp: boolean;
-    sms: boolean;
     email: boolean;
-  }>({ whatsapp: false, sms: false, email: false });
+  }>({ whatsapp: true, email: false });
 
   const { isExpanded, toggle, highlightedId } = useSettingsExpandGroup({
     defaultExpandedId: null,
@@ -114,8 +108,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
       .then((d) => {
         if (!active || !d) return;
         setGatewayStatus({
-          whatsapp: Boolean(d.whatsapp?.configured),
-          sms: Boolean(d.sms?.configured),
+          whatsapp: true,
           email: Boolean(d.email?.configured),
         });
       })
@@ -155,29 +148,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
     });
   };
 
-  const handleConnectSerialRfid = async () => {
-    if (effectiveViewOnly) return;
-    setSerialActive(true);
-    const stop = await connectSerialRfidReader({
-      baudRate: profile.webSerialBaudRate,
-      onUidRead: (uid) => {
-        setLastTestRead(`RFID Serial: ${uid}`);
-        showToast({
-          type: 'success',
-          title: L('RFID reader data', 'Lecture RFID série', 'قراءة RFID'),
-          message: uid,
-        });
-      },
-      onError: (msg) => {
-        setSerialActive(false);
-        setLastTestRead(msg);
-      },
-    });
-    void stop;
-  };
-
-  const configuredGatewayCount =
-    Number(gatewayStatus.whatsapp) + Number(gatewayStatus.sms) + Number(gatewayStatus.email);
+  const configuredGatewayCount = Number(gatewayStatus.whatsapp) + Number(gatewayStatus.email);
 
   const labelSizeCatalog: Array<{ value: LabelSizeOption; label: string }> = [
     { value: '40x25', label: 'Thermal 40 × 25 mm' },
@@ -201,7 +172,6 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
     : [
         showUsbHid && profile.hidWedgeEnabled ? 'USB HID' : null,
         showWebNfc && profile.webNfcEnabled ? 'NFC' : null,
-        showSerialRfid ? 'RFID' : null,
         String(resolvedDefaultLabelSize).toUpperCase(),
       ]
         .filter(Boolean)
@@ -216,8 +186,8 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
         title={
           showAnyAutoIdChannel
             ? L(
-                'Auto-ID Hardware & Peripherals (QR · Barcode · NFC · RFID)',
-                'Périphériques Auto-ID (QR · Code-barres · NFC · RFID)',
+                'Auto-ID Hardware & Peripherals (QR · Barcode · NFC)',
+                'Périphériques Auto-ID (QR · Code-barres · NFC)',
                 'أجهزة المسح والبطاقات'
               )
             : L(
@@ -231,9 +201,34 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
         isHighlighted={highlightedId === 'hardware_autoid'}
         onToggle={toggle}
         inlineControl={
-          (showWebNfc || showSerialRfid) ? (
+          showWebNfc ? (
             <div className="hidden sm:flex items-center gap-2">
-              {showWebNfc && (
+              <Button
+                type="button"
+                tone="soft"
+                size={32}
+                leading={<Nfc size={16} strokeWidth={2} aria-hidden="true" />}
+                disabled={effectiveViewOnly || !isWebNfcSupported() || nfcActive}
+                onClick={() => void handleTestNfc()}
+              >
+                {nfcActive ? L('Listening…', 'Écoute…', 'استماع…') : L('Test NFC', 'Tester NFC', 'تجربة NFC')}
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        {!showAnyAutoIdChannel ? (
+          <div className="px-3 py-3 rounded-xl bg-[var(--card)] t-small text-[var(--muted)]">
+            {L(
+              'This category uses official A4 document templates. Hardware barcode, NFC, and thermal label peripherals are hidden and can be enabled per workspace in Modules & Captures if needed.',
+              'Cette activité utilise les documents A4 officiels. Les périphériques codes-barres, NFC et tickets sont masqués (activables dans Modules & Captures si besoin).',
+              'يعتمد هذا النشاط على مستندات A4 الرسمية، وتم إخفاء أجهزة المسح والملصقات غير المستخدمة.'
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {showWebNfc && (
+              <div className="flex sm:hidden items-center gap-2">
                 <Button
                   type="button"
                   tone="soft"
@@ -244,59 +239,6 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                 >
                   {nfcActive ? L('Listening…', 'Écoute…', 'استماع…') : L('Test NFC', 'Tester NFC', 'تجربة NFC')}
                 </Button>
-              )}
-              {showSerialRfid && (
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={32}
-                  leading={<Radio size={16} strokeWidth={2} aria-hidden="true" />}
-                  disabled={effectiveViewOnly || !isWebSerialSupported() || serialActive}
-                  onClick={() => void handleConnectSerialRfid()}
-                >
-                  {serialActive ? L('RFID On', 'RFID actif', 'RFID متصل') : L('Pair RFID', 'RFID Série', 'ربط RFID')}
-                </Button>
-              )}
-            </div>
-          ) : undefined
-        }
-      >
-        {!showAnyAutoIdChannel ? (
-          <div className="px-3 py-3 rounded-xl bg-[var(--card)] t-small text-[var(--muted)]">
-            {L(
-              'This category uses official A4 document templates. Hardware barcode, NFC, RFID, and thermal label peripherals are hidden and can be enabled per workspace in Modules & Captures if needed.',
-              'Cette activité utilise les documents A4 officiels. Les périphériques codes-barres, NFC, RFID et tickets sont masqués (activables dans Modules & Captures si besoin).',
-              'يعتمد هذا النشاط على مستندات A4 الرسمية، وتم إخفاء أجهزة المسح والملصقات غير المستخدمة.'
-            )}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {(showWebNfc || showSerialRfid) && (
-              <div className="flex sm:hidden items-center gap-2">
-                {showWebNfc && (
-                  <Button
-                    type="button"
-                    tone="soft"
-                    size={32}
-                    leading={<Nfc size={16} strokeWidth={2} aria-hidden="true" />}
-                    disabled={effectiveViewOnly || !isWebNfcSupported() || nfcActive}
-                    onClick={() => void handleTestNfc()}
-                  >
-                    {nfcActive ? L('Listening…', 'Écoute…', 'استماع…') : L('Test NFC', 'Tester NFC', 'تجربة NFC')}
-                  </Button>
-                )}
-                {showSerialRfid && (
-                  <Button
-                    type="button"
-                    tone="soft"
-                    size={32}
-                    leading={<Radio size={16} strokeWidth={2} aria-hidden="true" />}
-                    disabled={effectiveViewOnly || !isWebSerialSupported() || serialActive}
-                    onClick={() => void handleConnectSerialRfid()}
-                  >
-                    {serialActive ? L('RFID On', 'RFID actif', 'RFID متصل') : L('Pair RFID', 'RFID Série', 'ربط RFID')}
-                  </Button>
-                )}
               </div>
             )}
 
@@ -311,7 +253,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                   />
                 </div>
               )}
-              {(showUsbHid || showWebNfc || showSerialRfid || capabilities.channels.cameraQr) && (
+              {(showUsbHid || showWebNfc || capabilities.channels.cameraQr) && (
                 <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
                   <span className="t-small font-medium inline-flex items-center gap-1.5">
                     <Volume2 size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -357,20 +299,6 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                   />
                 </>
               )}
-              {showSerialRfid && (
-                <LabelSelect
-                  field="serialBaudRate"
-                  disabled={effectiveViewOnly}
-                  label={L('Serial RFID Baud', 'Vitesse RFID Série', 'سرعة قارئ RFID')}
-                  value={String(profile.webSerialBaudRate)}
-                  onChange={(v) => updateProfile({ webSerialBaudRate: Number(v) || 9600 })}
-                  options={[
-                    { value: '9600', label: '9600 bps (LF/HF)' },
-                    { value: '38400', label: '38400 bps' },
-                    { value: '115200', label: '115200 bps (UHF)' },
-                  ]}
-                />
-              )}
               {filteredLabelSizeOptions.length > 0 && (
                 <LabelSelect
                   field="defaultLabelFormat"
@@ -394,26 +322,25 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
         )}
       </SettingsAccordionRow>
 
-      {/* CRM Messaging Gateways */}
+      {/* CRM Messaging Channels */}
       <SettingsAccordionRow
         id="crm_gateways"
         icon={<Send size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={L(
-          'CRM Outbound Messaging Gateways',
-          'Passerelles d’envoi CRM (WhatsApp · SMS · Email)',
-          'بوابات الإرسال (واتساب · SMS · البريد)'
+          'CRM Messaging Channels (WhatsApp · Email)',
+          'Canaux d’envoi CRM (WhatsApp · Email)',
+          'قنوات الإرسال (واتساب · البريد)'
         )}
-        summary={`${configuredGatewayCount}/3 ${L('server channels connected', 'canaux configurés', 'قنوات متصلة')}`}
+        summary={`${configuredGatewayCount}/2 ${L('channels ready', 'canaux prêts', 'قنوات جاهزة')}`}
         isExpanded={isExpanded('crm_gateways')}
         isHighlighted={highlightedId === 'crm_gateways'}
         onToggle={toggle}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {(
             [
-              { key: 'whatsapp', label: 'WhatsApp Cloud API', ok: gatewayStatus.whatsapp },
-              { key: 'sms', label: 'SMS Gateway HTTPS', ok: gatewayStatus.sms },
-              { key: 'email', label: 'Resend Email API', ok: gatewayStatus.email },
+              { key: 'whatsapp', label: 'Click-to-WhatsApp', ok: gatewayStatus.whatsapp },
+              { key: 'email', label: 'Brevo Email (Integrations)', ok: gatewayStatus.email },
             ] as const
           ).map((ch) => (
             <div

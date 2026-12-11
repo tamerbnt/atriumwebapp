@@ -1460,7 +1460,7 @@ describe('Phase 2 Step 3 (6.4): Unified CRM & Communication', () => {
       id: src.id,
       displayName: src.displayName,
       optOutAll: true,
-      consentSms: false,
+      consentEmail: false,
     });
     atriumActions.addCrmPartyNote({
       partyId: src.id,
@@ -1482,7 +1482,7 @@ describe('Phase 2 Step 3 (6.4): Unified CRM & Communication', () => {
     const mergedTarget = snap.crmParties.find((p) => p.id === tgt.id)!;
     expect(mergedTarget.nif).toBe('199916010012345');
     expect(mergedTarget.optOutAll).toBe(true);
-    expect(mergedTarget.consentSms).toBe(false);
+    expect(mergedTarget.consentEmail).toBe(false);
     expect(snap.crmParties.find((p) => p.id === src.id)).toBeUndefined();
     expect(snap.crmPartyLinks.filter((l) => l.partyId === tgt.id)).toHaveLength(2);
     expect(snap.crmPartyNotes.filter((n) => n.partyId === tgt.id)).toHaveLength(1);

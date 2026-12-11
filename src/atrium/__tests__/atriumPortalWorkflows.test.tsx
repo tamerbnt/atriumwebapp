@@ -1151,7 +1151,6 @@ describe('Phase 6 — Enterprise 16-Category CRM & End-to-End Auto-ID', () => {
       phoneRaw: '0550123456',
       phoneE164: '+213550123456',
       phoneValid: true,
-      consentSms: true,
       consentWhatsapp: true,
       consentEmail: true,
       optOutAll: false,

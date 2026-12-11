@@ -22,7 +22,6 @@ export interface ClientSmartPassSubject {
   codeNumber?: string;
   qrToken?: string;
   barcodeValue?: string;
-  rfidUid?: string;
   nfcUid?: string;
   validUntil?: string;
   statusLabel?: string;

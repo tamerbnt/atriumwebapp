@@ -671,7 +671,6 @@ export interface WorkspaceCustomerRollupRow {
   lifetimeValueCentimes: number;
   balanceCentimes: number;
   segment: string;
-  consentSms: boolean;
   consentWhatsapp: boolean;
   consentEmail: boolean;
   optOutAll: boolean;
@@ -1064,7 +1063,6 @@ export function buildIsolatedBusinessCustomerRows(params: {
       lifetimeValueCentimes: Math.max(0, Number(p.walletBalanceCentimes || 0)),
       balanceCentimes: Math.max(0, -(Number(p.walletBalanceCentimes || 0))),
       segment: p.lifecycleStage || 'customer',
-      consentSms: Boolean(p.consentSms),
       consentWhatsapp: Boolean(p.consentWhatsapp),
       consentEmail: Boolean(p.consentEmail),
       optOutAll: Boolean(p.optOutAll),
@@ -1095,7 +1093,6 @@ export function buildIsolatedBusinessCustomerRows(params: {
         lifetimeValueCentimes: 0,
         balanceCentimes: dzdToCentimes(Number(m.balance || 0)),
         segment: m.status || 'Active',
-        consentSms: true,
         consentWhatsapp: true,
         consentEmail: Boolean(m.email),
         optOutAll: false,

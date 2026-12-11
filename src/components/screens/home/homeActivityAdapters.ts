@@ -160,7 +160,7 @@ export function buildMembershipHistorique(params: {
           : ci.accessStatus === 'Warning_Expiring'
           ? 'warning'
           : 'danger',
-      metricPrimary: ci.planName || 'RFID',
+      metricPrimary: ci.planName || 'NFC',
       metricSecondary: hhmm(ci.timestamp),
       timeLabel: hhmm(ci.timestamp),
       sortKey: ci.timestamp || FALLBACK_SORT_DATE,

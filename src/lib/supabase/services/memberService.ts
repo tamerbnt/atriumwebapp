@@ -84,7 +84,7 @@ export const memberService = {
           let query = (client as any)
             .from('gym_members')
             .select(
-              'id, account_id, business_id, branch_id, staff_id, full_name, email, phone_number, card_id, rfid_tag, barcode, plan_id, plan_name, status, start_date, expiration_date, remaining_sessions, gender, notes, emergency_contact_name, emergency_contact_phone, profile_image_url, auto_renew, billing_cycle_days, family_group_id, family_role, frozen_at, freeze_until, freeze_days_used, freeze_fee_centimes, freeze_reason, qr_token, version, deleted_at, created_at, updated_at'
+              'id, account_id, business_id, branch_id, staff_id, full_name, email, phone_number, card_id, nfc_uid, barcode, plan_id, plan_name, status, start_date, expiration_date, remaining_sessions, gender, notes, emergency_contact_name, emergency_contact_phone, profile_image_url, auto_renew, billing_cycle_days, family_group_id, family_role, frozen_at, freeze_until, freeze_days_used, freeze_fee_centimes, freeze_reason, qr_token, version, deleted_at, created_at, updated_at'
             )
             .eq('branch_id', toValidUuid(branchId))
             .order('created_at', { ascending: false })
@@ -230,7 +230,7 @@ export const memberService = {
   async recordCheckIn(
     branchId: string,
     memberId: string,
-    method: 'rfid' | 'qr' | 'manual' | 'turnstile' = 'rfid',
+    method: 'nfc' | 'qr' | 'manual' | 'turnstile' = 'nfc',
     deviceId?: string,
     options?: {
       checkInId?: string;
@@ -290,7 +290,7 @@ export const memberService = {
       remainingSessionsAfter:
         row.remaining_sessions_after != null ? Number(row.remaining_sessions_after) : undefined,
       checkInMethod:
-        row.method === 'rfid'
+        row.method === 'nfc'
           ? 'nfc_card'
           : row.method === 'qr'
           ? 'barcode_scanner'

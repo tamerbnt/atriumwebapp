@@ -162,7 +162,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   );
   const expiryWarningDays = Math.max(
     1,
-    currentBusinessConfig?.categorySettings?.rfidExpiryWarningDays ?? 14
+    currentBusinessConfig?.categorySettings?.passExpiryWarningDays ?? 14
   );
   const currency = currentBusinessConfig?.currency || 'DZD';
 
@@ -1081,7 +1081,6 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       language === 'ar' ? 'الاسم الكامل' : language === 'fr' ? 'Nom complet' : 'Full Name',
       language === 'ar' ? 'معرف البطاقة' : language === 'fr' ? 'Identifiant carte' : 'Card ID',
       'QR Token',
-      'RFID UID',
       'NFC UID',
       language === 'ar' ? 'الباقة' : language === 'fr' ? 'Formule' : 'Plan',
       language === 'ar' ? 'الحالة' : language === 'fr' ? 'Statut' : 'Status',
@@ -1094,13 +1093,11 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       const branch = resolveRecordBranch(m, branchesById, currentBranch, language).name;
       const mCreds = crmCredentials.filter((c) => c.entityId === m.id && c.status === 'active');
       const qrVal = mCreds.find((c) => c.credentialType === 'qr')?.credentialValue || m.qrToken || '';
-      const rfidVal = mCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue || m.rfidUid || '';
-      const nfcVal = mCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || '';
+      const nfcVal = mCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || m.nfcUid || '';
       return [
         m.fullName,
         m.cardId || m.cardNumber || '',
         qrVal,
-        rfidVal,
         nfcVal,
         m.membershipPlanName || (language === 'ar' ? 'القياسية' : language === 'fr' ? 'Standard' : 'Standard'),
         localizeStatus(m.status, language),
@@ -1489,7 +1486,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           if (idx === 0 && /nom|name|id/i.test(cols[0] || '') && /nom|name|phone|tel/i.test(cols[1] || '')) {
             return;
           }
-          const cardId = cols[0] && cols.length >= 2 ? cols[0] : `RFID-${Date.now()}-${idx}`;
+          const cardId = cols[0] && cols.length >= 2 ? cols[0] : `NFC-${Date.now()}-${idx}`;
           const fullName = cols.length >= 2 ? cols[1] : cols[0];
           const phoneNumber = cols[2] || '';
           const planName = cols[3] || defaultPlan?.name || 'Standard';
@@ -2217,7 +2214,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           email: m.email,
           codeNumber: m.cardNumber || m.cardId || m.id.slice(0, 12),
           qrToken: m.qrToken,
-          rfidUid: m.rfidUid,
+          nfcUid: m.nfcUid,
           validUntil: m.expirationDate ? String(m.expirationDate).slice(0, 10) : undefined,
           statusLabel: m.subscriptionStatus,
         });

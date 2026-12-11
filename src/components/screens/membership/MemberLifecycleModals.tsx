@@ -851,7 +851,7 @@ export const MemberQrPassModal: React.FC<MemberQrPassModalProps> = ({
           phone: member.phoneNumber,
           codeNumber: member.cardNumber || member.id.slice(0, 12),
           qrToken: qrPayload,
-          rfidUid: member.rfidUid,
+          nfcUid: member.nfcUid,
           validUntil: member.expirationDate ? String(member.expirationDate).slice(0, 10) : undefined,
           statusLabel: member.subscriptionStatus,
         }}

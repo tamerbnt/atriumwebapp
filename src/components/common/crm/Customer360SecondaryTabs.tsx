@@ -64,12 +64,13 @@ import {
   selectCurrentRewardTiersFromState,
   selectCurrentRewardProgramsFromState,
 } from '../../../services/store';
+import { SendEmailSidePanel } from '../messaging/SendEmailSidePanel';
+import { ClickToWhatsAppButton } from '../messaging/ClickToWhatsAppButton';
 
 export type CrmSecondarySubView = 'tasks' | 'comms' | 'vault';
 
 interface GatewayProviderStatus {
   whatsapp: boolean;
-  sms: boolean;
   email: boolean;
 }
 
@@ -173,7 +174,6 @@ const Customer360TasksTab: React.FC<{
             options={[
               { value: 'call', label: L('Call', 'Appel', 'مكالمة') },
               { value: 'whatsapp', label: 'WhatsApp' },
-              { value: 'sms', label: 'SMS' },
               { value: 'email', label: 'Email' },
               { value: 'in_app', label: L('In-App', 'Interne', 'تنبيه داخلي') },
             ]}
@@ -269,7 +269,6 @@ const Customer360CommsTab: React.FC<{
   );
   const {
     upsertCrmMessageTemplate,
-    dispatchCrmCommunicationViaServer,
     retryCrmCommunication,
   } = useAtriumActions();
 
@@ -281,10 +280,9 @@ const Customer360CommsTab: React.FC<{
 
   const [gatewayStatus, setGatewayStatus] = useState<GatewayProviderStatus>({
     whatsapp: false,
-    sms: false,
     email: false,
   });
-  const [isDispatching, setIsDispatching] = useState(false);
+  const [isEmailPanelOpen, setIsEmailPanelOpen] = useState(false);
 
   const [selectedTplId, setSelectedTplId] = useState<string>('');
   const [commChannel, setCommChannel] = useState<CrmChannel>('whatsapp');
@@ -306,14 +304,13 @@ const Customer360CommsTab: React.FC<{
   useEffect(() => {
     if (typeof fetch !== 'function') return;
     let active = true;
-    fetch('/api/crm/providers/status')
+    fetch(`/api/email/availability?businessId=${encodeURIComponent(activeParty.businessId || 'default')}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return;
         setGatewayStatus({
-          whatsapp: Boolean(data.whatsapp?.configured),
-          sms: Boolean(data.sms?.configured),
-          email: Boolean(data.email?.configured),
+          whatsapp: true,
+          email: Boolean(data.connected),
         });
       })
       .catch((err) => {
@@ -322,7 +319,7 @@ const Customer360CommsTab: React.FC<{
     return () => {
       active = false;
     };
-  }, []);
+  }, [activeParty.businessId]);
 
   useEffect(() => {
     if (!selectedTplId && templates.length > 0) {
@@ -355,20 +352,8 @@ const Customer360CommsTab: React.FC<{
     return renderCrmTemplate(selectedTemplate, commLang, templateVariables);
   }, [selectedTemplate, commLang, templateVariables]);
 
-  const handleSend = async () => {
-    setIsDispatching(true);
-    try {
-      await dispatchCrmCommunicationViaServer({
-        partyId: activeParty.id,
-        templateId: selectedTemplate?.id,
-        channel: commChannel,
-        language: commLang,
-        variables: templateVariables,
-        allowMissingVariables: allowMissingVars,
-      });
-    } finally {
-      setIsDispatching(false);
-    }
+  const handleOpenSendPanel = () => {
+    setIsEmailPanelOpen(true);
   };
 
   const handleCreateTemplate = () => {
@@ -409,9 +394,11 @@ const Customer360CommsTab: React.FC<{
 
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="t-cap text-[var(--muted)]">
-            {gatewayStatus[commChannel]
-              ? L('Server gateway ready', 'Passerelle serveur connectée', 'البوابة متصلة بالخادم')
-              : L('Local handoff mode (configure server env for auto-send)', 'Mode relai local (WhatsApp Web / Mail)', 'وضع التحويل اليدوي')}
+            {commChannel === 'email'
+              ? gatewayStatus.email
+                ? L('Brevo email connected', 'E-mail Brevo connecté', 'بريد Brevo متصل')
+                : L('Brevo email not connected yet (Connect in Settings → Integrations)', 'E-mail Brevo non connecté (Paramètres → Intégrations)', 'بريد Brevo غير متصل بعد')
+              : L('Click-to-WhatsApp manual send (you tap Send in WhatsApp)', 'Envoi manuel Click-to-WhatsApp (vous confirmez dans WhatsApp)', 'إرسال يدوي عبر واتساب')}
           </span>
           <Button
             type="button"
@@ -441,7 +428,6 @@ const Customer360CommsTab: React.FC<{
                 onChange={(v) => setTplChannel(v as CrmChannel)}
                 options={[
                   { value: 'whatsapp', label: 'WhatsApp' },
-                  { value: 'sms', label: 'SMS' },
                   { value: 'email', label: 'Email' },
                 ]}
               />
@@ -542,7 +528,7 @@ const Customer360CommsTab: React.FC<{
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            {(['whatsapp', 'sms', 'email'] as CrmChannel[]).map((ch) => (
+            {(['whatsapp', 'email'] as CrmChannel[]).map((ch) => (
               <button
                 key={ch}
                 type="button"
@@ -558,43 +544,47 @@ const Customer360CommsTab: React.FC<{
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
-            {!activeParty.optOutAll && commChannel === 'email' && activeParty.email && (
-              <a
-                href={`mailto:${encodeURIComponent(activeParty.email)}?subject=${encodeURIComponent(previewRender.subject)}&body=${encodeURIComponent(previewRender.body)}`}
-                className="px-3 py-1.5 rounded-xl bg-[var(--card)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5"
+          <div className="flex flex-wrap items-center gap-2">
+            {commChannel === 'whatsapp' ? (
+              <ClickToWhatsAppButton
+                party={activeParty}
+                phone={phoneNorm.e164 || activeParty.phoneRaw}
+                recipientName={activeParty.displayName}
+                defaultMessage={previewRender.body}
+                onOpenEmailFallback={() => {
+                  setCommChannel('email');
+                  setIsEmailPanelOpen(true);
+                }}
+              />
+            ) : (
+              <Button
+                type="button"
+                tone="accent"
+                size={44}
+                data-testid="crm-send-comm-btn"
+                leading={<Send size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={handleOpenSendPanel}
               >
-                <Mail size={20} strokeWidth={1.8} aria-hidden="true" />
-                {L('Email app', 'Client mail', 'تطبيق البريد')}
-              </a>
+                {L('Send email', 'Envoyer e-mail', 'إرسال بريد')}
+              </Button>
             )}
-            {!activeParty.optOutAll && commChannel === 'whatsapp' && phoneNorm.e164 && (
-              <a
-                href={`https://wa.me/${phoneNorm.e164.replace(/\+/g, '')}?text=${encodeURIComponent(previewRender.body)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small font-semibold inline-flex items-center gap-1.5"
-              >
-                <MessageSquare size={20} strokeWidth={1.8} aria-hidden="true" />
-                WhatsApp Web
-              </a>
-            )}
-            <Button
-              type="button"
-              tone="accent"
-              size={36}
-              disabled={isDispatching}
-              data-testid="crm-send-comm-btn"
-              leading={<Send size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => void handleSend()}
-            >
-              {isDispatching
-                ? L('Sending…', 'Envoi…', 'جاري الإرسال…')
-                : L('Send via Gateway', 'Envoyer (passerelle)', 'إرسال عبر البوابة')}
-            </Button>
           </div>
         </div>
       </div>
+
+      <SendEmailSidePanel
+        isOpen={isEmailPanelOpen}
+        onClose={() => setIsEmailPanelOpen(false)}
+        party={activeParty}
+        recipientEmail={activeParty.email}
+        recipientName={activeParty.displayName}
+        businessId={activeParty.businessId}
+        initialSubject={previewRender.subject}
+        initialBody={previewRender.body}
+        initialAmount={varAmount}
+        initialDueDate={varDueDate}
+        cardToken={activeParty.cardToken || null}
+      />
 
       {/* Delivery Log */}
       {hydrated && (
@@ -618,7 +608,16 @@ const Customer360CommsTab: React.FC<{
               >
                 <div className="min-w-0">
                   <div className="font-semibold flex items-center gap-1.5 flex-wrap">
-                    <span>{log.channel.toUpperCase()}</span>
+                    {log.channel === 'email' ? (
+                      <Mail size={15} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
+                    ) : (
+                      <MessageSquare size={15} aria-hidden="true" className="text-emerald-600 shrink-0" />
+                    )}
+                    <span>
+                      {log.channel === 'whatsapp' && log.status === 'sent'
+                        ? L('WhatsApp sent', 'WhatsApp envoyé', 'تم إرسال واتساب')
+                        : log.channel.toUpperCase()}
+                    </span>
                     <span className="tabular-nums text-[var(--muted)]">
                       → {log.recipientAddress || '—'}
                     </span>
@@ -633,8 +632,8 @@ const Customer360CommsTab: React.FC<{
                     >
                       {log.status}
                     </span>
-                    <span className="t-cap text-[var(--muted)]">
-                      #{log.attempts}
+                    <span className="t-cap text-[var(--muted)] tabular-nums">
+                      {log.createdAt ? `${log.createdAt.slice(0, 10)} ${log.createdAt.slice(11, 16)}` : `#${log.attempts}`}
                     </span>
                   </div>
                   {log.errorMessage && (

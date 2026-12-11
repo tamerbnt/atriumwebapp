@@ -32,7 +32,7 @@ export type PosterMotif =
   | 'qr_aperture'
   | 'usb_scanner_beam'
   | 'nfc_ripples'
-  | 'rfid_portal'
+  | 'nfc_portal'
   | 'cr80_client_pass'
   | 'cr80_staff_badge'
   | 'thermal_80mm'
@@ -314,7 +314,6 @@ const MODULE_VISUAL_RULES: Record<string, GrammarMotifRule> = {
   capture_camera_qr: { grammar: 'constructivist_vector', motif: 'qr_aperture', defaultGround: 'ink' },
   capture_usb_hid: { grammar: 'constructivist_vector', motif: 'usb_scanner_beam', defaultGround: 'ivory' },
   capture_web_nfc: { grammar: 'radial_burst', motif: 'nfc_ripples', defaultGround: 'ink' },
-  capture_serial_rfid: { grammar: 'radial_burst', motif: 'rfid_portal', defaultGround: 'ink' },
   card_client_cr80: { grammar: 'cast_monolith', motif: 'cr80_client_pass', defaultGround: 'ivory' },
   card_staff_badge: { grammar: 'cast_monolith', motif: 'cr80_staff_badge', defaultGround: 'ivory' },
   print_thermal_80mm: { grammar: 'constructivist_vector', motif: 'thermal_80mm', defaultGround: 'ink' },
@@ -492,9 +491,9 @@ function getCategoryCrossAppSummary(
     case 'reminders_automation':
       return {
         summary: L(
-          `Automated WhatsApp/SMS/Email follow-ups for ${members.toLowerCase()}.`,
-          `Relances automatiques WhatsApp/SMS/Email dédiées à vos ${members.toLowerCase()}.`,
-          `تذكيرات آلية عبر واتساب ورسائل SMS لـ ${members}.`
+          `WhatsApp & Email follow-ups for ${members.toLowerCase()}.`,
+          `Relances WhatsApp & Email dédiées à vos ${members.toLowerCase()}.`,
+          `تذكيرات عبر واتساب والبريد الإلكتروني لـ ${members}.`
         ),
         bullets: [
           category === 'membership_session'
@@ -619,8 +618,8 @@ export function getModuleVisualAndContext(params: {
       ];
     } else if (channelKey === 'staffBadgeCr80') {
       sectorSummary = L(
-        `Printable ${terms.facility[language].toLowerCase()} staff ID badges with QR/RFID attendance.`,
-        `Badges nominatifs équipe (${terms.facility.fr}) avec QR/RFID de pointage.`,
+        `Printable ${terms.facility[language].toLowerCase()} staff ID badges with QR/NFC attendance.`,
+        `Badges nominatifs équipe (${terms.facility.fr}) avec QR/NFC de pointage.`,
         `بطاقات هوية مهنية لفريق ${terms.facility.ar} مع رمز QR للحضور.`
       );
     } else if (channelKey === 'awb100x150') {
@@ -771,7 +770,6 @@ export function evaluateDeactivationImpact(
     { id: 'capture_camera_qr', active: orgCapabilities.channels.cameraQr },
     { id: 'capture_usb_hid', active: orgCapabilities.channels.usbHid },
     { id: 'capture_web_nfc', active: orgCapabilities.channels.webNfc },
-    { id: 'capture_serial_rfid', active: orgCapabilities.channels.serialRfid },
   ];
   const isCaptureChannel = captureChannels.some((c) => c.id === moduleId);
   if (isCaptureChannel) {

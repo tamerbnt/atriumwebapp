@@ -280,7 +280,7 @@ const BLUEPRINTS: Record<string, BlueprintData> = {
         desc: {
           fr: 'Repérez immédiatement les clients fidèles qui n’ont pas réservé ou commandé depuis plus de 30 jours pour déclencher une relance ciblée.',
           ar: 'كشف تلقائي للزبائن المنتظمين الذين انقطعوا لأكثر من 30 يوماً لإعادة تفعيل التواصل معهم.',
-          en: 'Instantly identifies churn risks and past-due accounts for timely WhatsApp, SMS, or phone follow-up.',
+          en: 'Instantly identifies churn risks and past-due accounts for timely WhatsApp, email, or phone follow-up.',
         },
       },
       {

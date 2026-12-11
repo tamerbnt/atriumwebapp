@@ -215,7 +215,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
   const [enrollPromoCode, setEnrollPromoCode] = useState('');
   const [parentMsgSubject, setParentMsgSubject] = useState('');
   const [parentMsgBody, setParentMsgBody] = useState('');
-  const [parentMsgChannel, setParentMsgChannel] = useState<'portal' | 'sms' | 'whatsapp'>('portal');
+  const [parentMsgChannel, setParentMsgChannel] = useState<'portal' | 'email' | 'whatsapp'>('portal');
 
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedStudentIds, setPinnedStudentIds] = useState<Set<string>>(() => new Set<string>());
@@ -569,7 +569,6 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
       isAr ? 'الولي / الوصي' : isEn ? 'Guardian' : 'Tuteur / Parent',
       'QR Token',
       'Barcode EAN-13',
-      'RFID UID',
       'NFC UID',
     ];
     const rows = sortedStudents.map((s) => {
@@ -577,7 +576,6 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
       const activeCreds = crmCredentials.filter((c) => c.entityId === s.id && c.status === 'active');
       const qr = s.studentCardQr || activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue || buildStudentCardQrPayload(s);
       const barcode = activeCreds.find((c) => c.credentialType === 'barcode_ean13' || c.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(s.id.replace(/\D/g, '').slice(-9) || s.id);
-      const rfid = activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue || '';
       const nfc = activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || '';
       return [
         s.fullName,
@@ -591,7 +589,6 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
         s.guardianName || 'Adult / Self',
         qr,
         barcode,
-        rfid,
         nfc,
       ];
     });
@@ -1474,10 +1471,10 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                         field="ParentCommChannel"
                         label={isAr ? 'القناة' : isEn ? 'Channel' : 'Canal'}
                         value={parentMsgChannel}
-                        onChange={(v) => setParentMsgChannel(v as 'portal' | 'sms' | 'whatsapp')}
+                        onChange={(v) => setParentMsgChannel(v as 'portal' | 'email' | 'whatsapp')}
                         options={[
                           { value: 'portal', label: isAr ? 'بوابة الولي' : isEn ? 'Parent Portal' : 'Portail Parent' },
-                          { value: 'sms', label: 'SMS' },
+                          { value: 'email', label: 'Email' },
                           { value: 'whatsapp', label: 'WhatsApp' },
                         ]}
                         width="100%"
@@ -2042,7 +2039,6 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
             phone: st.phone,
             codeNumber: st.id.slice(0, 12).toUpperCase(),
             qrToken: qrCode,
-            rfidUid: activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue,
             nfcUid: activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue,
             statusLabel: st.status,
           };

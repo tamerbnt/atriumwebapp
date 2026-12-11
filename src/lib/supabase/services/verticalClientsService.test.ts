@@ -46,7 +46,7 @@ const sampleRecord = (overrides: Partial<VerticalClientRecord> = {}): VerticalCl
   rfmTier: 'champion',
   cardToken: 'ATRIUM:CLI:auto_garage:00000000-0000-4000-8000-000000000101:biz_gara',
   barcodeValue: '6130000001015',
-  rfidUid: '04AABBCCDD',
+  nfcUid: '04AABBCCDD',
   tags: ['Flotte B2B', 'VIP'],
   meta: {
     insurance_company: 'SAA',
@@ -76,7 +76,7 @@ test('verticalClientsService caches, filters soft-deletes, and fetches per table
     const activeOnly = getCachedVerticalClients('garage_clients', 'biz_garage_01');
     assert.equal(activeOnly.length, 1);
     assert.equal(activeOnly[0].fullName, 'SARL Transport El Djazair');
-    assert.equal(activeOnly[0].rfidUid, '04AABBCCDD');
+    assert.equal(activeOnly[0].nfcUid, '04AABBCCDD');
 
     const fetched = await verticalClientsService.fetchClients(
       'garage_clients',

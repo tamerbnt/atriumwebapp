@@ -564,7 +564,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
             data-sq-border="solid"
             onClick={() => setIsRollCallScannerOpen(true)}
             className="h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-90 shrink-0"
-            title={isRtl ? 'مسح بطاقة الطالب QR / NFC' : 'Scanner Badge Étudiant QR / NFC / RFID'}
+            title={isRtl ? 'مسح بطاقة الطالب QR / NFC' : 'Scanner Badge Étudiant QR / NFC'}
           >
             <QrCode size={16} strokeWidth={2} aria-hidden="true" />
             <span className="hidden md:inline">{isRtl ? 'مسح البطاقات' : isEn ? 'Scan Cards' : 'Scanner Badges'}</span>

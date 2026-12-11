@@ -31,7 +31,7 @@ test('registerScanLookupEntries normalizes legacy, token, and keys+hit shapes', 
     {
       code: '04:A1:B2:C3',
       entityType: 'client',
-      entityId: 'cli_rfid_1',
+      entityId: 'cli_nfc_1',
       label: 'Nabil Ouali',
       vertical: 'membership_session',
       subtitle: 'NFC',
@@ -48,8 +48,8 @@ test('registerScanLookupEntries normalizes legacy, token, and keys+hit shapes', 
   assert.equal(clientHit?.id, 'cli_garage_1');
   assert.equal(clientHit?.kind, 'client');
 
-  const rfidHit = lookupScanCode('04:A1:B2:C3');
-  assert.equal(rfidHit?.id, 'cli_rfid_1');
+  const nfcHit = lookupScanCode('04:A1:B2:C3');
+  assert.equal(nfcHit?.id, 'cli_nfc_1');
 
   const scaleCodeBody = '210014502000';
   const scaleFull = `${scaleCodeBody}${computeEan13CheckDigit(scaleCodeBody)}`;

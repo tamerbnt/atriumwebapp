@@ -99,7 +99,7 @@ export const MembershipStaffView: React.FC<any> = () => {
         detailCol2: {
           heading: isAr ? 'المنصب والشارة' : isEn ? 'Role & Access' : 'Poste & Badge',
           primaryText: roleDisplay,
-          secondaryText: member.badgeToken || member.cardId || 'RFID Non assigné',
+          secondaryText: member.badgeToken || member.cardId || 'NFC Non assigné',
           tertiaryText: member.chairOrStudio || undefined,
         },
         detailCol3: {
@@ -288,7 +288,7 @@ export const MembershipStaffView: React.FC<any> = () => {
     },
     {
       id: 'badgeToken',
-      header: isAr ? 'رمز البادج RFID' : isEn ? 'RFID Badge' : 'Badge Tourniquet RFID',
+      header: isAr ? 'رمز البادج NFC' : isEn ? 'NFC Badge' : 'Badge Tourniquet NFC',
       accessorKey: 'badgeToken',
       cell: (member) => (
         <span className="tabular-nums t-cap text-[var(--muted)]">

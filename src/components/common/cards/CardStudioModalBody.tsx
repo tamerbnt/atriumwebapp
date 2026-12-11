@@ -11,11 +11,11 @@ import {
   FolderArchive,
   ImagePlus,
   Layers,
+  Mail,
   Nfc,
   Palette,
   Printer,
   QrCode,
-  Radio,
   RefreshCw,
   RotateCcw,
   Save,
@@ -63,10 +63,8 @@ import {
   buildVerificationUrl,
 } from '../../../utils/autoIdEngine';
 import {
-  connectSerialRfidReader,
   getAutoIdHardwareProfile,
   isWebNfcSupported,
-  isWebSerialSupported,
   startWebNfcSession,
   writeWebNfcTag,
   type ParsedNdefRecord,
@@ -84,6 +82,8 @@ import type { CrmCredential, CrmCredentialType } from '../../../types/index';
 import type { ClientSmartPassSubject } from '../autoid/ClientSmartPassModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { CardCanvasPreview, type CardCanvasPreviewHandle } from './CardCanvasPreview';
+import { SendEmailSidePanel } from '../messaging/SendEmailSidePanel';
+import { ClickToWhatsAppButton } from '../messaging/ClickToWhatsAppButton';
 
 export interface CardStudioModalBodyProps {
   subject: ClientSmartPassSubject;
@@ -272,20 +272,15 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
     [activeCard?.cardNumber, subject.barcodeValue, subject.codeNumber, subject.id, currentBusiness.id]
   );
 
-  const activeRfid = useMemo(() => {
-    const cred = credentials.find((c) => c.credentialType === 'rfid_uid' && c.status === 'active');
-    return activeCard?.nfcUid || cred?.credentialValue || subject.rfidUid || '';
-  }, [activeCard?.nfcUid, credentials, subject.rfidUid]);
-
   const activeNfc = useMemo(() => {
     const cred = credentials.find((c) => c.credentialType === 'nfc_uid' && c.status === 'active');
     return activeCard?.nfcUid || cred?.credentialValue || subject.nfcUid || '';
   }, [activeCard?.nfcUid, credentials, subject.nfcUid]);
 
-  const [rfidInput, setRfidInput] = useState(activeNfc || activeRfid || '');
+  const [nfcInput, setNfcInput] = useState(activeNfc || '');
   useEffect(() => {
-    setRfidInput(activeNfc || activeRfid || '');
-  }, [activeNfc, activeRfid]);
+    setNfcInput(activeNfc || '');
+  }, [activeNfc]);
 
   const activeQrPayload = useMemo(() => {
     if (activeCard?.qrShortUrl) return activeCard.qrShortUrl;
@@ -336,7 +331,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         returnPhone: branding.returnPhone,
         qrSvg,
         barcodeSvg,
-        nfc: { fitted: Boolean(activeCard?.nfcFitted ?? (activeNfc || activeRfid || true)) },
+        nfc: { fitted: Boolean(activeCard?.nfcFitted ?? (activeNfc || true)) },
         locale: effectiveLocale,
         baseLogoStyle,
         baseTypography,
@@ -360,7 +355,6 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
       branding.returnPhone,
       activeCard?.nfcFitted,
       activeNfc,
-      activeRfid,
       effectiveLocale,
       baseLogoStyle,
       baseTypography,
@@ -419,8 +413,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
           displayName,
           kindLabel,
           cardNumber: activeCardNumber,
-          nfcUid: activeNfc || activeRfid || null,
-          nfcFitted: Boolean(activeNfc || activeRfid || true),
+          nfcUid: activeNfc || null,
+          nfcFitted: Boolean(activeNfc || true),
           validUntil: validUntil || null,
           baseLogoStyle,
           baseTypography,
@@ -513,6 +507,14 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
   const batchAbortRef = useRef<AbortController | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [emailPanelOpen, setEmailPanelOpen] = useState(false);
+
+  const extractedCardToken = useMemo(() => {
+    if (activeQrPayload.includes('/c/')) {
+      return activeQrPayload.split('/c/')[1]?.split(/[?#]/)[0] || null;
+    }
+    return subject.qrToken && !subject.qrToken.includes(':') ? subject.qrToken : null;
+  }, [activeQrPayload, subject.qrToken]);
 
   const handleCopyShortUrl = () => {
     try {
@@ -699,16 +701,15 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
 
   // Hardware / NFC Enrollment
   const [nfcListening, setNfcListening] = useState(false);
-  const [serialListening, setSerialListening] = useState(false);
   const [nfcWriting, setNfcWriting] = useState(false);
   const [inspectedNdef, setInspectedNdef] = useState<{
     uid: string;
     records: ParsedNdefRecord[];
   } | null>(null);
 
-  const handleBindRfidManual = async (e: React.FormEvent) => {
+  const handleBindNfcManual = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = rfidInput.trim().toUpperCase();
+    const clean = nfcInput.trim().toUpperCase();
     if (!clean) return;
     if (activeCard) {
       updateClientCard(activeCard.id, { nfcUid: clean, nfcFitted: true });
@@ -720,7 +721,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         label: `${subject.fullName} NFC`,
       });
     }
-    showToast(`${L('NFC / RFID UID bound', 'UID NFC / RFID lié', 'تم ربط المعرّف')}: ${clean}`);
+    showToast(`${L('NFC UID bound', 'UID NFC lié', 'تم ربط معرّف NFC')}: ${clean}`);
   };
 
   const handleTapNfcBind = async () => {
@@ -729,7 +730,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
       onTagRead: async ({ uid, ndefRecords }) => {
         setNfcListening(false);
         setInspectedNdef({ uid, records: ndefRecords });
-        setRfidInput(uid);
+        setNfcInput(uid);
         stop();
         if (activeCard) {
           updateClientCard(activeCard.id, { nfcUid: uid, nfcFitted: true });
@@ -772,30 +773,6 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
     } else {
       showToast(res.error || L('NFC write failed', 'Échec écriture NFC', 'فشلت الكتابة على NFC'));
     }
-  };
-
-  const handleTapSerialRfid = async () => {
-    setSerialListening(true);
-    const stop = await connectSerialRfidReader({
-      onUidRead: async (uid) => {
-        setRfidInput(uid);
-        setSerialListening(false);
-        await stop();
-        if (activeCard) {
-          updateClientCard(activeCard.id, { nfcUid: uid, nfcFitted: true });
-        }
-        await onBindCredential?.({
-          type: 'rfid_uid',
-          value: uid,
-          label: `${subject.fullName} RFID`,
-        });
-        showToast(`${L('RFID badge bound', 'Badge RFID lié', 'تم ربط شارة RFID')}: ${uid}`);
-      },
-      onError: (msg) => {
-        setSerialListening(false);
-        showToast(msg);
-      },
-    });
   };
 
   const visibleTemplates = useMemo(
@@ -915,7 +892,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                 [
                   { id: 'studio', label: L('Design & Issue', 'Édition & Émission', 'التصميم والإصدار') },
                   { id: 'templates', label: L('80 Templates', '80 Modèles', '80 قالباً') },
-                  { id: 'hardware', label: L('NFC / RFID', 'NFC / RFID', 'NFC / RFID') },
+                  { id: 'hardware', label: 'NFC' },
                 ] as const
               ).map((t) => (
                 <Button
@@ -1209,7 +1186,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Nfc size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <span className="t-small font-semibold">
-                      {L('NFC / RFID Tag Binding & NDEF Encoding', 'Association NFC / RFID & Écriture NDEF', 'ربط NFC / RFID وكتابة NDEF')}
+                      {L('NFC Tag Binding & NDEF Encoding', 'Association NFC & Écriture NDEF', 'ربط NFC وكتابة NDEF')}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1241,18 +1218,6 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         ? L('Writing NFC...', 'Écriture...', 'جارٍ الكتابة...')
                         : L('Write URL to NFC', 'Écrire URL NFC', 'كتابة الرابط NFC')}
                     </Button>
-                    <Button
-                      type="button"
-                      tone="soft"
-                      size={30}
-                      disabled={!isWebSerialSupported() || serialListening}
-                      onClick={() => void handleTapSerialRfid()}
-                    >
-                      <Radio size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
-                      {serialListening
-                        ? L('Waiting RFID...', 'Attente RFID...', 'بانتظار RFID...')
-                        : L('Read USB RFID', 'Lire RFID USB', 'قراءة RFID USB')}
-                    </Button>
                   </div>
                 </div>
 
@@ -1282,17 +1247,17 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   </div>
                 )}
 
-                <form onSubmit={(e) => void handleBindRfidManual(e)} className="flex flex-wrap items-end gap-2">
+                <form onSubmit={(e) => void handleBindNfcManual(e)} className="flex flex-wrap items-end gap-2">
                   <div className="flex-1 min-w-[220px]">
                     <LabelInput
-                      field="rfidUidBind"
+                      field="nfcUidBind"
                       label={L(
-                        'NFC / RFID UID (HEX)',
-                        'UID NFC / RFID (HEX)',
-                        'معرّف NFC / RFID'
+                        'NFC UID (HEX)',
+                        'UID NFC (HEX)',
+                        'معرّف NFC'
                       )}
-                      value={rfidInput}
-                      onChange={setRfidInput}
+                      value={nfcInput}
+                      onChange={setNfcInput}
                       placeholder="04A1B2C3D4"
                     />
                   </div>
@@ -1762,6 +1727,28 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       </Button>
                     )}
                   </div>
+
+                  {/* Direct Card Email & WhatsApp Sharing */}
+                  <div className="pt-2 border-t border-[var(--line)] flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEmailPanelOpen(true)}
+                      className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] focus-visible:outline-2 focus-visible:outline-[var(--pri)] cursor-pointer"
+                    >
+                      <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
+                      <span>{L('Send email', 'Envoyer e-mail', 'إرسال بريد')}</span>
+                    </button>
+                    <ClickToWhatsAppButton
+                      compact
+                      mode="card_share"
+                      phone={subject.phone}
+                      recipientName={subject.fullName}
+                      cardUrl={activeQrPayload}
+                      cardPngBlobFactory={() => renderCardPrintPngBlob(buildRenderInput('front'), 300, false)}
+                      cardFilename={`atrium-card-${activeCardNumber}.png`}
+                      onOpenEmailFallback={() => setEmailPanelOpen(true)}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1778,11 +1765,33 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         shareText={`${subject.fullName} (${kindLabel})\nCard #${activeCardNumber}\n${activeQrPayload}`}
         verifyUrl={activeQrPayload}
         qrValue={activeQrPayload}
+        cardToken={extractedCardToken}
+        cardCodeText={activeCardNumber}
         pngBlobFactory={() => renderCardPrintPngBlob(buildRenderInput('front'), 300, false)}
         svgMarkup={buildStandaloneCardSvgDocument(buildRenderInput('front'), { withBleed: false })}
         filenameBase={`atrium-card-${activeCardNumber}`}
         recipientPhone={subject.phone}
         recipientEmail={subject.email}
+      />
+
+      <SendEmailSidePanel
+        isOpen={emailPanelOpen}
+        onClose={() => setEmailPanelOpen(false)}
+        recipientEmail={subject.email}
+        recipientName={subject.fullName}
+        businessId={subject.businessId || currentBusiness?.id}
+        initialSubject={`${L('Your digital card', 'Votre carte digitale', 'بطاقتك الرقمية')} · ${displayName}`}
+        initialBody={L(
+          `Hello {client_name},\n\nHere is your digital membership/client card (#${activeCardNumber}).\nYou can open it anytime at: {card_link}`,
+          `Bonjour {client_name},\n\nVoici votre carte digitale (#${activeCardNumber}).\nOuvrez-la à tout moment ici : {card_link}`,
+          `مرحباً {client_name}،\n\nإليك بطاقتك الرقمية (#${activeCardNumber}).\nيمكنك فتحها في أي وقت عبر: {card_link}`
+        )}
+        cardToken={extractedCardToken}
+        cardCodeText={activeCardNumber}
+        cardRenderInputs={{
+          front: buildRenderInput('front'),
+          back: buildRenderInput('back'),
+        }}
       />
     </>
   );

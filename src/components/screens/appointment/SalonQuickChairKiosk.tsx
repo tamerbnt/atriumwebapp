@@ -429,7 +429,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         .filter((c) => c.entityId === m.id && c.status === 'active')
         .map((c) => c.credentialValue);
       entries.push({
-        keys: [m.id, m.cardId, m.cardNumber, m.qrToken, m.rfidUid, m.phoneNumber, ...credKeys],
+        keys: [m.id, m.cardId, m.cardNumber, m.qrToken, m.nfcUid, m.phoneNumber, ...credKeys],
         hit: {
           kind: 'client',
           id: m.id,

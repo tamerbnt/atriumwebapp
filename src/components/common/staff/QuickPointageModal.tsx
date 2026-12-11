@@ -10,7 +10,7 @@ interface QuickPointageModalProps {
   isOpen: boolean;
   onClose: () => void;
   staffList: StaffMember[];
-  onPunch: (staffId: string, type?: 'in' | 'out', method?: 'rfid' | 'qr' | 'pin' | 'manual') => void;
+  onPunch: (staffId: string, type?: 'in' | 'out', method?: 'nfc' | 'qr' | 'pin' | 'manual') => void;
   language: string;
 }
 
@@ -33,7 +33,7 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
       (s) => s.badgeToken?.toLowerCase() === token.toLowerCase() || s.pinCode === token
     );
     if (member) {
-      onPunch(member.id, punchType, member.pinCode === token ? 'pin' : 'rfid');
+      onPunch(member.id, punchType, member.pinCode === token ? 'pin' : 'nfc');
       setSuccessMessage(
         isAr
           ? `تم تسجيل ${punchType === 'in' ? 'الدخول' : 'الخروج'} لـ ${member.fullName}`
@@ -83,7 +83,7 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
           ]}
         />
 
-        {/* Input for RFID Token or PIN */}
+        {/* Input for Badge Token or PIN */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s3,12px)]">
           <LabelInput
             label={isAr ? 'الرمز' : isEn ? 'Badge / PIN' : 'Badge / PIN'}

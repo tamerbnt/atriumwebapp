@@ -1457,7 +1457,6 @@ export const LegalHearingsView: React.FC<any> = () => {
                           : '',
                         phoneValid: digits.length >= 9,
                         email: clientEntity?.email,
-                        consentSms: true,
                         consentWhatsapp: true,
                         consentEmail: Boolean(clientEntity?.email),
                         optOutAll: false,
@@ -1468,7 +1467,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                       };
                       const rem = prepareHearingOrDeadlineReminder({
                         party: partyObj,
-                        channel: 'sms',
+                        channel: 'whatsapp',
                         subjectLabel: h.purpose || (isAr ? 'جلسة قضائية' : 'Audience'),
                         targetDate: h.hearingDate,
                         courtOrRef: `${h.courtName || 'Juridiction'} (${h.hearingTime || '09:30'})`,

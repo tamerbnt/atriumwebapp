@@ -168,7 +168,7 @@ export interface Member {
   email: string;
   phoneNumber: string;
   profileImageUrl?: string;
-  cardId?: string; // RFID / Barcode
+  cardId?: string; // NFC / Barcode
   status: MemberStatus;
   startDate: string;
   expirationDate: string;
@@ -196,7 +196,7 @@ export interface Member {
   freezeReason?: string;
   qrToken?: string;
   cardNumber?: string;
-  rfidUid?: string;
+  nfcUid?: string;
   subscriptionStatus?: string;
   crmPartyId?: string;
   clientType?: 'regular' | 'vip' | 'walkin';
@@ -361,7 +361,7 @@ export interface StaffMember {
   isClockedInToday?: boolean;
   lastClockInTime?: string;
   lastClockOutTime?: string;
-  attendanceLogs?: Array<{ id: string; timestamp: string; type: 'in' | 'out'; method: 'rfid' | 'pin' | 'manual' }>;
+  attendanceLogs?: Array<{ id: string; timestamp: string; type: 'in' | 'out'; method: 'nfc' | 'qr' | 'pin' | 'manual' }>;
   allowedModules: string[];
   // Medical Emergency
   emergencyContactName?: string;
@@ -1737,7 +1737,7 @@ export interface EduStudent {
   guardianPhone?: string;
   guardianRelation?: 'Father' | 'Mother' | 'Sponsor' | 'Self' | string;
   birthDate?: string;
-  rfidBadgeCode?: string;
+  nfcBadgeCode?: string;
   studentCardNumber?: string;
   studentCardQr?: string;
   familyGroupId?: string;
@@ -1959,7 +1959,7 @@ export interface EduParentCommunication {
   guardianPhone?: string;
   crmPartyId?: string;
   direction: 'outbound' | 'portal_announcement' | 'reply';
-  channel: 'portal' | 'sms' | 'whatsapp' | 'email' | 'in_app';
+  channel: 'portal' | 'whatsapp' | 'email' | 'in_app';
   category: 'general' | 'attendance' | 'grades' | 'dunning' | 'announcement';
   subject: string;
   body: string;
@@ -5105,7 +5105,7 @@ export interface LogisticsParcelEvent {
   status: string;
   location: string;
   notes?: string;
-  notificationChannel?: 'sms' | 'whatsapp' | 'email' | 'system';
+  notificationChannel?: 'whatsapp' | 'email' | 'system';
   notificationRecipient?: string;
   notificationStatus?: 'Queued' | 'Sent' | 'Failed';
   occurredAt: string;
@@ -6348,8 +6348,8 @@ export interface StaffAttendanceLogRecord {
   timestamp: string; // ISO datetime
   date: string; // YYYY-MM-DD
   type: 'in' | 'out';
-  method: 'rfid' | 'pin' | 'kiosk' | 'manual';
-  source?: 'rfid' | 'pin' | 'kiosk' | 'manual';
+  method: 'nfc' | 'qr' | 'pin' | 'kiosk' | 'manual';
+  source?: 'nfc' | 'qr' | 'pin' | 'kiosk' | 'manual';
   enteredBy?: string;
   enteredByName?: string;
   terminalId?: string;
@@ -6508,6 +6508,8 @@ export type ScreenAccessMode = 'full' | 'view_only' | 'none';
 export type SettingsTabId =
   | 'preferences'
   | 'business_fiscal'
+  | 'integrations'
+  | 'messaging'
   | 'formules'
   | 'modules'
   | 'roles_access'
@@ -6623,7 +6625,7 @@ export interface OnboardingContext {
 
 export interface CategorySpecificSettings {
   // 1. membership_session
-  rfidExpiryWarningDays?: number;
+  passExpiryWarningDays?: number;
   maxFreezeDaysPerYear?: number;
   defaultDayPassDzd?: number;
   studioCapacity?: number;
@@ -6693,6 +6695,12 @@ export interface CategorySpecificSettings {
   onilSubsidyPerLiterDzd?: number;
   // Universal Client Card Branding Defaults (32-template Card Studio)
   cardBranding?: import('../lib/cards/types').TenantCardBrandingConfig;
+  // Click-to-WhatsApp messaging preferences
+  whatsappMessaging?: {
+    quickPreviewPopover: boolean;
+  };
+  // Fine-grained action permissions per role (e.g. roleKey -> { email_send: true/false })
+  __featureAccessByRole?: Record<string, Record<string, boolean>>;
   // Unified screen-only role access map: roleKey -> screenId -> 'full' | 'view_only' | 'none'
   __screenAccessByRole?: Record<string, Record<string, ScreenAccessMode>>;
   // True once an executive customizes or explicitly confirms the 'other' role in Settings -> Roles & Access
@@ -7298,15 +7306,15 @@ export type CrmLifecycleStage =
 
 export type CrmRfmTier = 'champion' | 'loyal' | 'promising' | 'at_risk' | 'dormant' | 'new';
 
-export type CrmChannel = 'sms' | 'whatsapp' | 'email';
+export type CrmChannel = 'whatsapp' | 'email';
 
-export type CrmTaskChannel = 'in_app' | 'sms' | 'whatsapp' | 'email' | 'call';
+export type CrmTaskChannel = 'in_app' | 'whatsapp' | 'email' | 'call';
 
 export type CrmTaskStatus = 'open' | 'done' | 'snoozed' | 'cancelled';
 
 export type CrmCommunicationStatus = 'queued' | 'sent' | 'failed' | 'blocked_opt_out';
 
-export type CrmCredentialType = 'qr' | 'barcode_128' | 'barcode_ean13' | 'rfid_uid' | 'nfc_uid';
+export type CrmCredentialType = 'qr' | 'barcode_128' | 'barcode_ean13' | 'nfc_uid';
 
 export type CrmCredentialStatus = 'active' | 'revoked' | 'lost' | 'expired';
 
@@ -7350,6 +7358,7 @@ export interface CrmParty {
   displayName: string;
   phoneRaw?: string;
   phoneE164?: string;
+  phoneWaDigits?: string;
   phoneLocal?: string;
   phoneValid: boolean;
   sharedPhoneGroup?: boolean;
@@ -7370,7 +7379,6 @@ export interface CrmParty {
   cardToken?: string;
   referrerPartyId?: string;
   referralCode?: string;
-  consentSms: boolean;
   consentWhatsapp: boolean;
   consentEmail: boolean;
   optOutAll: boolean;
@@ -7449,7 +7457,7 @@ export interface ScanAuditEvent {
   accountId: string;
   businessId: string;
   branchId?: string;
-  scanChannel: 'hid_wedge' | 'camera' | 'web_nfc' | 'web_serial' | 'manual';
+  scanChannel: 'hid_wedge' | 'camera' | 'web_nfc' | 'manual';
   symbology: string;
   rawCode: string;
   resolvedEntityType?: string;
@@ -7486,7 +7494,6 @@ export interface VerticalClientRecord {
   crmPartyId?: string;
   cardToken?: string;
   barcodeValue?: string;
-  rfidUid?: string;
   nfcUid?: string;
   tags: string[];
   notes?: string;
@@ -7618,7 +7625,7 @@ export type ReminderEventType =
   | 'contract_expiry'
   | 'vehicle_documents_expiry';
 
-export type ReminderChannel = 'in_app' | 'sms' | 'whatsapp' | 'email';
+export type ReminderChannel = 'in_app' | 'whatsapp' | 'email';
 
 export type ReminderDeliveryStatus =
   | 'scheduled'
@@ -9739,7 +9746,6 @@ export interface RewardsPolicyConfig {
     receipt: boolean;
     qr: boolean;
     whatsapp: boolean;
-    sms: boolean;
     email: boolean;
   };
   taxDiscountMode: RewardTaxDiscountMode;

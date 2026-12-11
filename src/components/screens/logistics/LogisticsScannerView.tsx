@@ -1336,7 +1336,7 @@ export const LogisticsScannerView: React.FC = () => {
           isOpen={isCameraScannerOpen}
           onClose={() => setIsCameraScannerOpen(false)}
           continuous
-          title={isAr ? 'ماسح الفرز · AWB / QR / RFID' : isEn ? 'Hub Dock Auto-ID Scanner' : 'Scanner Quai Tri · AWB & Sacs'}
+          title={isAr ? 'ماسح الفرز · AWB / QR / NFC' : isEn ? 'Hub Dock Auto-ID Scanner' : 'Scanner Quai Tri · AWB & Sacs'}
         />
       )}
     </div>

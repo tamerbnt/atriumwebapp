@@ -20,7 +20,7 @@ export const ManufacturingClientsView: React.FC = () => {
       entityType="member"
       headerIcon={<Factory size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="Donneurs d'Ordres, Distributeurs & Export"
-      subtitle="Comptes usine B2B, Incoterms, niveaux QC, plafonds crédit & badges portail RFID/GS1"
+      subtitle="Comptes usine B2B, Incoterms, niveaux QC, plafonds crédit & badges portail NFC/GS1"
       singularLabel="Client Usine"
       pluralLabel="Clients Production"
       columns={[

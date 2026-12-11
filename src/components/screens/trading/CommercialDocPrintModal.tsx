@@ -4,6 +4,7 @@ import {
   Printer,
   Download,
   FileCode2,
+  Mail,
   Share2,
 } from 'lucide-react';
 import { CommercialDocument, PrintTemplateColumnKey } from '../../../types';
@@ -15,7 +16,10 @@ import {
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
+  selectCurrentCrmPartiesFromState,
 } from '../../../services/store';
+import { SendEmailSidePanel } from '../../common/messaging/SendEmailSidePanel';
+import { ClickToWhatsAppButton } from '../../common/messaging/ClickToWhatsAppButton';
 import { buildUnifiedFiscalHeader } from '../../../utils/invoicingEngine';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
@@ -39,12 +43,13 @@ interface CommercialDocPrintModalProps {
 
 export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = ({ isOpen, onClose, document: rawDoc }) => {
 	const printRef = React.useRef<any>(null);
-	const { language, currentBusiness, currentBranch, currentBusinessConfig } = useAtriumSelector(
+	const { language, currentBusiness, currentBranch, currentBusinessConfig, crmParties } = useAtriumSelector(
 	  (s) => ({
 	    language: s.language,
 	    currentBusiness: selectCurrentBusinessFromState(s),
 	    currentBranch: selectCurrentBranchFromState(s),
 	    currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+	    crmParties: selectCurrentCrmPartiesFromState(s),
 	  }),
 	  shallowEqualObjects
 	);
@@ -75,6 +80,15 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 		resolvedTemplate.respectIfuZeroTva !== false;
 	const [signedToken, setSignedToken] = useState<string>('');
 	const [shareOpen, setShareOpen] = useState(false);
+	const [emailPanelOpen, setEmailPanelOpen] = useState(false);
+	const matchedParty = doc
+		? crmParties.find(
+				(p) =>
+					!p.deletedAt &&
+					(p.id === doc.clientId ||
+						p.displayName.trim().toLowerCase() === String(doc.clientName || '').trim().toLowerCase())
+			) || null
+		: null;
 
 	useEffect(() => {
 		let cancelled = false;
@@ -158,8 +172,24 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 <AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</AtriumButton>
 <AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</AtriumButton>
 <AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>Partager</AtriumButton>
+<button
+	type="button"
+	onClick={() => setEmailPanelOpen(true)}
+	className="min-h-[44px] px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+>
+	<Mail size={16} aria-hidden="true" />
+	<span>{language === 'ar' ? 'إرسال بريد' : language === 'en' ? 'Send email' : 'Envoyer e-mail'}</span>
+</button>
+<ClickToWhatsAppButton
+	compact
+	party={matchedParty}
+	phone={matchedParty?.phoneRaw}
+	recipientName={doc.clientName}
+	defaultMessage={`${fiscalHeader.companyName} — ${docTitleFr} N° ${doc.docNumber}\nNet à payer: ${formatMoney(doc.netToPay)}`}
+	onOpenEmailFallback={() => setEmailPanelOpen(true)}
+/>
 <AtriumButton variant="primary" size="xs" onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>Imprimer (Ctrl+P)</AtriumButton>
-<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-white/75 hover:text-white transition-colors"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-white/75 hover:text-white transition-colors"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 </div>
 <div ref={printRef} className="relative p-8 sm:p-12 overflow-y-auto flex-1 bg-white text-black font-sans print:p-0 print:overflow-visible t-cap leading-relaxed">
@@ -424,7 +454,24 @@ En cas de contestation, seul le Tribunal de Commerce compétent du ressort du si
 				pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
 				svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
 				filenameBase={`commercial-${doc.docNumber}`}
+				recipientPhone={matchedParty?.phoneRaw}
+				recipientEmail={matchedParty?.email}
+				partyId={matchedParty?.id}
 				onOpenPrintPdf={handlePrint}
+			/>
+		)}
+		{doc && (
+			<SendEmailSidePanel
+				isOpen={emailPanelOpen}
+				onClose={() => setEmailPanelOpen(false)}
+				party={matchedParty}
+				recipientEmail={matchedParty?.email}
+				recipientName={doc.clientName}
+				businessId={currentBusiness?.id}
+				initialSubject={`${docTitleFr} N° ${doc.docNumber}`}
+				initialAmount={formatMoney(doc.netToPay)}
+				initialDueDate={doc.dueDate || doc.date}
+				initialBody={`Bonjour {client_name},\n\nVeuillez trouver votre document ${doc.docNumber} d'un montant de {amount}.`}
 			/>
 		)}
 		</>

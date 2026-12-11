@@ -1150,7 +1150,7 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     const staffHtml = renderToStaticMarkup(<MembershipHomeView />);
     expect(staffHtml).not.toContain('Accueil du Club');
     expect(staffHtml).not.toContain('File d&#x27;attente d&#x27;accueil');
-    expect(staffHtml).not.toContain('Scanner RFID, validation abonnements');
+    expect(staffHtml).not.toContain('Scanner NFC, validation abonnements');
     expect(staffHtml).not.toContain('Fiches actives &amp; expirations');
     expect(staffHtml).not.toContain('Flux chronologique des opérations enregistrées');
     expect(staffHtml).toContain('data-surface="dark"');
@@ -1163,7 +1163,7 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     expect(ownerHtml).not.toContain('Accueil du Club');
     expect(ownerHtml).not.toContain('Finalisez vos formules, paramètres métier et identifiants fiscaux');
     expect(ownerHtml).not.toContain('Fiches actives &amp; expirations');
-    expect(ownerHtml).not.toContain('Scanner RFID, validation abonnements');
+    expect(ownerHtml).not.toContain('Scanner NFC, validation abonnements');
     expect(ownerHtml).toContain('data-surface="dark"');
     expect(ownerHtml).toContain('text-[var(--hero-b)]');
     expect(ownerHtml).toContain('var(--pod-head-pad-compact');
@@ -1277,7 +1277,7 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
         licenseNumber: '',
       },
       categorySettings: {
-        rfidExpiryWarningDays: 7,
+        passExpiryWarningDays: 7,
         maxFreezeDaysPerYear: 30,
       },
       setupState: { dismissed: false },

@@ -393,12 +393,18 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       }
 
       let resolvedUrl = processed.dataUrl;
+      const previousLogoUrl = bizLogoUrl;
       try {
         const blobRes = await fetch(processed.dataUrl);
         const cleanBlob = await blobRes.blob();
-        const ext = processed.mime === 'image/svg+xml' ? 'svg' : 'png';
+        const ext =
+          processed.mime === 'image/svg+xml'
+            ? 'svg'
+            : processed.mime === 'image/webp'
+            ? 'webp'
+            : 'png';
         const cleanFile = new File([cleanBlob], `logo.${ext}`, {
-          type: processed.mime || 'image/png',
+          type: processed.mime || 'image/webp',
         });
         const uploaded = await storageService.uploadScopedFile({
           bucket: 'site-assets',
@@ -410,6 +416,15 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         });
         if (uploaded.publicUrl) {
           resolvedUrl = uploaded.publicUrl;
+          if (previousLogoUrl && previousLogoUrl.includes('/site-assets/') && previousLogoUrl !== resolvedUrl) {
+            const markerIdx = previousLogoUrl.indexOf('/site-assets/');
+            const oldPath = decodeURIComponent(
+              previousLogoUrl.slice(markerIdx + '/site-assets/'.length).split('?')[0]
+            );
+            if (oldPath) {
+              void storageService.deleteScopedFiles('site-assets', [oldPath]);
+            }
+          }
         }
       } catch {
         // Offline / local preview safe: keep sanitized data URL
@@ -1374,9 +1389,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={1}
                     max={30}
                     disabled={!canEdit}
-                    label={L('RFID Expiry Alert (Days)', 'Alerte expiration RFID (Jours)', 'تنبيه انتهاء البطاقة (أيام)')}
-                    value={catSettings.rfidExpiryWarningDays ?? 5}
-                    onChange={(val) => updateSetting('rfidExpiryWarningDays', Number(val) || 0)}
+                    label={L('Pass Expiry Alert (Days)', 'Alerte expiration Pass (Jours)', 'تنبيه انتهاء البطاقة (أيام)')}
+                    value={catSettings.passExpiryWarningDays ?? 5}
+                    onChange={(val) => updateSetting('passExpiryWarningDays', Number(val) || 0)}
                   />
                   <LabelInput
                     type="number"

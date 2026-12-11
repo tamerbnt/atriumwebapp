@@ -103,7 +103,7 @@ export interface MembershipDashboardInput {
   language: SupportedLanguage;
   anchorDate?: Date;
   cardFilters?: Record<string, string>;
-  rfidExpiryWarningDays?: number;
+  passExpiryWarningDays?: number;
   studioCapacity?: number;
 }
 
@@ -120,7 +120,7 @@ export function selectMembershipDashboard(input: MembershipDashboardInput) {
   const funnelScope = cardFilters.funnel || 'all';
   const cohortsScope = cardFilters.cohorts || 'all';
 
-  const expiryWarnDays = Math.max(1, input.rfidExpiryWarningDays ?? 14);
+  const expiryWarnDays = Math.max(1, input.passExpiryWarningDays ?? 14);
   const expiringMembers = activeMembers.filter((m) => {
     const expMs = parseIsoDayMs(m.expirationDate);
     if (expMs === null) return false;

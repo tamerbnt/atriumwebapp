@@ -6,6 +6,8 @@ import {
   CreditCard,
   FlipHorizontal2,
   GitMerge,
+  Mail,
+  MessageCircle,
   Plus,
   QrCode,
   Sparkles,
@@ -88,6 +90,14 @@ import { ClientSmartPassModal } from '../autoid/ClientSmartPassModal';
 import { CardCanvasPreview } from '../cards/CardCanvasPreview';
 import { getCardTemplateByKey, normalizeCardNumber } from '../../../lib/cards';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { SendEmailSidePanel } from '../messaging/SendEmailSidePanel';
+import { ClickToWhatsAppButton } from '../messaging/ClickToWhatsAppButton';
+import {
+  ClientContactMenu,
+  ContactConsentCheckbox,
+  WhatsAppReadyBadge,
+} from '../messaging/ClientContactMenu';
+import { generateCardBarcodeSvg, generateCardQrSvg } from '../../../lib/cards/identifiers';
 
 const loadCustomer360SecondaryTabs = () => import('./Customer360SecondaryTabs');
 const Customer360SecondaryTabs = React.lazy(() =>
@@ -265,6 +275,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const displaySubView = tabTransition.settledTab;
   const [mergeTarget, setMergeTarget] = useState<CrmParty | null>(null);
   const [isSmartPassOpen, setIsSmartPassOpen] = useState(false);
+  const [isEmailPanelOpen, setIsEmailPanelOpen] = useState(false);
   const [drawerCardSide, setDrawerCardSide] = useState<'front' | 'back'>('front');
   const [drawerCardCopied, setDrawerCardCopied] = useState(false);
   const [isIssuingDrawerCard, setIsIssuingDrawerCard] = useState(false);
@@ -578,6 +589,10 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                 ? `${phoneNorm.e164} · ${phoneNorm.operator}`
                 : activeParty.phoneRaw || L('No phone', 'Sans téléphone', 'بدون هاتف')}
             </span>
+            <WhatsAppReadyBadge
+              phone={activeParty.phoneRaw || activeParty.phoneE164 || phone}
+              language={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+            />
             <span className={`px-2.5 py-0.5 rounded-full t-cap font-semibold inline-flex items-center gap-1 ${rfmTone}`}>
               <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />
               RFM {rfm.score}/100 · {rfm.tier.toUpperCase()}
@@ -598,20 +613,45 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
             ))}
           </div>
 
-          {capabilities.supportsClientCardStudio && (
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ClientContactMenu
+              compact
+              party={activeParty}
+              phone={activeParty.phoneRaw || phone}
+              email={activeParty.email || email}
+              onSelectEmail={() => setIsEmailPanelOpen(true)}
+              onSelectWhatsApp={() => {
+                setSubView('comms');
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setIsEmailPanelOpen(true)}
+              className="min-h-[44px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] focus-visible:outline-2 focus-visible:outline-[var(--pri)] cursor-pointer"
+            >
+              <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
+              <span>{L('Send email', 'Envoyer e-mail', 'إرسال بريد')}</span>
+            </button>
+            <ClickToWhatsAppButton
+              compact
+              party={activeParty}
+              phone={activeParty.phoneRaw || phone}
+              recipientName={activeParty.displayName}
+              onOpenEmailFallback={() => setIsEmailPanelOpen(true)}
+            />
+            {capabilities.supportsClientCardStudio && (
               <Button
                 type="button"
                 tone="soft"
-                size={32}
+                size={44}
                 leading={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => setIsSmartPassOpen(true)}
               >
                 {L('Smart Pass / NFC', 'Carte QR / NFC', 'بطاقة QR / NFC')}
                 {entityCreds.length > 0 ? ` (${entityCreds.length})` : ''}
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Lifecycle Stage, Language & Shared Phone */}
@@ -918,67 +958,58 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         </div>
 
         {/* Consent & Opt-Out Matrix */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--line)]">
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--card)]">
-            <span className="t-small font-medium">SMS</span>
-            <LiveSwitch
-              checked={activeParty.consentSms && !activeParty.optOutAll}
-              disabled={activeParty.optOutAll}
-              aria-label="SMS consent"
-              onCheckedChange={(v) =>
-                upsertCrmParty({
-                  id: activeParty.id,
-                  displayName: activeParty.displayName,
-                  consentSms: v,
-                })
-              }
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--card)]">
-            <span className="t-small font-medium">WhatsApp</span>
-            <LiveSwitch
-              checked={activeParty.consentWhatsapp && !activeParty.optOutAll}
-              disabled={activeParty.optOutAll}
-              aria-label="WhatsApp consent"
-              onCheckedChange={(v) =>
-                upsertCrmParty({
-                  id: activeParty.id,
-                  displayName: activeParty.displayName,
-                  consentWhatsapp: v,
-                })
-              }
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--card)]">
-            <span className="t-small font-medium">Email</span>
-            <LiveSwitch
-              checked={activeParty.consentEmail && !activeParty.optOutAll}
-              disabled={activeParty.optOutAll}
-              aria-label="Email consent"
-              onCheckedChange={(v) =>
-                upsertCrmParty({
-                  id: activeParty.id,
-                  displayName: activeParty.displayName,
-                  consentEmail: v,
-                })
-              }
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-rose-500/12">
-            <span className="t-small font-semibold text-[var(--atr-danger)]">
-              {L('Opt-out', 'Opt-out', 'حظر الكل')}
-            </span>
-            <LiveSwitch
-              checked={activeParty.optOutAll}
-              aria-label={L('Opt-out all communications', 'Refuser toute communication', 'إيقاف جميع الرسائل')}
-              onCheckedChange={(v) =>
-                upsertCrmParty({
-                  id: activeParty.id,
-                  displayName: activeParty.displayName,
-                  optOutAll: v,
-                })
-              }
-            />
+        <div className="space-y-2 pt-2 border-t border-[var(--line)]">
+          <ContactConsentCheckbox
+            party={activeParty}
+            language={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--card)]">
+              <span className="t-small font-medium">WhatsApp</span>
+              <LiveSwitch
+                checked={activeParty.consentWhatsapp && !activeParty.optOutAll}
+                disabled={activeParty.optOutAll}
+                aria-label="WhatsApp consent"
+                onCheckedChange={(v) =>
+                  upsertCrmParty({
+                    id: activeParty.id,
+                    displayName: activeParty.displayName,
+                    consentWhatsapp: v,
+                  })
+                }
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--card)]">
+              <span className="t-small font-medium">Email</span>
+              <LiveSwitch
+                checked={activeParty.consentEmail && !activeParty.optOutAll}
+                disabled={activeParty.optOutAll}
+                aria-label="Email consent"
+                onCheckedChange={(v) =>
+                  upsertCrmParty({
+                    id: activeParty.id,
+                    displayName: activeParty.displayName,
+                    consentEmail: v,
+                  })
+                }
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-rose-500/12">
+              <span className="t-small font-semibold text-[var(--atr-danger)]">
+                {L('Opt-out', 'Opt-out', 'حظر الكل')}
+              </span>
+              <LiveSwitch
+                checked={activeParty.optOutAll}
+                aria-label={L('Opt-out all communications', 'Refuser toute communication', 'إيقاف جميع الرسائل')}
+                onCheckedChange={(v) =>
+                  upsertCrmParty({
+                    id: activeParty.id,
+                    displayName: activeParty.displayName,
+                    optOutAll: v,
+                  })
+                }
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -1113,35 +1144,65 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
               )}
             </p>
           ) : (
-            summary.timeline.slice(0, 20).map((item) => (
-              <div
-                key={item.id}
-                className="atr-cv-auto flex justify-between items-start gap-2 py-2.5 border-b last:border-b-0 border-[var(--line)] t-body"
-              >
-                <div className="min-w-0">
-                  <div className="font-medium truncate">{item.title}</div>
-                  {item.subtitle && (
-                    <div className="t-small text-[var(--muted)] truncate">{item.subtitle}</div>
-                  )}
-                  <small className="t-cap tabular-nums text-[var(--muted)]">
-                    {item.date?.slice(0, 10) || '—'}
-                    {item.vertical ? ` · ${item.vertical}` : ''}
-                  </small>
-                </div>
-                <div className="text-end shrink-0">
-                  {item.amountDzd !== undefined && (
-                    <div className="font-semibold tabular-nums t-small">
-                      {Math.round(item.amountDzd).toLocaleString('en-US')} DA
+            summary.timeline.slice(0, 20).map((item) => {
+              const isEmailComm =
+                item.kind === 'communication' && item.title.toUpperCase().startsWith('EMAIL');
+              const isWaComm =
+                item.kind === 'communication' && item.title.toUpperCase().startsWith('WHATSAPP');
+              const timeLabel = item.date && item.date.length > 10
+                ? `${item.date.slice(0, 10)} ${item.date.slice(11, 16)}`
+                : item.date?.slice(0, 10) || '—';
+              return (
+                <div
+                  key={item.id}
+                  className="atr-cv-auto flex justify-between items-start gap-2 py-2.5 border-b last:border-b-0 border-[var(--line)] t-body"
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    {isEmailComm && (
+                      <Mail
+                        size={16}
+                        aria-hidden="true"
+                        className="mt-0.5 shrink-0 text-[var(--pri)]"
+                      />
+                    )}
+                    {isWaComm && (
+                      <MessageCircle
+                        size={16}
+                        aria-hidden="true"
+                        className="mt-0.5 shrink-0 text-emerald-600"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">
+                        {isWaComm && item.status === 'sent'
+                          ? L('WhatsApp sent', 'WhatsApp envoyé', 'تم إرسال واتساب') +
+                            ` · ${item.title.replace(/^WHATSAPP\s*·\s*/i, '')}`
+                          : item.title}
+                      </div>
+                      {item.subtitle && (
+                        <div className="t-small text-[var(--muted)] truncate">{item.subtitle}</div>
+                      )}
+                      <small className="t-cap tabular-nums text-[var(--muted)]">
+                        {timeLabel}
+                        {item.vertical ? ` · ${item.vertical}` : ''}
+                      </small>
                     </div>
-                  )}
-                  {item.status && (
-                    <span className="px-2 py-0.5 rounded-full t-cap bg-[var(--chip)] text-[var(--ink)]">
-                      {item.status}
-                    </span>
-                  )}
+                  </div>
+                  <div className="text-end shrink-0">
+                    {item.amountDzd !== undefined && (
+                      <div className="font-semibold tabular-nums t-small">
+                        {Math.round(item.amountDzd).toLocaleString('en-US')} DA
+                      </div>
+                    )}
+                    {item.status && (
+                      <span className="px-2 py-0.5 rounded-full t-cap bg-[var(--chip)] text-[var(--ink)]">
+                        {item.status}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
@@ -1217,6 +1278,100 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         }
       />
       )}
+
+      {(() => {
+        const matchingCards = clientCards.filter(
+          (c) => c.clientId === entityId || c.clientId === activeParty.id
+        );
+        const activeCard =
+          matchingCards.find((c) => c.status === 'active') || matchingCards[0] || null;
+        const tokenFromUrl =
+          activeCard?.qrShortUrl?.split('/c/')[1]?.split(/[?#]/)[0] ||
+          activeParty.cardToken ||
+          null;
+        const renderTpl = getCardTemplateByKey(
+          activeCard?.templateKey || cardBranding.defaultTemplateKey
+        );
+        const cardNumber =
+          activeCard?.cardNumber || normalizeCardNumber(undefined, `${entityId}:${activeParty.id}`);
+        const qrTarget = activeCard?.qrShortUrl || (tokenFromUrl ? `/c/${tokenFromUrl}` : '');
+        const renderInputs =
+          tokenFromUrl && qrTarget
+            ? {
+                front: {
+                  templateKey: renderTpl.key,
+                  side: 'front' as const,
+                  brandHex: activeCard?.brandHex || cardBranding.brandHex,
+                  brandEffectiveHex: activeCard?.brandHex || cardBranding.brandHex,
+                  logo: (activeCard?.logoUrl ?? cardBranding.logoUrl)
+                    ? {
+                        url: (activeCard?.logoUrl ?? cardBranding.logoUrl) as string,
+                        hasTransparency: Boolean(
+                          activeCard?.logoHasTransparency ?? cardBranding.logoHasTransparency
+                        ),
+                        engraved: Boolean(activeCard?.logoEngraved ?? cardBranding.logoEngraved),
+                      }
+                    : null,
+                  businessName: activeCard?.displayName || cardBranding.displayName,
+                  clientName: activeParty.displayName,
+                  clientNumber: cardNumber,
+                  kindLabel: activeCard?.kindLabel || renderTpl.defaultSampleKind,
+                  validUntil: activeCard?.validUntil || undefined,
+                  returnAddress: cardBranding.returnAddress,
+                  returnPhone: cardBranding.returnPhone,
+                  qrSvg: generateCardQrSvg(qrTarget),
+                  nfc: { fitted: Boolean(activeCard?.nfcFitted ?? true) },
+                  locale: (isAr ? 'ar' : isEn ? 'en' : 'fr') as 'en' | 'fr' | 'ar',
+                  baseLogoStyle: activeCard?.baseLogoStyle ?? cardBranding.baseLogoStyle,
+                  baseTypography: activeCard?.baseTypography ?? cardBranding.baseTypography,
+                  baseUppercase: activeCard?.baseUppercase ?? cardBranding.baseUppercase,
+                },
+                back: {
+                  templateKey: renderTpl.key,
+                  side: 'back' as const,
+                  brandHex: activeCard?.brandHex || cardBranding.brandHex,
+                  brandEffectiveHex: activeCard?.brandHex || cardBranding.brandHex,
+                  logo: (activeCard?.logoUrl ?? cardBranding.logoUrl)
+                    ? {
+                        url: (activeCard?.logoUrl ?? cardBranding.logoUrl) as string,
+                        hasTransparency: Boolean(
+                          activeCard?.logoHasTransparency ?? cardBranding.logoHasTransparency
+                        ),
+                        engraved: Boolean(activeCard?.logoEngraved ?? cardBranding.logoEngraved),
+                      }
+                    : null,
+                  businessName: activeCard?.displayName || cardBranding.displayName,
+                  clientName: activeParty.displayName,
+                  clientNumber: cardNumber,
+                  kindLabel: activeCard?.kindLabel || renderTpl.defaultSampleKind,
+                  validUntil: activeCard?.validUntil || undefined,
+                  returnAddress: cardBranding.returnAddress,
+                  returnPhone: cardBranding.returnPhone,
+                  qrSvg: '',
+                  barcodeSvg: generateCardBarcodeSvg(cardNumber),
+                  nfc: { fitted: Boolean(activeCard?.nfcFitted ?? true) },
+                  locale: (isAr ? 'ar' : isEn ? 'en' : 'fr') as 'en' | 'fr' | 'ar',
+                  baseLogoStyle: activeCard?.baseLogoStyle ?? cardBranding.baseLogoStyle,
+                  baseTypography: activeCard?.baseTypography ?? cardBranding.baseTypography,
+                  baseUppercase: activeCard?.baseUppercase ?? cardBranding.baseUppercase,
+                },
+              }
+            : null;
+        return (
+          <SendEmailSidePanel
+            isOpen={isEmailPanelOpen}
+            onClose={() => setIsEmailPanelOpen(false)}
+            party={activeParty}
+            recipientEmail={activeParty.email || email}
+            recipientName={activeParty.displayName}
+            businessId={activeParty.businessId}
+            branchId={currentBranchId}
+            cardToken={tokenFromUrl}
+            cardCodeText={cardNumber}
+            cardRenderInputs={renderInputs}
+          />
+        );
+      })()}
     </div>
   );
 };

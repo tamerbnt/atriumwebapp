@@ -15,10 +15,13 @@ import {
   ShieldAlert,
   Download,
   FileCode2,
+  Mail,
   Share2,
 } from 'lucide-react';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { SendEmailSidePanel } from '../../common/messaging/SendEmailSidePanel';
+import { ClickToWhatsAppButton } from '../../common/messaging/ClickToWhatsAppButton';
 import {
   buildVerificationUrl,
   downloadBlobFile,
@@ -190,6 +193,7 @@ export const PosOrdersView: React.FC = () => {
 
   const [selectedSaleForReceipt, setSelectedSaleForReceipt] = useState<Sale | null>(null);
   const [shareSaleForReceipt, setShareSaleForReceipt] = useState<Sale | null>(null);
+  const [emailSaleTarget, setEmailSaleTarget] = useState<Sale | null>(null);
   const [selectedSaleForRefund, setSelectedSaleForRefund] = useState<Sale | null>(null);
   const [unifiedInvoicePrefill, setUnifiedInvoicePrefill] = useState<UnifiedInvoiceComposerPrefill | null>(null);
   const [printUnifiedDoc, setPrintUnifiedDoc] = useState<UnifiedDocument | null>(null);
@@ -1517,12 +1521,35 @@ export const PosOrdersView: React.FC = () => {
                   <InspectorKeyValue label={isAr ? 'المبلغ الإجمالي' : 'Total Net'} value={formatMoney(sale.totalAmount)} tone="accent" isLast />
                 </InspectorCard>
               </InspectorSection>
-              <InspectorSection index={2}>
+              <InspectorSection index={2} className="space-y-2">
                 <InspectorWideButton
                   label={isAr ? 'طباعة الوصل' : 'Imprimer Ticket 80mm'}
                   icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={() => setSelectedSaleForReceipt(sale)}
                 />
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setEmailSaleTarget(sale)}
+                    className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] cursor-pointer"
+                  >
+                    <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
+                    <span>{isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}</span>
+                  </button>
+                  <ClickToWhatsAppButton
+                    compact
+                    phone={sale.customerPhone}
+                    recipientName={sale.memberName || t('shop_receipt_walkin')}
+                    defaultMessage={
+                      isAr
+                        ? `مرحباً ${sale.memberName || ''}، تفاصيل طلبك #${sale.id.slice(-8).toUpperCase()} بمبلغ ${formatMoney(sale.totalAmount)}.`
+                        : isEn
+                        ? `Hello ${sale.memberName || ''}, receipt for order #${sale.id.slice(-8).toUpperCase()} totaling ${formatMoney(sale.totalAmount)}.`
+                        : `Bonjour ${sale.memberName || ''}, voici le récapitulatif de votre commande #${sale.id.slice(-8).toUpperCase()} (${formatMoney(sale.totalAmount)}).`
+                    }
+                    onOpenEmailFallback={() => setEmailSaleTarget(sale)}
+                  />
+                </div>
               </InspectorSection>
             </div>
           );
@@ -2040,6 +2067,27 @@ export const PosOrdersView: React.FC = () => {
           });
           setSaleToVoidWithPin(null);
         }}
+      />
+
+      <SendEmailSidePanel
+        isOpen={Boolean(emailSaleTarget)}
+        onClose={() => setEmailSaleTarget(null)}
+        recipientName={emailSaleTarget?.memberName || t('shop_receipt_walkin')}
+        initialSubject={
+          emailSaleTarget
+            ? `${isAr ? 'وصل الطلب' : isEn ? 'Order Receipt' : 'Reçu commande'} #${emailSaleTarget.id.slice(-8).toUpperCase()}`
+            : ''
+        }
+        initialAmount={emailSaleTarget ? formatMoney(emailSaleTarget.totalAmount) : ''}
+        initialBody={
+          emailSaleTarget
+            ? isAr
+              ? `مرحباً {client_name}،\n\nشكراً لطلبك #${emailSaleTarget.id.slice(-8).toUpperCase()} بمبلغ {amount}.`
+              : isEn
+              ? `Hello {client_name},\n\nThank you for your order #${emailSaleTarget.id.slice(-8).toUpperCase()} totaling {amount}.`
+              : `Bonjour {client_name},\n\nMerci pour votre commande #${emailSaleTarget.id.slice(-8).toUpperCase()} d’un montant de {amount}.`
+            : ''
+        }
       />
     </div>
   );

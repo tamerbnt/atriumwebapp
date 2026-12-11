@@ -42,7 +42,7 @@ export function isSoleActiveOwner(staffId: string, staffList: StaffMember[]): bo
 }
 
 /**
- * Validates staff credentials (email, phone, PIN, RFID card, CCP) ensuring uniqueness and regulatory conformity.
+ * Validates staff credentials (email, phone, PIN, NFC card, CCP) ensuring uniqueness and regulatory conformity.
  */
 export function validateStaffCredentials(
   data: Partial<StaffMember>,
@@ -92,12 +92,12 @@ export function validateStaffCredentials(
     }
   }
 
-  // 5. RFID / Card ID uniqueness
+  // 5. NFC / Card ID uniqueness
   if (data.cardId && data.cardId.trim().length > 0) {
     const card = data.cardId.trim().toUpperCase();
     const cardConflict = otherStaff.some((s) => (s.cardId || '').toUpperCase() === card);
     if (cardConflict) {
-      errors.cardId = 'Ce badge RFID / NFC / QR est déjà associé à un autre membre.';
+      errors.cardId = 'Ce badge NFC / QR est déjà associé à un autre membre.';
     }
   }
 

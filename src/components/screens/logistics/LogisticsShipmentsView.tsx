@@ -406,7 +406,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
       },
       {
         id: 'track',
-        label: isAr ? 'تتبع وإشعار SMS' : 'Suivi & Avis SMS',
+        label: isAr ? 'تتبع وإشعار واتساب' : 'Suivi & WhatsApp',
         icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setTrackingShipment(s),
       },
@@ -913,8 +913,8 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
             },
             {
               id: 'tracking',
-              label: isAr ? 'تتبع وإشعار' : 'Suivi & Avis SMS',
-              tooltip: isAr ? 'رابط التتبع العام وإشعار المستلم' : 'Lien tracking public et avis SMS/WhatsApp',
+              label: isAr ? 'تتبع وإشعار' : 'Suivi & WhatsApp',
+              tooltip: isAr ? 'رابط التتبع العام وإشعار المستلم' : 'Lien tracking public et message WhatsApp / E-mail',
               icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setTrackingShipment(s),
             },
@@ -1111,7 +1111,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                     },
                     {
                       id: 'tracking',
-                      label: isAr ? 'تتبع وإشعار' : 'Suivi & SMS',
+                      label: isAr ? 'تتبع وإشعار' : 'Suivi & Client',
                       icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setTrackingShipment(s),
                     },

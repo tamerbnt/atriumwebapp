@@ -63,7 +63,6 @@ export function getDefaultRewardsPolicy(
       receipt: true,
       qr: true,
       whatsapp: false,
-      sms: false,
       email: false,
     },
     taxDiscountMode: 'pre_tax_discount',

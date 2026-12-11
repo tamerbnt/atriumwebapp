@@ -458,10 +458,14 @@ import {
 import {
   buildResetAllRoleScreenAccessSettings,
   buildResetRoleScreenAccessSettings,
+  buildUpdatedRoleFeatureAccessSettings,
   buildUpdatedRoleScreenAccessSettings,
   getScreenAccessMode,
+  isRoleFeatureAllowed,
   resolveSemanticRoute,
+  type RoleFeaturePermissionKey,
 } from '../utils/routePermissions';
+import { normalizePhoneNumber } from '../utils/phoneNumber';
 import {
   allocateNextStaffMatricule,
   buildStatutoryRateSnapshot,
@@ -2058,7 +2062,21 @@ let globalState: AppState = backfillTraceability((() => {
           scfPeriods: Array.isArray(parsed.scfPeriods) ? parsed.scfPeriods : [],
           journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : [],
           scfPostingFailures: Array.isArray(parsed.scfPostingFailures) ? parsed.scfPostingFailures : [],
-          crmParties: Array.isArray(parsed.crmParties) ? parsed.crmParties : [],
+          crmParties: Array.isArray(parsed.crmParties)
+            ? parsed.crmParties.map((p: CrmParty) => {
+                if (p.phoneWaDigits || !p.phoneRaw) return p;
+                const np = normalizePhoneNumber(p.phoneRaw, 'DZ');
+                return np.valid
+                  ? {
+                      ...p,
+                      phoneE164: p.phoneE164 || np.e164 || undefined,
+                      phoneLocal: p.phoneLocal || np.local || undefined,
+                      phoneWaDigits: np.waDigits || undefined,
+                      phoneValid: true,
+                    }
+                  : p;
+              })
+            : [],
           crmPartyLinks: Array.isArray(parsed.crmPartyLinks) ? parsed.crmPartyLinks : [],
           crmPartyNotes: Array.isArray(parsed.crmPartyNotes) ? parsed.crmPartyNotes : [],
           crmFollowUpTasks: Array.isArray(parsed.crmFollowUpTasks) ? parsed.crmFollowUpTasks : [],
@@ -8431,7 +8449,7 @@ export function deleteMemberAction(id: string) {
 export function checkInMemberAction(
   id: string,
   options?: {
-    method?: 'rfid' | 'qr' | 'manual' | 'turnstile';
+    method?: 'nfc' | 'qr' | 'manual' | 'turnstile';
     overrideByStaffId?: string;
     overrideReason?: string;
     allowExpiredOrQuotaOverride?: boolean;
@@ -12188,7 +12206,7 @@ function createAtriumActions() {
   const checkInMember = (
     id: string,
     options?: {
-      method?: 'rfid' | 'qr' | 'manual' | 'turnstile';
+      method?: 'nfc' | 'qr' | 'manual' | 'turnstile';
       overrideByStaffId?: string;
       overrideReason?: string;
       allowExpiredOrQuotaOverride?: boolean;
@@ -12212,7 +12230,7 @@ function createAtriumActions() {
         duplicateWindowMinutes: options?.duplicateWindowMinutes,
         overrideReason: options?.overrideReason,
         allowExpiredOrQuotaOverride: options?.allowExpiredOrQuotaOverride,
-        expiringWarningDays: selectCurrentBusinessConfigFromState(globalState)?.categorySettings?.rfidExpiryWarningDays,
+        expiringWarningDays: selectCurrentBusinessConfigFromState(globalState)?.categorySettings?.passExpiryWarningDays,
       }
     );
 
@@ -12293,7 +12311,7 @@ function createAtriumActions() {
             .recordCheckIn(
               globalState.currentBranchId,
               id,
-              options?.method || 'rfid',
+              options?.method || 'nfc',
               getActiveDeviceId(),
               { checkInId: deniedId }
             )
@@ -12352,7 +12370,7 @@ function createAtriumActions() {
         .recordCheckIn(
           globalState.currentBranchId,
           id,
-          options?.method || 'rfid',
+          options?.method || 'nfc',
           getActiveDeviceId(),
           {
             checkInId,
@@ -12378,7 +12396,7 @@ function createAtriumActions() {
       entityLabel: member.fullName,
       toastType: evaluation.accessStatus === 'Warning_Expiring' ? 'warning' : 'success',
       toastTitle: t('toast_checkin_granted_title', lang),
-      toastMessage: `${member.fullName} (${member.cardId || 'RFID'}): ${t('toast_checkin_granted_msg', lang)}`,
+      toastMessage: `${member.fullName} (${member.cardId || 'NFC'}): ${t('toast_checkin_granted_msg', lang)}`,
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
@@ -12619,7 +12637,7 @@ function createAtriumActions() {
       fullName: lead.fullName,
       email: lead.email,
       phoneNumber: lead.phoneNumber,
-      cardId: `RFID-${Math.floor(100000 + Math.random() * 900000)}`,
+      cardId: `NFC-${Math.floor(100000 + Math.random() * 900000)}`,
       status: 'Active',
       startDate,
       expirationDate,
@@ -14773,12 +14791,12 @@ function createAtriumActions() {
     const todayStr = nowIso.slice(0, 10);
     const isClockingIn = !target.isClockedInToday;
 
-    const logMethod: 'pin' | 'rfid' | 'kiosk' =
+    const logMethod: 'pin' | 'nfc' | 'kiosk' =
       target.pinCode === idOrToken
         ? 'pin'
         : (target.cardId && target.cardId.toUpperCase() === clean) ||
           (target.badgeToken && target.badgeToken.toUpperCase() === clean)
-        ? 'rfid'
+        ? 'nfc'
         : 'kiosk';
 
     const newLogEntry: StaffAttendanceLogRecord = {
@@ -22244,7 +22262,7 @@ function createAtriumActions() {
       businessId: ctx.businessId,
       branchId: ctx.branchId,
       partyId: partyLink.party.id,
-      channel: inv.clientEmail ? 'email' : (partyLink.party.phoneE164 ? 'sms' : 'email'),
+      channel: inv.clientEmail ? 'email' : (partyLink.party.phoneE164 ? 'whatsapp' : 'email'),
       recipientAddress: inv.clientEmail || partyLink.party.phoneE164 || '',
       language: globalState.language || 'fr',
       subject: title,
@@ -27391,7 +27409,7 @@ function createAtriumActions() {
 
   const sendEduParentCommunication = (input: {
     studentId: string;
-    channel: 'portal' | 'sms' | 'whatsapp' | 'email';
+    channel: 'portal' | 'whatsapp' | 'email';
     category?: 'announcement' | 'attendance' | 'dunning' | 'grades' | 'general';
     subject: string;
     body: string;
@@ -27412,7 +27430,7 @@ function createAtriumActions() {
       email: student.email,
     });
 
-    if (input.channel === 'sms' || input.channel === 'whatsapp' || input.channel === 'email') {
+    if (input.channel === 'whatsapp' || input.channel === 'email') {
       sendCrmCommunication({
         partyId: partyRes.party.id,
         channel: input.channel,
@@ -27541,7 +27559,7 @@ function createAtriumActions() {
       if (student) {
         sendEduParentCommunication({
           studentId: student.id,
-          channel: ev.recommendedChannel === 'in_app' ? 'sms' : ev.recommendedChannel,
+          channel: ev.recommendedChannel === 'in_app' ? 'whatsapp' : ev.recommendedChannel,
           category: 'dunning',
           subject: ul(
             `Tuition Reminder (Level ${level}) — ${en.cohortName}`,
@@ -32802,7 +32820,7 @@ function createAtriumActions() {
           ? 'qr'
           : scopedCheckIn.checkInMethod === 'manual_click'
           ? 'manual'
-          : 'rfid';
+          : 'nfc';
       memberService
         .recordCheckIn(
           scopedCheckIn.branchId,
@@ -36272,6 +36290,7 @@ function createAtriumActions() {
       displayName: (input.displayName || '').trim() || 'Client',
       phoneRaw: input.phone?.trim() || undefined,
       phoneE164: normPhone.e164 || undefined,
+      phoneWaDigits: normPhone.waDigits || undefined,
       phoneLocal: normPhone.local10 || undefined,
       phoneValid: normPhone.valid,
       sharedPhoneGroup: false,
@@ -36284,7 +36303,6 @@ function createAtriumActions() {
       wilayaCode: input.wilayaCode?.trim() || undefined,
       preferredLanguage:
         input.preferredLanguage || (globalState.language === 'ar' || globalState.language === 'en' ? globalState.language : 'fr'),
-      consentSms: true,
       consentWhatsapp: true,
       consentEmail: true,
       optOutAll: false,
@@ -36352,6 +36370,7 @@ function createAtriumActions() {
           displayName: input.displayName.trim() || existing.displayName,
           phoneRaw: rawPhone?.trim() || undefined,
           phoneE164: normPhone.e164 || undefined,
+          phoneWaDigits: normPhone.waDigits || undefined,
           phoneLocal: normPhone.local10 || undefined,
           phoneValid: normPhone.valid,
           email:
@@ -36373,6 +36392,7 @@ function createAtriumActions() {
           displayName: input.displayName.trim(),
           phoneRaw: rawPhone?.trim() || undefined,
           phoneE164: normPhone.e164 || undefined,
+          phoneWaDigits: normPhone.waDigits || undefined,
           phoneLocal: normPhone.local10 || undefined,
           phoneValid: normPhone.valid,
           sharedPhoneGroup: Boolean(input.sharedPhoneGroup),
@@ -36384,7 +36404,6 @@ function createAtriumActions() {
           address: input.address?.trim() || undefined,
           wilayaCode: input.wilayaCode?.trim() || undefined,
           preferredLanguage: input.preferredLanguage || 'fr',
-          consentSms: input.consentSms !== false,
           consentWhatsapp: input.consentWhatsapp !== false,
           consentEmail: input.consentEmail !== false,
           optOutAll,
@@ -37329,7 +37348,7 @@ function createAtriumActions() {
     commLogId?: string;
     businessId: string;
     partyId: string;
-    channel: 'whatsapp' | 'sms' | 'email';
+    channel: 'whatsapp' | 'email';
     recipientAddress: string;
     subject: string;
     body: string;
@@ -37355,35 +37374,58 @@ function createAtriumActions() {
       let errorMessage: string | undefined = 'External gateway dispatch failed';
 
       try {
-        const resp = await fetch('/api/crm/dispatch', {
+        const useBrevoEmailRoute = job.channel === 'email';
+        const endpoint = useBrevoEmailRoute ? '/api/email/send' : '/api/crm/dispatch';
+        const bizRecord = (globalState.businesses || []).find((b) => b.id === job.businessId);
+        const actingToken = globalState.actingStaffSession?.token;
+        const ownerHeader = globalState.account?.id;
+        const resp = await fetch(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(actingToken ? { 'X-Acting-Staff-Token': actingToken } : {}),
+            ...(ownerHeader ? { 'X-Owner-User-Id': ownerHeader } : {}),
           },
-          body: JSON.stringify({
-            businessId: job.businessId,
-            partyId: job.partyId,
-            channel: job.channel,
-            recipientAddress: job.recipientAddress,
-            subject: job.subject,
-            body: job.body,
-            language: job.language,
-          }),
+          body: JSON.stringify(
+            useBrevoEmailRoute
+              ? {
+                  businessId: job.businessId,
+                  branchId: globalState.currentBranchId || null,
+                  partyId: job.partyId,
+                  businessName: bizRecord?.name || 'Atrium',
+                  toEmail: job.recipientAddress,
+                  subject: job.subject,
+                  bodyText: job.body,
+                  isAutomatedReminder: true,
+                  locale: job.language,
+                }
+              : {
+                  businessId: job.businessId,
+                  partyId: job.partyId,
+                  channel: job.channel,
+                  recipientAddress: job.recipientAddress,
+                  subject: job.subject,
+                  body: job.body,
+                  language: job.language,
+                }
+          ),
         });
         const json = (await resp.json().catch(() => ({}))) as {
           ok?: boolean;
+          status?: string;
           configured?: boolean;
           providerName?: string;
           providerMessageId?: string;
+          messageId?: string;
           errorCode?: string;
           errorMessage?: string;
           error?: string;
         };
-        providerName = json.providerName || providerName;
+        providerName = useBrevoEmailRoute ? 'brevo' : json.providerName || providerName;
         if (resp.ok && json.ok) {
-          nextStatus = 'sent';
-          providerMessageId = json.providerMessageId;
+          nextStatus = json.status === 'queued_tomorrow' ? 'deferred' : 'sent';
+          providerMessageId = json.messageId || json.providerMessageId;
           errorCode = undefined;
           errorMessage = undefined;
         } else {
@@ -37900,7 +37942,6 @@ function createAtriumActions() {
         Boolean(party) &&
         log.channel !== 'in_app' &&
         (party!.optOutAll ||
-          (log.channel === 'sms' && !party!.consentSms) ||
           (log.channel === 'whatsapp' && !party!.consentWhatsapp) ||
           (log.channel === 'email' && !party!.consentEmail));
 
@@ -39225,6 +39266,213 @@ function createAtriumActions() {
       categorySettings: nextSettings,
     });
     return { ok: true };
+  };
+
+  const setRoleFeatureAccess = (input: {
+    roleKey: string;
+    featureKey: RoleFeaturePermissionKey;
+    allowed: boolean;
+  }): { ok: boolean; error?: string } => {
+    if (!hasSettingsEditAccess(globalState)) {
+      return { ok: false, error: 'FORBIDDEN_ROLES_ACCESS_EDIT' };
+    }
+    const biz = selectCurrentBusinessFromState(globalState);
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const updated = buildUpdatedRoleFeatureAccessSettings({
+      category: biz.category,
+      businessConfig: current,
+      roleKey: input.roleKey,
+      featureKey: input.featureKey,
+      allowed: input.allowed,
+    });
+    if (!updated.ok || !updated.categorySettings) {
+      return { ok: false, error: updated.error || 'FORBIDDEN_ROLES_ACCESS_EDIT' };
+    }
+    updateBusinessConfigAction({
+      categorySettings: updated.categorySettings,
+    });
+    const supabaseClient = getSupabaseClient();
+    const accountId = globalState.account?.id;
+    if (supabaseClient && accountId && biz.id && isValidUuidFormat(accountId) && isValidUuidFormat(biz.id)) {
+      const roleKeyLower = String(input.roleKey || '').toLowerCase();
+      supabaseClient
+        .from('rbac_role_permissions')
+        .upsert(
+          {
+            account_id: accountId,
+            business_id: biz.id,
+            branch_id: null,
+            category: biz.category,
+            role_key: roleKeyLower,
+            resource: input.featureKey,
+            action: 'create',
+            allowed: Boolean(input.allowed),
+            updated_at: new Date().toISOString(),
+            deleted_at: null,
+          },
+          { onConflict: 'business_id,role_key,resource,action' }
+        )
+        .then(() => {})
+        .catch(() => {});
+    }
+    return { ok: true };
+  };
+
+  const updateWhatsappMessagingPrefs = (patch: { quickPreviewPopover: boolean }) => {
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const prevSettings = current.categorySettings || {};
+    updateBusinessConfigAction({
+      categorySettings: {
+        ...prevSettings,
+        whatsappMessaging: {
+          ...(prevSettings.whatsappMessaging || { quickPreviewPopover: true }),
+          ...patch,
+        },
+      },
+    });
+  };
+
+  const getCurrentStarterWhatsAppTemplates = (): CrmMessageTemplate[] => {
+    const ctx = resolveUnifiedContext();
+    ensureCrmTemplatesSeededForBusiness(ctx.accountId, ctx.businessId);
+    return (globalState.crmMessageTemplates || []).filter(
+      (t) => t.businessId === ctx.businessId && t.channel === 'whatsapp' && !t.deletedAt
+    );
+  };
+
+  const logCrmCommunicationEvent = (input: {
+    partyId: string;
+    channel: CrmChannel;
+    status: CrmCommunicationStatus;
+    recipientAddress: string;
+    subject?: string;
+    body: string;
+    templateId?: string;
+    providerName?: string;
+    providerMessageId?: string;
+    errorCode?: string;
+    errorMessage?: string;
+  }): CrmCommunicationLog | null => {
+    const party = resolveActivePartyRecord(input.partyId);
+    if (!party) return null;
+    const nowIso = new Date().toISOString();
+    const log: CrmCommunicationLog = {
+      id: generateClientUuid(),
+      accountId: party.accountId,
+      businessId: party.businessId,
+      branchId: party.branchId,
+      partyId: party.id,
+      templateId: input.templateId,
+      channel: input.channel,
+      recipientAddress: input.recipientAddress,
+      language: (globalState.language === 'ar' || globalState.language === 'en' ? globalState.language : 'fr') as 'en' | 'fr' | 'ar',
+      subject: input.subject,
+      renderedBody: input.body,
+      missingVariables: [],
+      status: input.status,
+      providerName: input.providerName || (input.channel === 'whatsapp' ? 'click_to_whatsapp' : 'brevo'),
+      providerMessageId: input.providerMessageId,
+      errorCode: input.errorCode,
+      errorMessage: input.errorMessage,
+      attempts: 1,
+      lastAttemptAt: nowIso,
+      sentAt: input.status === 'sent' ? nowIso : undefined,
+      sentByStaffId: globalState.actingStaffSession?.staffId || globalState.currentUser?.id,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      crmCommunicationLogs: [log, ...(globalState.crmCommunicationLogs || [])],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      crmService.recordCommunicationAttempt(log).catch(() => {});
+    }
+    return log;
+  };
+
+  const getApiAuthHeaders = async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = {};
+    try {
+      const supabaseClient = getSupabaseClient();
+      const sessionRes = supabaseClient ? await supabaseClient.auth.getSession().catch(() => null) : null;
+      const token = sessionRes?.data?.session?.access_token;
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // Offline / no-Supabase mode
+    }
+    if (globalState.actingStaffSession?.token) {
+      headers['X-Acting-Staff-Token'] = globalState.actingStaffSession.token;
+    }
+    if (globalState.account?.id) {
+      headers['X-Owner-User-Id'] = globalState.account.id;
+    }
+    return headers;
+  };
+
+  const trackFunnelEventClient = async (
+    eventName:
+      | 'email_setup_opened'
+      | 'brevo_account_created'
+      | 'brevo_key_pasted'
+      | 'brevo_test_passed'
+      | 'first_email_sent'
+      | 'first_whatsapp_opened'
+      | 'first_whatsapp_marked_sent',
+    metadata?: Record<string, unknown>
+  ): Promise<void> => {
+    if (typeof fetch !== 'function') return;
+    try {
+      const headers = await getApiAuthHeaders();
+      await fetch('/api/funnel/track', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+        body: JSON.stringify({
+          eventName,
+          accountId: globalState.account?.id || null,
+          businessId: globalState.currentBusinessId || null,
+          metadata: metadata || {},
+        }),
+      });
+    } catch {
+      // Non-blocking funnel telemetry
+    }
+  };
+
+  const isCurrentSessionOwner = (): boolean => {
+    if (globalState.actingStaffSession) {
+      const actingRole = String(globalState.actingStaffSession.role || '').toLowerCase();
+      return actingRole === 'owner' || actingRole === 'proprietaire';
+    }
+    const biz = selectCurrentBusinessFromState(globalState);
+    const activeRole = getEffectiveUserRole(biz.category, globalState as any);
+    const lower = String(activeRole || '').toLowerCase();
+    const userRole = String(globalState.currentUser?.role || 'owner').toLowerCase();
+    return (
+      (userRole === 'owner' || userRole === 'proprietaire') &&
+      (lower === 'owner' || lower === 'proprietaire' || lower === 'direction' || lower === 'gerant' || lower === 'avocat_associe' || lower === 'medecin_chef')
+    );
+  };
+
+  const canCurrentUserSendEmail = (): boolean => {
+    if (isCurrentSessionOwner()) return true;
+    const biz = selectCurrentBusinessFromState(globalState);
+    const cfg = selectCurrentBusinessConfigFromState(globalState);
+    const roleKey =
+      globalState.actingStaffSession?.role ||
+      getEffectiveUserRole(biz.category, globalState as any) ||
+      globalState.currentUser?.role ||
+      'staff';
+    return isRoleFeatureAllowed({
+      category: biz.category,
+      roleKey,
+      businessConfig: cfg,
+      featureKey: 'email_send',
+    });
   };
 
   const updateSecurityWorkspacePolicy = (
@@ -41444,6 +41692,14 @@ function createAtriumActions() {
     setRoleScreenAccess,
     resetRoleScreenAccess,
     resetAllRoleScreenAccess,
+    setRoleFeatureAccess,
+    updateWhatsappMessagingPrefs,
+    getCurrentStarterWhatsAppTemplates,
+    logCrmCommunicationEvent,
+    getApiAuthHeaders,
+    trackFunnelEventClient,
+    isCurrentSessionOwner,
+    canCurrentUserSendEmail,
     updateSecurityWorkspacePolicy,
     beginOwner2faEnrollment,
     enableOwner2fa,

@@ -1295,7 +1295,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
           aria-label="Collapse header"
         />
 
-        {/* Universal Auto-ID Camera / NFC / RFID Scanner */}
+        {/* Universal Auto-ID Camera / NFC Scanner */}
         {topBarCapabilities.hasAnyCaptureChannel && (
           <LiveIconButton
             icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
@@ -1306,10 +1306,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
             className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
             title={
               language === 'ar'
-                ? 'الماسح الشامل (QR / باركود / NFC / RFID)'
+                ? 'الماسح الشامل (QR / باركود / NFC)'
                 : language === 'fr'
-                ? 'Scanner Universel (QR / Code-barres / NFC / RFID)'
-                : 'Universal Scanner (QR / Barcode / NFC / RFID)'
+                ? 'Scanner Universel (QR / Code-barres / NFC)'
+                : 'Universal Scanner (QR / Barcode / NFC)'
             }
             aria-label="Open universal Auto-ID scanner"
           />

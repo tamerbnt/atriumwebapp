@@ -49,7 +49,6 @@ import {
 const CHANNELS: Array<{ id: ReminderChannel; label: string }> = [
   { id: 'in_app', label: 'In-app' },
   { id: 'whatsapp', label: 'WhatsApp' },
-  { id: 'sms', label: 'SMS' },
   { id: 'email', label: 'Email' },
 ];
 
@@ -126,9 +125,8 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   const [gatewayReadiness, setGatewayReadiness] = useState<{
     loaded: boolean;
     whatsapp: boolean;
-    sms: boolean;
     email: boolean;
-  }>({ loaded: false, whatsapp: false, sms: false, email: false });
+  }>({ loaded: false, whatsapp: false, email: false });
 
   useEffect(() => {
     if (typeof fetch !== 'function' || !remindersEligible) return;
@@ -140,7 +138,6 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
         setGatewayReadiness({
           loaded: true,
           whatsapp: Boolean(data.whatsapp?.configured),
-          sms: Boolean(data.sms?.configured),
           email: Boolean(data.email?.configured),
         });
       })
@@ -421,7 +418,6 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
           {(
             [
               { key: 'whatsapp', label: 'WhatsApp', ready: gatewayReadiness.whatsapp },
-              { key: 'sms', label: 'SMS', ready: gatewayReadiness.sms },
               { key: 'email', label: 'Email', ready: gatewayReadiness.email },
             ] as const
           ).map((gw) => (
@@ -556,9 +552,9 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
         icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('phase2_reminder_rules_title', language)}
         summary={L(
-          'Per-event lead days, buffers, WhatsApp / SMS / Email / In-App channels & templates',
-          'Préavis, tolérances, canaux WhatsApp / SMS / Email et modèles',
-          'المهلة بالأيام والهوامش وقنوات الإرسال والقوالب'
+          'Per-event lead days, buffers, WhatsApp / Email / In-App channels & templates',
+          'Préavis, tolérances, canaux WhatsApp / Email / In-App et modèles',
+          'المهلة بالأيام والهوامش وقنوات واتساب / البريد / التطبيق والقوالب'
         )}
         meta={`${activeRuleCount}/${orderedRules.length} ${L('active', 'actives', 'نشطة')}`}
         isExpanded={isExpanded('reminder_rules')}
@@ -692,7 +688,6 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                           const gwConfigured =
                             ch.id === 'in_app' ||
                             (ch.id === 'whatsapp' && gatewayReadiness.whatsapp) ||
-                            (ch.id === 'sms' && gatewayReadiness.sms) ||
                             (ch.id === 'email' && gatewayReadiness.email);
                           return (
                             <button

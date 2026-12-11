@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Download, FileCode2, Printer, Share2, X } from 'lucide-react';
+import { Download, FileCode2, Mail, Printer, Share2, X } from 'lucide-react';
 import type { PrintTemplateColumnKey, UnifiedDocument } from '../../../types/index';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
@@ -22,8 +22,11 @@ import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities
 import {
   selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
+  selectCurrentCrmPartiesFromState,
   useAtriumSelector,
 } from '../../../services/store';
+import { SendEmailSidePanel } from '../messaging/SendEmailSidePanel';
+import { ClickToWhatsAppButton } from '../messaging/ClickToWhatsAppButton';
 
 interface UnifiedInvoicePrintModalProps {
   isOpen: boolean;
@@ -54,9 +57,20 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
   const [formatMode, setFormatMode] = useState<'a4' | '80mm'>(defaultFormat);
   const [signedToken, setSignedToken] = useState<string>('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [emailPanelOpen, setEmailPanelOpen] = useState(false);
   const doc = useRetainedModalValue(isOpen ? rawDoc : null);
   const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
   const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const crmParties = useAtriumSelector(selectCurrentCrmPartiesFromState);
+  const matchedParty = doc
+    ? crmParties.find((p) => p.id === doc.partyId && !p.deletedAt) ||
+      crmParties.find(
+        (p) =>
+          p.displayName.trim().toLowerCase() === String(doc.partyName || '').trim().toLowerCase() &&
+          !p.deletedAt
+      ) ||
+      null
+    : null;
   const resolvedTemplate = useResolvedPrintTemplate(doc?.docType || 'facture');
   const capabilities = resolveCategoryCapabilities(
     doc?.sourceVertical || currentBusiness?.category,
@@ -235,13 +249,29 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
               <AtriumButton variant="secondary" size="xs" icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOpen(true)}>
                 {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
               </AtriumButton>
+              <button
+                type="button"
+                onClick={() => setEmailPanelOpen(true)}
+                className="min-h-[44px] px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Mail size={16} aria-hidden="true" />
+                <span>{isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}</span>
+              </button>
+              <ClickToWhatsAppButton
+                compact
+                party={matchedParty}
+                phone={matchedParty?.phoneRaw || doc.partyPhone}
+                recipientName={doc.partyName}
+                defaultMessage={`${hdr?.companyName || 'Atrium'} — ${titleMeta.fr} ${displayNumber}\n${isAr ? 'المبلغ' : isEn ? 'Amount' : 'Montant'}: ${formatDocAmount(doc.netToPayCentimes)}${verifyUrl ? `\n${verifyUrl}` : ''}`}
+                onOpenEmailFallback={() => setEmailPanelOpen(true)}
+              />
               <AtriumButton variant="primary" size="xs" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={handlePrint}>
                 {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
               </AtriumButton>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 text-[var(--hero-b)] hover:text-[var(--hero-t)] cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--hero-b)] hover:text-[var(--hero-t)] cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
@@ -574,8 +604,30 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
         pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
         svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
         filenameBase={`doc-${displayNumber}`}
-        recipientPhone={doc.partyPhone}
+        recipientPhone={matchedParty?.phoneRaw || doc.partyPhone}
+        recipientEmail={matchedParty?.email}
+        partyId={matchedParty?.id}
         onOpenPrintPdf={handlePrint}
+      />
+    )}
+    {doc && (
+      <SendEmailSidePanel
+        isOpen={emailPanelOpen}
+        onClose={() => setEmailPanelOpen(false)}
+        party={matchedParty}
+        recipientEmail={matchedParty?.email}
+        recipientName={doc.partyName}
+        businessId={doc.businessId || currentBusiness?.id}
+        initialSubject={`${isAr ? titleMeta.ar : isEn ? titleMeta.en : titleMeta.fr} ${displayNumber}`}
+        initialAmount={formatDocAmount(doc.netToPayCentimes)}
+        initialDueDate={doc.dueDate || doc.docDate}
+        initialBody={
+          isAr
+            ? `مرحباً {client_name}،\n\nيرجى الاطلاع على المستند ${displayNumber} بمبلغ {amount} (تاريخ الاستحقاق: {due_date}).`
+            : isEn
+            ? `Hello {client_name},\n\nPlease find your document ${displayNumber} for {amount} (due {due_date}).`
+            : `Bonjour {client_name},\n\nVeuillez trouver votre document ${displayNumber} d’un montant de {amount} (échéance : {due_date}).`
+        }
       />
     )}
     </>

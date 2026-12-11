@@ -76,7 +76,7 @@ export const AutoGarageClientsView: React.FC = () => {
       ]}
       domainQuickAction={{
         id: 'keyfob_verify',
-        label: L('Keyfob Ready', 'Clé RFID Prête', 'تأكيد المفتاح'),
+        label: L('Keyfob Ready', 'Clé NFC Prête', 'تأكيد المفتاح'),
         icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Key size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client, upsertClient) => {
           void upsertClient({

@@ -510,8 +510,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
             ]
           : []),
         {
-          id: 'sms',
-          label: isAr ? 'إشعار التاجر' : 'Avis SMS',
+          id: 'notify',
+          label: isAr ? 'إشعار التاجر' : 'Avis Client',
           icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setTrackingShipment(s),
         },
@@ -1022,8 +1022,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                   onClick: () => setReceiptShipment(s),
                 },
                 {
-                  id: 'sms',
-                  label: isAr ? 'إشعار التاجر' : 'Avis SMS',
+                  id: 'notify',
+                  label: isAr ? 'إشعار التاجر' : 'Avis Client',
                   icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setTrackingShipment(s),
                 },
@@ -1645,8 +1645,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                         onClick: () => setReceiptShipment(s),
                       },
                       {
-                        id: 'sms',
-                        label: isAr ? 'إشعار التاجر' : 'Avis SMS',
+                        id: 'notify',
+                        label: isAr ? 'إشعار التاجر' : 'Avis Client',
                         icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => setTrackingShipment(s),
                       },

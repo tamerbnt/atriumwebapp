@@ -35,6 +35,7 @@ export function mapCrmPartyFromDb(row: any): CrmParty {
     displayName: row.display_name || '',
     phoneRaw: row.phone_raw || undefined,
     phoneE164: row.phone_e164 || undefined,
+    phoneWaDigits: row.phone_wa_digits || (row.phone_e164 ? String(row.phone_e164).replace(/^\+/, '') : undefined),
     phoneLocal: row.phone_local || undefined,
     phoneValid: Boolean(row.phone_valid),
     sharedPhoneGroup: Boolean(row.shared_phone_group),
@@ -46,7 +47,6 @@ export function mapCrmPartyFromDb(row: any): CrmParty {
     address: row.address || undefined,
     wilayaCode: row.wilaya_code || undefined,
     preferredLanguage: (row.preferred_language || 'fr') as 'en' | 'fr' | 'ar',
-    consentSms: row.consent_sms !== false,
     consentWhatsapp: row.consent_whatsapp !== false,
     consentEmail: row.consent_email !== false,
     optOutAll: Boolean(row.opt_out_all),
@@ -396,6 +396,9 @@ export const crmService = {
       display_name: party.displayName.trim(),
       phone_raw: party.phoneRaw || null,
       phone_e164: party.phoneE164 || null,
+      phone_wa_digits:
+        party.phoneWaDigits ||
+        (party.phoneE164 ? party.phoneE164.replace(/^\+/, '') : null),
       phone_local: party.phoneLocal || null,
       phone_valid: Boolean(party.phoneValid),
       shared_phone_group: Boolean(party.sharedPhoneGroup),
@@ -407,7 +410,6 @@ export const crmService = {
       address: party.address || null,
       wilaya_code: party.wilayaCode || null,
       preferred_language: party.preferredLanguage,
-      consent_sms: party.consentSms,
       consent_whatsapp: party.consentWhatsapp,
       consent_email: party.consentEmail,
       opt_out_all: party.optOutAll,

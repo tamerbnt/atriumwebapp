@@ -107,6 +107,8 @@ export function isSettingsTabVisibleForContext(params: {
     case 'formules':
     case 'modules':
     case 'roles_access':
+    case 'integrations':
+    case 'messaging':
     case 'license':
     case 'cloud_backup':
     case 'guide':

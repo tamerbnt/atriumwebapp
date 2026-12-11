@@ -42,6 +42,8 @@ import {
   Search,
   Blocks,
   UserCog,
+  Mail,
+  MessageCircle,
 } from 'lucide-react';
 import { previewSoundLevel } from '../../utils/soundEngine';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
@@ -92,6 +94,8 @@ const loadPlatformGovernanceWorkspace = () => import('../common/platform/Platfor
 const loadSettingsGuideDocsTab = () => import('./settings/SettingsGuideDocsTab');
 const loadSettingsModulesTab = () => import('./settings/SettingsModulesTab');
 const loadSettingsRolesAccessTab = () => import('./settings/SettingsRolesAccessTab');
+const loadSettingsEmailIntegrationsTab = () => import('./settings/SettingsEmailIntegrationsTab');
+const loadSettingsMessagingTab = () => import('./settings/SettingsMessagingTab');
 
 const SettingsBusinessFiscalTab = React.lazy(() =>
   loadSettingsBusinessFiscalTab().then((m) => ({ default: m.SettingsBusinessFiscalTab }))
@@ -120,12 +124,20 @@ const SettingsModulesTab = React.lazy(() =>
 const SettingsRolesAccessTab = React.lazy(() =>
   loadSettingsRolesAccessTab().then((m) => ({ default: m.SettingsRolesAccessTab }))
 );
+const SettingsEmailIntegrationsTab = React.lazy(() =>
+  loadSettingsEmailIntegrationsTab().then((m) => ({ default: m.SettingsEmailIntegrationsTab }))
+);
+const SettingsMessagingTab = React.lazy(() =>
+  loadSettingsMessagingTab().then((m) => ({ default: m.SettingsMessagingTab }))
+);
 
 const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>>> = {
   business_fiscal: loadSettingsBusinessFiscalTab,
   formules: loadSettingsFormulesTab,
   modules: loadSettingsModulesTab,
   roles_access: loadSettingsRolesAccessTab,
+  integrations: loadSettingsEmailIntegrationsTab,
+  messaging: loadSettingsMessagingTab,
   reminders: loadReminderEngineWorkspace,
   security_rbac: loadSecurityRbacWorkspace,
   platform_governance: loadPlatformGovernanceWorkspace,
@@ -492,6 +504,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             ? 'Rôles & Accès'
             : 'Roles & Access',
         icon: <UserCog size={20} strokeWidth={1.8} aria-hidden="true" />,
+      },
+      {
+        value: 'integrations',
+        label:
+          language === 'ar'
+            ? 'التكاملات (البريد)'
+            : language === 'fr'
+            ? 'Intégrations'
+            : 'Integrations',
+        icon: <Mail size={20} strokeWidth={1.8} aria-hidden="true" />,
+      },
+      {
+        value: 'messaging',
+        label:
+          language === 'ar'
+            ? 'المراسلة (واتساب)'
+            : language === 'fr'
+            ? 'Messagerie'
+            : 'Messaging',
+        icon: <MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'reminders',
@@ -1139,6 +1171,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {displayTab === 'roles_access' && (
         <SettingsRolesAccessTab
+          isViewOnly={isSettingsViewOnly}
+          focusSection={settingsFocusSection}
+          onClearFocus={clearSettingsFocusSection}
+        />
+      )}
+
+      {displayTab === 'integrations' && (
+        <SettingsEmailIntegrationsTab
+          isViewOnly={isSettingsViewOnly}
+          focusSection={settingsFocusSection}
+          onClearFocus={clearSettingsFocusSection}
+        />
+      )}
+
+      {displayTab === 'messaging' && (
+        <SettingsMessagingTab
           isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}

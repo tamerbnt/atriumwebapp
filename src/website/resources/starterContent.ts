@@ -2398,7 +2398,7 @@ const CATEGORY_SEEDS: Record<BusinessCategory, Record<WebsiteLanguage, Localized
         { title: 'Sud & Grand Sud', desc: 'Liaisons régulières sécurisées vers hubs wilayas.', tag: '48–72h' },
       ],
       plans: [
-        { title: 'Expédition Ponctuelle', price: 650, perks: ['Suivi code colis inclus', 'SMS destinataire', 'Dépôt agence ou enlèvement'] },
+        { title: 'Expédition Ponctuelle', price: 650, perks: ['Suivi code colis inclus', 'Notification destinataire', 'Dépôt agence ou enlèvement'] },
         { title: 'Compte E-Commerce Pro', price: 450, highlighted: true, perks: ['Ramassage gratuit dès 5 colis', 'Tarif Stop-Desk réduit', 'Versement COD bi-hebdomadaire'] },
         { title: 'Flux Volume / Entreprise', price: 380, perks: ['Enlèvement quotidien fixe', 'Gestionnaire hub dédié', 'Facturation consolidée'] },
       ],
@@ -2453,7 +2453,7 @@ const CATEGORY_SEEDS: Record<BusinessCategory, Record<WebsiteLanguage, Localized
         { title: 'South Network', desc: 'Reliable trunk routes to southern hubs.', tag: '48–72h' },
       ],
       plans: [
-        { title: 'Single Parcel', price: 650, perks: ['Live tracking code', 'Recipient SMS alert', 'Counter drop-off'] },
+        { title: 'Single Parcel', price: 650, perks: ['Live tracking code', 'Recipient alert link', 'Counter drop-off'] },
         { title: 'E-Commerce Account', price: 450, highlighted: true, perks: ['Free pickup from 5 parcels', 'Discounted Stop-Desk rates', 'Bi-weekly COD payouts'] },
         { title: 'Enterprise Volume', price: 380, perks: ['Daily fixed van pickup', 'Dedicated hub rep', 'Consolidated billing'] },
       ],

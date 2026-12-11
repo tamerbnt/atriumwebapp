@@ -32,14 +32,19 @@ import {
 } from './src/server/publicSiteEngine';
 import {
   checkCardScanRateLimit,
+  enrichCardScanForStaff,
+  generateCardQrPngBuffer,
   getServerCardById,
   hydrateServerCardsFromSupabase,
   issueOrGetServerCard,
   listAllServerCardTemplates,
+  recordCardCheckinWithCooldown,
+  recordCardScanLog,
   reissueServerCard,
   renderCardFragmentOnServer,
   renderPublicCardTokenLandingHtml,
   resolveCardScanOnServer,
+  resolveCardToken,
   resolvePublicCardRewardSnapshot,
   revokeServerCard,
   setServerCardRewardSnapshot,
@@ -47,6 +52,24 @@ import {
   updateServerCard,
   type PublicCardRewardSnapshot,
 } from './src/server/cardEngine';
+import {
+  ALLOWED_FUNNEL_EVENTS,
+  BREVO_DAILY_LIMIT,
+  checkEmailRateLimit,
+  disconnectBrevoConnection,
+  getAdminSupabase,
+  getBusinessEmailAvailability,
+  getOwnerEmailState,
+  processQueuedEmails,
+  recordFunnelEvent,
+  redactSecrets,
+  resolveOwnerAccountStatus,
+  saveEmailWizardDraft,
+  sendTransactionalEmailViaBrevo,
+  setBusinessEmailAssignment,
+  testAndConnectBrevo,
+  updateOwnerEmailMode,
+} from './src/server/emailService';
 import type { BusinessSiteRecord } from './src/types/index';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -96,33 +119,68 @@ function isSafeHttpsUrl(rawUrl: string): boolean {
 function getProviderConfiguration() {
   const whatsappToken = process.env.WHATSAPP_CLOUD_TOKEN?.trim();
   const whatsappPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const smsUrl = process.env.SMS_GATEWAY_URL?.trim();
-  const smsKey = process.env.SMS_GATEWAY_API_KEY?.trim();
   const resendKey = process.env.RESEND_API_KEY?.trim();
 
   const whatsappConfigured = Boolean(whatsappToken && whatsappPhoneId);
-  const smsConfigured = Boolean(smsUrl && smsKey && isSafeHttpsUrl(smsUrl));
   const emailConfigured = Boolean(resendKey);
 
   return {
     whatsappConfigured,
-    smsConfigured,
     emailConfigured,
-    anyConfigured: whatsappConfigured || smsConfigured || emailConfigured,
+    anyConfigured: whatsappConfigured || emailConfigured,
     channels: {
       whatsapp: {
         configured: whatsappConfigured,
         provider: whatsappConfigured ? 'meta_whatsapp_cloud' : 'wa_me_handoff',
       },
-      sms: {
-        configured: smsConfigured,
-        provider: smsConfigured ? 'http_sms_gateway' : 'sms_uri_handoff',
-      },
       email: {
         configured: emailConfigured,
-        provider: emailConfigured ? 'resend_api' : 'mailto_handoff',
+        provider: emailConfigured ? 'brevo_byo_api' : 'brevo_byo_api',
       },
     },
+  };
+}
+
+function isOwnerRoleName(rawRole?: string | null): boolean {
+  const normalized = (rawRole || '').trim().toLowerCase();
+  return (
+    normalized === 'owner' ||
+    normalized === 'proprietaire' ||
+    normalized === 'propriétaire' ||
+    normalized === 'admin_owner'
+  );
+}
+
+interface AuthedRequest extends Request {
+  authUserId?: string;
+  actingStaffClaims?: {
+    staffId: string;
+    staffName: string;
+    role: string;
+    roleRank: number;
+    businessId: string;
+    branchId?: string;
+  };
+}
+
+function extractActingStaffClaims(req: Request): {
+  present: boolean;
+  valid: boolean;
+  claims?: AuthedRequest['actingStaffClaims'];
+} {
+  const raw = req.headers['x-acting-staff-token'];
+  const token = typeof raw === 'string' ? raw.trim() : '';
+  if (!token) {
+    return { present: false, valid: true };
+  }
+  const verified = verifyActingStaffToken(token);
+  if (!verified.valid || !verified.claims) {
+    return { present: true, valid: false };
+  }
+  return {
+    present: true,
+    valid: true,
+    claims: verified.claims,
   };
 }
 
@@ -153,11 +211,217 @@ async function requireValidUserIfConfigured(
       res.status(401).json({ ok: false, error: 'Invalid or expired session token' });
       return;
     }
-    (req as Request & { authUserId?: string }).authUserId = data.user.id;
+    (req as AuthedRequest).authUserId = data.user.id;
     next();
   } catch {
     res.status(401).json({ ok: false, error: 'Failed to validate session token' });
   }
+}
+
+async function requireOwnerSession(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  await requireValidUserIfConfigured(req, res, async () => {
+    const authedReq = req as AuthedRequest;
+    const acting = extractActingStaffClaims(req);
+    if (acting.present && !acting.valid) {
+      res.status(401).json({ ok: false, errorCode: 'owner_required', error: 'Invalid acting staff session.' });
+      return;
+    }
+    if (acting.present && acting.claims && !isOwnerRoleName(acting.claims.role)) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'owner_required',
+        error: 'Only the business owner can configure email integrations.',
+      });
+      return;
+    }
+    const headerOwner = typeof req.headers['x-owner-user-id'] === 'string' ? req.headers['x-owner-user-id'].trim() : '';
+    const ownerUserId = authedReq.authUserId || headerOwner || 'demo-owner';
+    const ownerCheck = await resolveOwnerAccountStatus(ownerUserId);
+    if (!ownerCheck.isOwner) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'owner_required',
+        error: 'Active owner account required.',
+      });
+      return;
+    }
+    authedReq.authUserId = ownerUserId;
+    next();
+  });
+}
+
+async function resolveBusinessAuthorization(params: {
+  req: Request;
+  businessId: string;
+  requiredPermission?: 'email_send';
+}): Promise<{
+  allowed: boolean;
+  statusCode?: number;
+  errorCode?: string;
+  error?: string;
+  ownerUserId: string;
+  businessName: string;
+  staffId: string | null;
+}> {
+  const authedReq = params.req as AuthedRequest;
+  const acting = extractActingStaffClaims(params.req);
+  if (acting.present && !acting.valid) {
+    return {
+      allowed: false,
+      statusCode: 401,
+      errorCode: 'permission_denied',
+      error: 'Invalid or expired acting staff token.',
+      ownerUserId: '',
+      businessName: 'Atrium',
+      staffId: null,
+    };
+  }
+  if (acting.present && acting.claims && acting.claims.businessId !== params.businessId) {
+    return {
+      allowed: false,
+      statusCode: 403,
+      errorCode: 'permission_denied',
+      error: 'Cross-business action rejected.',
+      ownerUserId: '',
+      businessName: 'Atrium',
+      staffId: null,
+    };
+  }
+
+  const admin = getAdminSupabase();
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const headerOwner =
+    typeof params.req.headers['x-owner-user-id'] === 'string'
+      ? params.req.headers['x-owner-user-id'].trim()
+      : '';
+  let ownerUserId = authedReq.authUserId || headerOwner || 'demo-owner';
+  let businessName = 'Atrium';
+
+  if (admin && UUID_RE.test(params.businessId)) {
+    const { data: bizRow } = await admin
+      .from('businesses')
+      .select('id, account_id, name')
+      .eq('id', params.businessId)
+      .is('deleted_at', null)
+      .maybeSingle();
+
+    if (bizRow) {
+      ownerUserId = String(bizRow.account_id);
+      if (typeof bizRow.name === 'string' && bizRow.name.trim()) {
+        businessName = bizRow.name.trim();
+      }
+      if (authedReq.authUserId && authedReq.authUserId !== ownerUserId) {
+        // Check active staff membership for logged-in staff user
+        const { data: memberRow } = await admin
+          .from('staff')
+          .select('id, role, status, is_active')
+          .eq('business_id', params.businessId)
+          .eq('user_id', authedReq.authUserId)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (!memberRow || memberRow.is_active === false || memberRow.status === 'frozen' || memberRow.status === 'terminated') {
+          return {
+            allowed: false,
+            statusCode: 403,
+            errorCode: 'permission_denied',
+            error: 'Not an active member of this business.',
+            ownerUserId,
+            businessName,
+            staffId: null,
+          };
+        }
+        if (params.requiredPermission && !isOwnerRoleName(String(memberRow.role || ''))) {
+          const { data: rbacRow } = await admin
+            .from('rbac_role_permissions')
+            .select('allowed')
+            .eq('business_id', params.businessId)
+            .eq('role_key', String(memberRow.role || '').toLowerCase())
+            .eq('resource', params.requiredPermission)
+            .is('deleted_at', null)
+            .maybeSingle();
+          if (rbacRow && rbacRow.allowed === false) {
+            return {
+              allowed: false,
+              statusCode: 403,
+              errorCode: 'permission_denied',
+              error: 'Your role does not have email sending permission.',
+              ownerUserId,
+              businessName,
+              staffId: String(memberRow.id),
+            };
+          }
+        }
+        return {
+          allowed: true,
+          ownerUserId,
+          businessName,
+          staffId: String(memberRow.id),
+        };
+      }
+    }
+  }
+
+  // Verify acting staff token active status & RBAC permission
+  if (acting.present && acting.claims) {
+    if (admin && UUID_RE.test(params.businessId) && UUID_RE.test(acting.claims.staffId)) {
+      const { data: stRow } = await admin
+        .from('staff')
+        .select('id, role, status, is_active')
+        .eq('id', acting.claims.staffId)
+        .eq('business_id', params.businessId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (!stRow || stRow.is_active === false || stRow.status === 'frozen' || stRow.status === 'terminated') {
+        return {
+          allowed: false,
+          statusCode: 403,
+          errorCode: 'permission_denied',
+          error: 'Staff membership is inactive.',
+          ownerUserId,
+          businessName,
+          staffId: acting.claims.staffId,
+        };
+      }
+      if (params.requiredPermission && !isOwnerRoleName(acting.claims.role)) {
+        const { data: rbacRow } = await admin
+          .from('rbac_role_permissions')
+          .select('allowed')
+          .eq('business_id', params.businessId)
+          .eq('role_key', acting.claims.role.toLowerCase())
+          .eq('resource', params.requiredPermission)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (rbacRow && rbacRow.allowed === false) {
+          return {
+            allowed: false,
+            statusCode: 403,
+            errorCode: 'permission_denied',
+            error: 'Your role does not have email sending permission.',
+            ownerUserId,
+            businessName,
+            staffId: acting.claims.staffId,
+          };
+        }
+      }
+    }
+    return {
+      allowed: true,
+      ownerUserId,
+      businessName,
+      staffId: acting.claims.staffId,
+    };
+  }
+
+  return {
+    allowed: true,
+    ownerUserId,
+    businessName,
+    staffId: null,
+  };
 }
 
 export interface AutoIdPayload {
@@ -330,7 +594,7 @@ async function createApp() {
       return;
     }
 
-    if (channel !== 'whatsapp' && channel !== 'sms' && channel !== 'email') {
+    if (channel !== 'whatsapp' && channel !== 'email') {
       res.status(400).json({ ok: false, error: 'Unsupported dispatch channel' });
       return;
     }
@@ -453,58 +717,6 @@ async function createApp() {
         });
         return;
       }
-
-      // SMS channel
-      const smsUrl = process.env.SMS_GATEWAY_URL?.trim();
-      const smsKey = process.env.SMS_GATEWAY_API_KEY?.trim();
-      if (!smsUrl || !smsKey || !isSafeHttpsUrl(smsUrl)) {
-        res.json({
-          ok: false,
-          configured: false,
-          status: 'handoff_required',
-          providerName: 'sms_uri_handoff',
-          errorCode: 'PROVIDER_NOT_CONFIGURED',
-          errorMessage: 'SMS gateway not configured on server',
-        });
-        return;
-      }
-      const upstream = await fetch(smsUrl, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${smsKey}`,
-          'X-API-Key': smsKey,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          to: cleanRecipient,
-          message: cleanBody,
-          language: cleanLang,
-          metadata: { businessId, partyId },
-        }),
-      });
-      const data = (await upstream.json().catch(() => ({}))) as {
-        id?: string;
-        messageId?: string;
-        error?: string;
-      };
-      if (!upstream.ok) {
-        res.status(502).json({
-          ok: false,
-          configured: true,
-          status: 'failed',
-          providerName: 'http_sms_gateway',
-          errorCode: String(upstream.status),
-          errorMessage: data?.error || 'SMS gateway rejected request',
-        });
-        return;
-      }
-      res.json({
-        ok: true,
-        configured: true,
-        status: 'sent',
-        providerName: 'http_sms_gateway',
-        providerMessageId: data?.messageId || data?.id || `sms_${Date.now()}`,
-      });
     } catch (err) {
       res.status(500).json({
         ok: false,
@@ -607,12 +819,12 @@ async function createApp() {
       }
     }
 
-    // Resend / generic SMS HTTP webhook shape
+    // Email webhook shape
     if (normalizedEvents.length === 0 && typeof payload.type === 'string') {
       const dataObj = (payload.data || {}) as Record<string, unknown>;
       const rawType = payload.type.toLowerCase();
       normalizedEvents.push({
-        provider: rawType.startsWith('email.') ? 'resend_api' : 'http_sms_gateway',
+        provider: rawType.startsWith('email.') ? 'resend_api' : 'brevo_email',
         messageId:
           typeof dataObj.email_id === 'string'
             ? dataObj.email_id
@@ -629,7 +841,7 @@ async function createApp() {
     } else if (normalizedEvents.length === 0 && typeof payload.messageId === 'string') {
       const st = String(payload.status || 'delivered').toLowerCase();
       normalizedEvents.push({
-        provider: typeof payload.provider === 'string' ? payload.provider : 'http_sms_gateway',
+        provider: typeof payload.provider === 'string' ? payload.provider : 'email_gateway',
         messageId: payload.messageId,
         status: st === 'failed' || st === 'read' || st === 'sent' ? st : 'delivered',
         recipient: typeof payload.recipient === 'string' ? payload.recipient : undefined,
@@ -1120,19 +1332,316 @@ async function createApp() {
   });
 
   // =========================================================================
+  // BREVO EMAIL INTEGRATIONS (OWNER-ONLY) & RBAC-PROTECTED EMAIL DISPATCH
+  // =========================================================================
+  app.get('/api/integrations/email', requireOwnerSession, async (req, res) => {
+    try {
+      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const state = await getOwnerEmailState(ownerUserId);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.json({ ok: true, state });
+    } catch (err) {
+      console.error('[Email Integration GET] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'network_error', error: 'Unable to load email settings.' });
+    }
+  });
+
+  app.put('/api/integrations/email/draft', requireOwnerSession, async (req, res) => {
+    try {
+      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const body = (req.body || {}) as Record<string, unknown>;
+      const step = body.wizardStep === 3 ? 3 : body.wizardStep === 2 ? 2 : 1;
+      const draft = body.draft && typeof body.draft === 'object' ? (body.draft as Record<string, unknown>) : {};
+      const connection = await saveEmailWizardDraft({
+        ownerUserId,
+        connectionId: typeof body.connectionId === 'string' ? body.connectionId : null,
+        wizardStep: step,
+        draft: {
+          brevoOpened: Boolean(draft.brevoOpened),
+          alreadyHasAccount: Boolean(draft.alreadyHasAccount),
+          senderName: typeof draft.senderName === 'string' ? draft.senderName : '',
+          senderEmail: typeof draft.senderEmail === 'string' ? draft.senderEmail : '',
+          replyToEmail: typeof draft.replyToEmail === 'string' ? draft.replyToEmail : '',
+        },
+      });
+      res.json({ ok: true, connection });
+    } catch (err) {
+      console.error('[Email Integration DRAFT] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'network_error', error: 'Unable to save setup progress.' });
+    }
+  });
+
+  app.post('/api/integrations/email/test-connect', requireOwnerSession, async (req, res) => {
+    try {
+      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const body = (req.body || {}) as Record<string, unknown>;
+      const result = await testAndConnectBrevo({
+        ownerUserId,
+        connectionId: typeof body.connectionId === 'string' ? body.connectionId : null,
+        senderName: typeof body.senderName === 'string' ? body.senderName : '',
+        senderEmail: typeof body.senderEmail === 'string' ? body.senderEmail : '',
+        replyToEmail: typeof body.replyToEmail === 'string' ? body.replyToEmail : '',
+        apiKey: typeof body.apiKey === 'string' ? body.apiKey : '',
+        businessIds: Array.isArray(body.businessIds)
+          ? body.businessIds.filter((v): v is string => typeof v === 'string')
+          : undefined,
+      });
+      res.status(result.ok ? 200 : 400).json(result);
+    } catch (err) {
+      console.error('[Email Integration TEST-CONNECT] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'network_error' });
+    }
+  });
+
+  app.post('/api/integrations/email/test-send', requireOwnerSession, async (req, res) => {
+    try {
+      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const body = (req.body || {}) as Record<string, unknown>;
+      const toEmail = typeof body.toEmail === 'string' ? body.toEmail.trim() : '';
+      const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : 'default';
+      const businessName = typeof body.businessName === 'string' && body.businessName.trim() ? body.businessName.trim() : 'Atrium';
+      const locale = body.locale === 'ar' ? 'ar' : body.locale === 'en' ? 'en' : 'fr';
+      const sent = await sendTransactionalEmailViaBrevo({
+        ownerUserId,
+        actorUserId: ownerUserId,
+        businessName,
+        payload: {
+          businessId,
+          branchId: typeof body.branchId === 'string' ? body.branchId : null,
+          toEmail,
+          toName: typeof body.toName === 'string' ? body.toName : undefined,
+          subject:
+            locale === 'ar'
+              ? 'رسالة اختبار من بريدك التجاري'
+              : locale === 'en'
+              ? 'Test email from your Brevo connection'
+              : 'E-mail test depuis votre connexion Brevo',
+          bodyText:
+            locale === 'ar'
+              ? 'تم إعداد البريد الإلكتروني بنجاح. رسائلك تصل الآن باسم مؤسستك.'
+              : locale === 'en'
+              ? 'Your Brevo email connection is verified and active. Client emails will be delivered from your sender address.'
+              : 'Votre connexion Brevo est vérifiée et active. Vos e-mails clients seront envoyés depuis votre adresse professionnelle.',
+          isTestToSelf: true,
+          locale,
+        },
+      });
+      res.status(sent.ok ? 200 : 400).json(sent);
+    } catch (err) {
+      console.error('[Email Integration TEST-SEND] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, status: 'failed', errorCode: 'network_error' });
+    }
+  });
+
+  app.put('/api/integrations/email/mode', requireOwnerSession, async (req, res) => {
+    try {
+      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const body = (req.body || {}) as Record<string, unknown>;
+      const state = await updateOwnerEmailMode({
+        ownerUserId,
+        useOneConnectionForAll: Boolean(body.useOneConnectionForAll),
+        defaultConnectionId:
+          typeof body.defaultConnectionId === 'string' ? body.defaultConnectionId : null,
+      });
+      res.json({ ok: true, state });
+    } catch (err) {
+      console.error('[Email Integration MODE] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'network_error' });
+    }
+  });
+
+  app.put('/api/integrations/email/assignments', requireOwnerSession, async (req, res) => {
+    try {
+      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const body = (req.body || {}) as Record<string, unknown>;
+      const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+      const connectionId = typeof body.connectionId === 'string' ? body.connectionId.trim() : '';
+      if (!businessId || !connectionId) {
+        res.status(400).json({ ok: false, errorCode: 'invalid_input' });
+        return;
+      }
+      const state = await setBusinessEmailAssignment({
+        ownerUserId,
+        businessId,
+        branchId: typeof body.branchId === 'string' ? body.branchId : null,
+        connectionId,
+      });
+      res.json({ ok: true, state });
+    } catch (err) {
+      console.error('[Email Integration ASSIGN] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'network_error' });
+    }
+  });
+
+  app.delete('/api/integrations/email/:connectionId', requireOwnerSession, async (req, res) => {
+    try {
+      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const connectionId = String(req.params.connectionId || '').trim();
+      if (!connectionId) {
+        res.status(400).json({ ok: false, errorCode: 'invalid_input' });
+        return;
+      }
+      await disconnectBrevoConnection({ ownerUserId, connectionId });
+      const state = await getOwnerEmailState(ownerUserId);
+      res.json({ ok: true, state });
+    } catch (err) {
+      console.error('[Email Integration DELETE] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'network_error' });
+    }
+  });
+
+  // Safe email availability endpoint for both owner and authorized staff (zero secrets)
+  app.get('/api/email/availability', requireValidUserIfConfigured, async (req, res) => {
+    try {
+      const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : 'default';
+      const branchId = typeof req.query.branchId === 'string' ? req.query.branchId.trim() : null;
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, errorCode: authz.errorCode, error: authz.error });
+        return;
+      }
+      const availability = await getBusinessEmailAvailability({
+        ownerUserId: authz.ownerUserId,
+        businessId,
+        branchId,
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.json({ ok: true, ...availability });
+    } catch (err) {
+      console.error('[Email Availability] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'network_error' });
+    }
+  });
+
+  // RBAC-protected transactional email endpoint (supports <= 20 MB PDF attachment via base64)
+  app.post(
+    '/api/email/send',
+    express.json({ limit: '28mb' }),
+    requireValidUserIfConfigured,
+    async (req, res) => {
+      try {
+        const body = (req.body || {}) as Record<string, unknown>;
+        const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+        if (!businessId) {
+          res.status(400).json({ ok: false, status: 'failed', errorCode: 'invalid_input' });
+          return;
+        }
+        const authz = await resolveBusinessAuthorization({
+          req,
+          businessId,
+          requiredPermission: 'email_send',
+        });
+        if (!authz.allowed) {
+          res.status(authz.statusCode || 403).json({
+            ok: false,
+            status: 'failed',
+            errorCode: authz.errorCode || 'permission_denied',
+            error: authz.error,
+          });
+          return;
+        }
+
+        const rateKey = `${businessId}:${authz.staffId || authz.ownerUserId}`;
+        const rl = checkEmailRateLimit(rateKey, 30);
+        if (!rl.allowed) {
+          res.setHeader('Retry-After', String(rl.retryAfterSec));
+          res.status(429).json({
+            ok: false,
+            status: 'failed',
+            errorCode: 'rate_limited',
+            retryAfterSec: rl.retryAfterSec,
+          });
+          return;
+        }
+
+        const origin =
+          process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+        const result = await sendTransactionalEmailViaBrevo({
+          ownerUserId: authz.ownerUserId,
+          actorUserId: (req as AuthedRequest).authUserId || authz.ownerUserId,
+          actorStaffId: authz.staffId,
+          businessName:
+            typeof body.businessName === 'string' && body.businessName.trim()
+              ? body.businessName.trim()
+              : authz.businessName,
+          payload: {
+            businessId,
+            branchId: typeof body.branchId === 'string' ? body.branchId : null,
+            partyId: typeof body.partyId === 'string' ? body.partyId : null,
+            toEmail: typeof body.toEmail === 'string' ? body.toEmail : '',
+            toName: typeof body.toName === 'string' ? body.toName : undefined,
+            subject: typeof body.subject === 'string' ? body.subject : '',
+            bodyText: typeof body.bodyText === 'string' ? body.bodyText : '',
+            bodyHtml: typeof body.bodyHtml === 'string' ? body.bodyHtml : undefined,
+            isTestToSelf: Boolean(body.isTestToSelf),
+            isAutomatedReminder: Boolean(body.isAutomatedReminder),
+            cardToken: typeof body.cardToken === 'string' ? body.cardToken : null,
+            cardCodeText: typeof body.cardCodeText === 'string' ? body.cardCodeText : null,
+            cardPdfBase64: typeof body.cardPdfBase64 === 'string' ? body.cardPdfBase64 : null,
+            cardPdfFilename: typeof body.cardPdfFilename === 'string' ? body.cardPdfFilename : null,
+            origin,
+            locale: body.locale === 'ar' ? 'ar' : body.locale === 'en' ? 'en' : 'fr',
+          },
+        });
+
+        res.status(result.ok ? 200 : result.errorCode === 'daily_limit_reached' ? 429 : 400).json(result);
+      } catch (err) {
+        console.error('[Email Send] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+        res.status(500).json({ ok: false, status: 'failed', errorCode: 'network_error' });
+      }
+    }
+  );
+
+  app.post('/api/email/queue/process', requireOwnerSession, async (req, res) => {
+    try {
+      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const summary = await processQueuedEmails({ ownerUserId });
+      res.json({ ok: true, ...summary, dailyLimit: BREVO_DAILY_LIMIT });
+    } catch (err) {
+      console.error('[Email Queue] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'network_error' });
+    }
+  });
+
+  app.post('/api/funnel/track', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const eventName = typeof body.eventName === 'string' ? body.eventName.trim() : '';
+    if (!ALLOWED_FUNNEL_EVENTS.has(eventName)) {
+      res.status(400).json({ ok: false, error: 'Unsupported funnel event' });
+      return;
+    }
+    const acting = extractActingStaffClaims(req);
+    const authed = req as AuthedRequest;
+    await recordFunnelEvent({
+      accountId: authed.authUserId || (typeof body.accountId === 'string' ? body.accountId : null),
+      businessId: typeof body.businessId === 'string' ? body.businessId : null,
+      userId: authed.authUserId || null,
+      staffId: acting.claims?.staffId || null,
+      eventName,
+      metadata: body.metadata && typeof body.metadata === 'object' ? (body.metadata as Record<string, unknown>) : {},
+    });
+    res.json({ ok: true });
+  });
+
+  // =========================================================================
   // ATRIUM BRANDED CLIENT CARDS (80 TEMPLATES, HASHED TOKENS, SCAN RESOLVE)
   // =========================================================================
   app.get('/api/card-templates', (_req, res) => {
     res.json({ ok: true, templates: listAllServerCardTemplates() });
   });
 
-  app.post('/api/cards', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/cards', requireValidUserIfConfigured, async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
     const clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
     const clientName = typeof body.clientName === 'string' ? body.clientName.trim() : '';
     if (!businessId || !clientId || !clientName) {
       res.status(400).json({ ok: false, error: 'Missing businessId, clientId, or clientName' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
     }
     const origin =
@@ -1170,6 +1679,7 @@ async function createApp() {
       ok: true,
       deduplicated: issued.deduplicated,
       card: safeCard,
+      plainToken: issued.plainToken,
       shortUrl: issued.shortUrl,
     });
   });
@@ -1233,8 +1743,18 @@ async function createApp() {
     res.json({ ok: true, card: safeCard });
   });
 
-  app.post('/api/cards/:id/reissue', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/cards/:id/reissue', requireValidUserIfConfigured, async (req, res) => {
     const id = String(req.params.id || '');
+    const existing = getServerCardById(id);
+    if (!existing) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId: existing.businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
+      return;
+    }
     const origin =
       process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
     const result = reissueServerCard(
@@ -1247,7 +1767,190 @@ async function createApp() {
       return;
     }
     const { tokenHash: _omitHash, ...safeCard } = result.card;
-    res.json({ ok: true, card: safeCard, shortUrl: result.shortUrl });
+    res.json({ ok: true, card: safeCard, plainToken: result.plainToken, shortUrl: result.shortUrl });
+  });
+
+  // Regenerate token alias matching staff scanner spec
+  app.post('/api/cards/:id/regenerate', requireValidUserIfConfigured, async (req, res) => {
+    const id = String(req.params.id || '');
+    const existing = getServerCardById(id);
+    if (!existing) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId: existing.businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
+      return;
+    }
+    const origin =
+      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const result = reissueServerCard(
+      id,
+      (req as Request & { authUserId?: string }).authUserId || null,
+      origin
+    );
+    if (!result) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const { tokenHash: _omitHash, ...safeCard } = result.card;
+    res.json({ ok: true, card: safeCard, plainToken: result.plainToken, shortUrl: result.shortUrl });
+  });
+
+  // Staff-authenticated card scan (URL / token / barcode / NFC UID + rate limit + log + enrichment)
+  app.post('/api/cards/scan', requireValidUserIfConfigured, async (req, res) => {
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      '127.0.0.1';
+    const rl = checkCardScanRateLimit(`cards_scan:${ip}`, 120);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many scan lookups. Please wait.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const branchId = typeof body.branchId === 'string' ? body.branchId.trim() : null;
+    const rawValue = typeof body.value === 'string' ? body.value.trim() : '';
+    const channel =
+      body.channel === 'barcode' || body.channel === 'nfc_uid' || body.channel === 'nfc_ndef'
+        ? body.channel
+        : 'qr';
+
+    if (!businessId || !rawValue) {
+      res.status(400).json({ ok: false, error: 'Missing businessId or scan value' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
+      return;
+    }
+
+    let matchedCard = null as Awaited<ReturnType<typeof resolveCardToken>>['card'] | null;
+    if (channel === 'qr' || channel === 'nfc_ndef') {
+      const unified = await resolveCardToken(rawValue, businessId);
+      if (unified.found && unified.card) {
+        matchedCard = unified.card;
+      }
+    }
+    if (!matchedCard) {
+      const legacyResolved = resolveCardScanOnServer({
+        channel,
+        value: rawValue,
+        businessId,
+        actorId: (req as AuthedRequest).authUserId || authz.staffId || null,
+      });
+      if (!legacyResolved.found || !legacyResolved.card) {
+        await recordCardScanLog({
+          accountId: authz.ownerUserId,
+          businessId,
+          branchId,
+          cardId: null,
+          staffId: authz.staffId,
+          scanChannel: channel,
+          scanResult: 'unknown',
+          isCheckin: false,
+        });
+        res.status(404).json({
+          ok: false,
+          found: false,
+          valid: false,
+          status: 'unknown',
+          message: 'Card no longer valid',
+        });
+        return;
+      }
+      matchedCard = getServerCardById(legacyResolved.card.id);
+    }
+
+    if (!matchedCard || matchedCard.businessId !== businessId) {
+      res.status(404).json({
+        ok: false,
+        found: false,
+        valid: false,
+        status: 'unknown',
+        message: 'Card no longer valid',
+      });
+      return;
+    }
+
+    const enrichment = await enrichCardScanForStaff({ card: matchedCard, businessId });
+    const scanResult =
+      matchedCard.status === 'revoked' || matchedCard.status === 'lost'
+        ? 'revoked'
+        : enrichment.statusBadge === 'Suspended'
+        ? 'suspended'
+        : enrichment.statusBadge === 'Expired'
+        ? 'expired'
+        : enrichment.statusBadge === 'Unpaid'
+        ? 'unpaid'
+        : 'valid';
+
+    await recordCardScanLog({
+      accountId: matchedCard.tenantId,
+      businessId,
+      branchId,
+      cardId: matchedCard.id,
+      staffId: authz.staffId,
+      scanChannel: channel,
+      scanResult,
+      isCheckin: false,
+    });
+
+    const { tokenHash: _omitHash, ...safeCard } = matchedCard;
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({
+      ok: true,
+      found: true,
+      valid: scanResult === 'valid',
+      status: scanResult,
+      statusBadge: enrichment.statusBadge,
+      card: safeCard,
+      member: {
+        clientId: matchedCard.clientId,
+        clientName: matchedCard.clientName,
+        planName: enrichment.planName,
+        expiryDate: enrichment.expiryDate,
+        balanceDzd: enrichment.balanceDzd,
+        photoUrl: enrichment.photoUrl,
+      },
+    });
+  });
+
+  // Persisted 60-second double-scan check-in guard
+  app.post('/api/cards/:id/checkin', requireValidUserIfConfigured, async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    const card = getServerCardById(id);
+    if (!card) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId: card.businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const result = await recordCardCheckinWithCooldown({
+      cardId: card.id,
+      businessId: card.businessId,
+      tenantId: card.tenantId,
+      staffId: authz.staffId,
+      branchId: typeof body.branchId === 'string' ? body.branchId : null,
+      scanChannel: typeof body.scanChannel === 'string' ? body.scanChannel : 'qr',
+    });
+    if (result.blocked) {
+      res.status(429).json({ ok: false, ...result });
+      return;
+    }
+    if (!result.allowed) {
+      res.status(400).json({ ok: false, ...result });
+      return;
+    }
+    res.json({ ok: true, ...result });
   });
 
   app.get('/api/cards/:id/render', requireValidUserIfConfigured, (req, res) => {
@@ -1371,6 +2074,67 @@ async function createApp() {
       const msg = err instanceof Error ? err.message : 'Network dispatch failed';
       res.json({ ok: false, httpStatus: 502, snippet: msg.slice(0, 180) });
     }
+  });
+
+  // Public card preview JSON API (non-sensitive only; revoked/rotated returns Card no longer valid)
+  app.get('/api/cards/public/:token', async (req, res) => {
+    const token = String(req.params.token || '').trim();
+    const resolved = await resolveCardToken(token);
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!resolved.found || !resolved.card || resolved.status === 'revoked') {
+      res.status(resolved.status === 'revoked' ? 410 : 404).json({
+        ok: false,
+        valid: false,
+        status: resolved.status,
+        message: 'Card no longer valid',
+      });
+      return;
+    }
+    const rewardSnapshot = await resolvePublicCardRewardSnapshot(token);
+    res.json({
+      ok: true,
+      valid: resolved.valid,
+      status: resolved.status,
+      card: {
+        displayName: resolved.card.displayName,
+        cardNumberMasked: `${resolved.card.cardNumber.slice(0, 4)} •••• ${resolved.card.cardNumber.slice(-4)}`,
+        templateKey: resolved.card.templateKey,
+        validUntil: resolved.card.validUntil,
+        rotation: resolved.card.rotation,
+      },
+      rewardSnapshot: rewardSnapshot
+        ? {
+            qrPublicVisibility: rewardSnapshot.qrPublicVisibility,
+            pointsBalance: rewardSnapshot.qrPublicVisibility === 'points_stamps_only' ? rewardSnapshot.pointsBalance : undefined,
+            stampsCount: rewardSnapshot.qrPublicVisibility === 'points_stamps_only' ? rewardSnapshot.stampsCount : undefined,
+          }
+        : null,
+    });
+  });
+
+  // Dynamic public QR PNG for email embedding (never stored in Supabase Storage)
+  app.get('/c/:token/qr.png', async (req, res) => {
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      '127.0.0.1';
+    const rl = checkCardScanRateLimit(`qr_png:${ip}`, 180);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).send('Too many requests');
+      return;
+    }
+    const token = String(req.params.token || '').trim();
+    const origin =
+      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const pngBuffer = await generateCardQrPngBuffer({ token, origin });
+    if (!pngBuffer) {
+      res.status(404).json({ ok: false, message: 'Card no longer valid' });
+      return;
+    }
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(pngBuffer);
   });
 
   // Public QR short-URL landing route (/c/:token) — zero sensitive PII

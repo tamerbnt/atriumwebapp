@@ -1,3 +1,4 @@
+import { normalizePhoneNumber } from './phoneNumber';
 import { validateAlgerianPhone } from './logisticsRules';
 import { readUnifiedOrLegacyArray } from '../lib/unifiedCategoryStore';
 import type {
@@ -36,20 +37,43 @@ import type {
 
 export interface NormalizedCrmPhone {
   valid: boolean;
-  operator: 'Mobilis' | 'Djezzy' | 'Ooredoo' | 'Fixe' | 'Unknown';
+  operator: 'Mobilis' | 'Djezzy' | 'Ooredoo' | 'Fixe' | 'International' | 'Unknown';
   formatted: string;
   local10: string | null;
   e164: string | null;
+  waDigits?: string | null;
+  whatsappReady?: boolean;
 }
 
 /**
- * Reuses `validateAlgerianPhone` from logisticsRules.ts and derives both
- * 10-digit local (`0XXXXXXXXX`) and canonical E.164 (`+213XXXXXXXXX`) forms.
+ * Normalizes Algerian (`05`/`06`/`07`) and valid international numbers via `libphonenumber-js`,
+ * keeping backward compatibility with `validateAlgerianPhone` for DZ operator identification.
  */
 export function normalizeAlgerianPhoneForCrm(rawPhone?: string | null): NormalizedCrmPhone {
   const raw = String(rawPhone || '').trim();
   if (!raw) {
-    return { valid: false, operator: 'Unknown', formatted: '', local10: null, e164: null };
+    return {
+      valid: false,
+      operator: 'Unknown',
+      formatted: '',
+      local10: null,
+      e164: null,
+      waDigits: null,
+      whatsappReady: false,
+    };
+  }
+
+  const normalized = normalizePhoneNumber(raw, 'DZ');
+  if (normalized.valid && normalized.e164) {
+    return {
+      valid: true,
+      operator: normalized.operator,
+      formatted: normalized.formatted,
+      local10: normalized.local,
+      e164: normalized.e164,
+      waDigits: normalized.waDigits,
+      whatsappReady: normalized.whatsappReady,
+    };
   }
 
   const check = validateAlgerianPhone(raw);
@@ -60,6 +84,8 @@ export function normalizeAlgerianPhoneForCrm(rawPhone?: string | null): Normaliz
       formatted: raw,
       local10: null,
       e164: null,
+      waDigits: null,
+      whatsappReady: false,
     };
   }
 
@@ -71,6 +97,8 @@ export function normalizeAlgerianPhoneForCrm(rawPhone?: string | null): Normaliz
     formatted: check.formatted,
     local10,
     e164,
+    waDigits: e164.replace(/^\+/, ''),
+    whatsappReady: check.operator !== 'Fixe',
   };
 }
 
@@ -222,7 +250,6 @@ export function planPartyMerge(
     walletBalanceCentimes: mergedWalletCentimes,
     loyaltyPoints: mergedPoints,
     optOutAll: targetParty.optOutAll || sourceParty.optOutAll,
-    consentSms: targetParty.consentSms && sourceParty.consentSms,
     consentWhatsapp: targetParty.consentWhatsapp && sourceParty.consentWhatsapp,
     consentEmail: targetParty.consentEmail && sourceParty.consentEmail,
     tags: Array.from(new Set([...(targetParty.tags || []), ...(sourceParty.tags || [])])),
@@ -261,49 +288,109 @@ export function getDefaultCrmMessageTemplates(
     Omit<CrmMessageTemplate, 'id' | 'accountId' | 'businessId' | 'isActive' | 'isSystem' | 'createdAt' | 'updatedAt'>
   > = [
     {
-      code: 'PAYMENT_FOLLOWUP',
+      code: 'REMINDER',
       channel: 'whatsapp',
-      name: 'Relance Règlement / Facture',
-      subjectFr: 'Rappel facture {{doc_number}}',
-      subjectAr: 'تذكير بالفاتورة {{doc_number}}',
-      subjectEn: 'Invoice reminder {{doc_number}}',
+      name: 'Reminder / Renewal',
+      subjectFr: 'Rappel — {{business_name}}',
+      subjectAr: 'تذكير — {{business_name}}',
+      subjectEn: 'Reminder — {{business_name}}',
       bodyFr:
-        'Bonjour {{name}}, sauf erreur de notre part, la pièce {{doc_number}} d’un montant de {{amount}} reste due pour le {{due_date}}. — {{business_name}}',
+        'Bonjour {client_name}, petit rappel concernant votre échéance du {due_date} ({amount}). Votre carte : {card_link}',
       bodyAr:
-        'مرحباً {{name}}، نود تذكيركم بأن الفاتورة رقم {{doc_number}} بمبلغ {{amount}} مستحقة بتاريخ {{due_date}}. — {{business_name}}',
+        'مرحباً {client_name}، تذكير لطيف بخصوص موعدكم بتاريخ {due_date} (المبلغ: {amount}). رابط بطاقتكم: {card_link}',
       bodyEn:
-        'Hello {{name}}, friendly reminder that document {{doc_number}} for {{amount}} is due on {{due_date}}. — {{business_name}}',
-      variables: ['name', 'doc_number', 'amount', 'due_date', 'business_name'],
+        'Hello {client_name}, friendly reminder for {due_date} ({amount}). Your card: {card_link}',
+      variables: ['client_name', 'due_date', 'amount', 'card_link'],
     },
     {
-      code: 'APPOINTMENT_REMINDER',
-      channel: 'sms',
-      name: 'Confirmation / Rappel Rendez-vous',
-      subjectFr: 'Rappel rendez-vous',
-      subjectAr: 'تذكير بالموعد',
-      subjectEn: 'Appointment reminder',
+      code: 'THANK_YOU',
+      channel: 'whatsapp',
+      name: 'Thank You',
+      subjectFr: 'Merci — {{business_name}}',
+      subjectAr: 'شكراً لكم — {{business_name}}',
+      subjectEn: 'Thank you — {{business_name}}',
       bodyFr:
-        'Bonjour {{name}}, votre rendez-vous chez {{business_name}} est confirmé le {{due_date}}. Contact : {{phone}}.',
+        'Merci {client_name} pour votre confiance ! Accédez à votre carte client ici : {card_link}',
       bodyAr:
-        'مرحباً {{name}}، تم تأكيد موعدكم لدى {{business_name}} بتاريخ {{due_date}}. للاستفسار: {{phone}}.',
+        'شكراً {client_name} على ثقتكم بنا! يمكنكم فتح بطاقتكم من هنا: {card_link}',
       bodyEn:
-        'Hello {{name}}, your appointment with {{business_name}} is confirmed for {{due_date}}. Contact: {{phone}}.',
-      variables: ['name', 'business_name', 'due_date', 'phone'],
+        'Thank you {client_name} for choosing us! Open your client card anytime: {card_link}',
+      variables: ['client_name', 'card_link'],
+    },
+    {
+      code: 'PAYMENT_DUE',
+      channel: 'whatsapp',
+      name: 'Payment Due',
+      subjectFr: 'Rappel règlement',
+      subjectAr: 'تذكير بالدفع',
+      subjectEn: 'Payment due',
+      bodyFr:
+        'Bonjour {client_name}, un solde de {amount} est attendu pour le {due_date}. Détails : {card_link}',
+      bodyAr:
+        'مرحباً {client_name}، يوجد مبلغ مستحق قدره {amount} بتاريخ {due_date}. التفاصيل: {card_link}',
+      bodyEn:
+        'Hello {client_name}, a balance of {amount} is due on {due_date}. Details: {card_link}',
+      variables: ['client_name', 'amount', 'due_date', 'card_link'],
+    },
+    {
+      code: 'READY_FOR_PICKUP',
+      channel: 'whatsapp',
+      name: 'Ready for Pickup',
+      subjectFr: 'Prêt pour retrait',
+      subjectAr: 'جاهز للاستلام',
+      subjectEn: 'Ready for pickup',
+      bodyFr:
+        'Bonjour {client_name}, votre commande est prête pour le retrait ! Votre pass : {card_link}',
+      bodyAr:
+        'مرحباً {client_name}، طلبكم جاهز للاستلام الآن! رابط البطاقة: {card_link}',
+      bodyEn:
+        'Hello {client_name}, your order is ready for pickup! Your pass: {card_link}',
+      variables: ['client_name', 'card_link'],
+    },
+    {
+      code: 'CARD_DELIVERY',
+      channel: 'whatsapp',
+      name: 'Card Delivery',
+      subjectFr: 'Votre carte client',
+      subjectAr: 'بطاقة العميل الخاصة بكم',
+      subjectEn: 'Your client card',
+      bodyFr:
+        'Bonjour {client_name}, voici votre carte client digitale : {card_link}',
+      bodyAr:
+        'مرحباً {client_name}، إليكم بطاقة العميل الرقمية الخاصة بكم: {card_link}',
+      bodyEn:
+        'Hello {client_name}, here is your digital client card: {card_link}',
+      variables: ['client_name', 'card_link'],
     },
     {
       code: 'WELCOME_ONBOARDING',
       channel: 'email',
-      name: 'Bienvenue & Fiche Client',
-      subjectFr: 'Bienvenue chez {{business_name}}',
-      subjectAr: 'مرحباً بكم في {{business_name}}',
-      subjectEn: 'Welcome to {{business_name}}',
+      name: 'Welcome & Client Card',
+      subjectFr: 'Bienvenue — Votre espace client',
+      subjectAr: 'مرحباً بكم — ملف العميل الخاص بكم',
+      subjectEn: 'Welcome — Your client profile',
       bodyFr:
-        'Bonjour {{name}},\n\nVotre dossier client est désormais actif chez {{business_name}}. Notre équipe reste joignable au {{phone}}.\n\nCordialement.',
+        'Bonjour {client_name},\n\nVotre dossier client est désormais actif. Vous pouvez consulter votre carte ici : {card_link}\n\nCordialement.',
       bodyAr:
-        'مرحباً {{name}}،\n\nتم تفعيل ملفكم لدى {{business_name}}. فريقنا في خدمتكم عبر الرقم {{phone}}.\n\nمع التحية.',
+        'مرحباً {client_name}،\n\nتم تفعيل ملفكم بنجاح. يمكنكم عرض بطاقتكم عبر الرابط: {card_link}\n\nمع التحية.',
       bodyEn:
-        'Hello {{name}},\n\nYour profile with {{business_name}} is now active. Reach us anytime at {{phone}}.\n\nBest regards.',
-      variables: ['name', 'business_name', 'phone'],
+        'Hello {client_name},\n\nYour client profile is now active. You can open your card anytime at {card_link}\n\nBest regards.',
+      variables: ['client_name', 'card_link'],
+    },
+    {
+      code: 'EMAIL_PAYMENT_DUE',
+      channel: 'email',
+      name: 'Payment Due (Email)',
+      subjectFr: 'Rappel d’échéance — {amount}',
+      subjectAr: 'تذكير بالدفع — {amount}',
+      subjectEn: 'Payment reminder — {amount}',
+      bodyFr:
+        'Bonjour {client_name},\n\nNous vous rappelons qu’un montant de {amount} arrive à échéance le {due_date}.\n\nLien vers votre carte : {card_link}',
+      bodyAr:
+        'مرحباً {client_name}،\n\nنود تذكيركم بمبلغ {amount} المستحق بتاريخ {due_date}.\n\nرابط بطاقتكم: {card_link}',
+      bodyEn:
+        'Hello {client_name},\n\nThis is a friendly reminder that {amount} is due on {due_date}.\n\nYour card: {card_link}',
+      variables: ['client_name', 'amount', 'due_date', 'card_link'],
     },
   ];
 
@@ -348,9 +435,15 @@ export function renderCrmTemplate(
 
   const missingSet = new Set<string>();
   const replaceTokens = (text: string): string =>
-    text.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_full, key: string) => {
-      const val = variables[key];
-      const str = val === null || val === undefined ? '' : String(val).trim();
+    text.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}|\{\s*([a-zA-Z0-9_]+)\s*\}/g, (_full, k1?: string, k2?: string) => {
+      const key = (k1 || k2 || '').trim();
+      const aliasVal =
+        key === 'client_name'
+          ? variables.client_name ?? variables.name
+          : key === 'name'
+          ? variables.name ?? variables.client_name
+          : variables[key];
+      const str = aliasVal === null || aliasVal === undefined ? '' : String(aliasVal).trim();
       if (!str) {
         missingSet.add(key);
         return `[${key}]`;
@@ -388,7 +481,7 @@ export interface DispatchEvaluationResult {
 /**
  * Enforces opt-out consent, recipient validity, missing-variable warning policy,
  * and honest provider dispatch status (never claiming gateway delivery when no
- * SMS/WhatsApp/Email gateway is configured).
+ * Email or WhatsApp handoff channel is configured).
  */
 export function evaluateCommunicationDispatch(
   input: DispatchEvaluationInput
@@ -410,9 +503,7 @@ export function evaluateCommunicationDispatch(
   }
 
   const channelConsent =
-    channel === 'sms'
-      ? party.consentSms
-      : channel === 'whatsapp'
+    channel === 'whatsapp'
       ? party.consentWhatsapp
       : party.consentEmail;
 
@@ -468,7 +559,7 @@ export function evaluateCommunicationDispatch(
       providerName: input.providerName || 'unconfigured_gateway',
       errorCode: 'PROVIDER_NOT_CONFIGURED',
       errorMessage:
-        'External SMS/WhatsApp/Email gateway is not configured; retry once provider is active or use direct app handoff.',
+        'Email gateway is not configured; ask the owner to connect email or use direct WhatsApp handoff.',
     };
   }
 

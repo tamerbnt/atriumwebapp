@@ -189,7 +189,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
         s.fullName.toLowerCase().includes(q) ||
         Boolean(s.phone && s.phone.includes(q)) ||
         Boolean(s.email && s.email.toLowerCase().includes(q)) ||
-        Boolean(s.rfidBadgeCode && s.rfidBadgeCode.toLowerCase().includes(q))
+        Boolean(s.nfcBadgeCode && s.nfcBadgeCode.toLowerCase().includes(q))
       );
     });
   }, [cohortStudents, branchFilter, searchQuery, branchesById, currentBranch, language]);
@@ -282,7 +282,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
 
   const handleExportCSV = useCallback(() => {
     if (activeTab === 'attendance') {
-      const headers = ['Student ID', 'Full Name', 'Branch', 'Phone', 'Grade/Level', 'Attendance Rate %', 'RFID', 'Total Records'];
+      const headers = ['Student ID', 'Full Name', 'Branch', 'Phone', 'Grade/Level', 'Attendance Rate %', 'NFC', 'Total Records'];
       const rows = sortedStudents.map((st) => {
         const studentRecords = cohortAttendance.filter((a) => a.studentId === st.id);
         const presents = studentRecords.filter((a) => a.status === 'Present' || a.status === 'Late').length;
@@ -295,7 +295,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
           st.phone || '',
           st.schoolGrade || '',
           `${rate}%`,
-          st.rfidBadgeCode || '',
+          st.nfcBadgeCode || '',
           String(total),
         ];
       });
@@ -636,16 +636,16 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
       },
       {
         key: 'schoolGrade',
-        header: 'Grade & RFID',
+        header: 'Grade & NFC',
         width: '1.3*',
         minWidth: '120px',
         sortable: true,
         renderCell: (st) => (
           <div className="space-y-0.5">
             <span className="font-medium text-[var(--ink)]">{st.schoolGrade || 'Standard'}</span>
-            {st.rfidBadgeCode && (
+            {st.nfcBadgeCode && (
               <span className="block t-cap text-[var(--muted)] tabular-nums">
-                {st.rfidBadgeCode}
+                {st.nfcBadgeCode}
               </span>
             )}
           </div>
@@ -1386,7 +1386,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
                   <InspectorKeyValue label={t('edu_col_attendance')} value={`${rate}%`} tone={rate >= minAttendancePercent ? 'ok' : 'danger'} />
                   <InspectorProgressBar percent={rate} tone={rate >= minAttendancePercent ? 'ok' : rate >= warnAttendancePercent ? 'warn' : 'danger'} animateKey={st.id} />
                   <InspectorKeyValue label="Grade / Level" value={st.schoolGrade || 'Standard'} mono={false} />
-                  <InspectorKeyValue label="RFID" value={st.rfidBadgeCode || '—'} isLast />
+                  <InspectorKeyValue label="NFC" value={st.nfcBadgeCode || '—'} isLast />
                 </InspectorCard>
               </InspectorSection>
             </>

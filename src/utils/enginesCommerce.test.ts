@@ -697,7 +697,6 @@ const baseParty = (overrides: Partial<CrmParty> = {}): CrmParty => ({
   phoneValid: true,
   email: 'amira@example.dz',
   preferredLanguage: 'fr',
-  consentSms: true,
   consentWhatsapp: true,
   consentEmail: true,
   optOutAll: false,
@@ -760,7 +759,7 @@ test('CRM Engine: plans transactional party merge preserving opt-out and coalesc
     displayName: 'Amira Duplicate',
     nif: '199916010099999',
     optOutAll: true,
-    consentSms: false,
+    consentEmail: false,
     notes: 'Second file note',
   });
   const target = baseParty({
@@ -768,7 +767,7 @@ test('CRM Engine: plans transactional party merge preserving opt-out and coalesc
     displayName: 'Amira Cherif',
     nif: undefined,
     optOutAll: false,
-    consentSms: true,
+    consentEmail: true,
     notes: 'Primary file note',
   });
 
@@ -799,7 +798,7 @@ test('CRM Engine: plans transactional party merge preserving opt-out and coalesc
   assert.equal(plan.linksMovedCount, 1);
   assert.equal(plan.mergedTarget.nif, '199916010099999');
   assert.equal(plan.mergedTarget.optOutAll, true);
-  assert.equal(plan.mergedTarget.consentSms, false);
+  assert.equal(plan.mergedTarget.consentEmail, false);
   assert.equal(plan.sourceParty.mergedIntoPartyId, 'p_tgt');
   assert.ok(plan.sourceParty.deletedAt);
 });
@@ -841,7 +840,7 @@ test('CRM Engine: renders FR/AR/EN templates, catches missing variables, enforce
   // Unconfigured provider surfaces failure honestly for retry
   const unconfiguredRes = evaluateCommunicationDispatch({
     party: baseParty(),
-    channel: 'sms',
+    channel: 'email',
     renderedBody: okRender.body,
     missingVariables: [],
     providerConfigured: false,
@@ -976,8 +975,8 @@ test('CRM Engine: builds Customer 360 summary across documents, payments, appoin
         accountId: 'acc_test',
         businessId: 'biz_test',
         partyId: 'party_360',
-        channel: 'sms',
-        recipientAddress: '+213661223344',
+        channel: 'email',
+        recipientAddress: 'amira@example.dz',
         language: 'fr',
         renderedBody: 'Test',
         missingVariables: [],
@@ -1388,7 +1387,6 @@ test('planReminderDispatches enforces idempotency (never sent twice), per-rule d
     phoneE164: '+213550112233',
     phoneValid: true,
     preferredLanguage: 'fr',
-    consentSms: false,
     consentWhatsapp: false,
     consentEmail: false,
     optOutAll: true,

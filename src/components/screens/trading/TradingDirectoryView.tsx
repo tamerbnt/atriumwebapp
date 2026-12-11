@@ -247,12 +247,11 @@ export const TradingDirectoryView: React.FC = () => {
       return {
         qr: activeCreds.find((cr) => cr.credentialType === 'qr')?.credentialValue || buildClientQrPassPayload({ vertical: 'trading_commercial', clientId: id, businessId: bId }),
         barcode: activeCreds.find((cr) => cr.credentialType === 'barcode_ean13' || cr.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(id.replace(/\D/g, '').slice(-9) || id),
-        rfid: activeCreds.find((cr) => cr.credentialType === 'rfid_uid')?.credentialValue || '',
         nfc: activeCreds.find((cr) => cr.credentialType === 'nfc_uid')?.credentialValue || '',
       };
     };
     if (mode === 'clients') {
-      const headers = ['Raison Sociale', 'NIF', 'RC', 'Interlocuteur', 'Téléphone', 'Wilaya', 'Branche', 'Encours', 'Plafond', 'QR Token', 'Barcode EAN-13', 'RFID UID', 'NFC UID'];
+      const headers = ['Raison Sociale', 'NIF', 'RC', 'Interlocuteur', 'Téléphone', 'Wilaya', 'Branche', 'Encours', 'Plafond', 'QR Token', 'Barcode EAN-13', 'NFC UID'];
       const rows = filteredClients.map((c) => {
         const creds = readCreds(c.id, c.businessId);
         return [
@@ -267,13 +266,12 @@ export const TradingDirectoryView: React.FC = () => {
           c.creditLimit || 0,
           creds.qr,
           creds.barcode,
-          creds.rfid,
           creds.nfc,
         ];
       });
       downloadCsvSafe(`atrium-b2b-clients-${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
     } else {
-      const headers = ['Fournisseur', 'NIF', 'RC', 'Contact', 'Téléphone', 'Ville', 'Branche', 'Dette', 'QR Token', 'Barcode EAN-13', 'RFID UID', 'NFC UID'];
+      const headers = ['Fournisseur', 'NIF', 'RC', 'Contact', 'Téléphone', 'Ville', 'Branche', 'Dette', 'QR Token', 'Barcode EAN-13', 'NFC UID'];
       const rows = filteredSuppliers.map((s) => {
         const creds = readCreds(s.id, s.businessId);
         return [
@@ -287,7 +285,6 @@ export const TradingDirectoryView: React.FC = () => {
           s.outstandingPayable || 0,
           creds.qr,
           creds.barcode,
-          creds.rfid,
           creds.nfc,
         ];
       });
@@ -1400,7 +1397,6 @@ export const TradingDirectoryView: React.FC = () => {
             phone: ent.phone,
             codeNumber: ent.nif || ent.rc || ent.id.slice(0, 12).toUpperCase(),
             qrToken: activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue,
-            rfidUid: activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue,
             nfcUid: activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue,
             statusLabel: ent.city || undefined,
           };

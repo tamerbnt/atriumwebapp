@@ -339,11 +339,11 @@ test('Commercial B2B calculation engine accurately computes HT, Discount, TVA, T
 test('Intelligent Category Recommendation: accurately calculates category, confidence and matching features', async () => {
   const { calculateCategoryRecommendation } = await import('./businessMapping.ts');
 
-  // Case 1: Crossfit gym with RFID memberships
+  // Case 1: Crossfit gym with NFC memberships
   const res1 = calculateCategoryRecommendation({
     activityCategory: 'membership_session',
     searchQuery: 'salle de sport crossfit',
-    selectedModuleIds: ['memberships_rfid', 'pos_cashier'],
+    selectedModuleIds: ['memberships_nfc', 'pos_cashier'],
     teamScale: 'small',
   });
   assert.equal(res1.recommendedCategory, 'membership_session');
@@ -1372,7 +1372,7 @@ const MOCK_STAFF_LIST: StaffMember[] = [
     salary: 250000,
     paymentDay: 28,
     pinCode: '1234',
-    cardId: 'RFID-OWNER-01',
+    cardId: 'NFC-OWNER-01',
     allowedModules: ['all'],
   },
   {
@@ -1390,7 +1390,7 @@ const MOCK_STAFF_LIST: StaffMember[] = [
     salary: 120000,
     paymentDay: 28,
     pinCode: '5566',
-    cardId: 'RFID-MGR-01',
+    cardId: 'NFC-MGR-01',
     allowedModules: ['all'],
   },
   {
@@ -1408,7 +1408,7 @@ const MOCK_STAFF_LIST: StaffMember[] = [
     salary: 65000,
     paymentDay: 28,
     pinCode: '9988',
-    cardId: 'RFID-CSH-01',
+    cardId: 'NFC-CSH-01',
     allowedModules: ['shop'],
   },
 ];
@@ -1424,7 +1424,7 @@ test('Staff Rules: validates a correct new staff member without conflicts', () =
     email: 'yacine.btp@atrium.dz',
     phoneNumber: '0770 99 88 77',
     pinCode: '4321',
-    cardId: 'RFID-NEW-01',
+    cardId: 'NFC-NEW-01',
     paymentDay: 28,
     canLoginPin: true,
   };
@@ -1469,12 +1469,12 @@ test('Staff Rules: rejects duplicate 4-digit PIN code', () => {
   assert.ok(result.errors.pinCode);
 });
 
-test('Staff Rules: rejects duplicate RFID badge card ID', () => {
+test('Staff Rules: rejects duplicate NFC badge card ID', () => {
   const duplicate: Partial<StaffMember> = {
     fullName: 'Badge Conflict',
     email: 'badge@atrium.dz',
     phoneNumber: '0770 44 55 66',
-    cardId: 'RFID-MGR-01', // Matches manager's cardId
+    cardId: 'NFC-MGR-01', // Matches manager's cardId
   };
   const result = validateStaffCredentials(duplicate, MOCK_STAFF_LIST);
   assert.equal(result.isValid, false);

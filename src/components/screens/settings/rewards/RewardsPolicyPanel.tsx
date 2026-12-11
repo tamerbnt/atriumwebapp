@@ -392,7 +392,7 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
           <span className="font-semibold text-[var(--muted)]">
             {L('Expiry & Balance Channels:', 'Canaux de notification :', 'قنوات الإشعار:')}
           </span>
-          {(['receipt', 'qr', 'whatsapp', 'sms', 'email'] as const).map((ch) => (
+          {(['receipt', 'qr', 'whatsapp', 'email'] as const).map((ch) => (
             <label key={ch} className="flex items-center gap-1.5 cursor-pointer text-[var(--ink)]">
               <input
                 type="checkbox"

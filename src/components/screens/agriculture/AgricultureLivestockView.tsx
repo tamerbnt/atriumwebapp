@@ -1210,7 +1210,7 @@ export const AgricultureLivestockView: React.FC = () => {
       },
       {
         id: 'label',
-        label: isAr ? 'بطاقة الحلقة' : isEn ? 'Ear-Tag' : 'Boucle / RFID',
+        label: isAr ? 'بطاقة الحلقة' : isEn ? 'Ear-Tag' : 'Boucle / NFC',
         icon: <Tag size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
       },
@@ -1245,7 +1245,7 @@ export const AgricultureLivestockView: React.FC = () => {
       },
       {
         id: 'label',
-        label: isAr ? 'ملصق الحلقة / RFID' : isEn ? 'Ear-Tag Label' : 'Étiquette Boucle',
+        label: isAr ? 'ملصق الحلقة / NFC' : isEn ? 'Ear-Tag Label' : 'Étiquette Boucle',
         icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
       },
@@ -1379,7 +1379,7 @@ export const AgricultureLivestockView: React.FC = () => {
               onClick={() => setIsScannerOpen(true)}
               icon={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
             >
-              {isAr ? 'مسح حلقة الأذن / RFID' : isEn ? 'Scan Ear-Tag' : 'Scanner Boucle RFID'}
+              {isAr ? 'مسح حلقة الأذن / NFC' : isEn ? 'Scan Ear-Tag' : 'Scanner Boucle NFC'}
             </AtriumButton>
             <AtriumButton
               variant="outline"
@@ -1642,7 +1642,7 @@ export const AgricultureLivestockView: React.FC = () => {
             bulkCustomActions={[
               {
                 id: 'bulk-ear-tags',
-                label: isAr ? 'ملصقات الحلقات / RFID' : isEn ? 'Ear-Tag Labels' : 'Étiquettes Boucles',
+                label: isAr ? 'ملصقات الحلقات / NFC' : isEn ? 'Ear-Tag Labels' : 'Étiquettes Boucles',
                 icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: (ids) => {
                   const selected = sortedAnimals.filter((a) => ids.has(a.id));
@@ -2865,7 +2865,7 @@ export const AgricultureLivestockView: React.FC = () => {
       <UniversalCameraScannerModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
-        title={isAr ? 'مسح حلقة الأذن للماشية' : isEn ? 'Scan Livestock Ear-Tag' : 'Scanner Boucle Cheptel / RFID'}
+        title={isAr ? 'مسح حلقة الأذن للماشية' : isEn ? 'Scan Livestock Ear-Tag' : 'Scanner Boucle Cheptel / NFC'}
         onScanCaptured={(event) => {
           const clean = event.raw.trim().toLowerCase();
           const tag = event.raw.startsWith('ATRIUM:ANI:') ? event.raw.slice(11).toLowerCase() : null;

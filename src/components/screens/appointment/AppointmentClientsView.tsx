@@ -425,15 +425,13 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
         'QR Token',
         'Barcode EAN-13',
-        'RFID UID',
         'NFC UID',
       ];
       const rows = sortedClients.map((c) => {
         const activeCreds = crmCredentials.filter((cr) => cr.entityId === c.id && cr.status === 'active');
         const qr = c.qrToken || activeCreds.find((cr) => cr.credentialType === 'qr')?.credentialValue || buildClientQrPassPayload({ vertical: 'appointment_service', clientId: c.id, businessId: c.businessId });
         const barcode = c.cardNumber || activeCreds.find((cr) => cr.credentialType === 'barcode_ean13' || cr.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(c.id.replace(/\D/g, '').slice(-9) || c.id);
-        const rfid = c.rfidUid || activeCreds.find((cr) => cr.credentialType === 'rfid_uid')?.credentialValue || '';
-        const nfc = activeCreds.find((cr) => cr.credentialType === 'nfc_uid')?.credentialValue || '';
+        const nfc = c.nfcUid || activeCreds.find((cr) => cr.credentialType === 'nfc_uid')?.credentialValue || '';
         return [
           c.fullName,
           c.phoneNumber || '',
@@ -445,7 +443,6 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           resolveRecordBranch(c, branchesById, currentBranch, language).name,
           qr,
           barcode,
-          rfid,
           nfc,
         ];
       });
@@ -1333,8 +1330,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
               phone: c.phoneNumber,
               codeNumber: c.cardNumber || c.id.slice(0, 12).toUpperCase(),
               qrToken: c.qrToken || activeCreds.find((cr) => cr.credentialType === 'qr')?.credentialValue,
-              rfidUid: c.rfidUid || activeCreds.find((cr) => cr.credentialType === 'rfid_uid')?.credentialValue,
-              nfcUid: activeCreds.find((cr) => cr.credentialType === 'nfc_uid')?.credentialValue,
+              nfcUid: c.nfcUid || activeCreds.find((cr) => cr.credentialType === 'nfc_uid')?.credentialValue,
               statusLabel: c.segmentData?.isVip ? 'VIP' : 'Standard',
             };
           };

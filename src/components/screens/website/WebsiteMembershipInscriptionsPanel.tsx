@@ -1019,10 +1019,10 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
               className="p-3 bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]/25 t-cap text-[var(--brand-text)]"
             >
               {language === 'ar'
-                ? 'عند التأكيد، سيتم إنشاء معرف بطاقة RFID تلقائياً، واعتماد الطلب، وتسجيل المشترك مباشرة.'
+                ? 'عند التأكيد، سيتم إنشاء معرف بطاقة NFC تلقائياً، واعتماد الطلب، وتسجيل المشترك مباشرة.'
                 : language === 'fr'
-                ? "Dès validation, un badge RFID unique sera attribué, le dossier sera approuvé et l'adhérent actif immédiatement."
-                : 'Upon confirmation, a unique RFID card credential will be generated automatically, the lead will be marked Approved, and the member will be enrolled immediately.'}
+                ? "Dès validation, un badge NFC unique sera attribué, le dossier sera approuvé et l'adhérent actif immédiatement."
+                : 'Upon confirmation, a unique NFC card credential will be generated automatically, the lead will be marked Approved, and the member will be enrolled immediately.'}
             </div>
             <div className="flex items-center justify-end gap-3 pt-3">
               <AtriumButton type="button" variant="ghost" onClick={() => setConversionLead(null)}>

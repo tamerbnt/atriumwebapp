@@ -444,14 +444,12 @@ export const VenueRentersView: React.FC = () => {
       isAr ? 'ملاحظات' : isFr ? 'Remarques' : 'Notes',
       'QR Token',
       'Barcode EAN-13',
-      'RFID UID',
       'NFC UID',
     ];
     const rows = sortedRenters.map((r) => {
       const activeCreds = crmCredentials.filter((c) => c.entityId === r.id && c.status === 'active');
       const qr = activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue || buildClientQrPassPayload({ vertical: 'rental_booking', clientId: r.id, businessId: r.businessId });
       const barcode = activeCreds.find((c) => c.credentialType === 'barcode_ean13' || c.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(r.id.replace(/\D/g, '').slice(-9) || r.id);
-      const rfid = activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue || '';
       const nfc = activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || '';
       return [
         r.fullName,
@@ -466,7 +464,6 @@ export const VenueRentersView: React.FC = () => {
         r.notes || '',
         qr,
         barcode,
-        rfid,
         nfc,
       ];
     });
@@ -1347,7 +1344,6 @@ export const VenueRentersView: React.FC = () => {
             phone: r.phone,
             codeNumber: r.idDocNumber || r.id.slice(0, 12).toUpperCase(),
             qrToken: activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue,
-            rfidUid: activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue,
             nfcUid: activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue,
             statusLabel: `${r.totalBookings} réservations`,
           };

@@ -64,7 +64,7 @@ const sampleMember: Member = {
   fullName: 'Amira Cherif',
   email: 'amira@example.dz',
   phoneNumber: '0550123456',
-  cardId: 'RFID-991122',
+  cardId: 'NFC-991122',
   status: 'Active',
   startDate: '2026-11-01',
   expirationDate: '2026-12-01',
@@ -217,11 +217,11 @@ test('cancelEnrollmentAndPromoteWaitlist promotes earliest waitlisted member on 
 
 test('QR pass matrix, trainer commissions & day-pass timbre toggle are deterministic', () => {
   const payload = buildMemberQrPayload(sampleMember);
-  assert.equal(payload, 'ATR:MEM:BIZ_1:mem_1:RFID-991122');
+  assert.equal(payload, 'ATR:MEM:BIZ_1:mem_1:NFC-991122');
   const parsedQr = parseMemberQrPayload(payload);
   assert.equal(parsedQr.isAtriumQr, true);
   assert.equal(parsedQr.memberId, 'mem_1');
-  assert.equal(parsedQr.cardTag, 'RFID-991122');
+  assert.equal(parsedQr.cardTag, 'NFC-991122');
 
   const grid = generateQrMatrix21x21(payload);
   assert.equal(grid.length, 21);
@@ -4482,7 +4482,6 @@ test('Vault upload validation, template interpolation, SVG signature, portal lin
     phoneE164: '+213550112233',
     phoneValid: true,
     optOutAll: true,
-    consentSms: true,
     consentWhatsapp: true,
     consentEmail: true,
     preferredLanguage: 'fr',

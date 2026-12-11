@@ -551,7 +551,7 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
       isAr ? 'الحالة' : isEn ? 'Status' : 'Statut',
       isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       isAr ? 'العقد' : isEn ? 'Contract' : 'Contrat',
-      isOwnerViewer ? (isAr ? 'الراتب (دج)' : isEn ? 'Salary (DZD)' : 'Salaire (DZD)') : 'Badge RFID',
+      isOwnerViewer ? (isAr ? 'الراتب (دج)' : isEn ? 'Salary (DZD)' : 'Salaire (DZD)') : 'Badge NFC',
     ];
     const rows = filteredStaff.map((s) => {
       const b = resolveRecordBranch(s, branchesById, currentBranch, language);

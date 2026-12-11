@@ -4,6 +4,7 @@ import {
   Eye,
   Info,
   Lock,
+  Mail,
   RotateCcw,
   Shield,
   UserCog,
@@ -30,6 +31,7 @@ import {
   getScreenAccessMode,
   getScreenModeLabel,
   isOtherRoleConfigured,
+  isRoleFeatureAllowed,
   type RolePermissionState,
   type RoleScreenAccessRow,
 } from '../../../utils/routePermissions';
@@ -104,6 +106,7 @@ export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
 
   const {
     setRoleScreenAccess,
+    setRoleFeatureAccess,
     resetRoleScreenAccess,
     resetAllRoleScreenAccess,
   } = useAtriumActions();
@@ -628,6 +631,97 @@ export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
           </div>
         </div>
       ))}
+      {/* Communications Feature Permission (`email_send`) */}
+      <div className="sq-elev-card">
+        <div
+          data-sq="panel"
+          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
+        >
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h3 className="t-small font-semibold uppercase tracking-wide text-[var(--muted)]">
+              {L('Communications & Email Permission', 'Communications & E-mails', 'صلاحيات المراسلة والبريد الإلكتروني')}
+            </h3>
+          </div>
+          <div
+            data-testid="role-feature-row-email_send"
+            className="p-[var(--s3,12px)] sm:px-4 bg-[var(--card)] rounded-[var(--r-card,16px)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                data-sq="tile"
+                data-sq-border="none"
+                className="w-9 h-9 bg-[var(--tile)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
+              >
+                <Mail size={18} strokeWidth={1.8} aria-hidden="true" />
+              </div>
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="t-small font-semibold text-[var(--ink)]">
+                  {L('Send client emails (email_send)', 'Envoyer des e-mails clients (email_send)', 'إرسال رسائل البريد للعملاء (email_send)')}
+                </span>
+                <span className="t-cap text-[var(--muted)]">
+                  {L(
+                    'Allow this role to send transactional emails and client cards through the owner Brevo connection. Setup remains owner-only.',
+                    'Autorise ce rôle à envoyer des e-mails et cartes via la connexion Brevo du propriétaire. La configuration reste réservée au propriétaire.',
+                    'يسمح لهذا الدور بإرسال رسائل البريد والبطاقات عبر اتصال Brevo للمالك. يظل الإعداد للمالك فقط.'
+                  )}
+                </span>
+              </div>
+            </div>
+            <div className="shrink-0">
+              {(() => {
+                const emailAllowed = isRoleFeatureAllowed({
+                  category: canonicalCategory,
+                  roleKey: canonicalSelectedRoleKey,
+                  businessConfig: currentBusinessConfig,
+                  featureKey: 'email_send',
+                });
+                const locked = !canEdit || Boolean(selectedRoleDef?.isExecutive);
+                return (
+                  <LiveSegmentedControl
+                    size="sm"
+                    value={emailAllowed ? 'allowed' : 'blocked'}
+                    aria-label={L('Send client emails', 'Envoyer des e-mails clients', 'إرسال رسائل البريد للعملاء')}
+                    onValueChange={(val) => {
+                      if (locked) return;
+                      const nextAllowed = val === 'allowed';
+                      const res = setRoleFeatureAccess({
+                        roleKey: canonicalSelectedRoleKey,
+                        featureKey: 'email_send',
+                        allowed: nextAllowed,
+                      });
+                      if (res.ok) {
+                        showToast({
+                          type: 'success',
+                          title: L('Email permission updated', 'Permission e-mail mise à jour', 'تم تحديث صلاحية البريد'),
+                          message: `${selectedRoleDef?.label[langKey] || canonicalSelectedRoleKey} → ${
+                            nextAllowed
+                              ? L('Allowed', 'Autorisé', 'مسموح')
+                              : L('Blocked', 'Bloqué', 'ممنوع')
+                          }`,
+                        });
+                      }
+                    }}
+                    options={[
+                      {
+                        value: 'allowed',
+                        label: L('Allowed', 'Autorisé', 'مسموح'),
+                        icon: <CheckCircle2 size={14} strokeWidth={2} aria-hidden="true" />,
+                        disabled: locked,
+                      },
+                      {
+                        value: 'blocked',
+                        label: L('Blocked', 'Bloqué', 'ممنوع'),
+                        icon: <XCircle size={14} strokeWidth={2} aria-hidden="true" />,
+                        disabled: locked,
+                      },
+                    ]}
+                  />
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

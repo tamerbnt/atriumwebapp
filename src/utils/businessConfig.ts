@@ -102,7 +102,7 @@ export function getCategoryFiscalDefaults(category: BusinessCategory): {
         defaultTvaRate: 19,
         applyTimbreFiscal: true,
         categorySettings: {
-          rfidExpiryWarningDays: 5,
+          passExpiryWarningDays: 5,
           maxFreezeDaysPerYear: 30,
           defaultDayPassDzd: 1000,
           studioCapacity: 45,
@@ -1247,9 +1247,9 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
         },
         {
           id: 'club_turnstile',
-          title: L('RFID & Freeze Rules', 'Règles RFID & Gel', 'قواعد البطاقة والتجميد'),
-          description: L('Expiry alert days & max freeze quota', 'Jours alerte RFID & quota gel annuel', 'تنبيه انتهاء الصلاحية والحد السنوي للتجميد'),
-          completed: Boolean(config.categorySettings.rfidExpiryWarningDays && config.categorySettings.maxFreezeDaysPerYear),
+          title: L('NFC Pass & Freeze Rules', 'Règles NFC & Gel', 'قواعد البطاقة والتجميد'),
+          description: L('Expiry alert days & max freeze quota', 'Jours alerte carte & quota gel annuel', 'تنبيه انتهاء الصلاحية والحد السنوي للتجميد'),
+          completed: Boolean(config.categorySettings.passExpiryWarningDays && config.categorySettings.maxFreezeDaysPerYear),
           targetTab: 'business_fiscal',
           targetSection: 'category_rules',
           actionLabel: L('Set Rules', 'Règles', 'القواعد'),

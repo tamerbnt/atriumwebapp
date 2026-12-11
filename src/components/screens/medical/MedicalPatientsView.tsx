@@ -309,14 +309,12 @@ export const MedicalPatientsView: React.FC<any> = () => {
       'Chronic Conditions',
       'QR Token',
       'Barcode EAN-13',
-      'RFID UID',
       'NFC UID',
     ];
     const rows = sortedPatients.map((p) => {
       const activeCreds = crmCredentials.filter((c) => c.entityId === p.id && c.status === 'active');
       const qr = activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue || buildClientQrPassPayload({ vertical: 'medical_clinic', clientId: p.id, businessId: p.businessId });
       const barcode = activeCreds.find((c) => c.credentialType === 'barcode_ean13' || c.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(p.id.replace(/\D/g, '').slice(-9) || p.id);
-      const rfid = activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue || '';
       const nfc = activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || '';
       return [
         p.id,
@@ -329,7 +327,6 @@ export const MedicalPatientsView: React.FC<any> = () => {
         (p.chronicConditions || []).join('; '),
         qr,
         barcode,
-        rfid,
         nfc,
       ];
     });
@@ -1660,7 +1657,6 @@ export const MedicalPatientsView: React.FC<any> = () => {
             phone: p.phone,
             codeNumber: p.chifaCardNumber || p.nationalId || p.id.slice(0, 12).toUpperCase(),
             qrToken: activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue,
-            rfidUid: activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue,
             nfcUid: activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue,
             statusLabel: p.hasChifa100PercentAld ? '100% ALD' : 'CNAS 80%',
           };
