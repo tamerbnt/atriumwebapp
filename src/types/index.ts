@@ -6854,6 +6854,75 @@ export interface CategoryFormule {
   updatedAt?: string;
 }
 
+export type PromotionDiscountType = 'percent' | 'fixed_amount' | 'bundle_pack';
+
+export type PromotionAppliesTo = 'all' | 'specific_formules' | 'specific_items';
+
+export type PromotionStatus = 'active' | 'scheduled' | 'expired' | 'paused' | 'exhausted';
+
+export type PromotionSourceType =
+  | 'pos_sale'
+  | 'membership'
+  | 'appointment'
+  | 'rental_booking'
+  | 'education_enrollment'
+  | 'trading_doc'
+  | 'garage_order';
+
+export interface CategoryPromotion {
+  id: string;
+  accountId?: string;
+  businessId: string;
+  branchId?: string | null;
+  category: BusinessCategory;
+  code?: string;
+  name: string;
+  description?: string;
+  discountType: PromotionDiscountType;
+  discountValue: number;
+  maxDiscountCapDzd?: number | null;
+  minOrderAmountDzd: number;
+  appliesTo: PromotionAppliesTo;
+  targetIds: string[];
+  validFrom?: string | null;
+  validTo?: string | null;
+  activeDaysOfWeek?: number[];
+  happyHourStart?: string | null;
+  happyHourEnd?: string | null;
+  usageLimitTotal?: number | null;
+  usageLimitPerCustomer?: number | null;
+  usedCount: number;
+  autoApply: boolean;
+  stackable: boolean;
+  taxDiscountMode: 'pre_tax_discount';
+  currency: CurrencyCode;
+  isActive: boolean;
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PromotionRedemption {
+  id: string;
+  accountId?: string;
+  businessId: string;
+  branchId?: string | null;
+  promotionId: string;
+  promotionCode?: string;
+  promotionName?: string;
+  partyId?: string | null;
+  customerName?: string;
+  sourceType: PromotionSourceType;
+  sourceId: string;
+  orderSubtotalHtDzd: number;
+  discountAppliedDzd: number;
+  tvaRate: number;
+  tvaSavedDzd: number;
+  netPayableTtcDzd: number;
+  staffId?: string;
+  redeemedAt: string;
+}
+
 export interface HomeDailyActivityItem {
   id: string;
   timestamp: string;

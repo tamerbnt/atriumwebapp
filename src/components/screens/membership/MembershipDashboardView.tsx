@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BarChart3, UserPlus, Wallet } from 'lucide-react';
+import { BarChart3, Wallet } from 'lucide-react';
 import {
   CapacityWaffle,
   ConversionFunnel,
@@ -9,7 +9,6 @@ import {
   KpiSparkCard,
   StackedBarChart,
 } from '@/atrium';
-import { AtriumButton } from '../../ui/AtriumButton';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -34,7 +33,7 @@ import { centimesToDzd } from '../../../utils/money';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
-import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardGym, SkeletonDashboardLowerPod } from '../../ui/skeleton/StructuralSkeletons';
 import {
   DashboardBentoFrame,
@@ -61,11 +60,9 @@ export interface MembershipDashboardViewProps {
 }
 
 export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = ({
-  onAddMember,
   initialTab = 'overview',
 }) => {
   const { language, isRtl } = useTranslation();
-  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const canAccessFinance = useCanAccessScreen('finance');
   const businessCurrency = useBusinessCurrency();
   const [activeTab, setActiveTab] = useState<'overview' | 'expenses'>(
@@ -218,7 +215,18 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
   }, [members, memberFreezeLogs, trainerCommissions, rentableUnits, rentalBookings]);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <DashboardBentoFrame
+      theme={theme}
+      isRtl={isRtl}
+      isOffline={isOffline}
+      isTimedOut={isTimedOut}
+      isSyncing={isSyncing}
+      lastSyncedAt={lastSyncedAt}
+      onRetry={retryCloudSync}
+      data-testid="membership-dashboard"
+    >
+      <DashboardHeader />
+
       {canAccessFinance && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <BeadTabs
@@ -245,6 +253,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
         revealKey={tabTransition.revealKey}
+        className="flex flex-col gap-[var(--pod-gap,16px)]"
         skeleton={
           <VerticalTabSkeleton
             preset={activeTab === 'expenses' ? 'finance_ledger' : 'analytics_charts'}
@@ -261,31 +270,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
           onRetry={retryCloudSync}
         />
       ) : (
-        <DashboardBentoFrame
-          theme={theme}
-          isRtl={isRtl}
-          isOffline={isOffline}
-          isTimedOut={isTimedOut}
-          isSyncing={isSyncing}
-          lastSyncedAt={lastSyncedAt}
-          onRetry={retryCloudSync}
-          data-testid="membership-dashboard"
-        >
-          <DashboardHeader
-            extraActions={
-              !isReadOnlyAuditor && onAddMember ? (
-                <AtriumButton
-                  variant="primary"
-                  size="md"
-                  icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={onAddMember}
-                  data-guide-action="primary"
-                >
-                  {localizeText(language, 'Nouveau membre', 'New member', 'عضو جديد')}
-                </AtriumButton>
-              ) : undefined
-            }
-          />
+        <>
 
       <DashboardPod title={getDashboardPodTitle('membership', 'kpis', language)}>
         <DashboardPodGrid layout="equal">
@@ -530,9 +515,9 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
           ))}
         </div>
       </DashboardPod>
-    </DashboardBentoFrame>
+        </>
       )}
       </TabTransitionPanel>
-    </div>
+    </DashboardBentoFrame>
   );
 };

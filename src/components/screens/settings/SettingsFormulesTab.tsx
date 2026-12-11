@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Layers,
   Plus,
@@ -11,7 +11,6 @@ import {
   AlertTriangle,
   Lock,
   CheckCircle2,
-  Sparkles,
   Award,
 } from 'lucide-react';
 import {
@@ -38,11 +37,6 @@ import {
   validateCategoryFormule,
 } from '../../../utils/businessConfig';
 import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
-import {
-  getDefaultTradeIdForCategory,
-  getTradePresetById,
-  getTradePresetsForCategory,
-} from '../../../utils/tradePresets';
 import { formatMoney } from '../../../utils/rules';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Modal } from '../../ui/Modal';
@@ -51,13 +45,14 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Button } from '@/atrium/core';
-import { isPhase2_5Enabled, isRewardsModuleEnabled } from '../../../config/featureFlags';
+import { isRewardsModuleEnabled } from '../../../config/featureFlags';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { RewardsStudioView } from './rewards/RewardsStudioView';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
+import { PromotionsSettingsPanel } from './PromotionsSettingsPanel';
 
 interface SettingsFormulesTabProps {
   isViewOnly?: boolean;
@@ -107,7 +102,6 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
     toggleCategoryFormuleActive,
     duplicateCategoryFormule,
     deleteCategoryFormule,
-    applyTradePreset,
     setScreen,
   } = useAtriumActions();
 
@@ -125,21 +119,6 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   const [studioSection, setStudioSection] = useState<'formules' | 'rewards'>('formules');
   const studioSectionTransition = useTabTransition(studioSection, { kind: 'bead' });
   const displayStudioSection = studioSectionTransition.settledTab;
-
-  const activeTradeId =
-    currentBusinessConfig.tradePresetId || getDefaultTradeIdForCategory(category);
-  const activePreset = useMemo(
-    () => getTradePresetById(activeTradeId, category),
-    [activeTradeId, category]
-  );
-  const categoryTrades = useMemo(
-    () => getTradePresetsForCategory(category),
-    [category]
-  );
-  const [selectedPresetId, setSelectedPresetId] = useState<string>(activeTradeId);
-  useEffect(() => {
-    setSelectedPresetId(activeTradeId);
-  }, [activeTradeId]);
 
   const expandGroup = useSettingsExpandGroup({
     defaultExpandedId: 'formules_plans',
@@ -439,7 +418,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
             {
               value: 'formules',
               icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
-              label: L('Commercial Formules & Presets', 'Formules & Préréglages', 'الصيغ والإعدادات'),
+              label: L('Commercial Formules & Pricing', 'Formules & Tarifs', 'الصيغ والأسعار'),
             },
             {
               value: 'rewards',
@@ -454,6 +433,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
         isSwitching={showRewardsStudio && studioSectionTransition.isSwitching}
         revealKey={studioSectionTransition.revealKey}
         skeleton={<VerticalTabSkeleton preset="form_cards" />}
+        className="flex flex-col gap-[var(--pod-gap,16px)]"
       >
       {showRewardsStudio && displayStudioSection === 'rewards' ? (
         <RewardsStudioView />
@@ -514,67 +494,6 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
             </AtriumButton>
           </div>
         </div>
-      )}
-
-      {/* Active Trade Preset & Modules Accordion */}
-      {isPhase2_5Enabled() && (
-        <SettingsAccordionRow
-          id="trade_presets"
-          icon={<Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />}
-          title={L('Trade Preset & Active Modules', 'Préréglage Métier & Modules Actifs', 'الإعداد المهني والوحدات المفعّلة')}
-          summary={
-            <span className="tabular-nums">
-              {activePreset.terminologyOverrides[language]?.facility || activePreset.tradeId} ·{' '}
-              {(currentBusinessConfig.enabledModules || activePreset.enabledModules).length}{' '}
-              {L('active', 'actifs', 'مفعّلة')} /{' '}
-              {(currentBusinessConfig.disabledModules || activePreset.disabledModules).length}{' '}
-              {L('hidden', 'masqués', 'مخفية')}
-            </span>
-          }
-          isExpanded={expandGroup.isExpanded('trade_presets')}
-          isHighlighted={expandGroup.highlightedId === 'trade_presets'}
-          onToggle={expandGroup.toggle}
-          keepMounted={true}
-        >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
-            <div className="flex flex-col gap-1 min-w-0">
-              <div className="t-small font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
-                {activePreset.terminologyOverrides[language]?.facility || activePreset.tradeId}
-              </div>
-              <p className="t-cap text-[var(--muted)] tabular-nums">
-                {activePreset.terminologyOverrides[language]?.members || 'Clients'} ·{' '}
-                {activePreset.defaultDocumentTemplates.docTitle[language] || 'Facture'} ·{' '}
-                {activePreset.defaultDocumentTemplates.prefix} ({activePreset.defaultDocumentTemplates.paperSize})
-              </p>
-            </div>
-
-            {canEdit && categoryTrades.length > 0 && (
-              <div className="flex flex-wrap items-center gap-[var(--s2,8px)] shrink-0">
-                <div className="w-full sm:w-64">
-                  <LabelSelect
-                    label={L('Trade Preset', 'Préréglage métier', 'الإعداد المهني')}
-                    value={selectedPresetId}
-                    onChange={(val) => setSelectedPresetId(val)}
-                    height={38}
-                    options={categoryTrades
-                      .filter((t) => t.availability !== 'coming_soon')
-                      .map((t) => ({
-                        value: t.tradeId,
-                        label: t.terminologyOverrides[language]?.facility || t.tradeId,
-                      }))}
-                  />
-                </div>
-                <AtriumButton
-                  size="sm"
-                  onClick={() => applyTradePreset(selectedPresetId, { replaceStarterFormules: true })}
-                  disabled={!selectedPresetId || selectedPresetId === activeTradeId}
-                >
-                  {L('Apply Preset', 'Appliquer', 'تطبيق الإعداد')}
-                </AtriumButton>
-              </div>
-            )}
-          </div>
-        </SettingsAccordionRow>
       )}
 
       <SettingsAccordionRow
@@ -944,6 +863,8 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
           </TabTransitionPanel>
         </div>
       </SettingsAccordionRow>
+
+      <PromotionsSettingsPanel canEdit={canEdit} expandGroup={expandGroup} />
         </>
       )}
       </TabTransitionPanel>

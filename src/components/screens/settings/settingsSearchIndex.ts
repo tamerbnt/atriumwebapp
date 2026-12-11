@@ -1,5 +1,8 @@
 import type { BusinessCategory, BusinessSize, SettingsTabId } from '../../../types/index';
-import { isSecurityPinLockoutRelevant } from '../../../utils/settingsPolicyResolver';
+import {
+  isPromotionsFormuleEligibleCategory,
+  isSecurityPinLockoutRelevant,
+} from '../../../utils/settingsPolicyResolver';
 
 export interface SettingsSearchEntry {
   id: string;
@@ -211,22 +214,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     keywords: ['operational', 'rules', 'threshold', 'cash float', 'low stock', 'negative stock', 'commission', 'slot', 'chifa', 'règles', 'métier', 'قواعد', 'تشغيل'],
   },
 
-  // ── Plans, Rewards & Presets ──
-  {
-    id: 'formules_presets',
-    tab: 'formules',
-    focusSection: 'trade_presets',
-    titleEn: 'Trade Presets & Vertical Configuration',
-    titleFr: 'Préréglages métier & Verticale',
-    titleAr: 'الإعدادات المسبقة للنشاط',
-    tabLabelEn: 'Plans & Rewards',
-    tabLabelFr: 'Formules & Fidélité',
-    tabLabelAr: 'الخطط والمكافآت',
-    summaryEn: 'Apply industry template defaults & terminology',
-    summaryFr: 'Appliquer un profil métier prêt à l’emploi',
-    summaryAr: 'تطبيق قالب نشاط جاهز ومصطلحاته',
-    keywords: ['preset', 'trade', 'industry', 'vertical', 'préréglage', 'métier', 'قالب', 'نشاط'],
-  },
+  // ── Plans, Promotions & Rewards ──
   {
     id: 'formules_plans',
     tab: 'formules',
@@ -241,6 +229,21 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     summaryFr: 'Gérer les formules, tarifs et règles de fidélité',
     summaryAr: 'إدارة الخطط والأسعار ونظام النقاط والمكافآت',
     keywords: ['plan', 'formule', 'subscription', 'pricing', 'rewards', 'loyalty', 'points', 'voucher', 'fidélité', 'abonnement', 'اشتراك', 'ولاء', 'نقاط'],
+  },
+  {
+    id: 'formules_promotions',
+    tab: 'formules',
+    focusSection: 'promotions_discounts',
+    titleEn: 'Promotions, Promo Codes & Discounts',
+    titleFr: 'Promotions, Codes promo & Remises',
+    titleAr: 'العروض والرموز الترويجية والخصومات',
+    tabLabelEn: 'Formules & Pricing',
+    tabLabelFr: 'Formules & Tarifs',
+    tabLabelAr: 'الصيغ والأسعار',
+    summaryEn: 'Auto-apply campaigns, promo codes, happy-hour schedules & discount simulator',
+    summaryFr: 'Campagnes automatiques, codes promo, happy-hour et simulateur de remise HT/TVA',
+    summaryAr: 'العروض التلقائية، الرموز الترويجية، ساعات التخفيض ومحاكاة الخصم',
+    keywords: ['promo', 'promotion', 'discount', 'remise', 'coupon', 'code promo', 'happy hour', 'solde', 'reduction', 'خصم', 'تخفيض', 'عرض'],
   },
 
   // ── Reminders Engine ──
@@ -517,6 +520,13 @@ export function searchSettingsEntries(
     if (
       entry.id === 'biz_cards' &&
       context?.supportsClientCardStudio === false
+    ) {
+      return false;
+    }
+    if (
+      entry.id === 'formules_promotions' &&
+      context?.category &&
+      !isPromotionsFormuleEligibleCategory(context.category)
     ) {
       return false;
     }

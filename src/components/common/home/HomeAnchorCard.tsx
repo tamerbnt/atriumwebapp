@@ -84,18 +84,8 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
       data-surface="dark"
       className={`h-full min-h-[260px] flex-1 rounded-[var(--r-panel,28px)] sq-elev-card bg-[var(--hero)] ${
         isInteractive ? 'hover:brightness-110' : ''
-      } p-[var(--s6,24px)] card-opt border-0 [--sq-stroke:color-mix(in_srgb,var(--brand-on-dark,var(--logo))_28%,rgba(255,255,255,0.14))] text-[var(--hero-t)] flex flex-col justify-between gap-[var(--s4,16px)] relative overflow-hidden transition-all duration-150`}
+      } p-[var(--s6,24px)] card-opt border-0 [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col justify-between gap-[var(--s4,16px)] relative overflow-hidden transition-all duration-150`}
     >
-      {/* Subtle palette-reactive ambient corner aura */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-16 -end-16 w-48 h-48 rounded-full opacity-25"
-        style={{
-          background:
-            'radial-gradient(circle, var(--brand-on-dark, var(--logo)) 0%, transparent 72%)',
-        }}
-      />
-
       {/* Top metadata row: Eyebrow + Short Date */}
       <div className="relative z-10 flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] uppercase text-[var(--brand-on-dark,var(--logo))] truncate">

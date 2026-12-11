@@ -3,7 +3,6 @@ import type { AppMotionTier, AppPalette, AppTheme, BusinessCategory } from '../.
 import {
   hexToRgba,
   resolveEmblemSpec,
-  resolveHeroPaletteArtworkColors,
   V7_CORE_CREAM,
   V7_DARK_GROUND,
   V7_SPECTRUM_HUES,
@@ -424,10 +423,10 @@ const SETUP_CX = 320;
 const SETUP_CY = 166;
 
 /**
- * Full-bleed Palette-Adaptive V7 Artwork for the Home Hero Setup Showcase:
+ * Full-bleed Persistent V7 Obsidian Artwork for the Home Hero Setup Showcase:
  * - Completely motionless (zero CSS keyframes, zero SVG animation primitives, 0% idle GPU draw)
  * - Authentic category generator backdrop (emit / tunnel / orbit / ripple) across 16 verticals
- * - Concrete hex palette resolution synced with tokens.css across all 12 palettes & light/dark themes
+ * - Fixed #100D0B obsidian ground with persistent V7 category spectrum colors across all palettes
  * - Progress-reactive static orbital rings & milestone constellation nodes
  * - Focused text-band contrast cushion keeping foreground crisp while outer rings shine
  */
@@ -436,33 +435,22 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
     category,
     completedCount,
     totalCount,
-    palette = 'default',
-    theme = 'light',
     isRtl = false,
     isCelebration = false,
     className = '',
   }) => {
     const uid = useId().replace(/:/g, '');
-    const coreGlowId = `v7-hs-core-${uid}-${palette}-${theme}`;
-    const secondaryGlowId = `v7-hs-sec-${uid}-${palette}-${theme}`;
-    const edgeFadeId = `v7-hs-fade-${uid}-${palette}-${theme}`;
+    const edgeFadeId = `v7-hs-fade-${uid}`;
 
-    const paletteColors = useMemo(
-      () => resolveHeroPaletteArtworkColors(palette, theme),
-      [palette, theme]
+    const spec = useMemo(
+      () => resolveEmblemSpec(`cat_${category}`, category),
+      [category]
     );
 
-    const spec = useMemo(() => {
-      const base = resolveEmblemSpec(`cat_${category}`, category);
-      return {
-        ...base,
-        accentHex: paletteColors.accent,
-        palette: paletteColors.palette5,
-        groundColor: paletteColors.ground,
-        inkColor: paletteColors.ink,
-        creamColor: paletteColors.cream,
-      };
-    }, [category, paletteColors]);
+    const richSpectrum = useMemo(
+      () => buildRichSpectrumRamp(spec.accentHex, spec.palette),
+      [spec.accentHex, spec.palette]
+    );
 
     const generatorNodes = useMemo(
       () => buildGeneratorBackdrop(spec, false),
@@ -471,7 +459,6 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
     const heroNodes = useMemo(() => buildHeroMotif(spec, false), [spec]);
 
     const safeTotal = Math.max(1, totalCount);
-    const completionRatio = Math.min(1, Math.max(0, completedCount / safeTotal));
     const haloRadii = [82, 110, 140, 174, 210, 248, 290];
     const spokeCount = 24;
 
@@ -486,22 +473,22 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
           cx: Number((SETUP_CX + Math.cos(angle) * radius).toFixed(2)),
           cy: Number((SETUP_CY + Math.sin(angle) * radius).toFixed(2)),
           active: isCelebration || i < completedCount,
-          hue: paletteColors.spectrum6[i % paletteColors.spectrum6.length],
+          hue: richSpectrum[i % richSpectrum.length],
         });
       }
       return nodes;
-    }, [safeTotal, completedCount, isCelebration, paletteColors]);
+    }, [safeTotal, completedCount, isCelebration, richSpectrum]);
 
     const vignetteGradient = useMemo(
       () =>
-        `radial-gradient(ellipse 58% 52% at 50% 54%, ${hexToRgba(paletteColors.ground, 0.72)} 0%, ${hexToRgba(paletteColors.ground, 0.34)} 56%, rgba(0, 0, 0, 0) 100%)`,
-      [paletteColors.ground]
+        `radial-gradient(ellipse 58% 52% at 50% 54%, ${hexToRgba(V7_DARK_GROUND, 0.72)} 0%, ${hexToRgba(V7_DARK_GROUND, 0.34)} 56%, rgba(0, 0, 0, 0) 100%)`,
+      []
     );
 
     return (
       <div
         className={`pointer-events-none select-none overflow-hidden ${className}`}
-        style={{ backgroundColor: paletteColors.ground }}
+        style={{ backgroundColor: V7_DARK_GROUND }}
         aria-hidden="true"
       >
         <svg
@@ -509,33 +496,17 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="geometricPrecision"
           className="w-full h-full block"
-          style={{ backgroundColor: paletteColors.ground }}
+          style={{ backgroundColor: V7_DARK_GROUND }}
         >
           <defs>
-            <radialGradient id={coreGlowId} cx="50%" cy="48%" r="56%">
-              <stop
-                offset="0%"
-                stopColor={paletteColors.accent}
-                stopOpacity={isCelebration ? '0.4' : String((0.28 + completionRatio * 0.1).toFixed(2))}
-              />
-              <stop offset="36%" stopColor={paletteColors.priVivid} stopOpacity="0.18" />
-              <stop offset="72%" stopColor={paletteColors.spectrum6[3]} stopOpacity="0.07" />
-              <stop offset="100%" stopColor={paletteColors.ground} stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id={secondaryGlowId} cx="50%" cy="48%" r="32%">
-              <stop offset="0%" stopColor={paletteColors.cream} stopOpacity={isCelebration ? '0.2' : '0.15'} />
-              <stop offset="100%" stopColor={paletteColors.ground} stopOpacity="0" />
-            </radialGradient>
             <radialGradient id={edgeFadeId} cx="50%" cy="48%" r="56%">
-              <stop offset="44%" stopColor={paletteColors.ground} stopOpacity="0" />
-              <stop offset="76%" stopColor={paletteColors.ground} stopOpacity="0.68" />
-              <stop offset="94%" stopColor={paletteColors.ground} stopOpacity="1" />
+              <stop offset="44%" stopColor={V7_DARK_GROUND} stopOpacity="0" />
+              <stop offset="76%" stopColor={V7_DARK_GROUND} stopOpacity="0.68" />
+              <stop offset="94%" stopColor={V7_DARK_GROUND} stopOpacity="1" />
             </radialGradient>
           </defs>
 
-          <rect x="0" y="0" width={SETUP_VB_W} height={SETUP_VB_H} fill={paletteColors.ground} />
-          <rect x="0" y="0" width={SETUP_VB_W} height={SETUP_VB_H} fill={`url(#${coreGlowId})`} />
-          <rect x="0" y="0" width={SETUP_VB_W} height={SETUP_VB_H} fill={`url(#${secondaryGlowId})`} />
+          <rect x="0" y="0" width={SETUP_VB_W} height={SETUP_VB_H} fill={V7_DARK_GROUND} />
 
           {/* Category-native V7 generator backdrop (emit / tunnel / orbit / ripple) */}
           <g
@@ -552,7 +523,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
               y1={SETUP_CY}
               x2={SETUP_VB_W - 24}
               y2={SETUP_CY}
-              stroke={paletteColors.ink}
+              stroke={V7_WARM_IVORY}
               strokeWidth={0.8}
               strokeDasharray="2 7"
             />
@@ -561,7 +532,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
               y1={14}
               x2={SETUP_CX}
               y2={SETUP_VB_H - 14}
-              stroke={paletteColors.accent}
+              stroke={spec.accentHex}
               strokeWidth={0.8}
               strokeDasharray="2 7"
             />
@@ -578,7 +549,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
                   cy={SETUP_CY}
                   r={r}
                   fill="none"
-                  stroke={paletteColors.spectrum6[idx % paletteColors.spectrum6.length]}
+                  stroke={richSpectrum[idx % richSpectrum.length]}
                   strokeWidth={isIlluminated ? (idx === 1 ? 1.6 : 1.2) : 0.95}
                   strokeOpacity={
                     isIlluminated
@@ -602,7 +573,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
                   y1={Number((SETUP_CY + Math.sin(a) * r1).toFixed(2))}
                   x2={Number((SETUP_CX + Math.cos(a) * r2).toFixed(2))}
                   y2={Number((SETUP_CY + Math.sin(a) * r2).toFixed(2))}
-                  stroke={paletteColors.spectrum6[idx % paletteColors.spectrum6.length]}
+                  stroke={richSpectrum[idx % richSpectrum.length]}
                   strokeWidth={idx % 4 === 0 ? 1.35 : 0.9}
                   strokeOpacity={isCelebration ? 0.34 : idx % 2 === 0 ? 0.28 : 0.14}
                   strokeLinecap="round"
@@ -611,13 +582,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
             })}
           </g>
 
-          {/* Luminous static category-native V7 line-art hero + wide-stroke phosphor under-halo */}
-          <g
-            opacity={0.18}
-            transform={`translate(${SETUP_CX - 210 * 1.07} ${SETUP_CY - 210 * 1.07}) scale(1.07)`}
-          >
-            {heroNodes}
-          </g>
+          {/* Static category-native V7 line-art hero */}
           <g
             opacity={isCelebration ? 0.98 : 0.9}
             transform={`translate(${SETUP_CX - 210 * 1.04} ${SETUP_CY - 210 * 1.04}) scale(1.04)`}
@@ -633,8 +598,8 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
                   cx={n.cx}
                   cy={n.cy}
                   r={n.active ? 7 : 5}
-                  fill={paletteColors.ground}
-                  stroke={n.active ? n.hue : paletteColors.ink}
+                  fill={V7_DARK_GROUND}
+                  stroke={n.active ? n.hue : V7_WARM_IVORY}
                   strokeWidth={n.active ? 1.4 : 0.9}
                   strokeOpacity={n.active ? 0.92 : 0.28}
                 />
@@ -642,7 +607,7 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
                   cx={n.cx}
                   cy={n.cy}
                   r={n.active ? 2.4 : 1.4}
-                  fill={n.active ? paletteColors.accent : paletteColors.ink}
+                  fill={n.active ? V7_CORE_CREAM : V7_WARM_IVORY}
                   fillOpacity={n.active ? 0.95 : 0.35}
                 />
               </g>
@@ -654,23 +619,17 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
             cx={isRtl ? 142 : 498}
             cy={56}
             size={isCelebration ? 16 : 12.5}
-            ink={paletteColors.ink}
-            cream={paletteColors.cream}
           />
           <StarSpark
             cx={isRtl ? 492 : 148}
             cy={262}
             size={isCelebration ? 11 : 7}
-            ink={paletteColors.ink}
-            cream={paletteColors.cream}
           />
           {isCelebration && (
             <StarSpark
               cx={isRtl ? 204 : 436}
               cy={274}
               size={7.5}
-              ink={paletteColors.ink}
-              cream={paletteColors.cream}
             />
           )}
 

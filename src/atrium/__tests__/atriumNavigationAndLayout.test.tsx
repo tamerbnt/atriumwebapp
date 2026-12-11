@@ -242,12 +242,164 @@ describe('Focus Mode State, Shell Contract & Localization', () => {
       'utf8',
     );
     expect(overscrollSrc).toContain("child.getAttribute('aria-hidden') === 'true'");
+    expect(overscrollSrc).toContain("addEventListener('wheel'");
+    expect(overscrollSrc).toContain('MAX_WHEEL_RAW_DELTA');
+    expect(overscrollSrc).toContain('inInertia');
+    expect(overscrollSrc).toContain('handleWindowBlur');
 
     const topBarSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'src/components/layout/TopBar.tsx'),
       'utf8',
     );
     expect(topBarSrc).toContain('[data-atr-popover-open="true"][role="menu"]');
+  });
+
+  it('bounces smoothly on mouse wheel and releases cleanly during touchpad inertial tails without getting stuck', async () => {
+    const { attachAppleOverscrollListeners } = await import(
+      '../../components/common/AppleOverscrollProvider'
+    );
+
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    const prevDocument = (globalThis as { document?: unknown }).document;
+    const prevRaf = globalThis.requestAnimationFrame;
+    const prevCancelRaf = globalThis.cancelAnimationFrame;
+
+    class MockNode {
+      scrollTop = 0;
+      scrollLeft = 0;
+      scrollHeight = 1200;
+      clientHeight = 600;
+      scrollWidth = 800;
+      clientWidth = 800;
+      parentElement: MockNode | null = null;
+      firstElementChild: MockNode | null = null;
+      nextElementSibling: MockNode | null = null;
+      classList = { contains: () => false };
+      style: { transform: string; willChange: string } = { transform: '', willChange: '' };
+      attrs: Record<string, string> = {};
+      hasAttribute(k: string) {
+        return k in this.attrs;
+      }
+      getAttribute(k: string) {
+        return this.attrs[k] ?? null;
+      }
+      closest(sel: string) {
+        let cur: MockNode | null = this;
+        const attr = sel.replace(/^\[|\]$/g, '');
+        while (cur) {
+          if (cur.hasAttribute(attr)) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      }
+      querySelector() {
+        return null;
+      }
+    }
+
+    const listeners = new Map<string, Set<(e: unknown) => void>>();
+    const docListeners = new Map<string, Set<(e: unknown) => void>>();
+    const docEl = new MockNode();
+    const bodyEl = new MockNode();
+    docEl.parentElement = null;
+    bodyEl.parentElement = docEl;
+
+    const container = new MockNode();
+    container.parentElement = bodyEl;
+    const contentChild = new MockNode();
+    contentChild.parentElement = container;
+    container.firstElementChild = contentChild;
+
+    const fakeWindow = {
+      innerWidth: 1200,
+      innerHeight: 800,
+      addEventListener: (t: string, fn: (e: unknown) => void) => {
+        if (!listeners.has(t)) listeners.set(t, new Set());
+        listeners.get(t)!.add(fn);
+      },
+      removeEventListener: (t: string, fn: (e: unknown) => void) => {
+        listeners.get(t)?.delete(fn);
+      },
+      getComputedStyle: (el: MockNode) =>
+        el === container
+          ? { overflowY: 'auto', overflowX: 'hidden', overscrollBehaviorY: 'auto', overscrollBehaviorX: 'auto', position: 'relative' }
+          : { overflowY: 'visible', overflowX: 'visible', overscrollBehaviorY: 'auto', overscrollBehaviorX: 'auto', position: 'static' },
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      matchMedia: () => ({ matches: false }),
+    };
+    const fakeDocument = {
+      hidden: false,
+      documentElement: docEl,
+      body: bodyEl,
+      addEventListener: (t: string, fn: (e: unknown) => void) => {
+        if (!docListeners.has(t)) docListeners.set(t, new Set());
+        docListeners.get(t)!.add(fn);
+      },
+      removeEventListener: (t: string, fn: (e: unknown) => void) => {
+        docListeners.get(t)?.delete(fn);
+      },
+    };
+
+    const emitWheel = (deltaY: number, deltaX = 0, deltaMode = 0) => {
+      const evt = { target: contentChild, deltaY, deltaX, deltaMode };
+      listeners.get('wheel')?.forEach((fn) => fn(evt));
+    };
+
+    (globalThis as { window: unknown }).window = fakeWindow;
+    (globalThis as { document: unknown }).document = fakeDocument;
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) =>
+      setTimeout(() => cb(performance.now()), 8) as unknown as number) as typeof requestAnimationFrame;
+    globalThis.cancelAnimationFrame = ((id: number) =>
+      clearTimeout(id as unknown as ReturnType<typeof setTimeout>)) as typeof cancelAnimationFrame;
+
+    let detach = () => {};
+    try {
+      detach = attachAppleOverscrollListeners();
+
+      const waitUntilSettled = async (timeoutMs = 850) => {
+        const start = Date.now();
+        while (Date.now() - start < timeoutMs) {
+          if (contentChild.style.transform === '') return;
+          await new Promise((r) => setTimeout(r, 25));
+        }
+      };
+
+      // 1. Mouse wheel notch at top edge triggers bounce and springs back cleanly to ''
+      emitWheel(-120, 0, 0);
+      await new Promise((r) => setTimeout(r, 24));
+      expect(contentChild.style.transform).toContain('translate3d(0px,');
+      await waitUntilSettled();
+      expect(contentChild.style.transform).toBe('');
+
+      // 2. Touchpad swipe + long decaying inertial tail bounces and still springs back while tail ticks continue
+      const tail = [-64, -52, -32, -20, -12, -7, -4, -2, -1, -0.5];
+      let sawBounce = false;
+      for (let i = 0; i < tail.length; i++) {
+        emitWheel(tail[i], 0, 0);
+        await new Promise((r) => setTimeout(r, 16));
+        if (contentChild.style.transform.includes('translate3d(0px,')) {
+          sawBounce = true;
+        }
+      }
+      expect(sawBounce).toBe(true);
+      await waitUntilSettled();
+      expect(contentChild.style.transform).toBe('');
+
+      // 3. Reversing scroll direction away from edge clears displacement immediately
+      emitWheel(-120, 0, 0);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(contentChild.style.transform).toContain('translate3d(0px,');
+      emitWheel(40, 0, 0);
+      await waitUntilSettled();
+      expect(contentChild.style.transform).toBe('');
+    } finally {
+      detach();
+      (globalThis as { window: unknown }).window = prevWindow;
+      (globalThis as { document: unknown }).document = prevDocument;
+      globalThis.requestAnimationFrame = prevRaf;
+      globalThis.cancelAnimationFrame = prevCancelRaf;
+    }
   });
 
   it('provides localized Focus Mode labels in EN, FR, and AR', () => {
@@ -749,7 +901,8 @@ function expectHasSetupPodOrCompleteBanner(html: string) {
   const histIdx = html.indexOf('home-row-historique');
   expect(setupIdx).toBeLessThan(histIdx);
   expect(html).toContain('data-guide-target="home-setup-pod"');
-  expect(html).toContain('#100D0B');
+  expect(html).toContain('atr-setup-card');
+  expect(html).not.toContain('atr-setup-aura');
 }
 
 describe("Salle d'accueil 4-Row Category Home Screens", () => {
@@ -1014,18 +1167,18 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     expect(ownerHtml).toContain('data-surface="dark"');
     expect(ownerHtml).toContain('text-[var(--hero-b)]');
     expect(ownerHtml).toContain('var(--pod-head-pad-compact');
-    expect(ownerHtml).toContain('#100D0B');
     expect(ownerHtml).toContain('data-no-edge-nav="true"');
     expect(ownerHtml).toContain('data-guide-target="home-setup-pod"');
     expect(ownerHtml).toContain('atr-setup-card');
-    expect(ownerHtml).toContain('atr-obsidian-dot-matrix');
+    expect(ownerHtml).not.toContain('atr-obsidian-dot-matrix');
     expect(ownerHtml).toContain('atr-setup-cta');
     expect(ownerHtml).toContain('atr-setup-cta-arrow-slot');
-    expect(ownerHtml).toContain('#100D0B');
+    expect(ownerHtml).not.toContain('atr-setup-aura');
     expect(ownerHtml).toContain('var(--brand-on-dark');
-    expect(ownerHtml).not.toContain('#CFC6BC');
-    expect(ownerHtml).not.toContain('#9B9085');
-    expect(ownerHtml).not.toContain('#5CC279');
+    expect(ownerHtml).toContain('#100D0B');
+    expect(ownerHtml).toContain('#F2B632');
+    expect(ownerHtml).toContain('#4A9AE0');
+    expect(ownerHtml).toContain('#7CC86E');
     if (ownerHtml.includes('home-row-setup')) {
       expect(ownerHtml).toContain('home-setup-step-');
       expect(ownerHtml).toContain('atr-edge-fab');
@@ -1034,31 +1187,56 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
       expect(ownerHtml).toContain('home-setup-dismiss-btn');
     }
 
-    // Verify SVG illustration keeps #100D0B obsidian Upgrade Modal vibe while halo/rings recolor per palette
+    // Verify SVG illustration stays persistent on #100D0B with V7 category colors across all palettes
+    const extractSetupCardHtml = (fullHtml: string) => {
+      const start = fullHtml.indexOf('data-guide-target="home-setup-pod"');
+      const end = fullHtml.indexOf('home-row-historique');
+      expect(start).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(start);
+      return fullHtml.slice(start, end);
+    };
+
+    setPaletteAction('signal');
+    setThemeAction('dark');
+    const signalSetupHtml = extractSetupCardHtml(renderToStaticMarkup(<MembershipHomeView />));
+    expect(signalSetupHtml).toContain('#100D0B');
+    expect(signalSetupHtml).toContain('#F2B632');
+    expect(signalSetupHtml).toContain('#4A9AE0');
+    expect(signalSetupHtml).toContain('#7CC86E');
+    expect(signalSetupHtml).toContain('var(--brand-on-dark');
+    expect(signalSetupHtml).not.toContain('#4A130E');
+    expect(signalSetupHtml).not.toContain('#FF4B3E');
+    expect(signalSetupHtml).not.toContain('#FF9A92');
+
+    setThemeAction('light');
     setPaletteAction('orchid');
-    const orchidHtml = renderToStaticMarkup(<MembershipHomeView />);
-    expect(orchidHtml).toContain('#100D0B');
-    expect(orchidHtml).toContain('#F5A9D6');
-    expect(orchidHtml).not.toContain('#3B2570');
+    const orchidSetupHtml = extractSetupCardHtml(renderToStaticMarkup(<MembershipHomeView />));
+    expect(orchidSetupHtml).toContain('#100D0B');
+    expect(orchidSetupHtml).toContain('#F2B632');
+    expect(orchidSetupHtml).not.toContain('#3B2570');
+    expect(orchidSetupHtml).not.toContain('#F5A9D6');
 
     setPaletteAction('emerald');
-    const emeraldHtml = renderToStaticMarkup(<MembershipHomeView />);
-    expect(emeraldHtml).toContain('#100D0B');
-    expect(emeraldHtml).toContain('#F2C14E');
-    expect(emeraldHtml).not.toContain('#0D5C43');
+    const emeraldSetupHtml = extractSetupCardHtml(renderToStaticMarkup(<MembershipHomeView />));
+    expect(emeraldSetupHtml).toContain('#100D0B');
+    expect(emeraldSetupHtml).toContain('#F2B632');
+    expect(emeraldSetupHtml).not.toContain('#0D5C43');
+    expect(emeraldSetupHtml).not.toContain('#F2C14E');
 
     setPaletteAction('pro');
-    const proHtml = renderToStaticMarkup(<MembershipHomeView />);
-    expect(proHtml).toContain('#100D0B');
-    expect(proHtml).toContain('#7FA3F5');
-    expect(proHtml).not.toContain('#F2C14E');
+    const proSetupHtml = extractSetupCardHtml(renderToStaticMarkup(<MembershipHomeView />));
+    expect(proSetupHtml).toContain('#100D0B');
+    expect(proSetupHtml).toContain('#F2B632');
+    expect(proSetupHtml).not.toContain('#0E1A2B');
+    expect(proSetupHtml).not.toContain('#7FA3F5');
 
     setPaletteAction('ruby');
     setThemeAction('dark');
-    const rubyDarkHtml = renderToStaticMarkup(<MembershipHomeView />);
-    expect(rubyDarkHtml).toContain('#100D0B');
-    expect(rubyDarkHtml).toContain('#FFD8D4');
-    expect(rubyDarkHtml).not.toContain('#A8141A');
+    const rubySetupHtml = extractSetupCardHtml(renderToStaticMarkup(<MembershipHomeView />));
+    expect(rubySetupHtml).toContain('#100D0B');
+    expect(rubySetupHtml).toContain('#F2B632');
+    expect(rubySetupHtml).not.toContain('#A8141A');
+    expect(rubySetupHtml).not.toContain('#FFD8D4');
 
     setPaletteAction('default');
     setThemeAction('light');

@@ -29,6 +29,7 @@ export * from './services/logisticsService';
 export * from './services/contractorService';
 export * from './services/agricultureService';
 export * from './services/configService';
+export * from './services/promotionsService';
 export * from './services/referenceDataService';
 export * from './services/sequenceService';
 export * from './services/storageService';

@@ -173,6 +173,9 @@ import {
   SettingsTabId,
   BusinessCategoryConfig,
   CategoryFormule,
+  CategoryPromotion,
+  PromotionRedemption,
+  PromotionSourceType,
   HomeSetupProgress,
   OnboardingContext,
   UndoOperationType,
@@ -573,6 +576,7 @@ import {
   projectMilestoneService,
   tradingService,
   configService,
+  promotionsService,
   sequenceService,
   invoicingService,
   syncCoordinator,
@@ -585,6 +589,8 @@ import {
   mapMembershipPlanFromDb,
   mapBusinessConfigFromDb,
   mapCategoryFormuleFromDb,
+  mapCategoryPromotionFromDb,
+  mapPromotionRedemptionFromDb,
   mapBusinessFromDb,
   mapBranchFromDb,
   mapDeviceFromDb,
@@ -1272,6 +1278,8 @@ export interface AppState {
   // Business Configuration & Formules Engine
   businessConfigs: Record<string, BusinessCategoryConfig>;
   categoryFormules: CategoryFormule[];
+  categoryPromotions: CategoryPromotion[];
+  promotionRedemptions: PromotionRedemption[];
   settingsTab: SettingsTabId;
   settingsFocusSection: string | null;
   settingsBusinessSubTab: string | null;
@@ -1662,6 +1670,8 @@ const DEFAULT_STATE: AppState = {
   pendingFacilitySwitch: null,
   businessConfigs: INITIAL_BUSINESS_CONFIGS,
   categoryFormules: INITIAL_CATEGORY_FORMULES,
+  categoryPromotions: [],
+  promotionRedemptions: [],
   settingsTab: 'preferences',
   settingsFocusSection: null,
   settingsBusinessSubTab: getLocalStorageItem('atrium_business_subtab_v1') || 'profile_ids',
@@ -2227,6 +2237,12 @@ let globalState: AppState = backfillTraceability((() => {
             Array.isArray(parsed.categoryFormules) && parsed.categoryFormules.length > 0
               ? parsed.categoryFormules
               : INITIAL_CATEGORY_FORMULES,
+          categoryPromotions: Array.isArray(parsed.categoryPromotions)
+            ? parsed.categoryPromotions
+            : [],
+          promotionRedemptions: Array.isArray(parsed.promotionRedemptions)
+            ? parsed.promotionRedemptions
+            : [],
           settingsTab: parsed.settingsTab || 'preferences',
           settingsFocusSection: null,
           notifications: Array.isArray(parsed.notifications) && parsed.notifications.length > 0 ? parsed.notifications : INITIAL_NOTIFICATIONS,
@@ -3828,6 +3844,40 @@ export function selectCurrentFormulesFromState(state: AppState): CategoryFormule
   cachedFormulesBizId = biz.id;
   cachedFormulesResult = (src || []).filter((f) => f.businessId === biz.id);
   return cachedFormulesResult;
+}
+
+let cachedPromosSrc: CategoryPromotion[] | undefined;
+let cachedPromosBizId = '';
+let cachedPromosResult: CategoryPromotion[] = [];
+
+export function selectCurrentPromotionsFromState(state: AppState): CategoryPromotion[] {
+  const biz = selectCurrentBusinessFromState(state);
+  const src = state.categoryPromotions;
+  if (cachedPromosSrc === src && cachedPromosBizId === biz.id) {
+    return cachedPromosResult;
+  }
+  cachedPromosSrc = src;
+  cachedPromosBizId = biz.id;
+  cachedPromosResult = (src || []).filter((p) => p.businessId === biz.id);
+  return cachedPromosResult;
+}
+
+let cachedPromoRedemptionsSrc: PromotionRedemption[] | undefined;
+let cachedPromoRedemptionsBizId = '';
+let cachedPromoRedemptionsResult: PromotionRedemption[] = [];
+
+export function selectCurrentPromotionRedemptionsFromState(
+  state: AppState
+): PromotionRedemption[] {
+  const biz = selectCurrentBusinessFromState(state);
+  const src = state.promotionRedemptions;
+  if (cachedPromoRedemptionsSrc === src && cachedPromoRedemptionsBizId === biz.id) {
+    return cachedPromoRedemptionsResult;
+  }
+  cachedPromoRedemptionsSrc = src;
+  cachedPromoRedemptionsBizId = biz.id;
+  cachedPromoRedemptionsResult = (src || []).filter((r) => r.businessId === biz.id);
+  return cachedPromoRedemptionsResult;
 }
 
 let cachedQuotaCountsKey = '';
@@ -6491,6 +6541,8 @@ function pruneDeletedRecords(
     bi_saved_reports: 'biSavedReports',
     bi_report_snapshots: 'biReportSnapshots',
     category_formules: 'categoryFormules',
+    category_promotions: 'categoryPromotions',
+    promotion_redemptions: 'promotionRedemptions',
     reward_policies: 'rewardPolicies',
     reward_programs: 'rewardPrograms',
     reward_rules: 'rewardRules',
@@ -6778,6 +6830,26 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           updates.categoryFormules = updatedAfter
             ? mergeById(globalState.categoryFormules || [], formules)
             : formules;
+        }
+      });
+    }
+    if (shouldSyncTable('category_promotions')) {
+      tasks.push(async () => {
+        const promos = await promotionsService.fetchCategoryPromotions(accountId, undefined, updatedAfter);
+        if (promos.length > 0) {
+          updates.categoryPromotions = updatedAfter
+            ? mergeById(globalState.categoryPromotions || [], promos)
+            : promos;
+        }
+      });
+    }
+    if (shouldSyncTable('promotion_redemptions')) {
+      tasks.push(async () => {
+        const redemptions = await promotionsService.fetchPromotionRedemptions(accountId, undefined, updatedAfter);
+        if (redemptions.length > 0) {
+          updates.promotionRedemptions = updatedAfter
+            ? mergeById(globalState.promotionRedemptions || [], redemptions)
+            : redemptions;
         }
       });
     }
@@ -8818,6 +8890,10 @@ export function applyResolvedRowToSlice(
     }
     case 'category_formules':
       return { categoryFormules: patchList(globalState.categoryFormules || [], mapCategoryFormuleFromDb) };
+    case 'category_promotions':
+      return { categoryPromotions: patchList(globalState.categoryPromotions || [], mapCategoryPromotionFromDb) };
+    case 'promotion_redemptions':
+      return { promotionRedemptions: patchList(globalState.promotionRedemptions || [], mapPromotionRedemptionFromDb) };
     case 'gym_plans': {
       const mapped = mapMembershipPlanFromDb(row);
       const nextByBranch: Record<string, MembershipPlan[]> = { ...(globalState.plansByBranch || {}) };
@@ -19020,6 +19096,313 @@ function createAtriumActions() {
       ),
     });
     return { success: true };
+  };
+
+  const addCategoryPromotionAction = (
+    input: Omit<CategoryPromotion, 'id' | 'accountId' | 'businessId' | 'category' | 'usedCount' | 'taxDiscountMode'>
+  ) => {
+    if (!ensureExecutiveGuard()) return null;
+    const before = captureStoreSlices(['categoryPromotions']);
+    const biz = selectCurrentBusinessFromState(globalState);
+    const promo: CategoryPromotion = {
+      ...input,
+      id: `promo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      accountId: globalState.account.id,
+      businessId: biz.id,
+      branchId: input.branchId === undefined ? null : input.branchId,
+      category: biz.category,
+      code: input.code ? input.code.trim().toUpperCase() : undefined,
+      usedCount: 0,
+      taxDiscountMode: 'pre_tax_discount',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    globalState = {
+      ...globalState,
+      categoryPromotions: [promo, ...(globalState.categoryPromotions || [])],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      promotionsService
+        .upsertCategoryPromotion(promo, {
+          accountId: promo.accountId || globalState.account.id,
+          businessId: promo.businessId || biz.id,
+          branchId: promo.branchId,
+          staffId: globalState.currentUser?.id,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['categoryPromotions']);
+    registerUndoEntry({
+      vertical: 'settings',
+      operationType: 'create',
+      summary: ul(
+        `Added promotion: ${promo.name}`,
+        `Promotion ajoutée : ${promo.name}`,
+        `تمت إضافة العرض: ${promo.name}`
+      ),
+      entityLabel: promo.name,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          promotionsService.deleteCategoryPromotion(promo.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('category_promotions', promo.id, globalState.currentUser?.id)
+            .then(() =>
+              promotionsService.upsertCategoryPromotion(promo, {
+                accountId: promo.accountId || globalState.account.id,
+                businessId: promo.businessId || biz.id,
+                branchId: promo.branchId,
+                staffId: globalState.currentUser?.id,
+              })
+            )
+            .catch(() => {});
+        }
+      },
+    });
+    return promo;
+  };
+
+  const updateCategoryPromotionAction = (id: string, updates: Partial<CategoryPromotion>) => {
+    if (!ensureExecutiveGuard()) return null;
+    const existing = (globalState.categoryPromotions || []).find((p) => p.id === id);
+    if (!existing) return null;
+    const before = captureStoreSlices(['categoryPromotions']);
+    const updatedTarget: CategoryPromotion = {
+      ...existing,
+      ...updates,
+      code:
+        updates.code !== undefined
+          ? updates.code.trim()
+            ? updates.code.trim().toUpperCase()
+            : undefined
+          : existing.code,
+      updatedAt: new Date().toISOString(),
+    };
+    globalState = {
+      ...globalState,
+      categoryPromotions: (globalState.categoryPromotions || []).map((p) =>
+        p.id === id ? updatedTarget : p
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      promotionsService
+        .upsertCategoryPromotion(updatedTarget, {
+          accountId: updatedTarget.accountId || globalState.account.id,
+          businessId: updatedTarget.businessId || selectCurrentBusinessFromState(globalState).id,
+          branchId: updatedTarget.branchId,
+          staffId: globalState.currentUser?.id,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['categoryPromotions']);
+    registerUndoEntry({
+      vertical: 'settings',
+      operationType:
+        updates.isActive !== undefined && updates.isActive !== existing.isActive ? 'status' : 'edit',
+      summary: ul(
+        `Updated promotion: ${existing.name}`,
+        `Promotion mise à jour : ${existing.name}`,
+        `تعديل العرض: ${existing.name}`
+      ),
+      entityLabel: existing.name,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          promotionsService
+            .upsertCategoryPromotion(existing, {
+              accountId: existing.accountId || globalState.account.id,
+              businessId: existing.businessId || selectCurrentBusinessFromState(globalState).id,
+              branchId: existing.branchId,
+              staffId: globalState.currentUser?.id,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          promotionsService
+            .upsertCategoryPromotion(updatedTarget, {
+              accountId: updatedTarget.accountId || globalState.account.id,
+              businessId: updatedTarget.businessId || selectCurrentBusinessFromState(globalState).id,
+              branchId: updatedTarget.branchId,
+              staffId: globalState.currentUser?.id,
+            })
+            .catch(() => {});
+        }
+      },
+    });
+    return updatedTarget;
+  };
+
+  const toggleCategoryPromotionActiveAction = (id: string) => {
+    const target = (globalState.categoryPromotions || []).find((p) => p.id === id);
+    if (!target) return null;
+    return updateCategoryPromotionAction(id, { isActive: !target.isActive });
+  };
+
+  const duplicateCategoryPromotionAction = (id: string) => {
+    const target = (globalState.categoryPromotions || []).find((p) => p.id === id);
+    if (!target) return null;
+    const lang = globalState.language || 'fr';
+    const copySuffix = lang === 'ar' ? ' (نسخة)' : lang === 'fr' ? ' (Copie)' : ' (Copy)';
+    return addCategoryPromotionAction({
+      branchId: target.branchId,
+      code: target.code ? `${target.code}_COPY` : undefined,
+      name: `${target.name}${copySuffix}`,
+      description: target.description,
+      discountType: target.discountType,
+      discountValue: target.discountValue,
+      maxDiscountCapDzd: target.maxDiscountCapDzd,
+      minOrderAmountDzd: target.minOrderAmountDzd,
+      appliesTo: target.appliesTo,
+      targetIds: [...(target.targetIds || [])],
+      validFrom: target.validFrom,
+      validTo: target.validTo,
+      activeDaysOfWeek: target.activeDaysOfWeek ? [...target.activeDaysOfWeek] : [],
+      happyHourStart: target.happyHourStart,
+      happyHourEnd: target.happyHourEnd,
+      usageLimitTotal: target.usageLimitTotal,
+      usageLimitPerCustomer: target.usageLimitPerCustomer,
+      autoApply: target.autoApply,
+      stackable: target.stackable,
+      currency: target.currency,
+      isActive: false,
+    });
+  };
+
+  const deleteCategoryPromotionAction = (
+    id: string
+  ): { success: boolean; blockedByReferences?: boolean; referenceCount?: number } => {
+    if (!ensureExecutiveGuard()) return { success: false };
+    const target = (globalState.categoryPromotions || []).find((p) => p.id === id);
+    if (!target) return { success: false };
+
+    const redemptionCount =
+      (globalState.promotionRedemptions || []).filter((r) => r.promotionId === id).length +
+      Math.max(0, Number(target.usedCount || 0));
+
+    if (redemptionCount > 0) {
+      return { success: false, blockedByReferences: true, referenceCount: redemptionCount };
+    }
+
+    const before = captureStoreSlices(['categoryPromotions']);
+    globalState = {
+      ...globalState,
+      categoryPromotions: (globalState.categoryPromotions || []).filter((p) => p.id !== id),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      promotionsService.deleteCategoryPromotion(id, globalState.currentUser?.id).catch(() => {});
+    }
+    const after = captureStoreSlices(['categoryPromotions']);
+    registerUndoEntry({
+      vertical: 'settings',
+      operationType: 'delete',
+      summary: ul(
+        `Deleted promotion: ${target.name}`,
+        `Promotion supprimée : ${target.name}`,
+        `حذف العرض: ${target.name}`
+      ),
+      entityLabel: target.name,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('category_promotions', id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          promotionsService.deleteCategoryPromotion(id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
+    return { success: true };
+  };
+
+  const recordPromotionRedemptionsAction = (params: {
+    appliedPromotions: Array<{ promotionId: string; discountDzd: number }>;
+    sourceType: PromotionSourceType;
+    sourceId: string;
+    partyId?: string | null;
+    customerName?: string;
+    orderSubtotalHtDzd: number;
+    tvaRate: number;
+  }): PromotionRedemption[] => {
+    if (!params.appliedPromotions || params.appliedPromotions.length === 0) return [];
+    const biz = selectCurrentBusinessFromState(globalState);
+    const nowIso = new Date().toISOString();
+    const created: PromotionRedemption[] = [];
+    const countIncByPromo = new Map<string, number>();
+
+    for (const entry of params.appliedPromotions) {
+      const promo = (globalState.categoryPromotions || []).find((p) => p.id === entry.promotionId);
+      if (!promo || entry.discountDzd <= 0) continue;
+      const discountApplied = Math.max(0, Math.round(entry.discountDzd));
+      const tvaSaved = Math.round(discountApplied * (Math.max(0, params.tvaRate) / 100));
+      const netHt = Math.max(0, Math.round(params.orderSubtotalHtDzd - discountApplied));
+      const netTtc = netHt + Math.round(netHt * (Math.max(0, params.tvaRate) / 100));
+      const redemption: PromotionRedemption = {
+        id: `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        accountId: globalState.account.id,
+        businessId: biz.id,
+        branchId: globalState.currentBranchId || null,
+        promotionId: promo.id,
+        promotionCode: promo.code,
+        promotionName: promo.name,
+        partyId: params.partyId || null,
+        customerName: params.customerName,
+        sourceType: params.sourceType,
+        sourceId: params.sourceId,
+        orderSubtotalHtDzd: Math.max(0, Math.round(params.orderSubtotalHtDzd)),
+        discountAppliedDzd: discountApplied,
+        tvaRate: Math.max(0, Number(params.tvaRate) || 0),
+        tvaSavedDzd: tvaSaved,
+        netPayableTtcDzd: netTtc,
+        staffId: globalState.currentUser?.id,
+        redeemedAt: nowIso,
+      };
+      created.push(redemption);
+      countIncByPromo.set(promo.id, (countIncByPromo.get(promo.id) || 0) + 1);
+
+      if (isSupabaseConfigured()) {
+        promotionsService
+          .recordPromotionRedemption(redemption, {
+            accountId: globalState.account.id,
+            businessId: biz.id,
+            branchId: globalState.currentBranchId,
+            staffId: globalState.currentUser?.id,
+          })
+          .catch(() => {});
+      }
+    }
+
+    if (created.length > 0) {
+      globalState = {
+        ...globalState,
+        promotionRedemptions: [...created, ...(globalState.promotionRedemptions || [])],
+        categoryPromotions: (globalState.categoryPromotions || []).map((p) => {
+          const inc = countIncByPromo.get(p.id);
+          return inc
+            ? { ...p, usedCount: Math.max(0, (p.usedCount || 0) + inc), updatedAt: nowIso }
+            : p;
+        }),
+      };
+      notify();
+    }
+
+    return created;
   };
 
   const archiveOrDeleteBranchAction = (
@@ -32161,6 +32544,12 @@ function createAtriumActions() {
       categoryFormules: Array.isArray(parsed.categoryFormules)
         ? parsed.categoryFormules
         : INITIAL_CATEGORY_FORMULES,
+      categoryPromotions: Array.isArray(parsed.categoryPromotions)
+        ? parsed.categoryPromotions
+        : [],
+      promotionRedemptions: Array.isArray(parsed.promotionRedemptions)
+        ? parsed.promotionRedemptions
+        : [],
       scfAccounts: Array.isArray(parsed.scfAccounts) ? parsed.scfAccounts : [],
       scfPeriods: Array.isArray(parsed.scfPeriods) ? parsed.scfPeriods : [],
       journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : [],
@@ -40951,6 +41340,12 @@ function createAtriumActions() {
     toggleCategoryFormuleActive: toggleCategoryFormuleActiveAction,
     duplicateCategoryFormule: duplicateCategoryFormuleAction,
     deleteCategoryFormule: deleteCategoryFormuleAction,
+    addCategoryPromotion: addCategoryPromotionAction,
+    updateCategoryPromotion: updateCategoryPromotionAction,
+    toggleCategoryPromotionActive: toggleCategoryPromotionActiveAction,
+    duplicateCategoryPromotion: duplicateCategoryPromotionAction,
+    deleteCategoryPromotion: deleteCategoryPromotionAction,
+    recordPromotionRedemptions: recordPromotionRedemptionsAction,
     canAccessStaffScreen: canAccessStaffScreenFn,
     canViewSensitivePayroll: canViewSensitivePayrollFn,
     createUnifiedDocument: withGuideEmit(createUnifiedDocument, 'add_finance_entry'),
@@ -41549,6 +41944,8 @@ export function useAtriumStore() {
   const selectedMember = selectSelectedMemberFromState(state);
   const currentBusinessConfig = selectCurrentBusinessConfigFromState(state);
   const currentCategoryFormules = selectCurrentFormulesFromState(state);
+  const currentCategoryPromotions = selectCurrentPromotionsFromState(state);
+  const currentPromotionRedemptions = selectCurrentPromotionRedemptionsFromState(state);
   const homeSetupProgress = selectHomeSetupProgressFromState(state);
 
   return {
@@ -41565,6 +41962,10 @@ export function useAtriumStore() {
     currentBusinessConfig,
     categoryFormules: state.categoryFormules || [],
     currentCategoryFormules,
+    categoryPromotions: state.categoryPromotions || [],
+    currentCategoryPromotions,
+    promotionRedemptions: state.promotionRedemptions || [],
+    currentPromotionRedemptions,
     homeSetupProgress,
     settingsTab: state.settingsTab || 'preferences',
     settingsFocusSection: state.settingsFocusSection || null,

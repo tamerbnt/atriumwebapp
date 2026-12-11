@@ -5202,166 +5202,17 @@ svg[data-icon-role='logo'],
   }
 }
 
-/* Home Hero Setup Card — Obsidian Upgrade Modal Vibe + Palette-Reactive Accents, Frame & CTA Hover */
+/* Home Hero Setup Card — Fixed #100D0B Obsidian Ground with Palette-Aware Step Text & Buttons */
 .atr-setup-card {
-  --app: #100D0B;
-  --hero: #100D0B;
   --atr-setup-accent: var(--brand-on-dark, var(--logo));
-  --hero-t: color-mix(in srgb, var(--atr-setup-accent) 12%, #FFFFFF);
-  --hero-b: color-mix(in srgb, var(--atr-setup-accent) 26%, #D6D0CA);
-  --hero-m: color-mix(in srgb, var(--atr-setup-accent) 28%, #9D958E);
-  --hero-line: color-mix(in srgb, var(--atr-setup-accent) 30%, rgba(255, 255, 255, 0.14));
-  --sq-stroke: color-mix(in srgb, var(--atr-setup-accent) 38%, rgba(255, 255, 255, 0.14));
-  --pri: var(--atr-setup-accent);
-  --pri-h: color-mix(in srgb, var(--atr-setup-accent) 84%, #FFFFFF);
-  --on-pri: #100D0B;
-  --bar: var(--atr-setup-accent);
-  --atr-setup-ok: color-mix(in srgb, #6EE7B7 82%, #FBF8F5);
+  --sq-stroke: rgba(251, 248, 245, 0.14);
+  --atr-setup-ok: var(--ok-fg, #6EE7B7);
+  --hero: #100D0B;
+  --hero-t: #FBF8F5;
+  --hero-b: #CFC6BC;
+  --hero-m: #9B9085;
   background-color: #100D0B;
-  color: var(--hero-t);
-}
-
-/* Subtle perimeter palette glow around the obsidian setup frame (center artwork stays deep #100D0B) */
-.atr-setup-aura {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-  background:
-    radial-gradient(
-      95% 42% at 50% 0%,
-      color-mix(in srgb, var(--brand-on-dark, var(--logo)) 22%, transparent) 0%,
-      transparent 70%
-    ),
-    radial-gradient(
-      85% 40% at 50% 100%,
-      color-mix(in srgb, var(--brand-on-dark, var(--logo)) 18%, transparent) 0%,
-      transparent 72%
-    );
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--brand-on-dark, var(--logo)) 36%, rgba(255, 255, 255, 0.16));
-}
-
-/* Perimeter micro-dot matrix strictly along outermost dark obsidian edge bezels (zero overlap on illustrations or center text) */
-.atr-obsidian-dot-matrix {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 2;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    rgba(0, 0, 0, 0.35) 36%,
-    rgba(0, 0, 0, 0.35) 64%,
-    #000 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    rgba(0, 0, 0, 0.35) 36%,
-    rgba(0, 0, 0, 0.35) 64%,
-    #000 100%
-  );
-}
-
-.atr-obsidian-dot-matrix::before,
-.atr-obsidian-dot-matrix::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 32px;
-  pointer-events: none;
-  background-image: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--brand-on-dark, var(--logo)) 58%, rgba(255, 255, 255, 0.42)) 0.95px,
-    transparent 1.1px
-  );
-  opacity: 0.42;
-  background-size: 12px 12px;
-  background-position: 6px 6px;
-}
-
-.atr-obsidian-dot-matrix::before {
-  left: 0;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    rgba(0, 0, 0, 0.95) 0px,
-    rgba(0, 0, 0, 0.4) 13px,
-    transparent 30px
-  );
-  mask-image: linear-gradient(
-    to right,
-    rgba(0, 0, 0, 0.95) 0px,
-    rgba(0, 0, 0, 0.4) 13px,
-    transparent 30px
-  );
-}
-
-.atr-obsidian-dot-matrix::after {
-  right: 0;
-  -webkit-mask-image: linear-gradient(
-    to left,
-    rgba(0, 0, 0, 0.95) 0px,
-    rgba(0, 0, 0, 0.4) 13px,
-    transparent 30px
-  );
-  mask-image: linear-gradient(
-    to left,
-    rgba(0, 0, 0, 0.95) 0px,
-    rgba(0, 0, 0, 0.4) 13px,
-    transparent 30px
-  );
-}
-
-.atr-obsidian-dot-matrix--modal {
-  top: 236px;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0px,
-    rgba(0, 0, 0, 0.65) 48px,
-    #000 96px
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0px,
-    rgba(0, 0, 0, 0.65) 48px,
-    #000 96px
-  );
-}
-
-.atr-obsidian-dot-matrix--modal::before,
-.atr-obsidian-dot-matrix--modal::after {
-  width: 32px;
-}
-
-.atr-obsidian-dot-matrix--modal::before {
-  -webkit-mask-image: linear-gradient(
-    to right,
-    rgba(0, 0, 0, 0.95) 0px,
-    rgba(0, 0, 0, 0.42) 14px,
-    transparent 32px
-  );
-  mask-image: linear-gradient(
-    to right,
-    rgba(0, 0, 0, 0.95) 0px,
-    rgba(0, 0, 0, 0.42) 14px,
-    transparent 32px
-  );
-}
-
-.atr-obsidian-dot-matrix--modal::after {
-  -webkit-mask-image: linear-gradient(
-    to left,
-    rgba(0, 0, 0, 0.95) 0px,
-    rgba(0, 0, 0, 0.42) 14px,
-    transparent 32px
-  );
-  mask-image: linear-gradient(
-    to left,
-    rgba(0, 0, 0, 0.95) 0px,
-    rgba(0, 0, 0, 0.42) 14px,
-    transparent 32px
-  );
+  color: #FBF8F5;
 }
 
 .atr-setup-ghost {
@@ -5390,42 +5241,14 @@ svg[data-icon-role='logo'],
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background-color: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 14%, #FFFFFF);
-  background-image: linear-gradient(
-    180deg,
-    #FFFFFF 0%,
-    color-mix(in srgb, var(--brand-on-dark, var(--logo)) 20%, #FFFFFF) 100%
-  );
+  background-color: var(--hero-t, #FFFFFF);
   color: #100D0B;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 58%, rgba(255, 255, 255, 0.45)),
-    0 0 32px -4px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 58%, transparent),
-    0 12px 26px -10px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   transform: translate3d(0, 0, 0) scale(1);
   transition:
     transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
     background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.atr-setup-cta::before {
-  content: '';
-  position: absolute;
-  inset: -40% -20%;
-  background: linear-gradient(
-    112deg,
-    transparent 26%,
-    color-mix(in srgb, var(--brand-on-dark, var(--logo)) 42%, #FFFFFF) 48%,
-    rgba(255, 255, 255, 0.78) 52%,
-    transparent 72%
-  );
-  opacity: 0;
-  transform: translate3d(-120%, 0, 0);
-  transition:
-    transform 560ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 220ms ease;
-  pointer-events: none;
-  z-index: 0;
 }
 
 .atr-setup-cta > * {
@@ -5435,31 +5258,19 @@ svg[data-icon-role='logo'],
 
 .atr-setup-cta:hover,
 .atr-setup-cta:focus-visible {
-  background-color: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 26%, #FFFFFF);
-  background-image: linear-gradient(
-    180deg,
-    #FFFFFF 0%,
-    color-mix(in srgb, var(--brand-on-dark, var(--logo)) 32%, #FFFFFF) 100%
-  );
-  transform: translate3d(0, -2px, 0) scale(1.035);
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 48%, transparent),
-    0 0 42px 2px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 78%, transparent),
-    0 18px 34px -10px rgba(0, 0, 0, 0.86);
-}
-
-.atr-setup-cta:hover::before,
-.atr-setup-cta:focus-visible::before {
-  opacity: 0.82;
-  transform: translate3d(125%, 0, 0);
+  background-color: color-mix(in srgb, var(--hero-t, #FFFFFF) 92%, var(--brand-on-dark, var(--logo)));
+  transform: translate3d(0, -1px, 0) scale(1.02);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
 }
 
 .atr-setup-cta:active {
   transform: translate3d(0, 0, 0) scale(0.975);
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 40%, transparent),
-    0 0 22px -2px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 60%, transparent),
-    0 8px 18px -8px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.atr-setup-card .atr-edge-fab:hover,
+.atr-setup-card .atr-edge-fab:focus-visible {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
 /* Portal-glide animated arrow slot inside .atr-setup-cta */
@@ -5538,7 +5349,6 @@ svg[data-icon-role='logo'],
   transform: rotate(45deg);
 }
 
-html[data-atr-motion='off'] .atr-setup-cta::before,
 html[data-atr-motion='off'] .atr-setup-cta-arrow-trail {
   display: none;
 }
@@ -5551,14 +5361,12 @@ html[data-atr-motion='off'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-le
 
 @media (prefers-reduced-motion: reduce) {
   .atr-setup-cta,
-  .atr-setup-cta::before,
   .atr-setup-cta-arrow-lead,
   .atr-setup-cta-arrow-trail,
   .atr-setup-cta-gear {
     transition: none !important;
   }
 
-  .atr-setup-cta::before,
   .atr-setup-cta-arrow-trail {
     display: none;
   }

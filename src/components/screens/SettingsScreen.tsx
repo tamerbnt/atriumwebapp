@@ -890,9 +890,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div className="sq-elev-card shrink-0">
             <div
               data-sq="tile-lg"
-              data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
-              className="w-[var(--ph-tile,48px)] h-[var(--ph-tile,48px)] flex items-center justify-center"
+              data-sq-border="solid"
+              className="w-[var(--ph-tile,48px)] h-[var(--ph-tile,48px)] bg-[var(--tile)] flex items-center justify-center text-[var(--ink)]"
             >
               <Settings size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
@@ -1093,92 +1092,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         >
           <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" className="shrink-0" />
           <span>{exportedStatus}</span>
-        </div>
-      )}
-
-      {/* Two-part Settings scope bar (App Settings for all roles vs Account & Organization Settings) */}
-      {!effectivePreferencesOnly && (
-        <div
-          data-testid="settings-two-part-bar"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s2,8px)]"
-        >
-          <button
-            type="button"
-            data-testid="settings-scope-app-btn"
-            data-sq="card"
-            onClick={() => setSettingsTab('preferences')}
-            className={`px-[var(--s3,12px)] py-[var(--s2,10px)] text-start flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-              effectiveTab === 'preferences' || effectiveTab === 'guide'
-                ? 'bg-[var(--panel)] border border-[var(--pri)]'
-                : 'bg-[var(--card)] border border-[var(--line)] hover:bg-[var(--hover)]'
-            }`}
-          >
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="t-small font-semibold text-[var(--ink)] truncate">
-                {language === 'ar'
-                  ? 'إعدادات التطبيق (للجميع)'
-                  : language === 'fr'
-                  ? 'Paramètres App (tous les rôles)'
-                  : 'App Settings (all roles)'}
-              </span>
-              <span className="t-cap text-[var(--muted)] truncate">
-                {language === 'ar'
-                  ? 'اللغة، المظهر، الألوان والتفضيلات الشخصية'
-                  : language === 'fr'
-                  ? 'Langue, thème, palette de couleurs et préférences'
-                  : 'Language, theme, color palette & personal preferences'}
-              </span>
-            </div>
-            <span className="t-cap font-semibold text-[var(--brand-text)] shrink-0">
-              {language === 'ar' ? 'نشط للجميع' : language === 'fr' ? 'Accès libre' : 'Always editable'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="settings-scope-account-btn"
-            data-sq="card"
-            onClick={() => setSettingsTab('business_fiscal')}
-            className={`px-[var(--s3,12px)] py-[var(--s2,10px)] text-start flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-              effectiveTab !== 'preferences' && effectiveTab !== 'guide'
-                ? 'bg-[var(--panel)] border border-[var(--pri)]'
-                : 'bg-[var(--card)] border border-[var(--line)] hover:bg-[var(--hover)]'
-            }`}
-          >
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="t-small font-semibold text-[var(--ink)] truncate">
-                {language === 'ar'
-                  ? 'إعدادات الحساب والمنشأة'
-                  : language === 'fr'
-                  ? 'Paramètres Compte & Entreprise'
-                  : 'Account & Organization Settings'}
-              </span>
-              <span className="t-cap text-[var(--muted)] truncate">
-                {language === 'ar'
-                  ? 'المنشأة، الوحدات، الأدوار، الضرائب والأمان'
-                  : language === 'fr'
-                  ? 'Entreprise, formules, modules, rôles et sécurité'
-                  : 'Organization, formules, modules, roles & security'}
-              </span>
-            </div>
-            <span
-              className={`t-cap font-semibold shrink-0 ${
-                isSettingsViewOnly ? 'text-[var(--warn-fg)]' : 'text-[var(--ok-fg)]'
-              }`}
-            >
-              {isSettingsViewOnly
-                ? language === 'ar'
-                  ? 'للعرض فقط'
-                  : language === 'fr'
-                  ? 'Lecture seule'
-                  : 'View Only'
-                : language === 'ar'
-                ? 'إدارة كاملة'
-                : language === 'fr'
-                ? 'Accès complet'
-                : 'Can Access'}
-            </span>
-          </button>
         </div>
       )}
 

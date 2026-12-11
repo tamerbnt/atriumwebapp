@@ -200,7 +200,14 @@ export const realtimeService = {
       }
 
       if (normalizedAccountId) {
-        for (const accountTable of ['businesses', 'branches', 'business_configs', 'category_formules'] as const) {
+        for (const accountTable of [
+          'businesses',
+          'branches',
+          'business_configs',
+          'category_formules',
+          'category_promotions',
+          'promotion_redemptions',
+        ] as const) {
           channel = channel.on(
             'postgres_changes',
             {

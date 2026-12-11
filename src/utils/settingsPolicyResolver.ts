@@ -18,6 +18,23 @@ import { normalizeCategoryKey } from './roleCatalog';
  * consume a single source of truth.
  */
 
+export const PROMOTION_ELIGIBLE_CATEGORIES: ReadonlySet<BusinessCategory> = new Set<BusinessCategory>([
+  'pos_inventory',
+  'membership_session',
+  'appointment_service',
+  'rental_booking',
+  'education_cohort',
+  'trading_commercial',
+  'auto_garage',
+]);
+
+export function isPromotionsFormuleEligibleCategory(
+  category: BusinessCategory | string | undefined
+): boolean {
+  const cat = normalizeCategoryKey(category);
+  return PROMOTION_ELIGIBLE_CATEGORIES.has(cat);
+}
+
 export function isRemindersEligibleCategory(
   category: BusinessCategory | string | undefined,
   capabilities?: Pick<ResolvedCategoryCapabilities, 'isModuleEnabled'> | null

@@ -320,8 +320,6 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
         }
         className="relative w-full max-h-[90vh] overflow-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
       >
-        <div className="atr-obsidian-dot-matrix atr-obsidian-dot-matrix--modal" aria-hidden="true" />
-
         {/* Top-corner close control (>= 40px touch target) */}
         <button
           type="button"

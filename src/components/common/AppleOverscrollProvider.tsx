@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import {
   calculateRubberBandOffset,
   stepSpring1D,
@@ -20,42 +20,97 @@ interface ActiveOverscroll {
 }
 
 /**
- * Universal Apple Rubber-Band Overscroll Provider
- * Automatically detects any scrollable container across all current and future screens
- * and applies authentic iOS/macOS spring resistance and bounce physics.
+ * Unified Apple Rubber-Band Overscroll Provider (Touch + Mouse Wheel + Precision Touchpad)
+ * Applies iOS/macOS spring resistance and bounce physics across touchscreen gestures,
+ * discrete mouse wheels, and precision touchpads—with bounded impulses, inertial-tail
+ * release, and instant reversal handoff so trackpads never lock at scroll edges.
  */
-export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const activeRef = useRef<ActiveOverscroll | null>(null);
-  const animFrameId = useRef<number | null>(null);
-  const lastTimeRef = useRef<number>(0);
-  const wheelTimeoutRef = useRef<number | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number; target: HTMLElement | null } | null>(null);
+export function attachAppleOverscrollListeners(): () => void {
+  let active: ActiveOverscroll | null = null;
+  let animFrameId: number | null = null;
+  let wheelTimeoutId: number | null = null;
+  let lastTime = 0;
+  let touchStart: { x: number; y: number; target: HTMLElement | null } | null = null;
 
-  useEffect(() => {
-    const computeMotionDisabled = () => {
-      const tier = getAppliedMotionTier();
-      if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-atr-motion')) {
-        return tier !== 'full';
-      }
-      return (
-        tier !== 'full' ||
-        (typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-      );
-    };
-    let motionDisabled = computeMotionDisabled();
+  const activeRef = {
+    get current() {
+      return active;
+    },
+    set current(val: ActiveOverscroll | null) {
+      active = val;
+    },
+  };
+  const animFrameIdRef = {
+    get current() {
+      return animFrameId;
+    },
+    set current(val: number | null) {
+      animFrameId = val;
+    },
+  };
+  const wheelTimeoutRef = {
+    get current() {
+      return wheelTimeoutId;
+    },
+    set current(val: number | null) {
+      wheelTimeoutId = val;
+    },
+  };
+  const lastTimeRef = {
+    get current() {
+      return lastTime;
+    },
+    set current(val: number) {
+      lastTime = val;
+    },
+  };
+  const touchStartRef = {
+    get current() {
+      return touchStart;
+    },
+    set current(val: { x: number; y: number; target: HTMLElement | null } | null) {
+      touchStart = val;
+    },
+  };
+
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => {};
+  }
+
+  const computeMotionDisabled = () => {
+    const tier = getAppliedMotionTier();
+    if (document.documentElement?.hasAttribute?.('data-atr-motion')) {
+      return tier !== 'full';
+    }
+    return (
+      tier !== 'full' ||
+      (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    );
+  };
+  let motionDisabled = computeMotionDisabled();
 
     const styleCache = new WeakMap<
       HTMLElement,
       { overflowY: string; overflowX: string; obY: string; obX: string; ts: number }
     >();
 
-    // Fast-path gesture cache: avoids walking DOM ancestors on every wheel/touch tick during native scrolling
-    let lastWheelTarget: HTMLElement | null = null;
-    let lastWheelContainer: HTMLElement | null = null;
-    let lastWheelAxis: 'y' | 'x' = 'y';
-    let lastWheelTimestamp = 0;
     let cachedTouchContainer: { y: HTMLElement | null; x: HTMLElement | null; resolvedY: boolean; resolvedX: boolean } | null = null;
+
+    const WHEEL_RELEASE_DELAY_MS = 70;
+    const MAX_WHEEL_RAW_DELTA = 320;
+    const WHEEL_NOISE_THRESHOLD = 0.4;
+    const GESTURE_RESET_MS = 115;
+
+    const wheelGesture = {
+      lastTs: 0,
+      lastSign: 0,
+      lastAbsDelta: 0,
+      peakAbsDelta: 0,
+      inInertia: false,
+      bouncedOnCurrentBurst: false,
+      activeStartTs: 0,
+    };
 
     // Helper: Find the scrollable container that should either scroll natively or rubber-band
     // deltaSign: < 0 means scrolling toward start (top/left), > 0 means scrolling toward end (bottom/right)
@@ -96,8 +151,8 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
           if (overflowProp === 'auto' || overflowProp === 'scroll') {
             const pos = isY ? current.scrollTop : current.scrollLeft;
             const max = Math.max(0, sizeDiff);
-            const atStart = pos <= 1;
-            const atEnd = pos >= max - 1;
+            const atStart = pos <= 0.5;
+            const atEnd = pos >= max - 0.5;
             const atEdgeInDirection = (deltaSign < 0 && atStart) || (deltaSign > 0 && atEnd);
             const edgeSign: 1 | -1 = deltaSign < 0 ? 1 : -1;
 
@@ -113,7 +168,6 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
             if (overscrollBehavior === 'contain' || overscrollBehavior === 'none') {
               return { container: current, canScrollNatively: false, edgeSign };
             }
-            // Otherwise overscroll-behavior is 'auto': keep walking up to see if an ancestor can scroll natively
           }
         }
 
@@ -142,10 +196,17 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
       return container;
     };
 
+    const clearWheelTimeout = () => {
+      if (wheelTimeoutRef.current !== null) {
+        window.clearTimeout(wheelTimeoutRef.current);
+        wheelTimeoutRef.current = null;
+      }
+    };
+
     const stopLoop = () => {
-      if (animFrameId.current !== null) {
-        cancelAnimationFrame(animFrameId.current);
-        animFrameId.current = null;
+      if (animFrameIdRef.current !== null) {
+        cancelAnimationFrame(animFrameIdRef.current);
+        animFrameIdRef.current = null;
       }
     };
 
@@ -163,11 +224,8 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
     };
 
     const clearActive = () => {
+      clearWheelTimeout();
       stopLoop();
-      if (wheelTimeoutRef.current !== null) {
-        window.clearTimeout(wheelTimeoutRef.current);
-        wheelTimeoutRef.current = null;
-      }
       if (activeRef.current) {
         applyTransform({ ...activeRef.current, offset: 0 });
         activeRef.current = null;
@@ -175,13 +233,30 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
     };
 
     const startLoop = () => {
-      if (animFrameId.current !== null) return;
+      if (animFrameIdRef.current !== null) return;
       lastTimeRef.current = performance.now();
 
       const loop = (now: number) => {
         const currentActive = activeRef.current;
         if (!currentActive) {
-          animFrameId.current = null;
+          animFrameIdRef.current = null;
+          return;
+        }
+
+        // If container scrolled away from the overscrolled edge natively, clear transform immediately
+        const isY = currentActive.direction === 'y';
+        const pos = isY ? currentActive.container.scrollTop : currentActive.container.scrollLeft;
+        const max = Math.max(
+          0,
+          isY
+            ? currentActive.container.scrollHeight - currentActive.container.clientHeight
+            : currentActive.container.scrollWidth - currentActive.container.clientWidth
+        );
+        if (
+          (currentActive.edgeSign > 0 && pos > 2) ||
+          (currentActive.edgeSign < 0 && pos < max - 2)
+        ) {
+          clearActive();
           return;
         }
 
@@ -189,24 +264,16 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
         lastTimeRef.current = now;
 
         if (!currentActive.isReleasing) {
-          // Smoothly chase targetOffset during active wheel input (eliminates harsh 1-frame jumps on stepped mouse wheels)
+          // Smooth attack toward targetOffset during wheel/trackpad push
           const diff = currentActive.targetOffset - currentActive.offset;
-          const chaseAlpha = 1 - Math.exp(-24 * dt);
-          const nextOffset = currentActive.offset + diff * chaseAlpha;
-          currentActive.velocity = (nextOffset - currentActive.offset) / dt;
-          currentActive.offset = nextOffset;
+          const alpha = 1 - Math.exp(-32 * dt);
+          const prevOffset = currentActive.offset;
+          currentActive.offset =
+            Math.abs(diff) < 0.05 ? currentActive.targetOffset : prevOffset + diff * alpha;
+          const rawVel = (currentActive.offset - prevOffset) / dt;
+          currentActive.velocity = Math.max(-450, Math.min(450, rawVel));
           applyTransform(currentActive);
-
-          if (Math.abs(diff) < 0.05 && Math.abs(currentActive.targetOffset) < 0.05) {
-            currentActive.offset = 0;
-            currentActive.velocity = 0;
-            applyTransform(currentActive);
-            activeRef.current = null;
-            animFrameId.current = null;
-            return;
-          }
-
-          animFrameId.current = requestAnimationFrame(loop);
+          animFrameIdRef.current = requestAnimationFrame(loop);
           return;
         }
 
@@ -225,14 +292,15 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
         if (step.settled) {
           clearActive();
         } else {
-          animFrameId.current = requestAnimationFrame(loop);
+          animFrameIdRef.current = requestAnimationFrame(loop);
         }
       };
 
-      animFrameId.current = requestAnimationFrame(loop);
+      animFrameIdRef.current = requestAnimationFrame(loop);
     };
 
     const triggerRelease = () => {
+      clearWheelTimeout();
       const active = activeRef.current;
       if (!active) return;
       active.rawDelta = 0;
@@ -245,99 +313,115 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
       }
     };
 
-    // Global Wheel Listener (Trackpads and Mouse Wheels)
+    // Global Wheel / Precision Touchpad Listener
     const handleGlobalWheel = (e: WheelEvent) => {
       if (motionDisabled) return;
       const targetEl = e.target as HTMLElement | null;
       if (!targetEl || targetEl.closest?.('[data-no-rubber-band]')) return;
 
-      const isVerticalDominant = Math.abs(e.deltaY) >= Math.abs(e.deltaX);
-      const axis: 'y' | 'x' = isVerticalDominant ? 'y' : 'x';
-      const rawAxisDelta = axis === 'y' ? e.deltaY : e.deltaX;
-      if (Math.abs(rawAxisDelta) < 0.1) return;
-
-      const now = performance.now();
-      const isAlreadyActive =
-        Boolean(activeRef.current &&
-        activeRef.current.direction === axis &&
-        Math.abs(activeRef.current.offset) > 0.05);
-
-      // On stepped mouse wheels (discrete wheel clicks), pass through directly to native scrolling.
-      // Synthetic rubber-band overscroll should never hijack discrete mouse wheel clicks,
-      // which causes stutter, lag, impulse clamp stalls, and 95ms bounce locks.
-      const isSteppedWheel = e.deltaMode !== 0 || (Math.abs(rawAxisDelta) >= 40 && Number.isInteger(rawAxisDelta));
-      if (!isAlreadyActive && isSteppedWheel) {
-        return;
+      // Normalize deltaMode across DOM_DELTA_PIXEL (0), LINE (1), PAGE (2)
+      let dx = e.deltaX;
+      let dy = e.deltaY;
+      if (e.deltaMode === 1) {
+        dx *= 40;
+        dy *= 40;
+      } else if (e.deltaMode === 2) {
+        const pageH = window.innerHeight || 800;
+        const pageW = window.innerWidth || 1200;
+        dx *= pageW;
+        dy *= pageH;
       }
 
-      // Fast-path: if wheel is continuing on the same container during in-bounds scroll, bypass DOM traversal
+      let axis: 'y' | 'x';
       if (
-        !isAlreadyActive &&
-        lastWheelTarget &&
-        lastWheelContainer &&
-        lastWheelAxis === axis &&
-        now - lastWheelTimestamp < 400 &&
-        (targetEl === lastWheelTarget || lastWheelContainer.contains(targetEl))
+        activeRef.current &&
+        !activeRef.current.isReleasing &&
+        activeRef.current.direction === 'y' &&
+        Math.abs(dy) >= WHEEL_NOISE_THRESHOLD &&
+        Math.abs(dy) >= Math.abs(dx) * 0.5
       ) {
-        const isY = axis === 'y';
-        const pos = isY ? lastWheelContainer.scrollTop : lastWheelContainer.scrollLeft;
-        const max = isY
-          ? lastWheelContainer.scrollHeight - lastWheelContainer.clientHeight
-          : lastWheelContainer.scrollWidth - lastWheelContainer.clientWidth;
-        const deltaSign = rawAxisDelta > 0 ? 1 : -1;
-        const atEdge = (deltaSign < 0 && pos <= 1) || (deltaSign > 0 && pos >= max - 1);
-        if (!atEdge) {
-          lastWheelTimestamp = now;
-          return; // Native in-bounds scrolling with 0 DOM reads & 0 layout reflows
+        axis = 'y';
+      } else {
+        axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
+      }
+
+      const rawStep = axis === 'y' ? dy : dx;
+      const absDelta = Math.abs(rawStep);
+      if (absDelta < WHEEL_NOISE_THRESHOLD) return;
+
+      const stepDelta = Math.sign(rawStep) * Math.min(absDelta, 160);
+      const deltaSign = Math.sign(stepDelta);
+
+      const now = performance.now();
+      const dt = now - wheelGesture.lastTs;
+      const isNewBurst =
+        dt > GESTURE_RESET_MS || (wheelGesture.lastSign !== 0 && deltaSign !== wheelGesture.lastSign);
+
+      if (isNewBurst) {
+        wheelGesture.peakAbsDelta = absDelta;
+        wheelGesture.inInertia = false;
+        wheelGesture.bouncedOnCurrentBurst = false;
+        wheelGesture.activeStartTs = now;
+      } else if (wheelGesture.inInertia) {
+        // Only break out of inertia if finger clearly re-engages with a stronger push
+        if (absDelta > Math.max(10, wheelGesture.lastAbsDelta * 1.45)) {
+          wheelGesture.inInertia = false;
+          wheelGesture.peakAbsDelta = absDelta;
+          wheelGesture.activeStartTs = now;
+        }
+      } else {
+        if (absDelta > wheelGesture.peakAbsDelta) {
+          wheelGesture.peakAbsDelta = absDelta;
+        }
+        const isFlickTail =
+          dt < 45 &&
+          wheelGesture.peakAbsDelta >= 16 &&
+          absDelta < wheelGesture.peakAbsDelta * 0.55 &&
+          absDelta <= wheelGesture.lastAbsDelta;
+        const isStaleTail =
+          now - wheelGesture.activeStartTs > 420 && dt < 45 && absDelta < 8;
+        if (isFlickTail || isStaleTail) {
+          wheelGesture.inInertia = true;
         }
       }
 
-      const isReversingFromEdge =
-        isAlreadyActive && activeRef.current!.edgeSign * rawAxisDelta > 0;
+      wheelGesture.lastTs = now;
+      wheelGesture.lastSign = deltaSign;
+      wheelGesture.lastAbsDelta = absDelta;
 
-      const resolved =
-        isAlreadyActive && !isReversingFromEdge
-          ? { container: activeRef.current!.container, canScrollNatively: false, edgeSign: activeRef.current!.edgeSign }
-          : resolveScrollContainer(targetEl, axis, rawAxisDelta);
-      if (!resolved) {
-        if (isReversingFromEdge) {
+      const resolved = resolveScrollContainer(targetEl, axis, deltaSign);
+
+      // Reversal away from active overscrolled edge: immediately release/clear so scroll feels instant
+      if (activeRef.current && activeRef.current.direction === axis) {
+        if (activeRef.current.edgeSign * deltaSign > 0) {
+          if (!resolved || resolved.canScrollNatively) {
+            clearActive();
+          } else {
+            triggerRelease();
+          }
+          return;
+        }
+      }
+
+      if (!resolved || resolved.canScrollNatively) {
+        if (activeRef.current && activeRef.current.direction === axis) {
           clearActive();
         }
         return;
       }
 
-      const { container, canScrollNatively, edgeSign } = resolved;
-
-      if (canScrollNatively) {
-        lastWheelTarget = targetEl;
-        lastWheelContainer = container;
-        lastWheelAxis = axis;
-        lastWheelTimestamp = now;
-      } else {
-        lastWheelTarget = null;
-        lastWheelContainer = null;
-      }
-
-      let delta = rawAxisDelta;
-      if (e.deltaMode === 1) delta *= 18;
-      else if (e.deltaMode === 2) delta *= axis === 'y' ? container.clientHeight : container.clientWidth;
-
-      const isAlreadyOverscrolling =
-        activeRef.current &&
-        activeRef.current.container === container &&
-        activeRef.current.direction === axis &&
-        Math.abs(activeRef.current.offset) > 0.05;
-
-      // If already rubber-banding but user scrolls AWAY from the active edge and
-      // the container can scroll natively, drop rubber-band immediately with zero lockout.
-      if (isReversingFromEdge && canScrollNatively) {
-        clearActive();
+      // Allow a crisp single edge-impact bounce if coasting fast into the edge, then release cleanly
+      const allowImpactOnCoast =
+        wheelGesture.inInertia && !wheelGesture.bouncedOnCurrentBurst && absDelta >= 10;
+      if (wheelGesture.inInertia && !allowImpactOnCoast) {
+        if (activeRef.current && !activeRef.current.isReleasing) {
+          triggerRelease();
+        }
         return;
       }
+      wheelGesture.bouncedOnCurrentBurst = true;
 
-      if (canScrollNatively && !isAlreadyOverscrolling) {
-        return; // Allow native in-bounds scrolling
-      }
+      const { container, edgeSign } = resolved;
 
       if (
         !activeRef.current ||
@@ -348,6 +432,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
           clearActive();
         }
         const transformTarget = resolveTransformTarget(container);
+        wheelGesture.activeStartTs = now;
         activeRef.current = {
           container,
           target: transformTarget,
@@ -364,35 +449,28 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
       const active = activeRef.current;
       active.isReleasing = false;
 
-      // Soft wheel gain with per-event impulse clamp so discrete wheel clicks glide rather than jump
-      const scaledImpulse = Math.max(-52, Math.min(52, -delta * 0.45));
-      const nextRaw = active.rawDelta + scaledImpulse;
+      // Visual displacement runs opposite scroll delta (-stepDelta matches edgeSign)
+      const nextRaw = Math.max(
+        -MAX_WHEEL_RAW_DELTA,
+        Math.min(MAX_WHEEL_RAW_DELTA, active.rawDelta + -stepDelta * 0.85)
+      );
+      active.rawDelta = nextRaw;
 
-      // Never allow opposite-direction wheel input to flip rubber-band past zero into the wrong side
-      if ((active.edgeSign > 0 && nextRaw <= 0) || (active.edgeSign < 0 && nextRaw >= 0)) {
-        active.rawDelta = 0;
-        active.targetOffset = 0;
-        active.isReleasing = true;
-      } else {
-        active.rawDelta = nextRaw;
-        const dimension = axis === 'y' ? container.clientHeight : container.clientWidth;
-        active.targetOffset = calculateRubberBandOffset(
-          active.rawDelta,
-          dimension,
-          APPLE_RESISTANCE_COEFFICIENT,
-          DEFAULT_APPLE_SPRING.maxBounce
-        );
-      }
+      const dimension = axis === 'y' ? container.clientHeight : container.clientWidth;
+      active.targetOffset = calculateRubberBandOffset(
+        active.rawDelta,
+        dimension,
+        APPLE_RESISTANCE_COEFFICIENT,
+        DEFAULT_APPLE_SPRING.maxBounce
+      );
 
       startLoop();
 
-      // Debounce spring back when wheel ticks pause
-      if (wheelTimeoutRef.current !== null) {
-        window.clearTimeout(wheelTimeoutRef.current);
-      }
+      clearWheelTimeout();
       wheelTimeoutRef.current = window.setTimeout(() => {
+        wheelTimeoutRef.current = null;
         triggerRelease();
-      }, 95);
+      }, allowImpactOnCoast ? 45 : WHEEL_RELEASE_DELAY_MS);
     };
 
     // Global Touch Listeners (Mobile & Touch Devices)
@@ -406,10 +484,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
         return;
       }
 
-      if (wheelTimeoutRef.current !== null) {
-        window.clearTimeout(wheelTimeoutRef.current);
-        wheelTimeoutRef.current = null;
-      }
+      clearWheelTimeout();
       stopLoop();
       touchStartRef.current = {
         x: e.touches[0].clientX,
@@ -447,8 +522,10 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
           const max = isY
             ? cachedEl.scrollHeight - cachedEl.clientHeight
             : cachedEl.scrollWidth - cachedEl.clientWidth;
-          const atEdge = (scrollDeltaSign < 0 && pos <= 1) || (scrollDeltaSign > 0 && pos >= max - 1);
+          const atEdge = (scrollDeltaSign < 0 && pos <= 0.5) || (scrollDeltaSign > 0 && pos >= max - 0.5);
           if (!atEdge) {
+            touchStartRef.current.x = touch.clientX;
+            touchStartRef.current.y = touch.clientY;
             if (activeRef.current && activeRef.current.direction === axis && activeRef.current.edgeSign * scrollDeltaSign > 0) {
               clearActive();
             }
@@ -468,6 +545,8 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
         }
       }
       if (!resolved || resolved.canScrollNatively) {
+        touchStartRef.current.x = touch.clientX;
+        touchStartRef.current.y = touch.clientY;
         if (activeRef.current && activeRef.current.direction === axis && activeRef.current.edgeSign * scrollDeltaSign > 0) {
           clearActive();
         }
@@ -499,6 +578,13 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
       }
 
       const active = activeRef.current;
+      if ((active.edgeSign > 0 && touchDelta <= 0) || (active.edgeSign < 0 && touchDelta >= 0)) {
+        clearActive();
+        touchStartRef.current.x = touch.clientX;
+        touchStartRef.current.y = touch.clientY;
+        return;
+      }
+
       active.isReleasing = false;
       active.rawDelta = touchDelta;
 
@@ -530,6 +616,19 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
       }
     };
 
+    const handleWindowBlur = () => {
+      touchStartRef.current = null;
+      cachedTouchContainer = null;
+      wheelGesture.inInertia = false;
+      clearActive();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        handleWindowBlur();
+      }
+    };
+
     const unsubMotion = subscribeMotionTierChange((tier) => {
       motionDisabled = tier !== 'full';
       if (motionDisabled) {
@@ -544,6 +643,8 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
     window.addEventListener('touchmove', handleGlobalTouchMove, { passive: true });
     window.addEventListener('touchend', handleGlobalTouchEnd, { passive: true });
     window.addEventListener('touchcancel', handleGlobalTouchEnd, { passive: true });
+    window.addEventListener('blur', handleWindowBlur);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       unsubMotion();
@@ -552,12 +653,13 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
       window.removeEventListener('touchmove', handleGlobalTouchMove);
       window.removeEventListener('touchend', handleGlobalTouchEnd);
       window.removeEventListener('touchcancel', handleGlobalTouchEnd);
-      if (wheelTimeoutRef.current !== null) {
-        window.clearTimeout(wheelTimeoutRef.current);
-      }
+      window.removeEventListener('blur', handleWindowBlur);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearActive();
     };
-  }, []);
+}
 
+export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  useEffect(() => attachAppleOverscrollListeners(), []);
   return <>{children}</>;
 };

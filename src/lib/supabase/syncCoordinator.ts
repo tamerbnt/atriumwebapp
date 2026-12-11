@@ -584,6 +584,8 @@ export const CORE_SYNC_TABLES = [
   'branches',
   'business_configs',
   'category_formules',
+  'category_promotions',
+  'promotion_redemptions',
   'staff',
   'staff_attendance_logs',
   'staff_salary_advances',

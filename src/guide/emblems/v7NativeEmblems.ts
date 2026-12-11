@@ -98,31 +98,31 @@ export function resolveHeroPaletteArtworkColors(
 } {
   const palSet = HERO_PALETTE_COLORS[palette] || HERO_PALETTE_COLORS.default;
   const tokens = palSet[theme === 'dark' ? 'dark' : 'light'];
-  const priVivid = shiftHexHsl(tokens.pri, 0, 0.08, 0.14);
-  const accentWarm = shiftHexHsl(tokens.accent, -24, 0.04, 0.02);
-  const accentCool = shiftHexHsl(tokens.accent, 28, 0.05, 0.03);
+  const priVivid = shiftHexHsl(tokens.pri, 0, 0.04, 0.08);
+  const accentSoft = shiftHexHsl(tokens.accent, 0, -0.06, 0.06);
+  const priDeep = shiftHexHsl(tokens.pri, 0, -0.08, -0.04);
 
   const palette5: [string, string, string, string, string] = [
     tokens.accent,
     priVivid,
-    accentWarm,
-    V7_CORE_CREAM,
-    accentCool,
+    tokens.pri,
+    accentSoft,
+    tokens.heroM,
   ];
   const spectrum6: [string, string, string, string, string, string] = [
     tokens.accent,
+    tokens.pri,
     priVivid,
-    V7_CORE_CREAM,
-    V7_SPECTRUM_HUES[3],
-    V7_SPECTRUM_HUES[2],
-    accentCool,
+    accentSoft,
+    tokens.heroM,
+    priDeep,
   ];
 
   return {
-    ground: V7_DARK_GROUND,
-    ink: V7_WARM_IVORY,
-    muted: '#B9AFA4',
-    cream: V7_CORE_CREAM,
+    ground: tokens.hero,
+    ink: tokens.heroT,
+    muted: tokens.heroM,
+    cream: tokens.accent,
     accent: tokens.accent,
     pri: tokens.pri,
     priVivid,

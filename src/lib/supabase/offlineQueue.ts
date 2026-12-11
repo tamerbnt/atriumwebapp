@@ -127,6 +127,8 @@ const TABLE_REPLAY_PRIORITY: Record<string, number> = {
   business_configs: 14,
   document_numbering_series: 15,
   category_formules: 15,
+  category_promotions: 15,
+  promotion_redemptions: 45,
   staff: 16,
   gym_plans: 18,
   members: 20,

@@ -727,7 +727,7 @@ describe('Unified Workspace & In-App Tenant Lifecycle', () => {
 
     const globalModalHtml = renderToStaticMarkup(<GlobalFacilitySwitchModalHost />);
     expect(globalModalHtml).toContain('data-workspace-switch-modal="true"');
-    expect(globalModalHtml).toContain('atr-obsidian-dot-matrix--modal');
+    expect(globalModalHtml).not.toContain('atr-obsidian-dot-matrix');
     expect(globalModalHtml).toContain('data-switch-source="global"');
     expect(globalModalHtml).toContain('Stay here');
     expect(globalModalHtml).toContain('Confirm &amp; Switch');
@@ -1103,7 +1103,7 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
     expect(frBranchHtml).toContain('role="dialog"');
     expect(frBranchHtml).toContain('aria-modal="true"');
     expect(frBranchHtml).toContain('data-upgrade-modal="true"');
-    expect(frBranchHtml).toContain('atr-obsidian-dot-matrix--modal');
+    expect(frBranchHtml).not.toContain('atr-obsidian-dot-matrix');
     expect(frBranchHtml).toContain('background-color:#100D0B');
     expect(frBranchHtml).toContain('ATRIUM');
     expect(frBranchHtml).toContain('PRO');

@@ -68,16 +68,12 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
     branchId,
     motionTier,
     networkMode,
-    palette,
-    theme,
   } = useAtriumSelector(
     (s) => ({
       businessId: s.currentBusinessId || '',
       branchId: s.currentBranchId || '',
       motionTier: s.motionTier || 'full',
       networkMode: s.networkMode || 'online',
-      palette: s.palette || 'default',
-      theme: s.theme || 'light',
     }),
     shallowEqualObjects
   );
@@ -511,19 +507,15 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
       onPointerCancel={finishPointerDrag}
       className={`atr-setup-card relative h-full min-h-[300px] sm:min-h-[310px] rounded-[var(--r-panel,28px)] sq-elev-card overflow-hidden flex flex-col justify-between text-[var(--hero-t)] select-none touch-pan-y shadow-[0_18px_42px_-24px_rgba(0,0,0,0.65)] ${className}`}
     >
-      {/* Single Memoized Static Full-Bleed V7 Obsidian Backdrop with Palette-Adaptive Halo */}
+      {/* Single Memoized Static Full-Bleed V7 Obsidian Backdrop (persistent across all palettes) */}
       <V7HeroSetupArtwork
         category={category}
         completedCount={progress.completedCount}
         totalCount={progress.totalCount}
-        palette={palette}
-        theme={theme}
         isRtl={isRtl}
         isCelebration={mode === 'celebration'}
         className="absolute inset-0 w-full h-full z-0"
       />
-      <div className="atr-setup-aura" aria-hidden="true" />
-      <div className="atr-obsidian-dot-matrix" aria-hidden="true" />
 
       {networkMode === 'force_skeleton' ? (
         <div className="relative z-10 flex-1 p-6 flex flex-col justify-between animate-pulse">
@@ -612,9 +604,6 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
                             : step.completed
                             ? accentToken
                             : 'color-mix(in srgb, var(--brand-on-dark, var(--logo)) 28%, rgba(255, 255, 255, 0.18))',
-                          boxShadow: isCurrent
-                            ? '0 0 10px color-mix(in srgb, var(--brand-on-dark, var(--logo)) 65%, transparent)'
-                            : undefined,
                           opacity: isCurrent ? 1 : step.completed ? 0.88 : 0.72,
                         }}
                       />

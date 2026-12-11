@@ -215,6 +215,7 @@ export const CFO_EXECUTIVE_APPROVAL_ACTION_KEYS = new Set<string>([
 
 const RESULT_OBJECT_BLOCKED_KEYS = new Set<string>([
   'deleteCategoryFormule',
+  'deleteCategoryPromotion',
   'archiveOrDeleteBusiness',
   'archiveOrDeleteBranch',
   'executeGuardedEscrowRelease',
