@@ -4660,15 +4660,34 @@ export function openSettingsTabAction(
   focusSection?: string | null,
   subTab?: string | null
 ) {
-  if (subTab) {
+  const biz = selectCurrentBusinessFromState(globalState);
+  const permState = buildPermissionStateFromAppState(globalState);
+  const settingsMode = getScreenAccessMode(
+    biz?.category || 'membership_session',
+    permState,
+    'settings'
+  );
+  const canOpenOrgSettings = settingsMode !== 'none';
+  const isPersonalTab = tab === 'preferences' || tab === 'guide';
+
+  if (subTab && canOpenOrgSettings) {
     setLocalStorageItem('atrium_business_subtab_v1', subTab);
   }
+  const safeTab: SettingsTabId = canOpenOrgSettings
+    ? tab
+    : isPersonalTab
+    ? tab
+    : 'preferences';
+
   globalState = {
     ...globalState,
-    activeScreen: 'settings',
-    settingsTab: tab,
-    settingsFocusSection: focusSection ?? null,
-    settingsBusinessSubTab: subTab ?? globalState.settingsBusinessSubTab ?? 'profile_ids',
+    activeScreen: canOpenOrgSettings ? 'settings' : 'preferences',
+    settingsTab: safeTab,
+    settingsFocusSection: canOpenOrgSettings || isPersonalTab ? (focusSection ?? null) : null,
+    settingsBusinessSubTab:
+      canOpenOrgSettings && subTab
+        ? subTab
+        : globalState.settingsBusinessSubTab ?? 'profile_ids',
   };
   notify();
 }
@@ -32794,9 +32813,6 @@ function createAtriumActions() {
   };
 
   const hasSettingsEditAccess = (state: AppState): boolean => {
-    if (isExecutiveRole(state.currentUser?.role, state.currentUser?.roleRank)) {
-      return true;
-    }
     const biz = selectCurrentBusinessFromState(state);
     const permState = buildPermissionStateFromAppState(state);
     return getScreenAccessMode(biz?.category || 'membership_session', permState, 'settings') === 'full';

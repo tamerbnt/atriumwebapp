@@ -1321,8 +1321,7 @@ export default function App() {
         <SettingsScreen
           onOpenVoucherModal={handleOpenVoucherModal}
           preferencesOnly={
-            getScreenAccessMode(canonicalCategory, permissionState, 'settings') === 'none' &&
-            !isLaw1807OnlySettingsRole(canonicalCategory, permissionState)
+            getScreenAccessMode(canonicalCategory, permissionState, 'settings') === 'none'
           }
         />
       );

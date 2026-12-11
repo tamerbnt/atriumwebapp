@@ -299,7 +299,7 @@ describe('Phase 2 Step 9 (6.10) — Unified BI KPI Registry, Cross-Vertical Repo
       )
     ).toBe(false);
 
-    // Explicit bi_reports grant unlocks bi_reports for that staff role
+    // Explicit bi_reports grant unlocks bi_reports for that operational role (including legacy 'staff' alias -> 'cashier')
     expect(
       canAccessRoute(
         'pos_inventory',
@@ -310,7 +310,7 @@ describe('Phase 2 Step 9 (6.10) — Unified BI KPI Registry, Cross-Vertical Repo
           businessConfig: {
             categorySettings: {
               __screenAccessByRole: {
-                staff: {
+                cashier: {
                   bi_reports: 'full',
                 },
               },

@@ -108,12 +108,14 @@ export function resolveBoutiquePermissions(
   const ctx = getEffectivePermissionContext(category, state);
   const role = normalizeCategoryRoleKey(ctx.category, ctx.effectiveRole) || ctx.normalizedRole;
   const roleDef = getRoleDefinition(ctx.category, role);
-  const shopAccessMode = getScreenAccessMode(ctx.category, state, 'shop');
-  const defaultShopMode = getDefaultScreenAccessMode(ctx.category, state, 'shop');
+  const shopScreenId =
+    ctx.category === 'trading_commercial' ? 'trading_sales' : 'shop';
+  const shopAccessMode = getScreenAccessMode(ctx.category, state, shopScreenId);
+  const defaultShopMode = getDefaultScreenAccessMode(ctx.category, state, shopScreenId);
   const explicitRoleMap =
     state.businessConfig?.categorySettings?.__screenAccessByRole?.[role] ||
     state.businessConfig?.categorySettings?.__screenAccessByRole?.[ctx.normalizedRole];
-  const explicitShopMode = explicitRoleMap?.shop;
+  const explicitShopMode = explicitRoleMap?.[shopScreenId] ?? explicitRoleMap?.shop;
   const isExplicitFullOverride =
     explicitShopMode === 'full' && defaultShopMode !== 'full' && !ctx.isExecutive;
 

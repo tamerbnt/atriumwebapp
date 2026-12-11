@@ -110,11 +110,11 @@ const SETTINGS_SCREEN: CategoryScreenDef = {
   id: 'settings',
   group: 'systeme',
   iconKey: 'settings',
-  label: L('Settings', 'Paramètres', 'الإعدادات'),
+  label: L('Account & Org Settings', 'Paramètres Entreprise', 'إعدادات الحساب والمنشأة'),
   description: L(
-    'Business configuration, modules, roles & security.',
-    'Configuration entreprise, modules, rôles et sécurité.',
-    'إعدادات المؤسسة، الوحدات، الأدوار والأمان.'
+    'Full or read-only access to organization, billing, roles & security. App preferences & palette stay available to all roles.',
+    'Accès complet ou lecture seule aux paramètres entreprise, rôles et sécurité. Les préférences et palettes restent accessibles à tous.',
+    'تحكم في وصول المنشأة والأدوار والأمان (تبقى تفضيلات التطبيق والألوان متاحة لجميع الأدوار).'
   ),
 };
 

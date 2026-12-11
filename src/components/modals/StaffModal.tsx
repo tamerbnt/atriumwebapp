@@ -101,8 +101,12 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   const [age, setAge] = useState<number | string>('');
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [address, setAddress] = useState('');
-  const [role, setRole] = useState<StaffRole>('Staff');
-  const [customJobTitle, setCustomJobTitle] = useState('');
+  const [role, setRole] = useState<StaffRole>(() => {
+    if (!staffToEdit?.role) return 'Staff';
+    const matchedDef = getRoleDefinition(canonicalCategory, staffToEdit.role);
+    return (matchedDef?.staffRoleValue || staffToEdit.role || 'Staff') as StaffRole;
+  });
+  const [customJobTitle, setCustomJobTitle] = useState(() => staffToEdit?.customJobTitle || '');
   const [showOtherConfigWarning, setShowOtherConfigWarning] = useState(false);
   const [branchId, setBranchId] = useState<string>('');
   const [cardId, setCardId] = useState('');

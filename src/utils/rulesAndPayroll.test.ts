@@ -1622,10 +1622,10 @@ test('Staff Rules: canCreateStaff enforces owner-only in dual-role and operation
 });
 
 test('Staff Rules: getEffectiveUserRole properly resolves category switcher states', () => {
-  // Dual role switcher
-  assert.equal(getEffectiveUserRole('membership_session', { activeMembershipRole: 'staff' }), 'Staff');
+  // Legacy 'staff' switcher resolves cleanly to each vertical's canonical operational default
+  assert.equal(getEffectiveUserRole('membership_session', { activeMembershipRole: 'staff' }), 'front_desk');
   assert.equal(getEffectiveUserRole('membership_session', { activeMembershipRole: 'owner' }), 'Owner');
-  assert.equal(getEffectiveUserRole('education_cohort', { activeEducationRole: 'staff' }), 'Staff');
+  assert.equal(getEffectiveUserRole('education_cohort', { activeEducationRole: 'staff' }), 'instructor');
 
   // Multi-role switcher
   assert.equal(getEffectiveUserRole('auto_garage', { activeGarageRole: 'mecanicien' }), 'mecanicien');
@@ -1698,14 +1698,14 @@ test('Staff Rules (5.5 & Owner Fallback): migrateStoredOperationalRole & hydrate
   );
   assert.equal(recoveredByAccount?.role, 'Owner');
 
-  // Unknown non-owner with unset role fails closed to 'Staff'
+  // Unknown non-owner with unset role fails closed to canonical default operational role ('cashier')
   const failClosedStaff = hydrateCurrentUserSafe(
     { id: 'usr_unknown', email: 'unknown@atrium.dz', role: '' },
     [],
     { email: 'owner@atrium.dz' }
   );
-  assert.equal(failClosedStaff?.role, 'Staff');
-  assert.equal(canViewSensitivePayroll(failClosedStaff?.role || 'Staff'), false);
+  assert.equal(failClosedStaff?.role, 'cashier');
+  assert.equal(canViewSensitivePayroll(failClosedStaff?.role || 'cashier'), false);
 });
 }
 });

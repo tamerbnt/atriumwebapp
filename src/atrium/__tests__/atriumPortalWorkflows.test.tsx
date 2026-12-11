@@ -35,6 +35,8 @@ import { StaffModal } from '../../components/modals/StaffModal';
 import { PinVerificationModal } from '../../components/modals/PinVerificationModal';
 import { FastSwitchModal } from '../../components/auth/FastSwitchModal';
 import { SecurityRbacWorkspace } from '../../components/common/security/SecurityRbacWorkspace';
+import { SettingsRolesAccessTab } from '../../components/screens/settings/SettingsRolesAccessTab';
+import { SettingsBusinessFiscalTab } from '../../components/screens/settings/SettingsBusinessFiscalTab';
 
 vi.mock('react-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-dom')>();
@@ -1727,11 +1729,18 @@ describe('Size-Aware RBAC UI & Hardened PIN Components', () => {
     expect(largeHtml).toContain('Medical');
   });
 
-  it('renders SecurityRbacWorkspace with business size selector and owner protection', () => {
-    const html = renderToStaticMarkup(<SecurityRbacWorkspace />);
-    expect(html).toContain('data-testid="rbac-business-size-control"');
-    expect(html).toContain('data-testid="rbac-toggle-all-roles"');
-    expect(html).toContain('data-testid="rbac-allowed-screens-preview"');
+  it('renders SettingsRolesAccessTab without business size selector (moved exclusively to Entreprise tab), and SecurityRbacWorkspace without legacy RBAC matrix', () => {
+    const rolesHtml = renderToStaticMarkup(<SettingsRolesAccessTab />);
+    expect(rolesHtml).toContain('data-testid="settings-roles-access-tab"');
+    expect(rolesHtml).not.toContain('data-testid="roles-access-size-control"');
+    expect(rolesHtml).toContain('data-testid="roles-access-role-select"');
+
+    const bizHtml = renderToStaticMarkup(<SettingsBusinessFiscalTab />);
+    expect(bizHtml).toContain('data-testid="settings-business-size-section"');
+
+    const secHtml = renderToStaticMarkup(<SecurityRbacWorkspace />);
+    expect(secHtml).toContain('2FA');
+    expect(secHtml).not.toContain('data-testid="rbac-business-size-control"');
   });
 
   it('renders PinVerificationModal and FastSwitchModal without hardcoded 1234/0000 hints or plaintext PINs', () => {

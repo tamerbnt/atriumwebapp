@@ -134,10 +134,14 @@ export function getEffectivePermissionContext(
 
   const roleDef = getRoleDefinition(canonicalCategory, normalizedRole);
   const switcherHasNonExecOverride =
-    (state.activeMembershipRole && state.activeMembershipRole !== 'owner') ||
-    (state.activeAppointmentRole && state.activeAppointmentRole !== 'owner') ||
-    (state.activePosRole && state.activePosRole !== 'owner') ||
-    (state.activeEducationRole && state.activeEducationRole !== 'owner');
+    (canonicalCategory === 'membership_session' &&
+      Boolean(state.activeMembershipRole && state.activeMembershipRole !== 'owner')) ||
+    (canonicalCategory === 'appointment_service' &&
+      Boolean(state.activeAppointmentRole && state.activeAppointmentRole !== 'owner')) ||
+    (canonicalCategory === 'pos_inventory' &&
+      Boolean(state.activePosRole && state.activePosRole !== 'owner')) ||
+    (canonicalCategory === 'education_cohort' &&
+      Boolean(state.activeEducationRole && state.activeEducationRole !== 'owner'));
 
   const isExecutive =
     normalizedRole !== 'other' &&
@@ -290,28 +294,30 @@ export function getDefaultScreenAccessMode(
   if (!isKnownBusinessCategory(category)) return 'none';
   if (targetScreen === 'chart_catalog') return options?.isDev ? 'full' : 'none';
 
+  const hasIdentifiedRole = Boolean(
+    state.currentUser ||
+      ctx.rawRole ||
+      state.activePmRole ||
+      state.activeGarageRole ||
+      state.activeRealEstateRole ||
+      state.activeManufacturingRole ||
+      state.activeLegalRole ||
+      state.activeLogisticsRole ||
+      state.activeContractorRole ||
+      state.activeAgriRole ||
+      state.activeMembershipRole ||
+      state.activeAppointmentRole ||
+      state.activePosRole ||
+      state.activeEducationRole ||
+      state.activeTradingRole ||
+      state.activeMedicalRole ||
+      state.activeRentalRole ||
+      state.activeFreelanceRole
+  );
+  if (!hasIdentifiedRole) return 'none';
+
   if (targetScreen === 'preferences') {
-    const hasIdentifiedRole = Boolean(
-      state.currentUser ||
-        ctx.rawRole ||
-        state.activePmRole ||
-        state.activeGarageRole ||
-        state.activeRealEstateRole ||
-        state.activeManufacturingRole ||
-        state.activeLegalRole ||
-        state.activeLogisticsRole ||
-        state.activeContractorRole ||
-        state.activeAgriRole ||
-        state.activeMembershipRole ||
-        state.activeAppointmentRole ||
-        state.activePosRole ||
-        state.activeEducationRole ||
-        state.activeTradingRole ||
-        state.activeMedicalRole ||
-        state.activeRentalRole ||
-        state.activeFreelanceRole
-    );
-    return hasIdentifiedRole ? 'full' : 'none';
+    return 'full';
   }
 
   if (
@@ -443,28 +449,30 @@ export function getScreenAccessMode(
   if (!isKnownBusinessCategory(category)) return 'none';
   if (targetScreen === 'chart_catalog') return options?.isDev ? 'full' : 'none';
 
+  const hasIdentifiedRole = Boolean(
+    state.currentUser ||
+      ctx.rawRole ||
+      state.activePmRole ||
+      state.activeGarageRole ||
+      state.activeRealEstateRole ||
+      state.activeManufacturingRole ||
+      state.activeLegalRole ||
+      state.activeLogisticsRole ||
+      state.activeContractorRole ||
+      state.activeAgriRole ||
+      state.activeMembershipRole ||
+      state.activeAppointmentRole ||
+      state.activePosRole ||
+      state.activeEducationRole ||
+      state.activeTradingRole ||
+      state.activeMedicalRole ||
+      state.activeRentalRole ||
+      state.activeFreelanceRole
+  );
+  if (!hasIdentifiedRole) return 'none';
+
   if (targetScreen === 'preferences') {
-    const hasIdentifiedRole = Boolean(
-      state.currentUser ||
-        ctx.rawRole ||
-        state.activePmRole ||
-        state.activeGarageRole ||
-        state.activeRealEstateRole ||
-        state.activeManufacturingRole ||
-        state.activeLegalRole ||
-        state.activeLogisticsRole ||
-        state.activeContractorRole ||
-        state.activeAgriRole ||
-        state.activeMembershipRole ||
-        state.activeAppointmentRole ||
-        state.activePosRole ||
-        state.activeEducationRole ||
-        state.activeTradingRole ||
-        state.activeMedicalRole ||
-        state.activeRentalRole ||
-        state.activeFreelanceRole
-    );
-    return hasIdentifiedRole ? 'full' : 'none';
+    return 'full';
   }
 
   if (
@@ -621,7 +629,11 @@ export function assertCanMutate(
   const isLaw1807Role =
     LAW_18_07_SETTINGS_ROLES.has(ctx.normalizedRole) ||
     LAW_18_07_SETTINGS_ROLES.has(ctx.rawRole);
-  if (isLaw1807Role && actionContext?.screen === 'security_law_18_07') {
+  if (
+    isLaw1807Role &&
+    actionContext?.screen === 'security_law_18_07' &&
+    getScreenAccessMode(ctx.category, state, 'settings') === 'full'
+  ) {
     return { allowed: true };
   }
 

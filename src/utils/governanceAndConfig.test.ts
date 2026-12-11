@@ -178,7 +178,6 @@ test('validateFiscalProfile and validateCategoryFormule reject invalid fiscal & 
 test('isExecutiveRole enforces executive vs operational boundaries accurately', () => {
   for (const exec of [
     'owner',
-    'manager',
     'gerant',
     'direction',
     'avocat_associe',
@@ -187,10 +186,12 @@ test('isExecutiveRole enforces executive vs operational boundaries accurately', 
   ]) {
     assert.equal(isExecutiveRole(exec), true, `${exec} must be executive`);
   }
-  assert.equal(isExecutiveRole('staff', 8), true);
+  assert.equal(isExecutiveRole('staff', 8), false);
+  assert.equal(isExecutiveRole('', 8), true);
 
   for (const nonExec of [
     'staff',
+    'manager',
     'chef_projet',
     'operateur',
     'mecanicien',
@@ -302,7 +303,7 @@ describe('Phase 2 Section 6.8 — Unified Screen Access, 2FA TOTP, PIN Lockout &
       assertCanMutate(
         'membership_session',
         { ...baseState, activeScreen: 'finance', businessConfig: grantedViewOnly },
-        'finance'
+        { screen: 'finance' }
       ).allowed,
       false
     );

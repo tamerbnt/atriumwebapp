@@ -124,7 +124,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
         <SecuritySecondaryTabs
           subTab={displaySubTab}
           language={language}
-          isViewOnly={Boolean(isViewOnly && !law1807Only)}
+          isViewOnly={Boolean(isViewOnly)}
         />
       </TabTransitionPanel>
     </div>

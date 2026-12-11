@@ -37,6 +37,7 @@ import {
 import { ModuleShowcaseCard } from './ModuleShowcaseCard';
 
 interface SettingsModulesTabProps {
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
@@ -53,6 +54,7 @@ interface PendingDisablePrompt {
 }
 
 export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
+  isViewOnly = false,
   focusSection = null,
   onClearFocus,
 }) => {
@@ -79,7 +81,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
       ? (rawCategory as BusinessCategory)
       : 'membership_session';
 
-  const canEdit = !isReadOnlyAuditor && settingsAccessMode === 'full';
+  const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsAccessMode === 'full';
 
   const sectorContext = CATEGORY_SECTOR_CONTEXT[canonicalCategory];
   const terms = TERMINOLOGY_STORE[canonicalCategory] || TERMINOLOGY_STORE.membership_session;

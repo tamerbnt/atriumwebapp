@@ -377,13 +377,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     activeFreelanceRole,
   };
   const permissionContext = getEffectivePermissionContext(canonicalCat, rolePermState);
-  const isLaw1807Only = !preferencesOnly && isLaw1807OnlySettingsRole(canonicalCat, rolePermState);
   const settingsScreenMode = getScreenAccessMode(canonicalCat, rolePermState, 'settings');
-  const isSettingsViewOnly = !preferencesOnly && !isLaw1807Only && settingsScreenMode === 'view_only';
+  const effectivePreferencesOnly =
+    Boolean(preferencesOnly) || settingsScreenMode === 'none';
+  const isLaw1807Only =
+    !effectivePreferencesOnly && isLaw1807OnlySettingsRole(canonicalCat, rolePermState);
+  const isSettingsViewOnly =
+    !effectivePreferencesOnly && settingsScreenMode === 'view_only';
   const phase2_5On = isPhase2_5Enabled();
   const tasksAndNotifsOn = phase2_5On && isTasksModuleEnabled(account?.id);
-  const effectivePreferencesOnly =
-    Boolean(preferencesOnly) || (settingsScreenMode === 'none' && !isLaw1807Only);
   const effectiveTab: SettingsTabId = effectivePreferencesOnly
     ? settingsTab === 'guide'
       ? 'guide'
@@ -981,6 +983,94 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       )}
 
+      {/* Two-part Settings scope bar (App Settings for all roles vs Account & Organization Settings) */}
+      {!effectivePreferencesOnly && (
+        <div
+          data-testid="settings-two-part-bar"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s2,8px)]"
+        >
+          <button
+            type="button"
+            data-testid="settings-scope-app-btn"
+            data-sq="card"
+            onClick={() => setSettingsTab('preferences')}
+            className={`px-[var(--s3,12px)] py-[var(--s2,10px)] text-start flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+              effectiveTab === 'preferences' || effectiveTab === 'guide'
+                ? 'bg-[var(--panel)] border border-[var(--pri)]'
+                : 'bg-[var(--card)] border border-[var(--line)] hover:bg-[var(--hover)]'
+            }`}
+          >
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <span className="t-small font-semibold text-[var(--ink)] truncate">
+                {language === 'ar'
+                  ? 'إعدادات التطبيق (للجميع)'
+                  : language === 'fr'
+                  ? 'Paramètres App (tous les rôles)'
+                  : 'App Settings (all roles)'}
+              </span>
+              <span className="t-cap text-[var(--muted)] truncate">
+                {language === 'ar'
+                  ? 'اللغة، المظهر، الألوان والتفضيلات الشخصية'
+                  : language === 'fr'
+                  ? 'Langue, thème, palette de couleurs et préférences'
+                  : 'Language, theme, color palette & personal preferences'}
+              </span>
+            </div>
+            <span className="t-cap font-semibold text-[var(--brand-text)] shrink-0">
+              {language === 'ar' ? 'نشط للجميع' : language === 'fr' ? 'Accès libre' : 'Always editable'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="settings-scope-account-btn"
+            data-sq="card"
+            onClick={() =>
+              setSettingsTab(isLaw1807Only ? 'security_rbac' : 'business_fiscal')
+            }
+            className={`px-[var(--s3,12px)] py-[var(--s2,10px)] text-start flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+              effectiveTab !== 'preferences' && effectiveTab !== 'guide'
+                ? 'bg-[var(--panel)] border border-[var(--pri)]'
+                : 'bg-[var(--card)] border border-[var(--line)] hover:bg-[var(--hover)]'
+            }`}
+          >
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <span className="t-small font-semibold text-[var(--ink)] truncate">
+                {language === 'ar'
+                  ? 'إعدادات الحساب والمنشأة'
+                  : language === 'fr'
+                  ? 'Paramètres Compte & Entreprise'
+                  : 'Account & Organization Settings'}
+              </span>
+              <span className="t-cap text-[var(--muted)] truncate">
+                {language === 'ar'
+                  ? 'المنشأة، الوحدات، الأدوار، الضرائب والأمان'
+                  : language === 'fr'
+                  ? 'Entreprise, formules, modules, rôles et sécurité'
+                  : 'Organization, formules, modules, roles & security'}
+              </span>
+            </div>
+            <span
+              className={`t-cap font-semibold shrink-0 ${
+                isSettingsViewOnly ? 'text-[var(--warn-fg)]' : 'text-[var(--ok-fg)]'
+              }`}
+            >
+              {isSettingsViewOnly
+                ? language === 'ar'
+                  ? 'للعرض فقط'
+                  : language === 'fr'
+                  ? 'Lecture seule'
+                  : 'View Only'
+                : language === 'ar'
+                ? 'إدارة كاملة'
+                : language === 'fr'
+                ? 'Accès complet'
+                : 'Can Access'}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Single-line Horizontal Tab Bar */}
       <div data-guide-target="settings-tabs">
         <BeadTabs
@@ -1017,6 +1107,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {displayTab === 'modules' && (
         <SettingsModulesTab
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -1024,6 +1115,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {displayTab === 'roles_access' && (
         <SettingsRolesAccessTab
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -1047,6 +1139,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {tasksAndNotifsOn && displayTab === 'notifications_pwa' && (
         <NotificationsPwaTab
+          isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
@@ -1957,7 +2050,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </div>
                   )}
 
-                  {permissionContext.isExecutive && (
+                  {permissionContext.isExecutive && !effectivePreferencesOnly && !isSettingsViewOnly && (
                     <div className="flex items-center justify-between gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-[var(--line)]">
                       <span className="t-small font-medium text-[var(--ink)]">
                         {language === 'ar'
@@ -2494,6 +2587,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* Interactive Auto-ID Hardware Peripherals & Messaging Gateway Status */}
           <AutoIdPeripheralsPod
             language={language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr'}
+            isViewOnly={isSettingsViewOnly}
             focusSection={settingsFocusSection}
             onClearFocus={clearSettingsFocusSection}
           />

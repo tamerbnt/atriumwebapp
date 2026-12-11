@@ -327,6 +327,7 @@ export function getEffectiveUserRole(
 ): string {
   const canonicalCategory = normalizeBusinessCategory(category);
   const defaultOpRole = getDefaultOperationalRoleKey(canonicalCategory);
+  const hasAuthenticatedUser = Boolean(state.currentUser);
   const rawUserRole = normalizeOperationalRole(state.currentUser?.role) || '';
   const isLegacyUserStaff =
     !rawUserRole ||
@@ -335,10 +336,11 @@ export function getEffectiveUserRole(
   const userRole = isLegacyUserStaff ? '' : rawUserRole;
   const nonExecUserRole =
     userRole && !isExecutiveRole(userRole, undefined, canonicalCategory) ? userRole : '';
+  const unauthenticatedOrDefault = hasAuthenticatedUser ? defaultOpRole : 'Staff';
 
   const resolveDualSwitcher = (switcherVal: string | undefined): string => {
     const val = (switcherVal || '').trim();
-    if (!val) return userRole || defaultOpRole;
+    if (!val) return userRole || unauthenticatedOrDefault;
     const lower = val.toLowerCase();
     if (lower === 'owner') return userRole || 'Owner';
     if (lower === 'staff' || lower === 'employee') return nonExecUserRole || defaultOpRole;
@@ -347,7 +349,7 @@ export function getEffectiveUserRole(
 
   const resolveStandardSwitcher = (switcherVal: string | undefined): string => {
     const val = (switcherVal || '').trim();
-    if (!val) return userRole || defaultOpRole;
+    if (!val) return userRole || unauthenticatedOrDefault;
     const lower = val.toLowerCase();
     if (lower === 'staff' || lower === 'employee') return nonExecUserRole || defaultOpRole;
     return normalizeOperationalRole(val);
@@ -387,7 +389,7 @@ export function getEffectiveUserRole(
     case 'freelance_solo':
       return resolveStandardSwitcher(state.activeFreelanceRole);
     default:
-      return userRole || defaultOpRole;
+      return userRole || unauthenticatedOrDefault;
   }
 }
 

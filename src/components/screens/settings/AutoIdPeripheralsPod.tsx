@@ -30,16 +30,19 @@ import {
 } from '../../../services/store';
 import { resolveCategoryCapabilities, type LabelSizeOption } from '../../../utils/categoryCapabilities';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../../../utils/staffRules';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 
 interface AutoIdPeripheralsPodProps {
   language: 'en' | 'fr' | 'ar';
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
 export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
   language,
+  isViewOnly = false,
   focusSection = null,
   onClearFocus,
 }) => {
@@ -47,16 +50,38 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
-  const { currentBusiness, currentBusinessConfig, currentUser } = useAtriumSelector(
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsAccessMode = useScreenAccessMode('settings');
+  const effectiveViewOnly =
+    Boolean(isViewOnly) || isReadOnlyAuditor || settingsAccessMode !== 'full';
+
+  const permSnapshot = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentUser: s.currentUser,
+      activePmRole: s.activePmRole,
+      activeGarageRole: s.activeGarageRole,
+      activeRealEstateRole: s.activeRealEstateRole,
+      activeManufacturingRole: s.activeManufacturingRole,
+      activeLegalRole: s.activeLegalRole,
+      activeLogisticsRole: s.activeLogisticsRole,
+      activeContractorRole: s.activeContractorRole,
+      activeAgriRole: s.activeAgriRole,
+      activeMembershipRole: s.activeMembershipRole,
+      activeAppointmentRole: s.activeAppointmentRole,
+      activePosRole: s.activePosRole,
+      activeEducationRole: s.activeEducationRole,
+      activeTradingRole: s.activeTradingRole,
+      activeMedicalRole: s.activeMedicalRole,
+      activeRentalRole: s.activeRentalRole,
+      activeFreelanceRole: s.activeFreelanceRole,
     }),
     shallowEqualObjects
   );
+  const { currentBusiness, currentBusinessConfig } = permSnapshot;
   const canonicalCat = normalizeBusinessCategory(currentBusiness?.category);
-  const effectiveRole = getEffectiveUserRole(canonicalCat, { currentUser });
+  const effectiveRole = getEffectiveUserRole(canonicalCat, permSnapshot);
   const capabilities = resolveCategoryCapabilities(canonicalCat, effectiveRole, currentBusinessConfig);
   const showUsbHid = capabilities.channels.usbHid;
   const showWebNfc = capabilities.channels.webNfc;
@@ -103,11 +128,13 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
   }, []);
 
   const updateProfile = (patch: Partial<AutoIdHardwareProfile>) => {
+    if (effectiveViewOnly) return;
     const next = saveAutoIdHardwareProfile(patch);
     setProfile(next);
   };
 
   const handleTestNfc = async () => {
+    if (effectiveViewOnly) return;
     setNfcActive(true);
     const stop = await startWebNfcSession({
       onTagRead: ({ uid, ndefText }) => {
@@ -129,6 +156,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
   };
 
   const handleConnectSerialRfid = async () => {
+    if (effectiveViewOnly) return;
     setSerialActive(true);
     const stop = await connectSerialRfidReader({
       baudRate: profile.webSerialBaudRate,
@@ -211,7 +239,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                   tone="soft"
                   size={32}
                   leading={<Nfc size={16} strokeWidth={2} aria-hidden="true" />}
-                  disabled={!isWebNfcSupported() || nfcActive}
+                  disabled={effectiveViewOnly || !isWebNfcSupported() || nfcActive}
                   onClick={() => void handleTestNfc()}
                 >
                   {nfcActive ? L('Listening…', 'Écoute…', 'استماع…') : L('Test NFC', 'Tester NFC', 'تجربة NFC')}
@@ -223,7 +251,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                   tone="soft"
                   size={32}
                   leading={<Radio size={16} strokeWidth={2} aria-hidden="true" />}
-                  disabled={!isWebSerialSupported() || serialActive}
+                  disabled={effectiveViewOnly || !isWebSerialSupported() || serialActive}
                   onClick={() => void handleConnectSerialRfid()}
                 >
                   {serialActive ? L('RFID On', 'RFID actif', 'RFID متصل') : L('Pair RFID', 'RFID Série', 'ربط RFID')}
@@ -251,7 +279,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                     tone="soft"
                     size={32}
                     leading={<Nfc size={16} strokeWidth={2} aria-hidden="true" />}
-                    disabled={!isWebNfcSupported() || nfcActive}
+                    disabled={effectiveViewOnly || !isWebNfcSupported() || nfcActive}
                     onClick={() => void handleTestNfc()}
                   >
                     {nfcActive ? L('Listening…', 'Écoute…', 'استماع…') : L('Test NFC', 'Tester NFC', 'تجربة NFC')}
@@ -263,7 +291,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                     tone="soft"
                     size={32}
                     leading={<Radio size={16} strokeWidth={2} aria-hidden="true" />}
-                    disabled={!isWebSerialSupported() || serialActive}
+                    disabled={effectiveViewOnly || !isWebSerialSupported() || serialActive}
                     onClick={() => void handleConnectSerialRfid()}
                   >
                     {serialActive ? L('RFID On', 'RFID actif', 'RFID متصل') : L('Pair RFID', 'RFID Série', 'ربط RFID')}
@@ -277,6 +305,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                 <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
                   <span className="t-small font-medium">{L('USB HID Wedge Scanner', 'Douchette USB HID', 'قارئ الباركود USB')}</span>
                   <LiveSwitch
+                    disabled={effectiveViewOnly}
                     checked={profile.hidWedgeEnabled}
                     onCheckedChange={(v) => updateProfile({ hidWedgeEnabled: v })}
                   />
@@ -289,6 +318,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                     {L('Scan Beep Tone', 'Bip sonore scan', 'صوت عند المسح')}
                   </span>
                   <LiveSwitch
+                    disabled={effectiveViewOnly}
                     checked={profile.audioFeedbackEnabled}
                     onCheckedChange={(v) => updateProfile({ audioFeedbackEnabled: v })}
                   />
@@ -298,6 +328,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                 <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
                   <span className="t-small font-medium">{L('Auto WebNFC Listener', 'Écoute WebNFC', 'تشغيل NFC التلقائي')}</span>
                   <LiveSwitch
+                    disabled={effectiveViewOnly}
                     checked={profile.webNfcEnabled}
                     onCheckedChange={(v) => updateProfile({ webNfcEnabled: v })}
                   />
@@ -311,12 +342,14 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
                   <LabelInput
                     field="hidMaxMs"
                     type="number"
+                    disabled={effectiveViewOnly}
                     label={L('HID Max Keystroke (ms)', 'Délai touche HID (ms)', 'زمن المفتاح (مللي ثانية)')}
                     value={String(profile.maxInterKeyMs)}
                     onChange={(v) => updateProfile({ maxInterKeyMs: Math.max(15, Math.min(120, Number(v) || 45)) })}
                   />
                   <LabelInput
                     field="hidPrefixStrip"
+                    disabled={effectiveViewOnly}
                     label={L('Prefix Strip', 'Préfixe à ignorer', 'إزالة البادئة')}
                     value={profile.stripPrefix}
                     onChange={(v) => updateProfile({ stripPrefix: v })}
@@ -327,6 +360,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
               {showSerialRfid && (
                 <LabelSelect
                   field="serialBaudRate"
+                  disabled={effectiveViewOnly}
                   label={L('Serial RFID Baud', 'Vitesse RFID Série', 'سرعة قارئ RFID')}
                   value={String(profile.webSerialBaudRate)}
                   onChange={(v) => updateProfile({ webSerialBaudRate: Number(v) || 9600 })}
@@ -340,6 +374,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
               {filteredLabelSizeOptions.length > 0 && (
                 <LabelSelect
                   field="defaultLabelFormat"
+                  disabled={effectiveViewOnly}
                   label={L('Default Print Format', 'Format impression', 'مقاس الطباعة الافتراضي')}
                   value={resolvedDefaultLabelSize}
                   onChange={(v) =>

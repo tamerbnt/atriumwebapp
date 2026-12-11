@@ -8,30 +8,8 @@ import type {
   DataSubjectRequest,
   DataSubjectRequestStatus,
   DataSubjectRequestType,
-  RbacAction,
-  RbacPermissionRule,
-  RbacResource,
   SecurityWorkspacePolicy,
 } from '../../../types/index';
-
-export function mapRbacRuleFromDb(row: any): RbacPermissionRule {
-  return {
-    id: row.id,
-    accountId: row.account_id,
-    businessId: row.business_id,
-    branchId: row.branch_id || undefined,
-    category: row.category || 'pos_inventory',
-    roleKey: row.role_key || 'staff',
-    resource: row.resource as RbacResource,
-    action: row.action as RbacAction,
-    allowed: Boolean(row.allowed),
-    updatedByStaffId: row.updated_by_staff_id || undefined,
-    version: row.version != null ? Number(row.version) : undefined,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    deletedAt: row.deleted_at || undefined,
-  };
-}
 
 export function mapSecurityPolicyFromDb(row: any): SecurityWorkspacePolicy {
   return {
@@ -112,26 +90,17 @@ export function mapDsrFromDb(row: any): DataSubjectRequest {
 
 export const securityService = {
   async fetchSecurityDataForBusiness(businessId: string): Promise<{
-    rules: RbacPermissionRule[];
     policy: SecurityWorkspacePolicy | null;
     consents: DataProtectionConsent[];
     requests: DataSubjectRequest[];
   }> {
     const client = getSupabaseClient();
     if (!client) {
-      return { rules: [], policy: null, consents: [], requests: [] };
+      return { policy: null, consents: [], requests: [] };
     }
     const bizUuid = toValidUuid(businessId);
     try {
-      const [rulesRows, policyRes, consentRows, dsrRows] = await Promise.all([
-        fetchAllPages<any>((from, to) =>
-          (client as any)
-            .from('rbac_role_permissions')
-            .select('*')
-            .eq('business_id', bizUuid)
-            .is('deleted_at', null)
-            .range(from, to)
-        ),
+      const [policyRes, consentRows, dsrRows] = await Promise.all([
         (client as any)
           .from('security_workspace_policies')
           .select('*')
@@ -159,38 +128,13 @@ export const securityService = {
       ]);
 
       return {
-        rules: rulesRows.map(mapRbacRuleFromDb),
         policy: policyRes?.data ? mapSecurityPolicyFromDb(policyRes.data) : null,
         consents: consentRows.map(mapConsentFromDb),
         requests: dsrRows.map(mapDsrFromDb),
       };
     } catch {
-      return { rules: [], policy: null, consents: [], requests: [] };
+      return { policy: null, consents: [], requests: [] };
     }
-  },
-
-  async upsertRbacRule(rule: RbacPermissionRule, staffId?: string): Promise<void> {
-    const payload = {
-      id: toValidUuid(rule.id),
-      account_id: toValidUuid(rule.accountId),
-      business_id: toValidUuid(rule.businessId),
-      branch_id: rule.branchId ? toValidUuid(rule.branchId) : null,
-      category: rule.category,
-      role_key: rule.roleKey,
-      resource: rule.resource,
-      action: rule.action,
-      allowed: rule.allowed,
-      updated_by_staff_id: staffId ? toValidUuid(staffId) : null,
-      version: rule.version ?? 1,
-      created_at: rule.createdAt,
-      updated_at: rule.updatedAt,
-    };
-    await syncCoordinator.mutateOrQueueUpsert('rbac_role_permissions', payload, {
-      onConflict: 'business_id,role_key,resource,action',
-      expectedVersion: rule.version ?? 1,
-      entityType: 'rbac_permission',
-      entityLabel: `${rule.roleKey}:${rule.resource}:${rule.action}`,
-    });
   },
 
   async upsertSecurityPolicy(policy: SecurityWorkspacePolicy, staffId?: string): Promise<void> {

@@ -10,7 +10,8 @@ import { MemberSlideOverInspector } from '../../components/screens/membership/Me
 import { PayrollMigrationDryRunPanel } from '../../components/common/staff/PayrollMigrationDryRunPanel';
 import { atriumActions, loginWithPinAction, setLanguageAction, getGlobalState, selectCurrentBusinessConfigFromState, useAtriumStore, setScreenAction, switchBusinessAction, setActivePmRoleAction, useAtriumSelector } from '../../services/store';
 import type { Member, BusinessCategory, BusinessSize } from '../../types/index';
-import { getAllRolesForCategory, getStandardRolesForCategorySize, getAdvancedRolesForCategorySize, getDefaultRoleForCategorySize, filterRbacRolesForSize, getRoleDefinition, normalizeCategoryKey, resolveBusinessSize, mapStaffRoleToSwitcherState } from '../roleCatalog';
+import { getAllRolesForCategory, getStandardRolesForCategorySize, getAdvancedRolesForCategorySize, getDefaultRoleForCategorySize, filterRbacRolesForSize, getRoleDefinition, normalizeCategoryKey, resolveBusinessSize, mapStaffRoleToSwitcherState, ROLE_DEFINITIONS_BY_CATEGORY } from '../roleCatalog';
+import { getCategoryScreenDefs } from '../categoryScreens';
 import fs from 'node:fs';
 import path from 'node:path';
 import { canViewSensitivePayroll, getEffectiveUserRole, migrateStoredOperationalRole } from '../staffRules';
@@ -535,12 +536,12 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     const pmCompta = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'Compta' }, activePmRole: 'compta' }));
     expect(pmCompta).toEqual(new Set(['home', 'pm_compta_payroll', 'pm_compta_ccp', 'pm_compta_expenses', 'pm_compta_stock', 'clients', 'finance', 'shop']));
 
-    // 6-16. Remaining 11 Multi-Role & Dual-Role Verticals (Complete 16-Vertical Golden Matrix)
+    // 6-16. Remaining Multi-Role & Legacy-'staff' Verticals (legacy 'staff' migrates to each category's real operational role)
     expect(new Set(getAllowedRoutesForCategoryRole('membership_session', { activeMembershipRole: 'owner' }))).toEqual(
       new Set(['home', 'dashboard', 'members', 'shop', 'scheduler', 'finance', 'history', 'analytics', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('membership_session', { activeMembershipRole: 'staff' }))).toEqual(
-      new Set(['home', 'dashboard', 'members'])
+      new Set(['home', 'dashboard', 'members', 'scheduler', 'shop'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('appointment_service', { activeAppointmentRole: 'owner' }))).toEqual(
@@ -554,7 +555,7 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       new Set(['home', 'dashboard', 'shop', 'scheduler', 'registrations', 'finance', 'history', 'members', 'clients', 'analytics', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('pos_inventory', { activePosRole: 'staff' }))).toEqual(
-      new Set(['home', 'dashboard', 'shop', 'scheduler', 'registrations', 'members', 'clients'])
+      new Set(['home', 'dashboard', 'shop', 'registrations', 'members', 'clients', 'finance'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('education_cohort', { activeEducationRole: 'owner' }))).toEqual(
@@ -794,15 +795,16 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     expect(canAccessRoute('auto_garage', { currentUser: null }, 'tasks')).toBe(false);
     expect(canAccessRoute('auto_garage', { currentUser: null }, 'website')).toBe(false);
 
-    // Tasks accessible to both executives and operational staff; Site Web grants inbox-only access to scoped operational roles (Gym/Edu staff, PM RH)
+    // Tasks accessible to both executives and operational staff; Site Web grants inbox-only access to scoped operational roles (Gym front_desk, Edu scolarite_caisse, PM RH)
     expect(canAccessRoute('membership_session', { activeMembershipRole: 'staff' }, 'tasks')).toBe(true);
     expect(canAccessRoute('membership_session', { activeMembershipRole: 'staff' }, 'website')).toBe(true);
     expect(isWebsiteScopedToInboxOnly('membership_session', { activeMembershipRole: 'staff' })).toBe(true);
-    expect(canAccessRoute('education_cohort', { activeEducationRole: 'staff' }, 'website')).toBe(true);
-    expect(isWebsiteScopedToInboxOnly('education_cohort', { activeEducationRole: 'staff' })).toBe(true);
+    expect(canAccessRoute('education_cohort', { activeEducationRole: 'scolarite_caisse' }, 'website')).toBe(true);
+    expect(isWebsiteScopedToInboxOnly('education_cohort', { activeEducationRole: 'scolarite_caisse' })).toBe(true);
+    expect(canAccessRoute('education_cohort', { activeEducationRole: 'instructor' }, 'website')).toBe(false);
     expect(canAccessRoute('project_milestone', { currentUser: { role: 'RH' }, activePmRole: 'rh' }, 'website')).toBe(true);
     expect(isWebsiteScopedToInboxOnly('project_milestone', { currentUser: { role: 'RH' }, activePmRole: 'rh' })).toBe(true);
-    expect(canAccessRoute('appointment_service', { activeAppointmentRole: 'staff' }, 'website')).toBe(false);
+    expect(canAccessRoute('appointment_service', { activeAppointmentRole: 'stylist' }, 'website')).toBe(false);
     expect(canAccessRoute('membership_session', { activeMembershipRole: 'owner' }, 'website')).toBe(true);
     expect(isWebsiteScopedToInboxOnly('membership_session', { activeMembershipRole: 'owner' })).toBe(false);
   });
@@ -827,7 +829,7 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     const logs = getRouteAccessDeniedLogs();
     expect(logs.length).toBe(1);
     expect(logs[0].attemptedScreen).toBe('settings');
-    expect(logs[0].effectiveRole).toBe('Staff');
+    expect(logs[0].effectiveRole).toBe('Cashier');
   });
 
   it('prevents setScreenAction from escalating activePmRole (5.7) and blocks frozen staff in switchStaffUser', () => {
@@ -857,33 +859,36 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     }
   });
 
-  it('enforces Sidebar.tsx vs App.tsx cross-navigation parity and dead-branch elimination (5.7, Probe 10b)', () => {
+  it('enforces Sidebar.tsx vs App.tsx cross-navigation parity via unified Access Engine without hardcoded role branches (5.7, Probe 10b)', () => {
     const sidebarSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/layout/Sidebar.tsx'), 'utf8');
     const appSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
 
-    // 1. appointment_service owner has NO duplicate 'analytics' nav item in Sidebar or App
-    const apptSidebarSlice = sidebarSrc.slice(
-      sidebarSrc.indexOf("category === 'appointment_service'"),
-      sidebarSrc.indexOf("category === 'rental_booking'")
-    );
-    expect(apptSidebarSlice).not.toContain("id: 'analytics'");
-    expect(canAccessRoute('appointment_service', { activeAppointmentRole: 'owner' }, 'analytics')).toBe(false);
+    // 1. Sidebar uses unified categoryScreens + canAccessRoute (no legacy hardcoded per-category/per-role route branches)
+    expect(sidebarSrc).toContain('getCategoryScreenDefs(');
+    expect(sidebarSrc).toContain('canAccessRoute(category, permState, item.id)');
+    expect(sidebarSrc).not.toContain("activeMembershipRole === 'staff'");
+    expect(sidebarSrc).not.toContain("activeAppointmentRole === 'staff'");
+    expect(sidebarSrc).not.toContain("activePosRole === 'staff'");
+    expect(sidebarSrc).not.toContain("activeEducationRole === 'staff'");
 
+    // 2. appointment_service owner has NO generic 'analytics' nav item in Sidebar defs or App
+    expect(getCategoryScreenDefs('appointment_service').some((s) => s.id === 'analytics')).toBe(false);
+    expect(canAccessRoute('appointment_service', { activeAppointmentRole: 'owner' }, 'analytics')).toBe(false);
     const apptAppSlice = appSrc.slice(
       appSrc.indexOf("canonicalCategory === 'appointment_service'"),
       appSrc.indexOf("canonicalCategory === 'pos_inventory'")
     );
     expect(apptAppSlice).not.toContain("case 'analytics':");
 
-    // 2. App.tsx has zero unreachable 'settings' branches after the early return in renderActiveScreen
+    // 3. App.tsx has zero unreachable 'settings' branches after the early return in renderActiveScreen
     const renderStart = appSrc.indexOf('const renderActiveScreen = () => {');
     const earlySettingsEnd = appSrc.indexOf("if (resolvedScreen === 'bi_reports')", renderStart);
     const bodyAfterEarlySettings = appSrc.slice(earlySettingsEnd, appSrc.indexOf('const renderedActiveScreen =', earlySettingsEnd));
     expect(bodyAfterEarlySettings).not.toMatch(/case\s+'settings'\s*:/);
     expect(bodyAfterEarlySettings).not.toMatch(/activeScreen\s*===\s*'settings'/);
 
-    // 3. Cross-navigation parity: every static item id declared in every Sidebar category/role block
-    //    must be permitted by canAccessRoute AND handled in App.tsx (never dead).
+    // 4. Cross-navigation parity across ALL 16 categories: every screen declared by getCategoryScreenDefs
+    //    that is permitted for a role by canAccessRoute must be handled in App.tsx (never dead).
     const appHandledScreens = new Set(
       [...appSrc.matchAll(/case\s+'([a-z0-9_]+)'\s*:/g)].map((m) => m[1])
     );
@@ -891,126 +896,30 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       appHandledScreens.add(s);
     }
 
-    const sidebarChecks: Array<{ category: string; sliceStart: string; sliceEnd: string; state: any }> = [
-      {
-        category: 'appointment_service',
-        sliceStart: "category === 'appointment_service'",
-        sliceEnd: "category === 'rental_booking'",
-        state: { activeAppointmentRole: 'owner' },
-      },
-      {
-        category: 'pos_inventory',
-        sliceStart: "category === 'pos_inventory'",
-        sliceEnd: "category === 'appointment_service'",
-        state: { activePosRole: 'owner' },
-      },
-      {
-        category: 'membership_session',
-        sliceStart: 'if (activeMembershipRole === \'staff\')',
-        sliceEnd: '// Always prepend global',
-        state: { activeMembershipRole: 'owner' },
-      },
-      {
-        category: 'freelance_solo',
-        sliceStart: "category === 'freelance_solo'",
-        sliceEnd: "category === 'pos_inventory'",
-        state: { currentUser: { role: 'Owner', roleRank: 8 } },
-      },
-      {
-        category: 'rental_booking',
-        sliceStart: "category === 'rental_booking'",
-        sliceEnd: "category === 'education_cohort'",
-        state: { currentUser: { role: 'Owner', roleRank: 8 } },
-      },
-      {
-        category: 'trading_commercial',
-        sliceStart: "category === 'trading_commercial'",
-        sliceEnd: "category === 'medical_clinic'",
-        state: { currentUser: { role: 'Owner', roleRank: 8 } },
-      },
-      {
-        category: 'medical_clinic',
-        sliceStart: "category === 'medical_clinic'",
-        sliceEnd: "category === 'auto_garage'",
-        state: { currentUser: { role: 'Owner', roleRank: 8 } },
-      },
-    ];
+    for (const cat of Object.keys(ROLE_DEFINITIONS_BY_CATEGORY) as BusinessCategory[]) {
+      const defs = getCategoryScreenDefs(cat);
+      expect(defs.length).toBeGreaterThan(0);
 
-    for (const check of sidebarChecks) {
-      const start = sidebarSrc.indexOf(check.sliceStart);
-      const end = sidebarSrc.indexOf(check.sliceEnd, start);
-      expect(start).toBeGreaterThan(-1);
-      expect(end).toBeGreaterThan(start);
-      const block = sidebarSrc.slice(start, end);
-      // Extract non-staff block (after '} else {' if dual-role, otherwise whole block)
-      const ownerPart = block.includes('} else {') ? block.slice(block.indexOf('} else {')) : block;
-      const declaredIds = [...ownerPart.matchAll(/id:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
-      expect(declaredIds.length).toBeGreaterThan(0);
-      for (const id of declaredIds) {
-        expect(
-          canAccessRoute(check.category, check.state, id),
-          `Sidebar route '${id}' for ${check.category} owner must be permitted by routePermissions`
-        ).toBe(true);
-        expect(
-          appHandledScreens.has(id),
-          `Sidebar route '${id}' for ${check.category} must be handled in App.tsx`
-        ).toBe(true);
+      for (const roleDef of ROLE_DEFINITIONS_BY_CATEGORY[cat]) {
+        const switcherState = mapStaffRoleToSwitcherState(cat, roleDef.key);
+        const state = {
+          currentUser: { role: roleDef.staffRoleValue, roleRank: roleDef.rank },
+          ...switcherState,
+        };
+        for (const def of defs) {
+          if (canAccessRoute(cat, state, def.id)) {
+            expect(
+              appHandledScreens.has(def.id),
+              `Screen '${def.id}' for ${cat}/${roleDef.key} must be handled in App.tsx`
+            ).toBe(true);
+          }
+        }
       }
     }
 
-    // Dual-role staff checks: verify Sidebar staff items match canAccessRoute identically
-    const staffParityCases: Array<{ category: string; state: any; sliceStart: string; sliceEnd: string }> = [
-      {
-        category: 'appointment_service',
-        state: { activeAppointmentRole: 'staff' },
-        sliceStart: "category === 'appointment_service'",
-        sliceEnd: "if (activeAppointmentRole === 'staff') {",
-      },
-      {
-        category: 'pos_inventory',
-        state: { activePosRole: 'staff' },
-        sliceStart: "category === 'pos_inventory'",
-        sliceEnd: "if (activePosRole === 'staff') {",
-      },
-      {
-        category: 'education_cohort',
-        state: { activeEducationRole: 'staff' },
-        sliceStart: "category === 'education_cohort'",
-        sliceEnd: "if (activeEducationRole === 'staff') {",
-      },
-    ];
-
-    for (const sc of staffParityCases) {
-      const catStart = sidebarSrc.indexOf(sc.sliceStart);
-      const staffStart = sidebarSrc.indexOf(sc.sliceEnd, catStart);
-      const staffEnd = sidebarSrc.indexOf('} else {', staffStart);
-      const staffBlock = sidebarSrc.slice(staffStart, staffEnd);
-      const staffIds = [...staffBlock.matchAll(/id:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
-      expect(staffIds.length).toBeGreaterThan(0);
-      for (const id of staffIds) {
-        expect(canAccessRoute(sc.category, sc.state, id)).toBe(true);
-      }
-    }
-
-    // Secretaire Caisse must not show 'registrations' in Sidebar, matching routePermissions
-    const legalCatStart = sidebarSrc.indexOf("category === 'legal_accounting'");
-    const secStart = sidebarSrc.indexOf("activeLegalRole === 'secretaire_caisse'", legalCatStart);
-    const secEnd = sidebarSrc.indexOf('} else {', secStart);
-    const secIds = [...sidebarSrc.slice(secStart, secEnd).matchAll(/id:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
-    expect(secIds).not.toContain('registrations');
-    for (const id of secIds) {
-      expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, id)).toBe(true);
-    }
-
-    // Chef Chantier must not show 'finance' in Sidebar, matching routePermissions
-    const constCatStart = sidebarSrc.indexOf("category === 'construction_contractor'");
-    const chefStart = sidebarSrc.indexOf("activeContractorRole === 'chef_chantier'", constCatStart);
-    const chefEnd = sidebarSrc.indexOf('} else if', chefStart);
-    const chefIds = [...sidebarSrc.slice(chefStart, chefEnd).matchAll(/id:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
-    expect(chefIds).not.toContain('finance');
-    for (const id of chefIds) {
-      expect(canAccessRoute('construction_contractor', { activeContractorRole: 'chef_chantier' }, id)).toBe(true);
-    }
+    // 5. Critical vertical security invariants remain enforced by Access Engine
+    expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, 'registrations')).toBe(false);
+    expect(canAccessRoute('construction_contractor', { activeContractorRole: 'chef_chantier' }, 'finance')).toBe(false);
   });
 });
 });

@@ -18,6 +18,7 @@ import {
   type DeadLetterAlertView,
 } from '../../../lib/supabase/services/notificationsService';
 import { shouldRedactExternalNotificationText } from '../../../utils/categoryContextRegistry';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { PWAInstallButton } from '../../pwa/PWAInstallButton';
@@ -49,11 +50,13 @@ const KIND_LABELS: Record<
 };
 
 export interface NotificationsPwaTabProps {
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
 
 export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
+  isViewOnly = false,
   focusSection,
   onClearFocus,
 }) => {
@@ -65,6 +68,10 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
     }),
     shallowEqualObjects
   );
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsAccessMode = useScreenAccessMode('settings');
+  const effectiveViewOnly =
+    Boolean(isViewOnly) || isReadOnlyAuditor || settingsAccessMode !== 'full';
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -115,6 +122,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
   );
 
   const handleApplyPreset = (preset: 'recommended' | 'minimal') => {
+    if (effectiveViewOnly) return;
     const next = notificationsService.applyPreset(
       currentBusiness.id,
       staffId,
@@ -136,6 +144,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
     channel: NotificationChannel,
     enabled: boolean
   ) => {
+    if (effectiveViewOnly) return;
     const next = notificationsService.updateKindChannelPref({
       businessId: currentBusiness.id,
       staffId,
@@ -147,6 +156,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
   };
 
   const handleEnableWebPush = async () => {
+    if (effectiveViewOnly) return;
     const res = await notificationsService.subscribeBrowserWebPush({
       staffId,
       businessId: currentBusiness.id,
@@ -212,6 +222,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
             <AtriumButton
               type="button"
               size="sm"
+              disabled={effectiveViewOnly}
               icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={() => void handleEnableWebPush()}
             >
@@ -261,6 +272,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
             <AtriumButton
               type="button"
               size="sm"
+              disabled={effectiveViewOnly}
               variant={activePreset === 'recommended' ? 'primary' : 'secondary'}
               onClick={() => handleApplyPreset('recommended')}
             >
@@ -269,6 +281,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
             <AtriumButton
               type="button"
               size="sm"
+              disabled={effectiveViewOnly}
               variant={activePreset === 'minimal' ? 'primary' : 'secondary'}
               onClick={() => handleApplyPreset('minimal')}
             >
@@ -308,6 +321,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
                     </td>
                     <td className="py-2.5 px-4 text-center">
                       <LiveSwitch
+                        disabled={effectiveViewOnly}
                         checked={row.inAppEnabled}
                         onCheckedChange={(v) => handleToggleChannel(row.kind, 'in_app', v)}
                         aria-label={`${meta.en} in-app`}
@@ -315,6 +329,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
                     </td>
                     <td className="py-2.5 px-4 text-center">
                       <LiveSwitch
+                        disabled={effectiveViewOnly}
                         checked={row.emailEnabled}
                         onCheckedChange={(v) => handleToggleChannel(row.kind, 'email', v)}
                         aria-label={`${meta.en} email`}
@@ -322,6 +337,7 @@ export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
                     </td>
                     <td className="py-2.5 px-4 text-center">
                       <LiveSwitch
+                        disabled={effectiveViewOnly}
                         checked={row.webPushEnabled}
                         onCheckedChange={(v) => handleToggleChannel(row.kind, 'web_push', v)}
                         aria-label={`${meta.en} web push`}

@@ -7962,47 +7962,8 @@ export interface ImportJob {
 }
 
 // ============================================================================
-// PHASE 2 SECTION 6.8: CONFIGURABLE RBAC, SECURITY POLICY & LAW 18-07 AID
+// PHASE 2 SECTION 6.8: SECURITY POLICY & LAW 18-07 AID
 // ============================================================================
-
-export type RbacAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export';
-
-export type RbacResource =
-  | 'dashboard'
-  | 'members'
-  | 'registrations'
-  | 'shop'
-  | 'scheduler'
-  | 'finance'
-  | 'history'
-  | 'analytics'
-  | 'staff'
-  | 'settings'
-  | 'medical_records'
-  | 'legal_records'
-  | 'wms'
-  | 'data_import'
-  | 'rbac'
-  | 'data_protection'
-  | 'tasks'
-  | 'website';
-
-export interface RbacPermissionRule {
-  id: string;
-  accountId: string;
-  businessId: string;
-  branchId?: string;
-  category: string;
-  roleKey: string;
-  resource: RbacResource;
-  action: RbacAction;
-  allowed: boolean;
-  updatedByStaffId?: string;
-  version?: number;
-  createdAt: string;
-  updatedAt: string;
-  deletedAt?: string;
-}
 
 export interface SecurityWorkspacePolicy {
   id: string;

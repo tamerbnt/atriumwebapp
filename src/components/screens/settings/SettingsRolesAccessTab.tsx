@@ -6,11 +6,10 @@ import {
   Lock,
   RotateCcw,
   Shield,
-  SlidersHorizontal,
   UserCog,
   XCircle,
 } from 'lucide-react';
-import type { BusinessCategory, BusinessSize, ScreenAccessMode } from '../../../types/index';
+import type { BusinessCategory, ScreenAccessMode } from '../../../types/index';
 import {
   selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
@@ -20,7 +19,6 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import {
-  BUSINESS_SIZE_TIERS,
   getAdvancedRolesForCategorySize,
   getRoleDefinition,
   getStandardRolesForCategorySize,
@@ -43,6 +41,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { CategoryScreenIcon } from '../../common/CategoryScreenIcon';
 
 interface SettingsRolesAccessTabProps {
+  isViewOnly?: boolean;
   focusSection?: string | null;
   onClearFocus?: () => void;
 }
@@ -50,6 +49,7 @@ interface SettingsRolesAccessTabProps {
 const GROUP_ORDER: CategoryScreenGroup[] = ['principal', 'operations', 'gestion', 'systeme'];
 
 export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
+  isViewOnly = false,
   focusSection = null,
   onClearFocus,
 }) => {
@@ -106,7 +106,6 @@ export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
     setRoleScreenAccess,
     resetRoleScreenAccess,
     resetAllRoleScreenAccess,
-    updateBusinessSize,
   } = useAtriumActions();
 
   const isAr = language === 'ar';
@@ -167,6 +166,7 @@ export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
   );
 
   const canEdit =
+    !isViewOnly &&
     getScreenAccessMode(canonicalCategory, permState, 'settings') === 'full';
 
   const standardDefs = useMemo(
@@ -429,66 +429,23 @@ export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
             )}
           </div>
 
-          {/* Role Select (same standard/advanced structure as Create Staff) + Business Size */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-[var(--s3,12px)] items-end">
-            <div className="lg:col-span-5">
-              <LabelSelect
-                testId="roles-access-role-select"
-                field={L('Role', 'Rôle', 'الدور')}
-                value={selectedRoleKey}
-                options={standardOptions}
-                advancedOptions={advancedOptions}
-                defaultAdvancedExpanded={isSelectedInAdvanced}
-                searchable
-                onChange={(val) => setSelectedRoleKey(val)}
-                prefix={
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]">
-                    <Shield size={18} strokeWidth={1.8} aria-hidden="true" />
-                  </span>
-                }
-              />
-            </div>
-
-            <div className="lg:col-span-7 flex flex-wrap items-center lg:justify-end gap-2.5">
-              <div className="flex items-center gap-1.5 text-[var(--muted)]">
-                <SlidersHorizontal size={15} strokeWidth={1.8} aria-hidden="true" />
-                <span className="t-cap font-semibold">
-                  {L('Business size:', 'Taille équipe :', 'حجم النشاط:')}
+          {/* Role Select (same standard/advanced structure as Create Staff; business size lives on Entreprise tab) */}
+          <div className="max-w-md">
+            <LabelSelect
+              testId="roles-access-role-select"
+              field={L('Role', 'Rôle', 'الدور')}
+              value={selectedRoleKey}
+              options={standardOptions}
+              advancedOptions={advancedOptions}
+              defaultAdvancedExpanded={isSelectedInAdvanced}
+              searchable
+              onChange={(val) => setSelectedRoleKey(val)}
+              prefix={
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]">
+                  <Shield size={18} strokeWidth={1.8} aria-hidden="true" />
                 </span>
-              </div>
-              <div
-                data-testid="roles-access-size-control"
-                className="inline-flex items-center p-[3px] rounded-[var(--r-ctl,10px)] bg-[var(--card)] border border-[var(--line)] gap-[2px]"
-              >
-                {BUSINESS_SIZE_TIERS.map((tier) => {
-                  const active = businessSize === tier.id;
-                  return (
-                    <button
-                      key={tier.id}
-                      type="button"
-                      disabled={!canEdit}
-                      data-testid={`roles-access-size-${tier.id}`}
-                      onClick={() => updateBusinessSize(tier.id as BusinessSize)}
-                      className={`h-[30px] px-2.5 rounded-[7px] t-cap font-semibold transition-colors ${
-                        !canEdit ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
-                      } ${
-                        active
-                          ? 'bg-[var(--pri)] text-[var(--on-pri)]'
-                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      {tier.id === 'solo'
-                        ? 'Solo'
-                        : tier.id === 'small'
-                        ? '2–5'
-                        : tier.id === 'mid'
-                        ? '6–20'
-                        : '20+'}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+              }
+            />
           </div>
 
           {/* Summary Strip */}
