@@ -473,21 +473,22 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
   it('preserves golden baseline routes (5.5 / 5.9 zero-diff across executive & operational workflows)', () => {
     // 1. Freelance Solo (Owner & Staff)
     const frlOwner = new Set(getAllowedRoutesForCategoryRole('freelance_solo', { currentUser: { role: 'Owner', roleRank: 8 } }));
-    expect(frlOwner).toEqual(new Set(['home', 'dashboard', 'analytics', 'members', 'registrations', 'scheduler', 'shop', 'finance', 'history', 'staff', 'settings']));
+    expect(frlOwner).toEqual(new Set(['home', 'dashboard', 'members', 'registrations', 'scheduler', 'shop', 'history', 'staff', 'settings']));
 
     const frlStaff = new Set(getAllowedRoutesForCategoryRole('freelance_solo', { currentUser: { role: 'Assistant', roleRank: 2 } }));
-    expect(frlStaff).toEqual(new Set(['home', 'scheduler', 'analytics']));
+    expect(frlStaff).toEqual(new Set(['home', 'scheduler']));
 
     // 2. Rental Booking (Owner & Staff)
     const rentalOwner = new Set(getAllowedRoutesForCategoryRole('rental_booking', { currentUser: { role: 'Owner', roleRank: 8 } }));
-    expect(rentalOwner).toEqual(new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members', 'finance', 'analytics', 'history', 'staff', 'settings']));
+    expect(rentalOwner).toEqual(new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members', 'history', 'staff', 'settings']));
 
     const rentalReception = new Set(getAllowedRoutesForCategoryRole('rental_booking', { currentUser: { role: 'Reception', roleRank: 2 } }));
     expect(rentalReception).toEqual(new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members']));
 
     // 3. Medical Clinic (Owner, Doctor, Nurse)
     const medDoctor = new Set(getAllowedRoutesForCategoryRole('medical_clinic', { currentUser: { role: 'Doctor', roleRank: 4 } }));
-    expect(medDoctor).toEqual(new Set(['home', 'dashboard', 'scheduler', 'agenda', 'members', 'shop', 'registrations', 'finance', 'staff']));
+    expect(medDoctor).toEqual(new Set(['home', 'dashboard', 'scheduler', 'agenda', 'members', 'shop', 'registrations', 'staff']));
+    expect(canAccessRoute('medical_clinic', { currentUser: { role: 'Doctor', roleRank: 4 } }, 'finance')).toBe(true);
 
     const medNurse = new Set(getAllowedRoutesForCategoryRole('medical_clinic', { currentUser: { role: 'Infirmier', roleRank: 2 } }));
     expect(medNurse).toEqual(new Set(['home', 'scheduler', 'agenda', 'members']));
@@ -498,129 +499,135 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       'home', 'trading_dashboard', 'trading_sales', 'trading_inventory', 'trading_directory', 'trading_catalog',
     ]));
 
-    // 5. All 6 Project Milestone roles
+    // 5. All 6 Project Milestone roles (consolidated 6-screen topology)
     const pmDir = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'Owner', roleRank: 8 }, activePmRole: 'direction' }));
     expect(pmDir).toEqual(new Set([
-      'home', 'pm_dir_dashboard', 'pm_dir_new_project', 'pm_dir_projects', 'pm_dir_approvals', 'pm_dir_reports',
-      'pm_cp_projects', 'pm_cp_catalog', 'pm_cp_orders', 'pm_cp_files', 'pm_cp_deliverables', 'pm_cp_expenses',
-      'pm_crea_kanban', 'pm_crea_production', 'pm_crea_upload', 'pm_crea_briefs',
-      'pm_sup_missions', 'pm_sup_attendance', 'pm_sup_staffing', 'pm_sup_expenses',
-      'pm_rh_talents', 'pm_rh_dossier', 'pm_rh_walkin',
-      'pm_compta_payroll', 'pm_compta_ccp', 'pm_compta_expenses', 'pm_compta_stock',
-      'dashboard', 'scheduler', 'registrations', 'analytics', 'members', 'clients', 'finance', 'shop', 'history', 'staff', 'settings',
+      'home', 'pm_dir_dashboard', 'pm_cp_projects', 'pm_crea_kanban', 'pm_sup_missions', 'pm_rh_talents',
+      'clients', 'history', 'staff', 'settings',
     ]));
 
     const pmChef = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'ChefProjet' }, activePmRole: 'chef_projet' }));
-    expect(pmChef).toEqual(new Set(['home', 'pm_cp_projects', 'pm_cp_catalog', 'pm_cp_orders', 'pm_cp_files', 'pm_cp_deliverables', 'pm_cp_expenses', 'clients', 'scheduler', 'staff']));
+    expect(pmChef).toEqual(new Set(['home', 'pm_cp_projects', 'clients', 'staff']));
 
     const pmCrea = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'Creative' }, activePmRole: 'crea' }));
-    expect(pmCrea).toEqual(new Set(['home', 'pm_crea_kanban', 'pm_crea_production', 'pm_crea_upload', 'pm_crea_briefs', 'registrations']));
+    expect(pmCrea).toEqual(new Set(['home', 'pm_crea_kanban']));
 
     const pmSup = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'Superviseur' }, activePmRole: 'superviseur' }));
-    expect(pmSup).toEqual(new Set(['home', 'pm_sup_missions', 'pm_sup_attendance', 'pm_sup_staffing', 'pm_sup_expenses', 'analytics']));
+    expect(pmSup).toEqual(new Set(['home', 'pm_sup_missions']));
 
     const pmRh = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'RH' }, activePmRole: 'rh' }));
-    expect(pmRh).toEqual(new Set(['home', 'pm_rh_talents', 'pm_rh_dossier', 'pm_rh_walkin', 'members', 'staff']));
+    expect(pmRh).toEqual(new Set(['home', 'pm_rh_talents', 'staff']));
 
     const pmCompta = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'Compta' }, activePmRole: 'compta' }));
-    expect(pmCompta).toEqual(new Set(['home', 'pm_compta_payroll', 'pm_compta_ccp', 'pm_compta_expenses', 'pm_compta_stock', 'clients', 'finance', 'shop']));
+    expect(pmCompta).toEqual(new Set(['home', 'pm_dir_dashboard', 'pm_cp_projects', 'pm_rh_talents', 'clients', 'history']));
+    expect(canAccessRoute('project_milestone', { currentUser: { role: 'Compta' }, activePmRole: 'compta' }, 'finance')).toBe(true);
 
     // 6-16. Remaining Multi-Role & Legacy-'staff' Verticals (legacy 'staff' migrates to each category's real operational role)
     expect(new Set(getAllowedRoutesForCategoryRole('membership_session', { activeMembershipRole: 'owner' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'shop', 'scheduler', 'finance', 'history', 'analytics', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'members', 'shop', 'scheduler', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('membership_session', { activeMembershipRole: 'staff' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'scheduler', 'shop'])
+      new Set(['home', 'members', 'scheduler', 'shop'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('appointment_service', { activeAppointmentRole: 'owner' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'scheduler', 'shop', 'finance', 'history', 'registrations', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'members', 'scheduler', 'shop', 'history', 'registrations', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('appointment_service', { activeAppointmentRole: 'staff' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'members'])
+      new Set(['home', 'scheduler', 'registrations', 'members'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('pos_inventory', { activePosRole: 'owner' }))).toEqual(
-      new Set(['home', 'dashboard', 'shop', 'scheduler', 'registrations', 'finance', 'history', 'members', 'clients', 'analytics', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'shop', 'scheduler', 'registrations', 'history', 'members', 'clients', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('pos_inventory', { activePosRole: 'staff' }))).toEqual(
-      new Set(['home', 'dashboard', 'shop', 'registrations', 'members', 'clients', 'finance'])
+      new Set(['home', 'shop', 'registrations', 'members', 'clients'])
     );
+    expect(canAccessRoute('pos_inventory', { activePosRole: 'staff' }, 'finance')).toBe(true);
 
     expect(new Set(getAllowedRoutesForCategoryRole('education_cohort', { activeEducationRole: 'owner' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'members', 'shop', 'analytics', 'finance', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'scheduler', 'members', 'shop', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('education_cohort', { activeEducationRole: 'staff' }))).toEqual(
-      new Set(['home', 'dashboard', 'analytics', 'scheduler', 'members', 'shop'])
+      new Set(['home', 'scheduler', 'members', 'shop'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('auto_garage', { activeGarageRole: 'gerant' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'members', 'clients', 'shop', 'finance', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'members', 'clients', 'shop', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('auto_garage', { activeGarageRole: 'reception' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'members', 'clients', 'shop', 'finance'])
+      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'members', 'clients', 'shop'])
     );
+    expect(canAccessRoute('auto_garage', { activeGarageRole: 'reception' }, 'finance')).toBe(true);
     expect(new Set(getAllowedRoutesForCategoryRole('auto_garage', { activeGarageRole: 'mecanicien' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'members', 'shop'])
+      new Set(['home', 'scheduler', 'registrations', 'members', 'shop'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('auto_garage', { activeGarageRole: 'magasinier' }))).toEqual(
-      new Set(['home', 'dashboard', 'shop', 'scheduler', 'registrations'])
+      new Set(['home', 'shop', 'scheduler', 'registrations'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('auto_garage', { activeGarageRole: 'caisse' }))).toEqual(
-      new Set(['home', 'dashboard', 'finance', 'members', 'clients', 'scheduler'])
+      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations'])
     );
+    expect(canAccessRoute('auto_garage', { activeGarageRole: 'caisse' }, 'finance')).toBe(true);
 
     expect(new Set(getAllowedRoutesForCategoryRole('real_estate', { activeRealEstateRole: 'direction' }))).toEqual(
-      new Set(['home', 'dashboard', 'realestate_mandates', 'shop', 'members', 'clients', 'scheduler', 'registrations', 'finance', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'realestate_mandates', 'shop', 'members', 'clients', 'scheduler', 'registrations', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('real_estate', { activeRealEstateRole: 'negociateur' }))).toEqual(
       new Set(['home', 'dashboard', 'realestate_mandates', 'shop', 'members', 'clients', 'scheduler', 'registrations'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('real_estate', { activeRealEstateRole: 'gestionnaire_locatif' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'finance'])
+      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations'])
     );
+    expect(canAccessRoute('real_estate', { activeRealEstateRole: 'gestionnaire_locatif' }, 'finance')).toBe(true);
     expect(new Set(getAllowedRoutesForCategoryRole('real_estate', { activeRealEstateRole: 'notaire_compta' }))).toEqual(
-      new Set(['home', 'dashboard', 'realestate_mandates', 'clients', 'shop', 'scheduler', 'finance'])
+      new Set(['home', 'dashboard', 'realestate_mandates', 'shop', 'clients', 'scheduler'])
     );
+    expect(canAccessRoute('real_estate', { activeRealEstateRole: 'notaire_compta' }, 'finance')).toBe(true);
 
     expect(new Set(getAllowedRoutesForCategoryRole('manufacturing_production', { activeManufacturingRole: 'gerant' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members', 'clients', 'finance', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members', 'clients', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('manufacturing_production', { activeManufacturingRole: 'chef_atelier' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members', 'clients', 'finance', 'staff'])
+      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members', 'clients', 'staff'])
     );
+    expect(canAccessRoute('manufacturing_production', { activeManufacturingRole: 'chef_atelier' }, 'finance')).toBe(true);
     expect(new Set(getAllowedRoutesForCategoryRole('manufacturing_production', { activeManufacturingRole: 'operateur' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'registrations'])
+      new Set(['home', 'scheduler', 'registrations'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('manufacturing_production', { activeManufacturingRole: 'magasinier' }))).toEqual(
-      new Set(['home', 'dashboard', 'shop', 'members', 'clients', 'finance'])
+      new Set(['home', 'dashboard', 'shop', 'members', 'clients'])
     );
+    expect(canAccessRoute('manufacturing_production', { activeManufacturingRole: 'magasinier' }, 'finance')).toBe(false);
     expect(new Set(getAllowedRoutesForCategoryRole('manufacturing_production', { activeManufacturingRole: 'qualite' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'registrations', 'finance'])
+      new Set(['home', 'dashboard', 'scheduler', 'registrations'])
     );
+    expect(canAccessRoute('manufacturing_production', { activeManufacturingRole: 'qualite' }, 'finance')).toBe(true);
 
     expect(new Set(getAllowedRoutesForCategoryRole('legal_accounting', { activeLegalRole: 'avocat_associe' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'finance', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('legal_accounting', { activeLegalRole: 'secretaire_caisse' }))).toEqual(
-      new Set(['home', 'dashboard', 'finance', 'members', 'clients', 'scheduler'])
+      new Set(['home', 'members', 'clients', 'scheduler'])
     );
+    expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, 'finance')).toBe(true);
 
     expect(new Set(getAllowedRoutesForCategoryRole('logistics_delivery', { activeLogisticsRole: 'gerant' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'finance', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('logistics_delivery', { activeLogisticsRole: 'dispatcher' }))).toEqual(
       new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'staff'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('logistics_delivery', { activeLogisticsRole: 'hub_sorter' }))).toEqual(
-      new Set(['home', 'dashboard', 'registrations', 'members', 'scheduler'])
+      new Set(['home', 'registrations', 'members', 'scheduler'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('logistics_delivery', { activeLogisticsRole: 'stop_desk_agent' }))).toEqual(
-      new Set(['home', 'dashboard', 'registrations', 'members', 'clients', 'scheduler', 'finance'])
+      new Set(['home', 'registrations', 'members', 'clients', 'scheduler'])
     );
+    expect(canAccessRoute('logistics_delivery', { activeLogisticsRole: 'stop_desk_agent' }, 'finance')).toBe(true);
 
     expect(new Set(getAllowedRoutesForCategoryRole('construction_contractor', { activeContractorRole: 'gerant' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'clients', 'registrations', 'shop', 'scheduler', 'finance', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'members', 'clients', 'registrations', 'shop', 'scheduler', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('construction_contractor', { activeContractorRole: 'conducteur_travaux' }))).toEqual(
       new Set(getAllowedRoutesForCategoryRole('construction_contractor', { activeContractorRole: 'conducteur' }))
@@ -629,14 +636,15 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       new Set(getAllowedRoutesForCategoryRole('construction_contractor', { activeContractorRole: 'metreur' }))
     );
     expect(new Set(getAllowedRoutesForCategoryRole('construction_contractor', { activeContractorRole: 'chef_chantier' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'members', 'registrations', 'shop', 'staff'])
+      new Set(['home', 'scheduler', 'members', 'registrations', 'shop', 'staff'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('construction_contractor', { activeContractorRole: 'comptable' }))).toEqual(
-      new Set(['home', 'dashboard', 'finance', 'scheduler', 'shop', 'members', 'clients', 'history'])
+      new Set(['home', 'dashboard', 'scheduler', 'shop', 'members', 'registrations', 'clients', 'history'])
     );
+    expect(canAccessRoute('construction_contractor', { activeContractorRole: 'comptable' }, 'finance')).toBe(true);
 
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'gerant' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'shop', 'registrations', 'finance', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'shop', 'registrations', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'chef_culture' }))).toEqual(
       new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'shop', 'staff'])
@@ -648,11 +656,13 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       new Set(['home', 'shop', 'clients'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'comptable_agricole' }))).toEqual(
-      new Set(['home', 'dashboard', 'finance', 'history', 'shop', 'members', 'clients', 'scheduler'])
+      new Set(['home', 'dashboard', 'history', 'shop', 'members', 'clients', 'scheduler'])
     );
+    expect(canAccessRoute('agriculture_farming', { activeAgriRole: 'comptable_agricole' }, 'finance')).toBe(true);
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'comptable' }))).toEqual(
-      new Set(['home', 'dashboard', 'finance', 'history', 'shop', 'members', 'clients', 'scheduler'])
+      new Set(['home', 'dashboard', 'history', 'shop', 'members', 'clients', 'scheduler'])
     );
+    expect(canAccessRoute('agriculture_farming', { activeAgriRole: 'comptable' }, 'finance')).toBe(true);
   });
 
   it('proves Gate 1 Condition #5 least-privilege before/after delta & onboarding invariant across all 16 verticals', () => {
@@ -764,13 +774,13 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     expect(canAccessRoute('legal_notary', { activeLegalRole: 'notaire_titulaire' }, 'finance')).toBe(true);
     expect(canAccessRoute('agriculture_livestock', { activeAgriRole: 'zootechnicien' }, 'registrations')).toBe(true);
 
-    // 5.9: Semantic route IDs ('qc', 'orders', 'attendance') resolve with zero-diff parity
-    expect(resolveSemanticRoute('project_milestone', { activePmRole: 'chef_projet' }, 'orders')).toBe('pm_cp_orders');
-    expect(resolveSemanticRoute('project_milestone', { activePmRole: 'chef_projet' }, 'qc')).toBe('pm_cp_deliverables');
-    expect(resolveSemanticRoute('project_milestone', { activePmRole: 'superviseur' }, 'attendance')).toBe('pm_sup_attendance');
-    expect(resolveSemanticRoute('education_cohort', { activeEducationRole: 'staff' }, 'attendance')).toBe('analytics');
+    // 5.9: Semantic route IDs ('qc', 'orders', 'attendance') resolve to consolidated canonical hosts
+    expect(resolveSemanticRoute('project_milestone', { activePmRole: 'chef_projet' }, 'orders')).toBe('pm_cp_projects');
+    expect(resolveSemanticRoute('project_milestone', { activePmRole: 'chef_projet' }, 'qc')).toBe('pm_cp_projects');
+    expect(resolveSemanticRoute('project_milestone', { activePmRole: 'superviseur' }, 'attendance')).toBe('pm_sup_missions');
+    expect(resolveSemanticRoute('education_cohort', { activeEducationRole: 'staff' }, 'attendance')).toBe('scheduler');
     expect(resolveSemanticRoute('pos_inventory', { activePosRole: 'staff' }, 'orders')).toBe('registrations');
-    expect(resolveSemanticRoute('manufacturing_production', { activeManufacturingRole: 'qualite' }, 'qc')).toBe('finance');
+    expect(resolveSemanticRoute('manufacturing_production', { activeManufacturingRole: 'qualite' }, 'qc')).toBe('scheduler');
     expect(canAccessRoute('manufacturing_production', { activeManufacturingRole: 'qualite' }, 'qc')).toBe(true);
     expect(canAccessRoute('project_milestone', { activePmRole: 'crea' }, 'qc')).toBe(false);
 

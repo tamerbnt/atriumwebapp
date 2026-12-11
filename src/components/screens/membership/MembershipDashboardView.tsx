@@ -247,7 +247,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
         revealKey={tabTransition.revealKey}
         skeleton={
           <VerticalTabSkeleton
-            preset={activeTab === 'expenses' ? 'finance_ledger' : 'kpi_bento'}
+            preset={activeTab === 'expenses' ? 'finance_ledger' : 'analytics_charts'}
           />
         }
       >

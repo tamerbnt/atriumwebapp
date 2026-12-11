@@ -13,6 +13,7 @@ import {
   selectCurrentBranchFromState,
   showToast,
 } from '../../../services/store';
+import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { t } from '../../../utils/i18n';
 import { computeOnilMilkSubsidy } from '../../../utils/agriRules';
 import { evaluateMilkingBatchCompliance } from '../../../utils/agricultureDepth';
@@ -53,7 +54,9 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
   const [sessionPeriod, setSessionPeriod] = useState<'morning' | 'evening'>('morning');
   const [totalTankLiters, setTotalTankLiters] = useState('');
   const [tankTemperature, setTankTemperature] = useState('');
-  const [destinationDairy, setDestinationDairy] = useState('Laiterie Giplait Draa Ben Khedda');
+  const [destinationDairy, setDestinationDairy] = useState(() =>
+    isDemoModeEnabled() ? 'Laiterie Giplait Draa Ben Khedda' : '__custom__'
+  );
   const [customDairyName, setCustomDairyName] = useState('');
   const [dairyDeliverySlipNo, setDairyDeliverySlipNo] = useState('');
   const [fatContentMg, setFatContentMg] = useState('');

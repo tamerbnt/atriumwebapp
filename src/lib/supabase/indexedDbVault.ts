@@ -148,7 +148,7 @@ export async function readVaultSlice<T>(
  * does not yet have a branch-scoped entry, and does NOT delete the legacy key.
  */
 export function readLegacyLocalStorageSlice<T>(legacyKey?: string): T | undefined {
-  if (!legacyKey || typeof window === 'undefined' || typeof localStorage === 'undefined') {
+  if (!legacyKey || typeof localStorage === 'undefined') {
     return undefined;
   }
   try {

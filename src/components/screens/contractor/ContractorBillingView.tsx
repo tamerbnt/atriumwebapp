@@ -1218,7 +1218,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                 <InspectorBigStat
                   value={formatMoney(d.netPayableDzd, language)}
                   tone={d.status === 'Paid' ? 'ok' : 'accent'}
-                  caption={`${d.periodLabel} · TVA ${d.tvaPercent ?? 19}% incluse`}
+                  caption={`${d.periodLabel} · TVA ${d.tvaPercent ?? defaultTvaPct}% incluse`}
                   action={
                     d.status !== 'Paid'
                       ? {
@@ -1239,7 +1239,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                   <InspectorKeyValue label="Montant du mois HT" value={formatMoney(d.periodGrossDzd, language)} />
                   <InspectorKeyValue label={`Retenue garantie (${d.retentionGuaranteePercent ?? defaultRetPct}%)`} value={`-${formatMoney(d.retentionGuaranteeDzd, language)}`} tone="warn" />
                   <InspectorKeyValue label="Amortissement avances" value={`-${formatMoney(d.advanceAmortizationDzd || 0, language)}`} />
-                  <InspectorKeyValue label={`TVA (${d.tvaPercent ?? 19}%)`} value={`+${formatMoney(d.tvaAmountDzd || 0, language)}`} tone="accent" isLast />
+                  <InspectorKeyValue label={`TVA (${d.tvaPercent ?? defaultTvaPct}%)`} value={`+${formatMoney(d.tvaAmountDzd || 0, language)}`} tone="accent" isLast />
                 </InspectorCard>
               </InspectorSection>
 

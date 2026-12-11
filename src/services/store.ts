@@ -5,7 +5,7 @@ import {
   runAppearanceTransition,
   type AppearanceTransitionOptions,
 } from '../utils/themeTransition';
-import { assertCanMutate } from '../utils/routePermissions';
+import { assertCanMutate, resolveRoleDefaultLandingScreen } from '../utils/routePermissions';
 import {
   buildPermissionStateFromAppState,
   CFO_EXECUTIVE_APPROVAL_ACTION_KEYS,
@@ -4857,6 +4857,30 @@ async function issueActingStaffTokenFromServer(params: {
   }
 }
 
+function resolveLandingScreenForState(state: AppState): ActiveScreen {
+  const biz = (state.businesses || []).find((b) => b.id === state.currentBusinessId);
+  if (!biz) return 'home';
+  return resolveRoleDefaultLandingScreen(biz.category, {
+    currentUser: state.currentUser,
+    activePmRole: state.activePmRole,
+    activeGarageRole: state.activeGarageRole,
+    activeRealEstateRole: state.activeRealEstateRole,
+    activeManufacturingRole: state.activeManufacturingRole,
+    activeLegalRole: state.activeLegalRole,
+    activeLogisticsRole: state.activeLogisticsRole,
+    activeContractorRole: state.activeContractorRole,
+    activeAgriRole: state.activeAgriRole,
+    activeMembershipRole: state.activeMembershipRole,
+    activeAppointmentRole: state.activeAppointmentRole,
+    activePosRole: state.activePosRole,
+    activeEducationRole: state.activeEducationRole,
+    activeTradingRole: state.activeTradingRole,
+    activeMedicalRole: state.activeMedicalRole,
+    activeRentalRole: state.activeRentalRole,
+    activeFreelanceRole: state.activeFreelanceRole,
+  }) as ActiveScreen;
+}
+
 export function loginWithPinAction(pin: string) {
   const cleanPin = pin.trim();
   const staffMatch = globalState.staff.find((s) => s.pinCode === cleanPin);
@@ -4885,13 +4909,16 @@ export function loginWithPinAction(pin: string) {
       branchId: staffMatch.facilityId,
       pinCode: staffMatch.pinCode,
     };
-    globalState = {
+    const nextStateDraft: AppState = {
       ...globalState,
       currentUser: user,
       isAuthenticated: true,
       isFastSwitchOpen: false,
-      activeScreen: 'home',
       ...resolveSubRolesForUserGlobal(user),
+    };
+    globalState = {
+      ...nextStateDraft,
+      activeScreen: resolveLandingScreenForState(nextStateDraft),
     };
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
@@ -4921,13 +4948,16 @@ export function loginWithPinAction(pin: string) {
       roleRank: 8,
       pinCode: '1234',
     };
-    globalState = {
+    const nextStateDraft: AppState = {
       ...globalState,
       currentUser: ownerUser,
       isAuthenticated: true,
       isFastSwitchOpen: false,
-      activeScreen: 'home',
       ...resolveSubRolesForUserGlobal(ownerUser),
+    };
+    globalState = {
+      ...nextStateDraft,
+      activeScreen: resolveLandingScreenForState(nextStateDraft),
     };
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
@@ -5066,9 +5096,19 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
   const targetBusiness = (globalState.businesses || []).find((b) => b.id === businessId);
 
   const prevBusiness = (globalState.businesses || []).find((b) => b.id === prevBusinessId);
+  const subRolePatch =
+    prevBusiness?.id !== targetBusiness?.id || prevBusiness?.category !== targetBusiness?.category
+      ? resolveSubRolesForUserGlobal(globalState.currentUser)
+      : {};
+  const nextDraftState: AppState = {
+    ...globalState,
+    ...subRolePatch,
+    currentBusinessId: businessId,
+    currentBranchId: targetBranchId,
+  };
   const nextScreen: ActiveScreen =
     prevBusiness?.id !== targetBusiness?.id || prevBusiness?.category !== targetBusiness?.category
-      ? 'home'
+      ? resolveLandingScreenForState(nextDraftState)
       : globalState.activeScreen;
 
   const vaultPatch = buildGroupAVaultHydrationPatch(
@@ -5077,10 +5117,8 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
   );
 
   globalState = {
-    ...globalState,
+    ...nextDraftState,
     ...vaultPatch,
-    currentBusinessId: businessId,
-    currentBranchId: targetBranchId,
     activeScreen: nextScreen,
     selectedMemberId: null,
     isDetailOpen: false,
@@ -5507,74 +5545,99 @@ export function resetTimerAction() {
 
 export function setActivePmRoleAction(role: PMRole) {
   let defaultSubScreen = 'dashboard';
-  let defaultScreen: ActiveScreen = 'pm_dir_dashboard';
 
   if (role === 'direction') {
     defaultSubScreen = 'dashboard';
-    defaultScreen = 'pm_dir_dashboard';
   } else if (role === 'chef_projet') {
     defaultSubScreen = 'portfolio';
-    defaultScreen = 'pm_cp_projects';
   } else if (role === 'crea') {
     defaultSubScreen = 'kanban';
-    defaultScreen = 'pm_crea_kanban';
   } else if (role === 'superviseur') {
     defaultSubScreen = 'missions';
-    defaultScreen = 'pm_sup_missions';
   } else if (role === 'rh') {
     defaultSubScreen = 'talents';
-    defaultScreen = 'pm_rh_talents';
   } else if (role === 'compta') {
     defaultSubScreen = 'payroll';
-    defaultScreen = 'pm_compta_payroll';
   }
 
-  globalState = {
+  const nextDraft: AppState = {
     ...globalState,
     activePmRole: role,
     activePmSubScreen: defaultSubScreen,
-    activeScreen: 'home',
+  };
+  globalState = {
+    ...nextDraft,
+    activeScreen: resolveLandingScreenForState(nextDraft),
   };
   notify();
 }
 
 export function setActivePmSubScreenAction(subScreen: string) {
-  let nextScreen = globalState.activeScreen;
+  let nextScreen: ActiveScreen = globalState.activeScreen;
   const role = globalState.activePmRole;
 
   if (role === 'direction') {
-    if (subScreen === 'dashboard') nextScreen = 'pm_dir_dashboard';
-    else if (subScreen === 'new_project') nextScreen = 'pm_dir_new_project';
-    else if (subScreen === 'approvals') nextScreen = 'pm_dir_approvals';
-    else if (subScreen === 'reports') nextScreen = 'pm_dir_reports';
+    if (
+      subScreen === 'dashboard' ||
+      subScreen === 'new_project' ||
+      subScreen === 'projects' ||
+      subScreen === 'approvals' ||
+      subScreen === 'reports'
+    ) {
+      nextScreen = 'pm_dir_dashboard';
+    }
   } else if (role === 'chef_projet') {
-    if (subScreen === 'portfolio') nextScreen = 'pm_cp_projects';
-    else if (subScreen === 'catalog') nextScreen = 'pm_cp_catalog';
-    else if (subScreen === 'orders') nextScreen = 'pm_cp_orders';
-    else if (subScreen === 'files' || subScreen === 'bat') nextScreen = 'pm_cp_files';
-    else if (subScreen === 'expenses') nextScreen = 'pm_cp_expenses';
+    if (
+      subScreen === 'portfolio' ||
+      subScreen === 'gantt' ||
+      subScreen === 'billing' ||
+      subScreen === 'timesheets' ||
+      subScreen === 'catalog' ||
+      subScreen === 'orders' ||
+      subScreen === 'files' ||
+      subScreen === 'bat' ||
+      subScreen === 'expenses'
+    ) {
+      nextScreen = 'pm_cp_projects';
+    }
   } else if (role === 'crea') {
-    if (subScreen === 'demandes' || subScreen === 'kanban') nextScreen = 'pm_crea_kanban';
-    else if (subScreen === 'production') nextScreen = 'pm_crea_production';
-    else if (subScreen === 'upload' || subScreen === 'livrables') nextScreen = 'pm_crea_upload';
-    else if (subScreen === 'briefs') nextScreen = 'pm_crea_briefs';
+    if (
+      subScreen === 'demandes' ||
+      subScreen === 'kanban' ||
+      subScreen === 'production' ||
+      subScreen === 'upload' ||
+      subScreen === 'livrables' ||
+      subScreen === 'briefs'
+    ) {
+      nextScreen = 'pm_crea_kanban';
+    }
   } else if (role === 'superviseur') {
-    if (subScreen === 'missions') nextScreen = 'pm_sup_missions';
-    else if (subScreen === 'attendance') nextScreen = 'pm_sup_attendance';
-    else if (subScreen === 'staffing') nextScreen = 'pm_sup_staffing';
-    else if (subScreen === 'expense' || subScreen === 'expenses') nextScreen = 'pm_sup_expenses';
+    if (
+      subScreen === 'missions' ||
+      subScreen === 'attendance' ||
+      subScreen === 'staffing' ||
+      subScreen === 'expense' ||
+      subScreen === 'expenses'
+    ) {
+      nextScreen = 'pm_sup_missions';
+    }
   } else if (role === 'rh') {
-    if (subScreen === 'talents') nextScreen = 'pm_rh_talents';
-    else if (subScreen === 'dossier') nextScreen = 'pm_rh_dossier';
-    else if (subScreen === 'portal') {
+    if (subScreen === 'portal') {
       nextScreen = 'website';
       globalState = { ...globalState, websitePreferredTab: 'inbox', websitePreferredInboxType: 'talents' };
-    } else if (subScreen === 'walkin') nextScreen = 'pm_rh_walkin';
+    } else if (subScreen === 'talents' || subScreen === 'dossier' || subScreen === 'walkin') {
+      nextScreen = 'pm_rh_talents';
+    }
   } else if (role === 'compta') {
-    if (subScreen === 'payroll') nextScreen = 'pm_compta_payroll';
-    else if (subScreen === 'ccp') nextScreen = 'pm_compta_ccp';
-    else if (subScreen === 'expenses') nextScreen = 'pm_compta_expenses';
-    else if (subScreen === 'stock') nextScreen = 'pm_compta_stock';
+    if (
+      subScreen === 'payroll' ||
+      subScreen === 'ccp' ||
+      subScreen === 'expenses' ||
+      subScreen === 'stock' ||
+      subScreen === 'receivables'
+    ) {
+      nextScreen = 'pm_rh_talents';
+    }
   }
 
   globalState = {
@@ -18131,7 +18194,12 @@ function createAtriumActions() {
       customerPhone: input.customerPhone?.trim() || undefined,
       entryType: input.entryType,
       amountCentimes,
-      creditLimitCentimes: dzdToCentimes(input.creditLimitDzd || 50_000),
+      creditLimitCentimes: dzdToCentimes(
+        input.creditLimitDzd ??
+          (selectCurrentBusinessConfigFromState(globalState)?.categorySettings
+            ?.defaultCarnetCreditLimitDzd ??
+            50_000)
+      ),
       paymentMethod: input.paymentMethod || 'Cash',
       saleId: input.saleId,
       unifiedPaymentId,
@@ -19543,12 +19611,16 @@ function createAtriumActions() {
               },
             }
           : globalState.securityPolicyByBusiness;
-      globalState = {
+      const nextDraft: AppState = {
         ...globalState,
         currentUser: user,
         isAuthenticated: true,
         securityPolicyByBusiness: nextPolicies,
         ...resolveSubRolesForUser(user),
+      };
+      globalState = {
+        ...nextDraft,
+        activeScreen: resolveLandingScreenForState(nextDraft),
       };
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
@@ -19599,12 +19671,16 @@ function createAtriumActions() {
               },
             }
           : globalState.securityPolicyByBusiness;
-      globalState = {
+      const nextDraft: AppState = {
         ...globalState,
         currentUser: ownerUser,
         isAuthenticated: true,
         securityPolicyByBusiness: nextPolicies,
         ...resolveSubRolesForUser(ownerUser),
+      };
+      globalState = {
+        ...nextDraft,
+        activeScreen: resolveLandingScreenForState(nextDraft),
       };
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
@@ -19797,18 +19873,21 @@ function createAtriumActions() {
           }
         : globalState.securityPolicyByBusiness;
 
-    globalState = {
+    const nextDraft: AppState = {
       ...globalState,
       currentUser: candidateUser,
       isAuthenticated: true,
       isFastSwitchOpen: false,
-      activeScreen: 'home',
       securityPolicyByBusiness: nextPolicies,
       pinAttemptTrackerByBusiness: {
         ...(globalState.pinAttemptTrackerByBusiness || {}),
         [bizId]: { failedAttempts: 0 },
       },
       ...resolveSubRolesForUser(candidateUser),
+    };
+    globalState = {
+      ...nextDraft,
+      activeScreen: resolveLandingScreenForState(nextDraft),
     };
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
@@ -19860,12 +19939,15 @@ function createAtriumActions() {
       branchId: target.facilityId,
       pinCode: target.pinCode,
     };
-    globalState = {
+    const nextDraft: AppState = {
       ...globalState,
       currentUser: nextUser,
-      activeScreen: 'home',
       isFastSwitchOpen: false,
       ...resolveSubRolesForUser(nextUser),
+    };
+    globalState = {
+      ...nextDraft,
+      activeScreen: resolveLandingScreenForState(nextDraft),
     };
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
@@ -22054,7 +22136,9 @@ function createAtriumActions() {
           ...getTraceContext(),
           id: generateClientUuid(),
           effectiveFrom: `${new Date().getFullYear()}-01-01`,
-          annualTurnoverCeilingDzd: 5000000,
+          annualTurnoverCeilingDzd:
+            selectCurrentBusinessConfigFromState(globalState)?.categorySettings
+              ?.annualTurnoverCeilingDzd ?? 5000000,
           contributionRatePct: 5.0,
           taxRatePct: 0.5,
           verificationStatus: 'verified',
@@ -27431,47 +27515,32 @@ function createAtriumActions() {
   const setActivePmRole = setActivePmRoleAction;
 
   const setActiveGarageRole = (role: GarageRole) => {
-    globalState = {
-      ...globalState,
-      activeGarageRole: role,
-      activeScreen: 'home',
-    };
+    const nextDraft: AppState = { ...globalState, activeGarageRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
 
   const setActiveRealEstateRole = (role: RealEstateRole) => {
-    globalState = {
-      ...globalState,
-      activeRealEstateRole: role,
-      activeScreen: 'home',
-    };
+    const nextDraft: AppState = { ...globalState, activeRealEstateRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
 
   const setActiveManufacturingRole = (role: ManufacturingRole) => {
-    globalState = {
-      ...globalState,
-      activeManufacturingRole: role,
-      activeScreen: 'home',
-    };
+    const nextDraft: AppState = { ...globalState, activeManufacturingRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
 
   const setActiveLegalRole = (role: LegalRole) => {
-    globalState = {
-      ...globalState,
-      activeLegalRole: role,
-      activeScreen: 'home',
-    };
+    const nextDraft: AppState = { ...globalState, activeLegalRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
 
   const setActiveLogisticsRole = (role: LogisticsRole) => {
-    globalState = {
-      ...globalState,
-      activeLogisticsRole: role,
-      activeScreen: 'home',
-    };
+    const nextDraft: AppState = { ...globalState, activeLogisticsRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
 
@@ -32233,48 +32302,56 @@ function createAtriumActions() {
 
   const syncWithSupabase = syncWithSupabaseAction;
   const setActiveContractorRole = (role: ContractorRole) => {
-    globalState = { ...globalState, activeContractorRole: role, activeScreen: 'home' };
+    const nextDraft: AppState = { ...globalState, activeContractorRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const setActiveAgriRole = (role: AgriRole) => {
-    globalState = { ...globalState, activeAgriRole: role, activeScreen: 'home' };
+    const nextDraft: AppState = { ...globalState, activeAgriRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const setActiveFreelanceRole = (role: FreelanceRole) => {
-    globalState = { ...globalState, activeFreelanceRole: role, activeScreen: 'home' };
+    const nextDraft: AppState = { ...globalState, activeFreelanceRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const setActiveTradingRole = (role: TradingRole) => {
-    globalState = { ...globalState, activeTradingRole: role, activeScreen: 'home' };
+    const nextDraft: AppState = { ...globalState, activeTradingRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const setActiveMedicalRole = (role: MedicalRole) => {
-    globalState = { ...globalState, activeMedicalRole: role, activeScreen: 'home' };
+    const nextDraft: AppState = { ...globalState, activeMedicalRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const setActiveRentalRole = (role: RentalRole) => {
-    globalState = { ...globalState, activeRentalRole: role, activeScreen: 'home' };
+    const nextDraft: AppState = { ...globalState, activeRentalRole: role };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const setActiveMembershipRole = (role: MembershipRole) => {
     const normalized = migrateStoredOperationalRole(role, 'membership_session') as MembershipRole;
-    globalState = { ...globalState, activeMembershipRole: normalized, activeScreen: 'home' };
+    const nextDraft: AppState = { ...globalState, activeMembershipRole: normalized };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const setActiveAppointmentRole = (role: AppointmentRole) => {
     const normalized = migrateStoredOperationalRole(role, 'appointment_service') as AppointmentRole;
-    globalState = { ...globalState, activeAppointmentRole: normalized, activeScreen: 'home' };
+    const nextDraft: AppState = { ...globalState, activeAppointmentRole: normalized };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const setActivePosRole = (role: PosRole) => {
     const normalized = migrateStoredOperationalRole(role, 'pos_inventory') as PosRole;
     const def = getRoleDefinition('pos_inventory', normalized);
-    globalState = {
+    const nextDraft: AppState = {
       ...globalState,
       activePosRole: normalized,
       ...(def?.posSubRole ? { activePosSubRole: def.posSubRole } : {}),
-      activeScreen: 'home',
     };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const setActivePosSubRole = (subRole: PosSubRole) => {
@@ -32283,7 +32360,8 @@ function createAtriumActions() {
   };
   const setActiveEducationRole = (role: EducationRole) => {
     const normalized = migrateStoredOperationalRole(role, 'education_cohort') as EducationRole;
-    globalState = { ...globalState, activeEducationRole: normalized, activeScreen: 'home' };
+    const nextDraft: AppState = { ...globalState, activeEducationRole: normalized };
+    globalState = { ...nextDraft, activeScreen: resolveLandingScreenForState(nextDraft) };
     notify();
   };
   const addMemberCheckIn = (checkIn: MemberCheckInLog) => {

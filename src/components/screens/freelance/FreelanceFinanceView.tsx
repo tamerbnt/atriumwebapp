@@ -115,6 +115,8 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
   const defaultTaxReserve = currentBusinessConfig.categorySettings?.taxReservePercent ?? 20;
   const defaultCurrency = (currentBusinessConfig.currency as CurrencyCode) || 'EUR';
   const configuredHourlyRate = currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 45;
+  const configuredAeCeilingDzd =
+    currentBusinessConfig.categorySettings?.annualTurnoverCeilingDzd ?? 5000000;
   const tenantFxRates = useMemo(
     () => getConfiguredFreelanceFxRates(currentBusinessConfig.categorySettings),
     [currentBusinessConfig.categorySettings]
@@ -126,8 +128,9 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
         invoices: freelanceInvoices,
         expenses: freelanceExpenses,
         configs: freelanceAeConfigs,
+        defaultCeilingDzd: configuredAeCeilingDzd,
       }),
-    [freelanceInvoices, freelanceExpenses, freelanceAeConfigs]
+    [freelanceInvoices, freelanceExpenses, freelanceAeConfigs, configuredAeCeilingDzd]
   );
 
   const [taxRate, setTaxRate] = useState(defaultTaxReserve);
@@ -394,7 +397,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
     e.preventDefault();
     const saved = upsertFreelanceAeConfig({
       effectiveFrom: aeEffectiveFrom,
-      annualTurnoverCeilingDzd: Number(aeCeilingDzd) || 5000000,
+      annualTurnoverCeilingDzd: Number(aeCeilingDzd) || configuredAeCeilingDzd,
       contributionRatePct: Number(aeContribPct),
       taxRatePct: Number(aeTaxPct),
       tradeSpecialty: aeSpecialty.trim() || undefined,
@@ -1666,7 +1669,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                 min={100000}
                 required
                 value={String(aeCeilingDzd)}
-                onChange={(v) => setAeCeilingDzd(Number(v) || 5000000)}
+                onChange={(v) => setAeCeilingDzd(Number(v) || configuredAeCeilingDzd)}
                 width="100%"
                 height={40}
                 corner={12}

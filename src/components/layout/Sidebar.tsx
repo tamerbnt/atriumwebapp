@@ -367,7 +367,9 @@ const SidebarInner: React.FC<SidebarProps> = ({
             };
           }
           if (id === 'pm_cp_projects') {
-            const l = t('nav_pm_cp_projects', language);
+            const l = isNonPrintProjectTrade
+              ? pick('Projects & Deliverables', 'Projets & Livrables', 'المشاريع والتسليمات')
+              : t('nav_pm_cp_projects', language);
             return {
               id,
               icon: isAcctDir ? <Layers size={20} strokeWidth={1.8} aria-hidden="true" /> : icon,
@@ -828,6 +830,13 @@ const SidebarInner: React.FC<SidebarProps> = ({
           if (def.id === 'tasks' && !isTasksModuleEnabled(accountId)) return false;
           if (def.id === 'website' && !isWebsitesModuleEnabled(accountId)) return false;
           if (def.id === 'bi_reports' && !isPhase2_5Enabled()) return false;
+          if (
+            category === 'freelance_solo' &&
+            (staffList?.length ?? 0) <= 1 &&
+            (def.id === 'staff' || def.id === 'bi_reports')
+          ) {
+            return false;
+          }
           return true;
         })
         .map(resolveScreenVisuals),
@@ -963,8 +972,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
      activeManufacturingRole, activeLegalRole, activeLogisticsRole,
      activeContractorRole, activeAgriRole, activeMembershipRole,
      activeAppointmentRole, activePosRole, activeEducationRole,
-     activeTradingRole, activeMedicalRole, activeRentalRole, activeFreelanceRole,
-     currentUser, language, terminology, t, isNonPrintProjectTrade, businessConfig]);
+      activeTradingRole, activeMedicalRole, activeRentalRole, activeFreelanceRole,
+      currentUser, language, terminology, t, isNonPrintProjectTrade, businessConfig, staffList?.length]);
 
   // Preload screen chunks for the current category during browser idle time
   React.useEffect(() => {

@@ -24,6 +24,7 @@ import {
   selectCurrentFreelanceProposalsFromState,
   selectCurrentFreelanceExpensesFromState,
   selectCurrentFreelanceAeConfigsFromState,
+  selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -71,6 +72,7 @@ export const FreelanceDashboardView: React.FC = () => {
     freelanceProposals,
     freelanceExpenses,
     freelanceAeConfigs,
+    currentBusinessConfig,
     isTimerRunning,
     isTimerPaused,
   } = useAtriumSelector(
@@ -82,6 +84,7 @@ export const FreelanceDashboardView: React.FC = () => {
       freelanceProposals: selectCurrentFreelanceProposalsFromState(s),
       freelanceExpenses: selectCurrentFreelanceExpensesFromState(s),
       freelanceAeConfigs: selectCurrentFreelanceAeConfigsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       isTimerRunning: Boolean(s.activeTimer?.isRunning),
       isTimerPaused: Boolean(s.activeTimer?.isPaused),
     }),
@@ -142,11 +145,13 @@ export const FreelanceDashboardView: React.FC = () => {
         proposals: freelanceProposals,
         expenses: freelanceExpenses,
         aeConfigs: freelanceAeConfigs,
+        annualTurnoverCeilingDzd:
+          currentBusinessConfig?.categorySettings?.annualTurnoverCeilingDzd,
         period: '30d',
         cardFilters: filters,
         language,
       }),
-    [freelanceClients, freelanceProjects, timeLogs, freelanceInvoices, freelanceProposals, freelanceExpenses, freelanceAeConfigs, filters, language]
+    [freelanceClients, freelanceProjects, timeLogs, freelanceInvoices, freelanceProposals, freelanceExpenses, freelanceAeConfigs, currentBusinessConfig?.categorySettings?.annualTurnoverCeilingDzd, filters, language]
   );
 
   if (showSkeleton && freelanceClients.length === 0 && freelanceInvoices.length === 0) {

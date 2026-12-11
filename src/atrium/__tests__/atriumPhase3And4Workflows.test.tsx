@@ -2123,11 +2123,20 @@ describe('Phase 3 Step 12 (7.12 manufacturing_production) — BOM Pinning, Costi
 
     const gerantRoutes = getAllowedRoutesForCategoryRole('manufacturing_production', {
       activeManufacturingRole: 'gerant',
-      currentUser: { id: 'usr_ger', role: 'gerant', roleRank: 1 },
+      currentUser: { id: 'usr_ger', role: 'gerant', roleRank: 8 },
     });
     expect(gerantRoutes.includes('settings')).toBe(true);
     expect(gerantRoutes.includes('staff')).toBe(true);
-    expect(gerantRoutes.includes('finance')).toBe(true);
+    expect(
+      canAccessRoute(
+        'manufacturing_production',
+        {
+          activeManufacturingRole: 'gerant',
+          currentUser: { id: 'usr_ger', role: 'gerant', roleRank: 8 },
+        },
+        'finance'
+      )
+    ).toBe(true);
   });
 
   it('renders all 7.12 manufacturing_production screens & piece-rate panel via SSR cleanly without NaN', () => {

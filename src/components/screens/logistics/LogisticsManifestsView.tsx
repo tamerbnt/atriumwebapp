@@ -24,6 +24,7 @@ import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
 import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { LogisticsManifest } from '../../../types';
+import { optimizeManifestRouteStops } from '../../../utils/logisticsDepth';
 import { useLogisticsData } from './logisticsData';
 import { LogisticsCodView } from './LogisticsCodView';
 import { BeadTabs } from '../../ui/live/BeadTabs';

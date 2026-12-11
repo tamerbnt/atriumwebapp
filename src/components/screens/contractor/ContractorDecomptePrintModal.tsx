@@ -5,7 +5,7 @@ import {
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
-import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { useResolvedPrintTemplate, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { ContractorDgp, ContractorProject } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
@@ -35,6 +35,8 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 	const language = useAtriumSelector((s) => s.language);
 	const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
 	const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+	const taxContext = useTaxRegimeContext();
+	const defaultTvaPct = currentBusinessConfig?.defaultTvaRate ?? taxContext.defaultTvaRate;
 	const template = useResolvedPrintTemplate("btp_dgp", "vertical_doc");
 	const legalLines = formatLegalIdsSummaryLines(
 		currentBusinessConfig?.fiscalProfile,
@@ -292,10 +294,10 @@ className="w-[62px] h-[62px]"
 <tr>
 <td className="border border-black/[0.16] p-2 font-medium">
 TVA (
-{dgp.tvaPercent ?? 19}
+{dgp.tvaPercent ?? defaultTvaPct}
 %)
 <span className="block t-cap text-black/55">
-{(dgp.tvaPercent ?? 19) === 0 ? "Régime non assujetti / Exonéré TVA" : dgp.tvaPercent === 9 ? "Taux réduit Logement Social" : "Taux normal Travaux BTP"}
+{(dgp.tvaPercent ?? defaultTvaPct) === 0 ? "Régime non assujetti / Exonéré TVA" : dgp.tvaPercent === 9 ? "Taux réduit Logement Social" : "Taux normal Travaux BTP"}
 </span>
 </td>
 <td className="border border-black/[0.16] p-2 text-center text-black/55">CIDTA</td>

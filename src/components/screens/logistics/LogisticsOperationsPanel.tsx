@@ -714,7 +714,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               if (!towCaller.trim()) return;
               onAddTowingDispatch({
                 callerName: towCaller.trim(),
-                callerPhone: towPhone.trim() || '0550 00 00 00',
+                callerPhone: towPhone.trim() || '—',
                 vehicleClass: towClass,
                 pickupLocation: towPickup.trim() || 'Autoroute Est-Ouest',
                 dropoffLocation: towDropoff.trim() || 'Garage',

@@ -84,14 +84,14 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
   const [pkgClientId, setPkgClientId] = useState('');
   const [pkgName, setPkgName] = useState('');
   const [pkgSessions, setPkgSessions] = useState('5');
-  const [pkgPriceDzd, setPkgPriceDzd] = useState('18000');
+  const [pkgPriceDzd, setPkgPriceDzd] = useState('');
   const [pkgCategory, setPkgCategory] = useState('');
   const [pkgExpiresAt, setPkgExpiresAt] = useState('');
 
   // Gift card state
   const [gcRecipient, setGcRecipient] = useState('');
   const [gcPhone, setGcPhone] = useState('');
-  const [gcAmountDzd, setGcAmountDzd] = useState('10000');
+  const [gcAmountDzd, setGcAmountDzd] = useState('');
   const [gcCode, setGcCode] = useState('');
 
   // Consent state
@@ -349,6 +349,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
                 label={isAr ? 'السعر (دج)' : isEn ? 'Price (DZD)' : 'Tarif (DZD)'}
                 type="number"
                 min={0}
+                placeholder="18000"
                 value={pkgPriceDzd}
                 onChange={setPkgPriceDzd}
                 width="100%"
@@ -454,6 +455,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
                 label={isAr ? 'الرصيد (دج)' : isEn ? 'Amount (DZD)' : 'Montant (DZD)'}
                 type="number"
                 min={500}
+                placeholder="10000"
                 value={gcAmountDzd}
                 onChange={setGcAmountDzd}
                 width="100%"

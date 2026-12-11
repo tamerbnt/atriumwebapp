@@ -109,7 +109,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
 
   const [newScope, setNewScope] = useState<ApprovalActionScope>('discount');
   const [newRuleName, setNewRuleName] = useState('');
-  const [newThresholdDzd, setNewThresholdDzd] = useState('10000');
+  const [newThresholdDzd, setNewThresholdDzd] = useState('');
 
   if (!isPlatformGovernanceEligibleCategory(currentBusiness?.category)) {
     return null;
@@ -232,6 +232,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
                     label={L('Threshold', 'Seuil', 'السقف')}
                     type="number"
                     min="0"
+                    placeholder="10000"
                     value={newThresholdDzd}
                     onChange={(val) => setNewThresholdDzd(val)}
                   />

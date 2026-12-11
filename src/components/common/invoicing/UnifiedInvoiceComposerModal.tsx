@@ -13,7 +13,12 @@ import {
 } from '../../../utils/invoicingEngine';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
-import { useAtriumActions, useAtriumSelector, shallowEqualObjects } from '../../../services/store';
+import {
+  useAtriumActions,
+  useAtriumSelector,
+  shallowEqualObjects,
+  selectCurrentBusinessConfigFromState,
+} from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -65,12 +70,14 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { createUnifiedDocument, updateUnifiedDraft } = useAtriumActions();
-  const { statutoryRate } = useAtriumSelector(
+  const { statutoryRate, currentBusinessConfig } = useAtriumSelector(
     (s) => ({
       statutoryRate: s.effectiveStatutoryRate,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
+  const businessCurrency = (currentBusinessConfig?.currency || 'DZD') as UnifiedCurrency;
 
   const taxContext = useTaxRegimeContext();
   const { previewFor } = useBusinessNumberingSeries();
@@ -83,7 +90,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   const [partyAddress, setPartyAddress] = useState('');
   const [docDate, setDocDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [dueDate, setDueDate] = useState('');
-  const [currency, setCurrency] = useState<UnifiedCurrency>('DZD');
+  const [currency, setCurrency] = useState<UnifiedCurrency>(businessCurrency);
   const [fxRate, setFxRate] = useState(1);
   const [paymentMethod, setPaymentMethod] = useState<UnifiedPaymentMethod>('bank_transfer');
   const [timbreBasis, setTimbreBasis] = useState<TimbreCalculationBasis>('commercial_cash');
@@ -136,7 +143,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
     setPartyAddress(prefill?.partyAddress || '');
     setDocDate(new Date().toISOString().slice(0, 10));
     setDueDate('');
-    setCurrency(prefill?.currency || 'DZD');
+    setCurrency(prefill?.currency || businessCurrency);
     setFxRate(prefill?.fxRate && prefill.fxRate > 0 ? prefill.fxRate : 1);
     setPaymentMethod('bank_transfer');
     setTimbreBasis('commercial_cash');
@@ -150,9 +157,9 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
             ...it,
             tvaPercent: taxContext.isZeroTva ? 0 : it.tvaPercent ?? defaultLineTva,
           }))
-        : [{ description: '', quantity: 1, unit: 'u', unitPriceHt: 1000, tvaPercent: defaultLineTva, discountPercent: 0 }]
+        : [{ description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: defaultLineTva, discountPercent: 0 }]
     );
-  }, [isOpen, editingDraft, prefill, taxContext.isZeroTva, defaultLineTva]);
+  }, [isOpen, editingDraft, prefill, businessCurrency, taxContext.isZeroTva, defaultLineTva]);
 
   const effectiveItems = useMemo(
     () =>

@@ -87,11 +87,10 @@ describe('Sidebar 1B Layout, Contextual Groups, Live Badges & Bottom Switcher', 
     // Exact Club item order
     const orderedLabels = [
       'Accueil',
-      'Tableau de bord',
+      'Analytique',
       'Adhérents',
       'Boutique',
       'Équipe',
-      'Finances',
       'Historique',
       'Tâches',
       'Site Web',
@@ -794,7 +793,7 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     expectHasSetupPodOrCompleteBanner(gymOwner);
 
     storeActions.setActiveMembershipRole('staff');
-    expect(readStoreSnapshot().activeScreen).toBe('home');
+    expect(readStoreSnapshot().activeScreen).toBe('members');
     const gymStaff = renderToStaticMarkup(<MembershipHomeView />);
     expect(gymStaff).toContain('home-membership-staff');
     expectHas4RowCoreBento(gymStaff);

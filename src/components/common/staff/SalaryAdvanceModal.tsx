@@ -33,7 +33,7 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
   const isEn = language === 'en';
 
   const [selectedStaffId, setSelectedStaffId] = useState<string>(staffList[0]?.id || '');
-  const [amount, setAmount] = useState<string>('10000');
+  const [amount, setAmount] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'ccp' | 'bank_transfer'>('cash');
   const [reason, setReason] = useState<string>('');
 
@@ -42,7 +42,8 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
     const staff = staffList.find((s) => s.id === selectedStaffId);
     if (!staff) return;
 
-    const parsedAmount = Math.max(500, parseInt(amount, 10) || 5000);
+    const parsedAmount = parseInt(amount, 10);
+    if (!Number.isFinite(parsedAmount) || parsedAmount < 500) return;
 
     onCreateAdvance({
       staffId: staff.id,
@@ -107,6 +108,7 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
                 max={selectedStaff?.salary ? selectedStaff.salary * 0.8 : 200000}
                 step={500}
                 required
+                placeholder="10000"
                 value={amount}
                 onChange={setAmount}
                 height={40}

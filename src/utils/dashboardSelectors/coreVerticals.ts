@@ -1143,6 +1143,7 @@ export interface FreelanceDashboardInput {
   proposals: FreelanceProposal[];
   expenses: FreelanceExpense[];
   aeConfigs?: FreelanceAutoEntrepreneurConfig[];
+  annualTurnoverCeilingDzd?: number;
   period: DashboardPeriodKey;
   language: SupportedLanguage;
   anchorDate?: Date;
@@ -1264,6 +1265,7 @@ export function selectFreelanceDashboard(input: FreelanceDashboardInput) {
     invoices,
     expenses,
     configs: aeConfigs,
+    defaultCeilingDzd: input.annualTurnoverCeilingDzd,
     year: anchorDate.getFullYear(),
     asOfDate: anchorDate.toISOString().slice(0, 10),
   });

@@ -189,6 +189,15 @@ export function resolveMissionTargetForRole(
     if (canonicalCategory === 'appointment_service' && effectiveRole === 'stylist') {
       if (screen === 'shop') return false;
     }
+    // PM Compta executes pm_reports payroll/CCP exports inside consolidated pm_rh_talents workspace
+    if (
+      canonicalCategory === 'project_milestone' &&
+      effectiveRole === 'compta' &&
+      mission.moduleId === 'pm_reports' &&
+      screen === 'pm_dir_dashboard'
+    ) {
+      return false;
+    }
     return true;
   };
 

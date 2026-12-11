@@ -608,7 +608,7 @@ function flushDirtyQueue(): void {
   for (let i = 0; i < cleans.length; i++) {
     const el = cleans[i];
     el.style.clipPath = '';
-    el.style.removeProperty('-webkit-clip-path');
+    el.style.removeProperty?.('-webkit-clip-path');
     removeStrokeOverlay(el);
     restoreOverflowStyle(el);
   }
@@ -656,7 +656,7 @@ function flushDirtyQueue(): void {
     }
 
     el.style.clipPath = clipPathStr;
-    el.style.setProperty('-webkit-clip-path', clipPathStr);
+    el.style.setProperty?.('-webkit-clip-path', clipPathStr);
     cachedEntries.set(el, {
       w,
       h,
@@ -674,7 +674,13 @@ function flushDirtyQueue(): void {
     if (needsStroke && strokePathStr) {
       const pathEl = ensureStrokeOverlay(el);
       if (pathEl) {
-        const svg = pathEl.parentElement instanceof SVGSVGElement ? pathEl.parentElement : null;
+        const p = pathEl.parentElement;
+        const svg =
+          p &&
+          ((typeof SVGSVGElement !== 'undefined' && p instanceof SVGSVGElement) ||
+            p.tagName?.toLowerCase() === 'svg')
+            ? (p as unknown as SVGSVGElement)
+            : null;
         if (svg) {
           svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
           applyStrokeBoxVars(svg, bt, br, bb, bl);
@@ -701,7 +707,7 @@ export function syncSquircleNow(el: HTMLElement | null): void {
   const attr = el.getAttribute('data-sq');
   if (!attr || attr === 'none') {
     el.style.clipPath = '';
-    el.style.removeProperty('-webkit-clip-path');
+    el.style.removeProperty?.('-webkit-clip-path');
     removeStrokeOverlay(el);
     restoreOverflowStyle(el);
     cachedEntries.delete(el);
@@ -770,7 +776,7 @@ export function syncSquircleNow(el: HTMLElement | null): void {
 
   const clipStr = `path('${outerD}')`;
   el.style.clipPath = clipStr;
-  el.style.setProperty('-webkit-clip-path', clipStr);
+  el.style.setProperty?.('-webkit-clip-path', clipStr);
 
   if (needsStroke) {
     const inset = computeFlushStrokeInset(strokeWidth);
@@ -784,7 +790,13 @@ export function syncSquircleNow(el: HTMLElement | null): void {
     );
     const pathEl = ensureStrokeOverlay(el);
     if (pathEl && strokeD) {
-      const svg = pathEl.parentElement instanceof SVGSVGElement ? pathEl.parentElement : null;
+      const p = pathEl.parentElement;
+      const svg =
+        p &&
+        ((typeof SVGSVGElement !== 'undefined' && p instanceof SVGSVGElement) ||
+          p.tagName?.toLowerCase() === 'svg')
+          ? (p as unknown as SVGSVGElement)
+          : null;
       if (svg) {
         svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
         applyStrokeBoxVars(svg, bt, br, bb, bl);

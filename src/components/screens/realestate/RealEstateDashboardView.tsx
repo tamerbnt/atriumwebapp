@@ -307,7 +307,7 @@ export const RealEstateDashboardView: React.FC = () => {
             state={resolveChartState(data.rentBullets.length > 0)}
             items={data.rentBullets}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             actualLegendLabel={localizeText(language, 'Encaissé', 'Collected', 'محصل')}
             targetLegendLabel={localizeText(language, 'Attendu', 'Expected', 'متوقع')}
             filter={makeFilter('bullets', bulletTf)}
@@ -336,7 +336,7 @@ export const RealEstateDashboardView: React.FC = () => {
             prevLabel={localizeText(language, 'Plancher', 'Floor Price', 'الحد الأدنى')}
             currentLabel={localizeText(language, 'Mandat', 'Asking Price', 'السعر المطلوب')}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('dumbbell', listingOptions)}
             emptyMessage={localizeText(
               language,

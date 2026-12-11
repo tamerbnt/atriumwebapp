@@ -1472,6 +1472,21 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                   <LabelInput
                     type="number"
                     min={0}
+                    step={5000}
+                    disabled={!canEdit}
+                    label={L(
+                      'Default Carnet Credit Limit (DZD)',
+                      'Plafond Carnet client par défaut (DZD)',
+                      'سقف دفتر الديون الافتراضي (د.ج)'
+                    )}
+                    value={catSettings.defaultCarnetCreditLimitDzd ?? 50000}
+                    onChange={(val) =>
+                      updateSetting('defaultCarnetCreditLimitDzd', Math.max(0, Number(val) || 0))
+                    }
+                  />
+                  <LabelInput
+                    type="number"
+                    min={0}
                     step={50}
                     disabled={!canEdit}
                     label={L(
@@ -1649,6 +1664,21 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     label={L('FX Rate 1 EUR → DZD', 'Taux Change 1 EUR → DZD', 'سعر صرف 1 يورو ← دج')}
                     value={catSettings.eurToDzdRate ?? 145}
                     onChange={(val) => updateSetting('eurToDzdRate', Math.max(1, Number(val) || 145))}
+                  />
+                  <LabelInput
+                    type="number"
+                    min={100000}
+                    step={100000}
+                    disabled={!canEdit}
+                    label={L(
+                      'Auto-Entrepreneur Annual Ceiling (DZD)',
+                      'Plafond Annuel Auto-Entrepreneur (DZD)',
+                      'السقف السنوي للمقاول الذاتي (د.ج)'
+                    )}
+                    value={catSettings.annualTurnoverCeilingDzd ?? 5000000}
+                    onChange={(val) =>
+                      updateSetting('annualTurnoverCeilingDzd', Math.max(100000, Number(val) || 5000000))
+                    }
                   />
                   <LabelInput
                     type="number"

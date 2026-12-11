@@ -870,13 +870,12 @@ export default function App() {
     [canonicalCategory, effectiveRole, activeScreen]
   );
 
-  const isRouteAllowed = useMemo(
-    () =>
-      canAccessRoute(canonicalCategory, permissionState, activeScreen, {
-        isDev: import.meta.env.DEV,
-      }),
-    [canonicalCategory, permissionState, activeScreen]
-  );
+  const isRouteAllowed = useMemo(() => {
+    const screenForAccessCheck = activeScreen === 'analytics' ? resolvedScreen : activeScreen;
+    return canAccessRoute(canonicalCategory, permissionState, screenForAccessCheck, {
+      isDev: import.meta.env.DEV,
+    });
+  }, [canonicalCategory, permissionState, activeScreen, resolvedScreen]);
 
   const activeScreenAccessMode = useMemo(
     () =>
@@ -1959,6 +1958,9 @@ export default function App() {
             />
           );
         case 'members':
+          if (semanticTabHint === 'kiosk') {
+            return <GymFrontDeskKiosk />;
+          }
           return (
             <MembershipMembersView
               onAddMember={handleOpenAddMember}
@@ -2013,6 +2015,9 @@ export default function App() {
           );
         case 'scheduler':
         case 'registrations':
+          if (semanticTabHint === 'kiosk') {
+            return <SalonQuickChairKiosk />;
+          }
           return (
             <AppointmentScheduleView
               initialTab={

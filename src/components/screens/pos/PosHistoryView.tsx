@@ -783,10 +783,9 @@ export const PosHistoryView: React.FC = () => {
                   {(s.items || []).map((item, idx) => (
                     <InspectorListItem
                       key={`${item.productId}-${idx}`}
-                      index={idx}
                       title={item.productName}
                       subtitle={`${item.quantity} × ${formatMoney(item.unitPrice || 0, businessCurrency)}`}
-                      trailing={
+                      metaRight={
                         <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
                           {formatMoney(
                             item.totalPrice ?? (item.unitPrice || 0) * (item.quantity || 1),
@@ -794,6 +793,7 @@ export const PosHistoryView: React.FC = () => {
                           )}
                         </span>
                       }
+                      isLast={idx === (s.items || []).length - 1}
                     />
                   ))}
                 </InspectorSection>

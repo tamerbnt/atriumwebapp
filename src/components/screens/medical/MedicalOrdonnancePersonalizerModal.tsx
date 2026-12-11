@@ -68,22 +68,23 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 	);
 	const [selectedDoctorId, setSelectedDoctorId] = React.useState(initialDoctorId || practitioners[0]?.id || "doc_01");
 	const [formData, setFormData] = React.useState(() => {
+		const initialDoc = practitioners.find((p: any) => p.id === selectedDoctorId);
 		return doctorConfigs[selectedDoctorId] || {
 			doctorId: selectedDoctorId,
-			doctorName: "Dr. Médecin Praticien",
-			specialtyTitle: "Médecine Générale",
+			doctorName: initialDoc?.fullName || "Dr. Médecin Praticien",
+			specialtyTitle: initialDoc?.specialty || "Médecine Générale",
 			academicCredentials: "Diplômé de la Faculté de Médecine",
-			licenseNumber: "N° d'Ordre: 16/00000",
-			cabinetPhone: "023 45 67 89",
-			emergencyPhone: "0550 00 00 00",
-			clinicAddress: "14 Rue Didouche Mourad, Alger",
+			licenseNumber: initialDoc?.licenseNumber || "",
+			cabinetPhone: initialDoc?.phone || currentBranch?.phone || currentBusiness?.phone || "",
+			emergencyPhone: "",
+			clinicAddress: currentBranch?.address || currentBusiness?.address || currentBusiness?.displayName || currentBusiness?.name || "",
 			paperFormat: defaultPaperSize,
 			printMode: "full_digital",
 			themeAccent: "emerald",
 			showWatermark: true,
 			footerConsultationHours: "Du Samedi au Jeudi de 08h30 à 16h30",
 			footerLegalNotice: "Ne pas dépasser la posologie prescrite · Validité 3 mois",
-			digitalStampText: "Dr. Médecin Praticien\nOrdre National N° 16/00000",
+			digitalStampText: `${initialDoc?.fullName || "Dr."}\n${initialDoc?.specialty || ""}\n${initialDoc?.licenseNumber || ""}`,
 			isStampEnabled: true
 		};
 	});
@@ -102,10 +103,10 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 				doctorName: doc?.fullName || "Dr. Médecin Praticien",
 				specialtyTitle: doc?.specialty || "Médecine Générale",
 				academicCredentials: "Diplômé de la Faculté de Médecine",
-				licenseNumber: doc?.licenseNumber || "N° d'Ordre: 16/00000",
-				cabinetPhone: doc?.phone || "023 45 67 89",
-				emergencyPhone: "0550 00 00 00",
-				clinicAddress: currentBusiness?.displayName || currentBusiness?.name || "14 Rue Didouche Mourad, Alger",
+				licenseNumber: doc?.licenseNumber || "",
+				cabinetPhone: doc?.phone || currentBranch?.phone || currentBusiness?.phone || "",
+				emergencyPhone: "",
+				clinicAddress: currentBranch?.address || currentBusiness?.address || currentBusiness?.displayName || currentBusiness?.name || "",
 				paperFormat: defaultPaperSize,
 				printMode: "full_digital",
 				themeAccent: "emerald",
@@ -121,6 +122,10 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 		doctorConfigs,
 		practitioners,
 		defaultPaperSize,
+		currentBranch?.phone,
+		currentBranch?.address,
+		currentBusiness?.phone,
+		currentBusiness?.address,
 		currentBusiness?.displayName,
 		currentBusiness?.name
 	]);

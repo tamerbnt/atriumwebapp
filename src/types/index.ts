@@ -91,6 +91,7 @@ export interface Branch {
   name: string;
   code: string;
   address?: string;
+  city?: string;
   phone?: string;
   isMainBranch: boolean;
   isActive: boolean;
@@ -6633,6 +6634,7 @@ export interface CategorySpecificSettings {
   // 3. pos_inventory
   openingCashFloatDzd?: number;
   lowStockThreshold?: number;
+  defaultCarnetCreditLimitDzd?: number;
   allowNegativeStock?: boolean;
   // 4. project_milestone
   directionApprovalThresholdDzd?: number;
@@ -6649,6 +6651,7 @@ export interface CategorySpecificSettings {
   // 7. freelance_solo
   defaultHourlyRate?: number;
   taxReservePercent?: number;
+  annualTurnoverCeilingDzd?: number;
   invoicePaymentTermsDays?: number;
   eurToDzdRate?: number;
   usdToDzdRate?: number;

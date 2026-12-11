@@ -319,11 +319,13 @@ export function evaluateAutoEntrepreneurTurnover(params: {
   invoices: FreelanceInvoice[];
   expenses?: FreelanceExpense[];
   configs?: FreelanceAutoEntrepreneurConfig[];
+  defaultCeilingDzd?: number;
   year?: number;
   asOfDate?: string;
 }): AutoEntrepreneurTurnoverSummary {
   const year = params.year ?? new Date().getFullYear();
   const asOfDate = params.asOfDate ?? `${year}-12-31`;
+  const configuredCeilingDzd = Math.max(1, Number(params.defaultCeilingDzd || 5000000));
   const configs = (params.configs || [])
     .filter((c) => !c.effectiveFrom || c.effectiveFrom <= asOfDate)
     .sort((a, b) => {
@@ -336,7 +338,7 @@ export function evaluateAutoEntrepreneurTurnover(params: {
   const activeConfig: FreelanceAutoEntrepreneurConfig = configs[0] || {
     id: 'ae_default_unverified',
     effectiveFrom: `${year}-01-01`,
-    annualTurnoverCeilingDzd: 5000000,
+    annualTurnoverCeilingDzd: configuredCeilingDzd,
     contributionRatePct: 5,
     taxRatePct: 0.5,
     verificationStatus: 'unverified',
@@ -365,7 +367,10 @@ export function evaluateAutoEntrepreneurTurnover(params: {
       .reduce((sum, e) => sum + computeInvoiceDzdEquivalent(e.amount, e.currency), 0)
   );
 
-  const annualCeilingDzd = Math.max(1, Number(activeConfig.annualTurnoverCeilingDzd || 5000000));
+  const annualCeilingDzd = Math.max(
+    1,
+    Number(activeConfig.annualTurnoverCeilingDzd || configuredCeilingDzd)
+  );
   const utilizationPct = Math.round((collectedTurnoverDzd / annualCeilingDzd) * 1000) / 10;
   const remainingHeadroomDzd = Math.max(0, annualCeilingDzd - collectedTurnoverDzd);
   const isOverCeiling = collectedTurnoverDzd > annualCeilingDzd;

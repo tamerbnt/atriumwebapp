@@ -636,23 +636,26 @@ describe('Phase 2 Step 8 (6.9) — Maker-Checker, Attachments, Custom Schema, AP
     expect(afterRevoke.ok).toBe(false);
   });
 
-  it('renders PlatformGovernanceWorkspace Coming Soon overview across EN, FR, and AR locales cleanly', () => {
+  it('renders PlatformGovernanceWorkspace live Maker-Checker & Legal Hold governance across EN, FR, and AR locales cleanly', () => {
     setLanguageAction('en');
     const htmlEn = renderToStaticMarkup(<PlatformGovernanceWorkspace />);
     expect(htmlEn).toContain('Platform Governance &amp; Integrations');
-    expect(htmlEn).toContain('Coming Soon');
+    expect(htmlEn).toContain('Active Policies');
+    expect(htmlEn).toContain('Approval Workflows &amp; Maker-Checker');
     expect(htmlEn).not.toContain('phase2_plat_');
 
     setLanguageAction('fr');
     const htmlFr = renderToStaticMarkup(<PlatformGovernanceWorkspace />);
     expect(htmlFr).toContain('Gouvernance Plateforme &amp; Intégrations');
-    expect(htmlFr).toContain('Bientôt disponible');
+    expect(htmlFr).toContain('Politiques actives');
+    expect(htmlFr).toContain('Circuits de validation &amp; Maker-Checker');
     expect(htmlFr).not.toContain('phase2_plat_');
 
     setLanguageAction('ar');
     const htmlAr = renderToStaticMarkup(<PlatformGovernanceWorkspace />);
     expect(htmlAr).toContain('حوكمة المنصة والتكاملات');
-    expect(htmlAr).toContain('قريباً');
+    expect(htmlAr).toContain('سياسات نشطة');
+    expect(htmlAr).toContain('مسارات الموافقة والتدقيق الثنائي');
     expect(htmlAr).not.toContain('phase2_plat_');
   });
 });

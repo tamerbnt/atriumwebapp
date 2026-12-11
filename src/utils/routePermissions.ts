@@ -13,6 +13,7 @@ import {
   normalizeOperationalRole,
 } from './staffRules';
 import {
+  getDefaultLandingScreenForRole,
   getRoleDefinition,
   getAllRolesForCategory,
   isExecutiveRole,
@@ -190,6 +191,76 @@ export function resolveSemanticRoute(
     default:
       return screen;
   }
+}
+
+const FINANCE_TAB_ROLES_BY_CATEGORY: Record<string, Set<string>> = {
+  membership_session: new Set(['cashier_shop', 'club_manager', 'branch_manager', 'hq_auditor']),
+  appointment_service: new Set(['reception_caisse', 'salon_manager', 'branch_director']),
+  pos_inventory: new Set(['cashier', 'shift_supervisor', 'optician', 'branch_manager', 'hq_controller']),
+  project_milestone: new Set(['compta', 'cfo_auditor']),
+  rental_booking: new Set(['booking_manager', 'caisse_compta', 'branch_manager', 'fleet_auditor']),
+  education_cohort: new Set(['scolarite_caisse', 'campus_director', 'hq_registrar_finance']),
+  freelance_solo: new Set(['external_accountant']),
+  trading_commercial: new Set([
+    'directeur_commercial',
+    'comptable_daf',
+    'branch_depot_manager',
+    'purchasing_import_director',
+    'credit_controller',
+  ]),
+  medical_clinic: new Set(['secretaire_medicale', 'doctor', 'caisse_facturation', 'branch_medical_director']),
+  auto_garage: new Set([
+    'reception_caisse',
+    'chef_atelier',
+    'reception',
+    'caisse',
+    'branch_manager',
+    'fleet_account_manager',
+  ]),
+  real_estate: new Set([
+    'gestionnaire_locatif',
+    'notaire_compta',
+    'syndic_manager',
+    'commercial_director',
+    'branch_director',
+    'compliance_notary_auditor',
+  ]),
+  manufacturing_production: new Set([
+    'chef_atelier',
+    'qualite',
+    'plant_director',
+    'cost_controller',
+  ]),
+  legal_accounting: new Set([
+    'secretaire_caisse',
+    'avocat_collaborateur',
+    'clerc_notaire',
+    'auditeur_comptable',
+    'premier_clerc',
+  ]),
+  logistics_delivery: new Set([
+    'stop_desk_agent',
+    'comptable_cod',
+    'wilaya_hub_manager',
+    'hq_cod_treasurer',
+  ]),
+  construction_contractor: new Set(['metreur', 'comptable', 'directeur_travaux']),
+  agriculture_farming: new Set(['comptable_agricole', 'regisseur_domaine', 'hq_agro_finance']),
+};
+
+function canRoleAccessFinanceTab(category: string, canonicalRoleKey: string): boolean {
+  const allowed = FINANCE_TAB_ROLES_BY_CATEGORY[category];
+  if (!allowed) return true;
+  return allowed.has(canonicalRoleKey);
+}
+
+export function resolveRoleDefaultLandingScreen(
+  category: BusinessCategory | string | undefined,
+  state: RolePermissionState
+): string {
+  const canonicalCategory = normalizeBusinessCategory(category);
+  const effectiveRole = getEffectiveUserRole(canonicalCategory, state);
+  return getDefaultLandingScreenForRole(canonicalCategory, effectiveRole) || 'home';
 }
 
 export function getSemanticTabHint(
@@ -478,6 +549,10 @@ export function getDefaultScreenAccessMode(
     return 'none';
   }
 
+  if (screen === 'analytics') {
+    return 'none';
+  }
+
   if (ctx.isExecutive) {
     return getExecutiveRoutesForCategory(ctx.category).has(targetScreen)
       ? 'full'
@@ -493,6 +568,13 @@ export function getDefaultScreenAccessMode(
   const readOnlyMode: ScreenAccessMode = roleDef?.isReadOnlyAuditor
     ? 'view_only'
     : 'full';
+
+  if (
+    (screen === 'finance' || screen === 'trading_finance') &&
+    !canRoleAccessFinanceTab(ctx.category, canonicalRoleKey)
+  ) {
+    return 'none';
+  }
 
   if (targetScreen === 'staff') {
     if (!canAccessStaffScreen(ctx.category, ctx.effectiveRole)) return 'none';
@@ -630,6 +712,10 @@ export function getScreenAccessMode(
     return 'none';
   }
 
+  if (screen === 'analytics' && ctx.isExecutive) {
+    return 'none';
+  }
+
   // Executives always retain full access to every valid screen in their category
   if (ctx.isExecutive) {
     return getExecutiveRoutesForCategory(ctx.category).has(targetScreen)
@@ -658,6 +744,9 @@ export function getScreenAccessMode(
   const roleMap =
     accessMap[canonicalRoleKey] || accessMap[ctx.normalizedRole] || undefined;
 
+  const isDeletedAnalyticsAlias = screen === 'analytics';
+  const isFinanceAlias = screen === 'finance' || screen === 'trading_finance';
+
   if (roleMap) {
     if (
       screen in roleMap &&
@@ -667,23 +756,25 @@ export function getScreenAccessMode(
     ) {
       return roleMap[screen];
     }
-    if (
-      targetScreen in roleMap &&
-      (roleMap[targetScreen] === 'full' ||
-        roleMap[targetScreen] === 'view_only' ||
-        roleMap[targetScreen] === 'none')
-    ) {
-      return roleMap[targetScreen];
-    }
-    const aliasFallback = getAliasFallbackScreenId(ctx.category, targetScreen);
-    if (
-      aliasFallback &&
-      aliasFallback in roleMap &&
-      (roleMap[aliasFallback] === 'full' ||
-        roleMap[aliasFallback] === 'view_only' ||
-        roleMap[aliasFallback] === 'none')
-    ) {
-      return roleMap[aliasFallback];
+    if (!isDeletedAnalyticsAlias && !isFinanceAlias) {
+      if (
+        targetScreen in roleMap &&
+        (roleMap[targetScreen] === 'full' ||
+          roleMap[targetScreen] === 'view_only' ||
+          roleMap[targetScreen] === 'none')
+      ) {
+        return roleMap[targetScreen];
+      }
+      const aliasFallback = getAliasFallbackScreenId(ctx.category, targetScreen);
+      if (
+        aliasFallback &&
+        aliasFallback in roleMap &&
+        (roleMap[aliasFallback] === 'full' ||
+          roleMap[aliasFallback] === 'view_only' ||
+          roleMap[aliasFallback] === 'none')
+      ) {
+        return roleMap[aliasFallback];
+      }
     }
   }
 

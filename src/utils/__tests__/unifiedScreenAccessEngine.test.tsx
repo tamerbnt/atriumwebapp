@@ -611,17 +611,15 @@ describe('Unified Screen-Only Role & Access Engine (16 Categories x 4 Sizes)', (
   });
 
   it('adapts screens and permissions to category sub-contexts (project_milestone print vs non-print, legal_accounting practice modes, medical settings override)', () => {
-    // 1. project_milestone: print agency keeps pm_cp_catalog & pm_cp_orders; non-print digital omits them
-    const printScreens = getCategoryScreenDefs('project_milestone', {
+    // 1. project_milestone: consolidated pm_cp_projects adapts label for print vs non-print agency presets
+    const printPmScreen = getCategoryScreenDefs('project_milestone', {
       isNonPrintProjectTrade: false,
-    }).map((s) => s.id);
-    const nonPrintScreens = getCategoryScreenDefs('project_milestone', {
+    }).find((s) => s.id === 'pm_cp_projects');
+    const nonPrintPmScreen = getCategoryScreenDefs('project_milestone', {
       isNonPrintProjectTrade: true,
-    }).map((s) => s.id);
-    expect(printScreens).toContain('pm_cp_catalog');
-    expect(printScreens).toContain('pm_cp_orders');
-    expect(nonPrintScreens).not.toContain('pm_cp_catalog');
-    expect(nonPrintScreens).not.toContain('pm_cp_orders');
+    }).find((s) => s.id === 'pm_cp_projects');
+    expect(printPmScreen?.label.en).toBe('Projects & Print Orders');
+    expect(nonPrintPmScreen?.label.en).toBe('Projects & Deliverables');
 
     // 2. legal_accounting: law_firm vs notary vs accounting labels match exact legal context
     const lawCases = getCategoryScreenDefs('legal_accounting', { legalPracticeMode: 'law_firm' }).find(
@@ -633,9 +631,9 @@ describe('Unified Screen-Only Role & Access Engine (16 Categories x 4 Sizes)', (
     const acctMandates = getCategoryScreenDefs('legal_accounting', { legalPracticeMode: 'accounting' }).find(
       (s) => s.id === 'members'
     );
-    expect(lawCases?.label.en).toBe('Cases & Matters');
-    expect(notaryActs?.label.en).toBe('Deeds & Acts');
-    expect(acctMandates?.label.en).toBe('Client Mandates');
+    expect(lawCases?.label.en).toBe('Cases, Fees & Escrow');
+    expect(notaryActs?.label.en).toBe('Deeds & Escrow');
+    expect(acctMandates?.label.en).toBe('Mandates & Fees');
 
     // 3. Medical Clinic Billing role defaults to settings=none, finance=full, and respects explicit settings overrides
     const billingDefaultState = {

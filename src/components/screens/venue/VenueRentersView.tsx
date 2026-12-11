@@ -462,7 +462,7 @@ export const VenueRentersView: React.FC = () => {
         r.idDocNumber || '',
         r.totalBookings,
         r.totalSpent,
-        r.currency || 'DZD',
+        r.currency || currentBusinessConfig?.currency || 'DZD',
         r.notes || '',
         qr,
         barcode,
@@ -481,7 +481,7 @@ export const VenueRentersView: React.FC = () => {
       message: `${sortedRenters.length} ${isFr ? 'locataires exportés.' : 'renters exported.'}`,
       category: 'rental_booking',
     });
-  }, [sortedRenters, crmCredentials, branchesById, currentBranch, language, isAr, isFr]);
+  }, [sortedRenters, crmCredentials, branchesById, currentBranch, currentBusinessConfig?.currency, language, isAr, isFr]);
 
   const renterColumns: ColumnDefinition<RentalRenter>[] = useMemo(
     () => [
