@@ -102,10 +102,11 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
   const [consentAck, setConsentAck] = useState(false);
   const [popupBlockedUrl, setPopupBlockedUrl] = useState<string | null>(null);
   const [notOnWaOpen, setNotOnWaOpen] = useState(false);
+  const [awaitingReturn, setAwaitingReturn] = useState(false);
   const [awaitingConfirm, setAwaitingConfirm] = useState(false);
   const [pendingBody, setPendingBody] = useState('');
 
-  const pendingReturnRef = useRef(false);
+  const leftAppRef = useRef(false);
 
   const quickPreviewEnabled =
     currentBusinessConfig.categorySettings?.whatsappMessaging?.quickPreviewPopover !== false;
@@ -143,21 +144,45 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
     }
   }, [defaultMessage, mode, cardUrl, party?.id, recipientName]);
 
-  // Listen for user return from WhatsApp tab/app to ask "Did you send it?"
+  // Detect user leaving and returning from WhatsApp tab/app to show "Did you send it?"
   useEffect(() => {
-    if (!awaitingConfirm) return;
-    const handleReturn = () => {
-      if (document.visibilityState === 'visible' || document.hasFocus()) {
-        pendingReturnRef.current = true;
+    if (!awaitingReturn) return;
+    leftAppRef.current = false;
+    let fallbackTimer: number | null = window.setTimeout(() => {
+      // OS app-protocol handoffs may not trigger tab blur; reveal prompt if user stayed in page
+      if (!leftAppRef.current) {
+        setAwaitingConfirm(true);
+        setAwaitingReturn(false);
+      }
+    }, 2500);
+
+    const handleLeave = () => {
+      if (document.visibilityState === 'hidden' || !document.hasFocus()) {
+        leftAppRef.current = true;
+        if (fallbackTimer !== null) {
+          window.clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
       }
     };
+    const handleReturn = () => {
+      if (leftAppRef.current && (document.visibilityState === 'visible' || document.hasFocus())) {
+        setAwaitingConfirm(true);
+        setAwaitingReturn(false);
+      }
+    };
+    window.addEventListener('blur', handleLeave);
     window.addEventListener('focus', handleReturn);
+    document.addEventListener('visibilitychange', handleLeave);
     document.addEventListener('visibilitychange', handleReturn);
     return () => {
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+      window.removeEventListener('blur', handleLeave);
       window.removeEventListener('focus', handleReturn);
+      document.removeEventListener('visibilitychange', handleLeave);
       document.removeEventListener('visibilitychange', handleReturn);
     };
-  }, [awaitingConfirm]);
+  }, [awaitingReturn]);
 
   const canTryMobileFileShare = useMemo(() => {
     if (mode !== 'card_share' || !cardPngBlobFactory || !isLikelyMobileDevice()) return false;
@@ -264,7 +289,8 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
       });
     }
     setPendingBody(messageDraft);
-    setAwaitingConfirm(true);
+    setAwaitingConfirm(false);
+    setAwaitingReturn(true);
     setPopoverOpen(false);
     void trackFunnelEventClient('first_whatsapp_opened', {
       mode,
@@ -560,7 +586,10 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
             href={popupBlockedUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => setAwaitingConfirm(true)}
+            onClick={() => {
+              setAwaitingConfirm(false);
+              setAwaitingReturn(true);
+            }}
             className="min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-semibold inline-flex items-center gap-2"
           >
             <ExternalLink size={15} aria-hidden="true" />

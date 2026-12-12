@@ -55,6 +55,7 @@ import {
 import {
   ALLOWED_FUNNEL_EVENTS,
   BREVO_DAILY_LIMIT,
+  checkClientEmailResendCooldown,
   checkEmailRateLimit,
   disconnectBrevoConnection,
   getAdminSupabase,
@@ -253,6 +254,7 @@ async function requireOwnerSession(
 async function resolveBusinessAuthorization(params: {
   req: Request;
   businessId: string;
+  branchId?: string | null;
   requiredPermission?: 'email_send';
 }): Promise<{
   allowed: boolean;
@@ -287,6 +289,25 @@ async function resolveBusinessAuthorization(params: {
       staffId: null,
     };
   }
+  const cleanBranchId = typeof params.branchId === 'string' && params.branchId.trim() ? params.branchId.trim() : null;
+  if (
+    acting.present &&
+    acting.claims &&
+    acting.claims.branchId &&
+    cleanBranchId &&
+    !isOwnerRoleName(acting.claims.role) &&
+    acting.claims.branchId !== cleanBranchId
+  ) {
+    return {
+      allowed: false,
+      statusCode: 403,
+      errorCode: 'permission_denied',
+      error: 'Branch access denied for this acting staff session.',
+      ownerUserId: '',
+      businessName: 'Atrium',
+      staffId: acting.claims.staffId,
+    };
+  }
 
   const admin = getAdminSupabase();
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -310,11 +331,31 @@ async function resolveBusinessAuthorization(params: {
       if (typeof bizRow.name === 'string' && bizRow.name.trim()) {
         businessName = bizRow.name.trim();
       }
+      if (cleanBranchId && UUID_RE.test(cleanBranchId)) {
+        const { data: branchRow } = await admin
+          .from('branches')
+          .select('id, business_id, is_active')
+          .eq('id', cleanBranchId)
+          .eq('business_id', params.businessId)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (!branchRow || branchRow.is_active === false) {
+          return {
+            allowed: false,
+            statusCode: 403,
+            errorCode: 'permission_denied',
+            error: 'Branch does not belong to this business or is inactive.',
+            ownerUserId,
+            businessName,
+            staffId: null,
+          };
+        }
+      }
       if (authedReq.authUserId && authedReq.authUserId !== ownerUserId) {
         // Check active staff membership for logged-in staff user
         const { data: memberRow } = await admin
           .from('staff')
-          .select('id, role, status, is_active')
+          .select('id, role, status, is_active, branch_id')
           .eq('business_id', params.businessId)
           .eq('user_id', authedReq.authUserId)
           .is('deleted_at', null)
@@ -328,6 +369,22 @@ async function resolveBusinessAuthorization(params: {
             ownerUserId,
             businessName,
             staffId: null,
+          };
+        }
+        if (
+          cleanBranchId &&
+          memberRow.branch_id &&
+          String(memberRow.branch_id) !== cleanBranchId &&
+          !isOwnerRoleName(String(memberRow.role || ''))
+        ) {
+          return {
+            allowed: false,
+            statusCode: 403,
+            errorCode: 'permission_denied',
+            error: 'Branch access denied for this staff member.',
+            ownerUserId,
+            businessName,
+            staffId: String(memberRow.id),
           };
         }
         if (params.requiredPermission && !isOwnerRoleName(String(memberRow.role || ''))) {
@@ -361,12 +418,12 @@ async function resolveBusinessAuthorization(params: {
     }
   }
 
-  // Verify acting staff token active status & RBAC permission
+  // Verify acting staff token active status, branch scope & RBAC permission
   if (acting.present && acting.claims) {
     if (admin && UUID_RE.test(params.businessId) && UUID_RE.test(acting.claims.staffId)) {
       const { data: stRow } = await admin
         .from('staff')
-        .select('id, role, status, is_active')
+        .select('id, role, status, is_active, branch_id')
         .eq('id', acting.claims.staffId)
         .eq('business_id', params.businessId)
         .is('deleted_at', null)
@@ -377,6 +434,22 @@ async function resolveBusinessAuthorization(params: {
           statusCode: 403,
           errorCode: 'permission_denied',
           error: 'Staff membership is inactive.',
+          ownerUserId,
+          businessName,
+          staffId: acting.claims.staffId,
+        };
+      }
+      if (
+        cleanBranchId &&
+        stRow.branch_id &&
+        String(stRow.branch_id) !== cleanBranchId &&
+        !isOwnerRoleName(String(stRow.role || acting.claims.role || ''))
+      ) {
+        return {
+          allowed: false,
+          statusCode: 403,
+          errorCode: 'permission_denied',
+          error: 'Branch access denied for this staff member.',
           ownerUserId,
           businessName,
           staffId: acting.claims.staffId,
@@ -1537,7 +1610,7 @@ async function createApp() {
     try {
       const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : 'default';
       const branchId = typeof req.query.branchId === 'string' ? req.query.branchId.trim() : null;
-      const authz = await resolveBusinessAuthorization({ req, businessId });
+      const authz = await resolveBusinessAuthorization({ req, businessId, branchId });
       if (!authz.allowed) {
         res.status(authz.statusCode || 403).json({ ok: false, errorCode: authz.errorCode, error: authz.error });
         return;
@@ -1564,6 +1637,7 @@ async function createApp() {
       try {
         const body = (req.body || {}) as Record<string, unknown>;
         const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+        const branchId = typeof body.branchId === 'string' ? body.branchId.trim() || null : null;
         if (!businessId) {
           res.status(400).json({ ok: false, status: 'failed', errorCode: 'invalid_input' });
           return;
@@ -1571,6 +1645,7 @@ async function createApp() {
         const authz = await resolveBusinessAuthorization({
           req,
           businessId,
+          branchId,
           requiredPermission: 'email_send',
         });
         if (!authz.allowed) {
@@ -1596,6 +1671,29 @@ async function createApp() {
           return;
         }
 
+        const isTestToSelf = Boolean(body.isTestToSelf);
+        const isAutomatedReminder = Boolean(body.isAutomatedReminder);
+        const toEmail = typeof body.toEmail === 'string' ? body.toEmail : '';
+        const partyId = typeof body.partyId === 'string' ? body.partyId : null;
+
+        if (!isTestToSelf && !isAutomatedReminder) {
+          const clientCooldown = await checkClientEmailResendCooldown({
+            businessId,
+            toEmail,
+            partyId,
+          });
+          if (!clientCooldown.allowed) {
+            res.setHeader('Retry-After', String(clientCooldown.retryAfterSec));
+            res.status(429).json({
+              ok: false,
+              status: 'failed',
+              errorCode: 'rate_limited',
+              retryAfterSec: clientCooldown.retryAfterSec,
+            });
+            return;
+          }
+        }
+
         const origin =
           process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
         const result = await sendTransactionalEmailViaBrevo({
@@ -1608,15 +1706,16 @@ async function createApp() {
               : authz.businessName,
           payload: {
             businessId,
-            branchId: typeof body.branchId === 'string' ? body.branchId : null,
-            partyId: typeof body.partyId === 'string' ? body.partyId : null,
-            toEmail: typeof body.toEmail === 'string' ? body.toEmail : '',
+            branchId,
+            partyId,
+            templateKey: typeof body.templateKey === 'string' ? body.templateKey : null,
+            toEmail,
             toName: typeof body.toName === 'string' ? body.toName : undefined,
             subject: typeof body.subject === 'string' ? body.subject : '',
             bodyText: typeof body.bodyText === 'string' ? body.bodyText : '',
             bodyHtml: typeof body.bodyHtml === 'string' ? body.bodyHtml : undefined,
-            isTestToSelf: Boolean(body.isTestToSelf),
-            isAutomatedReminder: Boolean(body.isAutomatedReminder),
+            isTestToSelf,
+            isAutomatedReminder,
             cardToken: typeof body.cardToken === 'string' ? body.cardToken : null,
             cardCodeText: typeof body.cardCodeText === 'string' ? body.cardCodeText : null,
             cardPdfBase64: typeof body.cardPdfBase64 === 'string' ? body.cardPdfBase64 : null,
@@ -1919,7 +2018,7 @@ async function createApp() {
       res.status(400).json({ ok: false, error: 'Missing businessId or scan value' });
       return;
     }
-    const authz = await resolveBusinessAuthorization({ req, businessId });
+    const authz = await resolveBusinessAuthorization({ req, businessId, branchId });
     if (!authz.allowed) {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
@@ -2024,18 +2123,19 @@ async function createApp() {
       res.status(404).json({ ok: false, error: 'Card not found' });
       return;
     }
-    const authz = await resolveBusinessAuthorization({ req, businessId: card.businessId });
+    const body = (req.body || {}) as Record<string, unknown>;
+    const branchId = typeof body.branchId === 'string' ? body.branchId.trim() || null : null;
+    const authz = await resolveBusinessAuthorization({ req, businessId: card.businessId, branchId });
     if (!authz.allowed) {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
     }
-    const body = (req.body || {}) as Record<string, unknown>;
     const result = await recordCardCheckinWithCooldown({
       cardId: card.id,
       businessId: card.businessId,
       tenantId: card.tenantId,
       staffId: authz.staffId,
-      branchId: typeof body.branchId === 'string' ? body.branchId : null,
+      branchId,
       scanChannel: typeof body.scanChannel === 'string' ? body.scanChannel : 'qr',
     });
     if (result.blocked) {

@@ -227,14 +227,22 @@ CREATE TABLE IF NOT EXISTS public.email_audit_logs (
   sent_by_staff_id uuid,
   recipient_email text NOT NULL,
   subject text NOT NULL,
+  template_key text,
   status text NOT NULL CHECK (status IN ('sent', 'failed', 'queued')),
   provider_message_id text,
   error_code text,
+  error_summary text,
   error_reason text,
+  is_test boolean NOT NULL DEFAULT false,
   has_qr_card boolean NOT NULL DEFAULT false,
   has_pdf_attachment boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.email_audit_logs
+  ADD COLUMN IF NOT EXISTS template_key text,
+  ADD COLUMN IF NOT EXISTS error_summary text,
+  ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
 
 CREATE INDEX IF NOT EXISTS idx_email_audit_logs_biz_date
   ON public.email_audit_logs (business_id, created_at DESC);
@@ -263,12 +271,31 @@ CREATE TABLE IF NOT EXISTS public.email_send_queue (
   card_token text,
   scheduled_for_date date NOT NULL,
   status text NOT NULL DEFAULT 'queued'
-    CHECK (status IN ('queued', 'sent', 'failed')),
+    CHECK (status IN ('queued', 'processing', 'sent', 'failed')),
   attempts int NOT NULL DEFAULT 0,
+  max_attempts int NOT NULL DEFAULT 3 CHECK (max_attempts >= 1),
   last_error text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.email_send_queue
+  ADD COLUMN IF NOT EXISTS max_attempts int NOT NULL DEFAULT 3;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.email_send_queue'::regclass
+      AND conname = 'email_send_queue_status_check'
+  ) THEN
+    ALTER TABLE public.email_send_queue DROP CONSTRAINT email_send_queue_status_check;
+  END IF;
+END $$;
+
+ALTER TABLE public.email_send_queue
+  ADD CONSTRAINT email_send_queue_status_check
+  CHECK (status IN ('queued', 'processing', 'sent', 'failed'));
 
 CREATE INDEX IF NOT EXISTS idx_email_send_queue_due
   ON public.email_send_queue (scheduled_for_date, status, business_id);

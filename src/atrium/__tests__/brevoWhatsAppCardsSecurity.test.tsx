@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { normalizePhoneNumber, buildWhatsAppMeUrl } from '../../utils/phoneNumber';
+import { validateAlgerianPhone } from '../../utils/logisticsRules';
 import {
   encryptSecretFallback,
   decryptSecretFallback,
@@ -16,6 +17,10 @@ import {
   resolveConnectionForBusinessBranch,
   sendTransactionalEmailViaBrevo,
   processQueuedEmails,
+  checkClientEmailResendCooldown,
+  markClientEmailResendCooldown,
+  enqueueLocalEmailForTests,
+  getLocalEmailQueueForTests,
   BREVO_DAILY_LIMIT,
 } from '../../server/emailService';
 import {
@@ -519,4 +524,151 @@ describe('Brevo Email, Click-to-WhatsApp, Card Security & SMS/RFID Removal Suite
 
     expect(typeof atriumActions.markReminderWhatsAppChecklistSent).toBe('function');
   });
+
+  it('enforces 60s per-client email resend cooldown, retries queued emails up to 3 attempts, and delegates validateAlgerianPhone', async () => {
+    // validateAlgerianPhone delegates cleanly to central normalizePhoneNumber
+    const dzValid = validateAlgerianPhone('0550 12 34 56');
+    expect(dzValid.valid).toBe(true);
+    expect(dzValid.operator).toBe('Ooredoo');
+    const dzBad = validateAlgerianPhone('123');
+    expect(dzBad.valid).toBe(false);
+    expect(dzBad.operator).toBe('Unknown');
+
+    // 60s per-client email resend cooldown
+    const t0 = 1_700_000_000_000;
+    const beforeSend = await checkClientEmailResendCooldown({
+      businessId: 'biz_cd_1',
+      toEmail: 'amira@example.com',
+      partyId: 'party_1',
+      nowMs: t0,
+    });
+    expect(beforeSend.allowed).toBe(true);
+
+    markClientEmailResendCooldown({
+      businessId: 'biz_cd_1',
+      toEmail: 'amira@example.com',
+      partyId: 'party_1',
+      nowMs: t0,
+    });
+
+    const withinWindow = await checkClientEmailResendCooldown({
+      businessId: 'biz_cd_1',
+      toEmail: 'amira@example.com',
+      partyId: 'party_1',
+      nowMs: t0 + 15_000,
+    });
+    expect(withinWindow.allowed).toBe(false);
+    expect(withinWindow.retryAfterSec).toBe(45);
+
+    const diffClient = await checkClientEmailResendCooldown({
+      businessId: 'biz_cd_1',
+      toEmail: 'karim@example.com',
+      partyId: 'party_2',
+      nowMs: t0 + 15_000,
+    });
+    expect(diffClient.allowed).toBe(true);
+
+    const afterWindow = await checkClientEmailResendCooldown({
+      businessId: 'biz_cd_1',
+      toEmail: 'amira@example.com',
+      partyId: 'party_1',
+      nowMs: t0 + 61_000,
+    });
+    expect(afterWindow.allowed).toBe(true);
+
+    // Queue retry up to max_attempts = 3, plus success on retry
+    const ownerId = 'owner_queue_test';
+    const setupFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v3/account')) {
+        return new Response(JSON.stringify({ companyName: 'Atrium Retry' }), { status: 200 });
+      }
+      if (url.includes('/v3/senders')) {
+        return new Response(
+          JSON.stringify({ senders: [{ email: 'hello@retry.dz', active: true }] }),
+          { status: 200 }
+        );
+      }
+      return new Response('{}', { status: 201 });
+    });
+
+    const conn = await testAndConnectBrevo({
+      ownerUserId: ownerId,
+      senderName: 'Atrium Retry',
+      senderEmail: 'hello@retry.dz',
+      apiKey: 'xkeysib-retry-key-3333',
+      businessIds: ['biz_q_1'],
+      fetchImpl: setupFetch as unknown as typeof fetch,
+    });
+    expect(conn.ok).toBe(true);
+    await setBusinessEmailAssignment({
+      ownerUserId: ownerId,
+      businessId: 'biz_q_1',
+      connectionId: conn.connection!.id,
+    });
+
+    const failQueueId = enqueueLocalEmailForTests({
+      ownerUserId: ownerId,
+      businessId: 'biz_q_1',
+      recipientEmail: 'fail3@example.com',
+      subject: 'Retry test fail',
+      bodyText: 'Attempt tracking',
+    });
+
+    const netErrFetch = vi.fn(async () => new Response('Upstream error', { status: 500 }));
+    const pass1 = await processQueuedEmails({
+      ownerUserId: ownerId,
+      fetchImpl: netErrFetch as unknown as typeof fetch,
+    });
+    expect(pass1.processed).toBe(1);
+    expect(pass1.requeued).toBe(1);
+    expect(pass1.failed).toBe(0);
+
+    const pass2 = await processQueuedEmails({
+      ownerUserId: ownerId,
+      fetchImpl: netErrFetch as unknown as typeof fetch,
+    });
+    expect(pass2.processed).toBe(1);
+    expect(pass2.requeued).toBe(1);
+    expect(pass2.failed).toBe(0);
+
+    const pass3 = await processQueuedEmails({
+      ownerUserId: ownerId,
+      fetchImpl: netErrFetch as unknown as typeof fetch,
+    });
+    expect(pass3.processed).toBe(1);
+    expect(pass3.requeued).toBe(0);
+    expect(pass3.failed).toBe(1);
+
+    const failedItem = getLocalEmailQueueForTests().find((q) => q.id === failQueueId);
+    expect(failedItem?.status).toBe('failed');
+    expect(failedItem?.attempts).toBe(3);
+
+    // Succeeding on retry after 1 transient failure
+    const recoverQueueId = enqueueLocalEmailForTests({
+      ownerUserId: ownerId,
+      businessId: 'biz_q_1',
+      recipientEmail: 'recover@example.com',
+      subject: 'Retry test recover',
+      bodyText: 'Should succeed on second attempt',
+    });
+    const recPass1 = await processQueuedEmails({
+      ownerUserId: ownerId,
+      fetchImpl: netErrFetch as unknown as typeof fetch,
+    });
+    expect(recPass1.requeued).toBe(1);
+
+    const okSendFetch = vi.fn(
+      async () => new Response(JSON.stringify({ messageId: '<ok-retry@brevo>' }), { status: 201 })
+    );
+    const recPass2 = await processQueuedEmails({
+      ownerUserId: ownerId,
+      fetchImpl: okSendFetch as unknown as typeof fetch,
+    });
+    expect(recPass2.sent).toBe(1);
+    const recoveredItem = getLocalEmailQueueForTests().find((q) => q.id === recoverQueueId);
+    expect(recoveredItem?.status).toBe('sent');
+    expect(recoveredItem?.attempts).toBe(2);
+  });
 });
+

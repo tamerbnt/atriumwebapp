@@ -1,5 +1,7 @@
 export const MAX_CARD_LOGO_BYTES = 1_536_000; // 1.5 MB
-export const MIN_CARD_LOGO_DIMENSION_PX = 512;
+export const MIN_CARD_LOGO_DIMENSION_PX = 32;
+export const MAX_CARD_LOGO_OUTPUT_DIMENSION_PX = 512;
+export const MAX_CARD_LOGO_OUTPUT_BYTES = 500 * 1024;
 
 export type DetectedLogoMime = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml';
 
@@ -279,13 +281,108 @@ export function svgToDataUrl(svgMarkup: string): string {
   return `data:image/svg+xml;base64,${Buffer.from(svgMarkup, 'utf8').toString('base64')}`;
 }
 
+async function encodeImageElementToWebp(
+  img: HTMLImageElement,
+  minDimensionPx: number
+): Promise<LogoValidationResult> {
+  const srcW = img.naturalWidth || img.width || 512;
+  const srcH = img.naturalHeight || img.height || 512;
+  if (Math.max(srcW, srcH) < minDimensionPx) {
+    return {
+      ok: false,
+      error: `Logo resolution (${srcW}×${srcH}px) is too low. Minimum ${minDimensionPx}px required.`,
+    };
+  }
+
+  const workCanvas = document.createElement('canvas');
+  workCanvas.width = srcW;
+  workCanvas.height = srcH;
+  const wctx = workCanvas.getContext('2d', { willReadFrequently: true });
+  if (!wctx) {
+    return { ok: false, error: 'Canvas context unavailable.' };
+  }
+  wctx.drawImage(img, 0, 0, srcW, srcH);
+
+  const imgData = wctx.getImageData(0, 0, srcW, srcH);
+  const px = imgData.data;
+
+  let minX = srcW;
+  let minY = srcH;
+  let maxX = -1;
+  let maxY = -1;
+  let hasTransparency = false;
+
+  for (let y = 0; y < srcH; y++) {
+    for (let x = 0; x < srcW; x++) {
+      const alpha = px[(y * srcW + x) * 4 + 3];
+      if (alpha < 250) {
+        hasTransparency = true;
+      }
+      if (alpha > 8) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) {
+    return { ok: false, error: 'Uploaded logo appears completely transparent.' };
+  }
+
+  const trimW = maxX - minX + 1;
+  const trimH = maxY - minY + 1;
+
+  // Normalize output cleanly to max 512px WebP <= 500 KB (strips EXIF automatically)
+  const scale = Math.min(1, MAX_CARD_LOGO_OUTPUT_DIMENSION_PX / Math.max(trimW, trimH));
+  const outW = Math.max(1, Math.round(trimW * scale));
+  const outH = Math.max(1, Math.round(trimH * scale));
+
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = outW;
+  outCanvas.height = outH;
+  const octx = outCanvas.getContext('2d');
+  if (!octx) {
+    return { ok: false, error: 'Output canvas unavailable.' };
+  }
+  octx.drawImage(workCanvas, minX, minY, trimW, trimH, 0, 0, outW, outH);
+
+  let outMime: DetectedLogoMime = 'image/webp';
+  let dataUrl = outCanvas.toDataURL('image/webp', 0.88);
+  if (!dataUrl.startsWith('data:image/webp')) {
+    outMime = 'image/png';
+    dataUrl = outCanvas.toDataURL('image/png', 0.92);
+  } else {
+    for (const q of [0.82, 0.74, 0.65, 0.5]) {
+      const approxBytes = Math.floor((dataUrl.length * 3) / 4);
+      if (approxBytes <= MAX_CARD_LOGO_OUTPUT_BYTES) break;
+      dataUrl = outCanvas.toDataURL('image/webp', q);
+    }
+    if (Math.floor((dataUrl.length * 3) / 4) > MAX_CARD_LOGO_OUTPUT_BYTES) {
+      return {
+        ok: false,
+        error: 'Compressed logo still exceeds 500 KB limit.',
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    mime: outMime,
+    dataUrl,
+    hasTransparency,
+    width: outW,
+    height: outH,
+  };
+}
+
 /**
- * Browser upload processor:
- * - Magic-byte verification + <= 1.5 MB limit
+ * Browser-side full image validation & sanitization pipeline:
  * - Rejects animated PNG/WebP/GIF
- * - SVG -> strict sanitizer -> safe base64 data URL
+ * - SVG -> strict sanitizer -> rasterized <= 512px WebP <= 500 KB (when browser canvas available)
  * - Raster -> offscreen canvas re-encode (strips EXIF), auto-trim transparent borders,
- *   detects alpha transparency, enforces minimum 512px resolution on longest edge
+ *   detects alpha transparency, scales longest edge <= 512px, encodes to WebP <= 500 KB
  */
 export async function processUploadedLogoFile(
   file: File,
@@ -312,14 +409,34 @@ export async function processUploadedLogoFile(
     if (!sanitized.ok || !sanitized.svg) {
       return { ok: false, error: sanitized.error || 'Unsafe SVG rejected.' };
     }
+    const sanitizedDataUrl = svgToDataUrl(sanitized.svg);
+    if (typeof document !== 'undefined' && typeof Image !== 'undefined') {
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('SVG rasterization failed'));
+          el.src = sanitizedDataUrl;
+        });
+        const rasterized = await encodeImageElementToWebp(img, 1);
+        if (rasterized.ok) {
+          return {
+            ...rasterized,
+            sanitizedSvg: sanitized.svg,
+          };
+        }
+      } catch {
+        // Fall back to sanitized SVG data URL if browser SVG-to-canvas fails
+      }
+    }
     return {
       ok: true,
       mime: 'image/svg+xml',
       sanitizedSvg: sanitized.svg,
-      dataUrl: svgToDataUrl(sanitized.svg),
+      dataUrl: sanitizedDataUrl,
       hasTransparency: true,
-      width: 512,
-      height: 512,
+      width: MAX_CARD_LOGO_OUTPUT_DIMENSION_PX,
+      height: MAX_CARD_LOGO_OUTPUT_DIMENSION_PX,
     };
   }
 
@@ -337,98 +454,7 @@ export async function processUploadedLogoFile(
       el.src = objectUrl;
     });
 
-    const srcW = img.naturalWidth || img.width;
-    const srcH = img.naturalHeight || img.height;
-    if (Math.max(srcW, srcH) < minDimensionPx) {
-      return {
-        ok: false,
-        error: `Logo resolution (${srcW}×${srcH}px) is too low. Minimum ${minDimensionPx}px required.`,
-      };
-    }
-
-    const workCanvas = document.createElement('canvas');
-    workCanvas.width = srcW;
-    workCanvas.height = srcH;
-    const wctx = workCanvas.getContext('2d', { willReadFrequently: true });
-    if (!wctx) {
-      return { ok: false, error: 'Canvas context unavailable.' };
-    }
-    wctx.drawImage(img, 0, 0);
-
-    const imgData = wctx.getImageData(0, 0, srcW, srcH);
-    const px = imgData.data;
-
-    let minX = srcW;
-    let minY = srcH;
-    let maxX = -1;
-    let maxY = -1;
-    let hasTransparency = false;
-
-    for (let y = 0; y < srcH; y++) {
-      for (let x = 0; x < srcW; x++) {
-        const alpha = px[(y * srcW + x) * 4 + 3];
-        if (alpha < 250) {
-          hasTransparency = true;
-        }
-        if (alpha > 8) {
-          if (x < minX) minX = x;
-          if (y < minY) minY = y;
-          if (x > maxX) maxX = x;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
-
-    if (maxX < minX || maxY < minY) {
-      return { ok: false, error: 'Uploaded logo appears completely transparent.' };
-    }
-
-    const trimW = maxX - minX + 1;
-    const trimH = maxY - minY + 1;
-
-    // Normalize output cleanly to max 512px WebP <= 500 KB (strips EXIF automatically)
-    const maxDim = 512;
-    const scale = Math.min(1, maxDim / Math.max(trimW, trimH));
-    const outW = Math.max(1, Math.round(trimW * scale));
-    const outH = Math.max(1, Math.round(trimH * scale));
-
-    const outCanvas = document.createElement('canvas');
-    outCanvas.width = outW;
-    outCanvas.height = outH;
-    const octx = outCanvas.getContext('2d');
-    if (!octx) {
-      return { ok: false, error: 'Output canvas unavailable.' };
-    }
-    octx.drawImage(workCanvas, minX, minY, trimW, trimH, 0, 0, outW, outH);
-
-    const MAX_LOGO_BYTES_OUT = 500 * 1024;
-    let outMime: DetectedLogoMime = 'image/webp';
-    let dataUrl = outCanvas.toDataURL('image/webp', 0.88);
-    if (!dataUrl.startsWith('data:image/webp')) {
-      outMime = 'image/png';
-      dataUrl = outCanvas.toDataURL('image/png', 0.92);
-    } else {
-      for (const q of [0.82, 0.74, 0.65]) {
-        const approxBytes = Math.floor((dataUrl.length * 3) / 4);
-        if (approxBytes <= MAX_LOGO_BYTES_OUT) break;
-        dataUrl = outCanvas.toDataURL('image/webp', q);
-      }
-      if (Math.floor((dataUrl.length * 3) / 4) > MAX_LOGO_BYTES_OUT) {
-        return {
-          ok: false,
-          error: 'Compressed logo still exceeds 500 KB limit.',
-        };
-      }
-    }
-
-    return {
-      ok: true,
-      mime: outMime,
-      dataUrl,
-      hasTransparency,
-      width: outW,
-      height: outH,
-    };
+    return await encodeImageElementToWebp(img, minDimensionPx);
   } catch (err) {
     return {
       ok: false,

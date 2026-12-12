@@ -7,6 +7,7 @@
  * - Road Freight Volumetric Ratio: Diviseur 5000 (L x W x H in cm / 5000).
  * - Décret exécutif N° 05-468: Conditions d'exploitation des services de transport de marchandises.
  */
+import { normalizePhoneNumber } from './phoneNumber';
 
 export type WilayaZone =
   | 'Zone1_Local'      // Alger / Local intramuros (Zone 1)
@@ -190,43 +191,30 @@ export function computeShipmentTariff(params: {
 
 /**
  * Validates and normalizes Algerian recipient and courier phone numbers.
- * Identifies mobile operator (Mobilis 06, Djezzy 07, Ooredoo 05, or Fixe 02/03/04).
+ * Delegates parsing to central `normalizePhoneNumber` (libphonenumber-js) and
+ * identifies mobile operator (Mobilis 06, Djezzy 07, Ooredoo 05, or Fixe 02/03/04).
  */
 export function validateAlgerianPhone(phone: string): {
   valid: boolean;
   operator: 'Mobilis' | 'Djezzy' | 'Ooredoo' | 'Fixe' | 'Unknown';
   formatted: string;
 } {
-  const cleaned = phone.replace(/[\s\-_.]/g, '');
-
-  let normalized = cleaned;
-  if (normalized.startsWith('+213')) {
-    normalized = '0' + normalized.slice(4);
-  } else if (normalized.startsWith('00213')) {
-    normalized = '0' + normalized.slice(5);
-  } else if (normalized.startsWith('213')) {
-    normalized = '0' + normalized.slice(3);
-  }
-
-  if (normalized.length !== 10 || !/^\d{10}$/.test(normalized)) {
+  const norm = normalizePhoneNumber(phone, 'DZ');
+  if (!norm.valid || (norm.country && norm.country !== 'DZ')) {
     return { valid: false, operator: 'Unknown', formatted: phone };
   }
-
-  const prefix = normalized.substring(0, 3);
-  let operator: 'Mobilis' | 'Djezzy' | 'Ooredoo' | 'Fixe' | 'Unknown' = 'Unknown';
-
-  if (prefix === '06' || normalized.startsWith('06')) {
-    operator = 'Mobilis';
-  } else if (prefix === '07' || normalized.startsWith('07')) {
-    operator = 'Djezzy';
-  } else if (prefix === '05' || normalized.startsWith('05')) {
-    operator = 'Ooredoo';
-  } else if (prefix.startsWith('02') || prefix.startsWith('03') || prefix.startsWith('04')) {
-    operator = 'Fixe';
-  }
-
-  const formatted = `${normalized.slice(0, 4)} ${normalized.slice(4, 6)} ${normalized.slice(6, 8)} ${normalized.slice(8, 10)}`;
-  return { valid: true, operator, formatted };
+  const op =
+    norm.operator === 'Mobilis' ||
+    norm.operator === 'Djezzy' ||
+    norm.operator === 'Ooredoo' ||
+    norm.operator === 'Fixe'
+      ? norm.operator
+      : 'Unknown';
+  return {
+    valid: true,
+    operator: op,
+    formatted: norm.formatted,
+  };
 }
 
 /**

@@ -66,6 +66,7 @@ export interface EmailSendPayload {
   businessId: string;
   branchId?: string | null;
   partyId?: string | null;
+  templateKey?: string | null;
   toEmail: string;
   toName?: string;
   subject: string;
@@ -216,6 +217,10 @@ const localAuditLogs: Array<Record<string, unknown>> = [];
 const localEmailQueue: Array<Record<string, unknown>> = [];
 
 const emailRateBuckets = new Map<string, { count: number; resetAt: number }>();
+const clientResendCooldowns = new Map<string, number>();
+
+export const EMAIL_CLIENT_RESEND_COOLDOWN_MS = 60_000;
+export const MAX_EMAIL_QUEUE_ATTEMPTS = 3;
 
 export function checkEmailRateLimit(key: string, maxPerMinute: number): {
   allowed: boolean;
@@ -237,6 +242,81 @@ export function checkEmailRateLimit(key: string, maxPerMinute: number): {
   return { allowed: true, retryAfterSec: 0 };
 }
 
+export async function checkClientEmailResendCooldown(params: {
+  businessId: string;
+  toEmail: string;
+  partyId?: string | null;
+  cooldownMs?: number;
+  nowMs?: number;
+}): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const cooldownMs = params.cooldownMs ?? EMAIL_CLIENT_RESEND_COOLDOWN_MS;
+  const now = params.nowMs ?? Date.now();
+  const cleanEmail = (params.toEmail || '').trim().toLowerCase();
+  const clientKey = params.partyId?.trim() || cleanEmail;
+  if (!params.businessId || !clientKey) {
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  const bucketKey = `${params.businessId}:${clientKey}`;
+  const blockedUntil = clientResendCooldowns.get(bucketKey) || 0;
+  if (blockedUntil > now) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((blockedUntil - now) / 1000)),
+    };
+  }
+
+  const admin = getAdminSupabase();
+  if (admin && UUID_RE.test(params.businessId)) {
+    try {
+      const sinceIso = new Date(now - cooldownMs).toISOString();
+      let q = admin
+        .from('email_audit_logs')
+        .select('created_at')
+        .eq('business_id', params.businessId)
+        .eq('status', 'sent')
+        .eq('is_test', false)
+        .gte('created_at', sinceIso)
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (params.partyId && UUID_RE.test(params.partyId)) {
+        q = q.eq('party_id', params.partyId);
+      } else if (cleanEmail) {
+        q = q.eq('recipient_email', cleanEmail);
+      }
+      const { data: recentRow } = await q.maybeSingle();
+      if (recentRow?.created_at) {
+        const sentMs = new Date(String(recentRow.created_at)).getTime();
+        const elapsed = now - sentMs;
+        if (Number.isFinite(sentMs) && elapsed < cooldownMs) {
+          clientResendCooldowns.set(bucketKey, sentMs + cooldownMs);
+          return {
+            allowed: false,
+            retryAfterSec: Math.max(1, Math.ceil((cooldownMs - elapsed) / 1000)),
+          };
+        }
+      }
+    } catch {
+      // Non-fatal fallback to in-memory cooldown map
+    }
+  }
+
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+export function markClientEmailResendCooldown(params: {
+  businessId: string;
+  toEmail: string;
+  partyId?: string | null;
+  cooldownMs?: number;
+  nowMs?: number;
+}): void {
+  const cooldownMs = params.cooldownMs ?? EMAIL_CLIENT_RESEND_COOLDOWN_MS;
+  const now = params.nowMs ?? Date.now();
+  const clientKey = params.partyId?.trim() || (params.toEmail || '').trim().toLowerCase();
+  if (!params.businessId || !clientKey) return;
+  clientResendCooldowns.set(`${params.businessId}:${clientKey}`, now + cooldownMs);
+}
+
 export function resetEmailServiceMemoryForTests(): void {
   localConnections.clear();
   localOwnerSettings.clear();
@@ -244,6 +324,7 @@ export function resetEmailServiceMemoryForTests(): void {
   localAuditLogs.length = 0;
   localEmailQueue.length = 0;
   emailRateBuckets.clear();
+  clientResendCooldowns.clear();
 }
 
 // ----------------------------------------------------------------------------
@@ -273,7 +354,7 @@ export async function verifyBrevoKeyAndSender(params: {
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9000);
+  const timeout = setTimeout(() => controller.abort(), 12_000);
   try {
     const accountRes = await f('https://api.brevo.com/v3/account', {
       method: 'GET',
@@ -1394,16 +1475,25 @@ export async function sendTransactionalEmailViaBrevo(params: {
           card_token: payload.cardToken || null,
           scheduled_for_date: tomorrow,
           status: 'queued',
+          attempts: 0,
+          max_attempts: MAX_EMAIL_QUEUE_ATTEMPTS,
         });
       } else {
         localEmailQueue.push({
           id: crypto.randomUUID(),
           ownerUserId: params.ownerUserId,
           businessId: payload.businessId,
+          branchId: payload.branchId || null,
+          partyId: payload.partyId || null,
           recipientEmail: cleanTo,
           subject: cleanSubject,
+          textBody: payload.bodyText || text,
+          htmlBody: payload.bodyHtml || html,
+          cardToken: payload.cardToken || null,
           scheduledForDate: tomorrow,
           status: 'queued',
+          attempts: 0,
+          maxAttempts: MAX_EMAIL_QUEUE_ATTEMPTS,
         });
       }
       return {
@@ -1452,6 +1542,7 @@ export async function sendTransactionalEmailViaBrevo(params: {
   let sendStatus: 'sent' | 'failed' = 'failed';
   let providerMessageId: string | undefined;
   let errorCode: EmailErrorCode | undefined;
+  let errorSummary: string | null = null;
 
   try {
     const upstream = await f('https://api.brevo.com/v3/smtp/email', {
@@ -1467,6 +1558,7 @@ export async function sendTransactionalEmailViaBrevo(params: {
 
     if (upstream.status === 401 || upstream.status === 403) {
       errorCode = 'key_revoked';
+      errorSummary = `Upstream authentication rejected (${upstream.status})`;
       const nowIso = new Date().toISOString();
       if (admin && UUID_RE.test(resolved.connectionId)) {
         await admin
@@ -1488,15 +1580,19 @@ export async function sendTransactionalEmailViaBrevo(params: {
       }
     } else if (upstream.status === 429) {
       errorCode = 'daily_limit_reached';
+      errorSummary = 'Upstream rate/quota limit reached (429)';
     } else if (!upstream.ok) {
       errorCode = 'network_error';
+      const errBody = await upstream.text().catch(() => '');
+      errorSummary = redactSecrets(`HTTP ${upstream.status}: ${errBody.slice(0, 160)}`);
     } else {
       const json = (await upstream.json().catch(() => ({}))) as { messageId?: string };
       sendStatus = 'sent';
       providerMessageId = json.messageId || `brevo_${Date.now()}`;
     }
-  } catch {
+  } catch (err) {
     errorCode = 'network_error';
+    errorSummary = redactSecrets(err instanceof Error ? err.message : 'Network dispatch failure').slice(0, 160);
   } finally {
     clearTimeout(timeout);
   }
@@ -1513,9 +1609,13 @@ export async function sendTransactionalEmailViaBrevo(params: {
     sent_by_staff_id: params.actorStaffId || null,
     recipient_email: cleanTo,
     subject: cleanSubject,
+    template_key: payload.templateKey || null,
     status: sendStatus,
     provider_message_id: providerMessageId || null,
     error_code: errorCode || null,
+    error_summary: errorSummary,
+    error_reason: errorSummary,
+    is_test: Boolean(payload.isTestToSelf),
     has_qr_card: Boolean(payload.cardToken),
     has_pdf_attachment: Boolean(payload.cardPdfBase64),
   };
@@ -1546,6 +1646,14 @@ export async function sendTransactionalEmailViaBrevo(params: {
       ...auditEntry,
       id: crypto.randomUUID(),
       created_at: new Date().toISOString(),
+    });
+  }
+
+  if (sendStatus === 'sent' && !payload.isTestToSelf) {
+    markClientEmailResendCooldown({
+      businessId: payload.businessId,
+      toEmail: cleanTo,
+      partyId: payload.partyId,
     });
   }
 
@@ -1595,16 +1703,50 @@ export async function getBusinessEmailAvailability(params: {
   };
 }
 
+export function enqueueLocalEmailForTests(item: {
+  ownerUserId: string;
+  businessId: string;
+  recipientEmail: string;
+  subject: string;
+  bodyText?: string;
+  scheduledForDate?: string;
+  maxAttempts?: number;
+}): string {
+  const id = crypto.randomUUID();
+  localEmailQueue.push({
+    id,
+    ownerUserId: item.ownerUserId,
+    businessId: item.businessId,
+    recipientEmail: item.recipientEmail,
+    subject: item.subject,
+    textBody: item.bodyText || 'Scheduled reminder',
+    scheduledForDate: item.scheduledForDate || getUtcDateKey(),
+    status: 'queued',
+    attempts: 0,
+    maxAttempts: item.maxAttempts ?? MAX_EMAIL_QUEUE_ATTEMPTS,
+  });
+  return id;
+}
+
+export function getLocalEmailQueueForTests() {
+  return localEmailQueue;
+}
+
 export async function processQueuedEmails(params: {
   ownerUserId: string;
   fetchImpl?: FetchLike;
-}): Promise<{ processed: number; sent: number; failed: number }> {
+}): Promise<{ processed: number; sent: number; failed: number; requeued: number }> {
   const admin = getAdminSupabase();
   const today = getUtcDateKey();
 
+  const nonRetryableError = (code?: EmailErrorCode) =>
+    code === 'invalid_input' || code === 'not_connected' || code === 'key_revoked';
+
   if (!admin || !UUID_RE.test(params.ownerUserId)) {
+    let processed = 0;
     let sent = 0;
     let failed = 0;
+    let requeued = 0;
     const due = localEmailQueue.filter(
       (q) =>
         q.ownerUserId === params.ownerUserId &&
@@ -1612,27 +1754,47 @@ export async function processQueuedEmails(params: {
         String(q.scheduledForDate || '') <= today
     );
     for (const item of due) {
+      if (item.status !== 'queued') continue;
+      item.status = 'processing';
+      processed += 1;
+      const nextAttempts = Number(item.attempts || 0) + 1;
+      const maxAttempts = Math.max(1, Number(item.maxAttempts || MAX_EMAIL_QUEUE_ATTEMPTS));
       const res = await sendTransactionalEmailViaBrevo({
         ownerUserId: params.ownerUserId,
         businessName: 'Atrium',
         fetchImpl: params.fetchImpl,
         payload: {
           businessId: String(item.businessId || ''),
+          branchId: item.branchId ? String(item.branchId) : null,
+          partyId: item.partyId ? String(item.partyId) : null,
           toEmail: String(item.recipientEmail || ''),
           subject: String(item.subject || 'Reminder'),
-          bodyText: 'Scheduled reminder',
+          bodyText: String(item.textBody || 'Scheduled reminder'),
+          bodyHtml: item.htmlBody ? String(item.htmlBody) : undefined,
+          cardToken: item.cardToken ? String(item.cardToken) : null,
           isAutomatedReminder: false,
         },
       });
+      item.attempts = nextAttempts;
       if (res.ok) {
         item.status = 'sent';
+        item.lastError = null;
         sent += 1;
       } else {
-        item.status = 'failed';
-        failed += 1;
+        item.lastError = res.errorCode || 'failed';
+        if (
+          res.errorCode === 'daily_limit_reached' ||
+          (nextAttempts < maxAttempts && !nonRetryableError(res.errorCode))
+        ) {
+          item.status = 'queued';
+          requeued += 1;
+        } else {
+          item.status = 'failed';
+          failed += 1;
+        }
       }
     }
-    return { processed: due.length, sent, failed };
+    return { processed, sent, failed, requeued };
   }
 
   const { data: rows } = await admin
@@ -1643,22 +1805,45 @@ export async function processQueuedEmails(params: {
     .lte('scheduled_for_date', today)
     .limit(50);
 
+  let processed = 0;
   let sent = 0;
   let failed = 0;
+  let requeued = 0;
+
   for (const row of rows || []) {
+    // Atomic idempotent claim: only transition queued -> processing once
+    const { data: claimed } = await admin
+      .from('email_send_queue')
+      .update({
+        status: 'processing',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', row.id)
+      .eq('status', 'queued')
+      .select('*')
+      .maybeSingle();
+
+    if (!claimed) {
+      continue;
+    }
+
+    processed += 1;
+    const nextAttempts = Number(claimed.attempts || 0) + 1;
+    const maxAttempts = Math.max(1, Number(claimed.max_attempts || MAX_EMAIL_QUEUE_ATTEMPTS));
+
     const res = await sendTransactionalEmailViaBrevo({
       ownerUserId: params.ownerUserId,
       businessName: 'Atrium',
       fetchImpl: params.fetchImpl,
       payload: {
-        businessId: String(row.business_id),
-        branchId: row.branch_id ? String(row.branch_id) : null,
-        partyId: row.party_id ? String(row.party_id) : null,
-        toEmail: String(row.recipient_email),
-        subject: String(row.subject),
-        bodyText: String(row.text_body || ''),
-        bodyHtml: String(row.html_body || ''),
-        cardToken: row.card_token ? String(row.card_token) : null,
+        businessId: String(claimed.business_id),
+        branchId: claimed.branch_id ? String(claimed.branch_id) : null,
+        partyId: claimed.party_id ? String(claimed.party_id) : null,
+        toEmail: String(claimed.recipient_email),
+        subject: String(claimed.subject),
+        bodyText: String(claimed.text_body || ''),
+        bodyHtml: String(claimed.html_body || ''),
+        cardToken: claimed.card_token ? String(claimed.card_token) : null,
         isAutomatedReminder: false,
       },
     });
@@ -1666,22 +1851,34 @@ export async function processQueuedEmails(params: {
       sent += 1;
       await admin
         .from('email_send_queue')
-        .update({ status: 'sent', attempts: Number(row.attempts || 0) + 1, updated_at: new Date().toISOString() })
-        .eq('id', row.id);
+        .update({
+          status: 'sent',
+          attempts: nextAttempts,
+          last_error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', claimed.id);
     } else {
-      failed += 1;
+      const shouldRequeue =
+        res.errorCode === 'daily_limit_reached' ||
+        (nextAttempts < maxAttempts && !nonRetryableError(res.errorCode));
+      if (shouldRequeue) {
+        requeued += 1;
+      } else {
+        failed += 1;
+      }
       await admin
         .from('email_send_queue')
         .update({
-          status: res.errorCode === 'daily_limit_reached' ? 'queued' : 'failed',
-          attempts: Number(row.attempts || 0) + 1,
+          status: shouldRequeue ? 'queued' : 'failed',
+          attempts: nextAttempts,
           last_error: res.errorCode || 'failed',
           updated_at: new Date().toISOString(),
         })
-        .eq('id', row.id);
+        .eq('id', claimed.id);
     }
   }
-  return { processed: (rows || []).length, sent, failed };
+  return { processed, sent, failed, requeued };
 }
 
 export const ALLOWED_FUNNEL_EVENTS = new Set([

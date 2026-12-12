@@ -62,7 +62,7 @@ export interface SendEmailSidePanelProps {
 }
 
 const MAX_PDF_ATTACHMENT_BYTES = 20 * 1024 * 1024;
-const EMAIL_COOLDOWN_SECONDS = 15;
+const EMAIL_COOLDOWN_SECONDS = 60;
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -406,6 +406,10 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
           businessId: targetBusinessId,
           branchId: targetBranchId,
           partyId: party?.id || null,
+          templateKey:
+            emailTemplates.find((t) => t.id === selectedTemplateId)?.code ||
+            selectedTemplateId ||
+            null,
           businessName: currentBusiness?.name || 'Atrium',
           toEmail: targetEmail,
           toName: opts.isTestToSelf ? currentUser?.fullName || availability?.senderName || 'Test' : resolvedName,
@@ -463,6 +467,9 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
           message: targetEmail,
         });
       } else {
+        if (res.status === 429 && typeof data?.retryAfterSec === 'number' && data.retryAfterSec > 0) {
+          setCooldownSec(Math.ceil(data.retryAfterSec));
+        }
         const errCode = (data?.errorCode || 'network_error') as keyof typeof EMAIL_ERROR_MESSAGES;
         const langKey = resolveEmailLanguage(language);
         const friendly =

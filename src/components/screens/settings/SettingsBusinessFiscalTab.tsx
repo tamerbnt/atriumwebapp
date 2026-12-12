@@ -381,7 +381,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     setLogoError(null);
     setIsUploadingLogo(true);
     try {
-      const processed = await processUploadedLogoFile(file, { minDimensionPx: 256 });
+      const processed = await processUploadedLogoFile(file);
       if (!processed.ok || !processed.dataUrl) {
         const errMsg = processed.error || L('Invalid logo file.', 'Logo invalide.', 'ملف شعار غير صالح.');
         setLogoError(errMsg);
