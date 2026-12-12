@@ -32,8 +32,8 @@ export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOp
 			scrimClassName="bg-black/60 print:bg-white print:p-0 print:static print:z-auto"
 			ariaLabel="Simulateur de Frais de Notaire & Enregistrement"
 		>
-			<div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-[var(--ink)]">
-<div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
+			<div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 relative w-full max-h-[92vh] overflow-hidden flex flex-col print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
+<div className="shrink-0 flex items-center justify-between px-6 md:px-8 py-4 border-b border-[var(--atr-divider)]">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Landmark size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <div>
@@ -42,7 +42,8 @@ export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOp
 </div>
 <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="print:hidden p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
-<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+<div className="min-h-0 flex-1 overflow-y-auto print:overflow-visible px-6 md:px-8 py-5 space-y-5">
+<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 <LabelInput type="number" label="Prix Déclaré du Bien (DZD)" value={priceDzd} onChange={(v) => setPriceDzd(Number(v))} required />
 <LabelSelect label="Typologie Fiscale du Bien" value={propertyType} onChange={setPropertyType} options={[
 							{
@@ -66,7 +67,7 @@ export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOp
 <div data-sq="card" data-sq-border="none" className="p-5 bg-[var(--pod)] space-y-4">
 <div className="flex items-center justify-between">
 <span className="t-small font-semibold text-[var(--brand-text)]">Décomposition Détaillée de l'Acquisition</span>
-<span className="t-small font-semibold px-2 py-1 rounded-full bg-[var(--pri)]/15 text-[var(--brand-text)]">
+<span className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
 Taux Moyen: ~
 {sim.effectivePercentage}
 % du prix
@@ -137,11 +138,12 @@ Taux Moyen: ~
 </div>
 </div>
 </div>
-<div className="flex items-center justify-between pt-5 border-t border-[var(--atr-divider)] mt-5">
+</div>
+<div className="shrink-0 flex items-center justify-between px-6 md:px-8 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] print:hidden">
 <span className="t-cap text-[var(--atr-ink-2)]">
 * Calcul indicatif soumis à la vérification finale de l'étude notariale instrumentante.
 </span>
-<div className="flex items-center gap-2 print:hidden">
+<div className="flex items-center gap-2 shrink-0">
 <AtriumButton variant="secondary" onClick={onClose} type="button">Fermer</AtriumButton>
 <AtriumButton variant="primary" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => {
 								if (typeof window !== "undefined") window.print();

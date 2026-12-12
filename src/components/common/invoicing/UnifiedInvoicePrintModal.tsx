@@ -219,7 +219,7 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                   : isAr ? 'نسخة رسمية' : isEn ? 'Official Document' : 'Pièce officielle'}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setFormatMode('a4')}
@@ -240,38 +240,10 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                   80mm
                 </button>
               )}
-              <AtriumButton variant="secondary" size="xs" icon={<Download size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => void handleDownloadPng()}>
-                PNG
-              </AtriumButton>
-              <AtriumButton variant="secondary" size="xs" icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleDownloadSvg}>
-                SVG
-              </AtriumButton>
-              <AtriumButton variant="secondary" size="xs" icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOpen(true)}>
-                {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
-              </AtriumButton>
-              <button
-                type="button"
-                onClick={() => setEmailPanelOpen(true)}
-                className="min-h-[44px] px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Mail size={16} aria-hidden="true" />
-                <span>{isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}</span>
-              </button>
-              <ClickToWhatsAppButton
-                compact
-                party={matchedParty}
-                phone={matchedParty?.phoneRaw || doc.partyPhone}
-                recipientName={doc.partyName}
-                defaultMessage={`${hdr?.companyName || 'Atrium'} — ${titleMeta.fr} ${displayNumber}\n${isAr ? 'المبلغ' : isEn ? 'Amount' : 'Montant'}: ${formatDocAmount(doc.netToPayCentimes)}${verifyUrl ? `\n${verifyUrl}` : ''}`}
-                onOpenEmailFallback={() => setEmailPanelOpen(true)}
-              />
-              <AtriumButton variant="primary" size="xs" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={handlePrint}>
-                {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
-              </AtriumButton>
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--hero-b)] hover:text-[var(--hero-t)] cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--hero-b)] hover:text-[var(--hero-t)] hover:bg-white/10 cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
@@ -587,6 +559,40 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                 )}
               </div>
             )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-[var(--panel)] text-[var(--ink)] border-t border-[var(--atr-divider)] shrink-0 print:hidden">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <AtriumButton variant="secondary" size="sm" icon={<Download size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => void handleDownloadPng()}>
+                PNG
+              </AtriumButton>
+              <AtriumButton variant="secondary" size="sm" icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleDownloadSvg}>
+                SVG
+              </AtriumButton>
+              <AtriumButton variant="secondary" size="sm" icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOpen(true)}>
+                {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+              </AtriumButton>
+              <AtriumButton variant="secondary" size="sm" icon={<Mail size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setEmailPanelOpen(true)}>
+                {isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}
+              </AtriumButton>
+              <ClickToWhatsAppButton
+                compact
+                party={matchedParty}
+                phone={matchedParty?.phoneRaw || doc.partyPhone}
+                recipientName={doc.partyName}
+                defaultMessage={`${hdr?.companyName || 'Atrium'} — ${titleMeta.fr} ${displayNumber}\n${isAr ? 'المبلغ' : isEn ? 'Amount' : 'Montant'}: ${formatDocAmount(doc.netToPayCentimes)}${verifyUrl ? `\n${verifyUrl}` : ''}`}
+                onOpenEmailFallback={() => setEmailPanelOpen(true)}
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <AtriumButton variant="ghost" size="sm" onClick={onClose}>
+                {isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+              </AtriumButton>
+              <AtriumButton variant="primary" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={handlePrint}>
+                {isAr ? 'طباعة / PDF' : isEn ? 'Print / PDF' : 'Imprimer / PDF'}
+              </AtriumButton>
+            </div>
           </div>
         </div>
       )}

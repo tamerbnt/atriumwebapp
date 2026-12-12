@@ -271,15 +271,31 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
         )}
       </div>
 
-      <KineticModalShell isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+      <KineticModalShell
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/60"
+        ariaLabel={L('Record Negotiator Commission', 'Enregistrer Part Négociateur', 'تسجيل عمولة وكيل')}
+      >
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
+        >
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('Record Negotiator Commission', 'Enregistrer Part Négociateur', 'تسجيل عمولة وكيل')}</h2>
-            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleRecord} className="space-y-3 t-cap">
+          <form id="agent-commission-form" onSubmit={handleRecord} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
             <LabelSelect
               label={L('Negotiator *', 'Négociateur *', 'الوكيل *')}
               value={agentStaffId}
@@ -323,24 +339,28 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
                 ]}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <LabelInput type="number" label={L('Agency Fee Base (DZD) *', 'Honoraires Base (DA) *', 'أساس الأتعاب (دج) *')} value={grossCommissionDzd} onChange={setGrossCommissionDzd} required />
-              <LabelInput type="number" step={0.5} label={L('Agent Split (%) *', 'Part Agent (%) *', 'نسبة الوكيل (%) *')} value={splitPercent} onChange={setSplitPercent} required />
+            <div className="border-t border-[var(--atr-divider)] pt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <LabelInput type="number" label={L('Agency Fee Base (DZD) *', 'Honoraires Base (DA) *', 'أساس الأتعاب (دج) *')} value={grossCommissionDzd} onChange={setGrossCommissionDzd} required />
+                <LabelInput type="number" step={0.5} label={L('Agent Split (%) *', 'Part Agent (%) *', 'نسبة الوكيل (%) *')} value={splitPercent} onChange={setSplitPercent} required />
+              </div>
+              <LabelInput type="month" label={L('Period Month *', 'Mois Paie *', 'شهر الراتب *')} value={periodMonth} onChange={setPeriodMonth} required />
             </div>
-            <LabelInput type="month" label={L('Period Month *', 'Mois Paie *', 'شهر الراتب *')} value={periodMonth} onChange={setPeriodMonth} required />
-            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between items-center tabular-nums">
-              <span className="text-[var(--muted)]">{L('Calculated Agent Share', 'Part Calculée', 'حصة الوكيل المحسوبة')}</span>
-              <span className="t-label font-semibold text-[var(--brand-text)]">{formatMoney(previewCalc.primaryShareDzd, language)}</span>
+          </form>
+          <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3">
+            <div className="flex justify-between items-center tabular-nums">
+              <span className="t-cap text-[var(--muted)]">{L('Calculated Agent Share', 'Part Calculée', 'حصة الوكيل المحسوبة')}</span>
+              <span className="t-card font-semibold text-[var(--brand-text)]">{formatMoney(previewCalc.primaryShareDzd, language)}</span>
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
               <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
                 {L('Cancel', 'Annuler', 'إلغاء')}
               </AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">
+              <AtriumButton type="submit" form="agent-commission-form" variant="primary" size="sm">
                 {L('Save Commission', 'Enregistrer', 'حفظ')}
               </AtriumButton>
             </div>
-          </form>
+          </div>
         </div>
       </KineticModalShell>
     </ScreenPod>

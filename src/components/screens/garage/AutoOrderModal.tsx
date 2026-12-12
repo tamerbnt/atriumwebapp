@@ -388,7 +388,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <span className="t-small font-semibold text-[var(--ink)]">
 {language === "ar" ? "الملحقات والأغراض المسلمة في المركبة" : "Accessoires & Objets à Bord"}
 </span>
-<div className="flex items-center gap-2 t-cap text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 rounded-full">
+<div data-sq="ctl-sm" data-sq-border="none" className="flex items-center gap-2 t-cap text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5">
 <span>{language === "ar" ? "المركبة غير نظيفة (فحص مشروط)" : "Véhicule très sale (réserve carrosserie)"}</span>
 <LiveSwitch checked={isVehicleDirty} onCheckedChange={setIsVehicleDirty} />
 </div>
@@ -533,7 +533,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </span>
 </div>
 </div>
-<button type="button" onClick={() => removeMarker(m.id)} className="rounded-full text-[var(--muted)] hover:text-rose-500 p-1"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>
+<button type="button" onClick={() => removeMarker(m.id)} aria-label={language === "ar" ? "حذف العلامة" : "Supprimer le repère"} className="rounded-full text-[var(--muted)] hover:text-rose-500 p-1 cursor-pointer"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>)}
 </div>}
 </div>

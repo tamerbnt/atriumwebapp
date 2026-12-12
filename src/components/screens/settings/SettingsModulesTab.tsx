@@ -701,7 +701,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
               )}
             </p>
 
-            <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
               <AtriumButton
                 type="button"
                 variant="secondary"

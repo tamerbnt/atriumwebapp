@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Building2, X, ShieldCheck, CheckCircle, Globe, ImagePlus, Trash2, Star } from 'lucide-react';
+import { Building2, X, ShieldCheck, CheckCircle, Globe, ImagePlus, Trash2, Star, ChevronDown } from 'lucide-react';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 import {
   showToast,
   useAtriumSelector,
@@ -73,6 +74,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
   const [portalSync, setPortalSync] = useState<RealEstatePortalSync>(
     propertyToEdit?.portalSync || { ouedkniss: false, lkeria: false, mubawab: false, atriumPortal: true }
   );
+  const [showCadastreRefs, setShowCadastreRefs] = useState(false);
 
   useEffect(() => {
     if (propertyToEdit) {
@@ -103,12 +105,30 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
       setPhotoUrls(propertyToEdit.photoUrls || []);
       setFeaturedPhotoUrl(propertyToEdit.featuredPhotoUrl || propertyToEdit.photoUrls?.[0] || '');
       setPortalSync(propertyToEdit.portalSync || { ouedkniss: false, lkeria: false, mubawab: false, atriumPortal: true });
+      const initial = resolveInitialDisclosureState({
+        isEdit: true,
+        sections: [
+          {
+            id: 'cadastreRefs',
+            hasData: Boolean(
+              propertyToEdit.livretFoncierNumber ||
+                propertyToEdit.volumeNumber ||
+                propertyToEdit.caseNumber ||
+                propertyToEdit.cadastralSection ||
+                propertyToEdit.cadastralIlot ||
+                propertyToEdit.cadastralLot
+            ),
+          },
+        ],
+      });
+      setShowCadastreRefs(Boolean(initial.cadastreRefs));
     } else if (isOpen) {
       setActiveTab('general');
       setPhotoUrls([]);
       setFeaturedPhotoUrl('');
       setNewPhotoUrl('');
       setPortalSync({ ouedkniss: false, lkeria: false, mubawab: false, atriumPortal: true });
+      setShowCadastreRefs(false);
     }
   }, [propertyToEdit, isOpen]);
 
@@ -225,19 +245,17 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
       scrimClassName="bg-black/60"
       ariaLabel={propertyToEdit ? 'Modifier le Bien & Passeport Foncier' : 'Nouveau Bien Immobilier & Passeport Cadastral'}
     >
-      <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 md:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 text-[var(--ink)]">
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-4">
-          <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div>
+      <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
+        <div className="shrink-0 px-6 md:px-8 pt-6 pb-3 border-b border-[var(--atr-divider)] flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></div>
               <h3 className="font-semibold t-pod text-[var(--ink)]">
                 {propertyToEdit ? 'Modifier le Bien & Passeport Foncier' : 'Nouveau Bien Immobilier & Passeport Cadastral'}
               </h3>
             </div>
+            <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 flex items-center justify-center text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 flex items-center justify-center text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
-        </div>
-        <div className="pb-1">
           <BeadTabs
             variant="compact"
             value={activeTab}
@@ -261,7 +279,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
             ]}
           />
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="real-estate-property-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 md:px-8 py-5 space-y-4">
           <TabTransitionPanel
             isSwitching={tabTransition.isSwitching}
             revealKey={tabTransition.revealKey}
@@ -303,8 +321,8 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
                 <LabelInput label="Adresse Exacte" value={address} onChange={setAddress} placeholder="Ex: Résidence Les Pins, Djenane El Malik" required />
                 <LabelInput label="Commune, Wilaya" value={cityWilaya} onChange={setCityWilaya} placeholder="Ex: Hydra, Alger" required />
               </div>
-              <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--pod)] space-y-3">
-                <div className="t-small font-semibold text-[var(--brand-text)]">Coordonnées Propriétaire Mandant</div>
+              <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] space-y-3">
+                <div className="t-cap uppercase tracking-wide font-semibold text-[var(--brand-text)]">Coordonnées Propriétaire Mandant</div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <LabelInput label="Nom du Propriétaire" value={ownerName} onChange={setOwnerName} required />
                   <LabelInput label="Téléphone" value={ownerPhone} onChange={setOwnerPhone} required />
@@ -357,15 +375,47 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <LabelInput label="N° Livret Foncier" value={livretFoncierNumber} onChange={setLivretFoncierNumber} placeholder="Ex: LF-1601-2018-0941" />
-                <LabelInput label="Volume de Publication" value={volumeNumber} onChange={setVolumeNumber} placeholder="Ex: Vol. 142" />
-                <LabelInput label="Case d'Inscription" value={caseNumber} onChange={setCaseNumber} placeholder="Ex: Case 18" />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <LabelInput label="Section Cadastrale" value={cadastralSection} onChange={setCadastralSection} placeholder="Ex: Section 04" />
-                <LabelInput label="Numéro d'Îlot" value={cadastralIlot} onChange={setCadastralIlot} placeholder="Ex: Îlot 22" />
-                <LabelInput label="Numéro de Lot" value={cadastralLot} onChange={setCadastralLot} placeholder="Ex: Lot 14" />
+              <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-3">
+                <button
+                  type="button"
+                  aria-expanded={showCadastreRefs}
+                  onClick={() => setShowCadastreRefs((v) => !v)}
+                  className="flex items-center justify-between gap-2 w-full text-start cursor-pointer group"
+                >
+                  <div className="flex flex-col min-w-0">
+                    <span className="t-cap uppercase tracking-wide text-[var(--ink)] font-semibold group-hover:text-[var(--brand-text)] transition-colors">
+                      Références Livret Foncier & Cadastre
+                    </span>
+                    {!showCadastreRefs && (
+                      <span className="t-cap text-[var(--muted)] truncate">
+                        {formatDisclosureSummary(
+                          [livretFoncierNumber, volumeNumber, cadastralSection, cadastralIlot, cadastralLot],
+                          'N° Livret, volume, section, îlot & lot (optionnel)'
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  <ChevronDown
+                    size={16}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className={`shrink-0 text-[var(--muted)] transition-transform ${showCadastreRefs ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {showCadastreRefs && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <LabelInput label="N° Livret Foncier" value={livretFoncierNumber} onChange={setLivretFoncierNumber} placeholder="Ex: LF-1601-2018-0941" />
+                      <LabelInput label="Volume de Publication" value={volumeNumber} onChange={setVolumeNumber} placeholder="Ex: Vol. 142" />
+                      <LabelInput label="Case d'Inscription" value={caseNumber} onChange={setCaseNumber} placeholder="Ex: Case 18" />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <LabelInput label="Section Cadastrale" value={cadastralSection} onChange={setCadastralSection} placeholder="Ex: Section 04" />
+                      <LabelInput label="Numéro d'Îlot" value={cadastralIlot} onChange={setCadastralIlot} placeholder="Ex: Îlot 22" />
+                      <LabelInput label="Numéro de Lot" value={cadastralLot} onChange={setCadastralLot} placeholder="Ex: Lot 14" />
+                    </div>
+                  </div>
+                )}
               </div>
               {isIndivision && (
                 <div data-sq="card" data-sq-border="none" className="p-3 bg-amber-50 dark:bg-amber-950/30 space-y-2">
@@ -481,19 +531,19 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
             </>
           )}
           </TabTransitionPanel>
-
-          <div className="flex items-center justify-between pt-4 border-t border-[var(--atr-divider)]">
-            {activeTab === 'general' ? (
-              <button type="button" onClick={() => setActiveTab('cadastre')} className="t-small text-[var(--brand-text)] font-semibold hover:underline cursor-pointer">Passer au Passeport Foncier →</button>
-            ) : (
-              <button type="button" onClick={() => setActiveTab('general')} className="t-small text-[var(--atr-ink-2)] font-semibold hover:underline cursor-pointer">← Retour au Descriptif</button>
-            )}
-            <div className="flex items-center gap-2">
-              <AtriumButton variant="secondary" onClick={onClose} type="button">Annuler</AtriumButton>
-              <AtriumButton variant="primary" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />} type="submit">Enregistrer le Bien</AtriumButton>
-            </div>
-          </div>
         </form>
+
+        <div className="shrink-0 px-6 md:px-8 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-between gap-3">
+          {activeTab === 'general' ? (
+            <button type="button" onClick={() => setActiveTab('cadastre')} className="t-small text-[var(--brand-text)] font-semibold hover:underline cursor-pointer">Passer au Passeport Foncier →</button>
+          ) : (
+            <button type="button" onClick={() => setActiveTab('general')} className="t-small text-[var(--atr-ink-2)] font-semibold hover:underline cursor-pointer">← Retour au Descriptif</button>
+          )}
+          <div className="flex items-center gap-2">
+            <AtriumButton variant="secondary" onClick={onClose} type="button">Annuler</AtriumButton>
+            <AtriumButton variant="primary" form="real-estate-property-form" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />} type="submit">Enregistrer le Bien</AtriumButton>
+          </div>
+        </div>
       </div>
     </KineticModalShell>
   );

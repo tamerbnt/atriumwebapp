@@ -2207,127 +2207,128 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           scrimClassName="bg-black/50"
           ariaLabel={isAr ? 'تسجيل قيد محاسبي مزدوج (SCF)' : "Saisie d'une Écriture Comptable SCF"}
         >
-          <div
-            data-sq="panel"
-            data-sq-border="solid"
-            className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                <h2 className="t-card font-semibold text-[var(--ink)]">
-                  {isAr
-                    ? 'تسجيل قيد محاسبي مزدوج (SCF)'
-                    : "Saisie d'une Écriture Comptable SCF"}
-                </h2>
-              </div>
-              <button
-                type="button"
-                data-no-liquid="true"
-                aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                onClick={() => setIsSCFModalOpen(false)}
-                className="p-2 rounded-full hover:bg-[var(--hover)] cursor-pointer"
+          {(() => {
+            const scfBase = parseFloat(scfDebitAmount) || 0;
+            const effectivePreviewTvaRate = taxContext.isZeroTva ? 0 : scfTvaRate;
+            const scfTvaAmt = Math.round(scfBase * (effectivePreviewTvaRate / 100));
+            return (
+              <div
+                data-sq="panel"
+                data-sq-border="solid"
+                className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)]"
               >
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveSCFEntry} className="space-y-3 t-cap">
-              <div className="grid grid-cols-2 gap-3">
-                <LabelSelect
-                  label={isAr ? 'دفتر اليومية' : 'Code Journal'}
-                  value={scfJournal}
-                  onChange={(v) =>
-                    setScfJournal(extractStr(v) as SCFJournalEntry['journalCode'])
-                  }
-                  options={[
-                    { value: 'VE', label: 'VE - Ventes' },
-                    { value: 'CA', label: 'CA - Caisse' },
-                    { value: 'BQ', label: 'BQ - Banque' },
-                    { value: 'OD', label: 'OD - Opérations Diverses' },
-                  ]}
-                />
-                <LabelInput
-                  label={isAr ? 'مرجع الوثيقة' : 'Réf Pièce Justificative'}
-                  placeholder="FAC-2026-092"
-                  value={scfRefPiece}
-                  onChange={setScfRefPiece}
-                />
-              </div>
-              <LabelInput
-                label={isAr ? 'البيان المحاسبي *' : "Libellé de l'écriture *"}
-                placeholder="Ex: Facturation honoraires audit légal"
-                value={scfLibelle}
-                onChange={setScfLibelle}
-                required
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <LabelInput
-                  label={isAr ? 'المبلغ الصافي الخاضع (HT) *' : 'Montant HT (Prestation) *'}
-                  type="number"
-                  placeholder="100000"
-                  value={scfDebitAmount}
-                  onChange={(v) => setScfDebitAmount(extractStr(v))}
-                  required
-                />
-                <LabelSelect
-                  label={isAr ? 'نسبة الرسم TVA' : 'Taux TVA'}
-                  value={(taxContext.isZeroTva ? 0 : scfTvaRate).toString()}
-                  onChange={(v) => setScfTvaRate(Number(extractStr(v)))}
-                  options={
-                    taxContext.isZeroTva
-                      ? [{ value: '0', label: `0% (${taxContext.shortBadge})` }]
-                      : [
-                          { value: '19', label: '19% (Taux Normal)' },
-                          { value: '9', label: '9% (Taux Réduit)' },
-                          { value: '0', label: '0% (Exonéré)' },
-                        ]
-                  }
-                />
-              </div>
-              {(() => {
-                const scfBase = parseFloat(scfDebitAmount) || 0;
-                const effectivePreviewTvaRate = taxContext.isZeroTva ? 0 : scfTvaRate;
-                const scfTvaAmt = Math.round(scfBase * (effectivePreviewTvaRate / 100));
-                return (
-                  <div
-                    data-sq="card"
-                    data-sq-border="none"
-                    className="p-3 bg-[var(--panel)] space-y-1 tabular-nums t-cap"
+                <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                    <h2 className="t-card font-semibold text-[var(--ink)] truncate">
+                      {isAr
+                        ? 'تسجيل قيد محاسبي مزدوج (SCF)'
+                        : "Saisie d'une Écriture Comptable SCF"}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    aria-label={isAr ? 'إغلاق' : 'Fermer'}
+                    onClick={() => setIsSCFModalOpen(false)}
+                    className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
                   >
-                    <div className="flex justify-between">
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+                <form
+                  id="legal-scf-form"
+                  onSubmit={handleSaveSCFEntry}
+                  className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <LabelSelect
+                      label={isAr ? 'دفتر اليومية' : 'Code Journal'}
+                      value={scfJournal}
+                      onChange={(v) =>
+                        setScfJournal(extractStr(v) as SCFJournalEntry['journalCode'])
+                      }
+                      options={[
+                        { value: 'VE', label: 'VE - Ventes' },
+                        { value: 'CA', label: 'CA - Caisse' },
+                        { value: 'BQ', label: 'BQ - Banque' },
+                        { value: 'OD', label: 'OD - Opérations Diverses' },
+                      ]}
+                    />
+                    <LabelInput
+                      label={isAr ? 'مرجع الوثيقة' : 'Réf Pièce Justificative'}
+                      placeholder="FAC-2026-092"
+                      value={scfRefPiece}
+                      onChange={setScfRefPiece}
+                    />
+                  </div>
+                  <LabelInput
+                    label={isAr ? 'البيان المحاسبي *' : "Libellé de l'écriture *"}
+                    placeholder="Ex: Facturation honoraires audit légal"
+                    value={scfLibelle}
+                    onChange={setScfLibelle}
+                    required
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--atr-divider)]">
+                    <LabelInput
+                      label={isAr ? 'المبلغ الصافي الخاضع (HT) *' : 'Montant HT (Prestation) *'}
+                      type="number"
+                      placeholder="100000"
+                      value={scfDebitAmount}
+                      onChange={(v) => setScfDebitAmount(extractStr(v))}
+                      required
+                    />
+                    <LabelSelect
+                      label={isAr ? 'نسبة الرسم TVA' : 'Taux TVA'}
+                      value={(taxContext.isZeroTva ? 0 : scfTvaRate).toString()}
+                      onChange={(v) => setScfTvaRate(Number(extractStr(v)))}
+                      options={
+                        taxContext.isZeroTva
+                          ? [{ value: '0', label: `0% (${taxContext.shortBadge})` }]
+                          : [
+                              { value: '19', label: '19% (Taux Normal)' },
+                              { value: '9', label: '9% (Taux Réduit)' },
+                              { value: '0', label: '0% (Exonéré)' },
+                            ]
+                      }
+                    />
+                  </div>
+                  <div className="pt-3 border-t border-[var(--atr-divider)] space-y-1.5 tabular-nums t-cap">
+                    <div className="flex justify-between text-[var(--muted)]">
                       <span>Compte 706000 (Crédit HT):</span>
-                      <span className="font-semibold">{formatMoney(scfBase, businessCurrency)}</span>
+                      <span className="font-semibold text-[var(--ink)]">{formatMoney(scfBase, businessCurrency)}</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between text-[var(--muted)]">
                       <span>Compte 445700 (TVA {effectivePreviewTvaRate}%):</span>
-                      <span className="font-semibold">
+                      <span className="font-semibold text-[var(--ink)]">
                         {formatMoney(scfTvaAmt, businessCurrency)}
                       </span>
                     </div>
-                    <div className="flex justify-between border-t border-[var(--atr-divider)] pt-1 font-semibold text-[var(--brand-text)]">
-                      <span>Compte 411000 (Débit TTC):</span>
-                      <span>
-                        {formatMoney(scfBase + scfTvaAmt, businessCurrency)}
-                      </span>
-                    </div>
                   </div>
-                );
-              })()}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                <AtriumButton
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  onClick={() => setIsSCFModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </AtriumButton>
-                <AtriumButton variant="primary" size="sm" type="submit">
-                  {isAr ? 'تسجيل القيد' : 'Enregistrer au Grand Livre'}
-                </AtriumButton>
+                </form>
+                <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3">
+                  <div className="flex items-baseline justify-between gap-3 tabular-nums">
+                    <span className="t-small font-semibold text-[var(--muted)]">Compte 411000 (Débit TTC):</span>
+                    <span className="t-card font-semibold text-[var(--brand-text)]">
+                      {formatMoney(scfBase + scfTvaAmt, businessCurrency)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <AtriumButton
+                      variant="secondary"
+                      type="button"
+                      onClick={() => setIsSCFModalOpen(false)}
+                    >
+                      {isAr ? 'إلغاء' : 'Annuler'}
+                    </AtriumButton>
+                    <AtriumButton variant="primary" type="submit" form="legal-scf-form">
+                      {isAr ? 'تسجيل القيد' : 'Enregistrer au Grand Livre'}
+                    </AtriumButton>
+                  </div>
+                </div>
               </div>
-            </form>
-          </div>
+            );
+          })()}
         </KineticModalShell>
 
         <LegalTradeSpecialtyPanel
@@ -2759,101 +2760,104 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           scrimClassName="bg-black/50"
           ariaLabel={isAr ? 'قبض مبلغ نقدي مع طابع المادة 317' : 'Encaissement Espèces & Timbre Art. 317'}
         >
-          <div
-            data-sq="panel"
-            data-sq-border="solid"
-            className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                <h2 className="t-card font-semibold text-[var(--ink)]">
-                  {isAr
-                    ? 'قبض مبلغ نقدي مع طابع المادة 317'
-                    : 'Encaissement Espèces & Timbre Art. 317'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                data-no-liquid="true"
-                aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                onClick={() => setIsNewReceiptModalOpen(false)}
-                className="p-2 rounded-full hover:bg-[var(--hover)] cursor-pointer"
+          {(() => {
+            const ht = parseFloat(receiptAmountHt) || 0;
+            const tva = Math.round(ht * (taxContext.defaultTvaRate / 100));
+            const ttc = ht + tva;
+            const stamp = calculateArticle317Stamp(ttc, 'especes');
+            const netCollected = ttc + stamp;
+            return (
+              <div
+                data-sq="panel"
+                data-sq-border="solid"
+                className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)]"
               >
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveCashReceipt} className="space-y-3 t-cap">
-              <LabelInput
-                label={isAr ? 'اسم الموكل / الدافع *' : 'Nom du Client / Payeur *'}
-                placeholder="Ex: Hadj Amine Mansouri"
-                value={receiptClientName}
-                onChange={setReceiptClientName}
-                required
-              />
-              <LabelInput
-                label={isAr ? 'موضوع الدفعة / القضية' : 'Objet du Versement'}
-                placeholder="Ex: Provision sur honoraires dossier 26/01482"
-                value={receiptMatterTitle}
-                onChange={setReceiptMatterTitle}
-              />
-              <LabelInput
-                label={isAr ? `المبلغ الصافي الخاضع (HT) (${businessCurrency}) *` : `Montant HT (${businessCurrency}) *`}
-                type="number"
-                placeholder="50000"
-                value={receiptAmountHt}
-                onChange={(v) => setReceiptAmountHt(extractStr(v))}
-                required
-              />
-              {(() => {
-                const ht = parseFloat(receiptAmountHt) || 0;
-                const tva = Math.round(ht * (taxContext.defaultTvaRate / 100));
-                const ttc = ht + tva;
-                const stamp = calculateArticle317Stamp(ttc, 'especes');
-                const netCollected = ttc + stamp;
-                return (
-                  <div
-                    data-sq="card"
-                    data-sq-border="none"
-                    className="p-3 bg-[var(--panel)] space-y-1 tabular-nums t-cap"
+                <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                    <h2 className="t-card font-semibold text-[var(--ink)] truncate">
+                      {isAr
+                        ? 'قبض مبلغ نقدي مع طابع المادة 317'
+                        : 'Encaissement Espèces & Timbre Art. 317'}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    aria-label={isAr ? 'إغلاق' : 'Fermer'}
+                    onClick={() => setIsNewReceiptModalOpen(false)}
+                    className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
                   >
-                    <div className="flex justify-between">
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+                <form
+                  id="legal-cash-receipt-form"
+                  onSubmit={handleSaveCashReceipt}
+                  className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap"
+                >
+                  <LabelInput
+                    label={isAr ? 'اسم الموكل / الدافع *' : 'Nom du Client / Payeur *'}
+                    placeholder="Ex: Hadj Amine Mansouri"
+                    value={receiptClientName}
+                    onChange={setReceiptClientName}
+                    required
+                  />
+                  <LabelInput
+                    label={isAr ? 'موضوع الدفعة / القضية' : 'Objet du Versement'}
+                    placeholder="Ex: Provision sur honoraires dossier 26/01482"
+                    value={receiptMatterTitle}
+                    onChange={setReceiptMatterTitle}
+                  />
+                  <LabelInput
+                    label={isAr ? `المبلغ الصافي الخاضع (HT) (${businessCurrency}) *` : `Montant HT (${businessCurrency}) *`}
+                    type="number"
+                    placeholder="50000"
+                    value={receiptAmountHt}
+                    onChange={(v) => setReceiptAmountHt(extractStr(v))}
+                    required
+                  />
+                  <div className="pt-3 border-t border-[var(--atr-divider)] space-y-1.5 tabular-nums t-cap">
+                    <div className="flex justify-between text-[var(--muted)]">
                       <span>Montant HT:</span>
-                      <span>{formatMoney(ht, businessCurrency)}</span>
+                      <span className="text-[var(--ink)]">{formatMoney(ht, businessCurrency)}</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between text-[var(--muted)]">
                       <span>TVA ({taxContext.defaultTvaRate}%):</span>
-                      <span>{formatMoney(tva, businessCurrency)}</span>
+                      <span className="text-[var(--ink)]">{formatMoney(tva, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between text-amber-600 font-semibold">
                       <span>Timbre Fiscal Progressif (Art. 317):</span>
                       <span>+{formatMoney(stamp, businessCurrency)}</span>
                     </div>
-                    <div className="flex justify-between border-t border-[var(--atr-divider)] pt-1 font-semibold t-label text-emerald-600">
-                      <span>Total Net à Encaisser en Espèces:</span>
-                      <span>{formatMoney(netCollected, businessCurrency)}</span>
-                    </div>
-                    <p className="t-cap text-[var(--muted)] font-sans mt-1">
+                    <p className="t-cap text-[var(--muted)] font-sans pt-1">
                       Droit de timbre gradué (Art. 317) : Exonéré &lt; 500 DA, 20-200 DA, puis 1% plafonné à 2 500 DA.
                     </p>
                   </div>
-                );
-              })()}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                <AtriumButton
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  onClick={() => setIsNewReceiptModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </AtriumButton>
-                <AtriumButton variant="primary" size="sm" type="submit">
-                  {isAr ? 'توليد الوصل والقبض' : "Valider l'Encaissement"}
-                </AtriumButton>
+                </form>
+                <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3">
+                  <div className="flex items-baseline justify-between gap-3 tabular-nums">
+                    <span className="t-small font-semibold text-[var(--muted)]">Total Net à Encaisser en Espèces:</span>
+                    <span className="t-card font-semibold text-emerald-600">
+                      {formatMoney(netCollected, businessCurrency)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <AtriumButton
+                      variant="secondary"
+                      type="button"
+                      onClick={() => setIsNewReceiptModalOpen(false)}
+                    >
+                      {isAr ? 'إلغاء' : 'Annuler'}
+                    </AtriumButton>
+                    <AtriumButton variant="primary" type="submit" form="legal-cash-receipt-form">
+                      {isAr ? 'توليد الوصل والقبض' : "Valider l'Encaissement"}
+                    </AtriumButton>
+                  </div>
+                </div>
               </div>
-            </form>
-          </div>
+            );
+          })()}
         </KineticModalShell>
 
         <CashClosureModal

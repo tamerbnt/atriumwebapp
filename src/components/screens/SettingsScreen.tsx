@@ -2970,7 +2970,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             corner={12}
           />
 
-          <div className="flex justify-end gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-[var(--s3,12px)]">
             <Button
               type="button"
               tone="soft"

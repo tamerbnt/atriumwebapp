@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PenTool, MapPin, CheckCircle2, RotateCcw, X } from 'lucide-react';
+import { PenTool, MapPin, CheckCircle2, RotateCcw, X, ChevronDown } from 'lucide-react';
 import { LogisticsShipment } from '../../../types';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 interface LogisticsDriverPodModalProps {
   isOpen: boolean;
@@ -52,6 +53,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
   const [hasStroke, setHasStroke] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string>('');
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [showPodExtras, setShowPodExtras] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !rawShipment) return;
@@ -63,6 +65,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
     setHasStroke(false);
     setGpsStatus('');
     setGpsCoords(null);
+    setShowPodExtras(false);
     pointsRef.current = [];
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
@@ -185,7 +188,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
           data-sq="panel"
           data-sq-border="solid"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="bg-[var(--atr-pop)] text-[var(--ink)] w-full [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[90vh]"
+          className="bg-[var(--atr-pop)] text-[var(--ink)] w-full [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[92vh]"
         >
           <div className="px-5 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
@@ -213,7 +216,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto flex-1">
+          <form id="logistics-pod-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block">
                 <span className="t-cap font-medium text-[var(--atr-ink-2)]">
@@ -309,42 +312,78 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
               )}
             </div>
 
-            <div data-sq="card" data-sq-border="none" className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]">
-              <div className="t-cap text-[var(--atr-ink-2)] flex items-center gap-2 min-w-0">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-                <span className="truncate">
-                  {gpsStatus || (isAr ? 'إحداثيات GPS اختيارية' : isEn ? 'Optional GPS stamp' : 'Horodatage GPS optionnel')}
-                </span>
-              </div>
-              <AtriumButton type="button" variant="secondary" size="sm" onClick={handleCaptureGps}>
-                <MapPin size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{isAr ? 'التقاط GPS' : isEn ? 'Tag GPS' : 'Capturer GPS'}</span>
-              </AtriumButton>
-            </div>
+            <div className="pt-2 border-t border-[var(--atr-divider)]">
+              <button
+                type="button"
+                aria-expanded={showPodExtras}
+                onClick={() => setShowPodExtras((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-3 py-1.5 text-start cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <span className="t-small font-semibold text-[var(--ink)] block">
+                    {isAr ? 'موقع GPS وملاحظات الموزع' : isEn ? 'GPS Stamp & Field Notes' : 'Horodatage GPS & Observations'}
+                  </span>
+                  <span className="t-cap text-[var(--muted)] block truncate">
+                    {formatDisclosureSummary(
+                      [
+                        gpsStatus || undefined,
+                        notes.trim() ? (isAr ? 'توجد ملاحظات' : isEn ? 'Note added' : 'Observation saisie') : undefined,
+                      ],
+                      isAr ? 'اختياري' : isEn ? 'Optional' : 'Optionnel'
+                    )}
+                  </span>
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform duration-200 ${showPodExtras ? 'rotate-180' : ''}`}
+                />
+              </button>
 
-            <label className="block">
-              <span className="t-cap font-medium text-[var(--atr-ink-2)]">
-                {isAr ? 'ملاحظات الموزع' : isEn ? 'Notes' : 'Observations terrain'}
-              </span>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={isAr ? 'مثال: تسليم ببطاقة التعريف' : 'Ex: Remis en main propre devant immeuble'}
-                className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
-              />
-            </label>
+              {showPodExtras && (
+                <div className="pt-2.5 space-y-3">
+                  <div className="flex items-center justify-between gap-3 py-2 border-b border-[var(--atr-divider)]">
+                    <div className="t-cap text-[var(--atr-ink-2)] flex items-center gap-2 min-w-0">
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
+                        <MapPin size={18} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
+                      </span>
+                      <span className="truncate">
+                        {gpsStatus || (isAr ? 'إحداثيات GPS اختيارية' : isEn ? 'Optional GPS stamp' : 'Horodatage GPS optionnel')}
+                      </span>
+                    </div>
+                    <AtriumButton type="button" variant="secondary" size="sm" onClick={handleCaptureGps}>
+                      <MapPin size={16} strokeWidth={2} aria-hidden="true" />
+                      <span>{isAr ? 'التقاط GPS' : isEn ? 'Tag GPS' : 'Capturer GPS'}</span>
+                    </AtriumButton>
+                  </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <AtriumButton type="button" variant="secondary" size="md" onClick={onClose}>
-                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-              </AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="md">
-                <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
-                <span>{isAr ? 'حفظ إثبات التسليم' : isEn ? 'Save POD & Update Status' : 'Valider POD & Mettre à jour'}</span>
-              </AtriumButton>
+                  <label className="block">
+                    <span className="t-cap font-medium text-[var(--atr-ink-2)]">
+                      {isAr ? 'ملاحظات الموزع' : isEn ? 'Notes' : 'Observations terrain'}
+                    </span>
+                    <input
+                      type="text"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder={isAr ? 'مثال: تسليم ببطاقة التعريف' : 'Ex: Remis en main propre devant immeuble'}
+                      className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
+                    />
+                  </label>
+                </div>
+              )}
             </div>
           </form>
+
+          <div className="shrink-0 px-5 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2">
+            <AtriumButton type="button" variant="ghost" size="sm" onClick={onClose}>
+              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+            </AtriumButton>
+            <AtriumButton type="submit" form="logistics-pod-form" variant="primary" size="sm">
+              <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
+              <span>{isAr ? 'حفظ إثبات التسليم' : isEn ? 'Save POD & Update Status' : 'Valider POD & Mettre à jour'}</span>
+            </AtriumButton>
+          </div>
         </div>
       )}
     </KineticModalShell>

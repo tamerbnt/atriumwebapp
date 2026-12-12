@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, DollarSign } from 'lucide-react';
+import { X, DollarSign, ChevronDown } from 'lucide-react';
 import { StaffMember } from '../../../types/index';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
@@ -7,6 +7,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 interface SalaryAdvanceModalProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
   const [amount, setAmount] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'ccp' | 'bank_transfer'>('cash');
   const [reason, setReason] = useState<string>('');
+  const [showNote, setShowNote] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,6 +58,10 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
   };
 
   const selectedStaff = staffList.find((s) => s.id === selectedStaffId);
+  const noteSummary = formatDisclosureSummary(
+    [{ label: isAr ? 'الملاحظة' : isEn ? 'Note' : 'Motif', value: reason }],
+    isAr ? 'سبب السلفة أو مرجع السند (اختياري)' : isEn ? 'Advance reason or reference (optional)' : 'Motif ou justificatif (optionnel)'
+  );
 
   return (
     <KineticModalShell isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-lg" zIndexClass="z-[9990]">
@@ -63,32 +69,34 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
         data-sq="panel"
         data-sq-border="solid"
         dir={isAr ? 'rtl' : 'ltr'}
-        className="bg-[var(--atr-pop)] w-full p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] relative [--sq-stroke:var(--sq-css-pop)]"
+        className="bg-[var(--atr-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden relative [--sq-stroke:var(--sq-css-pop)]"
       >
-          <div className="flex items-center justify-between gap-[var(--s3,12px)] pb-[var(--s3,12px)] border-b border-[var(--atr-divider)]">
-            <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0">
-              <div
-                data-sq="tile"
-                className="w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
-              >
-                <DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
-              <h3 className="t-dialog text-[var(--ink)] truncate">
-                {isAr ? 'سلفة راتب' : isEn ? 'Salary Advance' : 'Acompte Salaire'}
-              </h3>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
-              className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
+        {/* Pinned Header */}
+        <div className="shrink-0 flex items-center justify-between gap-[var(--s3,12px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0">
+            <div
+              data-sq="tile"
+              className="w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
             >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
+              <DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <h3 className="t-dialog text-[var(--ink)] truncate m-0">
+              {isAr ? 'سلفة راتب' : isEn ? 'Salary Advance' : 'Acompte Salaire'}
+            </h3>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4,16px)]">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 flex flex-col overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-y-auto px-[var(--modal-pad,24px)] py-[var(--s5,20px)] flex flex-col gap-[var(--s4,16px)]">
             <LabelSelect
               label={isAr ? 'الموظف' : isEn ? 'Staff' : 'Collaborateur'}
               value={selectedStaffId}
@@ -116,7 +124,7 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
               />
               {selectedStaff?.salary && (
                 <p className="t-cap text-[var(--muted)] tabular-nums">
-                  {isAr ? `الحد: ${Math.round(selectedStaff.salary * 0.8).toLocaleString()} دج` : isEn ? `Max: ${Math.round(selectedStaff.salary * 0.8).toLocaleString()} DZD` : `Max : ${Math.round(selectedStaff.salary * 0.8).toLocaleString()} DZD`}
+                  {isAr ? `الحد الأقصى (80%): ${Math.round(selectedStaff.salary * 0.8).toLocaleString()} دج` : isEn ? `Max cap (80%): ${Math.round(selectedStaff.salary * 0.8).toLocaleString()} DZD` : `Plafond (80%) : ${Math.round(selectedStaff.salary * 0.8).toLocaleString()} DZD`}
                 </p>
               )}
             </div>
@@ -139,28 +147,56 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
               />
             </div>
 
-            <LabelInput
-              label={isAr ? 'ملاحظة' : isEn ? 'Note' : 'Motif'}
-              type="text"
-              value={reason}
-              onChange={setReason}
-              placeholder={isAr ? 'ملاحظة...' : isEn ? 'Reason...' : 'Motif...'}
-              height={40}
-            />
-
-            <div className="flex items-center justify-end gap-[var(--s3,12px)] pt-[var(--footer-gap,16px)] border-t border-[var(--atr-divider)]">
-              <Button
+            <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+              <button
                 type="button"
-                tone="soft"
-                onClick={onClose}
+                onClick={() => setShowNote((v) => !v)}
+                aria-expanded={showNote}
+                className="w-full flex items-center justify-between gap-[var(--s3,12px)] text-start py-[var(--s1,4px)] cursor-pointer group"
               >
-                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-              </Button>
-              <AtriumButton type="submit">
-                {isAr ? 'تأكيد' : isEn ? 'Confirm' : 'Confirmer'}
-              </AtriumButton>
+                <div className="min-w-0 flex flex-col gap-[2px]">
+                  <span className="t-small font-semibold text-[var(--ink)]">
+                    {isAr ? 'الملاحظة والتبرير' : isEn ? 'Reason & Reference' : 'Motif & Référence'}
+                  </span>
+                  {!showNote && (
+                    <span className="t-cap text-[var(--muted)] truncate">{noteSummary}</span>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform duration-200 ${showNote ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showNote && (
+                <LabelInput
+                  label={isAr ? 'ملاحظة' : isEn ? 'Note' : 'Motif'}
+                  type="text"
+                  value={reason}
+                  onChange={setReason}
+                  placeholder={isAr ? 'ملاحظة...' : isEn ? 'Reason...' : 'Motif...'}
+                  height={40}
+                />
+              )}
             </div>
-          </form>
+          </div>
+
+          {/* Pinned Footer */}
+          <div className="shrink-0 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-[var(--s3,12px)]">
+            <Button
+              type="button"
+              tone="soft"
+              onClick={onClose}
+            >
+              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+            </Button>
+            <AtriumButton type="submit">
+              {isAr ? 'تأكيد' : isEn ? 'Confirm' : 'Confirmer'}
+            </AtriumButton>
+          </div>
+        </form>
       </div>
     </KineticModalShell>
   );

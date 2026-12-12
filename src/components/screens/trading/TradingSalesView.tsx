@@ -1667,17 +1667,17 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         scrimClassName="bg-black/60"
       >
         {partialSourceDoc && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>Conversion Partielle · {partialSourceDoc.docNumber}</span>
               </h2>
-              <button type="button" onClick={() => setPartialSourceDoc(null)} className="p-1 text-[var(--muted)] cursor-pointer">
+              <button type="button" aria-label="Fermer" onClick={() => setPartialSourceDoc(null)} className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleSubmitPartialConvert} className="space-y-4 t-cap">
+            <form id="trading-partial-convert-form" onSubmit={handleSubmitPartialConvert} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
               <LabelSelect
                 label="Document cible"
                 value={partialTargetType}
@@ -1738,15 +1738,15 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                   </tbody>
                 </table>
               </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setPartialSourceDoc(null)}>
-                  Annuler
-                </AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}>
-                  Convertir Quantités Sélectionnées
-                </AtriumButton>
-              </div>
             </form>
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setPartialSourceDoc(null)}>
+                Annuler
+              </AtriumButton>
+              <AtriumButton type="submit" form="trading-partial-convert-form" variant="primary" size="sm" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}>
+                Convertir Quantités Sélectionnées
+              </AtriumButton>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -1759,14 +1759,14 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">Nouvelle Tournée de Livraison</h2>
-            <button type="button" onClick={() => setNewRoundOpen(false)} className="p-1 text-[var(--muted)] cursor-pointer">
+            <button type="button" aria-label="Fermer" onClick={() => setNewRoundOpen(false)} className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateRound} className="space-y-4 t-cap">
+          <form id="trading-new-round-form" onSubmit={handleCreateRound} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <LabelSelect
                 label="Chauffeur / Commercial"
@@ -1780,7 +1780,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
               <LabelInput type="date" label="Date tournée" value={roundDate} onChange={setRoundDate} required />
               <LabelInput label="Véhicule / Matricule" value={roundVehicle} onChange={setRoundVehicle} />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 pt-3 border-t border-[var(--atr-divider)]">
               <div className="flex items-center justify-between">
                 <span className="t-small font-semibold">Arrêts Clients ({roundDraftStops.length})</span>
                 <AtriumButton
@@ -1806,9 +1806,9 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                   Ajouter arrêt
                 </AtriumButton>
               </div>
-              <div className="space-y-2 max-h-56 overflow-y-auto">
+              <div className="space-y-2">
                 {roundDraftStops.map((stop, idx) => (
-                  <div key={stop.id} className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[var(--panel)] rounded-lg">
+                  <div key={stop.id} data-sq="ctl-sm" data-sq-border="none" className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[var(--panel)]">
                     <div className="col-span-6">
                       <LabelSelect
                         label="Client"
@@ -1840,6 +1840,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                     <div className="col-span-1 flex justify-center pb-1">
                       <button
                         type="button"
+                        aria-label="Supprimer arrêt"
                         onClick={() => setRoundDraftStops((prev) => prev.filter((_, i) => i !== idx))}
                         className="p-1.5 text-black/55 hover:text-rose-600 cursor-pointer"
                       >
@@ -1851,15 +1852,15 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
               </div>
             </div>
             <LabelInput label="Observations" value={roundNotes} onChange={setRoundNotes} />
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setNewRoundOpen(false)}>
-                Annuler
-              </AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">
-                Lancer la Tournée
-              </AtriumButton>
-            </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setNewRoundOpen(false)}>
+              Annuler
+            </AtriumButton>
+            <AtriumButton type="submit" form="trading-new-round-form" variant="primary" size="sm">
+              Lancer la Tournée
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -1872,121 +1873,127 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         scrimClassName="bg-black/60"
       >
         {reconcilingRound && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 Rapprochement Tournée · {reconcilingRound.roundNumber}
               </h2>
-              <button type="button" onClick={() => setReconcilingRound(null)} className="p-1 text-[var(--muted)] cursor-pointer">
+              <button type="button" aria-label="Fermer" onClick={() => setReconcilingRound(null)} className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {reconcileStops.map((stop, idx) => (
-                <div key={stop.id} className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[var(--panel)] rounded-lg t-cap">
-                  <div className="col-span-4">
-                    <span className="block font-semibold text-[var(--ink)]">{stop.clientName}</span>
-                    <span className="tabular-nums text-[var(--muted)]">
-                      Attendu: {formatMoney(stop.expectedAmountDzd, businessCurrency)}
-                    </span>
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+              <div className="space-y-2">
+                {reconcileStops.map((stop, idx) => (
+                  <div key={stop.id} data-sq="ctl-sm" data-sq-border="none" className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[var(--panel)] t-cap">
+                    <div className="col-span-4">
+                      <span className="block font-semibold text-[var(--ink)]">{stop.clientName}</span>
+                      <span className="tabular-nums text-[var(--muted)]">
+                        Attendu: {formatMoney(stop.expectedAmountDzd, businessCurrency)}
+                      </span>
+                    </div>
+                    <div className="col-span-4">
+                      <LabelInput
+                        type="number"
+                        min={0}
+                        label={`Encaissé (${businessCurrency})`}
+                        value={stop.collectedAmountDzd}
+                        onChange={(val) =>
+                          setReconcileStops((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, collectedAmountDzd: Math.max(0, parseFloat(val) || 0) } : s))
+                          )
+                        }
+                      />
+                    </div>
+                    <div className="col-span-4">
+                      <LabelSelect
+                        label="Statut arrêt"
+                        value={stop.status}
+                        onChange={(val) =>
+                          setReconcileStops((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, status: val as TradingDeliveryStop['status'] } : s))
+                          )
+                        }
+                        options={[
+                          { value: 'pending', label: 'En attente' },
+                          { value: 'delivered', label: 'Livré & Encaissé' },
+                          { value: 'partial', label: 'Partiel' },
+                          { value: 'failed', label: 'Échec / Absent' },
+                        ]}
+                      />
+                    </div>
                   </div>
-                  <div className="col-span-4">
-                    <LabelInput
-                      type="number"
-                      min={0}
-                      label={`Encaissé (${businessCurrency})`}
-                      value={stop.collectedAmountDzd}
-                      onChange={(val) =>
-                        setReconcileStops((prev) =>
-                          prev.map((s, i) => (i === idx ? { ...s, collectedAmountDzd: Math.max(0, parseFloat(val) || 0) } : s))
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="col-span-4">
-                    <LabelSelect
-                      label="Statut arrêt"
-                      value={stop.status}
-                      onChange={(val) =>
-                        setReconcileStops((prev) =>
-                          prev.map((s, i) => (i === idx ? { ...s, status: val as TradingDeliveryStop['status'] } : s))
-                        )
-                      }
-                      options={[
-                        { value: 'pending', label: 'En attente' },
-                        { value: 'delivered', label: 'Livré & Encaissé' },
-                        { value: 'partial', label: 'Partiel' },
-                        { value: 'failed', label: 'Échec / Absent' },
-                      ]}
-                    />
-                  </div>
+                ))}
+              </div>
+              {reconcilingRound.status !== 'completed' && (
+                <div className="pt-3 border-t border-[var(--atr-divider)]">
+                  <LabelInput
+                    type="number"
+                    step={0.1}
+                    min={0}
+                    label="Taux commission rep à la clôture (%) — 0 pour aucune"
+                    value={roundCommissionPercent}
+                    onChange={setRoundCommissionPercent}
+                  />
                 </div>
-              ))}
+              )}
             </div>
-            {(() => {
-              const summary = reconcileDeliveryRoundStops(reconcileStops);
-              return (
-                <div data-sq="ctl-sm" data-sq-border="none" className="grid grid-cols-3 gap-3 p-3 bg-[var(--panel)] t-cap tabular-nums">
-                  <div>
-                    <span className="text-[var(--muted)] block">Total Attendu</span>
-                    <span className="font-semibold">{formatMoney(summary.totalExpectedDzd, businessCurrency)}</span>
+            <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3">
+              {(() => {
+                const summary = reconcileDeliveryRoundStops(reconcileStops);
+                return (
+                  <div className="grid grid-cols-3 gap-3 t-cap tabular-nums">
+                    <div>
+                      <span className="text-[var(--muted)] block">Total Attendu</span>
+                      <span className="font-semibold">{formatMoney(summary.totalExpectedDzd, businessCurrency)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[var(--muted)] block">Total Encaissé</span>
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(summary.totalCollectedDzd, businessCurrency)}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[var(--muted)] block">Écart</span>
+                      <span className={`font-semibold ${summary.varianceDzd < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        {formatMoney(summary.varianceDzd, businessCurrency)}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-[var(--muted)] block">Total Encaissé</span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(summary.totalCollectedDzd, businessCurrency)}</span>
-                  </div>
-                  <div>
-                    <span className="text-[var(--muted)] block">Écart</span>
-                    <span className={`font-semibold ${summary.varianceDzd < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                      {formatMoney(summary.varianceDzd, businessCurrency)}
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
-            {reconcilingRound.status !== 'completed' && (
-              <LabelInput
-                type="number"
-                step={0.1}
-                min={0}
-                label="Taux commission rep à la clôture (%) — 0 pour aucune"
-                value={roundCommissionPercent}
-                onChange={setRoundCommissionPercent}
-              />
-            )}
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setReconcilingRound(null)}>
-                Fermer
-              </AtriumButton>
-              {!perms.isReadOnlyAuditor && (
-                <AtriumButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    updateTradingDeliveryRound(reconcilingRound.id, { stops: reconcileStops });
-                    setReconcilingRound(null);
-                  }}
-                >
-                  Enregistrer Arrêts
+                );
+              })()}
+              <div className="flex justify-end gap-2">
+                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setReconcilingRound(null)}>
+                  Fermer
                 </AtriumButton>
-              )}
-              {!perms.isReadOnlyAuditor && reconcilingRound.status !== 'completed' && (
-                <AtriumButton
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => {
-                    updateTradingDeliveryRound(reconcilingRound.id, { stops: reconcileStops });
-                    const bps = Math.max(0, Math.round((parseFloat(roundCommissionPercent) || 0) * 100));
-                    completeTradingDeliveryRound(reconcilingRound.id, { commissionRateBps: bps });
-                    setReconcilingRound(null);
-                  }}
-                >
-                  Clôturer Tournée
-                </AtriumButton>
-              )}
+                {!perms.isReadOnlyAuditor && (
+                  <AtriumButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      updateTradingDeliveryRound(reconcilingRound.id, { stops: reconcileStops });
+                      setReconcilingRound(null);
+                    }}
+                  >
+                    Enregistrer Arrêts
+                  </AtriumButton>
+                )}
+                {!perms.isReadOnlyAuditor && reconcilingRound.status !== 'completed' && (
+                  <AtriumButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={() => {
+                      updateTradingDeliveryRound(reconcilingRound.id, { stops: reconcileStops });
+                      const bps = Math.max(0, Math.round((parseFloat(roundCommissionPercent) || 0) * 100));
+                      completeTradingDeliveryRound(reconcilingRound.id, { commissionRateBps: bps });
+                      setReconcilingRound(null);
+                    }}
+                  >
+                    Clôturer Tournée
+                  </AtriumButton>
+                )}
+              </div>
             </div>
           </div>
         )}

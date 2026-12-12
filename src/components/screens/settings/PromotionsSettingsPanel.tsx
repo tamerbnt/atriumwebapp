@@ -12,7 +12,13 @@ import {
   CheckCircle2,
   SlidersHorizontal,
   Tag,
+  ChevronDown,
 } from 'lucide-react';
+import {
+  formatDisclosureSummary,
+  resolveDisclosureAfterValidation,
+  resolveInitialDisclosureState,
+} from '../../../utils/modalDisclosure';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -152,6 +158,8 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
   const [formStackable, setFormStackable] = useState<boolean>(false);
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [showPromoScope, setShowPromoScope] = useState(false);
+  const [showPromoSchedule, setShowPromoSchedule] = useState(false);
 
   // Simulator Modal State
   const [isSimOpen, setIsSimOpen] = useState(false);
@@ -242,6 +250,8 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
   const openCreateModal = () => {
     if (!canEdit) return;
     resetForm();
+    setShowPromoScope(false);
+    setShowPromoSchedule(false);
     setIsModalOpen(true);
   };
 
@@ -271,6 +281,36 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
     setFormAutoApply(promo.autoApply);
     setFormStackable(promo.stackable);
     setFormIsActive(promo.isActive);
+    const initial = resolveInitialDisclosureState({
+      isEdit: true,
+      sections: [
+        {
+          id: 'scope',
+          hasData: Boolean(
+            promo.appliesTo !== 'all' ||
+              promo.branchId ||
+              (promo.minOrderAmountDzd ?? 0) > 0 ||
+              promo.maxDiscountCapDzd != null ||
+              promo.usageLimitTotal != null ||
+              promo.usageLimitPerCustomer != null ||
+              promo.stackable
+          ),
+        },
+        {
+          id: 'schedule',
+          hasData: Boolean(
+            promo.validFrom ||
+              promo.validTo ||
+              (promo.activeDaysOfWeek || []).length > 0 ||
+              promo.happyHourStart ||
+              promo.happyHourEnd ||
+              promo.description
+          ),
+        },
+      ],
+    });
+    setShowPromoScope(Boolean(initial.scope));
+    setShowPromoSchedule(Boolean(initial.schedule));
     setIsModalOpen(true);
   };
 
@@ -308,6 +348,22 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
+      const nextDisclosures = resolveDisclosureAfterValidation(
+        { scope: showPromoScope, schedule: showPromoSchedule },
+        {
+          scope: [
+            'maxDiscountCapDzd',
+            'minOrderAmountDzd',
+            'targetIds',
+            'usageLimitTotal',
+            'usageLimitPerCustomer',
+          ],
+          schedule: ['validFrom', 'validTo', 'happyHourStart', 'happyHourEnd'],
+        },
+        errors
+      );
+      setShowPromoScope(Boolean(nextDisclosures.scope));
+      setShowPromoSchedule(Boolean(nextDisclosures.schedule));
       return;
     }
 
@@ -675,6 +731,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
         maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4,16px)]">
+          {/* Core Identity & Value */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)]">
             <div className="sm:col-span-2">
               <LabelInput
@@ -699,16 +756,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
             />
           </div>
 
-          <LabelInput
-            field="promoDescription"
-            label={L('Customer-Facing Note', 'Description / Conditions', 'وصف العرض')}
-            value={formDescription}
-            onChange={setFormDescription}
-            height={40}
-            corner={12}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-[var(--s3,12px)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
             <LabelSelect
               field="promoType"
               label={L('Discount Type', 'Type de remise', 'نوع الخصم')}
@@ -738,190 +786,9 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
               height={40}
               corner={12}
             />
-            <LabelInput
-              field="promoMinOrder"
-              label={L(`Min Order HT (${currency})`, `Minimum HT (${currency})`, `الحد الأدنى (${currency})`)}
-              type="number"
-              min={0}
-              step={100}
-              value={String(formMinOrder)}
-              onChange={(v) => setFormMinOrder(Number(v) || 0)}
-              height={40}
-              corner={12}
-            />
-            {formDiscountType === 'percent' && (
-              <LabelInput
-                field="promoMaxCap"
-                label={L(`Max Cap (${currency})`, `Plafond (${currency})`, `الحد الأقصى (${currency})`)}
-                type="number"
-                min={0}
-                step={100}
-                placeholder="∞"
-                value={formMaxCap}
-                onChange={setFormMaxCap}
-                height={40}
-                corner={12}
-              />
-            )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
-            <LabelSelect
-              field="promoAppliesTo"
-              label={L('Catalog Scope', 'Périmètre catalogue', 'نطاق التطبيق')}
-              value={formAppliesTo}
-              onChange={(v) => setFormAppliesTo(v as PromotionAppliesTo)}
-              height={40}
-              corner={12}
-              options={[
-                { value: 'all', label: L('Entire Catalog', 'Tout le catalogue', 'كامل الكتالوج') },
-                { value: 'specific_formules', label: L('Selected Formules / Plans', 'Formules ciblées', 'صيغ محددة') },
-                { value: 'specific_items', label: L('Specific Items / Services', 'Articles / Prestations ciblés', 'عناصر / خدمات محددة') },
-              ]}
-            />
-            <LabelSelect
-              field="promoBranch"
-              label={L('Branch Scope', 'Succursale', 'الفرع')}
-              value={formBranchId}
-              onChange={setFormBranchId}
-              height={40}
-              corner={12}
-              options={[
-                { value: '', label: L('All branches', 'Toutes les succursales', 'كل الفروع') },
-                ...branches.map((b) => ({ value: b.id, label: b.name })),
-              ]}
-            />
-          </div>
-
-          {formAppliesTo !== 'all' && (
-            <div className="p-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] border border-[var(--line)] bg-[var(--panel)] flex flex-col gap-2">
-              <span className="t-cap font-semibold text-[var(--ink)]">
-                {L('Select Target Formules / Items', 'Sélectionner les cibles', 'تحديد العناصر المستهدفة')}
-              </span>
-              {availableTargets.length === 0 ? (
-                <span className="t-cap text-[var(--muted)]">
-                  {L('Create formules or catalog items first to restrict scope.', 'Créez d’abord des formules pour cibler cette offre.', 'أنشئ صيغاً أو خدمات أولاً لتحديد النطاق.')}
-                </span>
-              ) : (
-                <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-                  {availableTargets.map((item) => {
-                    const checked = formTargetIds.includes(item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() =>
-                          setFormTargetIds((prev) =>
-                            checked ? prev.filter((id) => id !== item.id) : [...prev, item.id]
-                          )
-                        }
-                        className={`px-2.5 py-1 rounded-md t-cap font-medium border cursor-pointer transition-colors ${
-                          checked
-                            ? 'bg-[var(--pri)] text-white border-[var(--pri)]'
-                            : 'bg-[var(--card)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--hover)]'
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-[var(--s3,12px)]">
-            <LabelInput
-              field="promoValidFrom"
-              label={L('Start Date', 'Date début', 'تاريخ البدء')}
-              type="date"
-              value={formValidFrom}
-              onChange={setFormValidFrom}
-              height={40}
-              corner={12}
-            />
-            <LabelInput
-              field="promoValidTo"
-              label={L('End Date', 'Date fin', 'تاريخ الانتهاء')}
-              type="date"
-              value={formValidTo}
-              onChange={setFormValidTo}
-              height={40}
-              corner={12}
-            />
-            <LabelInput
-              field="promoHappyStart"
-              label={L('Happy Hour Start', 'Heure début', 'بداية التوقيت')}
-              type="time"
-              value={formHappyStart}
-              onChange={setFormHappyStart}
-              height={40}
-              corner={12}
-            />
-            <LabelInput
-              field="promoHappyEnd"
-              label={L('Happy Hour End', 'Heure fin', 'نهاية التوقيت')}
-              type="time"
-              value={formHappyEnd}
-              onChange={setFormHappyEnd}
-              height={40}
-              corner={12}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="t-cap text-[var(--muted)] me-2">
-              {L('Active Days (empty = all):', 'Jours actifs (vide = tous) :', 'أيام التفعيل:')}
-            </span>
-            {WEEK_DAYS.map((d) => {
-              const selected = formActiveDays.includes(d.value);
-              return (
-                <button
-                  key={d.value}
-                  type="button"
-                  onClick={() =>
-                    setFormActiveDays((prev) =>
-                      selected ? prev.filter((x) => x !== d.value) : [...prev, d.value]
-                    )
-                  }
-                  className={`px-2 py-1 rounded-md t-cap font-medium border cursor-pointer transition-colors ${
-                    selected
-                      ? 'bg-[var(--pri)] text-white border-[var(--pri)]'
-                      : 'bg-[var(--card)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--hover)]'
-                  }`}
-                >
-                  {isAr ? d.ar : isFr ? d.fr : d.en}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
-            <LabelInput
-              field="promoLimitTotal"
-              label={L('Total Redemptions Cap', 'Limite totale d’utilisations', 'الحد الإجمالي للاستخدام')}
-              type="number"
-              min={1}
-              placeholder="∞"
-              value={formLimitTotal}
-              onChange={setFormLimitTotal}
-              height={40}
-              corner={12}
-            />
-            <LabelInput
-              field="promoLimitCustomer"
-              label={L('Limit per Customer', 'Limite par client', 'الحد لكل عميل')}
-              type="number"
-              min={1}
-              placeholder="∞"
-              value={formLimitCustomer}
-              onChange={setFormLimitCustomer}
-              height={40}
-              corner={12}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s2,8px)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s2,8px)]">
             <label className="flex items-center gap-2 p-2.5 rounded-[var(--r-ctl-sm,10px)] border border-[var(--line)] bg-[var(--card)] cursor-pointer t-small">
               <input
                 type="checkbox"
@@ -933,19 +800,289 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
             <label className="flex items-center gap-2 p-2.5 rounded-[var(--r-ctl-sm,10px)] border border-[var(--line)] bg-[var(--card)] cursor-pointer t-small">
               <input
                 type="checkbox"
-                checked={formStackable}
-                onChange={(e) => setFormStackable(e.target.checked)}
-              />
-              <span>{L('Stackable with others', 'Cumulable', 'قابل للدمج')}</span>
-            </label>
-            <label className="flex items-center gap-2 p-2.5 rounded-[var(--r-ctl-sm,10px)] border border-[var(--line)] bg-[var(--card)] cursor-pointer t-small">
-              <input
-                type="checkbox"
                 checked={formIsActive}
                 onChange={(e) => setFormIsActive(e.target.checked)}
               />
               <span>{L('Active immediately', 'Active dès création', 'تفعيل فوري')}</span>
             </label>
+          </div>
+
+          {/* Progressive Disclosure 1: Eligibility, Scope & Usage Caps */}
+          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+            <button
+              type="button"
+              aria-expanded={showPromoScope}
+              onClick={() => setShowPromoScope((v) => !v)}
+              className="flex items-center justify-between gap-2 w-full text-start cursor-pointer group"
+            >
+              <div className="flex flex-col min-w-0">
+                <span className="t-cap uppercase tracking-wide text-[var(--ink)] font-semibold group-hover:text-[var(--brand-text)] transition-colors">
+                  {L('Eligibility, Scope & Caps', 'Éligibilité, périmètre & plafonds', 'الشروط والنطاق والحدود')}
+                </span>
+                {!showPromoScope && (
+                  <span className="t-cap text-[var(--muted)] truncate">
+                    {formatDisclosureSummary(
+                      [
+                        formAppliesTo !== 'all' ? `${formTargetIds.length} ${L('targets', 'cibles', 'أهداف')}` : L('All catalog', 'Tout le catalogue', 'كل الكتالوج'),
+                        formBranchId ? branches.find((b) => b.id === formBranchId)?.name || null : null,
+                        formMinOrder > 0 ? `Min ${formatMoney(formMinOrder, currency)}` : null,
+                        formMaxCap ? `Cap ${formMaxCap}` : null,
+                        formLimitTotal ? `Max ${formLimitTotal}×` : null,
+                      ],
+                      L('Catalog scope, min order & caps', 'Périmètre, minimum et plafonds', 'النطاق والحد الأدنى والحدود')
+                    )}
+                  </span>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] transition-transform ${showPromoScope ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {showPromoScope && (
+              <div className="flex flex-col gap-[var(--s3,12px)]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
+                  <LabelSelect
+                    field="promoAppliesTo"
+                    label={L('Catalog Scope', 'Périmètre catalogue', 'نطاق التطبيق')}
+                    value={formAppliesTo}
+                    onChange={(v) => setFormAppliesTo(v as PromotionAppliesTo)}
+                    height={40}
+                    corner={12}
+                    options={[
+                      { value: 'all', label: L('Entire Catalog', 'Tout le catalogue', 'كامل الكتالوج') },
+                      { value: 'specific_formules', label: L('Selected Formules / Plans', 'Formules ciblées', 'صيغ محددة') },
+                      { value: 'specific_items', label: L('Specific Items / Services', 'Articles / Prestations ciblés', 'عناصر / خدمات محددة') },
+                    ]}
+                  />
+                  <LabelSelect
+                    field="promoBranch"
+                    label={L('Branch Scope', 'Succursale', 'الفرع')}
+                    value={formBranchId}
+                    onChange={setFormBranchId}
+                    height={40}
+                    corner={12}
+                    options={[
+                      { value: '', label: L('All branches', 'Toutes les succursales', 'كل الفروع') },
+                      ...branches.map((b) => ({ value: b.id, label: b.name })),
+                    ]}
+                  />
+                </div>
+
+                {formAppliesTo !== 'all' && (
+                  <div className="p-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] border border-[var(--line)] bg-[var(--panel)] flex flex-col gap-2">
+                    <span className="t-cap font-semibold text-[var(--ink)]">
+                      {L('Select Target Formules / Items', 'Sélectionner les cibles', 'تحديد العناصر المستهدفة')}
+                    </span>
+                    {availableTargets.length === 0 ? (
+                      <span className="t-cap text-[var(--muted)]">
+                        {L('Create formules or catalog items first to restrict scope.', 'Créez d’abord des formules pour cibler cette offre.', 'أنشئ صيغاً أو خدمات أولاً لتحديد النطاق.')}
+                      </span>
+                    ) : (
+                      <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                        {availableTargets.map((item) => {
+                          const checked = formTargetIds.includes(item.id);
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() =>
+                                setFormTargetIds((prev) =>
+                                  checked ? prev.filter((id) => id !== item.id) : [...prev, item.id]
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-md t-cap font-medium border cursor-pointer transition-colors ${
+                                checked
+                                  ? 'bg-[var(--pri)] text-white border-[var(--pri)]'
+                                  : 'bg-[var(--card)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--hover)]'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
+                  <LabelInput
+                    field="promoMinOrder"
+                    label={L(`Min Order HT (${currency})`, `Minimum HT (${currency})`, `الحد الأدنى (${currency})`)}
+                    type="number"
+                    min={0}
+                    step={100}
+                    value={String(formMinOrder)}
+                    onChange={(v) => setFormMinOrder(Number(v) || 0)}
+                    height={40}
+                    corner={12}
+                  />
+                  {formDiscountType === 'percent' && (
+                    <LabelInput
+                      field="promoMaxCap"
+                      label={L(`Max Cap (${currency})`, `Plafond (${currency})`, `الحد الأقصى (${currency})`)}
+                      type="number"
+                      min={0}
+                      step={100}
+                      placeholder="∞"
+                      value={formMaxCap}
+                      onChange={setFormMaxCap}
+                      height={40}
+                      corner={12}
+                    />
+                  )}
+                  <LabelInput
+                    field="promoLimitTotal"
+                    label={L('Total Redemptions Cap', 'Limite totale d’utilisations', 'الحد الإجمالي للاستخدام')}
+                    type="number"
+                    min={1}
+                    placeholder="∞"
+                    value={formLimitTotal}
+                    onChange={setFormLimitTotal}
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    field="promoLimitCustomer"
+                    label={L('Limit per Customer', 'Limite par client', 'الحد لكل عميل')}
+                    type="number"
+                    min={1}
+                    placeholder="∞"
+                    value={formLimitCustomer}
+                    onChange={setFormLimitCustomer}
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 p-2.5 rounded-[var(--r-ctl-sm,10px)] border border-[var(--line)] bg-[var(--card)] cursor-pointer t-small">
+                  <input
+                    type="checkbox"
+                    checked={formStackable}
+                    onChange={(e) => setFormStackable(e.target.checked)}
+                  />
+                  <span>{L('Stackable with others', 'Cumulable avec d’autres offres', 'قابل للدمج مع عروض أخرى')}</span>
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Progressive Disclosure 2: Schedule, Happy Hours & Customer Note */}
+          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+            <button
+              type="button"
+              aria-expanded={showPromoSchedule}
+              onClick={() => setShowPromoSchedule((v) => !v)}
+              className="flex items-center justify-between gap-2 w-full text-start cursor-pointer group"
+            >
+              <div className="flex flex-col min-w-0">
+                <span className="t-cap uppercase tracking-wide text-[var(--ink)] font-semibold group-hover:text-[var(--brand-text)] transition-colors">
+                  {L('Schedule, Happy Hours & Note', 'Calendrier, Happy Hour & note', 'الجدولة وأوقات التفعيل والوصف')}
+                </span>
+                {!showPromoSchedule && (
+                  <span className="t-cap text-[var(--muted)] truncate">
+                    {formatDisclosureSummary(
+                      [
+                        formValidFrom || formValidTo ? `${formValidFrom || '∞'} → ${formValidTo || '∞'}` : null,
+                        formHappyStart || formHappyEnd ? `${formHappyStart || '00:00'}–${formHappyEnd || '23:59'}` : null,
+                        formActiveDays.length > 0 ? `${formActiveDays.length} ${L('days', 'jours', 'أيام')}` : null,
+                        formDescription || null,
+                      ],
+                      L('Always active · Optional note', 'Toujours actif · Note optionnelle', 'مفعّل دائماً · ملاحظة اختيارية')
+                    )}
+                  </span>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] transition-transform ${showPromoSchedule ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {showPromoSchedule && (
+              <div className="flex flex-col gap-[var(--s3,12px)]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--s3,12px)]">
+                  <LabelInput
+                    field="promoValidFrom"
+                    label={L('Start Date', 'Date début', 'تاريخ البدء')}
+                    type="date"
+                    value={formValidFrom}
+                    onChange={setFormValidFrom}
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    field="promoValidTo"
+                    label={L('End Date', 'Date fin', 'تاريخ الانتهاء')}
+                    type="date"
+                    value={formValidTo}
+                    onChange={setFormValidTo}
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    field="promoHappyStart"
+                    label={L('Happy Hour Start', 'Heure début', 'بداية التوقيت')}
+                    type="time"
+                    value={formHappyStart}
+                    onChange={setFormHappyStart}
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    field="promoHappyEnd"
+                    label={L('Happy Hour End', 'Heure fin', 'نهاية التوقيت')}
+                    type="time"
+                    value={formHappyEnd}
+                    onChange={setFormHappyEnd}
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="t-cap text-[var(--muted)] me-2">
+                    {L('Active Days (empty = all):', 'Jours actifs (vide = tous) :', 'أيام التفعيل:')}
+                  </span>
+                  {WEEK_DAYS.map((d) => {
+                    const selected = formActiveDays.includes(d.value);
+                    return (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() =>
+                          setFormActiveDays((prev) =>
+                            selected ? prev.filter((x) => x !== d.value) : [...prev, d.value]
+                          )
+                        }
+                        className={`px-2 py-1 rounded-md t-cap font-medium border cursor-pointer transition-colors ${
+                          selected
+                            ? 'bg-[var(--pri)] text-white border-[var(--pri)]'
+                            : 'bg-[var(--card)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--hover)]'
+                        }`}
+                      >
+                        {isAr ? d.ar : isFr ? d.fr : d.en}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <LabelInput
+                  field="promoDescription"
+                  label={L('Customer-Facing Note', 'Description / Conditions', 'وصف العرض')}
+                  value={formDescription}
+                  onChange={setFormDescription}
+                  height={40}
+                  corner={12}
+                />
+              </div>
+            )}
           </div>
 
           <p className="t-cap text-[var(--muted)]">
@@ -963,7 +1100,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-[var(--s2,8px)] pt-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-[var(--s2,8px)]">
             <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
               {L('Cancel', 'Annuler', 'إلغاء')}
             </Button>
@@ -988,6 +1125,16 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
         maxWidth="md"
       >
         <div className="flex flex-col gap-[var(--s4,16px)]">
+          {/* Focal Outcome Banner */}
+          <div className="flex items-baseline justify-between gap-3 px-4 py-3 rounded-[var(--r-ctl,12px)] bg-[var(--panel)] border border-[var(--atr-divider)] tabular-nums">
+            <span className="t-cap font-semibold uppercase tracking-wide text-[var(--muted)]">
+              {L('Net Payable (TTC)', 'Net à payer (TTC)', 'الصافي للدفع')}
+            </span>
+            <span className="t-title font-bold text-[var(--brand-text)]">
+              {formatMoney(simResult.netPayableTtcDzd, currency)}
+            </span>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
             <LabelInput
               field="simSubtotal"
@@ -1014,7 +1161,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)] pt-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
             <LabelInput
               field="simCode"
               label={L('Test Promo Code', 'Tester un code promo', 'اختبار رمز عرض')}
@@ -1059,7 +1206,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
             </div>
           )}
 
-          <div className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] border border-[var(--line)] bg-[var(--panel)] flex flex-col gap-2 tabular-nums">
+          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-2 tabular-nums">
             <div className="flex items-center justify-between t-small">
               <span className="text-[var(--muted)]">{L('Matched offers', 'Offres appliquées', 'العروض المطبقة')}</span>
               <span className="font-semibold text-[var(--ink)]">
@@ -1085,10 +1232,6 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
               <span className="font-medium text-[var(--ink)]">
                 {formatMoney(simResult.netTvaDzd, currency)}
               </span>
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t border-[var(--line)] t-label font-semibold">
-              <span className="text-[var(--ink)]">{L('Net Payable (TTC)', 'Net à payer (TTC)', 'الصافي للدفع')}</span>
-              <span className="text-[var(--ink)]">{formatMoney(simResult.netPayableTtcDzd, currency)}</span>
             </div>
           </div>
         </div>

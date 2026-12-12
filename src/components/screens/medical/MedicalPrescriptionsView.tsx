@@ -1476,9 +1476,9 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-y-auto"
+          className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"
         >
-              <div className="p-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
+              <div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
                 <div className="flex items-center gap-2">
                   <div
                     data-sq="tile"
@@ -1500,7 +1500,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <div className="p-5 space-y-4 t-cap">
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <LabelSelect
                     field="compDoctorId"
@@ -1553,7 +1553,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   <div>
                     {selectedPatientForComp.allergies &&
                     selectedPatientForComp.allergies.length > 0 ? (
-                      <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-semibold t-small">
+                      <span data-sq="ctl-sm" data-sq-border="none" className="px-2.5 py-1 bg-rose-100 text-rose-800 font-semibold t-small inline-block">
                         ⚠️ Allergies : {selectedPatientForComp.allergies.join(', ')}
                       </span>
                     ) : (
@@ -1756,7 +1756,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               />
             </div>
 
-            <div className="p-4 border-t border-[var(--atr-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[var(--panel)]">
+            <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[var(--panel)]">
               <span className="t-cap text-[var(--muted)] tabular-nums">
                 Code QR sécurisé généré automatiquement
               </span>
@@ -1792,7 +1792,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
       >
         {printRx && (
-          <div className="printable-document print-format-a4 bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl p-8 print:p-0 print:border-0 print:shadow-none flex flex-col justify-between max-h-[92vh] print:max-h-none overflow-y-auto print:overflow-visible">
+          <div className="printable-document print-format-a4 bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl print:border-0 print:shadow-none flex flex-col max-h-[92vh] print:max-h-none overflow-hidden print:overflow-visible">
+            <div className="min-h-0 flex-1 overflow-y-auto print:overflow-visible p-8 print:p-0 flex flex-col justify-between">
             {currentDoctorConfig.usePreprintedStationery ? (
               <div className="h-14 border-b border-dashed border-black/20 flex items-center justify-center t-cap text-black/50 print:border-transparent">
                 <span className="print:hidden">[Espace réservé à votre papier pré-imprimé]</span>
@@ -1880,68 +1881,73 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 <div>{currentDoctorConfig.councilOrderNumber || currentDoctorConfig.licenseNumber}</div>
               </div>
             </div>
+            </div>
 
-            <div className="mt-6 flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
-              <Button tone="soft" size={40} type="button" onClick={() => setPrintRx(null)}>
-                {isAr ? 'إغلاق' : 'Fermer'}
-              </Button>
-              <Button
-                tone="soft"
-                size={40}
-                type="button"
-                leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={async () => {
-                  const blob = await renderCardOrLabelPngBlob({
-                    title: 'Ordonnance Médicale',
-                    subtitle: `${printRx.prescribingDoctorName || printRx.doctorName} · ${printRx.prescriptionDate}`,
-                    codeLabel: printRx.qrCodeHash,
-                    qrValue: getRxVerifyUrl(printRx),
-                    barcodeValue: printRx.qrCodeHash || printRx.id,
-                    barcodeFormat: 'code128',
-                    footerText: `${printRx.items.length} spécialité(s) · Chifa`,
-                  });
-                  downloadBlobFile(blob, `ordonnance_${printRx.qrCodeHash}.png`);
-                }}
-              >
-                PNG
-              </Button>
-              <Button
-                tone="soft"
-                size={40}
-                type="button"
-                leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => {
-                  const svg = exportCompositeCardSvgMarkup({
-                    title: 'Ordonnance Médicale',
-                    subtitle: `${printRx.prescribingDoctorName || printRx.doctorName} · ${printRx.prescriptionDate}`,
-                    codeLabel: printRx.qrCodeHash,
-                    qrValue: getRxVerifyUrl(printRx),
-                    barcodeValue: printRx.qrCodeHash || printRx.id,
-                    barcodeFormat: 'code128',
-                    footerText: `${printRx.items.length} spécialité(s) · Chifa`,
-                  });
-                  downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `ordonnance_${printRx.qrCodeHash}.svg`);
-                }}
-              >
-                SVG
-              </Button>
-              <Button
-                tone="soft"
-                size={40}
-                type="button"
-                leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setShareRx(printRx)}
-              >
-                {isAr ? 'مشاركة' : 'Partager'}
-              </Button>
-              <Button
-                tone="accent"
-                size={40}
-                onClick={() => window.print()}
-                leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              >
-                {isAr ? 'طباعة' : "Lancer l'Impression"}
-              </Button>
+            <div className="shrink-0 px-8 py-4 border-t border-black/[0.12] bg-white flex flex-wrap items-center justify-between gap-2 print:hidden">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  tone="soft"
+                  size={40}
+                  type="button"
+                  leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={async () => {
+                    const blob = await renderCardOrLabelPngBlob({
+                      title: 'Ordonnance Médicale',
+                      subtitle: `${printRx.prescribingDoctorName || printRx.doctorName} · ${printRx.prescriptionDate}`,
+                      codeLabel: printRx.qrCodeHash,
+                      qrValue: getRxVerifyUrl(printRx),
+                      barcodeValue: printRx.qrCodeHash || printRx.id,
+                      barcodeFormat: 'code128',
+                      footerText: `${printRx.items.length} spécialité(s) · Chifa`,
+                    });
+                    downloadBlobFile(blob, `ordonnance_${printRx.qrCodeHash}.png`);
+                  }}
+                >
+                  PNG
+                </Button>
+                <Button
+                  tone="soft"
+                  size={40}
+                  type="button"
+                  leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => {
+                    const svg = exportCompositeCardSvgMarkup({
+                      title: 'Ordonnance Médicale',
+                      subtitle: `${printRx.prescribingDoctorName || printRx.doctorName} · ${printRx.prescriptionDate}`,
+                      codeLabel: printRx.qrCodeHash,
+                      qrValue: getRxVerifyUrl(printRx),
+                      barcodeValue: printRx.qrCodeHash || printRx.id,
+                      barcodeFormat: 'code128',
+                      footerText: `${printRx.items.length} spécialité(s) · Chifa`,
+                    });
+                    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `ordonnance_${printRx.qrCodeHash}.svg`);
+                  }}
+                >
+                  SVG
+                </Button>
+                <Button
+                  tone="soft"
+                  size={40}
+                  type="button"
+                  leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setShareRx(printRx)}
+                >
+                  {isAr ? 'مشاركة' : 'Partager'}
+                </Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button tone="soft" size={40} type="button" onClick={() => setPrintRx(null)}>
+                  {isAr ? 'إغلاق' : 'Fermer'}
+                </Button>
+                <Button
+                  tone="accent"
+                  size={40}
+                  onClick={() => window.print()}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                >
+                  {isAr ? 'طباعة' : "Lancer l'Impression"}
+                </Button>
+              </div>
             </div>
           </div>
         )}

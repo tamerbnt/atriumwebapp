@@ -1741,9 +1741,9 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
+          className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)]"
         >
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Boxes size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{isAr ? 'صرف قطعة غيار لأمر التصليح' : 'Sortie Pièce Magasin (Réquisition)'}</span>
@@ -1757,7 +1757,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleRequisitionSubmit} className="space-y-4">
+          <form id="garage-requisition-form" onSubmit={handleRequisitionSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
             <LabelSelect
               field="requisitionPartId"
               label={isAr ? 'اختيار القطعة من المخزن' : 'Sélectionner la pièce en stock'}
@@ -1786,15 +1786,15 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
               corner={12}
               required
             />
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsRequisitionModalOpen(false)}>
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {isAr ? 'تأكيد الصرف' : 'Valider la sortie'}
-              </Button>
-            </div>
           </form>
+          <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsRequisitionModalOpen(false)}>
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button type="submit" form="garage-requisition-form" tone="accent" size={40}>
+              {isAr ? 'تأكيد الصرف' : 'Valider la sortie'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 

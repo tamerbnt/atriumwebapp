@@ -1846,215 +1846,227 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         scrimClassName="bg-black/60"
         ariaLabel={isAr ? 'تسوية المستحقات وإصدار الفاتورة' : 'Règlement Financier & Facturation'}
       >
-        {retainedOrderToSettle && (
-          <div
-            data-sq="panel"
-            data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-5"
-          >
-            <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <div className="flex items-center gap-2">
-                <div
-                  data-sq="tile"
-                  data-sq-border="none"
-                  className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
-                >
-                  <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />
+        {retainedOrderToSettle && (() => {
+          const { labor, partsCost } = resolveOrderAmounts(retainedOrderToSettle);
+          const parsedDiscPct = Math.max(0, Math.min(100, parseFloat(partsDiscountPercent) || 0));
+          const totals = computeGarageInvoiceTotalsCentimes({
+            laborTotalDzd: labor,
+            partsTotalDzd: partsCost,
+            partsDiscountPercent: parsedDiscPct,
+            additionalPromoDiscountHtDzd: settlePromoDiscountHtDzd,
+            billingType,
+            paymentMethod,
+            tvaRatePercent: configuredTvaRate,
+          });
+          const modalTimbre = applyTimbre ? totals.timbreFiscal : 0;
+          const modalNet = applyTimbre ? totals.netToPayDzd : totals.totalTtc;
+          const modalDrift = detectQuoteToInvoicePriceDrift({
+            partsUsed: retainedOrderToSettle.partsUsed || [],
+            quoteUnitPricesSnapshot: retainedOrderToSettle.quoteUnitPricesSnapshot,
+            catalogParts: parts,
+          });
+
+          return (
+            <div
+              data-sq="panel"
+              data-sq-border="solid"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
+            >
+              <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    data-sq="tile"
+                    data-sq-border="none"
+                    className="w-9 h-9 shrink-0 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
+                  >
+                    <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold t-label text-[var(--ink)] truncate">
+                      {isAr ? 'تسوية المستحقات وإصدار الفاتورة' : 'Règlement Financier & Facturation'}
+                    </h3>
+                    <span className="t-cap text-[var(--muted)] tabular-nums block truncate">
+                      {retainedOrderToSettle.orderNumber} · {retainedOrderToSettle.vehiclePlate}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-semibold t-label text-[var(--ink)]">
-                    {isAr ? 'تسوية المستحقات وإصدار الفاتورة' : 'Règlement Financier & Facturation'}
-                  </h3>
-                  <span className="t-cap text-[var(--muted)] tabular-nums">
-                    {retainedOrderToSettle.orderNumber} · {retainedOrderToSettle.vehiclePlate}
+                <button
+                  type="button"
+                  onClick={() => setIsPaymentModalOpen(false)}
+                  aria-label={isAr ? 'إغلاق' : 'Fermer'}
+                  className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                >
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+
+              <form
+                id="garage-payment-form"
+                onSubmit={handleExecutePayment}
+                className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4"
+              >
+                <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
+                <div
+                  data-sq="ctl"
+                  data-sq-border="none"
+                  className="grid grid-cols-2 gap-1 p-[3px] bg-[var(--pod)]"
+                >
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    data-sq="thumb"
+                    data-sq-border="none"
+                    onClick={() => setBillingType('facture_dgi')}
+                    className={`py-2 t-small font-semibold transition-all cursor-pointer ${
+                      billingType === 'facture_dgi' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
+                    }`}
+                  >
+                    {`Facture DGI (${configuredTvaRate}% TVA)`}
+                  </button>
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    data-sq="thumb"
+                    data-sq-border="none"
+                    onClick={() => setBillingType('bon_caisse')}
+                    className={`py-2 t-small font-semibold transition-all cursor-pointer ${
+                      billingType === 'bon_caisse' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
+                    }`}
+                  >
+                    Bon de Caisse (Atelier)
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="t-small font-semibold text-[var(--atr-ink-2)] block">Mode de Paiement</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 t-cap">
+                    {(
+                      [
+                        { id: 'especes', label: 'Espèces (Cash)' },
+                        { id: 'cib_dahabia', label: 'Carte CIB/Dahabia' },
+                        { id: 'cheque', label: 'Chèque' },
+                        { id: 'virement', label: 'Virement' },
+                      ] as const
+                    ).map((pm) => (
+                      <button
+                        key={pm.id}
+                        type="button"
+                        data-no-liquid="true"
+                        data-sq="ctl"
+                        data-sq-border={paymentMethod === pm.id ? 'solid' : 'none'}
+                        onClick={() => setPaymentMethod(pm.id)}
+                        className={`p-3 font-semibold text-center transition-all cursor-pointer ${
+                          paymentMethod === pm.id
+                            ? '[--sq-stroke:var(--pri)] bg-[var(--pri)]/10 text-[var(--brand-text)]'
+                            : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
+                        }`}
+                      >
+                        {pm.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {modalDrift.hasDrift && (
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300/60 dark:border-amber-700/50 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">
+                        {isAr ? 'فارق أسعار عن عرض السعر المعتمد' : 'Écart de tarif détecté vs devis approuvé'}
+                      </p>
+                      <p className="opacity-85 tabular-nums">
+                        {modalDrift.items.map((d) => `${d.sku}: ${d.quotedUnitPriceDzd} → ${d.currentUnitPriceDzd} DA`).join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+                  <LabelInput
+                    field="partsDiscountPercent"
+                    label={isAr ? 'نسبة التخفيض على القطع (%)' : 'Remise Pièces (%)'}
+                    type="number"
+                    placeholder="0"
+                    value={partsDiscountPercent}
+                    onChange={setPartsDiscountPercent}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <CheckoutPromotionsWidget
+                    branchId={retainedOrderToSettle.branchId || currentBranch?.id}
+                    partyId={retainedOrderToSettle.clientCrmPartyId}
+                    customerName={retainedOrderToSettle.clientName}
+                    subtotalHtDzd={settleSubtotalBeforePromoHt}
+                    tvaRate={settleTvaRate}
+                    itemIds={settlePartIds}
+                    manualCode={settlePromoCode}
+                    onManualCodeChange={setSettlePromoCode}
+                    evaluation={settlePromoEval}
+                    compact
+                  />
+                </div>
+
+                <div className="pt-3 border-t border-[var(--atr-divider)] space-y-1.5 t-cap tabular-nums">
+                  <div className="flex justify-between text-[var(--muted)]">
+                    <span>Main d'œuvre HT :</span>
+                    <span>{formatMoney(totals.laborTotalHt, businessCurrency)}</span>
+                  </div>
+                  <div className="flex justify-between text-[var(--muted)]">
+                    <span>Pièces utilisées HT :</span>
+                    <span>{formatMoney(totals.partsTotalHt, businessCurrency)}</span>
+                  </div>
+                  {totals.discountHt > 0 && (
+                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                      <span>
+                        {settlePromoDiscountHtDzd > 0
+                          ? (isAr ? 'التخفيض + العرض (HT) :' : isEn ? 'Parts & Promo Discount (HT):' : 'Remise Pièces & Promo (HT) :')
+                          : `Remise Pièces (${parsedDiscPct}%) :`}
+                      </span>
+                      <span>-{formatMoney(totals.discountHt, businessCurrency)}</span>
+                    </div>
+                  )}
+                  {billingType === 'facture_dgi' && configuredTvaRate > 0 && (
+                    <div className="flex justify-between text-[var(--muted)]">
+                      <span>TVA Réglementaire ({configuredTvaRate}%) :</span>
+                      <span className="text-[var(--brand-text)] font-semibold">
+                        {formatMoney(totals.tvaAmount, businessCurrency)}
+                      </span>
+                    </div>
+                  )}
+                  {applyTimbre && paymentMethod === 'especes' && (
+                    <div className="flex justify-between text-amber-700 dark:text-amber-400">
+                      <span>Droit de Timbre Fiscal (Espèces) :</span>
+                      <span className="font-semibold">{formatMoney(modalTimbre, businessCurrency)}</span>
+                    </div>
+                  )}
+                </div>
+              </form>
+
+              <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3">
+                <div className="flex items-baseline justify-between gap-3 tabular-nums">
+                  <span className="t-small font-semibold text-[var(--muted)]">Net à Payer Client :</span>
+                  <span className="t-card font-semibold text-[var(--brand-text)]">
+                    {formatMoney(modalNet, businessCurrency)}
                   </span>
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPaymentModalOpen(false)}
-                aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] transition-colors cursor-pointer"
-              >
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </div>
-            <form onSubmit={handleExecutePayment} className="space-y-4">
-              <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
-              <div
-                data-sq="ctl"
-                data-sq-border="none"
-                className="grid grid-cols-2 gap-1 p-[3px] bg-[var(--pod)]"
-              >
-                <button
-                  type="button"
-                  data-no-liquid="true"
-                  data-sq="thumb"
-                  data-sq-border="none"
-                  onClick={() => setBillingType('facture_dgi')}
-                  className={`py-2 t-small font-semibold transition-all cursor-pointer ${
-                    billingType === 'facture_dgi' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
-                  }`}
-                >
-                  {`Facture DGI (${configuredTvaRate}% TVA)`}
-                </button>
-                <button
-                  type="button"
-                  data-no-liquid="true"
-                  data-sq="thumb"
-                  data-sq-border="none"
-                  onClick={() => setBillingType('bon_caisse')}
-                  className={`py-2 t-small font-semibold transition-all cursor-pointer ${
-                    billingType === 'bon_caisse' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
-                  }`}
-                >
-                  Bon de Caisse (Atelier)
-                </button>
-              </div>
-              <div className="space-y-2">
-                <label className="t-small font-semibold text-[var(--atr-ink-2)] block">Mode de Paiement</label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 t-cap">
-                  {(
-                    [
-                      { id: 'especes', label: 'Espèces (Cash)' },
-                      { id: 'cib_dahabia', label: 'Carte CIB/Dahabia' },
-                      { id: 'cheque', label: 'Chèque' },
-                      { id: 'virement', label: 'Virement' },
-                    ] as const
-                  ).map((pm) => (
-                    <button
-                      key={pm.id}
-                      type="button"
-                      data-no-liquid="true"
-                      data-sq="ctl"
-                      data-sq-border={paymentMethod === pm.id ? 'solid' : 'none'}
-                      onClick={() => setPaymentMethod(pm.id)}
-                      className={`p-3 font-semibold text-center transition-all cursor-pointer ${
-                        paymentMethod === pm.id
-                          ? '[--sq-stroke:var(--pri)] bg-[var(--pri)]/10 text-[var(--brand-text)]'
-                          : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
-                      }`}
-                    >
-                      {pm.label}
-                    </button>
-                  ))}
+                <div className="flex items-center justify-end gap-2">
+                  <AtriumButton type="button" variant="secondary" onClick={() => setIsPaymentModalOpen(false)}>
+                    Annuler
+                  </AtriumButton>
+                  <AtriumButton
+                    type="submit"
+                    form="garage-payment-form"
+                    variant="primary"
+                    icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
+                  >
+                    Valider l'Encaissement & Imprimer
+                  </AtriumButton>
                 </div>
               </div>
-              {(() => {
-                const { labor, partsCost } = resolveOrderAmounts(retainedOrderToSettle);
-                const parsedDiscPct = Math.max(0, Math.min(100, parseFloat(partsDiscountPercent) || 0));
-                const totals = computeGarageInvoiceTotalsCentimes({
-                  laborTotalDzd: labor,
-                  partsTotalDzd: partsCost,
-                  partsDiscountPercent: parsedDiscPct,
-                  additionalPromoDiscountHtDzd: settlePromoDiscountHtDzd,
-                  billingType,
-                  paymentMethod,
-                  tvaRatePercent: configuredTvaRate,
-                });
-                const modalTimbre = applyTimbre ? totals.timbreFiscal : 0;
-                const modalNet = applyTimbre ? totals.netToPayDzd : totals.totalTtc;
-                const modalDrift = detectQuoteToInvoicePriceDrift({
-                  partsUsed: retainedOrderToSettle.partsUsed || [],
-                  quoteUnitPricesSnapshot: retainedOrderToSettle.quoteUnitPricesSnapshot,
-                  catalogParts: parts,
-                });
-                return (
-                  <>
-                    {modalDrift.hasDrift && (
-                      <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300/60 dark:border-amber-700/50 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                        <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
-                        <div>
-                          <p className="font-semibold">
-                            {isAr ? 'فارق أسعار عن عرض السعر المعتمد' : 'Écart de tarif détecté vs devis approuvé'}
-                          </p>
-                          <p className="opacity-85 tabular-nums">
-                            {modalDrift.items.map((d) => `${d.sku}: ${d.quotedUnitPriceDzd} → ${d.currentUnitPriceDzd} DA`).join(' · ')}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                    <LabelInput
-                      field="partsDiscountPercent"
-                      label={isAr ? 'نسبة التخفيض على القطع (%)' : 'Remise Pièces (%)'}
-                      type="number"
-                      placeholder="0"
-                      value={partsDiscountPercent}
-                      onChange={setPartsDiscountPercent}
-                      width="100%"
-                      height={40}
-                      corner={12}
-                    />
-                    <CheckoutPromotionsWidget
-                      branchId={retainedOrderToSettle.branchId || currentBranch?.id}
-                      partyId={retainedOrderToSettle.clientCrmPartyId}
-                      customerName={retainedOrderToSettle.clientName}
-                      subtotalHtDzd={settleSubtotalBeforePromoHt}
-                      tvaRate={settleTvaRate}
-                      itemIds={settlePartIds}
-                      manualCode={settlePromoCode}
-                      onManualCodeChange={setSettlePromoCode}
-                      evaluation={settlePromoEval}
-                      compact
-                    />
-                    <div
-                      data-sq="card"
-                      data-sq-border="none"
-                      className="p-4 bg-[var(--pod)] space-y-2 t-cap tabular-nums"
-                    >
-                      <div className="flex justify-between text-[var(--muted)]">
-                        <span>Main d'œuvre HT :</span>
-                        <span>{formatMoney(totals.laborTotalHt, businessCurrency)}</span>
-                      </div>
-                      <div className="flex justify-between text-[var(--muted)]">
-                        <span>Pièces utilisées HT :</span>
-                        <span>{formatMoney(totals.partsTotalHt, businessCurrency)}</span>
-                      </div>
-                      {totals.discountHt > 0 && (
-                        <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                          <span>
-                            {settlePromoDiscountHtDzd > 0
-                              ? (isAr ? 'التخفيض + العرض (HT) :' : isEn ? 'Parts & Promo Discount (HT):' : 'Remise Pièces & Promo (HT) :')
-                              : `Remise Pièces (${parsedDiscPct}%) :`}
-                          </span>
-                          <span>-{formatMoney(totals.discountHt, businessCurrency)}</span>
-                        </div>
-                      )}
-                      {billingType === 'facture_dgi' && configuredTvaRate > 0 && (
-                        <div className="flex justify-between text-[var(--muted)]">
-                          <span>TVA Réglementaire ({configuredTvaRate}%) :</span>
-                          <span className="text-[var(--brand-text)] font-semibold">
-                            {formatMoney(totals.tvaAmount, businessCurrency)}
-                          </span>
-                        </div>
-                      )}
-                      {applyTimbre && paymentMethod === 'especes' && (
-                        <div className="flex justify-between text-amber-700 dark:text-amber-400">
-                          <span>Droit de Timbre Fiscal (Espèces) :</span>
-                          <span className="font-semibold">{formatMoney(modalTimbre, businessCurrency)}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] t-label font-semibold text-[var(--ink)]">
-                        <span>Net à Payer Client :</span>
-                        <span className="text-[var(--brand-text)]">
-                          {formatMoney(modalNet, businessCurrency)}
-                        </span>
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                <AtriumButton variant="secondary" onClick={() => setIsPaymentModalOpen(false)}>
-                  Annuler
-                </AtriumButton>
-                <AtriumButton type="submit" variant="primary" icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
-                  Valider l'Encaissement & Imprimer
-                </AtriumButton>
-              </div>
-            </form>
-          </div>
-        )}
+            </div>
+          );
+        })()}
       </KineticModalShell>
 
       <KineticModalShell
@@ -2074,151 +2086,156 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
             language as 'fr' | 'en' | 'ar'
           );
           return (
-          <div className="printable-document print-format-a4 relative bg-white rounded-[var(--r-panel,28px)] w-full p-8 shadow-2xl border border-black/[0.14] text-black space-y-6 max-h-[90vh] overflow-y-auto">
+          <div className="printable-document print-format-a4 relative bg-white rounded-[var(--r-panel,28px)] w-full shadow-2xl border border-black/[0.14] text-black max-h-[92vh] print:max-h-none flex flex-col overflow-hidden print:overflow-visible print:border-0 print:shadow-none">
             {garagePrintTemplate.watermarkText && (
               <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.06] text-6xl font-bold uppercase tracking-widest -rotate-12">
                 {garagePrintTemplate.watermarkText}
               </div>
             )}
-            <div
-              className="flex items-start justify-between border-b-2 pb-4"
-              style={{ borderColor: garagePrintTemplate.accentColor }}
-            >
-              <div>
-                <h2 className="t-dialog font-semibold text-black">{liveBusinessName}</h2>
-                <p className="t-cap text-black/55 mt-0.5">
-                  {currentBranch?.name || (isAr ? 'ورشة الصيانة والميكانيك' : 'Atelier Mécanique, Carrosserie & Flottes B2B')}
-                </p>
-                <div className="t-cap text-black/55 tabular-nums mt-1 space-x-2">
-                  {legalLines.length > 0 ? (
-                    legalLines.map((item, idx) => (
-                      <React.Fragment key={item.key}>
-                        {idx > 0 && <span>·</span>}
-                        <span>{item.label}: {item.value}</span>
-                      </React.Fragment>
-                    ))
-                  ) : (
-                    <>
-                      <span>RC: {liveFiscalRc}</span>
-                      <span>·</span>
-                      <span>NIF: {liveFiscalNif}</span>
-                      <span>·</span>
-                      <span>NIS: {liveFiscalNis}</span>
-                      <span>·</span>
-                      <span>AI: {liveFiscalAi}</span>
-                    </>
+            <div className="min-h-0 flex-1 overflow-y-auto print:overflow-visible p-8 print:p-0 space-y-6">
+              <div
+                className="flex items-start justify-between border-b-2 pb-4"
+                style={{ borderColor: garagePrintTemplate.accentColor }}
+              >
+                <div>
+                  <h2 className="t-dialog font-semibold text-black">{liveBusinessName}</h2>
+                  <p className="t-cap text-black/55 mt-0.5">
+                    {currentBranch?.name || (isAr ? 'ورشة الصيانة والميكانيك' : 'Atelier Mécanique, Carrosserie & Flottes B2B')}
+                  </p>
+                  <div className="t-cap text-black/55 tabular-nums mt-1 space-x-2">
+                    {legalLines.length > 0 ? (
+                      legalLines.map((item, idx) => (
+                        <React.Fragment key={item.key}>
+                          {idx > 0 && <span>·</span>}
+                          <span>{item.label}: {item.value}</span>
+                        </React.Fragment>
+                      ))
+                    ) : (
+                      <>
+                        <span>RC: {liveFiscalRc}</span>
+                        <span>·</span>
+                        <span>NIF: {liveFiscalNif}</span>
+                        <span>·</span>
+                        <span>NIS: {liveFiscalNis}</span>
+                        <span>·</span>
+                        <span>AI: {liveFiscalAi}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 text-right">
+                  <div>
+                    <span
+                      className="tabular-nums t-card font-semibold block"
+                      style={{ color: garagePrintTemplate.accentColor }}
+                    >
+                      {retainedPrintInvoice.invoiceNumber}
+                    </span>
+                    <span className="t-cap text-black/55 block tabular-nums">
+                      {new Date(retainedPrintInvoice.issuedAt).toLocaleDateString()}
+                    </span>
+                    <div className="w-32 mt-1">
+                      <StandardBarcodeSvg value={retainedPrintInvoice.invoiceNumber} format="code128" height={24} className="w-full h-6" />
+                    </div>
+                  </div>
+                  {garagePrintTemplate.showQr !== false && (
+                    <div className="p-1 rounded border border-black/15 bg-white shrink-0">
+                      <IsoQrSvg
+                        value={buildVerificationUrl(`ATRIUM:INV:${retainedPrintInvoice.invoiceNumber}`)}
+                        sizePx={64}
+                        className="w-16 h-16"
+                      />
+                    </div>
                   )}
                 </div>
               </div>
-              <div className="flex items-start gap-3 text-right">
+              <div className="grid grid-cols-2 gap-4 p-4 rounded-[var(--r-card,16px)] bg-neutral-50 t-cap tabular-nums">
                 <div>
-                  <span
-                    className="tabular-nums t-card font-semibold block"
-                    style={{ color: garagePrintTemplate.accentColor }}
-                  >
-                    {retainedPrintInvoice.invoiceNumber}
-                  </span>
-                  <span className="t-cap text-black/55 block tabular-nums">
-                    {new Date(retainedPrintInvoice.issuedAt).toLocaleDateString()}
-                  </span>
-                  <div className="w-32 mt-1">
-                    <StandardBarcodeSvg value={retainedPrintInvoice.invoiceNumber} format="code128" height={24} className="w-full h-6" />
-                  </div>
+                  <span className="text-black/55 block">Client / Bénéficiaire :</span>
+                  <span className="font-semibold text-black block t-label">{retainedPrintInvoice.clientName}</span>
+                  <span className="text-black/55">{retainedPrintInvoice.clientPhone}</span>
+                  {garagePrintTemplate.showClientFiscalIds !== false && retainedPrintInvoice.clientNif && (
+                    <span className="text-black/55 block">NIF Client: {retainedPrintInvoice.clientNif}</span>
+                  )}
                 </div>
-                {garagePrintTemplate.showQr !== false && (
-                  <div className="p-1 rounded border border-black/15 bg-white shrink-0">
-                    <IsoQrSvg
-                      value={buildVerificationUrl(`ATRIUM:INV:${retainedPrintInvoice.invoiceNumber}`)}
-                      sizePx={64}
-                      className="w-16 h-16"
-                    />
-                  </div>
-                )}
+                <div>
+                  <span className="text-black/55 block">Véhicule Pris en Charge :</span>
+                  <span className="font-semibold text-black block t-label">{retainedPrintInvoice.vehiclePlate}</span>
+                  <span className="text-black/55">{retainedPrintInvoice.vehicleModel}</span>
+                  <span className="text-black/55 block">Réf OR: {retainedPrintInvoice.orderNumber}</span>
+                </div>
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4 p-4 rounded-[var(--r-card,16px)] bg-neutral-50 t-cap tabular-nums">
-              <div>
-                <span className="text-black/55 block">Client / Bénéficiaire :</span>
-                <span className="font-semibold text-black block t-label">{retainedPrintInvoice.clientName}</span>
-                <span className="text-black/55">{retainedPrintInvoice.clientPhone}</span>
-                {garagePrintTemplate.showClientFiscalIds !== false && retainedPrintInvoice.clientNif && (
-                  <span className="text-black/55 block">NIF Client: {retainedPrintInvoice.clientNif}</span>
-                )}
-              </div>
-              <div>
-                <span className="text-black/55 block">Véhicule Pris en Charge :</span>
-                <span className="font-semibold text-black block t-label">{retainedPrintInvoice.vehiclePlate}</span>
-                <span className="text-black/55">{retainedPrintInvoice.vehicleModel}</span>
-                <span className="text-black/55 block">Réf OR: {retainedPrintInvoice.orderNumber}</span>
-              </div>
-            </div>
-            <table className="w-full t-cap tabular-nums">
-              <thead>
-                <tr className="border-b border-black/[0.16] text-black/55 text-left">
-                  <th className="py-2">Désignation des Prestations & Pièces</th>
-                  <th className="py-2 text-right">Montant HT</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/[0.10]">
-                <tr>
-                  <td className="py-2">Main d'œuvre mécanique spécialisée & diagnostic</td>
-                  <td className="py-2 text-right font-semibold">{formatMoney(retainedPrintInvoice.laborTotalHt, businessCurrency)}</td>
-                </tr>
-                <tr>
-                  <td className="py-2">Pièces de rechange et lubrifiants certifiés conformes</td>
-                  <td className="py-2 text-right font-semibold">{formatMoney(retainedPrintInvoice.partsTotalHt, businessCurrency)}</td>
-                </tr>
-                {retainedPrintInvoice.discountHt > 0 && (
-                  <tr className="text-emerald-700">
-                    <td className="py-2">Remise commerciale accordée</td>
-                    <td className="py-2 text-right font-semibold">-{formatMoney(retainedPrintInvoice.discountHt, businessCurrency)}</td>
+              <table className="w-full t-cap tabular-nums">
+                <thead>
+                  <tr className="border-b border-black/[0.16] text-black/55 text-left">
+                    <th className="py-2">Désignation des Prestations & Pièces</th>
+                    <th className="py-2 text-right">Montant HT</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-            <div className="border-t border-black/[0.14] pt-3 flex justify-end">
-              <div className="w-64 space-y-2 t-cap tabular-nums">
-                <div className="flex justify-between text-black/55">
-                  <span>Total HT :</span>
-                  <span>{formatMoney(retainedPrintInvoice.subtotalHt, businessCurrency)}</span>
-                </div>
-                {retainedPrintInvoice.tvaAmount > 0 && (
+                </thead>
+                <tbody className="divide-y divide-black/[0.10]">
+                  <tr>
+                    <td className="py-2">Main d'œuvre mécanique spécialisée & diagnostic</td>
+                    <td className="py-2 text-right font-semibold">{formatMoney(retainedPrintInvoice.laborTotalHt, businessCurrency)}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2">Pièces de rechange et lubrifiants certifiés conformes</td>
+                    <td className="py-2 text-right font-semibold">{formatMoney(retainedPrintInvoice.partsTotalHt, businessCurrency)}</td>
+                  </tr>
+                  {retainedPrintInvoice.discountHt > 0 && (
+                    <tr className="text-emerald-700">
+                      <td className="py-2">Remise commerciale accordée</td>
+                      <td className="py-2 text-right font-semibold">-{formatMoney(retainedPrintInvoice.discountHt, businessCurrency)}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              <div className="border-t border-black/[0.14] pt-3 flex justify-end">
+                <div className="w-64 space-y-2 t-cap tabular-nums">
                   <div className="flex justify-between text-black/55">
-                    <span>TVA ({retainedPrintInvoice.tvaRate}%) :</span>
-                    <span>{formatMoney(retainedPrintInvoice.tvaAmount, businessCurrency)}</span>
+                    <span>Total HT :</span>
+                    <span>{formatMoney(retainedPrintInvoice.subtotalHt, businessCurrency)}</span>
                   </div>
-                )}
-                {retainedPrintInvoice.tvaAmount === 0 && taxContext.isZeroTva && (
-                  <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
-                    {taxContext.legalNotice}
+                  {retainedPrintInvoice.tvaAmount > 0 && (
+                    <div className="flex justify-between text-black/55">
+                      <span>TVA ({retainedPrintInvoice.tvaRate}%) :</span>
+                      <span>{formatMoney(retainedPrintInvoice.tvaAmount, businessCurrency)}</span>
+                    </div>
+                  )}
+                  {retainedPrintInvoice.tvaAmount === 0 && taxContext.isZeroTva && (
+                    <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                      {taxContext.legalNotice}
+                    </div>
+                  )}
+                  {retainedPrintInvoice.timbreFiscal > 0 && (
+                    <div className="flex justify-between text-amber-700 font-semibold">
+                      <span>Timbre Fiscal (Espèces) :</span>
+                      <span>{formatMoney(retainedPrintInvoice.timbreFiscal, businessCurrency)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-2 border-t border-black/[0.16] t-label font-semibold text-black">
+                    <span>Net à Payer :</span>
+                    <span style={{ color: garagePrintTemplate.accentColor }}>{formatMoney(retainedPrintInvoice.netToPayDzd, businessCurrency)}</span>
                   </div>
+                </div>
+              </div>
+              <div className="p-3 bg-neutral-50 rounded-[var(--r-ctl,12px)] t-cap text-black/75 italic border border-black/[0.09]">
+                Arrêté la présente facture à la somme de : {formatMoney(retainedPrintInvoice.netToPayDzd, businessCurrency)}.
+                <div className="not-italic text-[11px] text-black/70 mt-1">
+                  Garantie atelier : {(retainedPrintInvoice.warrantyDays ?? warrantyDays)} jours ou {(retainedPrintInvoice.warrantyKm ?? warrantyKm).toLocaleString()} km (pièces & main-d'œuvre).
+                </div>
+                {garagePrintTemplate.footerNote && (
+                  <div className="not-italic text-[11px] text-black/60 mt-1">{garagePrintTemplate.footerNote}</div>
                 )}
-                {retainedPrintInvoice.timbreFiscal > 0 && (
-                  <div className="flex justify-between text-amber-700 font-semibold">
-                    <span>Timbre Fiscal (Espèces) :</span>
-                    <span>{formatMoney(retainedPrintInvoice.timbreFiscal, businessCurrency)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-2 border-t border-black/[0.16] t-label font-semibold text-black">
-                  <span>Net à Payer :</span>
-                  <span style={{ color: garagePrintTemplate.accentColor }}>{formatMoney(retainedPrintInvoice.netToPayDzd, businessCurrency)}</span>
+              </div>
+              <div className="flex justify-start pt-2">
+                <div className="text-center w-44 border border-black/[0.16] rounded-[var(--r-ctl,12px)] p-2 h-20 t-cap text-black/55">
+                  {garagePrintTemplate.signatureRightLabel || "Cachet de l'Atelier"}
                 </div>
               </div>
             </div>
-            <div className="p-3 bg-neutral-50 rounded-[var(--r-ctl,12px)] t-cap text-black/75 italic border border-black/[0.09]">
-              Arrêté la présente facture à la somme de : {formatMoney(retainedPrintInvoice.netToPayDzd, businessCurrency)}.
-              <div className="not-italic text-[11px] text-black/70 mt-1">
-                Garantie atelier : {(retainedPrintInvoice.warrantyDays ?? warrantyDays)} jours ou {(retainedPrintInvoice.warrantyKm ?? warrantyKm).toLocaleString()} km (pièces & main-d'œuvre).
-              </div>
-              {garagePrintTemplate.footerNote && (
-                <div className="not-italic text-[11px] text-black/60 mt-1">{garagePrintTemplate.footerNote}</div>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-black/[0.14]">
-              <div className="text-center w-44 border border-black/[0.16] rounded-[var(--r-ctl,12px)] p-2 h-20 t-cap text-black/55">
-                {garagePrintTemplate.signatureRightLabel || "Cachet de l'Atelier"}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 print:hidden">
+
+            <div className="shrink-0 px-8 py-4 border-t border-black/[0.12] bg-white flex flex-wrap items-center justify-between gap-2 print:hidden">
+              <div className="flex flex-wrap items-center gap-2">
                 <AtriumButton
                   variant="secondary"
                   onClick={async () => {
@@ -2254,6 +2271,8 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                 <AtriumButton variant="secondary" onClick={() => setShareInvoiceTarget(retainedPrintInvoice)}>
                   Partager
                 </AtriumButton>
+              </div>
+              <div className="flex items-center gap-2">
                 <AtriumButton variant="secondary" onClick={() => setIsPrintModalOpen(false)}>
                   Fermer
                 </AtriumButton>
@@ -2278,9 +2297,9 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
         >
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wallet size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>Point de Caisse Journalier (Z de Caisse)</span>
@@ -2294,28 +2313,28 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <div className="space-y-3 t-cap tabular-nums">
-            <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between">
-              <span>Total Espèces en Caisse :</span>
-              <span className="font-semibold text-emerald-600">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 divide-y divide-[var(--atr-divider)] t-cap tabular-nums">
+            <div className="py-3 flex justify-between items-center">
+              <span className="text-[var(--atr-ink-2)]">Total Espèces en Caisse :</span>
+              <span className="font-semibold t-small text-emerald-600">
                 {formatMoney(
                   invoices.filter((i) => i.paymentMethod === 'especes').reduce((acc, i) => acc + i.netToPayDzd, 0),
                   businessCurrency
                 )}
               </span>
             </div>
-            <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between">
-              <span>Total Cartes CIB / Dahabia :</span>
-              <span className="font-semibold text-blue-600">
+            <div className="py-3 flex justify-between items-center">
+              <span className="text-[var(--atr-ink-2)]">Total Cartes CIB / Dahabia :</span>
+              <span className="font-semibold t-small text-blue-600">
                 {formatMoney(
                   invoices.filter((i) => i.paymentMethod === 'cib_dahabia').reduce((acc, i) => acc + i.netToPayDzd, 0),
                   businessCurrency
                 )}
               </span>
             </div>
-            <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between">
-              <span>Total Chèques & Virements :</span>
-              <span className="font-semibold text-[var(--ink)]">
+            <div className="py-3 flex justify-between items-center">
+              <span className="text-[var(--atr-ink-2)]">Total Chèques & Virements :</span>
+              <span className="font-semibold t-small text-[var(--ink)]">
                 {formatMoney(
                   invoices
                     .filter((i) => i.paymentMethod === 'cheque' || i.paymentMethod === 'virement')
@@ -2325,7 +2344,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
               </span>
             </div>
           </div>
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
             <Button type="button" tone="soft" size={40} onClick={() => setIsTillModalOpen(false)}>
               {isAr ? 'إغلاق' : 'Fermer'}
             </Button>
@@ -2382,39 +2401,41 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
           >
-            <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+              <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2 min-w-0">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                <span>{isAr ? `إشعار دائن وإعادة فتح ${reopenTargetOrder.orderNumber}` : `Réouvrir ${reopenTargetOrder.orderNumber} via Avoir`}</span>
+                <span className="truncate">{isAr ? `إشعار دائن وإعادة فتح ${reopenTargetOrder.orderNumber}` : `Réouvrir ${reopenTargetOrder.orderNumber} via Avoir`}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setReopenTargetOrder(null)}
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+                className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <p className="t-cap text-[var(--muted)]">
-              {isAr
-                ? 'سيؤدي هذا الإجراء إلى إصدار إشعار دائن إلزامي وإلغاء قفل الفوترة مع تسجيل السبب.'
-                : 'La réouverture d’un OR déjà facturé génère obligatoirement un Avoir (note de crédit) tracé avec motif.'}
-            </p>
-            <LabelInput
-              field="reopenReason"
-              label={isAr ? 'سبب إعادة الفتح (3 أحرف على الأقل) *' : 'Motif de réouverture (obligatoire, min. 3 car.) *'}
-              placeholder="Ex: Complément diagnostic embrayage / erreur quantité"
-              value={reopenReason}
-              onChange={setReopenReason}
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+              <p className="t-cap text-[var(--muted)]">
+                {isAr
+                  ? 'سيؤدي هذا الإجراء إلى إصدار إشعار دائن إلزامي وإلغاء قفل الفوترة مع تسجيل السبب.'
+                  : 'La réouverture d’un OR déjà facturé génère obligatoirement un Avoir (note de crédit) tracé avec motif.'}
+              </p>
+              <LabelInput
+                field="reopenReason"
+                label={isAr ? 'سبب إعادة الفتح (3 أحرف على الأقل) *' : 'Motif de réouverture (obligatoire, min. 3 car.) *'}
+                placeholder="Ex: Complément diagnostic embrayage / erreur quantité"
+                value={reopenReason}
+                onChange={setReopenReason}
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+            </div>
+            <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
               <Button type="button" tone="soft" size={40} onClick={() => setReopenTargetOrder(null)}>
                 {isAr ? 'إلغاء' : 'Annuler'}
               </Button>

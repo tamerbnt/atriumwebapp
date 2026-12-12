@@ -49,6 +49,11 @@ import {
   resolveRoleRank,
 } from '../../utils/roleCatalog';
 import { isOtherRoleConfigured } from '../../utils/routePermissions';
+import {
+  formatDisclosureSummary,
+  resolveDisclosureAfterValidation,
+  resolveInitialDisclosureState,
+} from '../../utils/modalDisclosure';
 
 interface StaffModalProps {
   isOpen: boolean;
@@ -176,24 +181,34 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setMedicalNotes(staffToEdit.medicalNotes || '');
 
       const cp = staffToEdit.categoryProperties || {};
-      setRegulatoryNumber(
+      const resolvedReg =
         cp.orderRegistrationNumber ||
         cp.cacobatphCardNumber ||
         cp.carteProfessionnelleNumber ||
         cp.barAssociationNumber ||
         cp.drivingLicenseCategory ||
-        ''
-      );
-      setCategorySpecialty(
+        '';
+      const resolvedSpec =
         cp.medicalSpecialty ||
         cp.technicalSpecialty ||
         cp.assignedWorkstationId ||
         cp.assignedBayId ||
         cp.assignedChantierId ||
         cp.assignedParcelId ||
-        ''
+        '';
+      setRegulatoryNumber(resolvedReg);
+      setCategorySpecialty(resolvedSpec);
+      setShowAdvanced(
+        resolveInitialDisclosureState(true, [
+          staffToEdit.ccpNumber,
+          staffToEdit.bankRib,
+          staffToEdit.emergencyContactName,
+          staffToEdit.emergencyContactPhone,
+          staffToEdit.medicalNotes,
+          resolvedReg,
+          resolvedSpec,
+        ])
       );
-      setShowAdvanced(true);
     } else {
       // Default creation state driven by unified (category, businessSize) registry
       const defaultRoleDef = getDefaultRoleForCategorySize(canonicalCategory, businessSize, true);
@@ -301,6 +316,21 @@ export const StaffModal: React.FC<StaffModalProps> = ({
     const validation = validateStaffCredentials(payload, existingStaff, staffToEdit?.id);
     if (!validation.isValid) {
       setErrors(validation.errors);
+      const nextDisclosure = resolveDisclosureAfterValidation(
+        { advanced: showAdvanced },
+        validation.errors,
+        {
+          salary: 'advanced',
+          paymentDay: 'advanced',
+          ccpNumber: 'advanced',
+          ccpKey: 'advanced',
+          bankRib: 'advanced',
+          pinCode: 'advanced',
+        }
+      );
+      if (nextDisclosure.advanced && !showAdvanced) {
+        setShowAdvanced(true);
+      }
       setIsSubmitting(false);
       return;
     }
@@ -384,14 +414,14 @@ export const StaffModal: React.FC<StaffModalProps> = ({
           </div>
         )}
 
-        {/* Section 1: Identity */}
-        <div className="flex flex-col gap-[var(--s4)]">
+        {/* Section 1: Identity & Core Contact */}
+        <div className="flex flex-col gap-[var(--s3)]">
           <div className="flex items-center gap-[var(--s2)] t-small font-semibold text-[var(--brand-text)]">
-            <User size={20} strokeWidth={1.8} aria-hidden="true" />
+            <User size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>{isAr ? 'الهوية والدور' : isEn ? 'Identity & Role' : 'Identité & Poste'}</span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s4)]">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s3)]">
             <div className="flex flex-col gap-[var(--s1)]">
               <LabelInput
                 field={isAr ? 'الاسم الكامل' : isEn ? 'Full Name' : 'Nom Complet'}
@@ -563,14 +593,31 @@ export const StaffModal: React.FC<StaffModalProps> = ({
             type="button"
             data-sq="ctl"
             data-sq-border="none"
+            data-testid="staff-modal-advanced-toggle"
+            aria-expanded={showAdvanced}
             onClick={() => setShowAdvanced(!showAdvanced)}
-            className="w-full flex items-center justify-between p-[var(--s3)] bg-[var(--chip)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between gap-[var(--s3)] p-[var(--s3)] bg-[var(--chip)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
           >
-            <div className="flex items-center gap-[var(--s3)]">
+            <div className="flex items-center gap-[var(--s3)] min-w-0">
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileText size={16} strokeWidth={2} aria-hidden="true" /></span>
-              <span className="t-small font-semibold text-[var(--ink)]">
-                {isAr ? 'خيارات إضافية' : isEn ? 'More Details' : 'Options Avancées'}
-              </span>
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="t-small font-semibold text-[var(--ink)]">
+                  {isAr ? 'خيارات إضافية (العقد، الدفع، الدخول والطوارئ)' : isEn ? 'Contract, Pay, PIN & Emergency' : 'Contrat, Paie, PIN & Urgences'}
+                </span>
+                {!showAdvanced && (
+                  <span className="t-cap text-[var(--text-2)] truncate tabular-nums">
+                    {formatDisclosureSummary(
+                      [
+                        { label: recruitmentType.toUpperCase(), active: true },
+                        { label: isEn ? 'Pay' : 'Paie', value: `${Number(salary || 0).toLocaleString()} DZD` },
+                        { label: 'PIN', active: canLoginPin && Boolean(pinCode), value: canLoginPin && pinCode ? '••••' : undefined },
+                        { label: isEn ? 'Emergency' : 'Urgence', value: emergencyContactName || undefined },
+                      ],
+                      isAr ? 'الإعدادات الافتراضية' : isEn ? 'Default settings' : 'Paramètres par défaut'
+                    )}
+                  </span>
+                )}
+              </div>
             </div>
             {showAdvanced ? (
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronUp size={16} strokeWidth={2} aria-hidden="true" /></span>
@@ -829,8 +876,8 @@ export const StaffModal: React.FC<StaffModalProps> = ({
           )}
         </div>
 
-        {/* Modal Actions */}
-        <div className="pt-[var(--s4)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-[var(--s3)]">
+        {/* Pinned Sticky Footer */}
+        <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-[var(--s3)]">
           <Button
             type="button"
             tone="soft"

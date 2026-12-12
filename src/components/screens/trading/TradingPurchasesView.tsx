@@ -919,9 +919,9 @@ export const TradingPurchasesView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"
         >
-            <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Truck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>Nouvelle Commande d'Achat Fournisseur (PO)</span>
@@ -937,7 +937,7 @@ export const TradingPurchasesView: React.FC = () => {
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleCreatePo} className="space-y-4 t-cap">
+            <form id="trading-po-form" onSubmit={handleCreatePo} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelSelect
                   label="Fournisseur *"
@@ -966,7 +966,7 @@ export const TradingPurchasesView: React.FC = () => {
                   onChange={setPoNotes}
                 />
               </div>
-              <div className="space-y-2 pt-2 border-t border-[var(--atr-divider)]">
+              <div className="space-y-2 pt-3 border-t border-[var(--atr-divider)]">
                 <label className="font-semibold text-[var(--atr-ink-2)]">Article Commandé :</label>
                 {poItems.map((it, idx) => (
                   <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
@@ -1012,15 +1012,23 @@ export const TradingPurchasesView: React.FC = () => {
                   </div>
                 ))}
               </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <AtriumButton variant="ghost" size="sm" onClick={() => setIsPoModalOpen(false)}>
+            </form>
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <div className="t-cap tabular-nums">
+                <span className="text-[var(--muted)] block">Total Commande HT</span>
+                <span className="t-label font-semibold text-[var(--ink)]">
+                  {formatMoney(poItems.reduce((sum, it) => sum + (it.totalHt || 0), 0), businessCurrency)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 ms-auto">
+                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsPoModalOpen(false)}>
                   Annuler
                 </AtriumButton>
-                <AtriumButton variant="primary" size="sm" type="submit">
+                <AtriumButton variant="primary" size="sm" type="submit" form="trading-po-form">
                   Valider la Commande (PO)
                 </AtriumButton>
               </div>
-            </form>
+            </div>
         </div>
       </KineticModalShell>
 

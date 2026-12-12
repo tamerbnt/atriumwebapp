@@ -110,24 +110,17 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 <>
 <KineticModalShell isOpen={isOpen && Boolean(rawDgp)} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-3xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
 {dgp && (
-<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[94vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4">
-<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 print:hidden">
-<div className="flex items-center gap-2">
+<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[94vh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4">
+<div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
+<div className="flex items-center gap-2.5 min-w-0">
 <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>
-<div>
-<h3 className="font-semibold t-label text-[var(--ink)]">
+<h3 className="font-semibold t-label text-[var(--ink)] truncate">
 {isAr ? "الكشف المالي المؤقت الرسمي (Décret 15-247)" : "Bordereau Officiel de Décompte Provisoire"}
 </h3>
 </div>
+<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
-<div className="flex flex-wrap items-center gap-1.5">
-<Button tone="soft" size={32} onClick={() => void handleDownloadPng()} leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</Button>
-<Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</Button>
-<Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "مشاركة" : "Partager"}</Button>
-<Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة الكشف" : "Imprimer le Décompte"}</Button>
-<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
-</div>
-</div>
+<div className="flex-1 overflow-y-auto p-6 print:p-0 print:overflow-visible">
 <div className="printable-document p-6 border border-black/[0.14] rounded-[var(--r-card,16px)] bg-white text-black t-cap space-y-6 shadow-xs">
 <div className="text-center space-y-1 border-b border-black/[0.14] pb-4">
 <p className="font-semibold t-label font-sans">RÉPUBLIQUE ALGÉRIENNE DÉMOCRATIQUE ET POPULAIRE</p>
@@ -337,6 +330,18 @@ TVA (
 <span className="t-small font-semibold text-black/75">Le Maître de l'Ouvrage</span>
 <p className="t-cap text-black/55">Bon pour mandatement Trésor</p>
 </div>
+</div>
+</div>
+</div>
+<div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--panel)] shrink-0 print:hidden">
+<div className="flex flex-wrap items-center gap-1.5">
+<Button tone="soft" size={34} onClick={() => void handleDownloadPng()} leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</Button>
+<Button tone="soft" size={34} onClick={handleDownloadSvg} leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</Button>
+<Button tone="soft" size={34} onClick={() => setShareOpen(true)} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "مشاركة" : "Partager"}</Button>
+</div>
+<div className="flex items-center gap-2">
+<Button tone="soft" size={36} onClick={onClose}>{isAr ? "إغلاق" : "Fermer"}</Button>
+<Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة الكشف" : "Imprimer le Décompte"}</Button>
 </div>
 </div>
 </div>

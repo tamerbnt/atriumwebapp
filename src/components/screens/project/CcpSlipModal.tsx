@@ -94,90 +94,24 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
           className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:shadow-none"
         >
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)] print:hidden">
-          <div className="flex items-center gap-3">
-            <div data-sq="ctl-sm" className="w-8 h-8 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small">
+        <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)] shrink-0 print:hidden">
+          <div className="flex items-center gap-3 min-w-0">
+            <div data-sq="ctl-sm" className="w-8 h-8 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0">
               SFP01
             </div>
-            <div>
-              <h3 className="font-semibold text-[var(--ink)] t-label">
-                {t('pm_ccp_modal_title')}
-              </h3>
-            </div>
+            <h3 className="font-semibold text-[var(--ink)] t-label truncate">
+              {t('pm_ccp_modal_title')}
+            </h3>
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <AtriumButton
-              size="xs"
-              variant="outline"
-              onClick={async () => {
-                const blob = await renderCardOrLabelPngBlob({
-                  title: `CCP ${slip.ccpNumber} / ${slip.ccpKey}`,
-                  subtitle: `${slip.beneficiaryName} · ${formatMoney(slip.amountDzd, businessCurrency)}`,
-                  badgeText: 'SFP 01',
-                  metaLines: [slip.transactionReference],
-                  qrValue: slipVerifyUrl,
-                  barcodeValue: slip.transactionReference || slip.ccpNumber,
-                  barcodeFormat: 'code128',
-                  footerText: slip.wilayaName,
-                });
-                downloadBlobFile(blob, `ccp-${slip.ccpNumber}.png`);
-              }}
-            >
-              PNG
-            </AtriumButton>
-            <AtriumButton
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                const svg = exportCompositeCardSvgMarkup({
-                  title: `CCP ${slip.ccpNumber} / ${slip.ccpKey}`,
-                  subtitle: `${slip.beneficiaryName} · ${formatMoney(slip.amountDzd, businessCurrency)}`,
-                  badgeText: 'SFP 01',
-                  metaLines: [slip.transactionReference],
-                  qrValue: slipVerifyUrl,
-                  barcodeValue: slip.transactionReference || slip.ccpNumber,
-                  barcodeFormat: 'code128',
-                  footerText: slip.wilayaName,
-                });
-                downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `ccp-${slip.ccpNumber}.svg`);
-              }}
-            >
-              SVG
-            </AtriumButton>
-            <AtriumButton
-              size="xs"
-              variant="outline"
-              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setShareOpen(true)}
-            >
-              {language === 'ar' ? 'مشاركة' : 'Partager'}
-            </AtriumButton>
-            <AtriumButton
-              size="xs"
-              variant="primary"
-              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={handlePrint}
-            >
-              {t('common_print')} (A4)
-            </AtriumButton>
-            {!isReadOnlyAuditor && onMarkPrinted && !slip.isPrinted && hasTriggeredPrint && (
-              <AtriumButton
-                size="xs"
-                variant="outline"
-                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle size={16} strokeWidth={2} aria-hidden="true" /></span>}
-                onClick={() => onMarkPrinted(slip.id)}
-              >
-                {language === 'ar' ? 'تأكيد الطباعة' : language === 'en' ? 'Confirm Printed' : 'Confirmer imprimé'}
-              </AtriumButton>
-            )}
-            <button
-              onClick={onClose}
-              data-sq="ctl-sm"
-              className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-            >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            data-sq="ctl-sm"
+            aria-label={t('common_close')}
+            className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
         </div>
 
         {/* Official Postal Slip Document Canvas */}
@@ -344,19 +278,79 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-3 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-[var(--muted)] bg-[var(--panel)] print:hidden">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <span>{t('pm_ccp_compliance_footer')}</span>
+        {/* Pinned Footer */}
+        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2 bg-[var(--panel)] shrink-0 print:hidden">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AtriumButton
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                const blob = await renderCardOrLabelPngBlob({
+                  title: `CCP ${slip.ccpNumber} / ${slip.ccpKey}`,
+                  subtitle: `${slip.beneficiaryName} · ${formatMoney(slip.amountDzd, businessCurrency)}`,
+                  badgeText: 'SFP 01',
+                  metaLines: [slip.transactionReference],
+                  qrValue: slipVerifyUrl,
+                  barcodeValue: slip.transactionReference || slip.ccpNumber,
+                  barcodeFormat: 'code128',
+                  footerText: slip.wilayaName,
+                });
+                downloadBlobFile(blob, `ccp-${slip.ccpNumber}.png`);
+              }}
+            >
+              PNG
+            </AtriumButton>
+            <AtriumButton
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                const svg = exportCompositeCardSvgMarkup({
+                  title: `CCP ${slip.ccpNumber} / ${slip.ccpKey}`,
+                  subtitle: `${slip.beneficiaryName} · ${formatMoney(slip.amountDzd, businessCurrency)}`,
+                  badgeText: 'SFP 01',
+                  metaLines: [slip.transactionReference],
+                  qrValue: slipVerifyUrl,
+                  barcodeValue: slip.transactionReference || slip.ccpNumber,
+                  barcodeFormat: 'code128',
+                  footerText: slip.wilayaName,
+                });
+                downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `ccp-${slip.ccpNumber}.svg`);
+              }}
+            >
+              SVG
+            </AtriumButton>
+            <AtriumButton
+              size="sm"
+              variant="secondary"
+              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setShareOpen(true)}
+            >
+              {language === 'ar' ? 'مشاركة' : 'Partager'}
+            </AtriumButton>
+            {!isReadOnlyAuditor && onMarkPrinted && !slip.isPrinted && hasTriggeredPrint && (
+              <AtriumButton
+                size="sm"
+                variant="secondary"
+                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle size={16} strokeWidth={2} aria-hidden="true" /></span>}
+                onClick={() => onMarkPrinted(slip.id)}
+              >
+                {language === 'ar' ? 'تأكيد الطباعة' : language === 'en' ? 'Confirm Printed' : 'Confirmer imprimé'}
+              </AtriumButton>
+            )}
           </div>
-          <button
-            onClick={onClose}
-            data-sq="ctl-sm"
-            className="px-4 py-2 t-small font-medium text-black/70 hover:text-[var(--ink)]/75 dark:hover:text-white hover:bg-[var(--hover)] transition-colors cursor-pointer"
-          >
-            {t('common_close')}
-          </button>
+          <div className="flex items-center gap-2">
+            <AtriumButton size="sm" variant="ghost" onClick={onClose}>
+              {t('common_close')}
+            </AtriumButton>
+            <AtriumButton
+              size="sm"
+              variant="primary"
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={handlePrint}
+            >
+              {t('common_print')} (A4)
+            </AtriumButton>
+          </div>
         </div>
         </div>
       )}

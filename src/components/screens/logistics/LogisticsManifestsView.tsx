@@ -1215,10 +1215,10 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
         >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
+            <div className="flex items-center gap-2.5">
               <div
                 data-sq="tile"
                 data-sq-border="none"
@@ -1241,7 +1241,7 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveModal} className="space-y-4">
+          <form id="logistics-manifest-form" onSubmit={handleSaveModal} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
             <LabelInput
               label={isAr ? 'اسم السائق / الموزع *' : 'Nom du Chauffeur / Coursier *'}
               placeholder="Ex: Mourad Brahimi"
@@ -1281,22 +1281,22 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
                 ]}
               />
             </div>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <AtriumButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsModalOpen(false)}
-              >
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </AtriumButton>
-              <AtriumButton variant="primary" size="sm" type="submit">
-                {manifestToEdit
-                  ? isAr ? 'حفظ التعديلات' : 'Enregistrer'
-                  : isAr ? 'تأكيد إصدار الورقة' : 'Émettre le Manifeste'}
-              </AtriumButton>
-            </div>
           </form>
+          <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <AtriumButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </AtriumButton>
+            <AtriumButton variant="primary" size="sm" type="submit" form="logistics-manifest-form">
+              {manifestToEdit
+                ? isAr ? 'حفظ التعديلات' : 'Enregistrer'
+                : isAr ? 'تأكيد إصدار الورقة' : 'Émettre le Manifeste'}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
 

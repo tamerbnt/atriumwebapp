@@ -1,13 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Calendar,
-  Clock,
   AlertTriangle,
-  Scale,
   ShieldCheck,
-  Building2,
-  X,
-  Check,
+  ChevronDown,
 } from 'lucide-react';
 import { shallowEqualObjects, useAtriumSelector, showToast, resolveActiveScopeOrFail, selectCurrentBusinessConfigFromState } from '../../services/store';
 import { requireActorStaffId } from '../../lib/supabase/tenantContext';
@@ -16,6 +11,7 @@ import { AtriumButton } from '../ui/AtriumButton';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
+import { formatDisclosureSummary } from '../../utils/modalDisclosure';
 import {
   calculateCPCADeadline,
   CPCARecourseType,
@@ -59,6 +55,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
   const [bailiffName, setBailiffName] = useState('Maître Farouk Ziane');
   const [domicileCategory, setDomicileCategory] = useState<DomicileCategory>('local');
   const [notes, setNotes] = useState('');
+  const [showCourtDetails, setShowCourtDetails] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -71,6 +68,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
     setBailiffName('Maître Farouk Ziane');
     setDomicileCategory('local');
     setNotes('');
+    setShowCourtDetails(false);
   }, [isOpen]);
 
   const activeHolidayDates = React.useMemo(
@@ -86,6 +84,16 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
       return null;
     }
   }, [notificationDate, recourseType, domicileCategory, activeHolidayDates]);
+
+  const courtSummary = formatDisclosureSummary(
+    [
+      { label: isAr ? 'المحضر' : isEn ? 'Bailiff' : 'Huissier', value: bailiffName },
+      { label: isAr ? 'الجهة' : isEn ? 'Court' : 'Tribunal', value: courtJurisdiction },
+      { label: isAr ? 'ملاحظات' : isEn ? 'Notes' : 'Notes', value: notes },
+    ],
+    isAr ? 'المحضر القضائي، الجهة والملاحظات' : isEn ? 'Bailiff, Court Chamber & Notes' : 'Huissier, Tribunal & Notes',
+    2
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,32 +152,28 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       isLoading={networkMode === 'force_skeleton'}
-      title={isAr ? 'أجل قانوني جديد' : isEn ? 'New Legal Deadline' : 'Nouveau Délai'}
+      title={isAr ? 'أجل قانوني جديد' : isEn ? 'New Legal Deadline' : 'Nouveau Délai CPCA'}
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4,16px)]">
-        {/* Banner Alert */}
+        {/* Statutory Rule Hint */}
         <div
           data-sq="card"
           style={{ '--sq-stroke': 'rgba(245,158,11,0.28)' } as React.CSSProperties}
-          className="p-[var(--s4,16px)] bg-amber-500/10 text-amber-900 dark:text-amber-200 flex items-start gap-[var(--s3,12px)]"
+          className="px-[var(--s3,12px)] py-[var(--s2,8px)] bg-amber-500/10 text-amber-900 dark:text-amber-200 flex items-center gap-[var(--s2,8px)]"
         >
-          <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-          <div className="flex flex-col gap-[var(--s1,4px)]">
-            <span className="t-label font-semibold">
-              {isAr ? 'حساب المواعيد التلقائي' : isEn ? 'Auto Deadline Calculator' : 'Calcul Automatique'}
-            </span>
-            <p className="t-cap opacity-90">
-              {isAr
-                ? 'يبدأ الحساب في اليوم التالي للتبليغ مع التمديد التلقائي عند العطلات.'
-                : isEn
-                ? 'Starts the day after notice and rolls over weekends or holidays.'
-                : 'Démarre le lendemain de la notification avec report des jours fériés.'}
-            </p>
-          </div>
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" /></span>
+          <p className="t-cap">
+            {isAr
+              ? 'يبدأ الحساب في اليوم التالي للتبليغ مع التمديد التلقائي عند العطلات.'
+              : isEn
+              ? 'Starts the day after notice and rolls over weekends or legal holidays.'
+              : 'Démarre le lendemain de la notification avec report des jours fériés.'}
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s4,16px)]">
+        {/* Core Identification & Recourse */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s3,12px)]">
           <LabelSelect
             label={isAr ? 'القضية المرتبطة' : isEn ? 'Linked Case' : 'Dossier Lié'}
             value={selectedMatterId}
@@ -188,9 +192,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
             height={40}
             required
           />
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s4,16px)]">
           <LabelSelect
             label={isAr ? 'نوع الطعن' : isEn ? 'Filing Type' : 'Type Recours'}
             value={recourseType}
@@ -218,7 +220,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
 
         <div className="flex flex-col gap-[var(--s1,4px)]">
           <label className="t-small font-medium text-[var(--muted)]">
-            {isAr ? 'نطاق الإقامة' : isEn ? 'Party Location' : 'Domicile'}
+            {isAr ? 'نطاق الإقامة (المسافة)' : isEn ? 'Party Domicile (Distance)' : 'Domicile (Délai de distance)'}
           </label>
           <LiveSegmentedControl
             fullWidth
@@ -234,32 +236,74 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s4,16px)]">
-          <LabelInput
-            label={isAr ? 'المحضر القضائي' : isEn ? 'Bailiff Name' : 'Huissier'}
-            value={bailiffName}
-            onChange={setBailiffName}
-            height={40}
-            required
-          />
+        {/* Progressive Disclosure: Bailiff, Court Chamber & Notes */}
+        <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+          <button
+            type="button"
+            onClick={() => setShowCourtDetails((v) => !v)}
+            aria-expanded={showCourtDetails}
+            className="w-full flex items-center justify-between gap-[var(--s3,12px)] text-start py-[var(--s1,4px)] cursor-pointer group"
+          >
+            <div className="min-w-0 flex flex-col gap-[2px]">
+              <span className="t-small font-semibold text-[var(--ink)]">
+                {isAr ? 'المحضر القضائي، الجهة والملاحظات' : isEn ? 'Bailiff, Jurisdiction & Procedural Notes' : 'Huissier, Juridiction & Notes'}
+              </span>
+              {!showCourtDetails && (
+                <span className="t-cap text-[var(--muted)] truncate">{courtSummary}</span>
+              )}
+            </div>
+            <ChevronDown
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform duration-200 ${showCourtDetails ? 'rotate-180' : ''}`}
+            />
+          </button>
 
-          <LabelInput
-            label={isAr ? 'المحكمة والغرفة' : isEn ? 'Court & Chamber' : 'Tribunal & Chambre'}
-            value={`${courtJurisdiction} - ${chamber}`}
-            onChange={setCourtJurisdiction}
-            height={40}
-          />
+          {showCourtDetails && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s3,12px)]">
+              <LabelInput
+                label={isAr ? 'المحضر القضائي' : isEn ? 'Bailiff Name' : 'Huissier'}
+                value={bailiffName}
+                onChange={setBailiffName}
+                height={40}
+                required
+              />
+
+              <LabelInput
+                label={isAr ? 'المحكمة والغرفة' : isEn ? 'Court & Chamber' : 'Tribunal & Chambre'}
+                value={courtJurisdiction}
+                onChange={setCourtJurisdiction}
+                height={40}
+              />
+
+              <LabelInput
+                label={isAr ? 'الغرفة' : isEn ? 'Chamber' : 'Chambre'}
+                value={chamber}
+                onChange={setChamber}
+                height={40}
+              />
+
+              <LabelInput
+                label={isAr ? 'ملاحظات إجرائية' : isEn ? 'Notes' : 'Notes de procédure'}
+                value={notes}
+                onChange={setNotes}
+                height={40}
+                placeholder={isAr ? 'رقم المحضر أو تفاصيل التبليغ...' : isEn ? 'Act reference or instructions...' : 'Réf. exploit ou consignes...'}
+              />
+            </div>
+          )}
         </div>
 
         {/* Live Calculation Result Preview Box */}
         {preview && (
           <div
             data-sq="panel"
-            className="p-[var(--pod-pad,12px)] bg-[var(--pod)] flex flex-col gap-[var(--card-gap,12px)]"
+            className="p-[var(--pod-pad,14px)] bg-[var(--pod)] flex flex-col gap-[var(--card-gap,12px)]"
           >
-            <div className="flex items-center justify-between px-[var(--s1,4px)] pt-[var(--s1,4px)]">
+            <div className="flex items-center justify-between px-[var(--s1,4px)]">
               <span className="t-small font-semibold text-[var(--ink)]">
-                {isAr ? 'الأجل المحسوب' : isEn ? 'Calculated Limit' : 'Calcul Automatique'}
+                {isAr ? 'الأجل المحسوب' : isEn ? 'Calculated Limit' : 'Échéance Calculée'}
               </span>
               <span className="t-small tabular-nums h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] inline-flex items-center rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] font-semibold">
                 {preview.baseDays + preview.distanceExtensionDays} {isAr ? 'يوم' : isEn ? 'days' : 'jours'}
@@ -306,7 +350,8 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
           </div>
         )}
 
-        <div className="flex justify-end gap-[var(--s2,8px)] pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
+        {/* Sticky Footer */}
+        <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-[var(--s2,8px)]">
           <AtriumButton variant="secondary" onClick={onClose} type="button">
             {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
           </AtriumButton>

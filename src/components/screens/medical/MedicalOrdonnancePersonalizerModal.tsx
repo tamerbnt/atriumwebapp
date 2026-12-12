@@ -12,6 +12,7 @@ import {
   Palette,
   Eye,
   RotateCcw,
+  ChevronDown,
 } from 'lucide-react';
 import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
@@ -30,6 +31,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { KineticModalShell } from '../../ui/kinetic';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 interface MedicalOrdonnancePersonalizerModalProps {
   isOpen: boolean;
@@ -89,10 +91,12 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 		};
 	});
 	const [isSavedToast, setIsSavedToast] = React.useState(false);
+	const [showFooterMeta, setShowFooterMeta] = React.useState(false);
 	React.useEffect(() => {
 		if (!isOpen) return;
 		setSelectedDoctorId(initialDoctorId || practitioners[0]?.id || "doc_01");
 		setIsSavedToast(false);
+		setShowFooterMeta(false);
 	}, [isOpen, initialDoctorId]);
 	React.useEffect(() => {
 		if (doctorConfigs[selectedDoctorId]) setFormData(doctorConfigs[selectedDoctorId]);
@@ -163,16 +167,16 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 <div>
 <div className="flex items-center gap-2">
 <h2 className="t-card font-semibold text-[var(--ink)]">Studio de Personnalisation d'Ordonnance</h2>
-<span className="t-small font-semibold px-2 py-1 rounded-full bg-[#0D9488]/15 text-[#0D9488]">Format A5 & A4</span>
+<span data-sq="ctl-sm" data-sq-border="none" className="t-small font-semibold px-2 py-0.5 bg-[#0D9488]/15 text-[#0D9488]">Format A5 &amp; A4</span>
 </div>
 </div>
 </div>
 <div className="flex items-center gap-2">
-{isSavedToast && /* @__PURE__ */ <span className="t-small font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in">
+{isSavedToast && <span className="t-small font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in">
 <Check size={20} strokeWidth={1.8} aria-hidden="true" />
 {" Modèle enregistré"}
 </span>}
-<button type="button" onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+<button type="button" aria-label={language === 'ar' ? 'إغلاق' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 </div>
 <div className="px-6 py-2 bg-[var(--pod)] border-b border-[var(--atr-divider)] flex items-center gap-2 overflow-x-auto shrink-0 print:hidden">
@@ -297,7 +301,36 @@ Palette de Style & Sécurité
 <LiveSwitch checked={formData.isStampEnabled} onCheckedChange={(checked) => setFormData({ ...formData, isStampEnabled: checked })} aria-label="Cachet Numérique Officiel" />
 </div>
 </div>
-<div className="space-y-3">
+<div className="pt-4 border-t border-[var(--atr-divider)]">
+<button
+  type="button"
+  aria-expanded={showFooterMeta}
+  onClick={() => setShowFooterMeta((prev) => !prev)}
+  className="w-full flex items-center justify-between gap-3 py-1 text-left cursor-pointer group"
+>
+  <div className="min-w-0">
+    <span className="t-small font-semibold text-[var(--ink)] block">
+      Mentions &amp; Horaires Pied de Page
+    </span>
+    <span className="t-cap text-[var(--muted)] truncate block">
+      {formatDisclosureSummary(
+        [
+          { label: 'Horaires', value: formData.footerConsultationHours?.trim() || undefined },
+          { label: 'Mention', active: Boolean(formData.footerLegalNotice?.trim()) },
+        ],
+        'Optionnel'
+      )}
+    </span>
+  </div>
+  <ChevronDown
+    size={16}
+    strokeWidth={2}
+    aria-hidden="true"
+    className={`shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform ${showFooterMeta ? 'rotate-180' : ''}`}
+  />
+</button>
+{showFooterMeta && (
+<div className="pt-3 space-y-3 animate-in fade-in duration-150">
 <LabelInput field="footerConsultationHours" width="100%" height={40} corner={12} label="Horaires de Consultation (Pied de page)" value={formData.footerConsultationHours} onChange={(v) => setFormData({
 										...formData,
 										footerConsultationHours: v
@@ -306,6 +339,8 @@ Palette de Style & Sécurité
 										...formData,
 										footerLegalNotice: v
 									})} />
+</div>
+)}
 </div>
 </div>
 <div className="col-span-12 lg:col-span-6 bg-[var(--pod)] p-6 print:p-0 print:bg-white flex flex-col items-center justify-center overflow-y-auto print:overflow-visible">

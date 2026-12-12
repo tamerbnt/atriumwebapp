@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Package, X, AlertCircle } from 'lucide-react';
+import { Package, X, AlertCircle, ChevronDown } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
@@ -34,6 +34,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell } from '../../ui/kinetic';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 
 const extractStr = (v: unknown): string =>
   typeof v === 'string'
@@ -95,6 +96,18 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
   const [widthCm, setWidthCm] = useState('20');
   const [heightCm, setHeightCm] = useState('10');
   const [isFragile, setIsFragile] = useState(false);
+  const [showVolumetricOptions, setShowVolumetricOptions] = useState(() =>
+    resolveInitialDisclosureState(
+      Boolean(
+        shipmentToEdit &&
+          (shipmentToEdit.isFragile ||
+            (shipmentToEdit.dimensionsCm &&
+              (shipmentToEdit.dimensionsCm.length !== 25 ||
+                shipmentToEdit.dimensionsCm.width !== 20 ||
+                shipmentToEdit.dimensionsCm.height !== 10)))
+      )
+    )
+  );
 
   const [wilayasRef, setWilayasRef] = useState<WilayaReferenceRow[] | null>(null);
   const [savedTariffs, setSavedTariffs] = useUnifiedBranchSlice<Record<WilayaZone, TariffRule>>(
@@ -141,6 +154,18 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
         setWidthCm(String(shipmentToEdit.dimensionsCm.width));
         setHeightCm(String(shipmentToEdit.dimensionsCm.height));
       }
+      setIsFragile(Boolean(shipmentToEdit.isFragile));
+      setShowVolumetricOptions(
+        resolveInitialDisclosureState(
+          Boolean(
+            shipmentToEdit.isFragile ||
+              (shipmentToEdit.dimensionsCm &&
+                (shipmentToEdit.dimensionsCm.length !== 25 ||
+                  shipmentToEdit.dimensionsCm.width !== 20 ||
+                  shipmentToEdit.dimensionsCm.height !== 10))
+          )
+        )
+      );
     } else {
       setMerchantName('');
       setRecipientName('');
@@ -154,6 +179,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
       setWidthCm('20');
       setHeightCm('10');
       setIsFragile(false);
+      setShowVolumetricOptions(false);
     }
   }, [shipmentToEdit, baseWeightThresholdKg]);
 
@@ -290,11 +316,11 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[92vh] flex flex-col"
+        className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
+          <div className="flex items-center gap-2.5">
             <div
               data-sq="tile"
               data-sq-border="none"
@@ -319,7 +345,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 space-y-4 pr-1">
+        <form id="logistics-shipment-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
           <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           {/* Shipper & Delivery Type */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
@@ -368,7 +394,8 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
                 suffix={
                   recipientPhone.trim() ? (
                     <span
-                      className={`t-cap font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                      data-sq="ctl-sm"
+                      className={`t-cap font-semibold px-2 py-0.5 whitespace-nowrap ${
                         phoneValidation.operator === 'Mobilis'
                           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                           : phoneValidation.operator === 'Djezzy'
@@ -420,119 +447,144 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
             </div>
           )}
 
-          {/* Weight & Volumetric Dimensions */}
-          <div
-            data-sq="card"
-            data-sq-border="none"
-            className="p-4 bg-[var(--panel)] space-y-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="t-small font-semibold text-[var(--ink)]">
-                {isAr ? 'الوزن والقياسات الحجمية (Diviseur 5000)' : 'Poids & Encombrement Volumétrique'}
-              </span>
-              <div className="flex items-center gap-2">
-                <span className="t-cap text-[var(--muted)] tabular-nums">
-                  Vol: {volumetricDetails.volumetricWeightKg} kg vs Réel: {volumetricDetails.actualWeightKg} kg
-                  {volumetricDetails.usedVolumetric
-                    ? isAr
-                      ? ' (حجمي)'
-                      : ' (Volumétrique retenu)'
-                    : ''}
-                </span>
-                <span className="t-small tabular-nums text-[var(--brand-text)] font-semibold">
+          {/* Primary Weight & COD Essentials */}
+          <div className="pt-3 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <LabelInput
+              label={isAr ? 'الوزن الفعلي (kg)' : 'Poids Réel (kg)'}
+              type="number"
+              step="0.1"
+              min="0.1"
+              value={weightKg}
+              onChange={setWeightKg}
+              suffix={
+                <span className="t-cap text-[var(--brand-text)] font-semibold tabular-nums whitespace-nowrap">
                   Facturé: {tariffCalc.billableWeightKg} kg
                 </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 t-cap">
-              <LabelInput
-                label="Poids Réel (kg)"
-                type="number"
-                step="0.1"
-                min="0.1"
-                value={weightKg}
-                onChange={setWeightKg}
-              />
-              <LabelInput
-                label="Longueur (cm)"
-                type="number"
-                value={lengthCm}
-                onChange={setLengthCm}
-              />
-              <LabelInput
-                label="Largeur (cm)"
-                type="number"
-                value={widthCm}
-                onChange={setWidthCm}
-              />
-              <LabelInput
-                label="Hauteur (cm)"
-                type="number"
-                value={heightCm}
-                onChange={setHeightCm}
-              />
-            </div>
-
-            <label className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--atr-divider)] cursor-pointer select-none">
-              <span className="t-cap font-medium text-[var(--ink)]">
-                {isAr
-                  ? `معاملة خاصة (طرد قابل للكسر / هش +${formatMoney(effectiveRule.fragileHandlingSurchargeDzd, businessCurrency)})`
-                  : `Manutention Fragile (+${formatMoney(effectiveRule.fragileHandlingSurchargeDzd, businessCurrency)})`}
-              </span>
-              <input
-                type="checkbox"
-                checked={isFragile}
-                onChange={(e) => setIsFragile(e.target.checked)}
-                className="w-4 h-4 accent-[var(--pri)] cursor-pointer"
-              />
-            </label>
+              }
+            />
+            <LabelInput
+              label={isAr ? `مبلغ السلعة COD (${businessCurrency})` : `Montant à Encaisser COD (${businessCurrency})`}
+              type="number"
+              placeholder="5000"
+              value={codAmount}
+              onChange={setCodAmount}
+              suffix={<span className="t-cap text-[var(--muted)]">{businessCurrency}</span>}
+            />
           </div>
 
-          {/* Pricing & Fiscal Stamp Breakdown Card */}
-          <div data-sq="card" data-sq-border="none" data-surface="dark" className="p-4 bg-[var(--hero)] text-[var(--hero-t)] space-y-2">
-            <div className="flex items-center justify-between gap-3 t-cap border-b border-white/[0.12] pb-2">
-              <span className="text-white/80">
-                {isAr ? 'مبلغ السلعة COD' : 'Montant à Encaisser (COD)'}
-              </span>
-              <div className="flex items-center gap-2 w-40">
-                <LabelInput
-                  label={`COD (${businessCurrency})`}
-                  type="number"
-                  placeholder="5000"
-                  value={codAmount}
-                  onChange={setCodAmount}
-                  suffix={<span className="t-cap text-white/65">{businessCurrency}</span>}
-                />
+          {/* Progressive Disclosure: Volumetric Dimensions & Fragile Handling */}
+          <div className="pt-2 border-t border-[var(--atr-divider)]">
+            <button
+              type="button"
+              aria-expanded={showVolumetricOptions}
+              onClick={() => setShowVolumetricOptions((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-3 py-2 text-start cursor-pointer group"
+            >
+              <div className="min-w-0">
+                <span className="t-small font-semibold text-[var(--ink)] block">
+                  {isAr ? 'الأبعاد الحجمية والعناية الخاصة' : 'Dimensions Volumétriques & Manutention'}
+                </span>
+                <span className="t-cap text-[var(--muted)] block truncate">
+                  {formatDisclosureSummary(
+                    [
+                      `${lengthCm}×${widthCm}×${heightCm} cm`,
+                      volumetricDetails.usedVolumetric ? `Vol ${volumetricDetails.volumetricWeightKg} kg` : undefined,
+                      isFragile ? (isAr ? 'قابل للكسر' : 'Fragile') : undefined,
+                    ],
+                    isAr ? 'أبعاد قياسية (25×20×10 سم)' : 'Dimensions standard'
+                  )}
+                </span>
               </div>
-            </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] transition-transform duration-200 ${showVolumetricOptions ? 'rotate-180' : ''}`}
+              />
+            </button>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 t-cap text-white/80 pt-1">
-              <div>
-                <span className="text-white/75 block">Frais Livraison (Franchise {effectiveRule.baseWeightKg} kg):</span>
-                <span className="tabular-nums font-semibold text-white">{formatMoney(tariffCalc.totalDeliveryFeeDzd, businessCurrency)}</span>
+            {showVolumetricOptions && (
+              <div className="pt-2 space-y-3">
+                <div className="grid grid-cols-3 gap-2 t-cap">
+                  <LabelInput
+                    label="Longueur (cm)"
+                    type="number"
+                    value={lengthCm}
+                    onChange={setLengthCm}
+                  />
+                  <LabelInput
+                    label="Largeur (cm)"
+                    type="number"
+                    value={widthCm}
+                    onChange={setWidthCm}
+                  />
+                  <LabelInput
+                    label="Hauteur (cm)"
+                    type="number"
+                    value={heightCm}
+                    onChange={setHeightCm}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 t-cap text-[var(--muted)]">
+                  <span className="tabular-nums">
+                    Vol: {volumetricDetails.volumetricWeightKg} kg vs Réel: {volumetricDetails.actualWeightKg} kg
+                    {volumetricDetails.usedVolumetric ? (isAr ? ' (حجمي)' : ' (Volumétrique retenu)') : ''}
+                  </span>
+                </div>
+                <label className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--atr-divider)] cursor-pointer select-none">
+                  <span className="t-cap font-medium text-[var(--ink)]">
+                    {isAr
+                      ? `معاملة خاصة (طرد قابل للكسر / هش +${formatMoney(effectiveRule.fragileHandlingSurchargeDzd, businessCurrency)})`
+                      : `Manutention Fragile (+${formatMoney(effectiveRule.fragileHandlingSurchargeDzd, businessCurrency)})`}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={isFragile}
+                    onChange={(e) => setIsFragile(e.target.checked)}
+                    className="w-4 h-4 accent-[var(--pri)] cursor-pointer"
+                  />
+                </label>
               </div>
-              <div>
-                <span className="text-white/75 block">Timbre Art. 317:</span>
-                <span className="tabular-nums font-semibold text-amber-400">+{formatMoney(tariffCalc.stampDutyDzd, businessCurrency)}</span>
-              </div>
-              <div>
-                <span className="text-white/75 block">Net Client au pas de porte:</span>
-                <span className="tabular-nums font-semibold text-emerald-400">{formatMoney(tariffCalc.totalRecipientPayableDzd, businessCurrency)}</span>
-              </div>
+            )}
+          </div>
+        </form>
+
+        {/* Pinned Footer with Focal COD Breakdown & Primary CTA */}
+        <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-4">
+            <div>
+              <span className="t-cap text-[var(--muted)] block">
+                {isAr ? `التوصيل (${effectiveRule.baseWeightKg}kg)` : `Livraison (${effectiveRule.baseWeightKg} kg)`}
+              </span>
+              <span className="t-small font-semibold tabular-nums text-[var(--ink)]">
+                {formatMoney(tariffCalc.totalDeliveryFeeDzd, businessCurrency)}
+              </span>
+            </div>
+            <div>
+              <span className="t-cap text-[var(--muted)] block">Timbre Art. 317</span>
+              <span className="t-small font-semibold tabular-nums text-[var(--warn-fg)]">
+                +{formatMoney(tariffCalc.stampDutyDzd, businessCurrency)}
+              </span>
+            </div>
+            <div>
+              <span className="t-cap text-[var(--muted)] block">
+                {isAr ? 'الصافي عند التسليم' : 'Net Client Porte'}
+              </span>
+              <span className="t-label font-semibold tabular-nums text-[var(--brand-text)]">
+                {formatMoney(tariffCalc.totalRecipientPayableDzd, businessCurrency)}
+              </span>
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)] shrink-0">
+          <div className="flex items-center gap-2 ms-auto">
             <AtriumButton variant="ghost" size="sm" type="button" onClick={onClose}>
               {isAr ? 'إلغاء' : 'Annuler'}
             </AtriumButton>
-            <AtriumButton variant="primary" size="sm" type="submit">
+            <AtriumButton variant="primary" size="sm" type="submit" form="logistics-shipment-form">
               {isAr ? 'حفظ وإصدار الباركود' : 'Enregistrer & Éditer AWB'}
             </AtriumButton>
           </div>
-        </form>
+        </div>
       </div>
     </KineticModalShell>
   );

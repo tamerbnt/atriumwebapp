@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Receipt, Printer, Stamp, Download, FileCode2, Share2 } from 'lucide-react';
+import { X, Receipt, Printer, Stamp, Download, FileCode2, Share2, ChevronDown } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -34,6 +34,7 @@ import { formatMoney } from '../../../utils/rules';
 import { useAtriumActions } from '../../../services/store';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 interface QuittanceModalProps {
   isOpen: boolean;
@@ -67,6 +68,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   const [notes, setNotes] = useState('');
   const [signedToken, setSignedToken] = useState<string>('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [showExtraDetails, setShowExtraDetails] = useState(false);
 
   const {
     account,
@@ -279,70 +281,32 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
       scrimClassName="bg-black/60"
       ariaLabel="Encaissement & Quittance de Loyer"
     >
-      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-[var(--ink)]">
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
-          <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold">
+      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-hidden print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col text-[var(--ink)]">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
+          <div className="flex items-center gap-3 min-w-0">
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
               <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div>
-              <h2 className="t-dialog font-semibold">{isAr ? 'تحصيل وإصدار وصل الإيجار' : isEn ? 'Rent Collection & Receipt' : 'Encaissement & Quittance de Loyer'}</h2>
-              <p className="t-cap text-[var(--muted)] tabular-nums">
+            <div className="min-w-0">
+              <h2 className="t-dialog font-semibold truncate">{isAr ? 'تحصيل وإصدار وصل الإيجار' : isEn ? 'Rent Collection & Receipt' : 'Encaissement & Quittance de Loyer'}</h2>
+              <p className="t-cap text-[var(--muted)] tabular-nums truncate">
                 {previewQuittanceCode} · {isAr ? `الاستحقاق يوم ${quittanceBillingDay} من الشهر` : isEn ? `Rent due day ${quittanceBillingDay}` : `Appel de loyer le ${quittanceBillingDay} du mois`}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 print:hidden">
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="xs"
-              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => void renderCardOrLabelPngBlob(buildQuittanceCardParams()).then((b) => downloadBlobFile(b, `${previewQuittanceCode.toLowerCase()}.png`))}
-            >
-              PNG
-            </AtriumButton>
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="xs"
-              icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildQuittanceCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `${previewQuittanceCode.toLowerCase()}.svg`)}
-            >
-              SVG
-            </AtriumButton>
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="xs"
-              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setShareOpen(true)}
-            >
-              {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
-            </AtriumButton>
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="xs"
-              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => { if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); }}
-            >
-              {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
-            </AtriumButton>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fermer"
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-            >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            data-sq="ctl-sm"
+            data-sq-border="none"
+            className="p-2 rounded-full text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form id="quittance-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 print:p-0 print:overflow-visible">
           <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           <LabelSelect
             label="Bail Locatif Concerné"
@@ -484,30 +448,98 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
             )}
           </div>
 
-          <div className="print:hidden space-y-4">
-            <EntityAttachmentsPod
-              entityType="re_lease"
-              entityId={activeLease?.id}
-              entityLabel={activeLease?.propertyTitle || previewQuittanceCode}
-              compact
-            />
-            <LabelInput
-              label="Notes de Paiement & Référence Reçu"
-              value={notes}
-              onChange={setNotes}
-              placeholder="Ex: Paiement reçu en agence le 02 du mois, aucun arriéré restant..."
-            />
+          <div className="print:hidden pt-3 border-t border-[var(--atr-divider)]">
+            <button
+              type="button"
+              aria-expanded={showExtraDetails}
+              onClick={() => setShowExtraDetails((p) => !p)}
+              className="w-full flex items-center justify-between gap-2 text-start py-1 cursor-pointer group"
+            >
+              <div className="min-w-0">
+                <div className="t-small font-semibold text-[var(--ink)] group-hover:text-[var(--brand-text)] transition-colors">
+                  {isAr ? 'المرفقات والملاحظات' : isEn ? 'Attachments & Payment Notes' : 'Justificatifs & Notes de Paiement'}
+                </div>
+                {!showExtraDetails && (
+                  <div className="t-cap text-[var(--muted)] truncate">
+                    {formatDisclosureSummary([notes.trim() ? 'Note' : '', activeLease?.id ? 'Bail lié' : ''])}
+                  </div>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] transition-transform ${showExtraDetails ? 'rotate-180' : ''}`}
+              />
+            </button>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--atr-divider)]">
-              <AtriumButton variant="secondary" onClick={onClose} type="button">
-                Annuler
-              </AtriumButton>
-              <AtriumButton variant="primary" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} type="submit">
-                {partialCalc.isPartial ? 'Encaisser Paiement Partiel' : 'Encaisser & Émettre Quittance'}
-              </AtriumButton>
-            </div>
+            {showExtraDetails && (
+              <div className="pt-3 space-y-4">
+                <EntityAttachmentsPod
+                  entityType="re_lease"
+                  entityId={activeLease?.id}
+                  entityLabel={activeLease?.propertyTitle || previewQuittanceCode}
+                  compact
+                />
+                <LabelInput
+                  label="Notes de Paiement & Référence Reçu"
+                  value={notes}
+                  onChange={setNotes}
+                  placeholder="Ex: Paiement reçu en agence le 02 du mois, aucun arriéré restant..."
+                />
+              </div>
+            )}
           </div>
         </form>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--panel)] shrink-0 print:hidden">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => void renderCardOrLabelPngBlob(buildQuittanceCardParams()).then((b) => downloadBlobFile(b, `${previewQuittanceCode.toLowerCase()}.png`))}
+            >
+              PNG
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildQuittanceCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `${previewQuittanceCode.toLowerCase()}.svg`)}
+            >
+              SVG
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setShareOpen(true)}
+            >
+              {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => { if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); }}
+            >
+              {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
+            </AtriumButton>
+          </div>
+          <div className="flex items-center gap-2">
+            <AtriumButton variant="ghost" size="sm" onClick={onClose} type="button">
+              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+            </AtriumButton>
+            <AtriumButton variant="primary" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} type="submit" form="quittance-form">
+              {partialCalc.isPartial ? 'Encaisser Paiement Partiel' : 'Encaisser & Émettre Quittance'}
+            </AtriumButton>
+          </div>
+        </div>
       </div>
     </KineticModalShell>
     <ShareArtifactModal

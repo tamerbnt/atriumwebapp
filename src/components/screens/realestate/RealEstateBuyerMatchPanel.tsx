@@ -190,48 +190,66 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
         )}
       </div>
 
-      <KineticModalShell isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+      <KineticModalShell
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/60"
+        ariaLabel={L('New Buyer Search Profile', 'Nouveau Profil Acquéreur', 'طلب مشتري جديد')}
+      >
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
+        >
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('New Buyer Search Profile', 'Nouveau Profil Acquéreur', 'طلب مشتري جديد')}</h2>
-            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveBuyer} className="space-y-3 t-cap">
+          <form id="buyer-profile-form" onSubmit={handleSaveBuyer} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
             <div className="grid grid-cols-2 gap-3">
               <LabelInput label={L('Full Name *', 'Nom complet *', 'الاسم *')} value={clientFullName} onChange={setClientFullName} required />
               <LabelInput label={L('Phone *', 'Téléphone *', 'الهاتف *')} value={clientPhone} onChange={setClientPhone} required />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <LabelInput label={L('Wilaya', 'Wilaya', 'الولاية')} value={targetWilaya} onChange={setTargetWilaya} />
-              <LabelInput label={L('Commune', 'Commune', 'البلدية')} value={targetCommune} onChange={setTargetCommune} />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <LabelSelect
-                label={L('Type', 'Type', 'النوع')}
-                value={propertyType}
-                onChange={(v) => setPropertyType(v as BuyerDemandProfile['propertyType'])}
-                options={[
-                  { value: 'Apartment', label: 'Appartement' },
-                  { value: 'Villa', label: 'Villa' },
-                  { value: 'Office', label: 'Bureau' },
-                  { value: 'Commercial', label: 'Commercial' },
-                  { value: 'Land', label: 'Terrain' },
-                ]}
-              />
-              <LabelInput type="number" label={L('Max Budget (DZD)', 'Budget Max (DA)', 'الميزانية')} value={maxBudgetDzd} onChange={setMaxBudgetDzd} />
-              <LabelInput type="number" label={L('Min m²', 'Surface Min m²', 'المساحة')} value={minSurfaceM2} onChange={setMinSurfaceM2} />
-            </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">
-                {L('Save Buyer', 'Enregistrer', 'حفظ')}
-              </AtriumButton>
+            <div className="border-t border-[var(--atr-divider)] pt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <LabelInput label={L('Wilaya', 'Wilaya', 'الولاية')} value={targetWilaya} onChange={setTargetWilaya} />
+                <LabelInput label={L('Commune', 'Commune', 'البلدية')} value={targetCommune} onChange={setTargetCommune} />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <LabelSelect
+                  label={L('Type', 'Type', 'النوع')}
+                  value={propertyType}
+                  onChange={(v) => setPropertyType(v as BuyerDemandProfile['propertyType'])}
+                  options={[
+                    { value: 'Apartment', label: 'Appartement' },
+                    { value: 'Villa', label: 'Villa' },
+                    { value: 'Office', label: 'Bureau' },
+                    { value: 'Commercial', label: 'Commercial' },
+                    { value: 'Land', label: 'Terrain' },
+                  ]}
+                />
+                <LabelInput type="number" label={L('Max Budget (DZD)', 'Budget Max (DA)', 'الميزانية')} value={maxBudgetDzd} onChange={setMaxBudgetDzd} />
+                <LabelInput type="number" label={L('Min m²', 'Surface Min m²', 'المساحة')} value={minSurfaceM2} onChange={setMinSurfaceM2} />
+              </div>
             </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </AtriumButton>
+            <AtriumButton type="submit" form="buyer-profile-form" variant="primary" size="sm">
+              {L('Save Buyer', 'Enregistrer', 'حفظ')}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
     </ScreenPod>

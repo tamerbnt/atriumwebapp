@@ -6,6 +6,7 @@ import {
   ArrowRightLeft,
   Building2,
   CheckCircle2,
+  ChevronDown,
   GitBranch,
   ShieldAlert,
   Sparkles,
@@ -38,6 +39,7 @@ import {
 } from '../../utils/workspaceEngine';
 import { TERMINOLOGY_STORE } from '../../utils/rules';
 import { getCategoryFiscalDefaults } from '../../utils/businessConfig';
+import { formatDisclosureSummary } from '../../utils/modalDisclosure';
 
 const CATEGORY_ORDER: BusinessCategory[] = [
   'membership_session',
@@ -170,6 +172,7 @@ export const TenantLifecycleModal: React.FC = () => {
   const [impact, setImpact] = useState<TenantDeletionImpact | null>(null);
   const [confirmNameText, setConfirmNameText] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [showAdvancedTenantFields, setShowAdvancedTenantFields] = useState(false);
 
   const editBusiness = useMemo(
     () => businesses.find((b) => b.id === (modalState?.businessId || currentBusinessId)),
@@ -193,6 +196,7 @@ export const TenantLifecycleModal: React.FC = () => {
     setCreatedPrompt(null);
     setFormError(null);
     setConfirmNameText('');
+    setShowAdvancedTenantFields(false);
 
     if (mode === 'create_business') {
       setBizName('');
@@ -573,32 +577,71 @@ export const TenantLifecycleModal: React.FC = () => {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <LabelInput
-              label={txt(language, 'Main Branch Name', 'Nom de la succursale principale', 'اسم الفرع الرئيسي')}
-              value={mainBranchName}
-              onChange={setMainBranchName}
-              placeholder={bizName ? `${bizName} — Main` : ''}
-            />
-            <LabelInput
-              label={txt(language, 'Main Branch Code', 'Code succursale principale', 'رمز الفرع الرئيسي')}
-              value={mainBranchCode}
-              onChange={setMainBranchCode}
-              placeholder="HQ-01"
-            />
-          </div>
+          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedTenantFields((v) => !v)}
+              aria-expanded={showAdvancedTenantFields}
+              className="w-full flex items-center justify-between gap-[var(--s3,12px)] text-start py-[var(--s1,4px)] cursor-pointer group"
+            >
+              <div className="min-w-0 flex flex-col gap-[2px]">
+                <span className="t-small font-semibold text-[var(--ink)]">
+                  {txt(language, 'Main Branch & Contact Details', 'Succursale principale & Coordonnées', 'الفرع الرئيسي ومعلومات الاتصال')}
+                </span>
+                {!showAdvancedTenantFields && (
+                  <span className="t-cap text-[var(--muted)] truncate">
+                    {formatDisclosureSummary(
+                      [
+                        { label: txt(language, 'Branch', 'Succ.', 'الفرع'), value: mainBranchName },
+                        { label: txt(language, 'Code', 'Code', 'الرمز'), value: mainBranchCode },
+                        { label: txt(language, 'Address', 'Adresse', 'العنوان'), value: bizAddress },
+                        { label: txt(language, 'Phone', 'Tél', 'الهاتف'), value: bizPhone },
+                      ],
+                      txt(language, 'Branch name, HQ code, city & phone (optional)', 'Nom, code HQ-01, adresse & téléphone (optionnel)', 'اسم الفرع والرمز والعنوان والهاتف (اختياري)'),
+                      3
+                    )}
+                  </span>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform duration-200 ${showAdvancedTenantFields ? 'rotate-180' : ''}`}
+              />
+            </button>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <LabelInput
-              label={txt(language, 'City / Address', 'Adresse / Ville', 'العنوان / المدينة')}
-              value={bizAddress}
-              onChange={setBizAddress}
-            />
-            <LabelInput
-              label={txt(language, 'Phone', 'Téléphone', 'رقم الهاتف')}
-              value={bizPhone}
-              onChange={setBizPhone}
-            />
+            {showAdvancedTenantFields && (
+              <div className="flex flex-col gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <LabelInput
+                    label={txt(language, 'Main Branch Name', 'Nom de la succursale principale', 'اسم الفرع الرئيسي')}
+                    value={mainBranchName}
+                    onChange={setMainBranchName}
+                    placeholder={bizName ? `${bizName} — Main` : ''}
+                  />
+                  <LabelInput
+                    label={txt(language, 'Main Branch Code', 'Code succursale principale', 'رمز الفرع الرئيسي')}
+                    value={mainBranchCode}
+                    onChange={setMainBranchCode}
+                    placeholder="HQ-01"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <LabelInput
+                    label={txt(language, 'City / Address', 'Adresse / Ville', 'العنوان / المدينة')}
+                    value={bizAddress}
+                    onChange={setBizAddress}
+                  />
+                  <LabelInput
+                    label={txt(language, 'Phone', 'Téléphone', 'رقم الهاتف')}
+                    value={bizPhone}
+                    onChange={setBizPhone}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {formError && (
@@ -607,7 +650,7 @@ export const TenantLifecycleModal: React.FC = () => {
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5">
             <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
               {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
             </AtriumButton>
@@ -649,15 +692,13 @@ export const TenantLifecycleModal: React.FC = () => {
             />
           </div>
           {formError && <p className="text-xs text-[var(--atr-danger)]">{formError}</p>}
-          <div className="flex items-center justify-between gap-2 pt-2">
-            <div className="flex items-center gap-2 ms-auto">
-              <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
-                {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
-              </AtriumButton>
-              <AtriumButton type="submit" variant="primary">
-                {txt(language, 'Save Changes', 'Enregistrer', 'حفظ التغييرات')}
-              </AtriumButton>
-            </div>
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
+            <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
+              {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
+            </AtriumButton>
+            <AtriumButton type="submit" variant="primary">
+              {txt(language, 'Save Changes', 'Enregistrer', 'حفظ التغييرات')}
+            </AtriumButton>
           </div>
         </form>
       ) : mode === 'create_branch' ? (
@@ -709,33 +750,71 @@ export const TenantLifecycleModal: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <LabelInput
-              label={txt(language, 'Address', 'Adresse', 'العنوان')}
-              value={branchAddress}
-              onChange={setBranchAddress}
-            />
-            <LabelInput
-              label={txt(language, 'Phone', 'Téléphone', 'الهاتف')}
-              value={branchPhone}
-              onChange={setBranchPhone}
-            />
-          </div>
+          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedTenantFields((v) => !v)}
+              aria-expanded={showAdvancedTenantFields}
+              className="w-full flex items-center justify-between gap-[var(--s3,12px)] text-start py-[var(--s1,4px)] cursor-pointer group"
+            >
+              <div className="min-w-0 flex flex-col gap-[2px]">
+                <span className="t-small font-semibold text-[var(--ink)]">
+                  {txt(language, 'Contact & Template Cloning', 'Coordonnées & Clonage de configuration', 'الاتصال ونسخ الإعدادات')}
+                </span>
+                {!showAdvancedTenantFields && (
+                  <span className="t-cap text-[var(--muted)] truncate">
+                    {formatDisclosureSummary(
+                      [
+                        { label: txt(language, 'Address', 'Adresse', 'العنوان'), value: branchAddress },
+                        { label: txt(language, 'Phone', 'Tél', 'الهاتف'), value: branchPhone },
+                        { label: txt(language, 'Clone', 'Cloner', 'نسخ'), active: Boolean(cloneFromBranchId) },
+                      ],
+                      txt(language, 'Address, phone & clone settings (optional)', 'Adresse, téléphone & clonage (optionnel)', 'العنوان والهاتف ونسخ الإعدادات (اختياري)'),
+                      3
+                    )}
+                  </span>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform duration-200 ${showAdvancedTenantFields ? 'rotate-180' : ''}`}
+              />
+            </button>
 
-          {getActiveBranches(branches, targetBizId).length > 0 && (
-            <LabelSelect
-              label={txt(language, 'Clone Plans / Settings From', 'Cloner la configuration depuis', 'نسخ الإعدادات من')}
-              value={cloneFromBranchId}
-              onChange={setCloneFromBranchId}
-              options={[
-                { value: '', label: txt(language, 'Start clean', 'Démarrer à vide', 'بدء جديد') },
-                ...getActiveBranches(branches, targetBizId).map((br) => ({
-                  value: br.id,
-                  label: `${br.name} (${br.code || '—'})`,
-                })),
-              ]}
-            />
-          )}
+            {showAdvancedTenantFields && (
+              <div className="flex flex-col gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <LabelInput
+                    label={txt(language, 'Address', 'Adresse', 'العنوان')}
+                    value={branchAddress}
+                    onChange={setBranchAddress}
+                  />
+                  <LabelInput
+                    label={txt(language, 'Phone', 'Téléphone', 'الهاتف')}
+                    value={branchPhone}
+                    onChange={setBranchPhone}
+                  />
+                </div>
+
+                {getActiveBranches(branches, targetBizId).length > 0 && (
+                  <LabelSelect
+                    label={txt(language, 'Clone Plans / Settings From', 'Cloner la configuration depuis', 'نسخ الإعدادات من')}
+                    value={cloneFromBranchId}
+                    onChange={setCloneFromBranchId}
+                    options={[
+                      { value: '', label: txt(language, 'Start clean', 'Démarrer à vide', 'بدء جديد') },
+                      ...getActiveBranches(branches, targetBizId).map((br) => ({
+                        value: br.id,
+                        label: `${br.name} (${br.code || '—'})`,
+                      })),
+                    ]}
+                  />
+                )}
+              </div>
+            )}
+          </div>
 
           {formError && (
             <p className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
@@ -743,7 +822,7 @@ export const TenantLifecycleModal: React.FC = () => {
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5">
             <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
               {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
             </AtriumButton>
@@ -811,7 +890,7 @@ export const TenantLifecycleModal: React.FC = () => {
             </div>
           )}
           {formError && <p className="text-xs text-[var(--atr-danger)]">{formError}</p>}
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5">
             <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
               {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
             </AtriumButton>

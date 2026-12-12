@@ -138,9 +138,9 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 			ariaLabel={isAr ? 'تسليم الطرد للزبون بالمكتب (Stop-Desk)' : 'Remise Colis au Guichet Stop-Desk'}
 		>
 			{shipment && (
-				<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] flex flex-col">
-					<div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
-						<div className="flex items-center gap-2">
+				<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+					<div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
+						<div className="flex items-center gap-2.5">
 							<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-semibold"><KeyRound size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 							<div>
 								<h3 className="font-semibold t-card text-[var(--ink)]">
@@ -154,24 +154,26 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 						</div>
 						<button type="button" aria-label={isAr ? 'إغلاق' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 					</div>
-					<div data-sq="card" data-sq-border="none" className="p-4 bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between">
-						<div className="flex items-center gap-2">
-							<span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><Package size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-							<div>
-								<span className="t-small text-amber-700 dark:text-amber-300 font-medium block">{isAr ? 'موقع الطرد على الرف' : 'Emplacement Rayonnage'}</span>
-								<span className="t-card font-semibold tabular-nums text-amber-900 dark:text-amber-200">{shipment.stopDeskShelfCode || 'RACK-A-01'}</span>
+
+					<form id="logistics-stopdesk-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+						<div data-sq="card" data-sq-border="none" className="p-4 bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between">
+							<div className="flex items-center gap-2">
+								<span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><Package size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+								<div>
+									<span className="t-small text-amber-700 dark:text-amber-300 font-medium block">{isAr ? 'موقع الطرد على الرف' : 'Emplacement Rayonnage'}</span>
+									<span className="t-card font-semibold tabular-nums text-amber-900 dark:text-amber-200">{shipment.stopDeskShelfCode || 'RACK-A-01'}</span>
+								</div>
+							</div>
+							<div className="text-end">
+								<span className="t-cap text-[var(--muted)] block">{isAr ? 'الوزن الإجمالي' : 'Poids Colis'}</span>
+								<span className="t-label font-semibold tabular-nums text-[var(--ink)]">
+									{shipment.weightKg}
+									{' kg'}
+								</span>
 							</div>
 						</div>
-						<div className="text-right">
-							<span className="t-cap text-[var(--muted)] block">{isAr ? 'الوزن الإجمالي' : 'Poids Colis'}</span>
-							<span className="t-label font-semibold tabular-nums text-[var(--ink)]">
-								{shipment.weightKg}
-								{' kg'}
-							</span>
-						</div>
-					</div>
-					<form onSubmit={handleSubmit} className="overflow-y-auto flex-1 space-y-4 pr-1">
-						<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-1">
+
+						<div className="pt-1 pb-3 border-b border-[var(--atr-divider)] space-y-0.5">
 							<div className="t-label font-semibold text-[var(--ink)]">{shipment.recipientName}</div>
 							<div className="t-cap text-[var(--muted)]">
 								{shipment.recipientPhone}
@@ -179,6 +181,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 								{shipment.destinationWilaya}
 							</div>
 						</div>
+
 						<div className="space-y-1.5">
 							<LabelInput
 								label={isAr ? 'رمز التحقق السري للعميل (OTP)' : 'Code de Retrait OTP (Client)'}
@@ -202,7 +205,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 									<button
 										type="button"
 										onClick={() => setShowManagerUnlock((v) => !v)}
-										className="text-[var(--brand-text)] hover:underline font-medium"
+										className="text-[var(--brand-text)] hover:underline font-medium cursor-pointer"
 									>
 										{isAr ? 'تفويض المشرف' : 'Autorisation Superviseur'}
 									</button>
@@ -252,28 +255,30 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 								</div>
 							</div>
 						)}
+					</form>
 
-						<div data-sq="card" data-sq-border="none" data-surface="dark" className="p-4 bg-[var(--hero)] text-[var(--hero-t)] space-y-2">
-							<div className="flex justify-between t-cap text-white/80">
-								<span>{isAr ? 'مبلغ السلعة COD' : 'Montant Colis (COD)'}</span>
-								<span className="tabular-nums">{formatMoney(shipment.codAmountDzd, businessCurrency)}</span>
+					<div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-3">
+						<div className="flex items-center gap-4">
+							<div>
+								<span className="t-cap text-[var(--muted)] block">COD + Timbre</span>
+								<span className="t-cap tabular-nums text-[var(--ink)]">
+									{formatMoney(shipment.codAmountDzd, businessCurrency)} + {formatMoney(stampDuty, businessCurrency)}
+								</span>
 							</div>
-							<div className="flex justify-between t-cap text-white/80">
-								<span>{isAr ? 'طابع المادة 317 (نقداً)' : 'Droit de Timbre (Art. 317)'}</span>
-								<span className="tabular-nums">{formatMoney(stampDuty, businessCurrency)}</span>
-							</div>
-							<div className="pt-2 border-t border-white/[0.12] flex justify-between t-label font-semibold">
-								<span>{isAr ? 'إجمالي المقبوض من الزبون' : 'Net à Encaisser'}</span>
-								<span className="tabular-nums text-emerald-400">{formatMoney(totalToCollect, businessCurrency)}</span>
+							<div>
+								<span className="t-cap text-[var(--muted)] block">{isAr ? 'إجمالي المقبوض' : 'Net à Encaisser'}</span>
+								<span className="t-label font-semibold tabular-nums text-[var(--brand-text)]">
+									{formatMoney(totalToCollect, businessCurrency)}
+								</span>
 							</div>
 						</div>
-						<div className="flex items-center justify-between pt-2 border-t border-[var(--atr-divider)] shrink-0">
+						<div className="flex items-center gap-2 ms-auto">
 							<AtriumButton variant="ghost" size="sm" type="button" onClick={onClose}>{isAr ? 'إلغاء' : 'Annuler'}</AtriumButton>
-							<AtriumButton variant="primary" size="sm" type="submit" disabled={isLockedOut} icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
+							<AtriumButton variant="primary" size="sm" type="submit" form="logistics-stopdesk-form" disabled={isLockedOut} icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
 								{isAr ? 'تسليم الطرد وقبض المبلغ' : 'Valider la Remise'}
 							</AtriumButton>
 						</div>
-					</form>
+					</div>
 				</div>
 			)}
 		</KineticModalShell>

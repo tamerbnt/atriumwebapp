@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Scale, AlertTriangle, Shield, Globe } from 'lucide-react';
+import { X, Scale, AlertTriangle, Shield, Globe, ChevronDown } from 'lucide-react';
+import {
+  resolveInitialDisclosureState,
+  formatDisclosureSummary,
+} from '../../../utils/modalDisclosure';
 import {
   showToast,
   useAtriumSelector,
@@ -129,6 +133,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
   const [conflictOverrideReason, setConflictOverrideReason] = useState<string>(
     matterToEdit?.conflictOverrideReason || ''
   );
+  const [showAdvancedMatter, setShowAdvancedMatter] = useState<boolean>(false);
 
   useEffect(() => {
     if (matterToEdit) {
@@ -152,6 +157,16 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
       setIsArbitration(Boolean(matterToEdit.isArbitration));
       setPortalEnabled(Boolean(matterToEdit.portalEnabled));
       setConflictOverrideReason(matterToEdit.conflictOverrideReason || '');
+      setShowAdvancedMatter(
+        resolveInitialDisclosureState(true, [
+          matterToEdit.titleAr,
+          matterToEdit.clientNameAr,
+          matterToEdit.notes,
+          matterToEdit.isArbitration,
+          matterToEdit.portalEnabled,
+          matterToEdit.confidentialityLevel && matterToEdit.confidentialityLevel !== 'Internal',
+        ])
+      );
     } else {
       setTitle('');
       setTitleAr('');
@@ -171,6 +186,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
       setIsArbitration(false);
       setPortalEnabled(false);
       setConflictOverrideReason('');
+      setShowAdvancedMatter(false);
     }
   }, [matterToEdit, isOpen, defaultJurisdiction, defaultChamber]);
 
@@ -297,62 +313,72 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
     onClose();
   };
 
+  const parsedRetainerNum = parseFloat(retainer);
+  const hasValidRetainer = Number.isFinite(parsedRetainerNum) && parsedRetainerNum > 0;
+
   return (
-    <KineticModalShell isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-xl" zIndexClass="z-[9990]">
+    <KineticModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidthClass="max-w-xl"
+      zIndexClass="z-[9990]"
+      ariaLabel={
+        matterToEdit
+          ? isAr
+            ? 'تعديل ملف القضية'
+            : 'Modifier le Dossier Juridique'
+          : isAr
+          ? 'فتح ملف قضية جديدة'
+          : 'Ouverture de Dossier Juridique'
+      }
+    >
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
+        className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
       >
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-          <div className="flex items-center gap-2">
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
+              className="w-9 h-9 shrink-0 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
             >
               <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div>
-              <h2 className="t-card font-semibold text-[var(--ink)]">
-                {matterToEdit
-                  ? isAr
-                    ? 'تعديل ملف القضية'
-                    : 'Modifier le Dossier Juridique'
-                  : isAr
-                  ? 'فتح ملف قضية جديدة'
-                  : 'Ouverture de Dossier Juridique'}
-              </h2>
-            </div>
+            <h2 className="t-card font-semibold text-[var(--ink)] truncate">
+              {matterToEdit
+                ? isAr
+                  ? 'تعديل ملف القضية'
+                  : 'Modifier le Dossier Juridique'
+                : isAr
+                ? 'فتح ملف قضية جديدة'
+                : 'Ouverture de Dossier Juridique'}
+            </h2>
           </div>
           <button
             type="button"
             data-no-liquid="true"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
-            className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
+            className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 t-cap">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <LabelInput
-              label={isAr ? 'عنوان القضية (فرنسية)' : 'Intitulé du Dossier (Français)'}
-              value={title}
-              onChange={setTitle}
-              placeholder="ex: Recouvrement créance SARL Atlas c/ BTP"
-              required
-            />
-            <LabelInput
-              label={isAr ? 'عنوان القضية (عربية - إلزامي للمحكمة)' : 'Intitulé en Arabe (Tribunal)'}
-              value={titleAr}
-              onChange={setTitleAr}
-              placeholder="مثال: تحصيل دين تجاري ضد ش.ذ.أ"
-              className="text-right"
-            />
-          </div>
+        <form
+          id="legal-matter-form"
+          onSubmit={handleSubmit}
+          className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap"
+        >
+          <LabelInput
+            label={isAr ? 'عنوان القضية (فرنسية) *' : 'Intitulé du Dossier (Français) *'}
+            value={title}
+            onChange={setTitle}
+            placeholder="ex: Recouvrement créance SARL Atlas c/ BTP"
+            required
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <LabelSelect
@@ -367,171 +393,198 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
                 { value: 'Administrative', label: isAr ? 'إداري وصفقات عمومية' : 'Administratif & Marchés' },
               ]}
             />
-            <div className="space-y-1">
-              <LabelInput
-                label={isAr ? `المبلغ المبدئي للأتعاب (${businessCurrency})` : `Convention d'Honoraires (${businessCurrency})`}
-                type="number"
-                placeholder="200000"
-                value={retainer}
-                onChange={setRetainer}
-                required
-              />
-              {Number.isFinite(parseFloat(retainer)) && parseFloat(retainer) > 0 && (
-                <div className="t-small text-[var(--muted)] tabular-nums">
-                  {isAr
-                    ? `التسبيق الافتراضي (${defaultRetainerPercent}%): `
-                    : `Provision initiale (${defaultRetainerPercent}%): `}
-                  <span className="font-semibold text-[var(--brand-text)]">
-                    {formatMoney(Math.round(parseFloat(retainer) * (defaultRetainerPercent / 100)), businessCurrency)}
-                  </span>
-                </div>
-              )}
-            </div>
+            <LabelInput
+              label={isAr ? `المبلغ المبدئي للأتعاب (${businessCurrency}) *` : `Convention d'Honoraires (${businessCurrency}) *`}
+              type="number"
+              placeholder="200000"
+              value={retainer}
+              onChange={setRetainer}
+              required
+            />
           </div>
 
-          <div
-            data-sq="ctl"
-            data-sq-border="none"
-            className="p-4 bg-[var(--panel)] space-y-3"
-          >
+          <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <LabelInput
-                label={isAr ? 'اسم الموكل (فرنسية)' : 'Nom du Client (Français)'}
+                label={isAr ? 'اسم الموكل (فرنسية) *' : 'Nom du Client (Français) *'}
                 value={clientName}
                 onChange={setClientName}
                 placeholder="ex: SARL Atlas"
                 required
               />
               <LabelInput
-                label={isAr ? 'اسم الموكل (عربية)' : 'Nom du Client (Arabe)'}
-                value={clientNameAr}
-                onChange={setClientNameAr}
-                placeholder="مثال: شركة أطلس ذ.م.م"
-                className="text-right"
-              />
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <LabelInput
                 label={isAr ? 'الهاتف' : 'Téléphone'}
                 value={clientPhone}
                 onChange={setClientPhone}
                 placeholder="0555 00 00 00"
               />
+            </div>
+            <LabelInput
+              label={isAr ? 'الرقم التعريفي الوطني (NIN/NIF)' : 'Identifiant National (NIN 18 / NIF 15)'}
+              value={clientNinOrNif}
+              onChange={setClientNinOrNif}
+              placeholder="197516010045678912"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <LabelInput
-                label={isAr ? 'الرقم التعريفي الوطني (NIN/NIF)' : 'Identifiant National (NIN 18 / NIF 15)'}
-                value={clientNinOrNif}
-                onChange={setClientNinOrNif}
-                placeholder="197516010045678912"
+                label={isAr ? 'الطرف الخصم' : 'Partie Adverse'}
+                value={adverseParty}
+                onChange={setAdverseParty}
+                placeholder="ex: SPA BTP Méditerranée"
+              />
+              <LabelInput
+                label={isAr ? 'المحكمة المختصة' : 'Juridiction / Tribunal'}
+                value={jurisdiction}
+                onChange={setJurisdiction}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <LabelInput
+                label={isAr ? 'الغرفة أو القسم' : 'Chambre / Section'}
+                value={chamber}
+                onChange={setChamber}
+              />
+              <LabelInput
+                type="date"
+                label={isAr ? 'تاريخ الجلسة القادمة' : 'Prochaine Audience'}
+                value={hearingDate}
+                onChange={setHearingDate}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <LabelInput
-              label={isAr ? 'الطرف الخصم' : 'Partie Adverse'}
-              value={adverseParty}
-              onChange={setAdverseParty}
-              placeholder="ex: SPA BTP Méditerranée"
-            />
-            <LabelInput
-              label={isAr ? 'المحكمة المختصة' : 'Juridiction / Tribunal'}
-              value={jurisdiction}
-              onChange={setJurisdiction}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <LabelInput
-              label={isAr ? 'الغرفة أو القسم' : 'Chambre / Section'}
-              value={chamber}
-              onChange={setChamber}
-            />
-            <LabelInput
-              type="date"
-              label={isAr ? 'تاريخ الجلسة القادمة' : 'Prochaine Audience'}
-              value={hearingDate}
-              onChange={setHearingDate}
-            />
-          </div>
-
-          <LabelInput
-            label={isAr ? 'ملاحظات وتوجيهات الاستراتيجية القانونية' : 'Notes & Stratégie Juridique'}
-            value={notes}
-            onChange={setNotes}
-            placeholder="Éléments clés, pièces manquantes..."
-          />
-
-          <div
-            data-sq="ctl"
-            data-sq-border="none"
-            className="p-4 bg-[var(--panel)] space-y-3"
-          >
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Shield size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-              <span>{isAr ? 'السرية، التحكيم وبوابة الموكل' : 'Confidentialité, Arbitrage & Portail Client'}</span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
-              <LabelSelect
-                label={isAr ? 'مستوى السرية' : 'Niveau de Confidentialité'}
-                value={confidentialityLevel}
-                onChange={(v) => setConfidentialityLevel(extractStr(v) as LegalConfidentialityLevel)}
-                options={[
-                  { value: 'PublicClient', label: isAr ? 'عام للموكل (Portail)' : 'PublicClient (Portail Client)' },
-                  { value: 'Internal', label: isAr ? 'داخلي بالمكتب' : 'Internal (Cabinet)' },
-                  { value: 'Restricted', label: isAr ? 'مقيد لأدوار محددة' : 'Restricted (Rôles autorisés)' },
-                  { value: 'SecretDefense', label: isAr ? 'سر الدفاع المهني' : 'SecretDefense (Secret Défense)' },
-                  { value: 'NotarialMinute', label: isAr ? 'أصل توثيقي' : 'NotarialMinute (Minute Notariale)' },
-                ]}
-              />
-
-              <div className="flex flex-col gap-2 pb-1">
-                <label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isArbitration}
-                    onChange={(e) => setIsArbitration(e.target.checked)}
-                    className="rounded border-stone-300 accent-[var(--pri)] text-[var(--pri)]"
-                  />
-                  <span>{isAr ? 'ملف تحكيم تجاري / دولي' : 'Procédure Arbitrale (CCI / CACI)'}</span>
-                </label>
-
-                <label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={portalEnabled}
-                    onChange={(e) => setPortalEnabled(e.target.checked)}
-                    className="rounded border-stone-300 accent-[var(--pri)] text-[var(--pri)]"
-                  />
-                  <span className="inline-flex items-center gap-1">
-                    <Globe size={20} strokeWidth={1.8} aria-hidden="true" />
-                    {isAr ? 'تفعيل رابط متابعة الموكل' : 'Activer Lien Portail Client'}
+          <div className="pt-3 border-t border-[var(--atr-divider)]">
+            <button
+              type="button"
+              aria-expanded={showAdvancedMatter}
+              onClick={() => setShowAdvancedMatter((v) => !v)}
+              className="w-full flex items-center justify-between py-1.5 text-start cursor-pointer"
+            >
+              <div className="min-w-0">
+                <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
+                  <Shield size={16} strokeWidth={1.8} aria-hidden="true" className="text-[var(--brand-text)] shrink-0" />
+                  <span>
+                    {isAr
+                      ? 'العناوين بالعربية، السرية وبوابة الموكل'
+                      : 'Intitulés Arabes, Notes & Confidentialité / Portail'}
                   </span>
-                </label>
+                </span>
+                {!showAdvancedMatter && (
+                  <span className="t-cap text-[var(--muted)] truncate block">
+                    {formatDisclosureSummary(
+                      [
+                        { label: isAr ? 'السرية' : 'Accès', active: confidentialityLevel !== 'Internal', value: confidentialityLevel },
+                        { label: isAr ? 'عربي' : 'Arabe', active: Boolean(titleAr.trim() || clientNameAr.trim()) },
+                        { label: isAr ? 'تحكيم' : 'Arbitrage', active: isArbitration },
+                        { label: isAr ? 'بوابة' : 'Portail', active: portalEnabled },
+                        { label: isAr ? 'ملاحظات' : 'Notes', active: Boolean(notes.trim()) },
+                      ],
+                      isAr ? 'خيارات متقدمة (سرية داخلية، بدون بوابة)' : 'Optionnel : intitulés arabes, notes, confidentialité & portail'
+                    )}
+                  </span>
+                )}
               </div>
-            </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] transition-transform ${showAdvancedMatter ? 'rotate-180' : ''}`}
+              />
+            </button>
 
-            {(confidentialityLevel === 'Restricted' || confidentialityLevel === 'SecretDefense') && (
-              <div className="space-y-1.5 pt-1">
-                <div className="text-[11px] font-medium text-[var(--muted)]">
-                  {isAr ? 'الأدوار المخولة بالاطلاع :' : 'Rôles autorisés à consulter ce dossier :'}
+            {showAdvancedMatter && (
+              <div className="pt-3 space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <LabelInput
+                    label={isAr ? 'عنوان القضية (عربية - للمحكمة)' : 'Intitulé en Arabe (Tribunal)'}
+                    value={titleAr}
+                    onChange={setTitleAr}
+                    placeholder="مثال: تحصيل دين تجاري ضد ش.ذ.أ"
+                    className="text-right"
+                  />
+                  <LabelInput
+                    label={isAr ? 'اسم الموكل (عربية)' : 'Nom du Client (Arabe)'}
+                    value={clientNameAr}
+                    onChange={setClientNameAr}
+                    placeholder="مثال: شركة أطلس ذ.م.م"
+                    className="text-right"
+                  />
                 </div>
-                <div className="flex flex-wrap gap-3">
-                  {CABINET_ROLE_OPTIONS.map((roleOpt) => (
-                    <label
-                      key={roleOpt.id}
-                      className="inline-flex items-center gap-1.5 text-xs text-[var(--ink)] cursor-pointer"
-                    >
+
+                <LabelInput
+                  label={isAr ? 'ملاحظات وتوجيهات الاستراتيجية القانونية' : 'Notes & Stratégie Juridique'}
+                  value={notes}
+                  onChange={setNotes}
+                  placeholder="Éléments clés, pièces manquantes..."
+                />
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+                  <LabelSelect
+                    label={isAr ? 'مستوى السرية' : 'Niveau de Confidentialité'}
+                    value={confidentialityLevel}
+                    onChange={(v) => setConfidentialityLevel(extractStr(v) as LegalConfidentialityLevel)}
+                    options={[
+                      { value: 'PublicClient', label: isAr ? 'عام للموكل (Portail)' : 'PublicClient (Portail Client)' },
+                      { value: 'Internal', label: isAr ? 'داخلي بالمكتب' : 'Internal (Cabinet)' },
+                      { value: 'Restricted', label: isAr ? 'مقيد لأدوار محددة' : 'Restricted (Rôles autorisés)' },
+                      { value: 'SecretDefense', label: isAr ? 'سر الدفاع المهني' : 'SecretDefense (Secret Défense)' },
+                      { value: 'NotarialMinute', label: isAr ? 'أصل توثيقي' : 'NotarialMinute (Minute Notariale)' },
+                    ]}
+                  />
+
+                  <div className="flex flex-col gap-2 pb-1">
+                    <label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={allowedRoles.includes(roleOpt.id)}
-                        onChange={() => toggleAllowedRole(roleOpt.id)}
-                        className="rounded border-stone-300"
+                        checked={isArbitration}
+                        onChange={(e) => setIsArbitration(e.target.checked)}
+                        className="rounded border-stone-300 accent-[var(--pri)] text-[var(--pri)]"
                       />
-                      <span>{isAr ? roleOpt.labelAr : roleOpt.labelFr}</span>
+                      <span>{isAr ? 'ملف تحكيم تجاري / دولي' : 'Procédure Arbitrale (CCI / CACI)'}</span>
                     </label>
-                  ))}
+
+                    <label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={portalEnabled}
+                        onChange={(e) => setPortalEnabled(e.target.checked)}
+                        className="rounded border-stone-300 accent-[var(--pri)] text-[var(--pri)]"
+                      />
+                      <span className="inline-flex items-center gap-1">
+                        <Globe size={16} strokeWidth={1.8} aria-hidden="true" />
+                        {isAr ? 'تفعيل رابط متابعة الموكل' : 'Activer Lien Portail Client'}
+                      </span>
+                    </label>
+                  </div>
                 </div>
+
+                {(confidentialityLevel === 'Restricted' || confidentialityLevel === 'SecretDefense') && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="text-[11px] font-medium text-[var(--muted)]">
+                      {isAr ? 'الأدوار المخولة بالاطلاع :' : 'Rôles autorisés à consulter ce dossier :'}
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      {CABINET_ROLE_OPTIONS.map((roleOpt) => (
+                        <label
+                          key={roleOpt.id}
+                          className="inline-flex items-center gap-1.5 text-xs text-[var(--ink)] cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={allowedRoles.includes(roleOpt.id)}
+                            onChange={() => toggleAllowedRole(roleOpt.id)}
+                            className="rounded border-stone-300"
+                          />
+                          <span>{isAr ? roleOpt.labelAr : roleOpt.labelFr}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -543,7 +596,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
               className="p-3.5 bg-red-500/10 border border-red-500/30 text-red-900 dark:text-red-200 space-y-2.5"
             >
               <div className="flex items-start gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
+                <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <div className="space-y-1">
                   <div className="font-semibold text-xs">
                     {isAr
@@ -581,12 +634,30 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
             dateIso={hearingDate || new Date().toISOString().slice(0, 10)}
             compact
           />
+        </form>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+        <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-3">
+          <div className="t-small tabular-nums">
+            {hasValidRetainer ? (
+              <span className="text-[var(--muted)]">
+                {isAr
+                  ? `التسبيق الافتراضي (${defaultRetainerPercent}%): `
+                  : `Provision (${defaultRetainerPercent}%): `}
+                <strong className="text-[var(--brand-text)]">
+                  {formatMoney(Math.round(parsedRetainerNum * (defaultRetainerPercent / 100)), businessCurrency)}
+                </strong>
+              </span>
+            ) : (
+              <span className="text-[var(--muted)] t-cap">
+                {isAr ? 'مراجعة تضارب المصالح تلقائية' : 'Contrôle déontologique automatique'}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 ms-auto">
             <AtriumButton variant="secondary" onClick={onClose} type="button">
               {isAr ? 'إلغاء' : 'Annuler'}
             </AtriumButton>
-            <AtriumButton variant="primary" type="submit">
+            <AtriumButton variant="primary" type="submit" form="legal-matter-form">
               {matterToEdit
                 ? isAr
                   ? 'حفظ التعديلات'
@@ -596,7 +667,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
                 : 'Ouvrir le Dossier'}
             </AtriumButton>
           </div>
-        </form>
+        </div>
       </div>
     </KineticModalShell>
   );

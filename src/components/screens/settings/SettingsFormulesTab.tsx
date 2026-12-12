@@ -882,7 +882,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
       >
         <form onSubmit={handleSubmitModal} className="flex flex-col gap-[var(--s4,16px)]">
           {descriptor.mode !== 'gym_plans' && descriptor.mode !== 'salon_services' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)]">
+            <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)]">
               <LabelInput
                 field="formCode"
                 label={L('Code', 'Code référence', 'الرمز')}
@@ -1087,7 +1087,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-[var(--s2,8px)] pt-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-[var(--s2,8px)]">
             <Button
               type="button"
               tone="soft"

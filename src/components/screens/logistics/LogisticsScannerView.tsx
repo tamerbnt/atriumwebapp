@@ -1233,9 +1233,9 @@ export const LogisticsScannerView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
           >
-            <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+            <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="font-semibold t-label text-[var(--ink)]">
@@ -1252,7 +1252,7 @@ export const LogisticsScannerView: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSealActiveBag} className="space-y-4">
+            <form id="logistics-seal-bag-form" onSubmit={handleSealActiveBag} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
               <p className="t-cap text-[var(--muted)]">
                 {isAr
                   ? `أدخل رقم القفل البلاستيكي الفريد لغلق الكيس ${retainedActiveBag.bagCode} المتوجه إلى ولاية ${retainedActiveBag.destinationHubWilaya}:`
@@ -1267,21 +1267,21 @@ export const LogisticsScannerView: React.FC = () => {
                 required
                 autoFocus
               />
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                <AtriumButton
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  onClick={() => setIsSealModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </AtriumButton>
-                <AtriumButton variant="primary" size="sm" type="submit" icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}>
-                  {isAr ? 'تأكيد الختم الأمني' : 'Verrouiller le Sac'}
-                </AtriumButton>
-              </div>
             </form>
+
+            <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <AtriumButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                onClick={() => setIsSealModalOpen(false)}
+              >
+                {isAr ? 'إلغاء' : 'Annuler'}
+              </AtriumButton>
+              <AtriumButton variant="primary" size="sm" type="submit" form="logistics-seal-bag-form" icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}>
+                {isAr ? 'تأكيد الختم الأمني' : 'Verrouiller le Sac'}
+              </AtriumButton>
+            </div>
           </div>
         )}
       </KineticModalShell>

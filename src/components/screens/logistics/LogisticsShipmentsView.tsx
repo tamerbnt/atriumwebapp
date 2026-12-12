@@ -1221,33 +1221,37 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
+              className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
             >
-              <h3 className="font-semibold t-label text-[var(--ink)]">
-                {isAr
-                  ? `تحديث حالة ${batch.selectedItems.length} شحنات`
-                  : `Mettre à jour ${batch.selectedItems.length} colis`}
-              </h3>
-              {(() => {
-                const modalWarn = formatBatchSelectionWarning(batch, language);
-                return modalWarn ? (
-                  <p className="t-small text-amber-700 dark:text-amber-300">{modalWarn}</p>
-                ) : null;
-              })()}
-              <LabelSelect
-                label={isAr ? 'المرحلة الجديدة' : 'Nouveau statut'}
-                value={bulkStatusTarget}
-                onChange={(val) => setBulkStatusTarget(val as LogisticsShipment['status'])}
-                options={[
-                  { value: 'ReceivedAtHub', label: isAr ? 'في المستودع' : 'Au Hub (ReceivedAtHub)' },
-                  { value: 'Sorted', label: isAr ? 'مفرز على الرصيف' : 'Trié Quai (Sorted)' },
-                  { value: 'OutForDelivery', label: isAr ? 'قيد التوزيع' : 'En Tournée (OutForDelivery)' },
-                  { value: 'Delivered', label: isAr ? 'تم التسليم' : 'Livré (Delivered)' },
-                  { value: 'Postponed', label: isAr ? 'مؤجل' : 'Reporté (Postponed)' },
-                  { value: 'Returned', label: isAr ? 'مسترجع' : 'Retourné (Returned)' },
-                ]}
-              />
-              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+              <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
+                <h3 className="font-semibold t-label text-[var(--ink)]">
+                  {isAr
+                    ? `تحديث حالة ${batch.selectedItems.length} شحنات`
+                    : `Mettre à jour ${batch.selectedItems.length} colis`}
+                </h3>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+                {(() => {
+                  const modalWarn = formatBatchSelectionWarning(batch, language);
+                  return modalWarn ? (
+                    <p className="t-small text-amber-700 dark:text-amber-300">{modalWarn}</p>
+                  ) : null;
+                })()}
+                <LabelSelect
+                  label={isAr ? 'المرحلة الجديدة' : 'Nouveau statut'}
+                  value={bulkStatusTarget}
+                  onChange={(val) => setBulkStatusTarget(val as LogisticsShipment['status'])}
+                  options={[
+                    { value: 'ReceivedAtHub', label: isAr ? 'في المستودع' : 'Au Hub (ReceivedAtHub)' },
+                    { value: 'Sorted', label: isAr ? 'مفرز على الرصيف' : 'Trié Quai (Sorted)' },
+                    { value: 'OutForDelivery', label: isAr ? 'قيد التوزيع' : 'En Tournée (OutForDelivery)' },
+                    { value: 'Delivered', label: isAr ? 'تم التسليم' : 'Livré (Delivered)' },
+                    { value: 'Postponed', label: isAr ? 'مؤجل' : 'Reporté (Postponed)' },
+                    { value: 'Returned', label: isAr ? 'مسترجع' : 'Retourné (Returned)' },
+                  ]}
+                />
+              </div>
+              <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
                 <AtriumButton variant="ghost" size="sm" onClick={() => setIsBulkStatusModalOpen(false)}>
                   {isAr ? 'إلغاء' : 'Annuler'}
                 </AtriumButton>

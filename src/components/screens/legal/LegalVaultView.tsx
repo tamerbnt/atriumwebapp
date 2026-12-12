@@ -1746,18 +1746,18 @@ export const LegalVaultView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
         >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-2">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
+                className="w-9 h-9 shrink-0 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
                 {targetScope === 'notaire' ? <Scroll size={20} strokeWidth={1.8} aria-hidden="true" /> : <Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
               </div>
-              <h2 className="t-card font-semibold text-[var(--ink)]">
+              <h2 className="t-card font-semibold text-[var(--ink)] truncate">
                 {vaultToEdit
                   ? isAr
                     ? 'تعديل وثيقة بالخزينة'
@@ -1772,13 +1772,17 @@ export const LegalVaultView: React.FC<any> = () => {
               data-no-liquid="true"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={() => setIsModalOpen(false)}
-              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
+              className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
-          <form onSubmit={handleSaveModal} className="space-y-4">
+          <form
+            id="legal-vault-form"
+            onSubmit={handleSaveModal}
+            className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 label={isAr ? 'رمز الوثيقة *' : 'Code Pièce *'}
@@ -1804,7 +1808,7 @@ export const LegalVaultView: React.FC<any> = () => {
               required
             />
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelSelect
                 label={isAr ? 'طبيعة الوثيقة' : 'Nature'}
                 value={category}
@@ -1832,27 +1836,26 @@ export const LegalVaultView: React.FC<any> = () => {
                 }
               />
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <AtriumButton
-                variant="ghost"
-                size="sm"
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-              >
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </AtriumButton>
-              <AtriumButton variant="primary" size="sm" type="submit">
-                {vaultToEdit
-                  ? isAr
-                    ? 'حفظ التعديلات'
-                    : 'Enregistrer'
-                  : isAr
-                  ? 'إيداع الوثيقة'
-                  : 'Sceller au Coffre'}
-              </AtriumButton>
-            </div>
           </form>
+
+          <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <AtriumButton
+              variant="secondary"
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </AtriumButton>
+            <AtriumButton variant="primary" type="submit" form="legal-vault-form">
+              {vaultToEdit
+                ? isAr
+                  ? 'حفظ التعديلات'
+                  : 'Enregistrer'
+                : isAr
+                ? 'إيداع الوثيقة'
+                : 'Sceller au Coffre'}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
 

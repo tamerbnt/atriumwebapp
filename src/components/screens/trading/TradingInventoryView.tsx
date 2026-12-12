@@ -1391,13 +1391,23 @@ export const TradingInventoryView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"
         >
-            <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-              <span>Ajouter un Nouveau Dépôt</span>
-            </h2>
-            <form onSubmit={handleCreateDepot} className="space-y-3 t-cap">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+              <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                <span>Ajouter un Nouveau Dépôt</span>
+              </h2>
+              <button
+                type="button"
+                aria-label="Fermer"
+                onClick={() => setNewDepotModalOpen(false)}
+                className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <X size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+            <form id="trading-new-depot-form" onSubmit={handleCreateDepot} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-3 t-cap">
               <LabelInput
                 label="Code Dépôt *"
                 placeholder="Ex: DEP-03"
@@ -1424,15 +1434,15 @@ export const TradingInventoryView: React.FC = () => {
                 value={depotCity}
                 onChange={setDepotCity}
               />
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setNewDepotModalOpen(false)}>
-                  Annuler
-                </AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm">
-                  Créer le Dépôt
-                </AtriumButton>
-              </div>
             </form>
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setNewDepotModalOpen(false)}>
+                Annuler
+              </AtriumButton>
+              <AtriumButton type="submit" form="trading-new-depot-form" variant="primary" size="sm">
+                Créer le Dépôt
+              </AtriumButton>
+            </div>
         </div>
       </KineticModalShell>
       <WmsBarcodePrintModal

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Car, X, Building2 } from 'lucide-react';
+import { Car, ChevronDown, X, Building2 } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
@@ -13,6 +13,7 @@ import {
   type GaragePlateFormat,
   type GarageVehicleType,
 } from '../../../utils/garageDepth';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 import { VehicleAsset, useGarageData } from './garageData';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -69,6 +70,14 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
   const [carteGriseNumber, setCarteGriseNumber] = useState(vehicleToEdit?.carteGriseNumber || '');
   const [techControlExpiry, setTechControlExpiry] = useState(vehicleToEdit?.techControlExpiry || '');
   const [insuranceExpiry, setInsuranceExpiry] = useState(vehicleToEdit?.insuranceExpiry || '');
+  const [showAdminDocs, setShowAdminDocs] = useState(() =>
+    resolveInitialDisclosureState(Boolean(vehicleToEdit), [
+      vehicleToEdit?.carteGriseNumber,
+      vehicleToEdit?.techControlExpiry,
+      vehicleToEdit?.insuranceExpiry,
+      vehicleToEdit?.dailyAvgKm,
+    ])
+  );
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -91,6 +100,14 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
       setCarteGriseNumber(vehicleToEdit.carteGriseNumber || '');
       setTechControlExpiry(vehicleToEdit.techControlExpiry || '');
       setInsuranceExpiry(vehicleToEdit.insuranceExpiry || '');
+      setShowAdminDocs(
+        resolveInitialDisclosureState(true, [
+          vehicleToEdit.carteGriseNumber,
+          vehicleToEdit.techControlExpiry,
+          vehicleToEdit.insuranceExpiry,
+          vehicleToEdit.dailyAvgKm,
+        ])
+      );
     } else {
       setVehicleType('car');
       setPlateFormat('algeria_standard');
@@ -110,6 +127,7 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
       setCarteGriseNumber('');
       setTechControlExpiry('');
       setInsuranceExpiry('');
+      setShowAdminDocs(false);
     }
   }, [isOpen, vehicleToEdit, fleets]);
 
@@ -253,14 +271,24 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
   };
 
   return (
-    <KineticModalShell isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-xl" zIndexClass="z-[9990]">
+    <KineticModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidthClass="max-w-xl"
+      zIndexClass="z-[9990]"
+      ariaLabel={
+        vehicleToEdit
+          ? (isAr ? 'تعديل بيانات المركبة' : isEn ? 'Edit Vehicle' : 'Modifier la Fiche Véhicule')
+          : (isAr ? 'تسجيل مركبة جديدة في الحظيرة' : isEn ? 'Register New Vehicle' : 'Nouveau Véhicule au Parc')
+      }
+    >
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
       >
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-          <div className="flex items-center gap-2">
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-2.5">
             <div
               data-sq="tile"
               data-sq-border="none"
@@ -279,14 +307,14 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label={isAr ? 'إغلاق' : 'Fermer'}
+            aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="auto-vehicle-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
           <LiveSegmentedControl
             value={isFleet ? 'fleet' : 'individual'}
             onChange={(val) => handleFleetToggle(val === 'fleet')}
@@ -333,13 +361,9 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
           </div>
 
           {isFleet && (
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="p-4 bg-orange-50/70 dark:bg-orange-950/30 space-y-2"
-            >
+            <div className="border-t border-[var(--atr-divider)] pt-4 space-y-2.5">
               <div className="flex items-center gap-2 t-small font-semibold text-[var(--brand-text)]">
-                <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />
+                <Building2 size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>{isAr ? 'حساب أسطول الشركة المتعاقدة' : 'Compte Flotte Partenaire (Conventionné)'}</span>
               </div>
               <LabelSelect
@@ -441,32 +465,31 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelInput
-              field="vehicleOwnerName"
-              label={isAr ? 'اسم الزبون / ممثل الأسطول *' : 'Nom du Propriétaire / Conducteur *'}
-              value={ownerName}
-              onChange={setOwnerName}
-              placeholder="Sofiane Mansouri"
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
-            <LabelInput
-              field="vehicleOwnerPhone"
-              label={isAr ? 'رقم الهاتف *' : 'Téléphone Contact *'}
-              value={ownerPhone}
-              onChange={setOwnerPhone}
-              placeholder="0550 12 34 56"
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="border-t border-[var(--atr-divider)] pt-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <LabelInput
+                field="vehicleOwnerName"
+                label={isAr ? 'اسم الزبون / ممثل الأسطول *' : 'Nom du Propriétaire / Conducteur *'}
+                value={ownerName}
+                onChange={setOwnerName}
+                placeholder="Sofiane Mansouri"
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+              <LabelInput
+                field="vehicleOwnerPhone"
+                label={isAr ? 'رقم الهاتف *' : 'Téléphone Contact *'}
+                value={ownerPhone}
+                onChange={setOwnerPhone}
+                placeholder="0550 12 34 56"
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+            </div>
             <LabelInput
               field="vehicleMileage"
               label={isAr ? 'العداد الحالي (km) *' : 'Kilométrage Actuel (km) *'}
@@ -479,63 +502,102 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
               corner={12}
               required
             />
-            <LabelInput
-              field="vehicleDailyAvgKm"
-              label={isAr ? 'المعدل اليومي (km/j)' : 'Roulage Moyen (km/jour)'}
-              type="number"
-              value={dailyAvgKm}
-              onChange={setDailyAvgKm}
-              placeholder="50"
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <LabelInput
-              field="vehicleCarteGrise"
-              label={isAr ? 'رقم البطاقة الرمادية' : 'N° Carte Grise'}
-              value={carteGriseNumber}
-              onChange={setCarteGriseNumber}
-              placeholder="CG-16-..."
-              width="100%"
-              height={40}
-              corner={12}
-            />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelInput
-              field="vehicleTechControlExpiry"
-              label={isAr ? 'انتهاء المراقبة التقنية' : isEn ? 'Technical Inspection Expiry' : 'Échéance Contrôle Technique'}
-              type="date"
-              value={techControlExpiry}
-              onChange={setTechControlExpiry}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <LabelInput
-              field="vehicleInsuranceExpiry"
-              label={isAr ? 'انتهاء التأمين' : isEn ? 'Insurance Expiry' : 'Échéance Assurance'}
-              type="date"
-              value={insuranceExpiry}
-              onChange={setInsuranceExpiry}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-            <Button type="button" tone="soft" size={40} onClick={onClose}>
-              {isAr ? 'إلغاء' : 'Annuler'}
-            </Button>
-            <Button type="submit" tone="accent" size={40} leading={<Car size={16} strokeWidth={2} aria-hidden="true" />}>
-              {vehicleToEdit
-                ? (isAr ? 'حفظ التعديلات' : 'Enregistrer les Modifications')
-                : (isAr ? 'تسجيل المركبة في الحظيرة' : 'Enregistrer le Véhicule')}
-            </Button>
+          <div className="border-t border-[var(--atr-divider)] pt-3">
+            <button
+              type="button"
+              aria-expanded={showAdminDocs}
+              onClick={() => setShowAdminDocs((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-3 py-1.5 text-start cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="t-small font-semibold text-[var(--ink)]">
+                  {isAr ? 'البطاقة الرمادية، المراقبة والتأمين' : isEn ? 'Registration, Inspection & Insurance' : 'Carte Grise, Contrôle Technique & Roulage'}
+                </div>
+                {!showAdminDocs && (
+                  <div className="t-cap text-[var(--muted)] truncate">
+                    {formatDisclosureSummary(
+                      [
+                        { label: 'CG', value: carteGriseNumber },
+                        { label: isAr ? 'مراقبة' : 'CT', value: techControlExpiry },
+                        { label: isAr ? 'تأمين' : 'Assur.', value: insuranceExpiry },
+                        { label: isAr ? 'المعدل' : 'Moy.', value: dailyAvgKm ? `${dailyAvgKm} km/j` : '' },
+                      ],
+                      isAr ? 'اختياري · 50 كم/يوم افتراضياً' : isEn ? 'Optional · 50 km/day default' : 'Optionnel · 50 km/j par défaut'
+                    )}
+                  </div>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] transition-transform ${showAdminDocs ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {showAdminDocs && (
+              <div className="space-y-3 pt-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <LabelInput
+                    field="vehicleDailyAvgKm"
+                    label={isAr ? 'المعدل اليومي (km/j)' : 'Roulage Moyen (km/jour)'}
+                    type="number"
+                    value={dailyAvgKm}
+                    onChange={setDailyAvgKm}
+                    placeholder="50"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    field="vehicleCarteGrise"
+                    label={isAr ? 'رقم البطاقة الرمادية' : 'N° Carte Grise'}
+                    value={carteGriseNumber}
+                    onChange={setCarteGriseNumber}
+                    placeholder="CG-16-..."
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <LabelInput
+                    field="vehicleTechControlExpiry"
+                    label={isAr ? 'انتهاء المراقبة التقنية' : isEn ? 'Technical Inspection Expiry' : 'Échéance Contrôle Technique'}
+                    type="date"
+                    value={techControlExpiry}
+                    onChange={setTechControlExpiry}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    field="vehicleInsuranceExpiry"
+                    label={isAr ? 'انتهاء التأمين' : isEn ? 'Insurance Expiry' : 'Échéance Assurance'}
+                    type="date"
+                    value={insuranceExpiry}
+                    onChange={setInsuranceExpiry}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </form>
+
+        <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+          <Button type="button" tone="soft" size={40} onClick={onClose}>
+            {isAr ? 'إلغاء' : 'Annuler'}
+          </Button>
+          <Button type="submit" form="auto-vehicle-form" tone="accent" size={40} leading={<Car size={16} strokeWidth={2} aria-hidden="true" />}>
+            {vehicleToEdit
+              ? (isAr ? 'حفظ التعديلات' : 'Enregistrer les Modifications')
+              : (isAr ? 'تسجيل المركبة في الحظيرة' : 'Enregistrer le Véhicule')}
+          </Button>
+        </div>
       </div>
     </KineticModalShell>
   );

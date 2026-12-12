@@ -1,6 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { FileSignature, UploadCloud, ShieldCheck, X, Eraser, Check } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { showToast } from '../../../services/store';
 import {
   computeSha256Hex,
@@ -94,8 +98,6 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
     if (!selectedTemplate) return { rendered: '', unresolvedTokens: [] };
     return interpolateLegalTemplate(selectedTemplate.bodyTemplate, mergedVars);
   }, [selectedTemplate, mergedVars]);
-
-  if (!isOpen) return null;
 
   const getLocalPoint = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current;
@@ -267,15 +269,30 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
   };
 
   return (
-    <div
-      data-testid="legal-templates-sign-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+    <KineticModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidthClass="max-w-3xl"
+      zIndexClass="z-50"
+      scrimClassName="bg-black/55"
+      ariaLabel={t('legal_depth_vault_studio_title', language)}
     >
-      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-6 space-y-5">
-        <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+      <div
+        data-testid="legal-templates-sign-modal"
+        data-sq="panel"
+        data-sq-border="solid"
+        className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
+      >
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              data-sq="tile"
+              data-sq-border="none"
+              className="w-9 h-9 shrink-0 bg-emerald-500/15 text-[var(--ok-fg)] flex items-center justify-center"
+            >
+              <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {t('legal_depth_vault_studio_title', language)}
             </h3>
           </div>
@@ -283,269 +300,245 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
             type="button"
             onClick={onClose}
             aria-label="close-vault-studio"
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+            className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Mode Tabs */}
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-100 dark:bg-stone-800 w-fit">
-          <button
-            type="button"
-            onClick={() => setMode('template')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
-              mode === 'template'
-                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-sm'
-                : 'text-stone-600 dark:text-stone-400'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <FileSignature size={16} strokeWidth={2} aria-hidden="true" />
-              {t('legal_depth_tab_template_sign', language)}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('upload')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
-              mode === 'upload'
-                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-sm'
-                : 'text-stone-600 dark:text-stone-400'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <UploadCloud size={16} strokeWidth={2} aria-hidden="true" />
-              {t('legal_depth_tab_file_upload', language)}
-            </span>
-          </button>
-        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+          <LiveSegmentedControl
+            size="sm"
+            value={mode}
+            onChange={(v) => setMode(v === 'upload' ? 'upload' : 'template')}
+            options={[
+              {
+                value: 'template',
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <FileSignature size={15} strokeWidth={2} aria-hidden="true" />
+                    {t('legal_depth_tab_template_sign', language)}
+                  </span>
+                ),
+              },
+              {
+                value: 'upload',
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <UploadCloud size={15} strokeWidth={2} aria-hidden="true" />
+                    {t('legal_depth_tab_file_upload', language)}
+                  </span>
+                ),
+              },
+            ]}
+          />
 
-        {/* Shared Metadata */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1">
-              {t('legal_depth_matter_label', language)}
-            </label>
-            <select
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <LabelSelect
+              label={t('legal_depth_matter_label', language)}
               value={selectedMatterId}
-              onChange={(e) => setSelectedMatterId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100"
-            >
-              {matters.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.matterNumber} — {m.clientName}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1">
-              {t('legal_depth_confidentiality_label', language)}
-            </label>
-            <select
+              onChange={(val) => setSelectedMatterId(String(val))}
+              options={matters.map((m) => ({
+                value: m.id,
+                label: `${m.matterNumber} — ${m.clientName}`,
+              }))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+            <LabelSelect
+              label={t('legal_depth_confidentiality_label', language)}
               value={confidentiality}
-              onChange={(e) => setConfidentiality(e.target.value as LegalConfidentialityLevel)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100"
-            >
-              <option value="PublicClient">PublicClient (Portail Client)</option>
-              <option value="Internal">Internal (Cabinet)</option>
-              <option value="Restricted">Restricted (Restreint)</option>
-              <option value="SecretDefense">SecretDefense (Secret Défense)</option>
-              <option value="NotarialMinute">NotarialMinute (Minute Notariale)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1">
-              {t('legal_depth_doc_title_label', language)}
-            </label>
-            <input
-              type="text"
+              onChange={(val) => setConfidentiality(String(val) as LegalConfidentialityLevel)}
+              options={[
+                { value: 'PublicClient', label: 'PublicClient (Portail Client)' },
+                { value: 'Internal', label: 'Internal (Cabinet)' },
+                { value: 'Restricted', label: 'Restricted (Restreint)' },
+                { value: 'SecretDefense', label: 'SecretDefense (Secret Défense)' },
+                { value: 'NotarialMinute', label: 'NotarialMinute (Minute Notariale)' },
+              ]}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+            <LabelInput
+              label={t('legal_depth_doc_title_label', language)}
               value={docTitle}
-              onChange={(e) => setDocTitle(e.target.value)}
+              onChange={setDocTitle}
               placeholder={selectedTemplate?.title || 'Intitulé du document'}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100"
+              width="100%"
+              height={40}
+              corner={12}
             />
           </div>
-        </div>
 
-        <label className="inline-flex items-center gap-2 text-xs text-stone-600 dark:text-stone-300 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={portalShared}
-            onChange={(e) => setPortalShared(e.target.checked)}
-            className="rounded border-stone-300 text-emerald-700"
-          />
-          <span>{t('legal_depth_share_client_portal', language)}</span>
-        </label>
+          <label className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={portalShared}
+              onChange={(e) => setPortalShared(e.target.checked)}
+              className="rounded border-stone-300 accent-[var(--pri)]"
+            />
+            <span>{t('legal_depth_share_client_portal', language)}</span>
+          </label>
 
-        {mode === 'template' ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1">
-                  {t('legal_depth_choose_template', language)}
-                </label>
-                <select
+          {mode === 'template' ? (
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <LabelSelect
+                  label={t('legal_depth_choose_template', language)}
                   value={selectedTemplate?.id || ''}
-                  onChange={(e) => setSelectedTemplateId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100"
-                >
-                  {templates.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {tpl.code} — {tpl.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1">
-                  {t('legal_depth_signatory_name', language)}
-                </label>
-                <input
-                  type="text"
+                  onChange={(val) => setSelectedTemplateId(String(val))}
+                  options={templates.map((tpl) => ({
+                    value: tpl.id,
+                    label: `${tpl.code} — ${tpl.title}`,
+                  }))}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+                <LabelInput
+                  label={t('legal_depth_signatory_name', language)}
                   value={signedByName}
-                  onChange={(e) => setSignedByName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100"
+                  onChange={setSignedByName}
+                  width="100%"
+                  height={40}
+                  corner={12}
                 />
               </div>
-            </div>
 
-            {selectedTemplate && (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                {selectedTemplate.variables.map((v) => (
-                  <div key={v}>
-                    <label className="block text-[11px] text-stone-500 mb-0.5">{v}</label>
-                    <input
-                      type="text"
+              {selectedTemplate && selectedTemplate.variables.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                  {selectedTemplate.variables.map((v) => (
+                    <LabelInput
+                      key={v}
+                      label={v}
                       value={varValues[v] ?? (mergedVars as Record<string, string>)[v] ?? ''}
-                      onChange={(e) => setVarValues((p) => ({ ...p, [v]: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs rounded border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100"
+                      onChange={(val) => setVarValues((p) => ({ ...p, [v]: val }))}
+                      width="100%"
+                      height={40}
+                      corner={12}
                     />
+                  ))}
+                </div>
+              )}
+
+              <pre className="p-3.5 rounded-[var(--r-ctl,12px)] border border-[var(--atr-divider)] bg-[var(--panel)] t-cap text-[var(--ink)] whitespace-pre-wrap font-sans max-h-40 overflow-y-auto">
+                {renderedPreview.rendered}
+              </pre>
+
+              <div className="pt-3 border-t border-[var(--atr-divider)] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="t-small font-semibold text-[var(--ink)]">
+                    {t('legal_depth_signature_pad_label', language)}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setPaths(['M 24 72 Q 80 30 140 68 T 245 58'])}
+                      className="t-cap font-semibold text-[var(--brand-text)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {t('legal_depth_signature_paraph_quick', language)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaths([])}
+                      className="inline-flex items-center gap-1 t-cap text-[var(--muted)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Eraser size={15} strokeWidth={2} aria-hidden="true" />
+                      {t('legal_depth_clear_sig', language)}
+                    </button>
                   </div>
-                ))}
+                </div>
+                <svg
+                  ref={svgRef}
+                  data-testid="legal-signature-pad"
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerLeave={handlePointerUp}
+                  viewBox="0 0 420 120"
+                  className="w-full h-28 rounded-[var(--r-ctl,12px)] border border-dashed border-[var(--atr-divider)] bg-[var(--panel)] touch-none cursor-crosshair"
+                >
+                  {paths.map((d, i) => (
+                    <path
+                      key={i}
+                      d={d}
+                      fill="none"
+                      stroke="#065f46"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    />
+                  ))}
+                </svg>
               </div>
-            )}
-
-            <pre className="p-3 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 text-xs text-stone-800 dark:text-stone-200 whitespace-pre-wrap font-sans max-h-40 overflow-y-auto">
-              {renderedPreview.rendered}
-            </pre>
-
-            {/* Signature Pad */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-stone-700 dark:text-stone-300">
-                  {t('legal_depth_signature_pad_label', language)}
+            </div>
+          ) : (
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-4">
+              <label className="block border border-dashed border-[var(--atr-divider)] rounded-[var(--r-ctl,12px)] p-6 text-center cursor-pointer hover:border-[var(--pri)] bg-[var(--panel)] transition-colors">
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt"
+                  onChange={handlePickFile}
+                  className="hidden"
+                />
+                <span className="inline-flex items-center justify-center shrink-0 mx-auto mb-2 text-[var(--ok-fg)]">
+                  <UploadCloud size={20} strokeWidth={1.8} aria-hidden="true" />
                 </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPaths(['M 24 72 Q 80 30 140 68 T 245 58'])
-                    }
-                    className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
-                  >
-                    {t('legal_depth_signature_paraph_quick', language)}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaths([])}
-                    className="inline-flex items-center gap-1 text-xs text-stone-500 hover:text-stone-800 whitespace-nowrap shrink-0"
-                  >
-                    <Eraser size={16} strokeWidth={2} aria-hidden="true" />
-                    {t('legal_depth_clear_sig', language)}
-                  </button>
+                <div className="t-small font-medium text-[var(--ink)]">
+                  {uploadFile
+                    ? `${uploadFile.name} (${(uploadFile.size / 1024).toFixed(1)} Ko)`
+                    : t('legal_depth_upload_drop_hint', language)}
                 </div>
-              </div>
-              <svg
-                ref={svgRef}
-                data-testid="legal-signature-pad"
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerLeave={handlePointerUp}
-                viewBox="0 0 420 120"
-                className="w-full h-28 rounded-lg border border-dashed border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 touch-none cursor-crosshair"
-              >
-                {paths.map((d, i) => (
-                  <path
-                    key={i}
-                    d={d}
-                    fill="none"
-                    stroke="#065f46"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                ))}
-              </svg>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <AtriumButton variant="outline" onClick={onClose}>
-                {t('cancel', language)}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                onClick={handleSealTemplateDocument}
-                icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
-              >
-                {t('legal_depth_seal_into_vault', language)}
-              </AtriumButton>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <label className="block border border-dashed border-stone-300 dark:border-stone-700 rounded-lg p-6 text-center cursor-pointer hover:border-emerald-600 transition-colors">
-              <input
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt"
-                onChange={handlePickFile}
-                className="hidden"
-              />
-              <span className="inline-flex items-center justify-center shrink-0 mx-auto mb-2 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><UploadCloud size={20} strokeWidth={1.8} aria-hidden="true" className="mx-auto mb-2" /></span>
-              <div className="text-xs font-medium text-stone-800 dark:text-stone-200">
-                {uploadFile
-                  ? `${uploadFile.name} (${(uploadFile.size / 1024).toFixed(1)} Ko)`
-                  : t('legal_depth_upload_drop_hint', language)}
-              </div>
-              <div className="text-[11px] text-stone-500 mt-1">
-                PDF, PNG, JPEG, WEBP, DOCX, TXT · Max 15 Mo
-              </div>
-            </label>
-
-            {uploadError && (
-              <div className="text-xs text-red-600 dark:text-red-400 font-medium">
-                {uploadError}
-              </div>
-            )}
-
-            {uploadShaPreview && (
-              <div className="p-3 rounded-lg bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs">
-                <div className="text-stone-500 mb-1">Empreinte SHA-256 calculée :</div>
-                <div className="font-mono break-all text-emerald-700 dark:text-emerald-400">
-                  {uploadShaPreview}
+                <div className="t-cap text-[var(--muted)] mt-1">
+                  PDF, PNG, JPEG, WEBP, DOCX, TXT · Max 15 Mo
                 </div>
-              </div>
-            )}
+              </label>
 
-            <div className="flex justify-end gap-2">
-              <AtriumButton variant="outline" onClick={onClose}>
-                {t('cancel', language)}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                disabled={!uploadFile || uploading}
-                onClick={handleUploadAndSeal}
-                icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
-              >
-                {t('legal_depth_upload_seal_btn', language)}
-              </AtriumButton>
+              {uploadError && (
+                <div className="t-cap text-red-600 dark:text-red-400 font-medium">
+                  {uploadError}
+                </div>
+              )}
+
+              {uploadShaPreview && (
+                <div className="p-3 rounded-[var(--r-ctl,12px)] bg-[var(--panel)] border border-[var(--atr-divider)] t-cap">
+                  <div className="text-[var(--muted)] mb-1">Empreinte SHA-256 calculée :</div>
+                  <div className="font-mono break-all text-[var(--ok-fg)]">
+                    {uploadShaPreview}
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          )}
+        </div>
+
+        <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2">
+          <AtriumButton variant="secondary" type="button" onClick={onClose}>
+            {t('cancel', language)}
+          </AtriumButton>
+          {mode === 'template' ? (
+            <AtriumButton
+              variant="primary"
+              type="button"
+              onClick={handleSealTemplateDocument}
+              icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {t('legal_depth_seal_into_vault', language)}
+            </AtriumButton>
+          ) : (
+            <AtriumButton
+              variant="primary"
+              type="button"
+              disabled={!uploadFile || uploading}
+              onClick={handleUploadAndSeal}
+              icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {t('legal_depth_upload_seal_btn', language)}
+            </AtriumButton>
+          )}
+        </div>
       </div>
-    </div>
+    </KineticModalShell>
   );
 };

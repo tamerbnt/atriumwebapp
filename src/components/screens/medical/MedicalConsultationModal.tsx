@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Stethoscope, X, UserCheck, AlertTriangle } from 'lucide-react';
+import { Stethoscope, X, UserCheck, AlertTriangle, ChevronDown } from 'lucide-react';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -19,6 +19,7 @@ import { Button } from '@/atrium/core';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { useMedicalData } from './medicalData';
 import { KineticModalShell } from '../../ui/kinetic';
+import { formatDisclosureSummary, resolveDisclosureAfterValidation } from '../../../utils/modalDisclosure';
 import {
   NGAP_ACT_DEFINITIONS,
   NgapActDefinition,
@@ -76,6 +77,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
   const [fee, setFee] = useState('2500');
   const [copay, setCopay] = useState('500');
   const [errorMessage, setErrorMessage] = useState('');
+  const [showClinicalVitals, setShowClinicalVitals] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -98,6 +100,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     setFee(String(split.totalFeeDzd));
     setCopay(String(cnasEnabled ? split.copayDzd : split.totalFeeDzd));
     setErrorMessage('');
+    setShowClinicalVitals(false);
   }, [isOpen, patient, preselectedPatientId, cnasEnabled]);
 
   const applyNgapAndPatientSplit = (nextPatId: string, nextNgap: NgapActDefinition['code']) => {
@@ -125,6 +128,9 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     if (bp.trim()) {
       const bpValidation = validateClinicalVitalsBp(bp);
       if (!bpValidation.isValid) {
+        setShowClinicalVitals((prev) =>
+          resolveDisclosureAfterValidation({ vitals: prev }, { bp: true }, { bp: 'vitals' }).vitals
+        );
         setErrorMessage(
           language === 'ar' && bpValidation.systolic != null && bpValidation.diastolic != null
             ? `خطأ سريري: ضغط الدم الانقباضي (${bpValidation.systolic}) يجب أن يكون أكبر قطعاً من الانبساطي (${bpValidation.diastolic})`
@@ -226,12 +232,22 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     onClose();
   };
 
-  const selectedPatObj = effectivePatients.find((p) => p.id === patientId) || patient;
+  const parsedFee = Number.isFinite(parseFloat(fee)) ? Math.max(0, parseFloat(fee)) : 0;
+  const parsedCopay = cnasEnabled
+    ? Math.min(parsedFee, Math.max(0, Number.isFinite(parseFloat(copay)) ? parseFloat(copay) : 0))
+    : parsedFee;
+  const cnasShare = Math.max(0, parsedFee - parsedCopay);
 
-  const patientOptions = effectivePatients.map((p) => ({
-    value: p.id,
-    label: `${p.fullName} (${p.phone})`,
-  }));
+  const vitalsSummary = formatDisclosureSummary(
+    [
+      { label: 'TA', value: bp.trim() || undefined },
+      { label: 'T°', value: temp.trim() ? `${temp.trim()}°C` : undefined },
+      { label: 'Poids', value: weight.trim() ? `${weight.trim()}kg` : undefined },
+      { label: 'Pouls', value: heartRate.trim() ? `${heartRate.trim()}bpm` : undefined },
+      { label: language === 'ar' ? 'تشخيص' : 'Dx', value: diagnosis.trim() || undefined },
+    ],
+    language === 'ar' ? 'اختياري' : 'Constantes & diagnostic préliminaire'
+  );
 
   return (
     <KineticModalShell
@@ -241,34 +257,38 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
       scrimClassName="bg-black/50"
       ariaLabel={language === 'ar' ? 'فحص واستشارة جديدة' : 'Nouvelle Consultation & Triage'}
     >
-      <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto">
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-2">
-              <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
-                <Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
-              <h3 className="font-semibold t-label text-[var(--ink)]">
-                {language === 'ar' ? 'فحص واستشارة جديدة' : 'Nouvelle Consultation & Triage'}
-              </h3>
+      <div
+        data-sq="panel"
+        data-sq-border="solid"
+        className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"
+      >
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-2.5">
+            <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
+              <Stethoscope size={18} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <button
-              type="button"
-              aria-label={language === 'ar' ? 'إغلاق' : 'Fermer'}
-              onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-            >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
+            <h3 className="font-semibold t-label text-[var(--ink)]">
+              {language === 'ar' ? 'فحص واستشارة جديدة' : 'Nouvelle Consultation & Triage'}
+            </h3>
           </div>
+          <button
+            type="button"
+            aria-label={language === 'ar' ? 'إغلاق' : 'Fermer'}
+            onClick={onClose}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
-            {errorMessage && (
-              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2 animate-in fade-in">
-                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
+        <form id="med-consult-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+          <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
+          {errorMessage && (
+            <div data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2 animate-in fade-in">
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
           <div className="space-y-3">
             <LabelSelect
@@ -329,8 +349,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
               />
             </div>
 
-            {/* Urgency Level Triage */}
-            <div data-sq="card" data-sq-border="none" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-[var(--panel)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-[var(--atr-divider)]">
               <span className="t-small font-semibold text-[var(--ink)]">
                 {language === 'ar' ? 'درجة الإلحاح / الفرز' : 'Priorité Triage'}
               </span>
@@ -357,101 +376,154 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
               placeholder="Ex: Fièvre, céphalées, renouvellement..."
               required
             />
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-              <LabelInput
-                field="bp"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'ضغط الدم (TA)' : 'Tension (TA)'}
-                value={bp}
-                onChange={setBp}
-                placeholder="120/80"
-              />
-              <LabelInput
-                field="temp"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'الحرارة (°C)' : 'Temp (°C)'}
-                type="number"
-                step="0.1"
-                placeholder="37.0"
-                value={temp}
-                onChange={setTemp}
-              />
-              <LabelInput
-                field="weight"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'الوزن (kg)' : 'Poids (kg)'}
-                type="number"
-                placeholder="70"
-                value={weight}
-                onChange={setWeight}
-              />
-              <LabelInput
-                field="heartRate"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'النبض (bpm)' : 'Pouls (bpm)'}
-                type="number"
-                placeholder="75"
-                value={heartRate}
-                onChange={setHeartRate}
-              />
-            </div>
-
+          <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
             <LabelInput
-              field="diagnosis"
+              field="fee"
               width="100%"
               height={40}
               corner={12}
-              label={language === 'ar' ? 'التشخيص الأولي' : 'Diagnostic préliminaire'}
-              value={diagnosis}
-              onChange={setDiagnosis}
-              placeholder="Ex: Rhinopharyngite aiguë..."
+              label={language === 'ar' ? 'أتعاب الكشف (د.ج)' : 'Tarif consultation (DA)'}
+              type="number"
+              placeholder="3000"
+              value={fee}
+              onChange={setFee}
+              required
             />
+            <LabelInput
+              field="copay"
+              width="100%"
+              height={40}
+              corner={12}
+              label={language === 'ar' ? 'حصة المريض / الدفع المباشر (د.ج)' : 'Ticket modérateur patient (DA)'}
+              type="number"
+              placeholder="600"
+              value={copay}
+              onChange={setCopay}
+            />
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                field="fee"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'أتعاب الكشف (د.ج)' : 'Tarif consultation (DA)'}
-                type="number"
-                placeholder="3000"
-                value={fee}
-                onChange={setFee}
-                required
+          <div className="pt-4 border-t border-[var(--atr-divider)]">
+            <button
+              type="button"
+              aria-expanded={showClinicalVitals}
+              onClick={() => setShowClinicalVitals((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-3 py-1 text-left cursor-pointer group"
+            >
+              <div className="min-w-0">
+                <span className="t-small font-semibold text-[var(--ink)] block">
+                  {language === 'ar' ? 'العلامات الحيوية والتشخيص الأولي' : 'Constantes Vitales & Diagnostic'}
+                </span>
+                <span className="t-cap text-[var(--muted)] truncate block tabular-nums">
+                  {vitalsSummary}
+                </span>
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform ${showClinicalVitals ? 'rotate-180' : ''}`}
               />
-              <LabelInput
-                field="copay"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'حصة المريض / الدفع المباشر (د.ج)' : 'Ticket modérateur patient (DA)'}
-                type="number"
-                placeholder="600"
-                value={copay}
-                onChange={setCopay}
-              />
+            </button>
+
+            {showClinicalVitals && (
+              <div className="pt-3 space-y-3 animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  <LabelInput
+                    field="bp"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={language === 'ar' ? 'ضغط الدم (TA)' : 'Tension (TA)'}
+                    value={bp}
+                    onChange={setBp}
+                    placeholder="120/80"
+                  />
+                  <LabelInput
+                    field="temp"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={language === 'ar' ? 'الحرارة (°C)' : 'Temp (°C)'}
+                    type="number"
+                    step="0.1"
+                    placeholder="37.0"
+                    value={temp}
+                    onChange={setTemp}
+                  />
+                  <LabelInput
+                    field="weight"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={language === 'ar' ? 'الوزن (kg)' : 'Poids (kg)'}
+                    type="number"
+                    placeholder="70"
+                    value={weight}
+                    onChange={setWeight}
+                  />
+                  <LabelInput
+                    field="heartRate"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={language === 'ar' ? 'النبض (bpm)' : 'Pouls (bpm)'}
+                    type="number"
+                    placeholder="75"
+                    value={heartRate}
+                    onChange={setHeartRate}
+                  />
+                </div>
+
+                <LabelInput
+                  field="diagnosis"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={language === 'ar' ? 'التشخيص الأولي' : 'Diagnostic préliminaire'}
+                  value={diagnosis}
+                  onChange={setDiagnosis}
+                  placeholder="Ex: Rhinopharyngite aiguë..."
+                />
+              </div>
+            )}
+          </div>
+        </form>
+
+        <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3">
+          <div className="flex items-center justify-between gap-4 t-cap tabular-nums">
+            <div className="flex items-center gap-3 text-[var(--muted)]">
+              <span>
+                {language === 'ar' ? 'الإجمالي' : 'Acte'}: <strong className="text-[var(--ink)]">{parsedFee.toLocaleString('fr-DZ')} DA</strong>
+              </span>
+              {cnasEnabled && cnasShare > 0 && (
+                <span>
+                  CNAS: <strong className="text-[var(--brand-text)]">{cnasShare.toLocaleString('fr-DZ')} DA</strong>
+                </span>
+              )}
+            </div>
+            <div>
+              <span className="text-[var(--muted)] me-1.5">{language === 'ar' ? 'حصة المريض' : 'À payer'}:</span>
+              <strong className="t-label text-[var(--ink)]">{parsedCopay.toLocaleString('fr-DZ')} DA</strong>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="flex items-center justify-end gap-2">
             <Button type="button" tone="soft" size={40} onClick={onClose}>
               {language === 'ar' ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button type="submit" tone="accent" size={40} leading={<Stethoscope size={16} strokeWidth={2} aria-hidden="true" />}>
+            <Button
+              type="submit"
+              form="med-consult-form"
+              tone="accent"
+              size={40}
+              leading={<Stethoscope size={16} strokeWidth={2} aria-hidden="true" />}
+            >
               {language === 'ar' ? 'إحالة إلى غرفة الفحص' : 'Admettre en consultation'}
             </Button>
           </div>
-        </form>
+        </div>
       </div>
     </KineticModalShell>
   );

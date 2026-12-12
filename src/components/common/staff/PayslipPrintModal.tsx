@@ -188,15 +188,15 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
           data-sq="panel"
           data-sq-border="solid"
           style={{ '--sq-stroke': 'var(--sq-stroke-pop)' } as React.CSSProperties}
-          className="bg-[var(--atr-pop)] w-full max-h-[90vh] overflow-y-auto print:max-h-none print:overflow-visible p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] relative print:p-0 print:bg-white print:shadow-none"
+          className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden print:max-h-none print:overflow-visible flex flex-col relative print:p-0 print:bg-white print:shadow-none"
         >
-          {/* Header Toolbar (hidden on print) */}
-          <div className="flex items-center justify-between pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] print:hidden gap-2 flex-wrap shrink-0">
-            <div className="flex items-center gap-[var(--s2,8px)] flex-wrap">
+          {/* Sticky Header Bar (hidden on print) */}
+          <div className="flex items-center justify-between px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)] print:hidden gap-2 shrink-0">
+            <div className="flex items-center gap-[var(--s2,8px)] flex-wrap min-w-0">
               <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold text-[var(--brand-text)] bg-[var(--atr-hl)] tabular-nums">
                 {slip.receiptNumber}
               </span>
-              <span className="t-label text-[var(--muted)]">
+              <span className="t-label text-[var(--muted)] truncate">
                 {slip.periodLabel}
               </span>
               {isBlockedSlip && (
@@ -224,30 +224,17 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-              <AtriumButton variant="secondary" size="sm" onClick={() => void handleExportPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>
-                PNG
-              </AtriumButton>
-              <AtriumButton variant="secondary" size="sm" onClick={handleExportSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>
-                SVG
-              </AtriumButton>
-              <AtriumButton variant="secondary" size="sm" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>
-                {L('Share', 'Partager', 'مشاركة')}
-              </AtriumButton>
-              <AtriumButton onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>
-                <span>{L('Print Payslip', 'Imprimer le Bulletin', 'طباعة القسيمة')}</span>
-              </AtriumButton>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={L('Close', 'Fermer', 'إغلاق')}
-                className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
-              >
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
 
+          <div className="flex-1 overflow-y-auto p-[var(--modal-pad,24px)] print:p-0 print:overflow-visible">
           {/* Printable Official Algerian Payslip */}
           <div
             id="payslip-document"
@@ -521,6 +508,30 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
             {resolvedTemplate.footerNote && (
               <p className="text-center text-xs text-[#5E5852] pt-1">{resolvedTemplate.footerNote}</p>
             )}
+          </div>
+          </div>
+
+          {/* Pinned Footer Bar (hidden on print) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-t border-[var(--atr-divider)] bg-[var(--panel)] shrink-0 print:hidden">
+            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+              <AtriumButton variant="secondary" size="sm" onClick={() => void handleExportPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>
+                PNG
+              </AtriumButton>
+              <AtriumButton variant="secondary" size="sm" onClick={handleExportSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>
+                SVG
+              </AtriumButton>
+              <AtriumButton variant="secondary" size="sm" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>
+                {L('Share', 'Partager', 'مشاركة')}
+              </AtriumButton>
+            </div>
+            <div className="flex items-center gap-2">
+              <AtriumButton variant="ghost" size="sm" onClick={onClose}>
+                {L('Close', 'Fermer', 'إغلاق')}
+              </AtriumButton>
+              <AtriumButton onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>
+                <span>{L('Print Payslip', 'Imprimer le Bulletin', 'طباعة القسيمة')}</span>
+              </AtriumButton>
+            </div>
           </div>
         </div>
       )}

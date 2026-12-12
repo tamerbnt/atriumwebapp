@@ -1325,16 +1325,25 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
+        ariaLabel={L('Transfer Vehicle Ownership', 'Cession / Changement Propriétaire', 'نقل ملكية المركبة')}
       >
         {transferTarget && (
-          <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+          <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {L('Transfer Vehicle Ownership', 'Cession / Changement Propriétaire', 'نقل ملكية المركبة')} · {transferTarget.plateNumber}
               </h3>
-              <button type="button" onClick={() => setTransferTarget(null)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+              <button
+                type="button"
+                onClick={() => setTransferTarget(null)}
+                aria-label={L('Close', 'Fermer', 'إغلاق')}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+              >
+                <X size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
             </div>
             <form
+              id="vehicle-transfer-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 try {
@@ -1360,7 +1369,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                   });
                 }
               }}
-              className="space-y-3"
+              className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-3"
             >
               <LabelInput label={L('New Owner Name *', 'Nouveau Propriétaire *', 'المالك الجديد *')} value={newOwnerName} onChange={setNewOwnerName} required />
               <div className="grid grid-cols-2 gap-3">
@@ -1368,11 +1377,11 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                 <LabelInput type="number" label={L('Odometer (km)', 'Compteur (km)', 'العداد (كم)')} value={transferOdometer} onChange={setTransferOdometer} />
               </div>
               <LabelInput label={L('Transfer Reason *', 'Motif de cession (min. 3 car.) *', 'سبب نقل الملكية *')} value={transferReason} onChange={setTransferReason} placeholder="Vente entre particuliers / Rachat flotte" required />
-              <div className="flex justify-end gap-2 pt-2">
-                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setTransferTarget(null)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm">{L('Confirm Transfer', 'Valider Cession', 'تأكيد النقل')}</AtriumButton>
-              </div>
             </form>
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setTransferTarget(null)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
+              <AtriumButton type="submit" form="vehicle-transfer-form" variant="primary" size="sm">{L('Confirm Transfer', 'Valider Cession', 'تأكيد النقل')}</AtriumButton>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -1383,13 +1392,22 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
+        ariaLabel={L('Store Tires (Hôtel Pneus)', 'Nouveau Dépôt Hôtel Pneus', 'إيداع إطارات جديدة')}
       >
-        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">{L('Store Tires (Hôtel Pneus)', 'Nouveau Dépôt Hôtel Pneus', 'إيداع إطارات جديدة')}</h3>
-            <button type="button" onClick={() => setIsTireModalOpen(false)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+            <button
+              type="button"
+              onClick={() => setIsTireModalOpen(false)}
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
           <form
+            id="tire-storage-form"
             onSubmit={(e) => {
               e.preventDefault();
               const veh = vehicles.find((v) => v.id === tireVehicleId) || vehicles[0];
@@ -1419,7 +1437,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                 message: `${entry.storageTag} · ${entry.plateNumber}`,
               });
             }}
-            className="space-y-3"
+            className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4"
           >
             <LabelSelect
               label={L('Vehicle *', 'Véhicule *', 'المركبة *')}
@@ -1445,15 +1463,15 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
               <LabelInput type="number" label={L('Qty', 'Qté', 'الكمية')} value={tireQty} onChange={setTireQty} />
               <LabelInput type="number" label={L('Tread (mm)', 'Sculpture (mm)', 'العمق')} value={tireTreadMm} onChange={setTireTreadMm} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="border-t border-[var(--atr-divider)] pt-4 grid grid-cols-2 gap-3">
               <LabelInput label={L('Rack *', 'Emplacement Rack *', 'الرف *')} value={tireRack} onChange={setTireRack} placeholder="Rack P-04" required />
               <LabelInput type="date" label={L('Due Swap Date', 'Échéance Permutation', 'تاريخ التبديل')} value={tireDueSwapDate} onChange={setTireDueSwapDate} />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsTireModalOpen(false)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">{L('Store Tires', 'Valider Dépôt', 'حفظ الإيداع')}</AtriumButton>
-            </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsTireModalOpen(false)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
+            <AtriumButton type="submit" form="tire-storage-form" variant="primary" size="sm">{L('Store Tires', 'Valider Dépôt', 'حفظ الإيداع')}</AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
     </div>

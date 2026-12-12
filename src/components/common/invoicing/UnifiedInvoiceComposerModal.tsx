@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText, Plus, Trash2, X, CheckCircle2 } from 'lucide-react';
+import { FileText, Plus, Trash2, X, CheckCircle2, ChevronDown, ChevronUp, SlidersHorizontal, Building2 } from 'lucide-react';
 import type {
   PromotionSourceType,
   TimbreCalculationBasis,
@@ -37,6 +37,7 @@ import {
   CheckoutPromotionsWidget,
   useCheckoutPromotionEvaluation,
 } from '../promotions/CheckoutPromotionsWidget';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 
 export interface UnifiedInvoiceComposerPrefill {
   docType?: UnifiedDocType;
@@ -109,6 +110,8 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   const [items, setItems] = useState<UnifiedLineInput[]>([
     { description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: defaultLineTva, discountPercent: 0 },
   ]);
+  const [showPartyFiscalDetails, setShowPartyFiscalDetails] = useState(false);
+  const [showCommercialTerms, setShowCommercialTerms] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -141,6 +144,17 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
           discountPercent: l.discountPercent || 0,
         }))
       );
+      setShowPartyFiscalDetails(
+        resolveInitialDisclosureState(true, [editingDraft.partyNif, editingDraft.partyRc, editingDraft.partyAddress])
+      );
+      setShowCommercialTerms(
+        resolveInitialDisclosureState(true, [
+          editingDraft.generalDiscountPercent,
+          editingDraft.guaranteeRetentionPercent,
+          editingDraft.notesTop,
+          editingDraft.paymentMethod !== 'bank_transfer' ? editingDraft.paymentMethod : '',
+        ])
+      );
       return;
     }
 
@@ -167,6 +181,15 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
             tvaPercent: taxContext.isZeroTva ? 0 : it.tvaPercent ?? defaultLineTva,
           }))
         : [{ description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: defaultLineTva, discountPercent: 0 }]
+    );
+    setShowPartyFiscalDetails(
+      resolveInitialDisclosureState(
+        Boolean(prefill?.partyNif || prefill?.partyRc || prefill?.partyAddress),
+        [prefill?.partyNif, prefill?.partyRc, prefill?.partyAddress]
+      )
+    );
+    setShowCommercialTerms(
+      resolveInitialDisclosureState(Boolean(prefill?.notesTop), [prefill?.notesTop])
     );
   }, [isOpen, editingDraft, prefill, businessCurrency, taxContext.isZeroTva, defaultLineTva]);
 
@@ -380,10 +403,12 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
         data-sq-border="solid"
         className="w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[92vh] overflow-hidden"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <h2 className="t-card font-semibold">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 bg-[var(--atr-pop)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0">
+              <FileText size={18} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <h2 className="t-dialog text-[var(--ink)] truncate">
               {editingDraft
                 ? `${isAr ? 'تعديل المسودة' : isEn ? 'Edit Draft' : 'Modifier Brouillon'} · ${editingDraft.draftNumber}`
                 : isAr
@@ -393,7 +418,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
                     : 'Nouvelle Pièce Commerciale Unifiée'}
             </h2>
             {!editingDraft && previewDocNumber && (
-              <span className="px-2 py-0.5 rounded bg-[var(--chip)] font-mono text-xs tabular-nums text-[var(--ink)]">
+              <span className="px-2 py-0.5 rounded bg-[var(--chip)] font-mono text-xs tabular-nums text-[var(--ink)] shrink-0">
                 {previewDocNumber}
               </span>
             )}
@@ -401,13 +426,14 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto space-y-5 flex-1">
+        <div className="p-6 overflow-y-auto space-y-5 flex-1 min-h-0">
           <FiscalDateWarningBanner dateIso={docDate} />
           {taxContext.isZeroTva && taxContext.regimeBannerText && (
             <div className="rounded-[12px] border border-sky-500/30 bg-sky-500/10 px-3.5 py-2.5 t-cap text-sky-900 dark:text-sky-200">
@@ -457,32 +483,74 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <LabelInput
-              label={isAr ? 'العميل / المستفيد *' : isEn ? 'Party / Client *' : 'Client / Tiers *'}
-              value={partyName}
-              onChange={setPartyName}
-              placeholder={isAr ? 'الاسم الكامل أو المؤسسة' : 'Nom ou Raison sociale'}
-              required
-            />
-            <LabelInput
-              label="N.I.F."
-              value={partyNif}
-              onChange={setPartyNif}
-              placeholder="000000000000000"
-            />
-            <LabelInput
-              label="R.C."
-              value={partyRc}
-              onChange={setPartyRc}
-              placeholder="RC"
-            />
-            <LabelInput
-              label={isAr ? 'العنوان' : isEn ? 'Address' : 'Adresse'}
-              value={partyAddress}
-              onChange={setPartyAddress}
-              placeholder={isAr ? 'المدينة / الولاية' : 'Adresse'}
-            />
+          {/* Client Essential + Progressive Fiscal Details */}
+          <div className="space-y-3 pt-1 border-t border-[var(--atr-divider)] pt-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+              <LabelInput
+                label={isAr ? 'العميل / المستفيد *' : isEn ? 'Party / Client *' : 'Client / Tiers *'}
+                value={partyName}
+                onChange={setPartyName}
+                placeholder={isAr ? 'الاسم الكامل أو المؤسسة' : 'Nom ou Raison sociale'}
+                required
+              />
+              <button
+                type="button"
+                data-sq="ctl"
+                data-sq-border="none"
+                data-testid="unified-invoice-fiscal-toggle"
+                aria-expanded={showPartyFiscalDetails}
+                onClick={() => setShowPartyFiscalDetails((prev) => !prev)}
+                className="w-full h-[40px] px-3 flex items-center justify-between gap-2 bg-[var(--chip)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Building2 size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--brand-text)] shrink-0" />
+                  <span className="t-small font-medium text-[var(--ink)] truncate">
+                    {isAr ? 'المعرفات الجبائية والعنوان' : isEn ? 'Fiscal IDs & Address' : 'NIF, RC & Adresse'}
+                  </span>
+                  {!showPartyFiscalDetails && (
+                    <span className="t-cap text-[var(--text-2)] truncate">
+                      · {formatDisclosureSummary(
+                        [
+                          { label: 'NIF', value: partyNif },
+                          { label: 'RC', value: partyRc },
+                          { label: isEn ? 'Address' : 'Adr', value: partyAddress },
+                        ],
+                        isAr ? 'اختياري' : isEn ? 'Optional' : 'Optionnel',
+                        2
+                      )}
+                    </span>
+                  )}
+                </span>
+                {showPartyFiscalDetails ? (
+                  <ChevronUp size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--muted)] shrink-0" />
+                ) : (
+                  <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--muted)] shrink-0" />
+                )}
+              </button>
+            </div>
+
+            {showPartyFiscalDetails && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 animate-in fade-in duration-150">
+                <LabelInput
+                  label="N.I.F."
+                  value={partyNif}
+                  onChange={setPartyNif}
+                  placeholder="000000000000000"
+                />
+                <LabelInput
+                  label="R.C."
+                  value={partyRc}
+                  onChange={setPartyRc}
+                  placeholder="RC"
+                />
+                <LabelInput
+                  label={isAr ? 'العنوان' : isEn ? 'Address' : 'Adresse'}
+                  value={partyAddress}
+                  onChange={setPartyAddress}
+                  placeholder={isAr ? 'المدينة / الولاية' : 'Adresse'}
+                />
+              </div>
+            )}
           </div>
 
           {currency !== 'DZD' && (
@@ -606,108 +674,158 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-            <LabelSelect
-              label={isAr ? 'طريقة الدفع' : isEn ? 'Payment Method' : 'Mode de règlement'}
-              value={paymentMethod}
-              onChange={(v) => setPaymentMethod(v as UnifiedPaymentMethod)}
-              options={[
-                { value: 'bank_transfer', label: isAr ? 'تحويل بنكي' : 'Virement bancaire' },
-                { value: 'cash', label: isAr ? 'نقداً (طابع 1%)' : 'Espèces (Timbre)' },
-                { value: 'ccp', label: 'CCP / Mandat' },
-                { value: 'cheque', label: isAr ? 'شيك بنكي' : 'Chèque bancaire' },
-                { value: 'traite', label: isAr ? 'كمبيالة (Traite)' : 'Traite / Effet' },
-                { value: 'cib', label: 'CIB / Edahabia' },
-                { value: 'baridimob', label: 'BaridiMob' },
-              ]}
-            />
-            <LabelSelect
-              label={isAr ? 'أساس الطابع الجبائي' : isEn ? 'Fiscal Stamp Basis' : 'Régime Timbre Fiscal'}
-              value={timbreBasis}
-              onChange={(v) => setTimbreBasis(v as TimbreCalculationBasis)}
-              options={[
-                { value: 'commercial_cash', label: '1% Espèces (Commercial)' },
-                { value: 'art_317', label: 'Barème Art. 317 (Quittances)' },
-                { value: 'exempt', label: isAr ? 'معفى' : isEn ? 'Exempt' : 'Exonéré' },
-              ]}
-            />
-            <LabelInput
-              label={isAr ? 'تخفيض عام %' : isEn ? 'Global Disc. %' : 'Remise Globale %'}
-              type="number"
-              value={String(generalDiscountPercent)}
-              onChange={(v) => setGeneralDiscountPercent(Math.max(0, Math.min(100, Number(v) || 0)))}
-            />
-            <LabelInput
-              label={isAr ? 'اقتطاع الضمان %' : isEn ? 'Retention %' : 'Retenue Garantie %'}
-              type="number"
-              value={String(guaranteeRetentionPercent)}
-              onChange={(v) => setGuaranteeRetentionPercent(Math.max(0, Math.min(100, Number(v) || 0)))}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-            <LabelInput
-              label={isAr ? 'ملاحظات / الموضوع' : isEn ? 'Subject / Notes' : 'Objet / Notes'}
-              value={notesTop}
-              onChange={setNotesTop}
-            />
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--panel)]">
-              <span className="t-small font-medium">
-                {isAr ? 'إدراج الختم والتوقيع عند الطباعة' : isEn ? 'Include stamp & signature' : 'Inclure cachet & signature'}
-              </span>
-              <LiveSwitch checked={includeStampSignature} onCheckedChange={setIncludeStampSignature} />
-            </div>
-          </div>
-
-          {!editingDraft && docType !== 'avoir' && (
-            <CheckoutPromotionsWidget
-              branchId={currentBranch?.id}
-              partyId={prefill?.partyId}
-              customerName={partyName}
-              subtotalHtDzd={rawHtAfterManualDzd}
-              tvaRate={promoTvaRate}
-              itemIds={promoItemIds}
-              manualCode={promoCode}
-              onManualCodeChange={setPromoCode}
-              evaluation={promoEval}
-              compact
-            />
-          )}
-
-          <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--line)] grid grid-cols-2 md:grid-cols-5 gap-3 tabular-nums t-cap">
-            <div>
-              <div className="text-[var(--muted)]">Total HT</div>
-              <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.totalHtFinalCentimes))}</div>
-            </div>
-            <div>
-              <div className="text-[var(--muted)]">TVA</div>
-              <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.totalTvaCentimes))}</div>
-            </div>
-            <div>
-              <div className="text-[var(--muted)]">Timbre</div>
-              <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.timbreFiscalCentimes))}</div>
-            </div>
-            <div>
-              <div className="text-[var(--muted)]">Total TTC</div>
-              <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.totalTtcCentimes))}</div>
-            </div>
-            <div>
-              <div className="text-[var(--muted)]">Net à Payer</div>
-              <div className="t-label font-semibold text-[var(--brand-text)]">
-                {formatMoney(centimesToDzd(totals.netToPayCentimes))}
+          {/* Collapsible Settlement Terms, Discounts, Promotions & Attachments */}
+          <div className="border-t border-[var(--atr-divider)] pt-4 space-y-3">
+            <button
+              type="button"
+              data-sq="ctl"
+              data-sq-border="none"
+              data-testid="unified-invoice-terms-toggle"
+              aria-expanded={showCommercialTerms}
+              onClick={() => setShowCommercialTerms((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-3 p-3 bg-[var(--chip)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--brand-text)] shrink-0" />
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="t-small font-semibold text-[var(--ink)]">
+                    {isAr
+                      ? 'شروط التسوية، التخفيضات والمرفقات'
+                      : isEn
+                        ? 'Settlement Terms, Discounts, Promos & Files'
+                        : 'Règlement, Remises, Promos & Pièces jointes'}
+                  </span>
+                  {!showCommercialTerms && (
+                    <span className="t-cap text-[var(--text-2)] truncate tabular-nums">
+                      {formatDisclosureSummary(
+                        [
+                          { label: paymentMethod.replace('_', ' '), active: true },
+                          { label: isEn ? 'Disc' : 'Remise', value: generalDiscountPercent > 0 ? `${generalDiscountPercent}%` : undefined },
+                          { label: isEn ? 'Ret' : 'Retenue', value: guaranteeRetentionPercent > 0 ? `${guaranteeRetentionPercent}%` : undefined },
+                          { label: isEn ? 'Notes' : 'Objet', value: notesTop || undefined },
+                        ],
+                        isAr ? 'الإعدادات القياسية' : isEn ? 'Standard billing terms' : 'Conditions standard'
+                      )}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          </div>
+              {showCommercialTerms ? (
+                <ChevronUp size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--muted)] shrink-0" />
+              ) : (
+                <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--muted)] shrink-0" />
+              )}
+            </button>
 
-          <EntityAttachmentsPod
-            entityType="unified_document"
-            entityId={editingDraft?.id || prefill?.sourceEntityId}
-            entityLabel={editingDraft?.docNumber || editingDraft?.draftNumber || previewDocNumber}
-            compact
-          />
+            {showCommercialTerms && (
+              <div className="space-y-4 pt-1 animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                  <LabelSelect
+                    label={isAr ? 'طريقة الدفع' : isEn ? 'Payment Method' : 'Mode de règlement'}
+                    value={paymentMethod}
+                    onChange={(v) => setPaymentMethod(v as UnifiedPaymentMethod)}
+                    options={[
+                      { value: 'bank_transfer', label: isAr ? 'تحويل بنكي' : 'Virement bancaire' },
+                      { value: 'cash', label: isAr ? 'نقداً (طابع 1%)' : 'Espèces (Timbre)' },
+                      { value: 'ccp', label: 'CCP / Mandat' },
+                      { value: 'cheque', label: isAr ? 'شيك بنكي' : 'Chèque bancaire' },
+                      { value: 'traite', label: isAr ? 'كمبيالة (Traite)' : 'Traite / Effet' },
+                      { value: 'cib', label: 'CIB / Edahabia' },
+                      { value: 'baridimob', label: 'BaridiMob' },
+                    ]}
+                  />
+                  <LabelSelect
+                    label={isAr ? 'أساس الطابع الجبائي' : isEn ? 'Fiscal Stamp Basis' : 'Régime Timbre Fiscal'}
+                    value={timbreBasis}
+                    onChange={(v) => setTimbreBasis(v as TimbreCalculationBasis)}
+                    options={[
+                      { value: 'commercial_cash', label: '1% Espèces (Commercial)' },
+                      { value: 'art_317', label: 'Barème Art. 317 (Quittances)' },
+                      { value: 'exempt', label: isAr ? 'معفى' : isEn ? 'Exempt' : 'Exonéré' },
+                    ]}
+                  />
+                  <LabelInput
+                    label={isAr ? 'تخفيض عام %' : isEn ? 'Global Disc. %' : 'Remise Globale %'}
+                    type="number"
+                    value={String(generalDiscountPercent)}
+                    onChange={(v) => setGeneralDiscountPercent(Math.max(0, Math.min(100, Number(v) || 0)))}
+                  />
+                  <LabelInput
+                    label={isAr ? 'اقتطاع الضمان %' : isEn ? 'Retention %' : 'Retenue Garantie %'}
+                    type="number"
+                    value={String(guaranteeRetentionPercent)}
+                    onChange={(v) => setGuaranteeRetentionPercent(Math.max(0, Math.min(100, Number(v) || 0)))}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                  <LabelInput
+                    label={isAr ? 'ملاحظات / الموضوع' : isEn ? 'Subject / Notes' : 'Objet / Notes'}
+                    value={notesTop}
+                    onChange={setNotesTop}
+                  />
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--panel)]">
+                    <span className="t-small font-medium">
+                      {isAr ? 'إدراج الختم والتوقيع عند الطباعة' : isEn ? 'Include stamp & signature' : 'Inclure cachet & signature'}
+                    </span>
+                    <LiveSwitch checked={includeStampSignature} onCheckedChange={setIncludeStampSignature} />
+                  </div>
+                </div>
+
+                {!editingDraft && docType !== 'avoir' && (
+                  <CheckoutPromotionsWidget
+                    branchId={currentBranch?.id}
+                    partyId={prefill?.partyId}
+                    customerName={partyName}
+                    subtotalHtDzd={rawHtAfterManualDzd}
+                    tvaRate={promoTvaRate}
+                    itemIds={promoItemIds}
+                    manualCode={promoCode}
+                    onManualCodeChange={setPromoCode}
+                    evaluation={promoEval}
+                    compact
+                  />
+                )}
+
+                <EntityAttachmentsPod
+                  entityType="unified_document"
+                  entityId={editingDraft?.id || prefill?.sourceEntityId}
+                  entityLabel={editingDraft?.docNumber || editingDraft?.draftNumber || previewDocNumber}
+                  compact
+                />
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] shrink-0">
+        {/* Pinned Totals Focal Strip */}
+        <div className="shrink-0 px-6 py-3 bg-[var(--pod)] border-t border-[var(--atr-divider)] grid grid-cols-2 sm:grid-cols-5 gap-3 tabular-nums t-cap">
+          <div>
+            <div className="text-[var(--muted)]">Total HT</div>
+            <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.totalHtFinalCentimes))}</div>
+          </div>
+          <div>
+            <div className="text-[var(--muted)]">TVA</div>
+            <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.totalTvaCentimes))}</div>
+          </div>
+          <div>
+            <div className="text-[var(--muted)]">Timbre</div>
+            <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.timbreFiscalCentimes))}</div>
+          </div>
+          <div>
+            <div className="text-[var(--muted)]">Total TTC</div>
+            <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.totalTtcCentimes))}</div>
+          </div>
+          <div>
+            <div className="text-[var(--muted)]">{isAr ? 'الصافي للدفع' : isEn ? 'Net Payable' : 'Net à Payer'}</div>
+            <div className="t-label font-semibold text-[var(--brand-text)]">
+              {formatMoney(centimesToDzd(totals.netToPayCentimes))}
+            </div>
+          </div>
+        </div>
+
+        {/* Pinned Footer CTA Bar */}
+        <div className="flex flex-wrap items-center justify-end gap-2 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] shrink-0">
           <AtriumButton type="button" variant="ghost" size="sm" onClick={onClose}>
             {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
           </AtriumButton>

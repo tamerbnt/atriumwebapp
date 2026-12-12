@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Briefcase,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   ClipboardCheck,
   FileCheck2,
@@ -27,6 +28,7 @@ import {
 } from '../../../utils/realEstateDepth';
 import { calculateMandateCommission } from '../../../utils/realEstateRules';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import { formatMoney } from '../../../utils/rules';
 import {
   selectCurrentBranchFromState,
@@ -96,6 +98,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
   const tvaRate = businessConfig.defaultTvaRate ?? 19;
   const [stageFilter, setStageFilter] = useState<'All' | RealEstateSaleStage>('All');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [showDealNegotiation, setShowDealNegotiation] = useState(false);
 
   const [propertyId, setPropertyId] = useState(() => properties[0]?.id || '');
   const [mandateId, setMandateId] = useState('');
@@ -613,15 +616,31 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
         )}
       </div>
 
-      <KineticModalShell isOpen={isNewModalOpen} onClose={() => setIsNewModalOpen(false)} maxWidthClass="max-w-lg" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+      <KineticModalShell
+        isOpen={isNewModalOpen}
+        onClose={() => setIsNewModalOpen(false)}
+        maxWidthClass="max-w-lg"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/60"
+        ariaLabel={L('New Sale Transaction', 'Nouveau Dossier de Vente', 'صفقة بيع عقارية جديدة')}
+      >
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
+        >
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('New Sale Transaction', 'Nouveau Dossier de Vente', 'صفقة بيع عقارية جديدة')}</h2>
-            <button type="button" onClick={() => setIsNewModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setIsNewModalOpen(false)}
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateDeal} className="space-y-3 t-cap">
+          <form id="sale-dossier-form" onSubmit={handleCreateDeal} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
             <LabelSelect
               label={L('Property *', 'Bien Immobilier *', 'العقار *')}
               value={propertyId}
@@ -632,79 +651,120 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
               }}
               options={properties.map((p) => ({ value: p.id, label: `${p.title} (${formatMoney(p.priceDzd, language)})` }))}
             />
-            <LabelSelect
-              label={L('Mandate (optional)', 'Mandat lié (optionnel)', 'الوكالة المرتبطة')}
-              value={mandateId}
-              onChange={setMandateId}
-              options={[
-                { value: '', label: L('-- Auto-match property mandate --', '-- Associer automatiquement --', '-- ربط تلقائي --') },
-                ...mandates.map((m) => ({ value: m.id, label: `${m.mandateNumber} · ${m.ownerFullName}` })),
-              ]}
-            />
             <div className="grid grid-cols-2 gap-3">
               <LabelInput label={L('Buyer Full Name *', 'Acquéreur *', 'اسم المشتري *')} value={buyerName} onChange={setBuyerName} required />
               <LabelInput label={L('Buyer Phone', 'Téléphone Acquéreur', 'هاتف المشتري')} value={buyerPhone} onChange={setBuyerPhone} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="border-t border-[var(--atr-divider)] pt-4 grid grid-cols-2 gap-3">
               <LabelInput type="number" label={L('Sale Price (DZD) *', 'Prix de Vente (DA) *', 'سعر البيع (دج) *')} value={salePriceDzd} onChange={setSalePriceDzd} required />
               <LabelInput type="number" label={L('Deposit Paid (DZD)', 'Acompte / Séquestre (DA)', 'العربون المدفوع (دج)')} value={depositPaidDzd} onChange={setDepositPaidDzd} />
             </div>
-            <LabelInput label={L('Notary Study', 'Étude Notariale', 'مكتب التوثيق')} value={notaryName} onChange={setNotaryName} placeholder="Maître ..." />
-            <div className="grid grid-cols-2 gap-3">
-              <LabelSelect
-                label={L('Primary Negotiator', 'Négociateur Principal', 'الوكيل الرئيسي')}
-                value={primaryAgentStaffId}
-                onChange={setPrimaryAgentStaffId}
-                options={[
-                  { value: '', label: L('-- Select agent --', '-- Sélectionner --', '-- اختر --') },
-                  ...staffList.map((s) => ({ value: s.id, label: s.fullName })),
-                ]}
-              />
-              <LabelSelect
-                label={L('Co-Broker (optional)', 'Co-Négociateur (optionnel)', 'شريك العمولة (اختياري)')}
-                value={secondaryAgentStaffId}
-                onChange={setSecondaryAgentStaffId}
-                options={[
-                  { value: '', label: L('-- Single agent (100%) --', '-- Seul (100%) --', '-- وكيل واحد (100%) --') },
-                  ...staffList.filter((s) => s.id !== primaryAgentStaffId).map((s) => ({ value: s.id, label: s.fullName })),
-                ]}
-              />
+
+            <div className="border-t border-[var(--atr-divider)] pt-3">
+              <button
+                type="button"
+                aria-expanded={showDealNegotiation}
+                onClick={() => setShowDealNegotiation((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-3 py-1.5 text-start cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="t-small font-semibold text-[var(--ink)]">
+                    {L('Mandate, Notary & Agent Split', 'Mandat, Notaire & Partage Honoraires', 'الوكالة والموثق وتقسيم العمولة')}
+                  </div>
+                  {!showDealNegotiation && (
+                    <div className="t-cap text-[var(--muted)] truncate">
+                      {formatDisclosureSummary(
+                        [
+                          { label: L('Mandate', 'Mandat', 'الوكالة'), value: mandates.find((m) => m.id === mandateId)?.mandateNumber },
+                          { label: L('Notary', 'Notaire', 'الموثق'), value: notaryName },
+                          { label: L('Negotiator', 'Négociateur', 'الوكيل'), value: staffList.find((s) => s.id === primaryAgentStaffId)?.fullName },
+                        ],
+                        L('Auto-match mandate · 100% single negotiator', 'Association auto · 100% négociateur principal', 'ربط تلقائي · 100% للوكيل الرئيسي')
+                      )}
+                    </div>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showDealNegotiation ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {showDealNegotiation && (
+                <div className="space-y-3 pt-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <LabelSelect
+                      label={L('Mandate (optional)', 'Mandat lié (optionnel)', 'الوكالة المرتبطة')}
+                      value={mandateId}
+                      onChange={setMandateId}
+                      options={[
+                        { value: '', label: L('-- Auto-match property mandate --', '-- Associer automatiquement --', '-- ربط تلقائي --') },
+                        ...mandates.map((m) => ({ value: m.id, label: `${m.mandateNumber} · ${m.ownerFullName}` })),
+                      ]}
+                    />
+                    <LabelInput label={L('Notary Study', 'Étude Notariale', 'مكتب التوثيق')} value={notaryName} onChange={setNotaryName} placeholder="Maître ..." />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <LabelSelect
+                      label={L('Primary Negotiator', 'Négociateur Principal', 'الوكيل الرئيسي')}
+                      value={primaryAgentStaffId}
+                      onChange={setPrimaryAgentStaffId}
+                      options={[
+                        { value: '', label: L('-- Select agent --', '-- Sélectionner --', '-- اختر --') },
+                        ...staffList.map((s) => ({ value: s.id, label: s.fullName })),
+                      ]}
+                    />
+                    <LabelSelect
+                      label={L('Co-Broker (optional)', 'Co-Négociateur (optionnel)', 'شريك العمولة (اختياري)')}
+                      value={secondaryAgentStaffId}
+                      onChange={setSecondaryAgentStaffId}
+                      options={[
+                        { value: '', label: L('-- Single agent (100%) --', '-- Seul (100%) --', '-- وكيل واحد (100%) --') },
+                        ...staffList.filter((s) => s.id !== primaryAgentStaffId).map((s) => ({ value: s.id, label: s.fullName })),
+                      ]}
+                    />
+                  </div>
+                  {hasSecondary && (
+                    <LabelInput
+                      type="number"
+                      label={L('Primary Agent Split (%)', 'Part Négociateur Principal (%)', 'نسبة الوكيل الرئيسي (%)')}
+                      value={primarySplitPct}
+                      onChange={setPrimarySplitPct}
+                    />
+                  )}
+                </div>
+              )}
             </div>
-            {hasSecondary && (
-              <LabelInput
-                type="number"
-                label={L('Primary Agent Split (%)', 'Part Négociateur Principal (%)', 'نسبة الوكيل الرئيسي (%)')}
-                value={primarySplitPct}
-                onChange={setPrimarySplitPct}
-              />
-            )}
-            <div className="p-3 rounded-lg bg-[var(--panel)] border border-[var(--atr-divider)] space-y-1 tabular-nums">
-              <div className="flex justify-between">
-                <span>{L('Décret 09-18 Commission HT', 'Honoraires HT Décret 09-18', 'الأتعاب بدون رسم')}</span>
-                <span className="font-semibold">{formatMoney(previewComm.baseHt, language)}</span>
+          </form>
+          <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 tabular-nums">
+              <div>
+                <div className="t-cap text-[var(--muted)]">{L('Décret 09-18 Commission HT', 'Honoraires HT Décret 09-18', 'الأتعاب بدون رسم')}</div>
+                <div className="t-small font-semibold text-[var(--ink)]">{formatMoney(previewComm.baseHt, language)}</div>
               </div>
-              <div className="flex justify-between">
-                <span>{L(`Commission TTC (${tvaRate}%)`, `Honoraires TTC (${tvaRate}%)`, `الأتعاب شاملة الرسم`)}</span>
-                <span className="font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(previewComm.totalTtc, language)}</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 pt-1">
-                <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
-                <span>
+              <div className="text-end">
+                <div className="t-cap text-[var(--muted)]">
+                  {L(`Commission TTC (${tvaRate}%)`, `Honoraires TTC (${tvaRate}%)`, 'الأتعاب شاملة الرسم')}
+                  {' · '}
                   {hasSecondary
-                    ? `${L('Split', 'Partage', 'تقسيم')}: ${previewSplit.primarySplitBps / 100}% / ${previewSplit.secondarySplitBps / 100}%`
+                    ? `${previewSplit.primarySplitBps / 100}% / ${previewSplit.secondarySplitBps / 100}%`
                     : '100%'}
-                </span>
+                </div>
+                <div className="t-card font-semibold text-emerald-700 dark:text-emerald-400">
+                  {formatMoney(previewComm.totalTtc, language)}
+                </div>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
               <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsNewModalOpen(false)}>
                 {L('Cancel', 'Annuler', 'إلغاء')}
               </AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">
+              <AtriumButton type="submit" form="sale-dossier-form" variant="primary" size="sm">
                 {L('Create Sale Dossier', 'Créer le Dossier', 'إنشاء الملف')}
               </AtriumButton>
             </div>
-          </form>
+          </div>
         </div>
       </KineticModalShell>
     </ScreenPod>

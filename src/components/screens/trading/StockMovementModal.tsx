@@ -239,17 +239,19 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Fermer"
             onClick={onClose}
             data-sq="ctl-sm"
             data-sq-border="none"
-            className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"
+            className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 flex-1 t-body">
+        <form id="trading-stock-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5 t-body">
           {/* Movement Type Switcher */}
           <div>
             <label className="block t-small font-semibold text-[var(--atr-ink-2)] mb-2">
@@ -292,7 +294,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
           </div>
 
           {/* Depots & Reason */}
-          <div data-sq="card" data-sq-border="none" className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-[var(--panel)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--atr-divider)]">
             <div>
               <LabelSelect
                 label={type === 'transfert' ? t('trading_stock_depot_source') : t('trading_stock_depot_concerned')}
@@ -441,7 +443,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
           </div>
 
           {/* Notes */}
-          <div>
+          <div className="pt-2 border-t border-[var(--atr-divider)]">
             <LabelInput
               label={t('trading_stock_observations')}
               placeholder="Ex: Entrée suite à livraison BR-2026-0028"
@@ -449,17 +451,17 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
               onChange={setNotes}
             />
           </div>
+        </form>
 
-          {/* Total Valuation Footer */}
-          <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--pod)] flex items-center justify-between t-cap tabular-nums">
-            <span className="text-[var(--muted)]">{t('trading_stock_est_valuation')}</span>
+        {/* Pinned Total Valuation & Footer Actions */}
+        <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-3">
+          <div className="t-cap tabular-nums">
+            <span className="text-[var(--muted)] block">{t('trading_stock_est_valuation')}</span>
             <span className="text-[var(--ink)] font-semibold t-label">
               {formatMoney(totalValuation)}
             </span>
           </div>
-
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="flex items-center gap-2 ms-auto">
             <AtriumButton
               type="button"
               variant="ghost"
@@ -471,6 +473,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
 
             <AtriumButton
               type="submit"
+              form="trading-stock-form"
               variant="primary"
               size="sm"
               icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
@@ -478,7 +481,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
               {t('trading_stock_btn_validate')}
             </AtriumButton>
           </div>
-        </form>
+        </div>
       </div>
     </KineticModalShell>
   );

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, MapPin, CheckCircle, RotateCcw, Shield, Download, FileCode2, Share2, Printer } from 'lucide-react';
+import { X, MapPin, CheckCircle, RotateCcw, Shield, Download, FileCode2, Share2, Printer, ChevronDown } from 'lucide-react';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -68,6 +69,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
   const [hasSignature, setHasSignature] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [signedVisitToken, setSignedVisitToken] = useState('');
+  const [showVisitFeedback, setShowVisitFeedback] = useState(false);
 
   const handleCaptureGps = () => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
@@ -269,15 +271,173 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
       scrimClassName="bg-black/60"
       ariaLabel="Bon de Visite Numérique Certifié"
     >
-      <div data-sq="panel" data-sq-border="solid" className="printable-document relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-[var(--ink)]">
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
+      <div data-sq="panel" data-sq-border="solid" className="printable-document relative w-full max-h-[92vh] overflow-hidden flex flex-col print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
+        <div className="shrink-0 flex items-center justify-between px-6 md:px-8 py-4 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-3">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Shield size={20} strokeWidth={1.8} aria-hidden="true" /></div>
             <div>
               <h2 className="t-dialog font-semibold">{isAr ? 'وصل زيارة رقمي موثق' : isEn ? 'Certified Digital Viewing Slip' : 'Bon de Visite Numérique Certifié'}</h2>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 print:hidden">
+          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="print:hidden p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+        </div>
+
+        <form id="bon-de-visite-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto print:overflow-visible px-6 md:px-8 py-5 space-y-5">
+          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--pod)] space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="t-small text-[var(--atr-ink-2)] font-semibold">{isAr ? 'العقار المزار' : isEn ? 'Visited Property' : 'Bien Visité'}</div>
+                <div className="t-label font-semibold text-[var(--ink)] truncate max-w-md">{activeProp?.title}</div>
+                <div className="t-cap text-[var(--atr-ink-2)]">
+                  {activeProp?.address} ({activeProp?.cityWilaya})
+                </div>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="text-right">
+                  <div className="t-cap text-[var(--atr-ink-2)]">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
+                  <div className="t-label font-semibold tabular-nums text-[var(--brand-text)]">
+                    {formatMoney(activeProp?.priceDzd || 0, businessCurrency)}
+                  </div>
+                </div>
+                <div className="p-1 rounded-lg bg-white border border-black/10">
+                  <IsoQrSvg
+                    value={visitVerifyUrl}
+                    sizePx={56}
+                    className="w-14 h-14"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="bg-white px-2.5 py-1.5 rounded-lg border border-black/10">
+              <StandardBarcodeSvg
+                value={activeProp?.id || 'VISITE-IMMOB'}
+                format="code128"
+                height={24}
+                className="w-full h-6"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <LabelInput label={isAr ? 'اسم ولقب المشتري' : isEn ? 'Buyer Full Name' : "Nom & Prénom de l'Acquéreur"} value={clientFullName} onChange={setClientFullName} placeholder="Ex: Sofiane Medjahed" required />
+            <LabelInput label={isAr ? 'رقم الهاتف' : isEn ? 'Mobile Phone' : 'Téléphone Portable'} value={clientPhone} onChange={setClientPhone} placeholder="Ex: 0550 49 11 22" required />
+            <LabelInput label={isAr ? 'رقم بطاقة التعريف الوطنية' : isEn ? 'National ID (CNI)' : 'N° CNI (18 Chiffres)'} value={clientNationalId} onChange={setClientNationalId} placeholder="Ex: 109823487192837461" required />
+          </div>
+
+          <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--atr-hl)] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
+              <div className="t-cap">
+                <span className="font-semibold text-[var(--ink)]">{isAr ? 'تحديد الموقع GPS:' : isEn ? 'Visit Geolocation:' : "Géolocalisation d'Intervention:"}</span>{' '}
+                {isGpsLoading ? (
+                  <span className="text-[var(--brand-text)] animate-pulse">
+                    {isAr ? 'جاري التقاط إشارة GPS...' : isEn ? 'Acquiring GPS signal...' : 'Recherche signal satellite GPS...'}
+                  </span>
+                ) : gpsStatus === 'captured' ? (
+                  <span className="tabular-nums text-emerald-700 dark:text-emerald-400 font-medium">
+                    {gpsText}{typeof gpsAccuracy === 'number' ? ` (±${gpsAccuracy}m)` : ''}
+                  </span>
+                ) : (
+                  <span className="text-amber-700 dark:text-amber-400 font-medium">{gpsText}</span>
+                )}
+              </div>
+            </div>
+            <button type="button" onClick={handleCaptureGps} className="print:hidden t-small text-[var(--brand-text)] hover:underline font-semibold cursor-pointer shrink-0">
+              {isAr ? 'تحديث GPS' : isEn ? 'Refresh GPS' : 'Actualiser GPS'}
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between t-cap">
+              <span className="font-semibold text-[var(--ink)]">{isAr ? 'التوقيع الإلكتروني للزائر' : isEn ? 'Visitor Touch Signature' : "Signature Tactile de l'Acquéreur (Sur l'écran)"}</span>
+              <button type="button" onClick={clearSignature} className="print:hidden flex items-center gap-1 text-[var(--atr-ink-2)] hover:text-[var(--brand-text)] transition-colors cursor-pointer">
+                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{isAr ? 'مسح' : isEn ? 'Clear' : 'Effacer'}</span>
+              </button>
+            </div>
+            <div data-sq="card" data-sq-border="dashed" data-sq-stroke-w="2" className="relative bg-[var(--card)] overflow-hidden">
+              <canvas
+                ref={canvasRef}
+                data-testid="bon-de-visite-signature-canvas"
+                width={560}
+                height={140}
+                className="w-full h-[140px] touch-none cursor-crosshair"
+                onMouseDown={startDrawing}
+                onMouseMove={draw}
+                onMouseUp={stopDrawing}
+                onMouseLeave={stopDrawing}
+                onTouchStart={startDrawing}
+                onTouchMove={draw}
+                onTouchEnd={stopDrawing}
+              />
+              {!hasSignature && (
+                <div className="absolute inset-0 pointer-events-none flex items-center justify-center t-cap text-[var(--muted)]">
+                  {isAr ? 'وقّع بالأصبع أو القلم هنا' : isEn ? 'Sign with mouse, finger, or stylus here' : 'Signez avec le doigt ou le stylet ici'}
+                </div>
+              )}
+            </div>
+            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
+              * En signant, le client reconnaît avoir visité le bien par l&apos;entremise de l&apos;agence et s&apos;interdit de traiter directement avec le vendeur pendant 12 mois.
+            </p>
+          </div>
+
+          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-3">
+            <button
+              type="button"
+              aria-expanded={showVisitFeedback}
+              onClick={() => setShowVisitFeedback((v) => !v)}
+              className="print:hidden flex items-center justify-between gap-2 w-full text-start cursor-pointer group"
+            >
+              <div className="flex flex-col min-w-0">
+                <span className="t-cap uppercase tracking-wide text-[var(--ink)] font-semibold group-hover:text-[var(--brand-text)] transition-colors">
+                  {isAr ? 'انطباع الزيارة والعرض المقترح والملاحظات' : isEn ? 'Visit Impression, Offer & Notes' : 'Impression, Proposition & Notes'}
+                </span>
+                {!showVisitFeedback && (
+                  <span className="t-cap text-[var(--muted)] truncate">
+                    {formatDisclosureSummary(
+                      [
+                        clientImpression,
+                        counterOfferDzd > 0 ? `${counterOfferDzd.toLocaleString()} DZD` : null,
+                        feedbackNotes || null,
+                      ],
+                      isAr ? 'تقييم الزائر والعرض المالي' : 'Évaluation acquéreur & contre-offre'
+                    )}
+                  </span>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] transition-transform ${showVisitFeedback ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {showVisitFeedback && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <LabelSelect
+                    label={isAr ? 'انطباع الزيارة' : isEn ? 'Visit Impression' : 'Impression de Visite'}
+                    value={clientImpression}
+                    onChange={(val) => setClientImpression(val as 'Interested' | 'NeedsNegotiation' | 'OfferSubmitted' | 'PriceTooHigh' | 'Unfavorable')}
+                    options={[
+                      { value: 'Interested', label: 'Très Intéressé (Candidat Solide)' },
+                      { value: 'NeedsNegotiation', label: 'Intéressé sous réserve de négociation' },
+                      { value: 'OfferSubmitted', label: 'Offre Ferme Soumise' },
+                      { value: 'PriceTooHigh', label: 'Prix jugé trop élevé' },
+                      { value: 'Unfavorable', label: 'Défavorable (Ne correspond pas)' },
+                    ]}
+                  />
+                  <LabelInput type="number" label={isAr ? 'العرض المالي المقترح (د.ج)' : isEn ? 'Client Counter-Offer (DZD)' : 'Proposition de Prix Client (DZD)'} value={counterOfferDzd} onChange={(v) => setCounterOfferDzd(Number(v))} />
+                </div>
+                <LabelInput label={isAr ? 'ملاحظات الزيارة' : isEn ? 'Visit Notes' : 'Notes de Visite & Remarques du Négociateur'} value={feedbackNotes} onChange={setFeedbackNotes} placeholder="Ex: Travaux peinture à prévoir, visite seconde fois..." />
+              </div>
+            )}
+          </div>
+        </form>
+
+        <div className="shrink-0 px-6 md:px-8 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <AtriumButton
               type="button"
               variant="secondary"
@@ -314,131 +474,12 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
             >
               {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
             </AtriumButton>
-            <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+          </div>
+          <div className="flex items-center gap-2 ms-auto">
+            <AtriumButton variant="secondary" onClick={onClose} type="button">{isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}</AtriumButton>
+            <AtriumButton variant="primary" form="bon-de-visite-form" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />} type="submit">{isAr ? 'اعتماد وصل الزيارة' : isEn ? 'Certify Visit Slip' : 'Certifier le Bon de Visite'}</AtriumButton>
           </div>
         </div>
-        <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--pod)] mb-5 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="t-small text-[var(--atr-ink-2)] font-semibold">{isAr ? 'العقار المزار' : isEn ? 'Visited Property' : 'Bien Visité'}</div>
-              <div className="t-label font-semibold text-[var(--ink)] truncate max-w-md">{activeProp?.title}</div>
-              <div className="t-cap text-[var(--atr-ink-2)]">
-                {activeProp?.address} ({activeProp?.cityWilaya})
-              </div>
-            </div>
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="text-right">
-                <div className="t-cap text-[var(--atr-ink-2)]">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
-                <div className="t-label font-semibold tabular-nums text-[var(--brand-text)]">
-                  {formatMoney(activeProp?.priceDzd || 0, businessCurrency)}
-                </div>
-              </div>
-              <div className="p-1 rounded-lg bg-white border border-black/10">
-                <IsoQrSvg
-                  value={visitVerifyUrl}
-                  sizePx={56}
-                  className="w-14 h-14"
-                />
-              </div>
-            </div>
-          </div>
-          <div className="bg-white px-2.5 py-1.5 rounded-lg border border-black/10">
-            <StandardBarcodeSvg
-              value={activeProp?.id || 'VISITE-IMMOB'}
-              format="code128"
-              height={24}
-              className="w-full h-6"
-            />
-          </div>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <LabelInput label={isAr ? 'اسم ولقب المشتري' : isEn ? 'Buyer Full Name' : "Nom & Prénom de l'Acquéreur"} value={clientFullName} onChange={setClientFullName} placeholder="Ex: Sofiane Medjahed" required />
-            <LabelInput label={isAr ? 'رقم الهاتف' : isEn ? 'Mobile Phone' : 'Téléphone Portable'} value={clientPhone} onChange={setClientPhone} placeholder="Ex: 0550 49 11 22" required />
-            <LabelInput label={isAr ? 'رقم بطاقة التعريف الوطنية' : isEn ? 'National ID (CNI)' : 'N° CNI (18 Chiffres)'} value={clientNationalId} onChange={setClientNationalId} placeholder="Ex: 109823487192837461" required />
-          </div>
-          <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--atr-hl)] flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-              <div className="t-cap">
-                <span className="font-semibold text-[var(--ink)]">{isAr ? 'تحديد الموقع GPS:' : isEn ? 'Visit Geolocation:' : "Géolocalisation d'Intervention:"}</span>{' '}
-                {isGpsLoading ? (
-                  <span className="text-[var(--brand-text)] animate-pulse">
-                    {isAr ? 'جاري التقاط إشارة GPS...' : isEn ? 'Acquiring GPS signal...' : 'Recherche signal satellite GPS...'}
-                  </span>
-                ) : gpsStatus === 'captured' ? (
-                  <span className="tabular-nums text-emerald-700 dark:text-emerald-400 font-medium">
-                    {gpsText}{typeof gpsAccuracy === 'number' ? ` (±${gpsAccuracy}m)` : ''}
-                  </span>
-                ) : (
-                  <span className="text-amber-700 dark:text-amber-400 font-medium">{gpsText}</span>
-                )}
-              </div>
-            </div>
-            <button type="button" onClick={handleCaptureGps} className="t-small text-[var(--brand-text)] hover:underline font-semibold cursor-pointer shrink-0">
-              {isAr ? 'تحديث GPS' : isEn ? 'Refresh GPS' : 'Actualiser GPS'}
-            </button>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between t-cap">
-              <span className="font-semibold text-[var(--ink)]">{isAr ? 'التوقيع الإلكتروني للزائر' : isEn ? 'Visitor Touch Signature' : "Signature Tactile de l'Acquéreur (Sur l'écran)"}</span>
-              <button type="button" onClick={clearSignature} className="flex items-center gap-1 text-[var(--atr-ink-2)] hover:text-[var(--brand-text)] transition-colors cursor-pointer">
-                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{isAr ? 'مسح' : isEn ? 'Clear' : 'Effacer'}</span>
-              </button>
-            </div>
-            <div data-sq="card" data-sq-border="dashed" data-sq-stroke-w="2" className="relative bg-[var(--card)] overflow-hidden">
-              <canvas
-                ref={canvasRef}
-                data-testid="bon-de-visite-signature-canvas"
-                width={560}
-                height={140}
-                className="w-full h-[140px] touch-none cursor-crosshair"
-                onMouseDown={startDrawing}
-                onMouseMove={draw}
-                onMouseUp={stopDrawing}
-                onMouseLeave={stopDrawing}
-                onTouchStart={startDrawing}
-                onTouchMove={draw}
-                onTouchEnd={stopDrawing}
-              />
-              {!hasSignature && (
-                <div className="absolute inset-0 pointer-events-none flex items-center justify-center t-cap text-[var(--muted)]">
-                  {isAr ? 'وقّع بالأصبع أو القلم هنا' : isEn ? 'Sign with mouse, finger, or stylus here' : 'Signez avec le doigt ou le stylet ici'}
-                </div>
-              )}
-            </div>
-            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
-              * En signant, le client reconnaît avoir visité le bien par l&apos;entremise de l&apos;agence et s&apos;interdit de traiter directement avec le vendeur pendant 12 mois.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <LabelSelect
-              label={isAr ? 'انطباع الزيارة' : isEn ? 'Visit Impression' : 'Impression de Visite'}
-              value={clientImpression}
-              onChange={(val) => setClientImpression(val as 'Interested' | 'NeedsNegotiation' | 'OfferSubmitted' | 'PriceTooHigh' | 'Unfavorable')}
-              options={[
-                { value: 'Interested', label: 'Très Intéressé (Candidat Solide)' },
-                { value: 'NeedsNegotiation', label: 'Intéressé sous réserve de négociation' },
-                { value: 'OfferSubmitted', label: 'Offre Ferme Soumise' },
-                { value: 'PriceTooHigh', label: 'Prix jugé trop élevé' },
-                { value: 'Unfavorable', label: 'Défavorable (Ne correspond pas)' },
-              ]}
-            />
-            <LabelInput type="number" label={isAr ? 'العرض المالي المقترح (د.ج)' : isEn ? 'Client Counter-Offer (DZD)' : 'Proposition de Prix Client (DZD)'} value={counterOfferDzd} onChange={(v) => setCounterOfferDzd(Number(v))} />
-          </div>
-          <LabelInput label={isAr ? 'ملاحظات الزيارة' : isEn ? 'Visit Notes' : 'Notes de Visite & Remarques du Négociateur'} value={feedbackNotes} onChange={setFeedbackNotes} placeholder="Ex: Travaux peinture à prévoir, visite seconde fois..." />
-          <div className="flex items-center justify-between pt-4 border-t border-[var(--atr-divider)] print:hidden">
-            <div className="flex items-center gap-2 t-small text-emerald-600 font-semibold">
-              <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />
-              <span>{isAr ? 'نسخة واتساب جاهزة' : isEn ? 'WhatsApp slip ready' : 'Copie WhatsApp générée automatiquement'}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <AtriumButton variant="secondary" onClick={onClose} type="button">{isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}</AtriumButton>
-              <AtriumButton variant="primary" icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />} type="submit">{isAr ? 'اعتماد وصل الزيارة' : isEn ? 'Certify Visit Slip' : 'Certifier le Bon de Visite'}</AtriumButton>
-            </div>
-          </div>
-        </form>
       </div>
     </KineticModalShell>
     <ShareArtifactModal

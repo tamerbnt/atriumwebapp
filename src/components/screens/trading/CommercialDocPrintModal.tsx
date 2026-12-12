@@ -162,35 +162,13 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 			ariaLabel={docTitleFr || "Document Commercial"}
 		>
 			{doc && (
-				<div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[95vh] overflow-hidden print:max-h-none print:border-none print:rounded-none print:shadow-none print-format-a4">
-<div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-white/[0.10] bg-stone-900 text-white shrink-0 print:hidden">
-<div className="flex items-center gap-2">
-<span className="tabular-nums t-cap px-2 py-1 rounded-[var(--r-check,6px)] bg-white/10 text-white">{doc.docNumber}</span>
-<span className="t-small text-white/75 font-medium">Aperçu officiel & Format A4 conforme</span>
+				<div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:border-none print:rounded-none print:shadow-none print-format-a4">
+<div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-white/[0.10] bg-stone-900 text-white shrink-0 print:hidden">
+<div className="flex items-center gap-2 min-w-0">
+<span className="tabular-nums t-cap px-2 py-1 rounded-[var(--r-check,6px)] bg-white/10 text-white shrink-0">{doc.docNumber}</span>
+<span className="t-small text-white/75 font-medium truncate">Aperçu officiel & Format A4 conforme</span>
 </div>
-<div className="flex flex-wrap items-center gap-1.5">
-<AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</AtriumButton>
-<AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</AtriumButton>
-<AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>Partager</AtriumButton>
-<button
-	type="button"
-	onClick={() => setEmailPanelOpen(true)}
-	className="min-h-[44px] px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
->
-	<Mail size={16} aria-hidden="true" />
-	<span>{language === 'ar' ? 'إرسال بريد' : language === 'en' ? 'Send email' : 'Envoyer e-mail'}</span>
-</button>
-<ClickToWhatsAppButton
-	compact
-	party={matchedParty}
-	phone={matchedParty?.phoneRaw}
-	recipientName={doc.clientName}
-	defaultMessage={`${fiscalHeader.companyName} — ${docTitleFr} N° ${doc.docNumber}\nNet à payer: ${formatMoney(doc.netToPay)}`}
-	onOpenEmailFallback={() => setEmailPanelOpen(true)}
-/>
-<AtriumButton variant="primary" size="xs" onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>Imprimer (Ctrl+P)</AtriumButton>
-<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-white/75 hover:text-white transition-colors"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
-</div>
+<button type="button" onClick={onClose} data-sq="ctl-sm" data-sq-border="none" aria-label="Fermer" className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 <div ref={printRef} className="relative p-8 sm:p-12 overflow-y-auto flex-1 bg-white text-black font-sans print:p-0 print:overflow-visible t-cap leading-relaxed">
 {(resolvedTemplate.watermarkText || doc.status === 'Draft') && (
@@ -437,6 +415,26 @@ Régime forfaitaire (IFU) — TVA non applicable (0 %).
 {(doc.notesBottom || resolvedTemplate.footerNote) ? /* @__PURE__ */ <p className="t-cap text-black/55 text-center mt-4 italic">{doc.notesBottom || resolvedTemplate.footerNote}</p> : /* @__PURE__ */ <p className="t-cap text-black/55 text-center mt-4 italic">
 En cas de contestation, seul le Tribunal de Commerce compétent du ressort du siège de notre société est habilité.
 </p>}
+</div>
+<div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 bg-[var(--panel)] text-[var(--ink)] border-t border-[var(--atr-divider)] shrink-0 print:hidden">
+<div className="flex flex-wrap items-center gap-1.5">
+<AtriumButton variant="secondary" size="sm" onClick={() => void handleDownloadPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</AtriumButton>
+<AtriumButton variant="secondary" size="sm" onClick={handleDownloadSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</AtriumButton>
+<AtriumButton variant="secondary" size="sm" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>{language === 'ar' ? 'مشاركة' : language === 'en' ? 'Share' : 'Partager'}</AtriumButton>
+<AtriumButton variant="secondary" size="sm" onClick={() => setEmailPanelOpen(true)} icon={<Mail size={16} strokeWidth={2} aria-hidden="true" />}>{language === 'ar' ? 'إرسال بريد' : language === 'en' ? 'Send email' : 'Envoyer e-mail'}</AtriumButton>
+<ClickToWhatsAppButton
+	compact
+	party={matchedParty}
+	phone={matchedParty?.phoneRaw}
+	recipientName={doc.clientName}
+	defaultMessage={`${fiscalHeader.companyName} — ${docTitleFr} N° ${doc.docNumber}\nNet à payer: ${formatMoney(doc.netToPay)}`}
+	onOpenEmailFallback={() => setEmailPanelOpen(true)}
+/>
+</div>
+<div className="flex items-center gap-2">
+<AtriumButton variant="ghost" size="sm" onClick={onClose}>{language === 'ar' ? 'إغلاق' : language === 'en' ? 'Close' : 'Fermer'}</AtriumButton>
+<AtriumButton variant="primary" size="sm" onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{language === 'ar' ? 'طباعة' : language === 'en' ? 'Print (Ctrl+P)' : 'Imprimer (Ctrl+P)'}</AtriumButton>
+</div>
 </div>
 				</div>
 			)}

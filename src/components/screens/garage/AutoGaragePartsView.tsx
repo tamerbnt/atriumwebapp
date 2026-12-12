@@ -15,7 +15,12 @@ import {
   ShoppingBag,
   Truck,
   ShieldAlert,
+  ChevronDown,
 } from 'lucide-react';
+import {
+  resolveInitialDisclosureState,
+  formatDisclosureSummary,
+} from '../../../utils/modalDisclosure';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -289,6 +294,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
   const [sellingPriceDzd, setSellingPriceDzd] = useState('');
   const [locationBin, setLocationBin] = useState('');
   const [compatibility, setCompatibility] = useState('');
+  const [showPartLogistics, setShowPartLogistics] = useState(false);
 
   const [isPoModalOpen, setIsPoModalOpen] = useState(false);
   const [poSupplierId, setPoSupplierId] = useState(suppliers[0]?.id || '');
@@ -414,6 +420,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
     setSellingPriceDzd('');
     setLocationBin('');
     setCompatibility('');
+    setShowPartLogistics(false);
     setIsModalOpen(true);
   }, []);
 
@@ -428,6 +435,9 @@ export const AutoGaragePartsView: React.FC<any> = () => {
     setSellingPriceDzd(String(p.sellingPriceDzd));
     setLocationBin(p.locationBin);
     setCompatibility(p.compatibility?.join(', ') || '');
+    setShowPartLogistics(
+      resolveInitialDisclosureState(true, [p.locationBin, p.compatibility?.join(', ')])
+    );
     setIsModalOpen(true);
   }, []);
 
@@ -1482,39 +1492,41 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
         >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-2">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold"
+                className="w-9 h-9 shrink-0 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
                 <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <div>
-                <h2 className="t-card font-semibold text-[var(--ink)]">
-                  {partToEdit
-                    ? isAr
-                      ? 'تعديل صنف قطعة الغيار'
-                      : 'Modifier la Référence'
-                    : isAr
-                    ? 'إضافة صنف جديد للمخزن'
-                    : 'Nouvelle Référence Magasin'}
-                </h2>
-              </div>
+              <h2 className="t-card font-semibold text-[var(--ink)] truncate">
+                {partToEdit
+                  ? isAr
+                    ? 'تعديل صنف قطعة الغيار'
+                    : 'Modifier la Référence'
+                  : isAr
+                  ? 'إضافة صنف جديد للمخزن'
+                  : 'Nouvelle Référence Magasin'}
+              </h2>
             </div>
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveModal} className="space-y-4">
+          <form
+            id="garage-part-form"
+            onSubmit={handleSaveModal}
+            className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 field="partSku"
@@ -1549,10 +1561,10 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               corner={12}
               required
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelInput
                 field="partStockQuantity"
-                label={isAr ? 'الكمية في المخزن' : 'Quantité Stock'}
+                label={isAr ? 'الكمية في المخزن *' : 'Quantité Stock *'}
                 type="number"
                 placeholder="10"
                 value={stockQuantity}
@@ -1562,20 +1574,6 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 corner={12}
                 required
               />
-              <LabelInput
-                field="partMinThreshold"
-                label={isAr ? 'حد الأمان الأدنى' : 'Seuil d’Alerte Min'}
-                type="number"
-                placeholder="4"
-                value={minThreshold}
-                onChange={setMinThreshold}
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 field="partBuyingPrice"
                 label={isAr ? `سعر الشراء (${businessCurrency})` : `Prix d’Achat (${businessCurrency})`}
@@ -1601,37 +1599,85 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 required
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                field="partLocationBin"
-                label={isAr ? 'موقع التخزين / الرف' : 'Emplacement / Rayon'}
-                placeholder="Ex: Rayon B-04"
-                value={locationBin}
-                onChange={setLocationBin}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <LabelInput
-                field="partCompatibility"
-                label={isAr ? 'التوافق' : 'Compatibilité (marques)'}
-                placeholder="Ex: Renault Clio 4, Dacia Sandero"
-                value={compatibility}
-                onChange={setCompatibility}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {partToEdit ? (isAr ? 'حفظ التعديلات' : 'Enregistrer') : isAr ? 'تسجيل القطعة' : 'Ajouter au Stock'}
-              </Button>
+
+            <div className="pt-3 border-t border-[var(--atr-divider)]">
+              <button
+                type="button"
+                aria-expanded={showPartLogistics}
+                onClick={() => setShowPartLogistics((v) => !v)}
+                className="w-full flex items-center justify-between py-1.5 text-start cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <span className="t-small font-semibold text-[var(--ink)] block">
+                    {isAr ? 'التنبيه، الموقع والتوافق' : 'Seuil, Rayon & Compatibilité'}
+                  </span>
+                  {!showPartLogistics && (
+                    <span className="t-cap text-[var(--muted)] truncate block">
+                      {formatDisclosureSummary(
+                        [
+                          { label: isAr ? 'الحد الأدنى' : 'Seuil min', value: minThreshold },
+                          { label: isAr ? 'الرف' : 'Rayon', value: locationBin },
+                          { label: isAr ? 'التوافق' : 'Compat.', value: compatibility },
+                        ],
+                        isAr ? 'اختياري: حد الأمان، موقع الرف، الموديلات' : 'Optionnel : seuil d’alerte, emplacement, modèles'
+                      )}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showPartLogistics ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {showPartLogistics && (
+                <div className="pt-3 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <LabelInput
+                      field="partMinThreshold"
+                      label={isAr ? 'حد الأمان الأدنى' : 'Seuil d’Alerte Min'}
+                      type="number"
+                      placeholder="4"
+                      value={minThreshold}
+                      onChange={setMinThreshold}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelInput
+                      field="partLocationBin"
+                      label={isAr ? 'موقع التخزين / الرف' : 'Emplacement / Rayon'}
+                      placeholder="Ex: Rayon B-04"
+                      value={locationBin}
+                      onChange={setLocationBin}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                  <LabelInput
+                    field="partCompatibility"
+                    label={isAr ? 'التوافق' : 'Compatibilité (marques)'}
+                    placeholder="Ex: Renault Clio 4, Dacia Sandero"
+                    value={compatibility}
+                    onChange={setCompatibility}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+              )}
             </div>
           </form>
+          <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button type="submit" form="garage-part-form" tone="accent" size={40}>
+              {partToEdit ? (isAr ? 'حفظ التعديلات' : 'Enregistrer') : isAr ? 'تسجيل القطعة' : 'Ajouter au Stock'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -1646,33 +1692,32 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-5"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
         >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-2">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-10 h-10 bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-semibold"
+                className="w-10 h-10 shrink-0 bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-semibold"
               >
                 <Package size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <div>
-                <h2 className="t-card font-semibold text-[var(--ink)]">
-                  {isAr ? 'طلبية تموين من المورد (Bon de Commande)' : 'Bon de Commande Fournisseur Gros'}
-                </h2>
-              </div>
+              <h2 className="t-card font-semibold text-[var(--ink)] truncate">
+                {isAr ? 'طلبية تموين من المورد (Bon de Commande)' : 'Bon de Commande Fournisseur Gros'}
+              </h2>
             </div>
             <button
               type="button"
               onClick={() => setIsPoModalOpen(false)}
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <form
+            id="garage-po-modal-form"
             onSubmit={(e) => {
               e.preventDefault();
               const target = parts.find((p) => p.id === poPartId);
@@ -1726,7 +1771,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               }
               setIsPoModalOpen(false);
             }}
-            className="space-y-4"
+            className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4"
           >
             <LabelSelect
               field="poSupplierId"
@@ -1758,7 +1803,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               height={40}
               corner={12}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelInput
                 field="poQuantity"
                 label={isAr ? 'الكمية المطلوبة *' : 'Quantité Commandée *'}
@@ -1794,29 +1839,27 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               height={40}
               corner={12}
             />
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="p-4 bg-[var(--panel)] flex items-center justify-between t-cap"
-            >
-              <span className="text-[var(--muted)]">
+          </form>
+          <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3">
+            <div className="flex items-baseline justify-between gap-3 tabular-nums">
+              <span className="t-small font-semibold text-[var(--muted)]">
                 {isAr ? 'إجمالي قيمة الطلبية HT:' : 'Montant Total Commande HT:'}
               </span>
-              <span className="tabular-nums font-semibold t-card text-[var(--ink)]">
+              <span className="t-card font-semibold text-[var(--brand-text)]">
                 {formatMoney((parseInt(poQuantity, 10) || 0) * (parseFloat(poUnitCost) || 0), businessCurrency)}
               </span>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="flex items-center justify-end gap-2">
               <Button type="button" tone="soft" size={40} onClick={() => setIsPoModalOpen(false)}>
                 {isAr ? 'إلغاء' : 'Annuler'}
               </Button>
-              <Button type="submit" tone="accent" size={40} leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
+              <Button type="submit" form="garage-po-modal-form" tone="accent" size={40} leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
                 {poBlNumber.trim()
                   ? isAr ? 'إنشاء واستلام وصل التسليم' : 'Créer & Réceptionner (BL)'
                   : isAr ? 'تسجيل طلبية الشراء' : 'Enregistrer Bon de Commande'}
               </Button>
             </div>
-          </form>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -1826,14 +1869,15 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
         scrimClassName="bg-black/50"
+        ariaLabel={isAr ? 'إعادة تموين مجمّع' : 'Réassort Groupé'}
       >
         {bulkRestockParts && (
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr
                   ? `إعادة تموين مجمّع (${bulkRestockParts.length})`
@@ -1843,38 +1887,40 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 type="button"
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
                 onClick={() => setBulkRestockParts(null)}
-                className="p-1 text-[var(--muted)] hover:text-black cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
 
-            <LabelInput
-              field="bulkRestockQty"
-              label={isAr ? 'الكمية المضافة لكل قطعة' : 'Quantité à ajouter par référence'}
-              type="number"
-              value={bulkRestockQty}
-              onChange={setBulkRestockQty}
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+              <LabelInput
+                field="bulkRestockQty"
+                label={isAr ? 'الكمية المضافة لكل قطعة' : 'Quantité à ajouter par référence'}
+                type="number"
+                value={bulkRestockQty}
+                onChange={setBulkRestockQty}
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
 
-            <div className="max-h-48 overflow-y-auto divide-y divide-black/[0.06] dark:divide-white/[0.08] rounded-xl border border-black/[0.08] dark:border-white/[0.08]">
-              {bulkRestockParts.map((part) => (
-                <div key={part.id} className="px-3 py-2 flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--ink)] truncate">
-                    {part.sku} · {part.name}
-                  </span>
-                  <span className="tabular-nums text-[var(--muted)] shrink-0 ms-2">
-                    {part.stockQuantity} → {part.stockQuantity + Math.max(1, parseInt(bulkRestockQty, 10) || 1)}
-                  </span>
-                </div>
-              ))}
+              <div className="divide-y divide-[var(--atr-divider)] border-t border-[var(--atr-divider)]">
+                {bulkRestockParts.map((part) => (
+                  <div key={part.id} className="py-2.5 flex items-center justify-between text-xs">
+                    <span className="font-medium text-[var(--ink)] truncate">
+                      {part.sku} · {part.name}
+                    </span>
+                    <span className="tabular-nums text-[var(--muted)] shrink-0 ms-2">
+                      {part.stockQuantity} → {part.stockQuantity + Math.max(1, parseInt(bulkRestockQty, 10) || 1)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
               <Button
                 type="button"
                 tone="soft"

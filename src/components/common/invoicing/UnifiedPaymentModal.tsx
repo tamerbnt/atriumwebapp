@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Wallet, X } from 'lucide-react';
+import { CheckCircle2, Wallet, X, ChevronDown, ChevronUp, FileSpreadsheet } from 'lucide-react';
 import type { UnifiedDocument, UnifiedPayment, UnifiedPaymentMethod } from '../../../types/index';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
@@ -86,6 +86,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
   const [instrumentBank, setInstrumentBank] = useState('');
   const [instrumentDueDate, setInstrumentDueDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [showAllocationAndNotes, setShowAllocationAndNotes] = useState(false);
   const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
     EMPTY_CHECKOUT_REWARDS_DRAFT
   );
@@ -98,6 +99,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
     setInstrumentBank('');
     setInstrumentDueDate('');
     setNotes('');
+    setShowAllocationAndNotes(false);
     setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     const initSet = new Set<string>();
     if (initialSelectedDocId) {
@@ -197,157 +199,202 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[92vh] overflow-hidden"
       >
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wallet size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <h2 className="t-card font-semibold">
+        {/* Sticky Header */}
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0">
+              <Wallet size={18} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <h2 className="t-dialog text-[var(--ink)] truncate">
               {isAr ? 'تسجيل تحصيل مالي' : isEn ? 'Collect Payment' : 'Enregistrer un encaissement'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-3 rounded-xl bg-[var(--panel)] flex items-center justify-between t-cap">
-          <span className="text-[var(--muted)]">{isAr ? 'العميل / العضو' : isEn ? 'Party' : 'Tiers'}</span>
-          <span className="font-semibold">{partyName}</span>
+        {/* Sticky Focal Party & Net Due Strip */}
+        <div data-sq="panel" className="shrink-0 px-6 py-3 bg-[var(--pod)] border-b border-[var(--atr-divider)] flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="t-cap text-[var(--muted)] block">{isAr ? 'العميل / العضو' : isEn ? 'Party' : 'Tiers'}</span>
+            <span className="t-small font-semibold text-[var(--ink)] truncate block">{partyName}</span>
+          </div>
+          <div className="text-end shrink-0 tabular-nums">
+            <span className="t-cap text-[var(--muted)] block">{isAr ? 'صافي التحصيل' : isEn ? 'Net to Collect' : 'Net à encaisser'}</span>
+            <span className="t-card font-semibold text-[var(--brand-text)]">{formatMoney(netCashToCollectDzd)}</span>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelInput
-              label={isAr ? 'المبلغ المستحق (DZD) *' : isEn ? 'Amount Due (DZD) *' : 'Montant dû (DZD) *'}
-              type="number"
-              value={String(amountDzd)}
-              onChange={(v) => setAmountDzd(Math.max(0, Number(v) || 0))}
-              required
-            />
-            <LabelInput
-              label={isAr ? 'تاريخ الدفع *' : isEn ? 'Payment Date *' : 'Date d’encaissement *'}
-              type="date"
-              value={paymentDate}
-              onChange={setPaymentDate}
-              required
-            />
-          </div>
-          <FiscalDateWarningBanner dateIso={paymentDate} compact />
-
-          <CheckoutRewardsWidget
-            partyId={resolvedPartyId}
-            phone={partyPhone}
-            grossPayableDzd={amountDzd}
-            value={rewardsDraft}
-            onChange={setRewardsDraft}
-            compact
-          />
-
-          {rewardsDraft.totalDiscountDzd > 0 && (
-            <div className="p-2.5 rounded-xl bg-[var(--chip)] flex items-center justify-between t-cap font-semibold tabular-nums">
-              <span>{isAr ? 'صافي التحصيل النقدي' : isEn ? 'Net Cash / Bank Due' : 'Net à encaisser'}</span>
-              <span className="text-[var(--brand-text)]">{formatMoney(netCashToCollectDzd)}</span>
-            </div>
-          )}
-
-          {netCashToCollectDzd > 0 && (
-            <LabelSelect
-              label={isAr ? 'طريقة الدفع *' : isEn ? 'Payment Method *' : 'Mode de règlement *'}
-              value={method}
-              onChange={(v) => setMethod(v as UnifiedPaymentMethod)}
-              options={[
-                { value: 'cash', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces (Caisse)' },
-                { value: 'ccp', label: 'CCP / Mandat' },
-                { value: 'bank_transfer', label: isAr ? 'تحويل بنكي' : isEn ? 'Bank Transfer' : 'Virement bancaire' },
-                { value: 'cib', label: 'CIB / Edahabia' },
-                { value: 'baridimob', label: 'BaridiMob' },
-                { value: 'cheque', label: isAr ? 'شيك بنكي' : isEn ? 'Cheque' : 'Chèque bancaire' },
-                { value: 'traite', label: isAr ? 'كمبيالة' : isEn ? 'Traite / Bill' : 'Traite / Effet' },
-                { value: 'member_balance', label: isAr ? 'رصيد العضو' : isEn ? 'Member Credit' : 'Solde / Acompte' },
-              ]}
-            />
-          )}
-
-          {isInstrument && netCashToCollectDzd > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
-                label={isAr ? 'رقم الصك *' : isEn ? 'Instrument # *' : 'N° Chèque / Effet *'}
-                value={instrumentNumber}
-                onChange={setInstrumentNumber}
-                placeholder="CHQ-001245"
+                label={isAr ? 'المبلغ المستحق (DZD) *' : isEn ? 'Amount Due (DZD) *' : 'Montant dû (DZD) *'}
+                type="number"
+                value={String(amountDzd)}
+                onChange={(v) => setAmountDzd(Math.max(0, Number(v) || 0))}
                 required
               />
               <LabelInput
-                label={isAr ? 'البنك' : isEn ? 'Bank' : 'Banque'}
-                value={instrumentBank}
-                onChange={setInstrumentBank}
-                placeholder="BNA / CPA / BDL"
-              />
-              <LabelInput
-                label={isAr ? 'تاريخ الاستحقاق' : isEn ? 'Due Date' : 'Échéance'}
+                label={isAr ? 'تاريخ الدفع *' : isEn ? 'Payment Date *' : 'Date d’encaissement *'}
                 type="date"
-                value={instrumentDueDate}
-                onChange={setInstrumentDueDate}
+                value={paymentDate}
+                onChange={setPaymentDate}
+                required
               />
             </div>
-          )}
+            <FiscalDateWarningBanner dateIso={paymentDate} compact />
 
-          {openInvoices.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="t-small font-semibold text-[var(--muted)]">
-                {isAr
-                  ? 'توزيع على الفواتير المفتوحة'
-                  : isEn
-                    ? 'Allocate to Open Documents'
-                    : 'Ventiler sur les pièces ouvertes'}
+            <CheckoutRewardsWidget
+              partyId={resolvedPartyId}
+              phone={partyPhone}
+              grossPayableDzd={amountDzd}
+              value={rewardsDraft}
+              onChange={setRewardsDraft}
+              compact
+            />
+
+            {netCashToCollectDzd > 0 && (
+              <LabelSelect
+                label={isAr ? 'طريقة الدفع *' : isEn ? 'Payment Method *' : 'Mode de règlement *'}
+                value={method}
+                onChange={(v) => setMethod(v as UnifiedPaymentMethod)}
+                options={[
+                  { value: 'cash', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces (Caisse)' },
+                  { value: 'ccp', label: 'CCP / Mandat' },
+                  { value: 'bank_transfer', label: isAr ? 'تحويل بنكي' : isEn ? 'Bank Transfer' : 'Virement bancaire' },
+                  { value: 'cib', label: 'CIB / Edahabia' },
+                  { value: 'baridimob', label: 'BaridiMob' },
+                  { value: 'cheque', label: isAr ? 'شيك بنكي' : isEn ? 'Cheque' : 'Chèque bancaire' },
+                  { value: 'traite', label: isAr ? 'كمبيالة' : isEn ? 'Traite / Bill' : 'Traite / Effet' },
+                  { value: 'member_balance', label: isAr ? 'رصيد العضو' : isEn ? 'Member Credit' : 'Solde / Acompte' },
+                ]}
+              />
+            )}
+
+            {isInstrument && netCashToCollectDzd > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <LabelInput
+                  label={isAr ? 'رقم الصك *' : isEn ? 'Instrument # *' : 'N° Chèque / Effet *'}
+                  value={instrumentNumber}
+                  onChange={setInstrumentNumber}
+                  placeholder="CHQ-001245"
+                  required
+                />
+                <LabelInput
+                  label={isAr ? 'البنك' : isEn ? 'Bank' : 'Banque'}
+                  value={instrumentBank}
+                  onChange={setInstrumentBank}
+                  placeholder="BNA / CPA / BDL"
+                />
+                <LabelInput
+                  label={isAr ? 'تاريخ الاستحقاق' : isEn ? 'Due Date' : 'Échéance'}
+                  type="date"
+                  value={instrumentDueDate}
+                  onChange={setInstrumentDueDate}
+                />
               </div>
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                {openInvoices.map((doc: UnifiedDocument) => {
-                  const checked = selectedDocIds.has(doc.id);
-                  return (
-                    <label
-                      key={doc.id}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--panel)] cursor-pointer t-cap"
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setSelectedDocIds((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(doc.id)) next.delete(doc.id);
-                              else next.add(doc.id);
-                              return next;
-                            })
-                          }
-                        />
-                        <span className="font-semibold truncate">{doc.docNumber || doc.draftNumber}</span>
-                        <span className="text-[var(--muted)]">{doc.docDate}</span>
-                      </span>
-                      <span className="tabular-nums font-semibold shrink-0">
-                        {formatMoney(centimesToDzd(doc.balanceDueCentimes))}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
+            )}
+
+            {/* Collapsible Document Allocation & Reference Notes */}
+            <div className="border-t border-[var(--atr-divider)] pt-3 space-y-3">
+              <button
+                type="button"
+                data-sq="ctl"
+                data-sq-border="none"
+                aria-expanded={showAllocationAndNotes}
+                onClick={() => setShowAllocationAndNotes((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-3 p-3 bg-[var(--chip)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <FileSpreadsheet size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--brand-text)] shrink-0" />
+                  <span className="t-small font-semibold text-[var(--ink)] truncate">
+                    {openInvoices.length > 0
+                      ? isAr
+                        ? `التوزيع على الفواتير (${selectedDocIds.size}/${openInvoices.length}) والملاحظات`
+                        : isEn
+                          ? `Document Allocation (${selectedDocIds.size}/${openInvoices.length}) & Notes`
+                          : `Ventilation (${selectedDocIds.size}/${openInvoices.length}) & Notes`
+                      : isAr
+                        ? 'ملاحظات ومرجع التحصيل'
+                        : isEn
+                          ? 'Notes & Reference'
+                          : 'Notes & Référence'}
+                  </span>
+                </span>
+                {showAllocationAndNotes ? (
+                  <ChevronUp size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--muted)] shrink-0" />
+                ) : (
+                  <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--muted)] shrink-0" />
+                )}
+              </button>
+
+              {showAllocationAndNotes && (
+                <div className="space-y-3 animate-in fade-in duration-150">
+                  {openInvoices.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="t-small font-semibold text-[var(--muted)]">
+                        {isAr
+                          ? 'توزيع على الفواتير المفتوحة'
+                          : isEn
+                            ? 'Allocate to Open Documents'
+                            : 'Ventiler sur les pièces ouvertes'}
+                      </div>
+                      <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                        {openInvoices.map((doc: UnifiedDocument) => {
+                          const checked = selectedDocIds.has(doc.id);
+                          return (
+                            <label
+                              key={doc.id}
+                              className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--panel)] cursor-pointer t-cap"
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setSelectedDocIds((prev) => {
+                                      const next = new Set(prev);
+                                      if (next.has(doc.id)) next.delete(doc.id);
+                                      else next.add(doc.id);
+                                      return next;
+                                    })
+                                  }
+                                />
+                                <span className="font-semibold truncate">{doc.docNumber || doc.draftNumber}</span>
+                                <span className="text-[var(--muted)]">{doc.docDate}</span>
+                              </span>
+                              <span className="tabular-nums font-semibold shrink-0">
+                                {formatMoney(centimesToDzd(doc.balanceDueCentimes))}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <LabelInput
+                    label={isAr ? 'ملاحظات' : isEn ? 'Notes' : 'Notes / Référence'}
+                    value={notes}
+                    onChange={setNotes}
+                    placeholder={isAr ? 'تفاصيل العملية...' : 'Référence transaction...'}
+                  />
+                </div>
+              )}
             </div>
-          )}
+          </div>
 
-          <LabelInput
-            label={isAr ? 'ملاحظات' : isEn ? 'Notes' : 'Notes / Référence'}
-            value={notes}
-            onChange={setNotes}
-            placeholder={isAr ? 'تفاصيل العملية...' : 'Référence transaction...'}
-          />
-
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+          {/* Pinned Footer */}
+          <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
             <AtriumButton type="button" variant="ghost" size="sm" onClick={onClose}>
               {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
             </AtriumButton>

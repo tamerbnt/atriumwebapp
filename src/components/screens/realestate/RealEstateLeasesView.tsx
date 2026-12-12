@@ -1124,53 +1124,64 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
+        ariaLabel={isAr ? 'مراجعة / تعديل الإيجار' : isEn ? 'Rent Indexation' : 'Révision / Indexation du Loyer'}
       >
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">
               {isAr ? 'مراجعة / تعديل الإيجار' : isEn ? 'Rent Indexation' : 'Révision / Indexation du Loyer'}
             </h2>
-            <button type="button" onClick={() => setLeaseForIndexation(null)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setLeaseForIndexation(null)}
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           {leaseForIndexation && (
-            <form onSubmit={handleApplyIndexation} className="space-y-3 t-cap">
-              <p className="text-[var(--atr-ink-2)]">
-                {leaseForIndexation.propertyTitle} · {formatMoney(leaseForIndexation.monthlyRentDzd, businessCurrency)}
-              </p>
-              <div className="grid grid-cols-2 gap-3">
+            <>
+              <form id="lease-indexation-form" onSubmit={handleApplyIndexation} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
+                <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)] tabular-nums">
+                  <span className="font-semibold text-[var(--ink)] truncate">{leaseForIndexation.propertyTitle}</span>
+                  <span className="t-label font-semibold text-[var(--brand-text)] shrink-0">
+                    {formatMoney(leaseForIndexation.monthlyRentDzd, businessCurrency)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <LabelInput
+                    type="number"
+                    step={0.5}
+                    label={isAr ? 'نسبة الزيادة (%)' : 'Taux Indexation (%)'}
+                    value={indexRatePct}
+                    onChange={setIndexRatePct}
+                    required
+                  />
+                  <LabelInput
+                    type="date"
+                    label={isAr ? 'تاريخ التطبيق' : "Date d'application"}
+                    value={indexDate}
+                    onChange={setIndexDate}
+                    required
+                  />
+                </div>
                 <LabelInput
-                  type="number"
-                  step={0.5}
-                  label={isAr ? 'نسبة الزيادة (%)' : 'Taux Indexation (%)'}
-                  value={indexRatePct}
-                  onChange={setIndexRatePct}
-                  required
+                  label={isAr ? 'ملاحظة / المرجع' : 'Note / Clause'}
+                  value={indexNote}
+                  onChange={setIndexNote}
+                  placeholder="Révision annuelle convenue"
                 />
-                <LabelInput
-                  type="date"
-                  label={isAr ? 'تاريخ التطبيق' : "Date d'application"}
-                  value={indexDate}
-                  onChange={setIndexDate}
-                  required
-                />
-              </div>
-              <LabelInput
-                label={isAr ? 'ملاحظة / المرجع' : 'Note / Clause'}
-                value={indexNote}
-                onChange={setIndexNote}
-                placeholder="Révision annuelle convenue"
-              />
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+              </form>
+              <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
                 <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setLeaseForIndexation(null)}>
                   {isAr ? 'إلغاء' : 'Annuler'}
                 </AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm">
+                <AtriumButton type="submit" form="lease-indexation-form" variant="primary" size="sm">
                   {isAr ? 'تطبيق المراجعة' : 'Appliquer Révision'}
                 </AtriumButton>
               </div>
-            </form>
+            </>
           )}
         </div>
       </KineticModalShell>
@@ -1181,50 +1192,61 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
+        ariaLabel={isAr ? 'تحصيل دفعة إيجار متبقية' : isEn ? 'Collect Partial Rent Balance' : 'Encaisser Reliquat de Loyer'}
       >
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">
               {isAr ? 'تحصيل دفعة إيجار متبقية' : isEn ? 'Collect Partial Rent Balance' : 'Encaisser Reliquat de Loyer'}
             </h2>
-            <button type="button" onClick={() => setQuittanceForPartial(null)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setQuittanceForPartial(null)}
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           {quittanceForPartial && (
-            <form onSubmit={handleSubmitPartialPay} className="space-y-3 t-cap">
-              <p className="text-[var(--atr-ink-2)]">
-                {quittanceForPartial.quittanceNumber} · {isAr ? 'المتبقي:' : 'Reste dû:'} {formatMoney(quittanceForPartial.remainingDueDzd || 0, businessCurrency)}
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                <LabelInput
-                  type="number"
-                  label={isAr ? 'المبلغ المحصل (دج)' : 'Montant Encaissé (DA)'}
-                  value={partialAmountDzd}
-                  onChange={setPartialAmountDzd}
-                  required
-                />
-                <LabelSelect
-                  label={isAr ? 'طريقة الدفع' : 'Mode de Règlement'}
-                  value={partialMethod}
-                  onChange={(v) => setPartialMethod(v as RentalQuittanceRecord['paymentMethod'])}
-                  options={[
-                    { value: 'BaridiMob', label: 'BaridiMob' },
-                    { value: 'Virement', label: 'Virement' },
-                    { value: 'Cheque', label: 'Chèque' },
-                    { value: 'Cash', label: 'Espèces (Timbre)' },
-                  ]}
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <>
+              <form id="partial-quittance-form" onSubmit={handleSubmitPartialPay} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
+                <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)] tabular-nums">
+                  <span className="font-semibold text-[var(--ink)]">{quittanceForPartial.quittanceNumber}</span>
+                  <span className="t-label font-semibold text-[var(--brand-text)]">
+                    {isAr ? 'المتبقي:' : 'Reste dû:'} {formatMoney(quittanceForPartial.remainingDueDzd || 0, businessCurrency)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <LabelInput
+                    type="number"
+                    label={isAr ? 'المبلغ المحصل (دج)' : 'Montant Encaissé (DA)'}
+                    value={partialAmountDzd}
+                    onChange={setPartialAmountDzd}
+                    required
+                  />
+                  <LabelSelect
+                    label={isAr ? 'طريقة الدفع' : 'Mode de Règlement'}
+                    value={partialMethod}
+                    onChange={(v) => setPartialMethod(v as RentalQuittanceRecord['paymentMethod'])}
+                    options={[
+                      { value: 'BaridiMob', label: 'BaridiMob' },
+                      { value: 'Virement', label: 'Virement' },
+                      { value: 'Cheque', label: 'Chèque' },
+                      { value: 'Cash', label: 'Espèces (Timbre)' },
+                    ]}
+                  />
+                </div>
+              </form>
+              <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
                 <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setQuittanceForPartial(null)}>
                   {isAr ? 'إلغاء' : 'Annuler'}
                 </AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm">
+                <AtriumButton type="submit" form="partial-quittance-form" variant="primary" size="sm">
                   {isAr ? 'تأكيد التحصيل' : 'Valider Versement'}
                 </AtriumButton>
               </div>
-            </form>
+            </>
           )}
         </div>
       </KineticModalShell>

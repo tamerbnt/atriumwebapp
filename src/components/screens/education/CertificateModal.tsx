@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Ban,
   Share2,
+  ChevronDown,
 } from 'lucide-react';
 import {
   showToast,
@@ -40,6 +41,7 @@ import {
   renderCardOrLabelPngBlob,
   signAutoIdWithServer,
 } from '../../../utils/autoIdEngine';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 interface CertificateModalProps {
   isOpen?: boolean;
@@ -123,6 +125,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   const [isRevokeInputOpen, setIsRevokeInputOpen] = useState(false);
   const [revokeReason, setRevokeReason] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [showSignatoryFields, setShowSignatoryFields] = useState(false);
   const [signedCertToken, setSignedCertToken] = useState<string | null>(null);
   const retainedExistingCert = useRetainedModalValue(isOpen ? existingCert ?? null : null);
 
@@ -286,14 +289,14 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
         data-sq-border="solid"
         className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:shadow-none"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--pod)] print:hidden">
-          <div className="flex items-center gap-2.5">
-            <h2 className="t-card font-semibold text-[var(--ink)]">
+        <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--pod)] shrink-0 print:hidden">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h2 className="t-card font-semibold text-[var(--ink)] truncate">
               {t(activeCert ? 'edu_cert_modal_title_view' : 'edu_cert_modal_title')}
             </h2>
             {activeCert && (
               <span
-                className={`px-2 py-0.5 rounded-full t-small font-semibold ${
+                className={`px-2 py-0.5 rounded-full t-small font-semibold shrink-0 ${
                   isRevoked
                     ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
                     : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
@@ -303,95 +306,14 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {activeCert && !isRevoked && (
-              <>
-                <Button
-                  tone="soft"
-                  size={36}
-                  leading={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={handleReissue}
-                  data-testid="cert-reissue-btn"
-                >
-                  {L('Reissue', 'Rééditer', 'إعادة إصدار')}
-                </Button>
-                <Button
-                  tone="soft"
-                  size={36}
-                  leading={<Ban size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => setIsRevokeInputOpen((v) => !v)}
-                  data-testid="cert-revoke-toggle-btn"
-                >
-                  {L('Revoke', 'Révoquer', 'إلغاء')}
-                </Button>
-              </>
-            )}
-            {activeCert && (
-              <>
-                <Button
-                  tone="soft"
-                  size={32}
-                  onClick={async () => {
-                    const blob = await renderCardOrLabelPngBlob({
-                      title: activeCert.studentName,
-                      subtitle: `${activeCert.courseTitle} · #${activeCert.certificateNumber}`,
-                      badgeText: isRevoked ? 'REVOKED' : `${activeCert.honors || 'Verified'}`,
-                      metaLines: [`${activeCert.issueDate} · ${activeCert.verificationHash}`],
-                      qrValue: certVerifyUrl,
-                      barcodeValue: activeCert.certificateNumber,
-                      barcodeFormat: 'code128',
-                      footerText: defaultOrgName,
-                    });
-                    downloadBlobFile(blob, `certificat-${activeCert.certificateNumber}.png`);
-                  }}
-                >
-                  PNG
-                </Button>
-                <Button
-                  tone="soft"
-                  size={32}
-                  onClick={() => {
-                    const svg = exportCompositeCardSvgMarkup({
-                      title: activeCert.studentName,
-                      subtitle: `${activeCert.courseTitle} · #${activeCert.certificateNumber}`,
-                      badgeText: isRevoked ? 'REVOKED' : `${activeCert.honors || 'Verified'}`,
-                      metaLines: [`${activeCert.issueDate} · ${activeCert.verificationHash}`],
-                      qrValue: certVerifyUrl,
-                      barcodeValue: activeCert.certificateNumber,
-                      barcodeFormat: 'code128',
-                      footerText: defaultOrgName,
-                    });
-                    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `certificat-${activeCert.certificateNumber}.svg`);
-                  }}
-                >
-                  SVG
-                </Button>
-                <Button
-                  tone="soft"
-                  size={32}
-                  leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => setShareOpen(true)}
-                >
-                  {L('Share', 'Partager', 'مشاركة')}
-                </Button>
-                <Button
-                  tone="soft"
-                  size={36}
-                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={handlePrint}
-                >
-                  {t('edu_cert_print')}
-                </Button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
-            >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common_cancel')}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6 t-cap">
@@ -423,7 +345,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
           )}
 
           {!activeCert ? (
-            <form onSubmit={handleIssue} className="space-y-4 max-w-xl mx-auto py-2">
+            <form id="cert-issue-form" onSubmit={handleIssue} className="space-y-4 max-w-xl mx-auto py-2">
               <LabelSelect
                 field="RecipientStudent"
                 label={t('edu_cert_recipient')}
@@ -481,25 +403,53 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabelInput
-                  field="Signatory Name"
-                  label={t('edu_cert_signatory_name')}
-                  value={signatoryName}
-                  onChange={setSignatoryName}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-                <LabelInput
-                  field="Signatory Title"
-                  label={t('edu_cert_signatory_title')}
-                  value={signatoryTitle}
-                  onChange={setSignatoryTitle}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
+              <div className="pt-3 border-t border-[var(--atr-divider)]">
+                <button
+                  type="button"
+                  aria-expanded={showSignatoryFields}
+                  onClick={() => setShowSignatoryFields((p) => !p)}
+                  className="w-full flex items-center justify-between gap-2 text-start py-1 cursor-pointer group"
+                >
+                  <div className="min-w-0">
+                    <div className="t-small font-semibold text-[var(--ink)] group-hover:text-[var(--brand-text)] transition-colors">
+                      {L('Signatory Details', 'Signataire officiel', 'تفاصيل التوقيع الرسمي')}
+                    </div>
+                    {!showSignatoryFields && (
+                      <div className="t-cap text-[var(--muted)] truncate">
+                        {formatDisclosureSummary([signatoryName, signatoryTitle])}
+                      </div>
+                    )}
+                  </div>
+                  <ChevronDown
+                    size={16}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className={`shrink-0 text-[var(--muted)] transition-transform ${showSignatoryFields ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showSignatoryFields && (
+                  <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <LabelInput
+                      field="Signatory Name"
+                      label={t('edu_cert_signatory_name')}
+                      value={signatoryName}
+                      onChange={setSignatoryName}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelInput
+                      field="Signatory Title"
+                      label={t('edu_cert_signatory_title')}
+                      value={signatoryTitle}
+                      onChange={setSignatoryTitle}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                )}
               </div>
 
               {selectedStudent && (
@@ -522,15 +472,6 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                   </div>
                 </div>
               )}
-
-              <div className="pt-4 flex justify-end gap-2.5 border-t border-[var(--atr-divider)]">
-                <Button tone="soft" size={40} type="button" onClick={onClose}>
-                  {t('common_cancel')}
-                </Button>
-                <Button tone="accent" size={40} leading={<FileCheck size={16} strokeWidth={2} aria-hidden="true" />} type="submit" disabled={!meetsCertEligibility}>
-                  {t('edu_cert_generate')}
-                </Button>
-              </div>
             </form>
           ) : (
             <div
@@ -654,6 +595,111 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               />
             </div>
           )}
+        </div>
+
+        {/* Pinned Footer Bar */}
+        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2 shrink-0 print:hidden">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {activeCert && !isRevoked && (
+              <>
+                <Button
+                  tone="soft"
+                  size={34}
+                  leading={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={handleReissue}
+                  data-testid="cert-reissue-btn"
+                >
+                  {L('Reissue', 'Rééditer', 'إعادة إصدار')}
+                </Button>
+                <Button
+                  tone="soft"
+                  size={34}
+                  leading={<Ban size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setIsRevokeInputOpen((v) => !v)}
+                  data-testid="cert-revoke-toggle-btn"
+                >
+                  {L('Revoke', 'Révoquer', 'إلغاء')}
+                </Button>
+              </>
+            )}
+            {activeCert && (
+              <>
+                <Button
+                  tone="soft"
+                  size={34}
+                  onClick={async () => {
+                    const blob = await renderCardOrLabelPngBlob({
+                      title: activeCert.studentName,
+                      subtitle: `${activeCert.courseTitle} · #${activeCert.certificateNumber}`,
+                      badgeText: isRevoked ? 'REVOKED' : `${activeCert.honors || 'Verified'}`,
+                      metaLines: [`${activeCert.issueDate} · ${activeCert.verificationHash}`],
+                      qrValue: certVerifyUrl,
+                      barcodeValue: activeCert.certificateNumber,
+                      barcodeFormat: 'code128',
+                      footerText: defaultOrgName,
+                    });
+                    downloadBlobFile(blob, `certificat-${activeCert.certificateNumber}.png`);
+                  }}
+                >
+                  PNG
+                </Button>
+                <Button
+                  tone="soft"
+                  size={34}
+                  onClick={() => {
+                    const svg = exportCompositeCardSvgMarkup({
+                      title: activeCert.studentName,
+                      subtitle: `${activeCert.courseTitle} · #${activeCert.certificateNumber}`,
+                      badgeText: isRevoked ? 'REVOKED' : `${activeCert.honors || 'Verified'}`,
+                      metaLines: [`${activeCert.issueDate} · ${activeCert.verificationHash}`],
+                      qrValue: certVerifyUrl,
+                      barcodeValue: activeCert.certificateNumber,
+                      barcodeFormat: 'code128',
+                      footerText: defaultOrgName,
+                    });
+                    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `certificat-${activeCert.certificateNumber}.svg`);
+                  }}
+                >
+                  SVG
+                </Button>
+                <Button
+                  tone="soft"
+                  size={34}
+                  leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setShareOpen(true)}
+                >
+                  {L('Share', 'Partager', 'مشاركة')}
+                </Button>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button tone="soft" size={36} type="button" onClick={onClose}>
+              {t('common_cancel')}
+            </Button>
+            {!activeCert ? (
+              <Button
+                tone="accent"
+                size={36}
+                leading={<FileCheck size={16} strokeWidth={2} aria-hidden="true" />}
+                type="submit"
+                form="cert-issue-form"
+                disabled={!meetsCertEligibility}
+              >
+                {t('edu_cert_generate')}
+              </Button>
+            ) : (
+              <Button
+                tone="accent"
+                size={36}
+                leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={handlePrint}
+              >
+                {t('edu_cert_print')}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 

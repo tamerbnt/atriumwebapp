@@ -9,6 +9,7 @@ import {
   FileText,
   MapPin,
   CheckCircle,
+  ChevronDown,
 } from 'lucide-react';
 import {
   useAtriumActions,
@@ -24,6 +25,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell } from '../../ui/kinetic';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 
 interface B2bEntityModalProps {
   isOpen: boolean;
@@ -110,11 +112,38 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
       : 'standard'
   );
 
+  const [showFiscalAndContact, setShowFiscalAndContact] = useState<boolean>(() =>
+    resolveInitialDisclosureState(Boolean(editingEntity), [
+      editingEntity?.rc,
+      editingEntity?.nif,
+      editingEntity?.nis,
+      editingEntity?.ai,
+      editingEntity?.ribCcp,
+      editingEntity?.contactName,
+      editingEntity && 'contactRole' in editingEntity ? (editingEntity as B2bClient).contactRole : '',
+      editingEntity?.contactPhone,
+      editingEntity?.contactEmail,
+    ])
+  );
+
   React.useEffect(() => {
     if (!isOpen) return;
     setPaymentTermsDays(editingEntity?.paymentTermsDays ?? defaultNetDays);
     setCreditLimit(
       editingEntity && 'creditLimit' in editingEntity ? (editingEntity as B2bClient).creditLimit : defaultCreditLimit
+    );
+    setShowFiscalAndContact(
+      resolveInitialDisclosureState(Boolean(editingEntity), [
+        editingEntity?.rc,
+        editingEntity?.nif,
+        editingEntity?.nis,
+        editingEntity?.ai,
+        editingEntity?.ribCcp,
+        editingEntity?.contactName,
+        editingEntity && 'contactRole' in editingEntity ? (editingEntity as B2bClient).contactRole : '',
+        editingEntity?.contactPhone,
+        editingEntity?.contactEmail,
+      ])
     );
   }, [isOpen, editingEntity, defaultNetDays, defaultCreditLimit]);
 
@@ -247,17 +276,19 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
+            aria-label={language === 'ar' ? 'إغلاق' : language === 'en' ? 'Close' : 'Fermer'}
             onClick={onClose}
             data-sq="ctl-sm"
             data-sq-border="none"
-            className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"
+            className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-6 flex-1 t-body">
+        <form id="b2b-entity-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5 t-body">
           {/* Identity & Contact */}
           <div>
             <h3 className="t-small font-semibold text-[var(--atr-ink-2)] mb-3 flex items-center gap-2">
@@ -326,202 +357,203 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
             </div>
           </div>
 
-          {/* Legal & Fiscal Algerian Prerequisite Fields */}
-          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-4">
-            <h3 className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                <span>{t('trading_entity_fiscal_ids')}</span>
-              </span>
-              <span className="t-cap text-[var(--muted)] font-normal">
-                {t('trading_entity_fiscal_sub')}
-              </span>
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              <div>
-                <LabelInput
-                  label={t('trading_entity_rc')}
-                  placeholder="Ex: 16/00-0982341B20"
-                  value={rc}
-                  onChange={setRc}
-                />
-              </div>
-
-              <div>
-                <LabelInput
-                  label={t('trading_entity_nif')}
-                  placeholder="Ex: 002016098234185"
-                  value={nif}
-                  onChange={setNif}
-                />
-              </div>
-
-              <div>
-                <LabelInput
-                  label={t('trading_entity_nis')}
-                  placeholder="Ex: 0020160900142"
-                  value={nis}
-                  onChange={setNis}
-                />
-              </div>
-
-              <div>
-                <LabelInput
-                  label={t('trading_entity_ai')}
-                  placeholder="Ex: 16041289045"
-                  value={ai}
-                  onChange={setAi}
-                />
-              </div>
-            </div>
-
-            <div>
-              <LabelInput
-                label={t('trading_entity_rib')}
-                placeholder="Ex: 00100 00123 0000123456 42 (Banque Nationale d'Algérie)"
-                value={ribCcp}
-                onChange={setRibCcp}
-              />
-            </div>
-          </div>
-
-          {/* Primary Contact Person */}
-          <div>
-            <h3 className="t-small font-semibold text-[var(--atr-ink-2)] mb-3 flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><User size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-              <span>{t('trading_entity_primary_contact')}</span>
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              <div>
-                <LabelInput
-                  label={t('trading_entity_contact_name')}
-                  placeholder="Ex: Mourad Hadj-Said"
-                  value={contactName}
-                  onChange={setContactName}
-                />
-              </div>
-
-              <div>
-                <LabelInput
-                  label={t('trading_entity_contact_role')}
-                  placeholder="Ex: Responsable des Achats"
-                  value={contactRole}
-                  onChange={setContactRole}
-                />
-              </div>
-
-              <div>
-                <LabelInput
-                  type="tel"
-                  label={t('trading_entity_contact_mobile')}
-                  placeholder="+213 550 00 00 00"
-                  value={contactPhone}
-                  onChange={setContactPhone}
-                />
-              </div>
-
-              <div>
-                <LabelInput
-                  type="email"
-                  label={t('trading_entity_contact_email')}
-                  placeholder="m.hadjsaid@entreprise.dz"
-                  value={contactEmail}
-                  onChange={setContactEmail}
-                />
-              </div>
-            </div>
-          </div>
-
           {/* Commercial & Financial Conditions */}
-          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-4">
+          <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
             <h3 className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CreditCard size={18} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{t('trading_entity_commercial_terms')}</span>
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <LabelSelect
-                  label={t('trading_entity_payment_terms_days')}
-                  value={paymentTermsDays}
-                  onChange={(val) => setPaymentTermsDays(Number(val) || 0)}
-                  options={[
-                    { value: 0, label: "Comptant à la livraison (0 jour)" },
-                    { value: 15, label: "15 jours net" },
-                    { value: 30, label: "30 jours fin de mois" },
-                    { value: 45, label: "45 jours" },
-                    { value: 60, label: "60 jours" },
-                    { value: 90, label: "90 jours" }
-                  ]}
-                />
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <LabelSelect
+                label={t('trading_entity_payment_terms_days')}
+                value={paymentTermsDays}
+                onChange={(val) => setPaymentTermsDays(Number(val) || 0)}
+                options={[
+                  { value: 0, label: "Comptant à la livraison (0 jour)" },
+                  { value: 15, label: "15 jours net" },
+                  { value: 30, label: "30 jours fin de mois" },
+                  { value: 45, label: "45 jours" },
+                  { value: 60, label: "60 jours" },
+                  { value: 90, label: "90 jours" }
+                ]}
+              />
 
               {!isSupplier && (
                 <>
-                  <div>
-                    <LabelInput
-                      type="number"
-                      label={t('trading_entity_credit_limit')}
-                      value={creditLimit}
-                      step={50000}
-                      onChange={(val) => setCreditLimit(parseFloat(val) || 0)}
-                    />
-                  </div>
+                  <LabelInput
+                    type="number"
+                    label={t('trading_entity_credit_limit')}
+                    value={creditLimit}
+                    step={50000}
+                    onChange={(val) => setCreditLimit(parseFloat(val) || 0)}
+                  />
 
-                  <div>
-                    <LabelSelect
-                      label={t('trading_entity_payment_pref')}
-                      value={defaultPaymentMethod}
-                      onChange={setDefaultPaymentMethod}
-                      options={[
-                        { value: "Virement bancaire", label: "Virement bancaire" },
-                        { value: "Chèque barré", label: "Chèque barré" },
-                        { value: "Chèque certifié", label: "Chèque certifié" },
-                        { value: "Espèces (Timbré)", label: "Espèces (Timbré)" },
-                        { value: "Traite", label: "Traite / Effet" }
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <LabelSelect
-                      label={t('trading_entity_price_tier', 'Grille Tarifaire Client')}
-                      value={priceTier}
-                      onChange={(val) => setPriceTier(val as TradingPriceTier)}
-                      options={[
-                        { value: 'standard', label: t('trading_tier_standard', 'Standard') },
-                        { value: 'wholesale', label: t('trading_tier_wholesale', 'Gros / Revendeur') },
-                        { value: 'vip', label: t('trading_tier_vip', 'VIP / Grand Compte') },
-                        { value: 'distributor', label: t('trading_tier_distributor', 'Distributeur') },
-                      ]}
-                    />
-                  </div>
+                  <LabelSelect
+                    label={t('trading_entity_payment_pref')}
+                    value={defaultPaymentMethod}
+                    onChange={setDefaultPaymentMethod}
+                    options={[
+                      { value: "Virement bancaire", label: "Virement bancaire" },
+                      { value: "Chèque barré", label: "Chèque barré" },
+                      { value: "Chèque certifié", label: "Chèque certifié" },
+                      { value: "Espèces (Timbré)", label: "Espèces (Timbré)" },
+                      { value: "Traite", label: "Traite / Effet" }
+                    ]}
+                  />
+
+                  <LabelSelect
+                    label={t('trading_entity_price_tier', 'Grille Tarifaire Client')}
+                    value={priceTier}
+                    onChange={(val) => setPriceTier(val as TradingPriceTier)}
+                    options={[
+                      { value: 'standard', label: t('trading_tier_standard', 'Standard') },
+                      { value: 'wholesale', label: t('trading_tier_wholesale', 'Gros / Revendeur') },
+                      { value: 'vip', label: t('trading_tier_vip', 'VIP / Grand Compte') },
+                      { value: 'distributor', label: t('trading_tier_distributor', 'Distributeur') },
+                    ]}
+                  />
                 </>
               )}
             </div>
           </div>
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--atr-divider)]">
-            <AtriumButton
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
+          {/* Progressive Disclosure: Fiscal IDs & Primary Contact */}
+          <div className="pt-4 border-t border-[var(--atr-divider)]">
+            <button
+              type="button"
+              aria-expanded={showFiscalAndContact}
+              onClick={() => setShowFiscalAndContact((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-3 py-1 text-left cursor-pointer group"
             >
-              {t('trading_composer_btn_cancel')}
-            </AtriumButton>
+              <div className="min-w-0">
+                <span className="t-small font-semibold text-[var(--ink)] block">
+                  {t('trading_entity_fiscal_ids')} &amp; {t('trading_entity_primary_contact')}
+                </span>
+                <span className="t-cap text-[var(--muted)] truncate block tabular-nums">
+                  {formatDisclosureSummary(
+                    [
+                      { label: 'RC', value: rc.trim() || undefined },
+                      { label: 'NIF', value: nif.trim() || undefined },
+                      { label: 'RIB', active: Boolean(ribCcp.trim()) },
+                      { label: 'Contact', value: contactName.trim() || undefined },
+                    ],
+                    t('trading_entity_fiscal_sub')
+                  )}
+                </span>
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform ${showFiscalAndContact ? 'rotate-180' : ''}`}
+              />
+            </button>
 
-            <AtriumButton
-              type="submit"
-              variant="primary"
-              size="sm"
-              icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
-            >
-              {isEdit ? t('trading_composer_btn_save_changes') : t('trading_entity_btn_create')}
-            </AtriumButton>
+            {showFiscalAndContact && (
+              <div className="pt-4 space-y-5 animate-in fade-in duration-150">
+                <div className="space-y-3">
+                  <h3 className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileText size={18} strokeWidth={1.8} aria-hidden="true" /></span>
+                    <span>{t('trading_entity_fiscal_ids')}</span>
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                    <LabelInput
+                      label={t('trading_entity_rc')}
+                      placeholder="Ex: 16/00-0982341B20"
+                      value={rc}
+                      onChange={setRc}
+                    />
+                    <LabelInput
+                      label={t('trading_entity_nif')}
+                      placeholder="Ex: 002016098234185"
+                      value={nif}
+                      onChange={setNif}
+                    />
+                    <LabelInput
+                      label={t('trading_entity_nis')}
+                      placeholder="Ex: 0020160900142"
+                      value={nis}
+                      onChange={setNis}
+                    />
+                    <LabelInput
+                      label={t('trading_entity_ai')}
+                      placeholder="Ex: 16041289045"
+                      value={ai}
+                      onChange={setAi}
+                    />
+                  </div>
+
+                  <LabelInput
+                    label={t('trading_entity_rib')}
+                    placeholder="Ex: 00100 00123 0000123456 42 (Banque Nationale d'Algérie)"
+                    value={ribCcp}
+                    onChange={setRibCcp}
+                  />
+                </div>
+
+                <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+                  <h3 className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><User size={18} strokeWidth={1.8} aria-hidden="true" /></span>
+                    <span>{t('trading_entity_primary_contact')}</span>
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                    <LabelInput
+                      label={t('trading_entity_contact_name')}
+                      placeholder="Ex: Mourad Hadj-Said"
+                      value={contactName}
+                      onChange={setContactName}
+                    />
+                    <LabelInput
+                      label={t('trading_entity_contact_role')}
+                      placeholder="Ex: Responsable des Achats"
+                      value={contactRole}
+                      onChange={setContactRole}
+                    />
+                    <LabelInput
+                      type="tel"
+                      label={t('trading_entity_contact_mobile')}
+                      placeholder="+213 550 00 00 00"
+                      value={contactPhone}
+                      onChange={setContactPhone}
+                    />
+                    <LabelInput
+                      type="email"
+                      label={t('trading_entity_contact_email')}
+                      placeholder="m.hadjsaid@entreprise.dz"
+                      value={contactEmail}
+                      onChange={setContactEmail}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </form>
+
+        {/* Pinned Footer Actions */}
+        <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+          <AtriumButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+          >
+            {t('trading_composer_btn_cancel')}
+          </AtriumButton>
+
+          <AtriumButton
+            type="submit"
+            form="b2b-entity-form"
+            variant="primary"
+            size="sm"
+            icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {isEdit ? t('trading_composer_btn_save_changes') : t('trading_entity_btn_create')}
+          </AtriumButton>
+        </div>
       </div>
     </KineticModalShell>
   );

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Ban,
   Check,
+  ChevronDown,
   Copy,
   CreditCard,
   Download,
@@ -85,6 +86,7 @@ import { CardCanvasPreview, type CardCanvasPreviewHandle } from './CardCanvasPre
 import { SendEmailSidePanel } from '../messaging/SendEmailSidePanel';
 import { ClickToWhatsAppButton } from '../messaging/ClickToWhatsAppButton';
 import { deleteSiteAssetByUrl, uploadSanitizedLogoToSiteAssets } from '../../../utils/logoStorageHelper';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 export interface CardStudioModalBodyProps {
   subject: ClientSmartPassSubject;
@@ -158,6 +160,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
   const [showGuides, setShowGuides] = useState(false);
   const [rtlPreview, setRtlPreview] = useState(isAr);
   const [includeFoilMask, setIncludeFoilMask] = useState(false); // strictly OFF by default
+  const [showPrintSpecs, setShowPrintSpecs] = useState(false);
+  const [showCardSharing, setShowCardSharing] = useState(false);
 
   // Active CardRecord for single subject
   const matchingSubjectCards = useMemo(
@@ -810,8 +814,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         className={`bg-[var(--atr-pop)] text-[var(--ink)] w-full flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:border-none ${printFormatClass}`}
       >
         {/* Top Studio Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] shrink-0 print:hidden">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] shrink-0 print:hidden">
+          <div className="flex items-center gap-2.5 min-w-0">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--pri)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <div className="min-w-0">
               <h3 className="t-small font-semibold truncate">
@@ -826,151 +830,125 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {!isBatchMode && (
-              <>
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={30}
-                  disabled={isExporting}
-                  onClick={() => void handleDownloadPng('front')}
-                >
-                  <Download size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
-                  PNG ({exportDpi})
-                </Button>
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={30}
-                  disabled={isExporting}
-                  onClick={() => void handleDownloadPdf()}
-                >
-                  <FileText size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
-                  PDF CR80
-                </Button>
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={30}
-                  onClick={() => handleDownloadSvg(cardSide === 'back' ? 'back' : 'front')}
-                >
-                  <FileCode2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
-                  SVG
-                </Button>
-                <Button type="button" tone="soft" size={30} onClick={() => setShareOpen(true)}>
-                  <Share2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
-                  {L('Share', 'Partager', 'مشاركة')}
-                </Button>
-              </>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={L('Close', 'Fermer', 'إغلاق')}
+            className="p-2 rounded-full text-[var(--hero-t)]/75 hover:text-[var(--hero-t)] hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Studio Navigation & Collapsible Print Specs */}
+        <div className="px-5 py-2.5 border-b border-[var(--atr-divider)] bg-[var(--panel)] shrink-0 print:hidden space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {!isBatchMode ? (
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { id: 'studio', label: L('Design & Issue', 'Édition & Émission', 'التصميم والإصدار') },
+                    { id: 'templates', label: L('80 Templates', '80 Modèles', '80 قالباً') },
+                    { id: 'hardware', label: 'NFC' },
+                  ] as const
+                ).map((t) => (
+                  <Button
+                    key={t.id}
+                    type="button"
+                    tone={activeTab === t.id ? 'accent' : 'soft'}
+                    size={30}
+                    onClick={() => setActiveTab(t.id)}
+                  >
+                    {t.id === 'templates' && <Layers size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />}
+                    {t.id === 'hardware' && <Nfc size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />}
+                    {t.label}
+                  </Button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                {(['cr80', 'thermal80', 'a4_8up'] as const).map((fmt) => (
+                  <Button
+                    key={fmt}
+                    type="button"
+                    tone={printLayout === fmt ? 'accent' : 'soft'}
+                    size={30}
+                    onClick={() => setPrintLayout(fmt)}
+                  >
+                    {fmt === 'cr80'
+                      ? 'CR80'
+                      : fmt === 'thermal80'
+                      ? '80mm'
+                      : L('A4 8-Up', 'Planche A4', 'ورقة A4')}
+                  </Button>
+                ))}
+              </div>
             )}
-
-            <Button
-              type="button"
-              tone="soft"
-              size={30}
-              disabled={isExporting}
-              onClick={() => void handleBatchZipExport()}
-            >
-              <FolderArchive size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
-              {isBatchMode ? L('Batch ZIP + CSV', 'ZIP + CSV Lot', 'ملف ZIP + CSV') : 'ZIP + CSV'}
-            </Button>
-
-            <Button type="button" tone="accent" size={32} onClick={() => window.print()}>
-              <Printer size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
-              {L('Print', 'Imprimer', 'طباعة')}
-            </Button>
 
             <button
               type="button"
-              onClick={onClose}
-              aria-label={L('Close', 'Fermer', 'إغلاق')}
-              className="p-1.5 text-[var(--hero-t)]/75 hover:text-[var(--hero-t)] cursor-pointer"
+              aria-expanded={showPrintSpecs}
+              onClick={() => setShowPrintSpecs((p) => !p)}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--r-ctl,10px)] bg-[var(--card)] border border-[var(--atr-divider)] t-cap text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="font-semibold">{L('Print Specs', 'Spécifications', 'مواصفات الطباعة')}</span>
+              {!showPrintSpecs && (
+                <span className="text-[var(--muted)] tabular-nums">
+                  {formatDisclosureSummary([
+                    `${exportDpi} dpi`,
+                    withBleed ? L('3mm Bleed', 'Fond perdu 3mm', 'هامش 3 مم') : '',
+                    includeFoilMask && activeTemplate.supportsFoil ? L('Foil', 'Dorure', 'ذهبي') : '',
+                  ])}
+                </span>
+              )}
+              <ChevronDown
+                size={14}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`text-[var(--muted)] transition-transform ${showPrintSpecs ? 'rotate-180' : ''}`}
+              />
             </button>
           </div>
-        </div>
 
-        {/* Studio Navigation & Print Specs Toolbar */}
-        <div className="px-5 py-2.5 border-b border-[var(--atr-divider)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2 print:hidden">
-          {!isBatchMode ? (
-            <div className="flex items-center gap-1.5">
-              {(
-                [
-                  { id: 'studio', label: L('Design & Issue', 'Édition & Émission', 'التصميم والإصدار') },
-                  { id: 'templates', label: L('80 Templates', '80 Modèles', '80 قالباً') },
-                  { id: 'hardware', label: 'NFC' },
-                ] as const
-              ).map((t) => (
-                <Button
-                  key={t.id}
-                  type="button"
-                  tone={activeTab === t.id ? 'accent' : 'soft'}
-                  size={30}
-                  onClick={() => setActiveTab(t.id)}
-                >
-                  {t.id === 'templates' && <Layers size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />}
-                  {t.id === 'hardware' && <Nfc size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />}
-                  {t.label}
-                </Button>
-              ))}
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              {(['cr80', 'thermal80', 'a4_8up'] as const).map((fmt) => (
-                <Button
-                  key={fmt}
-                  type="button"
-                  tone={printLayout === fmt ? 'accent' : 'soft'}
-                  size={30}
-                  onClick={() => setPrintLayout(fmt)}
-                >
-                  {fmt === 'cr80'
-                    ? 'CR80'
-                    : fmt === 'thermal80'
-                    ? '80mm'
-                    : L('A4 8-Up', 'Planche A4', 'ورقة A4')}
-                </Button>
-              ))}
+          {showPrintSpecs && (
+            <div className="pt-2 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-1.5">
+                {([300, 600] as const).map((d) => (
+                  <Button
+                    key={d}
+                    type="button"
+                    tone={exportDpi === d ? 'accent' : 'soft'}
+                    size={28}
+                    onClick={() => setExportDpi(d)}
+                  >
+                    {d} dpi
+                  </Button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--ink)]">
+                  <LiveSwitch
+                    checked={withBleed}
+                    aria-label="Bleed 3mm"
+                    onCheckedChange={setWithBleed}
+                  />
+                  <span>{L('3mm Bleed', 'Fond perdu 3mm', 'هامش 3 مم')}</span>
+                </label>
+
+                {activeTemplate.supportsFoil && (
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-amber-800 dark:text-amber-300">
+                    <LiveSwitch
+                      checked={includeFoilMask}
+                      aria-label="Metallic foil mask"
+                      onCheckedChange={setIncludeFoilMask}
+                    />
+                    <span>{L('Foil Mask', 'Masque dorure', 'قناع معدني')}</span>
+                  </label>
+                )}
+              </div>
             </div>
           )}
-
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="flex items-center gap-1">
-              {([300, 600] as const).map((d) => (
-                <Button
-                  key={d}
-                  type="button"
-                  tone={exportDpi === d ? 'accent' : 'soft'}
-                  size={28}
-                  onClick={() => setExportDpi(d)}
-                >
-                  {d} dpi
-                </Button>
-              ))}
-            </div>
-
-            <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--ink)]">
-              <LiveSwitch
-                checked={withBleed}
-                aria-label="Bleed 3mm"
-                onCheckedChange={setWithBleed}
-              />
-              <span>{L('3mm Bleed', 'Fond perdu 3mm', 'هامش 3 مم')}</span>
-            </label>
-
-            {activeTemplate.supportsFoil && (
-              <label className="inline-flex items-center gap-1.5 cursor-pointer text-amber-800 dark:text-amber-300">
-                <LiveSwitch
-                  checked={includeFoilMask}
-                  aria-label="Metallic foil mask"
-                  onCheckedChange={setIncludeFoilMask}
-                />
-                <span>{L('Foil Mask', 'Masque dorure', 'قناع معدني')}</span>
-              </label>
-            )}
-          </div>
         </div>
 
         {/* Progress Bar when generating Batch ZIP */}
@@ -1696,34 +1674,6 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         ? L('Save Card Changes', 'Mettre à jour la carte', 'حفظ التعديلات')
                         : L('Issue Branded Card', 'Émettre carte client', 'إصدار البطاقة')}
                     </Button>
-
-                    <Button type="button" tone="soft" size={36} onClick={handleSaveBusinessDefault}>
-                      {L('Set Business Default', 'Définir par défaut', 'حفظ كافتراضي')}
-                    </Button>
-
-                    {activeCard && activeCard.status === 'active' && (
-                      <>
-                        <Button
-                          type="button"
-                          tone="soft"
-                          size={34}
-                          onClick={() => void handleReissueCard()}
-                        >
-                          <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
-                          {L('Reissue (New QR)', 'Réémettre (Nouveau QR)', 'إعادة إصدار')}
-                        </Button>
-                        <Button
-                          type="button"
-                          tone="soft"
-                          size={34}
-                          onClick={() => void handleRevokeCard()}
-                        >
-                          <Ban size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
-                          {L('Revoke', 'Révoquer', 'إلغاء')}
-                        </Button>
-                      </>
-                    )}
-
                     {activeCard && activeCard.status === 'revoked' && (
                       <Button
                         type="button"
@@ -1737,31 +1687,157 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                     )}
                   </div>
 
-                  {/* Direct Card Email & WhatsApp Sharing */}
-                  <div className="pt-2 border-t border-[var(--line)] flex flex-wrap items-center gap-2">
+                  {/* Progressive Disclosure for Sharing & Secondary Lifecycle */}
+                  <div className="pt-2 border-t border-[var(--atr-divider)]">
                     <button
                       type="button"
-                      onClick={() => setEmailPanelOpen(true)}
-                      className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] focus-visible:outline-2 focus-visible:outline-[var(--pri)] cursor-pointer"
+                      aria-expanded={showCardSharing}
+                      onClick={() => setShowCardSharing((p) => !p)}
+                      className="w-full flex items-center justify-between gap-2 text-start py-1 cursor-pointer group"
                     >
-                      <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
-                      <span>{L('Send email', 'Envoyer e-mail', 'إرسال بريد')}</span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[var(--ink)] group-hover:text-[var(--brand-text)] transition-colors">
+                          {L('Share & Card Lifecycle', 'Partage & Cycle de vie', 'المشاركة وإدارة البطاقة')}
+                        </div>
+                        {!showCardSharing && (
+                          <div className="text-[11px] text-[var(--muted)] truncate">
+                            {formatDisclosureSummary([
+                              L('Email & WhatsApp', 'E-mail & WhatsApp', 'بريد وواتساب'),
+                              activeCard ? L('Reissue / Revoke', 'Réémettre / Révoquer', 'إعادة إصدار / إلغاء') : L('Business default', 'Par défaut', 'افتراضي'),
+                            ])}
+                          </div>
+                        )}
+                      </div>
+                      <ChevronDown
+                        size={14}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className={`shrink-0 text-[var(--muted)] transition-transform ${showCardSharing ? 'rotate-180' : ''}`}
+                      />
                     </button>
-                    <ClickToWhatsAppButton
-                      compact
-                      mode="card_share"
-                      phone={subject.phone}
-                      recipientName={subject.fullName}
-                      cardUrl={activeQrPayload}
-                      cardPngBlobFactory={() => renderCardPrintPngBlob(buildRenderInput('front'), 300, false)}
-                      cardFilename={`atrium-card-${activeCardNumber}.png`}
-                      onOpenEmailFallback={() => setEmailPanelOpen(true)}
-                    />
+
+                    {showCardSharing && (
+                      <div className="pt-2.5 space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button type="button" tone="soft" size={34} onClick={handleSaveBusinessDefault}>
+                            {L('Set Business Default', 'Définir par défaut', 'حفظ كافتراضي')}
+                          </Button>
+
+                          {activeCard && activeCard.status === 'active' && (
+                            <>
+                              <Button
+                                type="button"
+                                tone="soft"
+                                size={34}
+                                onClick={() => void handleReissueCard()}
+                              >
+                                <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                                {L('Reissue (New QR)', 'Réémettre (Nouveau QR)', 'إعادة إصدار')}
+                              </Button>
+                              <Button
+                                type="button"
+                                tone="soft"
+                                size={34}
+                                onClick={() => void handleRevokeCard()}
+                              >
+                                <Ban size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                                {L('Revoke', 'Révoquer', 'إلغاء')}
+                              </Button>
+                            </>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEmailPanelOpen(true)}
+                            className="min-h-[40px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] focus-visible:outline-2 focus-visible:outline-[var(--pri)] cursor-pointer"
+                          >
+                            <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
+                            <span>{L('Send email', 'Envoyer e-mail', 'إرسال بريد')}</span>
+                          </button>
+                          <ClickToWhatsAppButton
+                            compact
+                            mode="card_share"
+                            phone={subject.phone}
+                            recipientName={subject.fullName}
+                            cardUrl={activeQrPayload}
+                            cardPngBlobFactory={() => renderCardPrintPngBlob(buildRenderInput('front'), 300, false)}
+                            cardFilename={`atrium-card-${activeCardNumber}.png`}
+                            onOpenEmailFallback={() => setEmailPanelOpen(true)}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
           )}
+        </div>
+
+        {/* Pinned Footer Bar: Secondary Exports on Start, Single Primary Print CTA on End */}
+        <div className="px-5 py-3 border-t border-[var(--atr-divider)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2 shrink-0 print:hidden">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {!isBatchMode && (
+              <>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={34}
+                  disabled={isExporting}
+                  onClick={() => void handleDownloadPng('front')}
+                >
+                  <Download size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                  PNG ({exportDpi})
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={34}
+                  disabled={isExporting}
+                  onClick={() => void handleDownloadPdf()}
+                >
+                  <FileText size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                  PDF CR80
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={34}
+                  onClick={() => handleDownloadSvg(cardSide === 'back' ? 'back' : 'front')}
+                >
+                  <FileCode2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                  SVG
+                </Button>
+                <Button type="button" tone="soft" size={34} onClick={() => setShareOpen(true)}>
+                  <Share2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                  {L('Share', 'Partager', 'مشاركة')}
+                </Button>
+              </>
+            )}
+
+            <Button
+              type="button"
+              tone="soft"
+              size={34}
+              disabled={isExporting}
+              onClick={() => void handleBatchZipExport()}
+            >
+              <FolderArchive size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+              {isBatchMode ? L('Batch ZIP + CSV', 'ZIP + CSV Lot', 'ملف ZIP + CSV') : 'ZIP + CSV'}
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button type="button" tone="soft" size={36} onClick={onClose}>
+              {L('Close', 'Fermer', 'إغلاق')}
+            </Button>
+            <Button type="button" tone="accent" size={36} onClick={() => window.print()}>
+              <Printer size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+              {L('Print Card', 'Imprimer', 'طباعة')}
+            </Button>
+          </div>
         </div>
       </div>
 

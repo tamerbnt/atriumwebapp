@@ -133,23 +133,18 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 			ariaLabel={isAr ? 'بيان الشحن القانوني (المرسوم التنفيذي 05-468)' : isEn ? 'Road Waybill (Decree 05-468)' : 'Lettre de Voiture Routière (Décret 05-468)'}
 		>
 			{manifest && (
-				<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[95vh] flex flex-col print:p-0 print:shadow-none print:max-h-none print-format-a4">
-					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 shrink-0 print:hidden">
-						<div className="flex items-center gap-2">
+				<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4">
+					<div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
+						<div className="flex items-center gap-2 min-w-0">
 							<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-							<h3 className="font-semibold t-label text-[var(--ink)]">
+							<h3 className="font-semibold t-label text-[var(--ink)] truncate">
 								{isAr ? 'بيان الشحن القانوني (المرسوم التنفيذي 05-468)' : isEn ? 'Road Waybill (Decree 05-468)' : 'Lettre de Voiture Routière (Décret 05-468)'}
 							</h3>
 						</div>
-						<div className="flex flex-wrap items-center gap-1.5">
-							<AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</AtriumButton>
-							<AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</AtriumButton>
-							<AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}</AtriumButton>
-							<AtriumButton variant="primary" size="sm" onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? 'طباعة الوثيقة' : isEn ? 'Print A4' : 'Imprimer'}</AtriumButton>
-							<button type="button" aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
-						</div>
+						<button type="button" aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 					</div>
-					<div className="printable-document overflow-y-auto flex-1 p-6 bg-white text-black border border-black/[0.14] rounded-[var(--r-card,16px)] space-y-6 font-sans t-cap print:border-0 print:p-4">
+					<div className="min-h-0 overflow-y-auto flex-1 p-6 print:p-0 print:overflow-visible">
+					<div className="printable-document p-6 bg-white text-black border border-black/[0.14] rounded-[var(--r-card,16px)] space-y-6 font-sans t-cap print:border-0 print:p-4">
 						<div className="text-center border-b pb-4 border-black/30 space-y-1">
 							<div className="font-semibold t-small">الجمهورية الجزائرية الديمقراطية الشعبية</div>
 							<div className="font-semibold t-small text-black/75">RÉPUBLIQUE ALGÉRIENNE DÉMOCRATIQUE ET POPULAIRE — MINISTÈRE DES TRANSPORTS</div>
@@ -285,6 +280,18 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 								: isEn
 								? 'Official document to be presented upon inspection by National Gendarmerie, National Police, or Transport Inspectors.'
 								: 'Document officiel à présenter à toute réquisition des services de Gendarmerie Nationale, Sûreté Nationale et Contrôle des Transports.'}
+						</div>
+					</div>
+					</div>
+					<div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--panel)] shrink-0 print:hidden">
+						<div className="flex flex-wrap items-center gap-1.5">
+							<AtriumButton variant="secondary" size="sm" onClick={() => void handleDownloadPng()} icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</AtriumButton>
+							<AtriumButton variant="secondary" size="sm" onClick={handleDownloadSvg} icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</AtriumButton>
+							<AtriumButton variant="secondary" size="sm" onClick={() => setShareOpen(true)} icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}</AtriumButton>
+						</div>
+						<div className="flex items-center gap-2">
+							<AtriumButton variant="ghost" size="sm" onClick={onClose}>{isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}</AtriumButton>
+							<AtriumButton variant="primary" size="sm" onClick={handlePrint} icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? 'طباعة الوثيقة' : isEn ? 'Print A4' : 'Imprimer'}</AtriumButton>
 						</div>
 					</div>
 				</div>

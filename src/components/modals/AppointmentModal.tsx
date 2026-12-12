@@ -11,6 +11,9 @@ import {
   MessageCircle,
   FileCheck2,
   ShieldAlert,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   selectCurrentAppointmentsFromState,
@@ -50,6 +53,7 @@ import {
   evaluateDepositCancellationPolicy,
   evaluateStylistAvailability,
 } from '../../utils/appointmentDepth';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../utils/modalDisclosure';
 
 interface AppointmentModalProps {
   isOpen: boolean;
@@ -152,6 +156,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [showBookingPolicyDetails, setShowBookingPolicyDetails] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -208,6 +213,13 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     setTipAmountDzd('0');
     setActionSuccessMessage(null);
     setConfirmingDelete(false);
+    setShowBookingPolicyDetails(
+      resolveInitialDisclosureState(Boolean(appointment), [
+        appointment?.notes,
+        appointment?.depositCentimes,
+        appointment?.bookingChannel && appointment.bookingChannel !== 'desk' ? appointment.bookingChannel : '',
+      ])
+    );
   }, [appointment, isOpen, initialDate, initialTime, initialStaffId, initialClientId, staff, servicesCatalog, members, defaultCancellationWindowHours]);
 
   const startTimeOptions = useMemo(() => {
@@ -1121,70 +1133,112 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)] items-end">
-            <LabelSelect
-              field="BookingChannel"
-              label={isEn ? 'Booking Channel' : 'Canal de réservation'}
-              value={bookingMode === 'walkin' ? 'walkin' : bookingChannel}
-              onChange={(v) => setBookingChannel(v as 'desk' | 'online' | 'whatsapp' | 'walkin')}
-              options={[
-                { value: 'desk', label: isEn ? 'Reception Desk' : 'Comptoir' },
-                { value: 'online', label: isEn ? 'Online Link' : 'Lien en ligne' },
-                { value: 'whatsapp', label: 'WhatsApp' },
-                { value: 'walkin', label: isEn ? 'Walk-in' : 'Sans RDV' },
-              ]}
-              width="100%"
-              height={38}
-              corner={10}
-            />
-            <LabelInput
-              field="DepositDzd"
-              label={isEn ? `Deposit Held (${currency})` : `Acompte versé (${currency})`}
-              type="number"
-              min={0}
-              step={500}
-              value={depositDzd}
-              onChange={setDepositDzd}
-              width="100%"
-              height={38}
-              corner={10}
-            />
-            <LabelInput
-              field="CutoffHours"
-              label={isEn ? 'Cancel Cutoff (hrs)' : 'Délai annulation (h)'}
-              type="number"
-              min={0}
-              value={cutoffHours}
-              onChange={setCutoffHours}
-              width="100%"
-              height={38}
-              corner={10}
-            />
+          {/* Collapsible Channel, Deposit, Policy & Notes */}
+          <div className="border-t border-[var(--atr-divider)] pt-[var(--s3,12px)] flex flex-col gap-[var(--s3,12px)]">
+            <button
+              type="button"
+              data-sq="ctl"
+              data-sq-border="none"
+              data-testid="apt-modal-policy-toggle"
+              aria-expanded={showBookingPolicyDetails}
+              onClick={() => setShowBookingPolicyDetails((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-[var(--s3,12px)] p-[var(--s3,12px)] bg-[var(--chip)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-[var(--s2,8px)] min-w-0">
+                <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--brand-text)] shrink-0" />
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="t-small font-semibold text-[var(--ink)]">
+                    {isAr ? 'القناة، العربون، سياسة الإلغاء والملاحظات' : isEn ? 'Deposit, Channel, Cutoff & Notes' : 'Acompte, Canal, Délai & Notes'}
+                  </span>
+                  {!showBookingPolicyDetails && (
+                    <span className="t-cap text-[var(--text-2)] truncate tabular-nums">
+                      {formatDisclosureSummary(
+                        [
+                          { label: bookingMode === 'walkin' ? 'Walk-in' : bookingChannel, active: true },
+                          { label: isEn ? 'Deposit' : 'Acompte', value: Number(depositDzd) > 0 ? `${depositDzd} ${currency}` : undefined },
+                          { label: isEn ? 'Notes' : 'Notes', value: notes || undefined },
+                        ],
+                        isEn ? 'Standard booking policy' : 'Paramètres standards'
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {showBookingPolicyDetails ? (
+                <ChevronUp size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--muted)] shrink-0" />
+              ) : (
+                <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="text-[var(--muted)] shrink-0" />
+              )}
+            </button>
+
+            {showBookingPolicyDetails && (
+              <div className="flex flex-col gap-[var(--s3,12px)] animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)] items-end">
+                  <LabelSelect
+                    field="BookingChannel"
+                    label={isEn ? 'Booking Channel' : 'Canal de réservation'}
+                    value={bookingMode === 'walkin' ? 'walkin' : bookingChannel}
+                    onChange={(v) => setBookingChannel(v as 'desk' | 'online' | 'whatsapp' | 'walkin')}
+                    options={[
+                      { value: 'desk', label: isEn ? 'Reception Desk' : 'Comptoir' },
+                      { value: 'online', label: isEn ? 'Online Link' : 'Lien en ligne' },
+                      { value: 'whatsapp', label: 'WhatsApp' },
+                      { value: 'walkin', label: isEn ? 'Walk-in' : 'Sans RDV' },
+                    ]}
+                    width="100%"
+                    height={38}
+                    corner={10}
+                  />
+                  <LabelInput
+                    field="DepositDzd"
+                    label={isEn ? `Deposit Held (${currency})` : `Acompte versé (${currency})`}
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={depositDzd}
+                    onChange={setDepositDzd}
+                    width="100%"
+                    height={38}
+                    corner={10}
+                  />
+                  <LabelInput
+                    field="CutoffHours"
+                    label={isEn ? 'Cancel Cutoff (hrs)' : 'Délai annulation (h)'}
+                    type="number"
+                    min={0}
+                    value={cutoffHours}
+                    onChange={setCutoffHours}
+                    width="100%"
+                    height={38}
+                    corner={10}
+                  />
+                </div>
+
+                {cancellationPolicyPreview && (status === 'Cancelled' || status === 'NoShow') && (
+                  <div className="p-2.5 rounded-xl bg-[var(--hover)] t-small text-[var(--ink)]">
+                    {cancellationPolicyPreview.depositStatus === 'refunded'
+                      ? isEn
+                        ? `Held deposit of ${formatMoney(centimesToDzd(cancellationPolicyPreview.refundedDepositCentimes))} will be refunded (outside cutoff window).`
+                        : `L'acompte de ${formatMoney(centimesToDzd(cancellationPolicyPreview.refundedDepositCentimes))} sera remboursé (hors délai).`
+                      : isEn
+                      ? `Held deposit of ${formatMoney(centimesToDzd(cancellationPolicyPreview.forfeitedDepositCentimes))} will be forfeited.`
+                      : `L'acompte de ${formatMoney(centimesToDzd(cancellationPolicyPreview.forfeitedDepositCentimes))} sera retenu.`}
+                  </div>
+                )}
+
+                <LabelTextarea
+                  label={t('apt_field_notes', language)}
+                  value={notes}
+                  onChange={setNotes}
+                  rows={2}
+                  placeholder={t('apt_ph_notes', language)}
+                />
+              </div>
+            )}
           </div>
 
-          {cancellationPolicyPreview && (status === 'Cancelled' || status === 'NoShow') && (
-            <div className="p-2.5 rounded-xl bg-[var(--hover)] t-small text-[var(--ink)]">
-              {cancellationPolicyPreview.depositStatus === 'refunded'
-                ? isEn
-                  ? `Held deposit of ${formatMoney(centimesToDzd(cancellationPolicyPreview.refundedDepositCentimes))} will be refunded (outside cutoff window).`
-                  : `L'acompte de ${formatMoney(centimesToDzd(cancellationPolicyPreview.refundedDepositCentimes))} sera remboursé (hors délai).`
-                : isEn
-                ? `Held deposit of ${formatMoney(centimesToDzd(cancellationPolicyPreview.forfeitedDepositCentimes))} will be forfeited.`
-                : `L'acompte de ${formatMoney(centimesToDzd(cancellationPolicyPreview.forfeitedDepositCentimes))} sera retenu.`}
-            </div>
-          )}
-
-          {/* Treatment Notes */}
-          <LabelTextarea
-            label={t('apt_field_notes', language)}
-            value={notes}
-            onChange={setNotes}
-            rows={2}
-            placeholder={t('apt_ph_notes', language)}
-          />
-
-          {/* Online Link & WhatsApp Quick Share + Submit */}
-          <div className="pt-[var(--s4,16px)] flex flex-wrap items-center justify-between gap-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
+          {/* Online Link & WhatsApp Quick Share + Pinned Submit */}
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"

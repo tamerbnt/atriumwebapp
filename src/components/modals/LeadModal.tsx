@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
   selectCurrentPlansFromState,
@@ -13,6 +14,7 @@ import { LabelSelect } from '../ui/LabelSelect';
 import { LabelTextarea } from '../ui/LabelTextarea';
 import { Button, LiquidButton } from '@/atrium/core';
 import { t } from '../../utils/i18n';
+import { formatDisclosureSummary } from '../../utils/modalDisclosure';
 
 interface LeadModalProps {
   isOpen: boolean;
@@ -38,6 +40,12 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
   const [source, setSource] = useState('Walk-in');
   const [preferredPlanId, setPreferredPlanId] = useState('');
   const [notes, setNotes] = useState('');
+  const [showNotes, setShowNotes] = useState(false);
+
+  const notesSummary = formatDisclosureSummary(
+    [notes.trim() ? (language === 'ar' ? 'ملاحظات' : language === 'fr' ? 'Notes' : 'Notes') : ''],
+    language === 'ar' ? 'اختياري' : language === 'fr' ? 'Optionnel' : 'Optional'
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,6 +68,7 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
     setEmail('');
     setPhoneNumber('');
     setNotes('');
+    setShowNotes(false);
   };
 
   return (
@@ -71,43 +80,45 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
       maxWidth="md"
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4)]">
-        <LabelInput
-          field="Prospect Name"
-          label={`${t('modal_name', language)} *`}
-          value={fullName}
-          onChange={setFullName}
-          width="100%"
-          height={40}
-          corner={12}
-          required
-        />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
+        <div className="space-y-[var(--s3)]">
           <LabelInput
-            field="Email"
-            label={t('modal_email', language)}
-            type="email"
-            value={email}
-            onChange={setEmail}
-            width="100%"
-            height={40}
-            corner={12}
-          />
-
-          <LabelInput
-            field="Phone Number"
-            label={`${t('modal_phone', language)} *`}
-            type="tel"
-            value={phoneNumber}
-            onChange={setPhoneNumber}
+            field="Prospect Name"
+            label={`${t('modal_name', language)} *`}
+            value={fullName}
+            onChange={setFullName}
             width="100%"
             height={40}
             corner={12}
             required
           />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
+            <LabelInput
+              field="Phone Number"
+              label={`${t('modal_phone', language)} *`}
+              type="tel"
+              value={phoneNumber}
+              onChange={setPhoneNumber}
+              width="100%"
+              height={40}
+              corner={12}
+              required
+            />
+
+            <LabelInput
+              field="Email"
+              label={t('modal_email', language)}
+              type="email"
+              value={email}
+              onChange={setEmail}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
+        <div className="pt-[var(--s3)] border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
           <LabelSelect
             field="InterestedPlan"
             label={`${terminology.plan}`}
@@ -144,22 +155,50 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
           />
         </div>
 
-        <LabelTextarea
-          field="Notes"
-          label={t('modal_notes', language)}
-          value={notes}
-          onChange={setNotes}
-          rows={2}
-          placeholder={
-            language === 'ar'
-              ? 'أهداف المشترك، تفضيلات الحصص، رغبة في حصة تجريبية...'
-              : language === 'fr'
-              ? 'Objectifs du prospect, créneaux souhaités, demande de séance d\'essai...'
-              : 'Class preferences, goals, free trial session requested...'
-          }
-        />
+        <div className="pt-[var(--s3)] border-t border-[var(--atr-divider)]">
+          <button
+            type="button"
+            aria-expanded={showNotes}
+            onClick={() => setShowNotes((prev) => !prev)}
+            className="w-full flex items-center justify-between gap-[var(--s3)] text-start py-[var(--s1)] cursor-pointer group"
+          >
+            <div className="min-w-0">
+              <div className="t-small font-semibold text-[var(--ink)] group-hover:text-[var(--brand-text)] transition-colors">
+                {t('modal_notes', language)}
+              </div>
+              {!showNotes && (
+                <div className="t-cap text-[var(--muted)] truncate">{notesSummary}</div>
+              )}
+            </div>
+            <ChevronDown
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`shrink-0 text-[var(--muted)] transition-transform ${showNotes ? 'rotate-180' : ''}`}
+            />
+          </button>
 
-        <div className="flex justify-end gap-[var(--s3)] pt-[var(--s4)] border-t border-[var(--atr-divider)]">
+          {showNotes && (
+            <div className="pt-[var(--s2)]">
+              <LabelTextarea
+                field="Notes"
+                label={t('modal_notes', language)}
+                value={notes}
+                onChange={setNotes}
+                rows={2}
+                placeholder={
+                  language === 'ar'
+                    ? 'أهداف المشترك، تفضيلات الحصص، رغبة في حصة تجريبية...'
+                    : language === 'fr'
+                    ? 'Objectifs du prospect, créneaux souhaités, demande de séance d\'essai...'
+                    : 'Class preferences, goals, free trial session requested...'
+                }
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-[var(--s3)]">
           <Button
             type="button"
             tone="soft"

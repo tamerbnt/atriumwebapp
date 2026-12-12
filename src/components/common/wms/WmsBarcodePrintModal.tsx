@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Barcode, Download, FileCode2, Printer, QrCode, Share2, X } from 'lucide-react';
+import { Barcode, ChevronDown, Download, FileCode2, Printer, QrCode, Share2, X } from 'lucide-react';
 import { useTranslation } from '../../../utils/useTranslation';
 import { formatCentimesDzd } from '../../../utils/wmsEngine';
 import { KineticModalShell } from '../../ui/kinetic';
@@ -16,6 +16,7 @@ import {
 import { getAutoIdHardwareProfile } from '../../../services/scanBus';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 export interface BarcodeLabelTarget {
   code: string;
@@ -79,6 +80,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
     targets && targets.length > 1 ? 1 : 6
   );
   const [shareOpen, setShareOpen] = useState(false);
+  const [showLabelOptions, setShowLabelOptions] = useState(false);
 
   const labelItems = useMemo(() => {
     const n = Math.min(24, Math.max(1, Number.isFinite(copies) ? Math.round(copies) : 1));
@@ -185,103 +187,97 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
                     )}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <AtriumButton
-                variant="secondary"
-                size="xs"
-                icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => void handleDownloadPng()}
-              >
-                PNG
-              </AtriumButton>
-              <AtriumButton
-                variant="secondary"
-                size="xs"
-                icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={handleDownloadSvg}
-              >
-                SVG
-              </AtriumButton>
-              <AtriumButton
-                variant="secondary"
-                size="xs"
-                icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setShareOpen(true)}
-              >
-                {L('Share', 'Partager', 'مشاركة')}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                size="xs"
-                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => window.print()}
-              >
-                {L('Print / PDF', 'Imprimer / PDF', 'طباعة / PDF')}
-              </AtriumButton>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={L('Close', 'Fermer', 'إغلاق')}
-                className="p-1.5 text-[var(--hero-b)] hover:text-[var(--hero-t)] cursor-pointer"
-              >
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="p-2 rounded-full text-[var(--hero-b)] hover:text-[var(--hero-t)] hover:bg-white/10 cursor-pointer shrink-0"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="px-5 py-3 border-b border-[var(--line)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-3 print:hidden">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: '40x25', label: '40×25mm' },
-                  { id: '50x30', label: '50×30mm' },
-                  { id: '80mm', label: L('Thermal 80mm', 'Thermique 80mm', 'حراري 80 مم') },
-                  { id: '100x150', label: '100×150mm AWB' },
-                  { id: 'a4_grid', label: L('A4 24-Up Sheet', 'Planche A4', 'ورقة A4') },
-                ] as const
-              ).map((fmt) => (
-                <AtriumButton
-                  key={fmt.id}
-                  variant={formatMode === fmt.id ? 'primary' : 'secondary'}
-                  size="xs"
-                  onClick={() => setFormatMode(fmt.id)}
-                >
-                  {fmt.label}
-                </AtriumButton>
-              ))}
+          <div className="px-5 py-3 border-b border-[var(--atr-divider)] bg-[var(--panel)] space-y-2.5 shrink-0 print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: '40x25', label: '40×25mm' },
+                    { id: '50x30', label: '50×30mm' },
+                    { id: '80mm', label: L('Thermal 80mm', 'Thermique 80mm', 'حراري 80 مم') },
+                    { id: '100x150', label: '100×150mm AWB' },
+                    { id: 'a4_grid', label: L('A4 24-Up Sheet', 'Planche A4', 'ورقة A4') },
+                  ] as const
+                ).map((fmt) => (
+                  <AtriumButton
+                    key={fmt.id}
+                    variant={formatMode === fmt.id ? 'primary' : 'secondary'}
+                    size="xs"
+                    onClick={() => setFormatMode(fmt.id)}
+                  >
+                    {fmt.label}
+                  </AtriumButton>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                aria-expanded={showLabelOptions}
+                onClick={() => setShowLabelOptions((p) => !p)}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--r-ctl,10px)] bg-[var(--card)] border border-[var(--atr-divider)] t-cap text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+              >
+                <span className="font-semibold">{L('Label Options', 'Options étiquette', 'خيارات الملصق')}</span>
+                {!showLabelOptions && (
+                  <span className="text-[var(--muted)] tabular-nums">
+                    {formatDisclosureSummary([
+                      symbology.toUpperCase(),
+                      includeQr ? 'QR' : '',
+                      `×${copies}`,
+                    ])}
+                  </span>
+                )}
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`text-[var(--muted)] transition-transform ${showLabelOptions ? 'rotate-180' : ''}`}
+                />
+              </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={symbology}
-                onChange={(e) => setSymbology(e.target.value as AutoBarcodeFormat)}
-                className="px-2 py-1 text-xs border border-[var(--line)] rounded bg-[var(--card)] text-[var(--ink)]"
-              >
-                <option value="auto">{L('Auto (EAN-13 / Code-128)', 'Auto (EAN-13 / Code-128)', 'تلقائي')}</option>
-                <option value="ean13">EAN-13 (GS1 613)</option>
-                <option value="code128">Code-128</option>
-              </select>
-              <label className="flex items-center gap-1 text-xs text-[var(--muted)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeQr}
-                  onChange={(e) => setIncludeQr(e.target.checked)}
-                />
-                <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />
-                QR
-              </label>
-              <div className="w-28">
-                <LabelInput
-                  field="copies"
-                  label={L('Copies', 'Nb', 'النسخ')}
-                  type="number"
-                  min={1}
-                  max={24}
-                  value={String(copies)}
-                  onChange={(val) => setCopies(Number(val || 1))}
-                />
+            {showLabelOptions && (
+              <div className="pt-2.5 border-t border-[var(--atr-divider)] flex flex-wrap items-center gap-4">
+                <select
+                  value={symbology}
+                  onChange={(e) => setSymbology(e.target.value as AutoBarcodeFormat)}
+                  className="px-2.5 py-1.5 text-xs border border-[var(--line)] rounded-lg bg-[var(--card)] text-[var(--ink)]"
+                >
+                  <option value="auto">{L('Auto (EAN-13 / Code-128)', 'Auto (EAN-13 / Code-128)', 'تلقائي')}</option>
+                  <option value="ean13">EAN-13 (GS1 613)</option>
+                  <option value="code128">Code-128</option>
+                </select>
+                <label className="flex items-center gap-1.5 text-xs text-[var(--ink)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeQr}
+                    onChange={(e) => setIncludeQr(e.target.checked)}
+                  />
+                  <QrCode size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>QR</span>
+                </label>
+                <div className="w-28">
+                  <LabelInput
+                    field="copies"
+                    label={L('Copies', 'Nb', 'النسخ')}
+                    type="number"
+                    min={1}
+                    max={24}
+                    value={String(copies)}
+                    onChange={(val) => setCopies(Number(val || 1))}
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <div className="overflow-y-auto flex-1 p-5 bg-white text-black print:p-0 print:overflow-visible">
@@ -357,6 +353,48 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
                   </div>
                 );
               })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-[var(--panel)] text-[var(--ink)] border-t border-[var(--atr-divider)] shrink-0 print:hidden">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => void handleDownloadPng()}
+              >
+                PNG
+              </AtriumButton>
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={handleDownloadSvg}
+              >
+                SVG
+              </AtriumButton>
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => setShareOpen(true)}
+              >
+                {L('Share', 'Partager', 'مشاركة')}
+              </AtriumButton>
+            </div>
+            <div className="flex items-center gap-2">
+              <AtriumButton variant="ghost" size="sm" onClick={onClose}>
+                {L('Close', 'Fermer', 'إغلاق')}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => window.print()}
+              >
+                {L('Print / PDF', 'Imprimer / PDF', 'طباعة / PDF')}
+              </AtriumButton>
             </div>
           </div>
         </div>

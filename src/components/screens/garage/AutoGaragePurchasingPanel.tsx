@@ -430,34 +430,62 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
         </div>
       </ScreenPod>
 
-      <KineticModalShell isOpen={isSupplierModalOpen} onClose={() => setIsSupplierModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+      <KineticModalShell
+        isOpen={isSupplierModalOpen}
+        onClose={() => setIsSupplierModalOpen(false)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/60"
+        ariaLabel={L('Add Supplier', 'Nouveau Fournisseur', 'إضافة مورد')}
+      >
+        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">{L('Add Supplier', 'Nouveau Fournisseur', 'إضافة مورد')}</h3>
-            <button type="button" onClick={() => setIsSupplierModalOpen(false)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+            <button
+              type="button"
+              onClick={() => setIsSupplierModalOpen(false)}
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
-          <form onSubmit={handleSaveSupplier} className="space-y-3">
+          <form id="garage-supplier-form" onSubmit={handleSaveSupplier} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-3">
             <LabelInput label={L('Company Name *', 'Raison Sociale *', 'اسم المورد *')} value={supName} onChange={setSupName} required />
             <div className="grid grid-cols-2 gap-3">
               <LabelInput label={L('Phone', 'Téléphone', 'الهاتف')} value={supPhone} onChange={setSupPhone} />
               <LabelInput label={L('City', 'Wilaya / Ville', 'المدينة')} value={supCity} onChange={setSupCity} />
             </div>
             <LabelInput label={L('Specialty', 'Spécialité', 'التخصص')} value={supSpecialty} onChange={setSupSpecialty} placeholder="Freinage, Filtration..." />
-            <div className="flex justify-end gap-2 pt-2">
-              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsSupplierModalOpen(false)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">{L('Save', 'Enregistrer', 'حفظ')}</AtriumButton>
-            </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsSupplierModalOpen(false)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
+            <AtriumButton type="submit" form="garage-supplier-form" variant="primary" size="sm">{L('Save', 'Enregistrer', 'حفظ')}</AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
 
-      <KineticModalShell isOpen={isCreatePoOpen} onClose={() => setIsCreatePoOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+      <KineticModalShell
+        isOpen={isCreatePoOpen}
+        onClose={() => setIsCreatePoOpen(false)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/60"
+        ariaLabel={L('Create Supplier PO', 'Émettre Bon de Commande', 'إنشاء طلبية شراء')}
+      >
+        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">{L('Create Supplier PO', 'Émettre Bon de Commande', 'إنشاء طلبية شراء')}</h3>
-            <button type="button" onClick={() => setIsCreatePoOpen(false)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+            <button
+              type="button"
+              onClick={() => setIsCreatePoOpen(false)}
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
-          <form onSubmit={handleSavePo} className="space-y-3">
+          <form id="garage-create-po-form" onSubmit={handleSavePo} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
             <LabelSelect
               label={L('Supplier *', 'Fournisseur *', 'المورد *')}
               value={poSupplierId}
@@ -474,29 +502,43 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
               }}
               options={parts.map((p) => ({ value: p.id, label: `${p.sku} · ${p.name}` }))}
             />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="border-t border-[var(--atr-divider)] pt-4 grid grid-cols-3 gap-2">
               <LabelInput type="number" label={L('Qty *', 'Qté *', 'الكمية *')} value={poQty} onChange={setPoQty} required />
               <LabelInput type="number" label={L('Unit Cost', 'PU Achat', 'سعر الوحدة')} value={poUnitCost} onChange={setPoUnitCost} required />
               <LabelInput type="number" label={L('Warranty (m)', 'Garantie (mois)', 'الضمان (شهر)')} value={poWarrantyMonths} onChange={setPoWarrantyMonths} />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsCreatePoOpen(false)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">{L('Issue PO', 'Émettre BC', 'إصدار الطلبية')}</AtriumButton>
-            </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsCreatePoOpen(false)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
+            <AtriumButton type="submit" form="garage-create-po-form" variant="primary" size="sm">{L('Issue PO', 'Émettre BC', 'إصدار الطلبية')}</AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
 
-      <KineticModalShell isOpen={Boolean(poToReceive)} onClose={() => setPoToReceive(null)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
+      <KineticModalShell
+        isOpen={Boolean(poToReceive)}
+        onClose={() => setPoToReceive(null)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/60"
+        ariaLabel={L('Goods Receipt (BL)', 'Réception Marchandise (BL)', 'استلام وصل التسليم (BL)')}
+      >
         {poToReceive && (
-          <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+          <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {L('Goods Receipt (BL)', 'Réception Marchandise (BL)', 'استلام وصل التسليم (BL)')} — {poToReceive.poNumber}
               </h3>
-              <button type="button" onClick={() => setPoToReceive(null)} className="p-1 cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+              <button
+                type="button"
+                onClick={() => setPoToReceive(null)}
+                aria-label={L('Close', 'Fermer', 'إغلاق')}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+              >
+                <X size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
             </div>
-            <form onSubmit={handleConfirmBlReceipt} className="space-y-3">
+            <form id="garage-bl-receipt-form" onSubmit={handleConfirmBlReceipt} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
               <LabelInput
                 label={L('Supplier Delivery Note (BL) # *', 'N° Bon de Livraison Fournisseur *', 'رقم وصل التسليم (BL) *')}
                 value={blNumber}
@@ -510,21 +552,21 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                 onChange={setReceivedByName}
                 required
               />
-              <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] t-cap space-y-1">
+              <div className="border-t border-[var(--atr-divider)] pt-3 divide-y divide-[var(--atr-divider)] t-cap tabular-nums">
                 {poToReceive.items.map((l) => (
-                  <div key={l.partId} className="flex justify-between">
+                  <div key={l.partId} className="flex justify-between py-2">
                     <span>{l.sku} · {l.name}</span>
-                    <span className="font-semibold">+{l.quantity} u.</span>
+                    <span className="font-semibold text-[var(--brand-text)]">+{l.quantity} u.</span>
                   </div>
                 ))}
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setPoToReceive(null)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm" icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
-                  {L('Confirm Stock Receipt', 'Valider Réception Stock', 'تأكيد الاستلام في المخزن')}
-                </AtriumButton>
-              </div>
             </form>
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setPoToReceive(null)}>{L('Cancel', 'Annuler', 'إلغاء')}</AtriumButton>
+              <AtriumButton type="submit" form="garage-bl-receipt-form" variant="primary" size="sm" icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
+                {L('Confirm Stock Receipt', 'Valider Réception Stock', 'تأكيد الاستلام في المخزن')}
+              </AtriumButton>
+            </div>
           </div>
         )}
       </KineticModalShell>

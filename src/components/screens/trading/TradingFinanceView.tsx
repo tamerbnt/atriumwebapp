@@ -1091,8 +1091,8 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
         scrimClassName="bg-black/60"
       >
         {retainedSettlementDoc && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>Enregistrer le Règlement Client</span>
@@ -1108,21 +1108,17 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] t-cap space-y-2 tabular-nums">
-              <div className="flex justify-between">
-                <span className="text-[var(--muted)] font-sans">Facture :</span>
-                <span className="font-semibold text-[var(--ink)]">{retainedSettlementDoc.docNumber}</span>
+            <form id="trading-settlement-form" onSubmit={handleConfirmSettlement} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
+              <div className="pb-3 border-b border-[var(--atr-divider)] space-y-1.5 tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-[var(--muted)] font-sans">Facture :</span>
+                  <span className="font-semibold text-[var(--ink)]">{retainedSettlementDoc.docNumber}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--muted)] font-sans">Client :</span>
+                  <span className="text-[var(--ink)]">{retainedSettlementDoc.clientName}</span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--muted)] font-sans">Client :</span>
-                <span className="text-[var(--ink)]">{retainedSettlementDoc.clientName}</span>
-              </div>
-              <div className="flex justify-between text-emerald-600 font-semibold t-label pt-2 border-t border-[var(--atr-divider)]">
-                <span className="font-sans">Montant Net :</span>
-                <span>{formatMoney(retainedSettlementDoc.netToPay, businessCurrency)}</span>
-              </div>
-            </div>
-            <form onSubmit={handleConfirmSettlement} className="space-y-3 t-cap">
               <LabelSelect
                 label="Mode de Règlement Encaissé *"
                 value={settleMethod}
@@ -1148,15 +1144,23 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
                 onChange={setSettleDate}
                 required
               />
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            </form>
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <div className="t-cap tabular-nums">
+                <span className="text-[var(--muted)] block">Montant Net</span>
+                <span className="t-label font-semibold text-emerald-600 dark:text-emerald-400">
+                  {formatMoney(retainedSettlementDoc.netToPay, businessCurrency)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 ms-auto">
                 <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setSettlementDoc(null)}>
                   Annuler
                 </AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm">
+                <AtriumButton type="submit" form="trading-settlement-form" variant="primary" size="sm">
                   Valider l'Encaissement
                 </AtriumButton>
               </div>
-            </form>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -1169,8 +1173,8 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
         scrimClassName="bg-black/60"
       >
         {guaranteeDoc && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {isAr ? 'تحرير مبلغ الضمان' : isEn ? 'Release Guarantee Retention' : 'Libération Retenue de Garantie'}
               </h2>
@@ -1183,19 +1187,19 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] t-cap space-y-1 tabular-nums">
-              <div className="flex justify-between">
-                <span className="text-[var(--muted)]">Facture :</span>
-                <span className="font-semibold">{guaranteeDoc.docNumber}</span>
+            <form id="trading-guarantee-form" onSubmit={handleConfirmGuaranteeRelease} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
+              <div className="pb-3 border-b border-[var(--atr-divider)] space-y-1 tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-[var(--muted)]">Facture :</span>
+                  <span className="font-semibold">{guaranteeDoc.docNumber}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--muted)]">Solde retenu :</span>
+                  <span className="font-semibold text-blue-600 dark:text-blue-400">
+                    {formatMoney(Math.max(0, (guaranteeDoc.guaranteeRetentionAmount || 0) - (guaranteeDoc.guaranteeReleasedAmount || 0)), businessCurrency)}
+                  </span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--muted)]">Solde retenu :</span>
-                <span className="font-semibold text-blue-600 dark:text-blue-400">
-                  {formatMoney(Math.max(0, (guaranteeDoc.guaranteeRetentionAmount || 0) - (guaranteeDoc.guaranteeReleasedAmount || 0)), businessCurrency)}
-                </span>
-              </div>
-            </div>
-            <form onSubmit={handleConfirmGuaranteeRelease} className="space-y-3 t-cap">
               <LabelInput
                 type="number"
                 step="0.01"
@@ -1226,15 +1230,15 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
                 onChange={setGuaranteeReleaseDate}
                 required
               />
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setGuaranteeDoc(null)}>
-                  {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-                </AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm">
-                  {isAr ? 'تأكيد التحرير' : isEn ? 'Release Guarantee' : 'Valider Libération'}
-                </AtriumButton>
-              </div>
             </form>
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setGuaranteeDoc(null)}>
+                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+              </AtriumButton>
+              <AtriumButton type="submit" form="trading-guarantee-form" variant="primary" size="sm">
+                {isAr ? 'تأكيد التحرير' : isEn ? 'Release Guarantee' : 'Valider Libération'}
+              </AtriumButton>
+            </div>
           </div>
         )}
       </KineticModalShell>

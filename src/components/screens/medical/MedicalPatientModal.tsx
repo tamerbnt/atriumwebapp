@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { UserPlus, X } from 'lucide-react';
+import { UserPlus, X, ChevronDown } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
@@ -16,6 +16,7 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button } from '@/atrium/core';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 
 interface MedicalPatientModalProps {
   isOpen: boolean;
@@ -56,6 +57,15 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
   const [emergencyContact, setEmergencyContact] = useState(patientToEdit?.emergencyContact || '');
   const [emergencyPhone, setEmergencyPhone] = useState(patientToEdit?.emergencyPhone || '');
   const [notes, setNotes] = useState(patientToEdit?.notes || '');
+  const [showClinicalBackground, setShowClinicalBackground] = useState(() =>
+    resolveInitialDisclosureState(Boolean(patientToEdit), [
+      patientToEdit?.allergies,
+      patientToEdit?.chronicConditions,
+      patientToEdit?.emergencyContact,
+      patientToEdit?.emergencyPhone,
+      patientToEdit?.notes,
+    ])
+  );
   const retainedPatientToEdit = useRetainedModalValue(isOpen ? patientToEdit ?? null : null);
   const displayPatientToEdit = isOpen ? patientToEdit : retainedPatientToEdit;
 
@@ -75,6 +85,15 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
     setEmergencyContact(patientToEdit?.emergencyContact || '');
     setEmergencyPhone(patientToEdit?.emergencyPhone || '');
     setNotes(patientToEdit?.notes || '');
+    setShowClinicalBackground(
+      resolveInitialDisclosureState(Boolean(patientToEdit), [
+        patientToEdit?.allergies,
+        patientToEdit?.chronicConditions,
+        patientToEdit?.emergencyContact,
+        patientToEdit?.emergencyPhone,
+        patientToEdit?.notes,
+      ])
+    );
   }, [isOpen, patientToEdit]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -145,6 +164,16 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
     { value: 'O-', label: 'O-' },
   ];
 
+  const backgroundSummary = formatDisclosureSummary(
+    [
+      { label: language === 'ar' ? 'حساسيات' : 'Allergies', value: allergies.trim() || undefined },
+      { label: language === 'ar' ? 'مزمنة' : 'Pathologies', value: chronicConditions.trim() || undefined },
+      { label: language === 'ar' ? 'طوارئ' : 'Urgence', value: emergencyContact.trim() || emergencyPhone.trim() || undefined },
+      { label: language === 'ar' ? 'ملاحظات' : 'Notes', active: Boolean(notes.trim()) },
+    ],
+    language === 'ar' ? 'اختياري' : 'Allergies, pathologies, contact d\'urgence & notes'
+  );
+
   return (
     <KineticModalShell
       isOpen={isOpen}
@@ -160,34 +189,34 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
+        className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"
       >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-2">
-              <div
-                data-sq="ctl-sm"
-                data-sq-border="none"
-                className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"
-              >
-                <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
-              <h3 className="font-semibold t-label text-[var(--ink)]">
-                {displayPatientToEdit
-                  ? (language === 'ar' ? 'تعديل الملف الطبي' : 'Modifier le Dossier Patient')
-                  : (language === 'ar' ? 'فتح ملف مريض جديد (EHR)' : 'Nouveau Dossier Patient (EHR)')}
-              </h3>
-            </div>
-            <button
-              type="button"
-              aria-label={language === 'ar' ? 'إغلاق' : 'Fermer'}
-              onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-2.5">
+            <div
+              data-sq="ctl-sm"
+              data-sq-border="none"
+              className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"
             >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
+              <UserPlus size={18} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <h3 className="font-semibold t-label text-[var(--ink)]">
+              {displayPatientToEdit
+                ? (language === 'ar' ? 'تعديل الملف الطبي' : 'Modifier le Dossier Patient')
+                : (language === 'ar' ? 'فتح ملف مريض جديد (EHR)' : 'Nouveau Dossier Patient (EHR)')}
+            </h3>
           </div>
+          <button
+            type="button"
+            aria-label={language === 'ar' ? 'إغلاق' : 'Fermer'}
+            onClick={onClose}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="med-patient-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
           <div className="space-y-3">
             <LabelInput
               field="fullName"
@@ -224,55 +253,6 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
                 placeholder="198816..."
               />
             </div>
-
-            {cnasEnabled && (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <LabelInput
-                    field="chifaCardNumber"
-                    width="100%"
-                    height={40}
-                    corner={12}
-                    label={language === 'ar' ? 'رقم بطاقة الشفاء' : 'N° Carte Chifa'}
-                    value={chifaCardNumber}
-                    onChange={setChifaCardNumber}
-                    placeholder="CHIFA-16-..."
-                  />
-                  <LabelInput
-                    field="socialSecurityNumber"
-                    width="100%"
-                    height={40}
-                    corner={12}
-                    label={language === 'ar' ? 'رقم الضمان الاجتماعي NSS' : 'N° Sécurité Sociale (NSS)'}
-                    value={socialSecurityNumber}
-                    onChange={setSocialSecurityNumber}
-                    placeholder="881601002345 12"
-                  />
-                </div>
-
-                <div
-                  data-sq="card"
-                  data-sq-border="none"
-                  className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
-                >
-                  <div>
-                    <span className="t-small font-semibold text-[var(--ink)] block">
-                      {language === 'ar' ? 'تغطية 100% (مرض مزمن ALD)' : 'Exonération 100% ALD (CNAS / Chifa)'}
-                    </span>
-                    <span className="t-cap text-[var(--muted)]">
-                      {language === 'ar'
-                        ? 'تطبيق حصة المريض 0 دج تلقائياً في الفوترة'
-                        : 'Ticket modérateur patient automatiquement fixé à 0 DZD'}
-                    </span>
-                  </div>
-                  <LiveSwitch
-                    checked={hasChifa100PercentAld}
-                    onCheckedChange={setHasChifa100PercentAld}
-                    aria-label="Exonération 100% ALD"
-                  />
-                </div>
-              </>
-            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
@@ -314,75 +294,154 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
                 aria-label={language === 'ar' ? 'الجنس' : 'Sexe'}
               />
             </div>
-
-            <LabelInput
-              field="allergies"
-              width="100%"
-              height={40}
-              corner={12}
-              label={language === 'ar' ? 'الحساسيات الدوائية والغذائية' : 'Allergies connues'}
-              value={allergies}
-              onChange={setAllergies}
-              placeholder="Ex: Pénicilline, Aspirine..."
-            />
-
-            <LabelInput
-              field="chronicConditions"
-              width="100%"
-              height={40}
-              corner={12}
-              label={language === 'ar' ? 'الأمراض المزمنة' : 'Pathologies chroniques'}
-              value={chronicConditions}
-              onChange={setChronicConditions}
-              placeholder="Ex: Diabète, HTA..."
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                field="emergencyContact"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'جهة الاتصال في الطوارئ' : 'Contact d\'Urgence'}
-                value={emergencyContact}
-                onChange={setEmergencyContact}
-                placeholder="Ex: Épouse, Frère..."
-              />
-              <LabelInput
-                field="emergencyPhone"
-                width="100%"
-                height={40}
-                corner={12}
-                label={language === 'ar' ? 'هاتف الطوارئ' : 'Tél d\'Urgence'}
-                value={emergencyPhone}
-                onChange={setEmergencyPhone}
-                placeholder="0555..."
-              />
-            </div>
-
-            <LabelInput
-              field="notes"
-              width="100%"
-              height={40}
-              corner={12}
-              label={language === 'ar' ? 'ملاحظات سريرية' : 'Notes cliniques'}
-              value={notes}
-              onChange={setNotes}
-              placeholder="Observations..."
-            />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-            <Button type="button" tone="soft" size={40} onClick={onClose}>
-              {language === 'ar' ? 'إلغاء' : 'Annuler'}
-            </Button>
-            <Button type="submit" tone="accent" size={40} leading={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}>
-              {displayPatientToEdit
-                ? (language === 'ar' ? 'تحديث الملف الطبي' : 'Enregistrer Modifications')
-                : (language === 'ar' ? 'حفظ الملف الطبي' : 'Créer le Dossier')}
-            </Button>
+          {cnasEnabled && (
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  field="chifaCardNumber"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={language === 'ar' ? 'رقم بطاقة الشفاء' : 'N° Carte Chifa'}
+                  value={chifaCardNumber}
+                  onChange={setChifaCardNumber}
+                  placeholder="CHIFA-16-..."
+                />
+                <LabelInput
+                  field="socialSecurityNumber"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={language === 'ar' ? 'رقم الضمان الاجتماعي NSS' : 'N° Sécurité Sociale (NSS)'}
+                  value={socialSecurityNumber}
+                  onChange={setSocialSecurityNumber}
+                  placeholder="881601002345 12"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div>
+                  <span className="t-small font-semibold text-[var(--ink)] block">
+                    {language === 'ar' ? 'تغطية 100% (مرض مزمن ALD)' : 'Exonération 100% ALD (CNAS / Chifa)'}
+                  </span>
+                  <span className="t-cap text-[var(--muted)]">
+                    {language === 'ar'
+                      ? 'تطبيق حصة المريض 0 دج تلقائياً في الفوترة'
+                      : 'Ticket modérateur patient automatiquement fixé à 0 DZD'}
+                  </span>
+                </div>
+                <LiveSwitch
+                  checked={hasChifa100PercentAld}
+                  onCheckedChange={setHasChifa100PercentAld}
+                  aria-label="Exonération 100% ALD"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="pt-4 border-t border-[var(--atr-divider)]">
+            <button
+              type="button"
+              aria-expanded={showClinicalBackground}
+              onClick={() => setShowClinicalBackground((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-3 py-1 text-left cursor-pointer group"
+            >
+              <div className="min-w-0">
+                <span className="t-small font-semibold text-[var(--ink)] block">
+                  {language === 'ar' ? 'السوابق الطبية وجهات الاتصال للطوارئ' : 'Antécédents, Allergies & Contact d\'Urgence'}
+                </span>
+                <span className="t-cap text-[var(--muted)] truncate block">
+                  {backgroundSummary}
+                </span>
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform ${showClinicalBackground ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {showClinicalBackground && (
+              <div className="pt-3 space-y-3 animate-in fade-in duration-150">
+                <LabelInput
+                  field="allergies"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={language === 'ar' ? 'الحساسيات الدوائية والغذائية' : 'Allergies connues'}
+                  value={allergies}
+                  onChange={setAllergies}
+                  placeholder="Ex: Pénicilline, Aspirine..."
+                />
+
+                <LabelInput
+                  field="chronicConditions"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={language === 'ar' ? 'الأمراض المزمنة' : 'Pathologies chroniques'}
+                  value={chronicConditions}
+                  onChange={setChronicConditions}
+                  placeholder="Ex: Diabète, HTA..."
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <LabelInput
+                    field="emergencyContact"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={language === 'ar' ? 'جهة الاتصال في الطوارئ' : 'Contact d\'Urgence'}
+                    value={emergencyContact}
+                    onChange={setEmergencyContact}
+                    placeholder="Ex: Épouse, Frère..."
+                  />
+                  <LabelInput
+                    field="emergencyPhone"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={language === 'ar' ? 'هاتف الطوارئ' : 'Tél d\'Urgence'}
+                    value={emergencyPhone}
+                    onChange={setEmergencyPhone}
+                    placeholder="0555..."
+                  />
+                </div>
+
+                <LabelInput
+                  field="notes"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={language === 'ar' ? 'ملاحظات سريرية' : 'Notes cliniques'}
+                  value={notes}
+                  onChange={setNotes}
+                  placeholder="Observations..."
+                />
+              </div>
+            )}
           </div>
         </form>
+
+        <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2">
+          <Button type="button" tone="soft" size={40} onClick={onClose}>
+            {language === 'ar' ? 'إلغاء' : 'Annuler'}
+          </Button>
+          <Button
+            type="submit"
+            form="med-patient-form"
+            tone="accent"
+            size={40}
+            leading={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {displayPatientToEdit
+              ? (language === 'ar' ? 'تحديث الملف الطبي' : 'Enregistrer Modifications')
+              : (language === 'ar' ? 'حفظ الملف الطبي' : 'Créer le Dossier')}
+          </Button>
+        </div>
       </div>
     </KineticModalShell>
   );

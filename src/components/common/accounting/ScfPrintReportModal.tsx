@@ -121,50 +121,16 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
         data-sq-border="solid"
         className="w-full bg-white text-black flex flex-col max-h-[94vh] overflow-hidden print:max-h-none print:border-none print-format-a4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] border-b border-[var(--hero-line)] shrink-0 print:hidden">
+        <div className="flex items-center justify-between gap-2 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] border-b border-[var(--hero-line)] shrink-0 print:hidden">
           <span className="t-small font-semibold truncate">{reportTitle}</span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <AtriumButton
-              variant="secondary"
-              size="xs"
-              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => void renderCardOrLabelPngBlob(buildCardParams()).then((b) => downloadBlobFile(b, `${reportCode.toLowerCase()}.png`))}
-            >
-              PNG
-            </AtriumButton>
-            <AtriumButton
-              variant="secondary"
-              size="xs"
-              icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `${reportCode.toLowerCase()}.svg`)}
-            >
-              SVG
-            </AtriumButton>
-            <AtriumButton
-              variant="secondary"
-              size="xs"
-              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setShareOpen(true)}
-            >
-              {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="xs"
-              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => window.print()}
-            >
-              {isAr ? 'طباعة A4' : isEn ? 'Print A4' : 'Imprimer A4'}
-            </AtriumButton>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="p-1.5 text-[var(--hero-m)] hover:text-[var(--hero-t)] cursor-pointer"
-            >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="p-2 rounded-full text-[var(--hero-m)] hover:text-[var(--hero-t)] hover:bg-white/10 cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
         </div>
 
         <div className="relative overflow-y-auto flex-1 p-6 sm:p-8 print:p-0 print:overflow-visible bg-white text-black space-y-5">
@@ -340,6 +306,48 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
               {resolvedTemplate.footerNote}
             </p>
           )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-[var(--panel)] text-[var(--ink)] border-t border-[var(--atr-divider)] shrink-0 print:hidden">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => void renderCardOrLabelPngBlob(buildCardParams()).then((b) => downloadBlobFile(b, `${reportCode.toLowerCase()}.png`))}
+            >
+              PNG
+            </AtriumButton>
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `${reportCode.toLowerCase()}.svg`)}
+            >
+              SVG
+            </AtriumButton>
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setShareOpen(true)}
+            >
+              {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+            </AtriumButton>
+          </div>
+          <div className="flex items-center gap-2">
+            <AtriumButton variant="ghost" size="sm" onClick={onClose}>
+              {isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+            </AtriumButton>
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => window.print()}
+            >
+              {isAr ? 'طباعة A4' : isEn ? 'Print A4' : 'Imprimer A4'}
+            </AtriumButton>
+          </div>
         </div>
       </div>
     </KineticModalShell>

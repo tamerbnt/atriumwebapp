@@ -308,21 +308,22 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"
         >
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">
               {L('Record Rep Commission', 'Enregistrer Commission Commerciale', 'تسجيل عمولة مندوب')}
             </h2>
             <button
               type="button"
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
               onClick={() => setIsModalOpen(false)}
               className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleRecord} noValidate className="space-y-3 t-cap">
+          <form id="trading-rep-comm-form" onSubmit={handleRecord} noValidate className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-3 t-cap">
             {formError && (
               <div role="alert" data-testid="rep-commission-form-error" className="p-2.5 rounded-[var(--r-ctl-sm,10px)] bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
                 {formError}
@@ -356,7 +357,7 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
                   })),
               ]}
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--atr-divider)]">
               <LabelInput
                 type="number"
                 label={L('Basis (DZD) *', 'Assiette HT (DA) *', 'المبلغ الأساسي (دج) *')}
@@ -385,21 +386,23 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
               value={notes}
               onChange={setNotes}
             />
-            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between items-center tabular-nums">
-              <span className="text-[var(--muted)]">{L('Calculated Commission', 'Commission Calculée', 'العمولة المحسوبة')}</span>
+          </form>
+          <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-3">
+            <div className="t-cap tabular-nums">
+              <span className="text-[var(--muted)] block">{L('Calculated Commission', 'Commission Calculée', 'العمولة المحسوبة')}</span>
               <span className="t-label font-semibold text-[var(--brand-text)]">
                 {formatMoney(previewCommissionDzd)}
               </span>
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2 ms-auto">
               <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
                 {L('Cancel', 'Annuler', 'إلغاء')}
               </AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">
+              <AtriumButton type="submit" form="trading-rep-comm-form" variant="primary" size="sm">
                 {L('Save Commission', 'Enregistrer Commission', 'حفظ العمولة')}
               </AtriumButton>
             </div>
-          </form>
+          </div>
         </div>
       </KineticModalShell>
     </ScreenPod>

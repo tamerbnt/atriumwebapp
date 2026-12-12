@@ -180,11 +180,11 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="printable-document print-format-a4 bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] print:max-h-none flex flex-col"
+        className="printable-document print-format-a4 bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] print:max-h-none overflow-hidden print:overflow-visible flex flex-col"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
+          <div className="flex items-center gap-2.5">
             <div
               data-sq="tile"
               data-sq-border="none"
@@ -212,7 +212,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 space-y-4 pr-1">
+        <form id="courier-discharge-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto print:overflow-visible px-6 py-5 space-y-4">
           <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           {/* Summary Banner */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -318,31 +318,32 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
             </p>
           </div>
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-between pt-3 border-t border-[var(--atr-divider)] shrink-0 print:hidden">
-            <AtriumButton
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={() => {
-                showToast(isAr ? 'طباعة محضر التبرئة' : 'Impression du bon de décharge', 'info');
-                window.print();
-              }}
-              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-            >
-              {isAr ? 'طباعة المحضر' : 'Imprimer Décharge'}
-            </AtriumButton>
-
-            <div className="flex items-center gap-2">
-              <AtriumButton variant="ghost" size="sm" type="button" onClick={onClose}>
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </AtriumButton>
-              <AtriumButton variant="primary" size="sm" type="submit" icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
-                {isAr ? 'تأكيد وإغلاق العهدة' : 'Valider la Décharge'}
-              </AtriumButton>
-            </div>
-          </div>
         </form>
+
+        {/* Pinned Footer Actions */}
+        <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <AtriumButton
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => {
+              showToast(isAr ? 'طباعة محضر التبرئة' : 'Impression du bon de décharge', 'info');
+              window.print();
+            }}
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {isAr ? 'طباعة المحضر' : 'Imprimer Décharge'}
+          </AtriumButton>
+
+          <div className="flex items-center gap-2 ms-auto">
+            <AtriumButton variant="ghost" size="sm" type="button" onClick={onClose}>
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </AtriumButton>
+            <AtriumButton variant="primary" size="sm" type="submit" form="courier-discharge-form" icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
+              {isAr ? 'تأكيد وإغلاق العهدة' : 'Valider la Décharge'}
+            </AtriumButton>
+          </div>
+        </div>
       </div>
       )}
     </KineticModalShell>

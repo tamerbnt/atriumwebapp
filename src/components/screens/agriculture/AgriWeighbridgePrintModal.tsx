@@ -129,11 +129,11 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[92vh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4"
         >
-          {/* Modal Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 print:hidden">
-            <div className="flex items-center gap-3">
+          {/* Sticky Modal Controls */}
+          <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
+            <div className="flex items-center gap-3 min-w-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
@@ -141,30 +141,21 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
               >
                 <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-            <h2 className="t-card font-semibold text-[var(--ink)]">
-              {isAr ? 'تذكرة ميزان الجسر ووصل التسليم' : 'Ticket Pont-Bascule & Bon de Livraison'}
-            </h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button tone="soft" size={32} onClick={() => void handleDownloadPng()} leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</Button>
-            <Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</Button>
-            <Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>
-              {isAr ? 'مشاركة' : 'Partager'}
-            </Button>
-            <Button tone="accent" size={40} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>
-              {isAr ? 'طباعة الوصل' : 'Imprimer Ticket'}
-            </Button>
+              <h2 className="t-card font-semibold text-[var(--ink)] truncate">
+                {isAr ? 'تذكرة ميزان الجسر ووصل التسليم' : 'Ticket Pont-Bascule & Bon de Livraison'}
+              </h2>
+            </div>
             <button
               type="button"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={onClose}
-              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-        </div>
 
+          <div className="flex-1 overflow-y-auto p-6 print:p-0 print:overflow-visible">
         {/* Printable Ticket Voucher (A5 Format) */}
         <div className="printable-document bg-white text-black p-6 rounded-[var(--r-card,16px)] border border-black/[0.14] shadow-xs space-y-5 font-sans t-cap print:m-0 print:p-0 print:border-none print:shadow-none">
           {/* Header */}
@@ -331,6 +322,23 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
             </div>
           </div>
         </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--panel)] shrink-0 print:hidden">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button tone="soft" size={34} onClick={() => void handleDownloadPng()} leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</Button>
+              <Button tone="soft" size={34} onClick={handleDownloadSvg} leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</Button>
+              <Button tone="soft" size={34} onClick={() => setShareOpen(true)} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>
+                {isAr ? 'مشاركة' : 'Partager'}
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button tone="soft" size={36} onClick={onClose}>{isAr ? 'إغلاق' : 'Fermer'}</Button>
+              <Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>
+                {isAr ? 'طباعة الوصل' : 'Imprimer Ticket'}
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </KineticModalShell>

@@ -87,7 +87,7 @@ export const TicketNoteModal: React.FC<{
           autoFocus
           className="w-full p-3 rounded-[12px] border border-[var(--atr-line)] focus:border-[var(--brand-fill,#C9461F)] bg-[var(--atr-bg)] text-[14px] text-[var(--text-1)] outline-none resize-none"
         />
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
           <AtriumButton variant="secondary" size="sm" onClick={onClose}>
             {strings.close}
           </AtriumButton>
@@ -159,7 +159,7 @@ export const TicketQuantityKeypadModal: React.FC<{
           </button>
         </div>
 
-        <div className="flex justify-end gap-2 mt-1">
+        <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
           <AtriumButton variant="secondary" size="sm" onClick={onClose}>
             {strings.close}
           </AtriumButton>
@@ -216,6 +216,14 @@ export const RetourRefundModal: React.FC<{
       setReturnQtyByIndex(defaults);
     }
   }, [activeSale?.id]);
+
+  const estimatedRefundDzd = useMemo(() => {
+    if (!activeSale) return 0;
+    return activeSale.items.reduce(
+      (sum, it, idx) => sum + Number(returnQtyByIndex[idx] || 0) * it.unitPrice,
+      0
+    );
+  }, [activeSale, returnQtyByIndex]);
 
   const handleConfirm = () => {
     if (!activeSale) return;
@@ -330,18 +338,24 @@ export const RetourRefundModal: React.FC<{
               />
             </label>
 
-            <div className="flex justify-end gap-2 pt-1">
-              <AtriumButton variant="secondary" size="sm" onClick={onClose}>
-                {strings.close}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                size="sm"
-                icon={<Undo2 size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={handleConfirm}
-              >
-                {strings.confirmReturn}
-              </AtriumButton>
+            <div className="sticky bottom-0 bg-[var(--card)] flex items-center justify-between gap-3 pt-3 border-t border-[var(--atr-divider)]">
+              <div className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
+                {estimatedRefundDzd.toLocaleString('fr-FR')} DZD
+              </div>
+              <div className="flex justify-end gap-2">
+                <AtriumButton variant="secondary" size="sm" onClick={onClose}>
+                  {strings.close}
+                </AtriumButton>
+                <AtriumButton
+                  variant="primary"
+                  size="sm"
+                  disabled={estimatedRefundDzd <= 0}
+                  icon={<Undo2 size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={handleConfirm}
+                >
+                  {strings.confirmReturn}
+                </AtriumButton>
+              </div>
             </div>
           </div>
         </div>
@@ -431,7 +445,7 @@ export const ThermalReceiptModal: React.FC<{
           </div>
         </div>
 
-        <div className="flex justify-end gap-2">
+        <div className="sticky bottom-0 bg-[var(--card)] flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
           <AtriumButton variant="secondary" size="sm" onClick={onClose}>
             {strings.close}
           </AtriumButton>

@@ -945,8 +945,8 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-y-auto">
-              <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
+        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+              <div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
                 <div className="flex items-center gap-3">
                   <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
                     <FileBadge size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -966,8 +966,9 @@ export const MedicalCertificatesView: React.FC<any> = () => {
               </div>
 
             <form
+              id="med-cert-form"
               onSubmit={handleCreateCertificate}
-              className="p-6 space-y-4"
+              className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4"
             >
               <FiscalDateWarningBanner
                 dateIso={startDate || new Date().toISOString().slice(0, 10)}
@@ -1141,21 +1142,27 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 rows={3}
                 required
               />
-
-              <div className="pt-3 border-t border-[var(--atr-divider)] flex justify-end gap-2 items-center">
-                <Button
-                  tone="soft"
-                  size={40}
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                >
-                  Annuler
-                </Button>
-                <Button tone="accent" size={40} type="submit" leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
-                  Générer le Document Officiel
-                </Button>
-              </div>
             </form>
+
+            <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 items-center">
+              <Button
+                tone="soft"
+                size={40}
+                type="button"
+                onClick={() => setIsCreateModalOpen(false)}
+              >
+                Annuler
+              </Button>
+              <Button
+                tone="accent"
+                size={40}
+                type="submit"
+                form="med-cert-form"
+                leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
+              >
+                Générer le Document Officiel
+              </Button>
+            </div>
           </div>
       </KineticModalShell>
 
@@ -1168,7 +1175,8 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
       >
         {retainedActivePrintCert && (
-          <div className="printable-document print-format-a4 bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl p-8 print:p-0 print:border-0 print:shadow-none flex flex-col justify-between max-h-[90vh] print:max-h-none overflow-y-auto print:overflow-visible">
+          <div className="printable-document print-format-a4 bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl print:border-0 print:shadow-none flex flex-col max-h-[92vh] print:max-h-none overflow-hidden print:overflow-visible">
+            <div className="min-h-0 flex-1 overflow-y-auto print:overflow-visible p-8 print:p-0 flex flex-col justify-between">
             <div className="border-b-2 pb-4 flex justify-between items-start" style={{ borderColor: certTemplate.accentColor || '#d4522f' }}>
               <div>
                 <h2 className="t-pod font-semibold" style={{ color: certTemplate.accentColor || '#BF431F' }}>
@@ -1284,66 +1292,71 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 </div>
               </div>
             </div>
+            </div>
 
-            <div className="mt-6 flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
-              <Button tone="soft" size={40} type="button" onClick={() => setActivePrintCert(null)}>
-                Fermer
-              </Button>
-              <Button
-                tone="soft"
-                size={40}
-                type="button"
-                leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={async () => {
-                  const blob = await renderCardOrLabelPngBlob({
-                    title: getCertTypeLabel(retainedActivePrintCert.certificateType),
-                    subtitle: `${retainedActivePrintCert.doctorName} · ${retainedActivePrintCert.issueDate}`,
-                    codeLabel: retainedActivePrintCert.qrHash,
-                    qrValue: getCertVerifyUrl(retainedActivePrintCert),
-                    barcodeValue: retainedActivePrintCert.qrHash || retainedActivePrintCert.id,
-                    barcodeFormat: 'code128',
-                  });
-                  downloadBlobFile(blob, `certificat_${retainedActivePrintCert.qrHash}.png`);
-                }}
-              >
-                PNG
-              </Button>
-              <Button
-                tone="soft"
-                size={40}
-                type="button"
-                leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => {
-                  const svg = exportCompositeCardSvgMarkup({
-                    title: getCertTypeLabel(retainedActivePrintCert.certificateType),
-                    subtitle: `${retainedActivePrintCert.doctorName} · ${retainedActivePrintCert.issueDate}`,
-                    codeLabel: retainedActivePrintCert.qrHash,
-                    qrValue: getCertVerifyUrl(retainedActivePrintCert),
-                    barcodeValue: retainedActivePrintCert.qrHash || retainedActivePrintCert.id,
-                    barcodeFormat: 'code128',
-                  });
-                  downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `certificat_${retainedActivePrintCert.qrHash}.svg`);
-                }}
-              >
-                SVG
-              </Button>
-              <Button
-                tone="soft"
-                size={40}
-                type="button"
-                leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setShareCert(retainedActivePrintCert)}
-              >
-                {isAr ? 'مشاركة' : 'Partager'}
-              </Button>
-              <Button
-                tone="accent"
-                size={40}
-                onClick={() => window.print()}
-                leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              >
-                Lancer l&apos;Impression
-              </Button>
+            <div className="shrink-0 px-8 py-4 border-t border-black/[0.12] bg-white flex flex-wrap items-center justify-between gap-2 print:hidden">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  tone="soft"
+                  size={40}
+                  type="button"
+                  leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={async () => {
+                    const blob = await renderCardOrLabelPngBlob({
+                      title: getCertTypeLabel(retainedActivePrintCert.certificateType),
+                      subtitle: `${retainedActivePrintCert.doctorName} · ${retainedActivePrintCert.issueDate}`,
+                      codeLabel: retainedActivePrintCert.qrHash,
+                      qrValue: getCertVerifyUrl(retainedActivePrintCert),
+                      barcodeValue: retainedActivePrintCert.qrHash || retainedActivePrintCert.id,
+                      barcodeFormat: 'code128',
+                    });
+                    downloadBlobFile(blob, `certificat_${retainedActivePrintCert.qrHash}.png`);
+                  }}
+                >
+                  PNG
+                </Button>
+                <Button
+                  tone="soft"
+                  size={40}
+                  type="button"
+                  leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => {
+                    const svg = exportCompositeCardSvgMarkup({
+                      title: getCertTypeLabel(retainedActivePrintCert.certificateType),
+                      subtitle: `${retainedActivePrintCert.doctorName} · ${retainedActivePrintCert.issueDate}`,
+                      codeLabel: retainedActivePrintCert.qrHash,
+                      qrValue: getCertVerifyUrl(retainedActivePrintCert),
+                      barcodeValue: retainedActivePrintCert.qrHash || retainedActivePrintCert.id,
+                      barcodeFormat: 'code128',
+                    });
+                    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `certificat_${retainedActivePrintCert.qrHash}.svg`);
+                  }}
+                >
+                  SVG
+                </Button>
+                <Button
+                  tone="soft"
+                  size={40}
+                  type="button"
+                  leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setShareCert(retainedActivePrintCert)}
+                >
+                  {isAr ? 'مشاركة' : 'Partager'}
+                </Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button tone="soft" size={40} type="button" onClick={() => setActivePrintCert(null)}>
+                  Fermer
+                </Button>
+                <Button
+                  tone="accent"
+                  size={40}
+                  onClick={() => window.print()}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                >
+                  Lancer l&apos;Impression
+                </Button>
+              </div>
             </div>
           </div>
         )}

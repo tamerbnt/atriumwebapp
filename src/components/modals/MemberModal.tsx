@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { X, AlertCircle } from 'lucide-react';
+import { X, AlertCircle, ChevronDown, ChevronUp, Shield } from 'lucide-react';
 import {
   useAtriumActions,
   useAtriumSelector,
@@ -23,6 +23,7 @@ import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { LabelTextarea } from '../ui/LabelTextarea';
 import { t } from '../../utils/i18n';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../utils/modalDisclosure';
 
 export interface MemberModalProps {
   isOpen: boolean;
@@ -87,6 +88,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   const [source, setSource] = useState('Walk-in');
   const [notes, setNotes] = useState('');
   const [consentContact, setConsentContact] = useState(true);
+  const [showSecondaryDetails, setShowSecondaryDetails] = useState(false);
 
   // Validation errors
   const [errors, setErrors] = useState<{ fullName?: string; email?: string }>({});
@@ -122,6 +124,13 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
             ? Boolean(existingParty.consentWhatsapp && existingParty.consentEmail && !existingParty.optOutAll)
             : true
         );
+        setShowSecondaryDetails(
+          resolveInitialDisclosureState(true, [
+            target.emergencyContactName,
+            target.emergencyContactPhone,
+            target.notes,
+          ])
+        );
       } else {
         setFullName(initialFullName || '');
         setEmail('');
@@ -136,6 +145,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         setSource('Walk-in');
         setNotes('');
         setConsentContact(true);
+        setShowSecondaryDetails(false);
       }
       formDirtyRef.current = false;
       setErrors({});
@@ -373,9 +383,8 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         dir={language === 'ar' ? 'rtl' : 'ltr'}
         className="relative w-full max-h-[90vh] overflow-hidden flex flex-col bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)]"
       >
-        <div className="p-[var(--s6)] flex flex-col gap-[var(--s4)] overflow-y-auto max-h-[90vh]">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-[var(--s4)] pb-[var(--s4)] border-b border-[var(--atr-divider)]">
+        {/* Sticky Header */}
+        <div className="shrink-0 flex items-center justify-between gap-[var(--s4)] p-[var(--modal-pad,24px)] pb-[var(--s4)] border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
           <h3
             id="member-modal-title"
             className="t-dialog text-[var(--text-1)] truncate"
@@ -402,17 +411,16 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
           </button>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[var(--s4)]">
-          {/* Section 1: Identification */}
-          <div className="flex flex-col gap-[var(--s3)]">
-            <h4 className="t-small font-semibold text-[var(--text-2)]">
-              {t('member_section_personal', language)}
-            </h4>
+        {/* Form Body + Pinned Footer */}
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0">
+          <div className="min-h-0 flex-1 overflow-y-auto p-[var(--modal-pad,24px)] flex flex-col gap-[var(--s5)]">
+            {/* Section 1: Core Identification & Contact */}
+            <div className="flex flex-col gap-[var(--s3)]">
+              <h4 className="t-small font-semibold text-[var(--brand-text)]">
+                {t('member_section_personal', language)}
+              </h4>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)] items-end">
-              {/* Full Name Field */}
-              <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)] items-start">
                 <LabelInput
                   inputRef={nameInputRef}
                   id="member-fullName"
@@ -432,29 +440,24 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                   height={40}
                   corner={12}
                 />
-              </div>
 
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] cursor-pointer text-xs font-medium text-[var(--ink)]">
-              <input
-                type="checkbox"
-                checked={consentContact}
-                onChange={(e) => {
-                  formDirtyRef.current = true;
-                  setConsentContact(e.target.checked);
-                }}
-                className="w-4 h-4 accent-[var(--pri)] shrink-0"
-              />
-              <span>
-                {language === 'ar'
-                  ? 'موافق على التواصل عبر واتساب / البريد'
-                  : language === 'en'
-                  ? 'OK to contact by WhatsApp/email'
-                  : 'Accord pour contact par WhatsApp/e-mail'}
-              </span>
-            </label>
+                <div className="flex flex-col gap-[var(--s1)]">
+                  <LabelInput
+                    field="Phone"
+                    label={t('modal_phone', language)}
+                    value={phoneNumber}
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setPhoneNumber(val);
+                    }}
+                    type="tel"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  {phoneNumber.trim().length > 0 && <WhatsAppReadyBadge phone={phoneNumber} language={language} />}
+                </div>
 
-              {/* Email Field */}
-              <div>
                 <LabelInput
                   inputRef={emailInputRef}
                   id="member-email"
@@ -475,69 +478,34 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                   height={40}
                   corner={12}
                 />
-              </div>
 
-              {/* Phone Field */}
-              <div className="space-y-1.5">
-                <LabelInput
-                  field="Phone"
-                  label={t('modal_phone', language)}
-                  value={phoneNumber}
-                  onChange={(val) => {
-                    formDirtyRef.current = true;
-                    setPhoneNumber(val);
-                  }}
-                  type="tel"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-                {phoneNumber.trim().length > 0 && <WhatsAppReadyBadge phone={phoneNumber} language={language} />}
+                <label className="flex items-center gap-2.5 min-h-[40px] self-end px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] cursor-pointer text-xs font-medium text-[var(--ink)]">
+                  <input
+                    type="checkbox"
+                    checked={consentContact}
+                    onChange={(e) => {
+                      formDirtyRef.current = true;
+                      setConsentContact(e.target.checked);
+                    }}
+                    className="w-4 h-4 accent-[var(--pri)] shrink-0"
+                  />
+                  <span>
+                    {language === 'ar'
+                      ? 'موافق على التواصل عبر واتساب / البريد'
+                      : language === 'en'
+                      ? 'OK to contact by WhatsApp/email'
+                      : 'Accord pour contact par WhatsApp/e-mail'}
+                  </span>
+                </label>
               </div>
-
-              {/* Birth Date */}
-              <div>
-                <LabelInput
-                  field="BirthDate"
-                  label={t('member_field_birth_date', language)}
-                  type="date"
-                  value={dateOfBirth}
-                  onChange={(val) => {
-                    formDirtyRef.current = true;
-                    setDateOfBirth(val);
-                  }}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-              </div>
-            </div>
-
-            {/* Gender Segmented Control (<= 4 options) */}
-            <div className="flex flex-col gap-[var(--s1)]">
-              <label className="t-small font-medium text-[var(--text-2)]">
-                {t('member_field_gender', language)}
-              </label>
-              <LiveSegmentedControl
-                fullWidth
-                size="md"
-                value={gender}
-                onValueChange={(val) => {
-                  formDirtyRef.current = true;
-                  setGender(val as Gender);
-                }}
-                options={genderOptions}
-                aria-label={t('member_field_gender', language)}
-              />
-            </div>
             </div>
 
             {/* Section 2: Membership Plan */}
-            <div className="flex flex-col gap-[var(--s3)] pt-[var(--s3)] border-t border-[var(--atr-divider)]">
-              <h4 className="t-small font-semibold text-[var(--text-2)]">
+            <div className="flex flex-col gap-[var(--s3)] pt-[var(--s4)] border-t border-[var(--atr-divider)]">
+              <h4 className="t-small font-semibold text-[var(--brand-text)]">
                 {t('member_section_membership', language)}
               </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
                 <LabelSelect
                   field="PlanPackage"
                   label={`${t('member_field_plan_package', language)} *`}
@@ -565,94 +533,175 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                   height={40}
                   corner={12}
                 />
-
-                <LabelInput
-                  field="CardId"
-                  label={t('member_field_rfid_card', language)}
-                  value={cardId}
-                  onChange={(val) => {
-                    formDirtyRef.current = true;
-                    setCardId(val);
-                  }}
-                  placeholder="NFC-XXXXXX"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
               </div>
             </div>
 
-            {/* Section 3: Emergency & Notes */}
-            <div className="flex flex-col gap-[var(--s3)] pt-[var(--s3)] border-t border-[var(--atr-divider)]">
-              <h4 className="t-small font-semibold text-[var(--text-2)]">
-                {t('member_section_emergency', language)}
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3)]">
-                <LabelInput
-                  field="EmergencyContact"
-                  label={t('member_field_emergency_contact', language)}
-                  value={emergencyName}
-                  onChange={(val) => {
-                    formDirtyRef.current = true;
-                    setEmergencyName(val);
-                  }}
-                  placeholder={language === 'ar' ? 'اسم القريب' : language === 'en' ? 'Contact name' : 'Nom du proche'}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
+            {/* Section 3: Collapsible Demographics, NFC Badge, Emergency & Notes */}
+            <div className="flex flex-col gap-[var(--s4)] pt-[var(--s4)] border-t border-[var(--atr-divider)]">
+              <button
+                type="button"
+                data-sq="ctl"
+                data-sq-border="none"
+                data-testid="member-modal-advanced-toggle"
+                aria-expanded={showSecondaryDetails}
+                onClick={() => setShowSecondaryDetails((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-[var(--s3)] p-[var(--s3)] bg-[var(--chip)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-[var(--s3)] min-w-0">
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
+                    <Shield size={16} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="t-small font-semibold text-[var(--ink)]">
+                      {language === 'ar'
+                        ? 'البيانات الإضافية، الشارة والطوارئ'
+                        : language === 'en'
+                        ? 'Profile, Access Card, Emergency & Notes'
+                        : 'Profil, Badge NFC, Urgences & Notes'}
+                    </span>
+                    {!showSecondaryDetails && (
+                      <span className="t-cap text-[var(--text-2)] truncate tabular-nums">
+                        {formatDisclosureSummary(
+                          [
+                            { label: 'NFC', value: cardId || undefined },
+                            { label: t('member_field_acquisition', language), value: source !== 'Walk-in' ? source : undefined },
+                            { label: t('member_section_emergency', language), value: emergencyName || undefined },
+                          ],
+                          language === 'ar'
+                            ? 'الميلاد، الشارة وملاحظات الطوارئ'
+                            : language === 'en'
+                            ? 'Birth date, badge & emergency contact'
+                            : 'Date naissance, badge & urgence'
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {showSecondaryDetails ? (
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronUp size={16} strokeWidth={2} aria-hidden="true" /></span>
+                ) : (
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" /></span>
+                )}
+              </button>
 
-                <LabelInput
-                  field="EmergencyPhone"
-                  label={t('member_field_emergency_phone', language)}
-                  type="tel"
-                  value={emergencyPhone}
-                  onChange={(val) => {
-                    formDirtyRef.current = true;
-                    setEmergencyPhone(val);
-                  }}
-                  placeholder="+213 555 00 00 00"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
+              {showSecondaryDetails && (
+                <div className="flex flex-col gap-[var(--s4)] animate-in fade-in duration-150">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3)] items-end">
+                    <LabelInput
+                      field="BirthDate"
+                      label={t('member_field_birth_date', language)}
+                      type="date"
+                      value={dateOfBirth}
+                      onChange={(val) => {
+                        formDirtyRef.current = true;
+                        setDateOfBirth(val);
+                      }}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <div className="sm:col-span-2 flex flex-col gap-[var(--s1)]">
+                      <label className="t-small font-medium text-[var(--text-2)]">
+                        {t('member_field_gender', language)}
+                      </label>
+                      <LiveSegmentedControl
+                        fullWidth
+                        size="md"
+                        value={gender}
+                        onValueChange={(val) => {
+                          formDirtyRef.current = true;
+                          setGender(val as Gender);
+                        }}
+                        options={genderOptions}
+                        aria-label={t('member_field_gender', language)}
+                      />
+                    </div>
+                  </div>
 
-                <LabelSelect
-                  field="AcquisitionChannel"
-                  label={t('member_field_acquisition', language)}
-                  value={source}
-                  onChange={(val) => {
-                    formDirtyRef.current = true;
-                    setSource(val);
-                  }}
-                  options={sourceOptions}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
+                    <LabelInput
+                      field="CardId"
+                      label={t('member_field_rfid_card', language)}
+                      value={cardId}
+                      onChange={(val) => {
+                        formDirtyRef.current = true;
+                        setCardId(val);
+                      }}
+                      placeholder="NFC-XXXXXX"
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelSelect
+                      field="AcquisitionChannel"
+                      label={t('member_field_acquisition', language)}
+                      value={source}
+                      onChange={(val) => {
+                        formDirtyRef.current = true;
+                        setSource(val);
+                      }}
+                      options={sourceOptions}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
 
-              <LabelTextarea
-                field="Notes"
-                label={t('member_field_private_notes', language)}
-                value={notes}
-                onChange={(val) => {
-                  formDirtyRef.current = true;
-                  setNotes(val);
-                }}
-                rows={2}
-                placeholder={
-                  language === 'ar'
-                    ? 'ملاحظات طبية، أهداف أو قيود...'
-                    : language === 'en'
-                    ? 'Medical notes, goals or restrictions...'
-                    : 'Notes médicales, objectifs ou restrictions...'
-                }
-              />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)] pt-[var(--s3)] border-t border-[var(--atr-divider)]">
+                    <LabelInput
+                      field="EmergencyContact"
+                      label={t('member_field_emergency_contact', language)}
+                      value={emergencyName}
+                      onChange={(val) => {
+                        formDirtyRef.current = true;
+                        setEmergencyName(val);
+                      }}
+                      placeholder={language === 'ar' ? 'اسم القريب' : language === 'en' ? 'Contact name' : 'Nom du proche'}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+
+                    <LabelInput
+                      field="EmergencyPhone"
+                      label={t('member_field_emergency_phone', language)}
+                      type="tel"
+                      value={emergencyPhone}
+                      onChange={(val) => {
+                        formDirtyRef.current = true;
+                        setEmergencyPhone(val);
+                      }}
+                      placeholder="+213 555 00 00 00"
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+
+                  <LabelTextarea
+                    field="Notes"
+                    label={t('member_field_private_notes', language)}
+                    value={notes}
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setNotes(val);
+                    }}
+                    rows={2}
+                    placeholder={
+                      language === 'ar'
+                        ? 'ملاحظات طبية، أهداف أو قيود...'
+                        : language === 'en'
+                        ? 'Medical notes, goals or restrictions...'
+                        : 'Notes médicales, objectifs ou restrictions...'
+                    }
+                  />
+                </div>
+              )}
             </div>
+          </div>
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-[var(--s3)] pt-[var(--s4)] border-t border-[var(--atr-divider)]">
+          {/* Pinned Footer Actions */}
+          <div className="shrink-0 flex items-center justify-end gap-[var(--s3)] px-[var(--modal-pad,24px)] py-[var(--s4)] border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
             <Button
               type="button"
               tone="soft"
@@ -678,7 +727,6 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
             />
           </div>
         </form>
-        </div>
       </div>
     </KineticModalShell>
   );

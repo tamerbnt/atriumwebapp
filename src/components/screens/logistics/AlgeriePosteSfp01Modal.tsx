@@ -78,11 +78,11 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] flex flex-col"
+        className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
+          <div className="flex items-center gap-2.5">
             <div
               data-sq="tile"
               data-sq-border="none"
@@ -106,71 +106,72 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
           </button>
         </div>
 
-        {/* Batch Overview Banner */}
-        <div
-          data-sq="card"
-          data-sq-border="none"
-          className="p-4 bg-[var(--panel)] flex items-center justify-between"
-        >
-          <div>
-            <span className="t-cap text-[var(--muted)] block">
-              {isAr ? 'المتاجر المشمولة بالدفعة' : 'Commerçants dans le lot'}
-            </span>
-            <span className="t-label font-semibold text-[var(--ink)]">
-              {batches.length} {isAr ? 'تحويلات تجارية' : 'virements marchands'}
-            </span>
-          </div>
-          <div className="text-right">
-            <span className="t-cap text-[var(--muted)] block">
-              {isAr ? 'إجمالي مستحقات الدفعة' : 'Total Net à Verser'}
-            </span>
-            <span className="t-pod font-semibold tabular-nums text-[var(--brand-text)]">
-              {formatMoney(totalNet, businessCurrency)}
-            </span>
-          </div>
-        </div>
-
-        {validation.invalidIssues.length > 0 && (
+        {/* Scrollable Content */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
           <div
             data-sq="card"
-            className="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-[var(--rad-ctl)] space-y-1.5 text-red-700 dark:text-red-300 t-cap"
+            data-sq-border="none"
+            className="p-4 bg-[var(--panel)] flex items-center justify-between"
           >
-            <div className="font-semibold flex items-center gap-1.5">
-              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
-              <span>
-                {isAr
-                  ? 'التصدير محظور: حسابات CCP غير صالحة (مفتاح Clé 97 خاطئ)'
-                  : 'Export SFP 01 bloqué : erreur de contrôle Clé CCP 97'}
+            <div>
+              <span className="t-cap text-[var(--muted)] block">
+                {isAr ? 'المتاجر المشمولة بالدفعة' : 'Commerçants dans le lot'}
+              </span>
+              <span className="t-label font-semibold text-[var(--ink)]">
+                {batches.length} {isAr ? 'تحويلات تجارية' : 'virements marchands'}
               </span>
             </div>
-            <ul className="list-disc list-inside space-y-0.5 text-xs">
-              {validation.invalidIssues.map((iss) => (
-                <li key={iss.batchId}>
-                  <strong>{iss.batchNumber}</strong> ({iss.merchantName}) — {iss.error}
-                </li>
-              ))}
-            </ul>
+            <div className="text-end">
+              <span className="t-cap text-[var(--muted)] block">
+                {isAr ? 'إجمالي مستحقات الدفعة' : 'Total Net à Verser'}
+              </span>
+              <span className="t-pod font-semibold tabular-nums text-[var(--brand-text)]">
+                {formatMoney(totalNet, businessCurrency)}
+              </span>
+            </div>
           </div>
-        )}
 
-        {/* ASCII Code Area */}
-        <div className="flex-1 overflow-y-auto space-y-2">
-          <div className="flex items-center justify-between t-cap text-[var(--muted)] px-1">
-            <span>Structure: Centre(5) + Compte(10) + Clé(2) + Centimes(12) + Nom(30)</span>
-            <span className="tabular-nums">{lines.length} lignes valides</span>
+          {validation.invalidIssues.length > 0 && (
+            <div
+              data-sq="card"
+              className="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-[var(--rad-ctl)] space-y-1.5 text-red-700 dark:text-red-300 t-cap"
+            >
+              <div className="font-semibold flex items-center gap-1.5">
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
+                <span>
+                  {isAr
+                    ? 'التصدير محظور: حسابات CCP غير صالحة (مفتاح Clé 97 خاطئ)'
+                    : 'Export SFP 01 bloqué : erreur de contrôle Clé CCP 97'}
+                </span>
+              </div>
+              <ul className="list-disc list-inside space-y-0.5 text-xs">
+                {validation.invalidIssues.map((iss) => (
+                  <li key={iss.batchId}>
+                    <strong>{iss.batchNumber}</strong> ({iss.merchantName}) — {iss.error}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between t-cap text-[var(--muted)] px-1">
+              <span>Structure: Centre(5) + Compte(10) + Clé(2) + Centimes(12) + Nom(30)</span>
+              <span className="tabular-nums">{lines.length} lignes valides</span>
+            </div>
+            <pre
+              data-sq="card"
+              data-sq-border="none"
+              data-surface="dark"
+              className="p-4 bg-[#191716] text-emerald-400 tabular-nums t-cap overflow-x-auto whitespace-pre selection:bg-emerald-900 leading-relaxed"
+            >
+              {fullText || (isAr ? 'لا توجد أسطر صالحة للتصدير' : 'Aucune ligne valide pour export')}
+            </pre>
           </div>
-          <pre
-            data-sq="card"
-            data-sq-border="none"
-            data-surface="dark"
-            className="p-4 bg-[#191716] text-emerald-400 tabular-nums t-cap overflow-x-auto whitespace-pre selection:bg-emerald-900 leading-relaxed"
-          >
-            {fullText || (isAr ? 'لا توجد أسطر صالحة للتصدير' : 'Aucune ligne valide pour export')}
-          </pre>
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between pt-3 border-t border-[var(--atr-divider)] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] shrink-0">
           <AtriumButton
             variant="outline"
             size="sm"

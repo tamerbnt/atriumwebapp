@@ -586,9 +586,9 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 </div>
 </div>
 </div>
-<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+<button type="button" onClick={onClose} aria-label={language === 'ar' ? 'إغلاق' : language === 'en' ? 'Close' : 'Fermer'} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
-<div className="p-6 overflow-y-auto space-y-6 flex-1 t-body">
+<div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-6 t-body">
 <FiscalDateWarningBanner dateIso={date} />
 {taxContext.isZeroTva && taxContext.regimeBannerText && (
 <div className="rounded-[12px] border border-sky-300/60 dark:border-sky-700/50 bg-sky-50/80 dark:bg-sky-950/30 px-3.5 py-2.5 t-cap text-sky-900 dark:text-sky-200">
@@ -870,7 +870,7 @@ options={[
 <button type="button" onClick={() => setShowAdvancedOptions(!showAdvancedOptions)} className="w-full px-4 py-3 bg-[var(--panel)] flex items-center justify-between t-small font-semibold text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer">
 <div className="flex items-center gap-2">
 <span>{t("trading_composer_advanced_accordion")}</span>
-{(generalDiscountPercent > 0 || guaranteeRetentionPercent > 0 || isCashFiscalStampEnabled) && /* @__PURE__ */ <span className="px-2 py-1 rounded-full t-cap bg-[var(--pri)]/15 text-[var(--brand-text)] tabular-nums">{t("trading_composer_options_active")}</span>}
+{(generalDiscountPercent > 0 || guaranteeRetentionPercent > 0 || isCashFiscalStampEnabled) && <span data-sq="ctl-sm" data-sq-border="none" className="px-2 py-0.5 t-cap bg-[var(--pri)]/15 text-[var(--brand-text)] tabular-nums">{t("trading_composer_options_active")}</span>}
 </div>
 {showAdvancedOptions ? /* @__PURE__ */ <ChevronUp size={16} strokeWidth={2} aria-hidden="true" /> : /* @__PURE__ */ <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />}
 </button>
@@ -1004,9 +1004,15 @@ onChange={setOverrideReason}
 </div>
 )}
 </div>
-<div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
+<div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
+<div className="flex items-center gap-4 tabular-nums">
 <AtriumButton type="button" variant="ghost" onClick={onClose}>{t("trading_composer_btn_cancel")}</AtriumButton>
-<div className="flex items-center gap-2">
+<div className="hidden sm:flex items-baseline gap-2 border-s border-[var(--atr-divider)] ps-4">
+<span className="t-cap text-[var(--muted)]">{t("trading_composer_net_to_pay")}</span>
+<span className="t-card font-semibold text-[var(--ink)]">{formatMoney(calculations.netToPay)}</span>
+</div>
+</div>
+<div className="flex items-center gap-2 ms-auto">
 <AtriumButton type="button" variant="secondary" onClick={() => handleSubmit("Draft")}>{t("trading_composer_save_draft")}</AtriumButton>
 <AtriumButton type="button" variant="primary" onClick={() => handleSubmit("Validated")} icon={<CheckCircle size={16} strokeWidth={2} aria-hidden="true" />}>
 {isEdit ? t("trading_composer_btn_save_changes") : t("trading_composer_btn_validate")}

@@ -226,8 +226,8 @@ export const ConcurrencyConflictModal: React.FC = () => {
           </div>
         )}
 
-        {/* Resolution actions */}
-        <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)] pt-[var(--s3,12px)] border-t border-[var(--atr-line)]">
+        {/* Resolution actions (pinned sticky footer) */}
+        <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-[var(--s3,12px)]">
           <AtriumButton
             type="button"
             variant="secondary"

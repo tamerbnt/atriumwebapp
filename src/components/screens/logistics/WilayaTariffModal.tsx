@@ -248,11 +248,11 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] flex flex-col"
+        className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
+          <div className="flex items-center gap-2.5">
             <div
               data-sq="tile"
               data-sq-border="none"
@@ -277,7 +277,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
         </div>
 
         {/* Zones Table */}
-        <div className="overflow-y-auto flex-1 space-y-4 pr-1">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
           {zones.map((z) => {
             const rule = tariffRules[z.id];
             return (
@@ -296,7 +296,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
                       {z.wilayasExample}
                     </span>
                   </div>
-                  <span className="t-small tabular-nums font-semibold px-2.5 py-1 rounded-full bg-[var(--pri)]/15 text-[var(--brand-text)]">
+                  <span data-sq="ctl-sm" className="t-small tabular-nums font-semibold px-2.5 py-1 bg-[var(--pri)]/15 text-[var(--brand-text)]">
                     Franchise: {baseWeightThresholdKg} kg
                   </span>
                 </div>
@@ -344,7 +344,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between pt-3 border-t border-[var(--atr-divider)] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] shrink-0">
           <AtriumButton variant="ghost" size="sm" onClick={handleReset} icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}>
             {isAr ? 'إعادة ضبط افتراضي' : 'Réinitialiser'}
           </AtriumButton>

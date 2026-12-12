@@ -186,27 +186,34 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="w-full max-w-[580px] rounded-2xl bg-[var(--atr-pop)] border border-[var(--line)] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--line)]">
+      <div
+        data-sq="panel"
+        data-sq-border="solid"
+        className="w-full max-w-[580px] max-h-[90vh] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] shadow-2xl overflow-hidden flex flex-col"
+      >
+        {/* Pinned Header */}
+        <div className="shrink-0 flex items-center justify-between gap-3 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">
           <div className="min-w-0">
-            <h2 className="t-h3 text-[var(--ink)] truncate">{title}</h2>
+            <h2 className="t-dialog text-[var(--ink)] truncate m-0">{title}</h2>
             {subtitle && (
-              <p className="t-small text-[var(--muted)] truncate">{subtitle}</p>
+              <p className="t-small text-[var(--muted)] truncate mt-0.5">{subtitle}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
-            className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] focus-visible:outline-2 focus-visible:outline-[var(--pri)] cursor-pointer"
+            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)] cursor-pointer shrink-0"
           >
-            <X size={18} strokeWidth={2} aria-hidden="true" />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
-          <div className={displayQr ? 'grid grid-cols-1 sm:grid-cols-[1fr_132px] gap-3 items-start' : ''}>
-            <div className="rounded-xl bg-[var(--panel)] border border-[var(--line)] p-4 max-h-52 overflow-y-auto">
+        {/* Scrollable Content */}
+        <div className="min-h-0 flex-1 overflow-y-auto p-[var(--modal-pad,24px)] flex flex-col gap-[var(--s4,16px)]">
+          {/* Artifact Preview & QR */}
+          <div className={displayQr ? 'grid grid-cols-1 sm:grid-cols-[1fr_132px] gap-[var(--s3,12px)] items-start' : ''}>
+            <div data-sq="card" className="bg-[var(--pod)] border border-[var(--atr-line)] p-[var(--s4,16px)] max-h-52 overflow-y-auto">
               <pre
                 className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-[var(--ink)] m-0 break-all"
                 dir={isRtl ? 'rtl' : 'ltr'}
@@ -215,7 +222,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
               </pre>
             </div>
             {displayQr && (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--line)] bg-white p-2.5 shrink-0">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--atr-line)] bg-white p-2.5 shrink-0">
                 <IsoQrSvg value={displayQr} className="w-28 h-28" />
                 <span className="text-[10px] font-mono text-stone-600 mt-1">AUTO-ID QR</span>
               </div>
@@ -226,105 +233,61 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
             <p className="text-xs text-[var(--ok-fg)]">{shareNote}</p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Secondary File & Link Utilities */}
+          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-wrap items-center gap-[var(--s2,8px)]">
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              onClick={handleCopy}
+              icon={copied ? <Check size={15} strokeWidth={2} aria-hidden="true" /> : <Copy size={15} strokeWidth={2} aria-hidden="true" />}
+            >
+              {copied
+                ? language === 'ar' ? 'تم النسخ' : language === 'fr' ? 'Copié' : 'Copied'
+                : language === 'ar' ? 'نسخ' : language === 'fr' ? 'Copier' : 'Copy'}
+            </AtriumButton>
+            {verifyUrl && (
               <AtriumButton
                 variant="secondary"
-                size="md"
-                onClick={handleCopy}
-                icon={copied ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={2} aria-hidden="true" />}
+                size="sm"
+                onClick={handleCopyLink}
+                icon={copiedLink ? <Check size={15} strokeWidth={2} aria-hidden="true" /> : <Link2 size={15} strokeWidth={2} aria-hidden="true" />}
               >
-                {copied
-                  ? language === 'ar' ? 'تم النسخ' : language === 'fr' ? 'Copié' : 'Copied'
-                  : language === 'ar' ? 'نسخ' : language === 'fr' ? 'Copier' : 'Copy'}
-              </AtriumButton>
-              {verifyUrl && (
-                <AtriumButton
-                  variant="secondary"
-                  size="md"
-                  onClick={handleCopyLink}
-                  icon={copiedLink ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Link2 size={16} strokeWidth={2} aria-hidden="true" />}
-                >
-                  {copiedLink
-                    ? language === 'ar' ? 'تم نسخ الرابط' : language === 'fr' ? 'Lien copié' : 'Link copied'
-                    : language === 'ar' ? 'رابط التحقق' : language === 'fr' ? 'Lien vérif.' : 'Verify link'}
-                </AtriumButton>
-              )}
-              {pngBlobFactory && (
-                <AtriumButton
-                  variant="secondary"
-                  size="md"
-                  disabled={exportingPng}
-                  onClick={() => void handleDownloadPng()}
-                  icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-                >
-                  PNG
-                </AtriumButton>
-              )}
-              {svgMarkup && (
-                <AtriumButton
-                  variant="secondary"
-                  size="md"
-                  onClick={handleDownloadSvg}
-                  icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}
-                >
-                  SVG
-                </AtriumButton>
-              )}
-              <AtriumButton
-                variant="secondary"
-                size="md"
-                onClick={handleNativeShare}
-                icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}
-              >
-                {isMobile && pngBlobFactory
-                  ? L('Share card', 'Partager la carte', 'مشاركة البطاقة')
-                  : L('Share', 'Partager', 'مشاركة')}
-              </AtriumButton>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  setWaConfirmPending(true);
-                  void trackFunnelEventClient('first_whatsapp_opened', { source: 'share_modal' });
-                }}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
-              >
-                <MessageSquare size={18} strokeWidth={1.8} aria-hidden="true" />
-                <span>
-                  {verifyUrl
-                    ? L('Open in WhatsApp with link', 'Ouvrir dans WhatsApp avec lien', 'فتح في واتساب مع الرابط')
-                    : L('Open in WhatsApp', 'Ouvrir dans WhatsApp', 'فتح في واتساب')}
-                </span>
-              </a>
-              <button
-                type="button"
-                onClick={() => setEmailPanelOpen(true)}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[var(--chip)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer"
-              >
-                <Mail size={18} strokeWidth={1.8} aria-hidden="true" />
-                <span>{L('Send email', 'Envoyer e-mail', 'إرسال بريد')}</span>
-              </button>
-            </div>
-
-            {onOpenPrintPdf && (
-              <AtriumButton
-                variant="primary"
-                size="md"
-                onClick={() => {
-                  onClose();
-                  onOpenPrintPdf();
-                }}
-                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              >
-                {language === 'ar'
-                  ? 'نسخة للطباعة / PDF'
-                  : language === 'fr'
-                  ? 'PDF / Imprimer'
-                  : 'PDF / Print'}
+                {copiedLink
+                  ? language === 'ar' ? 'تم نسخ الرابط' : language === 'fr' ? 'Lien copié' : 'Link copied'
+                  : language === 'ar' ? 'رابط التحقق' : language === 'fr' ? 'Lien vérif.' : 'Verify link'}
               </AtriumButton>
             )}
+            {pngBlobFactory && (
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                disabled={exportingPng}
+                onClick={() => void handleDownloadPng()}
+                icon={<Download size={15} strokeWidth={2} aria-hidden="true" />}
+              >
+                PNG
+              </AtriumButton>
+            )}
+            {svgMarkup && (
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                onClick={handleDownloadSvg}
+                icon={<FileCode2 size={15} strokeWidth={2} aria-hidden="true" />}
+              >
+                SVG
+              </AtriumButton>
+            )}
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              onClick={handleNativeShare}
+              icon={<Share2 size={15} strokeWidth={2} aria-hidden="true" />}
+            >
+              {isMobile && pngBlobFactory
+                ? L('Share card', 'Partager la carte', 'مشاركة البطاقة')
+                : L('Share', 'Partager', 'مشاركة')}
+            </AtriumButton>
           </div>
 
           {waConfirmPending && (
@@ -357,19 +320,68 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                       message: title,
                     });
                   }}
-                  className="min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer"
+                  className="min-h-[38px] px-3 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer"
                 >
                   {L('Yes, sent', 'Oui, envoyé', 'نعم، تم الإرسال')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setWaConfirmPending(false)}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] font-semibold cursor-pointer"
+                  className="min-h-[38px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] font-semibold cursor-pointer"
                 >
                   {L('Not yet', 'Pas encore', 'ليس بعد')}
                 </button>
               </div>
             </div>
+          )}
+        </div>
+
+        {/* Pinned Distribution Footer */}
+        <div className="shrink-0 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-[var(--s2,8px)]">
+          <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                setWaConfirmPending(true);
+                void trackFunnelEventClient('first_whatsapp_opened', { source: 'share_modal' });
+              }}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+            >
+              <MessageSquare size={16} strokeWidth={1.8} aria-hidden="true" />
+              <span>
+                {verifyUrl
+                  ? L('WhatsApp with link', 'WhatsApp avec lien', 'واتساب مع الرابط')
+                  : L('WhatsApp', 'WhatsApp', 'واتساب')}
+              </span>
+            </a>
+            <button
+              type="button"
+              onClick={() => setEmailPanelOpen(true)}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[var(--chip)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
+              <Mail size={16} strokeWidth={1.8} aria-hidden="true" />
+              <span>{L('Send email', 'Envoyer e-mail', 'إرسال بريد')}</span>
+            </button>
+          </div>
+
+          {onOpenPrintPdf && (
+            <AtriumButton
+              variant="primary"
+              size="md"
+              onClick={() => {
+                onClose();
+                onOpenPrintPdf();
+              }}
+              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {language === 'ar'
+                ? 'نسخة للطباعة / PDF'
+                : language === 'fr'
+                ? 'PDF / Imprimer'
+                : 'PDF / Print'}
+            </AtriumButton>
           )}
         </div>
       </div>

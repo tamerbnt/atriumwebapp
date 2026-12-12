@@ -124,18 +124,18 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 			ariaLabel="Dossier Biologique & Imagerie Médicale"
 		>
 			{patient && (
-				<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[88vh] overflow-hidden">
-<div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--pod)]">
+				<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+<div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--pod)]">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center font-semibold"><Microscope size={20} strokeWidth={1.8} aria-hidden="true" /></div>
-<div className="flex items-center gap-2">
+<div className="flex items-center gap-2 flex-wrap">
 <h2 className="t-card font-semibold text-[var(--ink)]">Dossier Biologique & Imagerie Médicale</h2>
-<span className="t-cap tabular-nums px-2 py-1 rounded-full bg-neutral-200 dark:bg-neutral-700 text-[var(--atr-ink-2)]">{patient.fullName}</span>
+<span data-sq="ctl-sm" data-sq-border="none" className="t-cap tabular-nums px-2 py-0.5 bg-neutral-200 dark:bg-neutral-700 text-[var(--atr-ink-2)]">{patient.fullName}</span>
 </div>
 </div>
 <button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
-<div className="px-6 pt-2 bg-[var(--atr-pop)]">
+<div className="shrink-0 px-6 pt-2 bg-[var(--atr-pop)]">
 <BeadTabs
   variant="compact"
   value={activeTab}
@@ -168,7 +168,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 {lab.doctorName}
 </span>
 </div>
-<span className="t-small font-semibold tabular-nums px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">{lab.status}</span>
+<span data-sq="ctl-sm" data-sq-border="none" className="t-small font-semibold tabular-nums px-2 py-0.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">{lab.status}</span>
 </div>
 <div data-sq="table" data-sq-border="solid" className="bg-[var(--card)] overflow-hidden">
 <table className="w-full t-cap text-left">
@@ -196,7 +196,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 {param.unit}
 </td>
 <td className="py-2 px-3 text-right">
-{param.isAbnormal ? /* @__PURE__ */ <span className="px-2 py-1 rounded-full t-small font-semibold bg-red-500/15 text-red-600 dark:text-red-400">{param.status === "high" ? "ÉLEVÉ ▲" : "BAS ▼"}</span> : /* @__PURE__ */ <span className="px-2 py-1 rounded-full t-small font-semibold text-emerald-600 dark:text-emerald-400">Normal ✓</span>}
+{param.isAbnormal ? <span data-sq="ctl-sm" data-sq-border="none" className="px-2 py-0.5 t-small font-semibold bg-red-500/15 text-red-600 dark:text-red-400 inline-block">{param.status === "high" ? "ÉLEVÉ ▲" : "BAS ▼"}</span> : <span className="t-small font-semibold text-emerald-600 dark:text-emerald-400">Normal ✓</span>}
 </td>
 </tr>)}
 </tbody>
@@ -228,7 +228,7 @@ Rapport d'Imagerie (
       onClick: () => setActiveTab('create'),
     }}
   />
-</KineticEmptyStateMotion> : /* @__PURE__ */ <form onSubmit={handleCreateLab} className="space-y-4">
+</KineticEmptyStateMotion> : <form id="med-lab-form" onSubmit={handleCreateLab} className="space-y-4">
 <div>
 <label className="block t-cap font-medium text-[var(--muted)] mb-1.5">Type de Bilan</label>
 <LiveSegmentedControl size="sm" fullWidth value={testCategory} onChange={setTestCategory} options={[
@@ -242,7 +242,7 @@ Rapport d'Imagerie (
 									value: p.id,
 									label: p.fullName
 								}))} />
-<div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--pod)] space-y-3">
+<div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
 <span className="t-small font-semibold text-[var(--atr-ink-2)] block">Valeurs Biologiques Mesurées</span>
 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 <LabelInput field="glycemieVal" width="100%" height={40} corner={12} label="Glycémie (0.7-1.1 g/L)" value={glycemieVal} onChange={setGlycemieVal} />
@@ -252,12 +252,21 @@ Rapport d'Imagerie (
 </div>
 </div>
 <LabelTextarea field="clinicalConclusion" width="100%" corner={12} label="Conclusion & Interprétation Clinique" value={clinicalConclusion} onChange={setClinicalConclusion} rows={3} required />
-<div className="pt-3 border-t border-[var(--atr-divider)] flex justify-end gap-2 items-center">
-<Button tone="soft" size={40} type="button" onClick={() => setActiveTab("list")}>Annuler</Button>
-<Button tone="accent" size={40} type="submit" leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>Enregistrer le Bilan</Button>
-</div>
 </form>}
 </TabTransitionPanel>
+</div>
+<div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 items-center">
+{displayTab === "create" ? (
+<>
+<Button tone="soft" size={40} type="button" onClick={() => setActiveTab("list")}>Annuler</Button>
+<Button tone="accent" size={40} type="submit" form="med-lab-form" leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>Enregistrer le Bilan</Button>
+</>
+) : (
+<>
+<Button tone="soft" size={40} type="button" onClick={onClose}>Fermer</Button>
+<Button tone="accent" size={40} type="button" onClick={() => setActiveTab("create")} leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>Saisir Résultats</Button>
+</>
+)}
 </div>
 				</div>
 			)}

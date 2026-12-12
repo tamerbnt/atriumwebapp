@@ -10,7 +10,9 @@ import {
   Trash2,
   CheckCircle2,
   Eye,
+  ChevronDown,
 } from 'lucide-react';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import {
   showToast,
   useAtriumSelector,
@@ -119,6 +121,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
   const [conversionDeposit, setConversionDeposit] = useState<number>(0);
   const [includeRegFeeConversion, setIncludeRegFeeConversion] = useState<boolean>(true);
   const [allowWaitlistConversion, setAllowWaitlistConversion] = useState<boolean>(false);
+  const [showEduLeadDetails, setShowEduLeadDetails] = useState(false);
 
   const [selectedLead, setSelectedLead] = useState<EduAdmissionLead | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -1186,9 +1189,9 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
+            className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_lead_modal_title')}
               </h2>
@@ -1200,7 +1203,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <div className="pt-4 space-y-4 t-cap">
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 space-y-4 t-cap">
               <p className="text-[var(--muted)]">
                 You are about to register{' '}
                 <strong className="text-[var(--ink)]">{retainedConversionLead.studentName}</strong> into the
@@ -1285,24 +1288,24 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                 height={40}
                 corner={12}
               />
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--atr-divider)]">
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setConversionLead(null)}
-                >
-                  {t('common_cancel')}
-                </Button>
-                <Button
-                  type="button"
-                  tone="accent"
-                  size={40}
-                  onClick={handleConfirmConversion}
-                >
-                  {t('edu_btn_convert_student')}
-                </Button>
-              </div>
+            </div>
+            <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
+                onClick={() => setConversionLead(null)}
+              >
+                {t('common_cancel')}
+              </Button>
+              <Button
+                type="button"
+                tone="accent"
+                size={40}
+                onClick={handleConfirmConversion}
+              >
+                {t('edu_btn_convert_student')}
+              </Button>
             </div>
           </div>
         )}
@@ -1318,9 +1321,9 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
         >
-          <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">
               {t('edu_btn_new_lead')}
             </h2>
@@ -1332,7 +1335,11 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateLead} className="space-y-4 pt-4 t-cap">
+          <form
+            id="edu-add-lead-form"
+            onSubmit={handleCreateLead}
+            className="min-h-0 flex-1 overflow-y-auto px-6 py-4 space-y-4 t-cap"
+          >
             <div>
               <LabelInput
                 field="studentName"
@@ -1388,50 +1395,82 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
               height={40}
               corner={12}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <LabelInput
-                  field="guardianName"
-                  label={t('edu_field_guardian_name')}
-                  placeholder="Parent / Sponsor"
-                  value={formData.guardianName}
-                  onChange={(val) => setFormData({ ...formData, guardianName: val })}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-              </div>
-              <div>
-                <LabelInput
-                  field="source"
-                  label={t('member_field_acquisition')}
-                  placeholder="e.g. Instagram, Referral, Walk-in"
-                  value={formData.source}
-                  onChange={(val) => setFormData({ ...formData, source: val })}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[var(--atr-divider)]">
-              <Button
+            <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+              <button
                 type="button"
-                tone="soft"
-                size={40}
-                onClick={() => setIsAddLeadModalOpen(false)}
+                aria-expanded={showEduLeadDetails}
+                onClick={() => setShowEduLeadDetails((v) => !v)}
+                className="flex items-center justify-between gap-2 w-full text-start cursor-pointer group"
               >
-                {t('common_cancel')}
-              </Button>
-              <Button
-                type="submit"
-                tone="accent"
-                size={40}
-              >
-                {t('edu_btn_new_lead')}
-              </Button>
+                <div className="flex flex-col min-w-0">
+                  <span className="t-cap uppercase tracking-wide text-[var(--ink)] font-semibold group-hover:text-[var(--brand-text)] transition-colors">
+                    {isAr ? 'الولي ومصدر التسجيل' : isEn ? 'Guardian & Acquisition Source' : 'Tuteur & Canal d’acquisition'}
+                  </span>
+                  {!showEduLeadDetails && (
+                    <span className="t-cap text-[var(--muted)] truncate">
+                      {formatDisclosureSummary(
+                        [formData.guardianName, formData.source],
+                        isAr ? 'بيانات اختيارية' : isEn ? 'Optional guardian & channel' : 'Tuteur et source optionnels'
+                      )}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showEduLeadDetails ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showEduLeadDetails && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <LabelInput
+                      field="guardianName"
+                      label={t('edu_field_guardian_name')}
+                      placeholder="Parent / Sponsor"
+                      value={formData.guardianName}
+                      onChange={(val) => setFormData({ ...formData, guardianName: val })}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                  <div>
+                    <LabelInput
+                      field="source"
+                      label={t('member_field_acquisition')}
+                      placeholder="e.g. Instagram, Referral, Walk-in"
+                      value={formData.source}
+                      onChange={(val) => setFormData({ ...formData, source: val })}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </form>
+          <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => setIsAddLeadModalOpen(false)}
+            >
+              {t('common_cancel')}
+            </Button>
+            <Button
+              type="submit"
+              form="edu-add-lead-form"
+              tone="accent"
+              size={40}
+            >
+              {t('edu_btn_new_lead')}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
     </div>

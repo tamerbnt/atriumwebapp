@@ -117,22 +117,17 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	return (
 <>
 <KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-3xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
-<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4">
-<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 print:hidden">
-<div className="flex items-center gap-3">
+<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[92vh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4">
+<div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
+<div className="flex items-center gap-3 min-w-0">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-semibold shrink-0"><Milk size={20} strokeWidth={1.8} aria-hidden="true" /></div>
-<h2 className="t-card font-semibold text-[var(--ink)]">
+<h2 className="t-card font-semibold text-[var(--ink)] truncate">
 {isAr ? "جدول تسليم الحليب الطازج - ملف الدعم الوطني ONIL" : "Bordereau Officiel de Livraison de Lait Cru (Subvention ONIL)"}
 </h2>
 </div>
-<div className="flex flex-wrap items-center gap-1.5">
-<Button tone="soft" size={32} onClick={() => void handleDownloadPng()} leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</Button>
-<Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</Button>
-<Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "مشاركة" : "Partager"}</Button>
-<Button tone="accent" size={40} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة الوثيقة الرسمية" : "Imprimer Bordereau"}</Button>
-<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
-</div>
+<div className="flex-1 overflow-y-auto p-6 print:p-0 print:overflow-visible">
 <div className="printable-document bg-white text-black p-8 rounded-[var(--r-card,16px)] border border-black/[0.14] shadow-xs space-y-6 font-sans t-cap print:m-0 print:p-0 print:border-none print:shadow-none">
 <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-black/[0.14]">
 <div className="space-y-1 flex-1 min-w-[260px]">
@@ -270,6 +265,18 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 <p className="font-semibold t-small">L'Inspecteur Vétérinaire DSA</p>
 <p className="t-cap text-black/55">(Cachet Officiel ONIL / DSA)</p>
 </div>
+</div>
+</div>
+</div>
+<div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--panel)] shrink-0 print:hidden">
+<div className="flex flex-wrap items-center gap-1.5">
+<Button tone="soft" size={34} onClick={() => void handleDownloadPng()} leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}>PNG</Button>
+<Button tone="soft" size={34} onClick={handleDownloadSvg} leading={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />}>SVG</Button>
+<Button tone="soft" size={34} onClick={() => setShareOpen(true)} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "مشاركة" : "Partager"}</Button>
+</div>
+<div className="flex items-center gap-2">
+<Button tone="soft" size={36} onClick={onClose}>{isAr ? "إغلاق" : "Fermer"}</Button>
+<Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة الوثيقة الرسمية" : "Imprimer Bordereau"}</Button>
 </div>
 </div>
 </div>

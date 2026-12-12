@@ -164,13 +164,13 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
       {invoice && (
         <div className="bg-[var(--atr-pop)] rounded-[var(--r-panel,28px)] w-full max-h-[92vh] flex flex-col overflow-hidden printable-document print:max-h-none print:shadow-none print-format-a4">
         {/* Modal Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] no-print print:hidden">
-          <div className="flex items-center gap-2">
-            <span className="t-label font-semibold text-[var(--ink)]">
+        <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 no-print print:hidden">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="t-label font-semibold text-[var(--ink)] truncate">
               {t('free_inv_doc_invoice', language)} #{invoice.invoiceNumber}
             </span>
             <span
-              className={`t-small font-semibold px-2 py-1 rounded-full ${
+              className={`t-small font-semibold px-2 py-1 rounded-full shrink-0 ${
                 invoice.status === 'Paid'
                   ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60'
                   : invoice.status === 'Overdue'
@@ -190,32 +190,14 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <AtriumButton variant="outline" size="xs" icon={<Download size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => void handleDownloadPng()}>
-              PNG
-            </AtriumButton>
-            <AtriumButton variant="outline" size="xs" icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleDownloadSvg}>
-              SVG
-            </AtriumButton>
-            <AtriumButton variant="outline" size="xs" icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOpen(true)}>
-              {language === 'ar' ? 'مشاركة' : language === 'fr' ? 'Partager' : 'Share'}
-            </AtriumButton>
-            <AtriumButton
-              variant="outline"
-              size="sm"
-              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={handlePrint}
-            >
-              <span>{t('free_inv_doc_print', language)}</span>
-            </AtriumButton>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-            >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('free_clients_cancel', language)}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
         </div>
 
         {/* Printable Invoice Paper Container */}
@@ -462,25 +444,58 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
           </div>
         </div>
 
-        {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-3 bg-[var(--panel)] no-print print:hidden">
-          <Button type="button" tone="soft" size={40} onClick={onClose}>
-            {t('free_clients_cancel', language)}
-          </Button>
-          {invoice.status !== 'Paid' && onMarkPaid && (
-            <AtriumButton
-              variant="primary"
-              size="md"
-              glow
-              className="bg-emerald-600 hover:bg-emerald-700 shadow-[0_2px_8px_rgba(16,185,129,0.28)] hover:shadow-[0_4px_16px_rgba(16,185,129,0.40)]"
-              onClick={() => {
-                onMarkPaid(invoice.id);
-                onClose();
-              }}
-            >
-              {t('free_inv_doc_mark_paid_btn', language)}
+        {/* Pinned Modal Footer */}
+        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2 bg-[var(--panel)] shrink-0 no-print print:hidden">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AtriumButton variant="secondary" size="sm" icon={<Download size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => void handleDownloadPng()}>
+              PNG
             </AtriumButton>
-          )}
+            <AtriumButton variant="secondary" size="sm" icon={<FileCode2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleDownloadSvg}>
+              SVG
+            </AtriumButton>
+            <AtriumButton variant="secondary" size="sm" icon={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOpen(true)}>
+              {language === 'ar' ? 'مشاركة' : language === 'fr' ? 'Partager' : 'Share'}
+            </AtriumButton>
+            {invoice.status !== 'Paid' && onMarkPaid && (
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={handlePrint}
+              >
+                <span>{t('free_inv_doc_print', language)}</span>
+              </AtriumButton>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button type="button" tone="soft" size={36} onClick={onClose}>
+              {t('free_clients_cancel', language)}
+            </Button>
+            {invoice.status !== 'Paid' && onMarkPaid ? (
+              <AtriumButton
+                variant="primary"
+                size="md"
+                glow
+                className="bg-emerald-600 hover:bg-emerald-700 shadow-[0_2px_8px_rgba(16,185,129,0.28)] hover:shadow-[0_4px_16px_rgba(16,185,129,0.40)]"
+                onClick={() => {
+                  onMarkPaid(invoice.id);
+                  onClose();
+                }}
+              >
+                {t('free_inv_doc_mark_paid_btn', language)}
+              </AtriumButton>
+            ) : (
+              <AtriumButton
+                variant="primary"
+                size="md"
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={handlePrint}
+              >
+                <span>{t('free_inv_doc_print', language)}</span>
+              </AtriumButton>
+            )}
+          </div>
         </div>
         </div>
       )}

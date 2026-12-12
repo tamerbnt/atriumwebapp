@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Plus, Wrench, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Plus, Wrench, X } from 'lucide-react';
 import type {
   RealEstateLease,
   RealEstateMaintenanceTicket,
@@ -7,6 +7,7 @@ import type {
   RealEstateProperty,
 } from '../../../types/index';
 import { formatRealEstateSequentialCode } from '../../../utils/realEstateDepth';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import { formatMoney } from '../../../utils/rules';
 import {
   selectCurrentBranchFromState,
@@ -55,6 +56,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showVendorSection, setShowVendorSection] = useState(false);
   const [propertyId, setPropertyId] = useState(() => properties[0]?.id || '');
   const [category, setCategory] = useState<RealEstateMaintenanceTicket['category']>('Plumbing');
   const [priority, setPriority] = useState<RealEstateMaintenanceTicket['priority']>('Medium');
@@ -231,15 +233,31 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
         )}
       </div>
 
-      <KineticModalShell isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+      <KineticModalShell
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/60"
+        ariaLabel={L('Log Maintenance Ticket', 'Nouveau Ticket Travaux', 'تسجيل تذكرة صيانة')}
+      >
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
+        >
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('Log Maintenance Ticket', 'Nouveau Ticket Travaux', 'تسجيل تذكرة صيانة')}</h2>
-            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSubmit} className="space-y-3 t-cap">
+          <form id="maintenance-ticket-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
             <LabelSelect
               label={L('Property *', 'Bien *', 'العقار *')}
               value={propertyId}
@@ -272,33 +290,68 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
                 ]}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <LabelSelect
-                label={L('Priority', 'Priorité', 'الأولوية')}
-                value={priority}
-                onChange={(v) => setPriority(v as RealEstateMaintenanceTicket['priority'])}
-                options={[
-                  { value: 'Low', label: L('Low', 'Basse', 'منخفضة') },
-                  { value: 'Medium', label: L('Medium', 'Moyenne', 'متوسطة') },
-                  { value: 'High', label: L('High', 'Haute', 'عالية') },
-                  { value: 'Urgent', label: L('Urgent', 'Urgente', 'عاجل') },
-                ]}
-              />
-              <LabelInput type="number" label={L('Cost (DZD)', 'Coût (DA)', 'التكلفة (دج)')} value={estimatedCostDzd} onChange={setEstimatedCostDzd} />
+            <div className="border-t border-[var(--atr-divider)] pt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <LabelSelect
+                  label={L('Priority', 'Priorité', 'الأولوية')}
+                  value={priority}
+                  onChange={(v) => setPriority(v as RealEstateMaintenanceTicket['priority'])}
+                  options={[
+                    { value: 'Low', label: L('Low', 'Basse', 'منخفضة') },
+                    { value: 'Medium', label: L('Medium', 'Moyenne', 'متوسطة') },
+                    { value: 'High', label: L('High', 'Haute', 'عالية') },
+                    { value: 'Urgent', label: L('Urgent', 'Urgente', 'عاجل') },
+                  ]}
+                />
+                <LabelInput type="number" label={L('Cost (DZD)', 'Coût (DA)', 'التكلفة (دج)')} value={estimatedCostDzd} onChange={setEstimatedCostDzd} />
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <LabelInput label={L('Vendor Name', 'Prestataire', 'المقاول')} value={vendorName} onChange={setVendorName} />
-              <LabelInput label={L('Vendor Phone', 'Tél. Prestataire', 'هاتف المقاول')} value={vendorPhone} onChange={setVendorPhone} />
-            </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">
-                {L('Save Ticket', 'Enregistrer Ticket', 'حفظ التذكرة')}
-              </AtriumButton>
+            <div className="border-t border-[var(--atr-divider)] pt-3">
+              <button
+                type="button"
+                aria-expanded={showVendorSection}
+                onClick={() => setShowVendorSection((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-3 py-1.5 text-start cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="t-small font-semibold text-[var(--ink)]">
+                    {L('Vendor & Contractor (Optional)', 'Prestataire & Contact (Optionnel)', 'المقاول والاتصال (اختياري)')}
+                  </div>
+                  {!showVendorSection && (
+                    <div className="t-cap text-[var(--muted)] truncate">
+                      {formatDisclosureSummary(
+                        [
+                          { label: L('Vendor', 'Prestataire', 'المقاول'), value: vendorName },
+                          { label: L('Phone', 'Tél', 'الهاتف'), value: vendorPhone },
+                        ],
+                        L('No vendor assigned yet', 'Aucun prestataire renseigné', 'لم يُحدد مقاول بعد')
+                      )}
+                    </div>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showVendorSection ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {showVendorSection && (
+                <div className="grid grid-cols-2 gap-3 pt-3">
+                  <LabelInput label={L('Vendor Name', 'Prestataire', 'المقاول')} value={vendorName} onChange={setVendorName} />
+                  <LabelInput label={L('Vendor Phone', 'Tél. Prestataire', 'هاتف المقاول')} value={vendorPhone} onChange={setVendorPhone} />
+                </div>
+              )}
             </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </AtriumButton>
+            <AtriumButton type="submit" form="maintenance-ticket-form" variant="primary" size="sm">
+              {L('Save Ticket', 'Enregistrer Ticket', 'حفظ التذكرة')}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
     </ScreenPod>

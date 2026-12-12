@@ -176,12 +176,18 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-5 max-h-[92vh] overflow-y-auto"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scale size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <h2 className="t-card font-semibold text-[var(--ink)]">
+        {/* Pinned Header */}
+        <div className="shrink-0 flex items-center justify-between gap-3 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0">
+            <div
+              data-sq="tile"
+              className="w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
+            >
+              <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <h2 className="t-dialog text-[var(--ink)] truncate m-0">
               {isAr ? 'قيد محاسبي مزدوج (SCF 07-11)' : isEn ? 'New Double-Entry SCF Journal' : 'Nouvelle Écriture Comptable SCF'}
             </h2>
           </div>
@@ -189,160 +195,175 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
-            className="p-1.5 rounded-lg text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)] cursor-pointer shrink-0"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <FiscalDateWarningBanner dateIso={entryDate} compact />
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <LabelSelect
-              label={isAr ? 'دفتر اليومية' : isEn ? 'Journal' : 'Journal'}
-              value={journalCode}
-              onChange={(v) => setJournalCode(v as ScfJournalCode)}
-              options={[
-                { value: 'OD', label: 'OD · Opérations Diverses' },
-                { value: 'VE', label: 'VE · Ventes' },
-                { value: 'AC', label: 'AC · Achats' },
-                { value: 'BQ', label: 'BQ · Banque' },
-                { value: 'CA', label: 'CA · Caisse' },
-                { value: 'PA', label: 'PA · Paie' },
-                { value: 'ST', label: 'ST · Stocks' },
-              ]}
-            />
-            <LabelInput
-              type="date"
-              label={isAr ? 'التاريخ' : isEn ? 'Entry Date' : 'Date comptable'}
-              value={entryDate}
-              onChange={setEntryDate}
-              required
-            />
-            <LabelInput
-              label={isAr ? 'المرجع' : isEn ? 'Reference' : 'Réf. Pièce'}
-              placeholder="FAC-2026-001"
-              value={pieceRef}
-              onChange={setPieceRef}
-            />
-            <LabelSelect
-              label={isAr ? 'العملة' : isEn ? 'Currency' : 'Devise'}
-              value={currency}
-              onChange={(v) => setCurrency(v as UnifiedCurrency)}
-              options={[
-                { value: 'DZD', label: 'DZD' },
-                { value: 'EUR', label: 'EUR' },
-                { value: 'USD', label: 'USD' },
-              ]}
-            />
-          </div>
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 flex flex-col overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-y-auto px-[var(--modal-pad,24px)] py-[var(--s4,16px)] flex flex-col gap-[var(--s4,16px)]">
+            <FiscalDateWarningBanner dateIso={entryDate} compact />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className={currency !== 'DZD' ? 'sm:col-span-2' : 'sm:col-span-3'}>
+            {/* Journal Header Metadata */}
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-[var(--s3,12px)]">
+              <LabelSelect
+                label={isAr ? 'دفتر اليومية' : isEn ? 'Journal' : 'Journal'}
+                value={journalCode}
+                onChange={(v) => setJournalCode(v as ScfJournalCode)}
+                options={[
+                  { value: 'OD', label: 'OD · Opérations Diverses' },
+                  { value: 'VE', label: 'VE · Ventes' },
+                  { value: 'AC', label: 'AC · Achats' },
+                  { value: 'BQ', label: 'BQ · Banque' },
+                  { value: 'CA', label: 'CA · Caisse' },
+                  { value: 'PA', label: 'PA · Paie' },
+                  { value: 'ST', label: 'ST · Stocks' },
+                ]}
+              />
               <LabelInput
-                label={isAr ? 'البيان *' : isEn ? 'Description *' : 'Libellé de l’écriture *'}
-                placeholder={isAr ? 'بيان العملية...' : isEn ? 'Transaction narrative...' : 'Ex: Régularisation TVA ou honoraires'}
-                value={libelle}
-                onChange={setLibelle}
+                type="date"
+                label={isAr ? 'التاريخ' : isEn ? 'Entry Date' : 'Date comptable'}
+                value={entryDate}
+                onChange={setEntryDate}
                 required
               />
-            </div>
-            {currency !== 'DZD' && (
               <LabelInput
-                type="number"
-                step="0.0001"
-                label={isAr ? 'سعر الصرف' : isEn ? `FX Rate (${currency}→DZD)` : `Taux (${currency}→DZD)`}
-                value={fxRateStr}
-                onChange={setFxRateStr}
+                label={isAr ? 'المرجع' : isEn ? 'Reference' : 'Réf. Pièce'}
+                placeholder="FAC-2026-001"
+                value={pieceRef}
+                onChange={setPieceRef}
               />
+              <LabelSelect
+                label={isAr ? 'العملة' : isEn ? 'Currency' : 'Devise'}
+                value={currency}
+                onChange={(v) => setCurrency(v as UnifiedCurrency)}
+                options={[
+                  { value: 'DZD', label: 'DZD' },
+                  { value: 'EUR', label: 'EUR' },
+                  { value: 'USD', label: 'USD' },
+                ]}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)]">
+              <div className={currency !== 'DZD' ? 'sm:col-span-2' : 'sm:col-span-3'}>
+                <LabelInput
+                  label={isAr ? 'البيان *' : isEn ? 'Description *' : 'Libellé de l’écriture *'}
+                  placeholder={isAr ? 'بيان العملية...' : isEn ? 'Transaction narrative...' : 'Ex: Régularisation TVA ou honoraires'}
+                  value={libelle}
+                  onChange={setLibelle}
+                  required
+                />
+              </div>
+              {currency !== 'DZD' && (
+                <LabelInput
+                  type="number"
+                  step="0.0001"
+                  label={isAr ? 'سعر الصرف' : isEn ? `FX Rate (${currency}→DZD)` : `Taux (${currency}→DZD)`}
+                  value={fxRateStr}
+                  onChange={setFxRateStr}
+                />
+              )}
+            </div>
+
+            {/* Double-Entry Lines */}
+            <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+              <div className="flex items-center justify-between">
+                <span className="t-small font-semibold text-[var(--ink)]">
+                  {isAr ? 'أسطر القيد' : isEn ? 'Journal Lines' : 'Lignes comptables'}
+                </span>
+                <AtriumButton type="button" variant="outline" size="xs" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleAddLine}>
+                  {isAr ? 'إضافة سطر' : isEn ? 'Add Line' : 'Ajouter une ligne'}
+                </AtriumButton>
+              </div>
+
+              <div className="flex flex-col gap-[var(--s2,8px)]">
+                {lines.map((line, index) => (
+                  <div
+                    key={line.key}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-[var(--s2,8px)] items-end bg-[var(--panel)] p-2.5 rounded-xl border border-[var(--atr-line)]"
+                  >
+                    <div className="sm:col-span-5">
+                      <LabelSelect
+                        label={index === 0 ? (isAr ? 'الحساب' : isEn ? 'Account' : 'Compte SCF') : undefined}
+                        value={line.accountCode}
+                        onChange={(v) => handleUpdateLine(line.key, { accountCode: v })}
+                        options={accountOptions}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <LabelInput
+                        label={index === 0 ? (isAr ? 'الطرف' : isEn ? 'Party' : 'Tiers') : undefined}
+                        placeholder={isAr ? 'اختياري' : 'Optionnel'}
+                        value={line.partyName}
+                        onChange={(v) => handleUpdateLine(line.key, { partyName: v })}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <LabelInput
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        label={index === 0 ? (isAr ? 'مدين' : isEn ? 'Debit' : 'Débit') : undefined}
+                        placeholder="0.00"
+                        value={line.debitStr}
+                        onChange={(v) =>
+                          handleUpdateLine(line.key, {
+                            debitStr: v,
+                            creditStr: Number(v) > 0 ? '' : line.creditStr,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <LabelInput
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        label={index === 0 ? (isAr ? 'دائن' : isEn ? 'Credit' : 'Crédit') : undefined}
+                        placeholder="0.00"
+                        value={line.creditStr}
+                        onChange={(v) =>
+                          handleUpdateLine(line.key, {
+                            creditStr: v,
+                            debitStr: Number(v) > 0 ? '' : line.debitStr,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        disabled={lines.length <= 2}
+                        onClick={() => handleRemoveLine(line.key)}
+                        aria-label={isAr ? 'حذف' : 'Remove'}
+                        className="p-2 text-[var(--muted)] hover:text-[var(--atr-danger)] disabled:opacity-40 cursor-pointer"
+                      >
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {(submitError || (!validation.isValid && lines.some((l) => l.debitStr || l.creditStr))) && (
+              <div
+                data-testid="scf-balance-error"
+                className="px-3 py-2 rounded-lg border border-rose-500/30 bg-rose-500/12 text-[var(--atr-danger)] t-cap"
+              >
+                {submitError || validation.errorMessage}
+              </div>
             )}
           </div>
 
-          <div className="space-y-2 border-t border-b border-[var(--line)] py-3">
-            <div className="flex items-center justify-between">
-              <span className="t-small font-semibold text-[var(--ink)]">
-                {isAr ? 'أسطر القيد' : isEn ? 'Journal Lines' : 'Lignes comptables'}
-              </span>
-              <AtriumButton type="button" variant="outline" size="xs" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={handleAddLine}>
-                {isAr ? 'إضافة سطر' : isEn ? 'Add Line' : 'Ajouter une ligne'}
-              </AtriumButton>
-            </div>
-
-            <div className="space-y-2">
-              {lines.map((line, index) => (
-                <div
-                  key={line.key}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-[var(--panel)] p-2.5 rounded-lg"
-                >
-                  <div className="sm:col-span-5">
-                    <LabelSelect
-                      label={index === 0 ? (isAr ? 'الحساب' : isEn ? 'Account' : 'Compte SCF') : undefined}
-                      value={line.accountCode}
-                      onChange={(v) => handleUpdateLine(line.key, { accountCode: v })}
-                      options={accountOptions}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <LabelInput
-                      label={index === 0 ? (isAr ? 'الطرف' : isEn ? 'Party' : 'Tiers') : undefined}
-                      placeholder={isAr ? 'اختياري' : 'Optionnel'}
-                      value={line.partyName}
-                      onChange={(v) => handleUpdateLine(line.key, { partyName: v })}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <LabelInput
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      label={index === 0 ? (isAr ? 'مدين' : isEn ? 'Debit' : 'Débit') : undefined}
-                      placeholder="0.00"
-                      value={line.debitStr}
-                      onChange={(v) =>
-                        handleUpdateLine(line.key, {
-                          debitStr: v,
-                          creditStr: Number(v) > 0 ? '' : line.creditStr,
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <LabelInput
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      label={index === 0 ? (isAr ? 'دائن' : isEn ? 'Credit' : 'Crédit') : undefined}
-                      placeholder="0.00"
-                      value={line.creditStr}
-                      onChange={(v) =>
-                        handleUpdateLine(line.key, {
-                          creditStr: v,
-                          debitStr: Number(v) > 0 ? '' : line.debitStr,
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="sm:col-span-1 flex justify-end">
-                    <button
-                      type="button"
-                      disabled={lines.length <= 2}
-                      onClick={() => handleRemoveLine(line.key)}
-                      aria-label={isAr ? 'حذف' : 'Remove'}
-                      className="p-2 text-[var(--muted)] hover:text-[var(--atr-danger)] disabled:opacity-40 cursor-pointer"
-                    >
-                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-[var(--panel)] tabular-nums">
-            <div className="flex flex-wrap items-center gap-4 t-small">
+          {/* Pinned Equilibrium Readout + Actions */}
+          <div className="shrink-0 border-t border-[var(--atr-divider)] bg-[var(--pod)] px-[var(--modal-pad,24px)] py-[var(--s3,12px)] flex flex-wrap items-center justify-between gap-[var(--s3,12px)] tabular-nums">
+            <div className="flex flex-wrap items-center gap-[var(--s4,16px)] t-small">
               <span>
                 <span className="text-[var(--muted)] me-1.5">
-                  {isAr ? 'مجموع المدين:' : isEn ? 'Total Debit:' : 'Total Débit :'}
+                  {isAr ? 'مجموع المدين:' : isEn ? 'Debit:' : 'Débit :'}
                 </span>
                 <strong className="text-[var(--ink)]">
                   {formatMoney(centimesToDzd(validation.totalDebitCentimes), language)}
@@ -350,52 +371,36 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
               </span>
               <span>
                 <span className="text-[var(--muted)] me-1.5">
-                  {isAr ? 'مجموع الدائن:' : isEn ? 'Total Credit:' : 'Total Crédit :'}
+                  {isAr ? 'مجموع الدائن:' : isEn ? 'Credit:' : 'Crédit :'}
                 </span>
                 <strong className="text-[var(--ink)]">
                   {formatMoney(centimesToDzd(validation.totalCreditCentimes), language)}
                 </strong>
               </span>
+              <span className={`font-semibold inline-flex items-center gap-1.5 ${validation.isValid ? 'text-[var(--ok-fg)]' : 'text-[var(--atr-danger)]'}`}>
+                {validation.isValid ? (
+                  <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />
+                )}
+                <span>Δ = {centimesToDzd(Math.abs(validation.deltaCentimes)).toFixed(2)} DA</span>
+              </span>
             </div>
-            <div className="flex items-center gap-1.5 t-small font-semibold">
-              {validation.isValid ? (
-                <span className="text-[var(--ok-fg)] inline-flex items-center gap-1.5">
-                  <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
-                  <span>Δ = 0.00 DA</span>
-                </span>
-              ) : (
-                <span className="text-[var(--atr-danger)] inline-flex items-center gap-1.5">
-                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
-                  <span>
-                    Δ = {centimesToDzd(Math.abs(validation.deltaCentimes)).toFixed(2)} DA
-                  </span>
-                </span>
-              )}
-            </div>
-          </div>
 
-          {(submitError || (!validation.isValid && lines.some((l) => l.debitStr || l.creditStr))) && (
-            <div
-              data-testid="scf-balance-error"
-              className="px-3 py-2 rounded-lg border border-rose-500/30 bg-rose-500/12 text-[var(--atr-danger)] t-cap"
-            >
-              {submitError || validation.errorMessage}
+            <div className="flex items-center gap-[var(--s2,8px)] ms-auto">
+              <AtriumButton type="button" variant="ghost" size="sm" onClick={onClose}>
+                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+              </AtriumButton>
+              <AtriumButton
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={!validation.isValid}
+                data-testid="scf-submit-entry-btn"
+              >
+                {isAr ? 'ترحيل القيد' : isEn ? 'Validate & Post' : 'Valider & Comptabiliser'}
+              </AtriumButton>
             </div>
-          )}
-
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <AtriumButton type="button" variant="ghost" size="sm" onClick={onClose}>
-              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-            </AtriumButton>
-            <AtriumButton
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={!validation.isValid}
-              data-testid="scf-submit-entry-btn"
-            >
-              {isAr ? 'ترحيل القيد' : isEn ? 'Validate & Post' : 'Valider & Comptabiliser'}
-            </AtriumButton>
           </div>
         </form>
       </div>

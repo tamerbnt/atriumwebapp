@@ -1024,7 +1024,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                 ? "Dès validation, un badge NFC unique sera attribué, le dossier sera approuvé et l'adhérent actif immédiatement."
                 : 'Upon confirmation, a unique NFC card credential will be generated automatically, the lead will be marked Approved, and the member will be enrolled immediately.'}
             </div>
-            <div className="flex items-center justify-end gap-3 pt-3">
+            <div className="flex items-center justify-end gap-3 pt-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
               <AtriumButton type="button" variant="ghost" onClick={() => setConversionLead(null)}>
                 <span>{t('action_cancel', language)}</span>
               </AtriumButton>

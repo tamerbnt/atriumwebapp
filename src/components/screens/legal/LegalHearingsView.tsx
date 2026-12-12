@@ -1523,12 +1523,12 @@ export const LegalHearingsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5"
+          className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)]"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <div className="flex items-center gap-2">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5 min-w-0">
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Gavel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {isAr
                   ? 'برمجة جلسة جديدة برول المحكمة'
                   : 'Inscrire une Audience Judiciaire'}
@@ -1539,13 +1539,17 @@ export const LegalHearingsView: React.FC<any> = () => {
               data-no-liquid="true"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={() => setIsNewHearingModalOpen(false)}
-              className="p-2 rounded-full hover:bg-[var(--hover)] text-[var(--muted)] cursor-pointer"
+              className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] cursor-pointer"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
-          <form onSubmit={handleCreateHearing} className="space-y-4">
+          <form
+            id="legal-hearing-form"
+            onSubmit={handleCreateHearing}
+            className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4"
+          >
             <LabelSelect
               label={isAr ? 'ملف القضية المعنية' : 'Dossier Contentieux Associé'}
               value={formMatterId}
@@ -1577,7 +1581,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                 data-sq="card"
                 className="p-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-2"
               >
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
                 <span>
                   {isAr
                     ? `تاريخ عطلة (${hearingDateCheck.reason}) — سيتم ترحيل الجلسة تلقائياً إلى ${hearingDateCheck.adjustedDate}`
@@ -1586,68 +1590,72 @@ export const LegalHearingsView: React.FC<any> = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                label={isAr ? 'المحكمة / المجلس' : 'Juridiction / Tribunal'}
-                value={formCourtName}
-                onChange={setFormCourtName}
-                required
-              />
-              <LabelInput
-                label={isAr ? 'قاعة الجلسة' : "Salle d'Audience"}
-                value={formCourtRoom}
-                onChange={setFormCourtRoom}
-                required
-              />
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  label={isAr ? 'المحكمة / المجلس' : 'Juridiction / Tribunal'}
+                  value={formCourtName}
+                  onChange={setFormCourtName}
+                  required
+                />
+                <LabelInput
+                  label={isAr ? 'قاعة الجلسة' : "Salle d'Audience"}
+                  value={formCourtRoom}
+                  onChange={setFormCourtRoom}
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  label={isAr ? 'الغرفة المختصة' : 'Chambre / Section'}
+                  value={formChamber}
+                  onChange={setFormChamber}
+                  required
+                />
+                <LabelInput
+                  label={isAr ? 'القاضي رئيس الجلسة' : 'Président du Siège'}
+                  value={formBenchJudge}
+                  onChange={setFormBenchJudge}
+                  required
+                />
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
               <LabelInput
-                label={isAr ? 'الغرفة المختصة' : 'Chambre / Section'}
-                value={formChamber}
-                onChange={setFormChamber}
+                label={isAr ? 'الهدف الإجرائي من الجلسة' : 'Démarche & Objet (Plaidoirie, RPP, etc.)'}
+                value={formPurpose}
+                onChange={setFormPurpose}
                 required
               />
-              <LabelInput
-                label={isAr ? 'القاضي رئيس الجلسة' : 'Président du Siège'}
-                value={formBenchJudge}
-                onChange={setFormBenchJudge}
-                required
+
+              <LabelSelect
+                label={isAr ? 'رمز التأجيل الافتراضي' : 'Code de Renvoi Initiale'}
+                value={formPostponementCode}
+                onChange={(val) => setFormPostponementCode(extractStr(val))}
+                options={[
+                  { value: 'RPP', label: 'RPP - Renvoi Pour Pièces' },
+                  { value: 'RPO', label: 'RPO - Renvoi Pour Observations' },
+                  { value: 'DELIB', label: 'DELIB - Mise en Délibéré' },
+                  { value: 'JUG', label: 'JUG - Rendu de Jugement' },
+                ]}
               />
-            </div>
-
-            <LabelInput
-              label={isAr ? 'الهدف الإجرائي من الجلسة' : 'Démarche & Objet (Plaidoirie, RPP, etc.)'}
-              value={formPurpose}
-              onChange={setFormPurpose}
-              required
-            />
-
-            <LabelSelect
-              label={isAr ? 'رمز التأجيل الافتراضي' : 'Code de Renvoi Initiale'}
-              value={formPostponementCode}
-              onChange={(val) => setFormPostponementCode(extractStr(val))}
-              options={[
-                { value: 'RPP', label: 'RPP - Renvoi Pour Pièces' },
-                { value: 'RPO', label: 'RPO - Renvoi Pour Observations' },
-                { value: 'DELIB', label: 'DELIB - Mise en Délibéré' },
-                { value: 'JUG', label: 'JUG - Rendu de Jugement' },
-              ]}
-            />
-
-            <div className="pt-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-3">
-              <AtriumButton
-                variant="outline"
-                type="button"
-                onClick={() => setIsNewHearingModalOpen(false)}
-              >
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </AtriumButton>
-              <AtriumButton variant="primary" type="submit">
-                {isAr ? 'تسجيل وحفظ برول المحكمة' : 'Inscrire au Rôle'}
-              </AtriumButton>
             </div>
           </form>
+
+          <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2">
+            <AtriumButton
+              variant="secondary"
+              type="button"
+              onClick={() => setIsNewHearingModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </AtriumButton>
+            <AtriumButton variant="primary" type="submit" form="legal-hearing-form">
+              {isAr ? 'تسجيل وحفظ برول المحكمة' : 'Inscrire au Rôle'}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
     </div>

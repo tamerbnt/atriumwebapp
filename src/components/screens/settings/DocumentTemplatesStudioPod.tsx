@@ -12,6 +12,10 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import {
+  formatDisclosureSummary,
+  resolveInitialDisclosureState,
+} from '../../../utils/modalDisclosure';
 import { useBusinessTemplatesCatalog } from '../../../hooks/useOrganizationGovernance';
 import {
   selectCurrentBusinessConfigFromState,
@@ -162,6 +166,8 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [editorTemplate, setEditorTemplate] = useState<PlatformPrintTemplate | null>(null);
   const [editorIsNew, setEditorIsNew] = useState(false);
+  const [showTplLegal, setShowTplLegal] = useState(false);
+  const [showTplNotes, setShowTplNotes] = useState(false);
 
   useEffect(() => {
     setViewMode(initialView);
@@ -205,12 +211,28 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
 
   const openCloneOrCreate = (baseTemplate: PlatformPrintTemplate, asNew: boolean) => {
     setEditorIsNew(asNew);
-    setEditorTemplate({
+    const nextTpl = {
       ...baseTemplate,
       name: asNew
         ? `${(baseTemplate.name || baseTemplate.docTypeKey || baseTemplate.docType).replace(/\s*\(.*\)$/, '')} — ${L('Custom', 'Personnalisé', 'مخصص')}`
         : baseTemplate.name || baseTemplate.docTypeKey || baseTemplate.docType,
+    };
+    setEditorTemplate(nextTpl);
+    const initial = resolveInitialDisclosureState({
+      isEdit: !asNew,
+      sections: [
+        {
+          id: 'notes',
+          hasData: Boolean(
+            nextTpl.headerNote ||
+              nextTpl.watermarkText ||
+              nextTpl.footerNote
+          ),
+        },
+      ],
     });
+    setShowTplLegal(false);
+    setShowTplNotes(Boolean(initial.notes));
   };
 
   const handleSaveEditor = (e: React.FormEvent) => {
@@ -536,14 +558,17 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
         maxWidth="5xl"
       >
         {editorTemplate && (
-          <form onSubmit={handleSaveEditor} className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form id="doc-template-editor-form" onSubmit={handleSaveEditor} className="flex flex-col gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Left: Structured Controls */}
-            <div className="lg:col-span-6 flex flex-col gap-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="lg:col-span-6 flex flex-col gap-[var(--s4,16px)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
                 <LabelInput
                   label={L('Template Name', 'Nom du modèle', 'اسم القالب')}
                   value={editorTemplate.name || ''}
                   onChange={(val) => setEditorTemplate((p) => (p ? { ...p, name: val } : p))}
+                  height={40}
+                  corner={12}
                 />
                 <LabelSelect
                   label={L('Paper Format', 'Format papier', 'حجم الورق')}
@@ -553,6 +578,8 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                       p ? { ...p, paperFormat: val as PrintTemplatePaperFormat } : p
                     )
                   }
+                  height={40}
+                  corner={12}
                   options={[
                     { value: 'a4', label: 'A4 Standard (210×297 mm)' },
                     ...(capabilities.allows80mmThermal
@@ -597,94 +624,15 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                 </div>
               </div>
 
-              {/* Legal Identifiers Checkboxes */}
-              <div className="flex flex-col gap-1.5">
-                <span className="t-cap text-[var(--text-2)] font-medium">
-                  {L('Printed Legal Identifiers', 'Identifiants légaux affichés', 'المعرفات القانونية المطبوعة')}
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {LEGAL_ID_OPTIONS.map((opt) => {
-                    const selected = (editorTemplate.visibleLegalIds || []).includes(opt.key);
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() =>
-                          setEditorTemplate((p) => {
-                            if (!p) return p;
-                            const curr = p.visibleLegalIds || [];
-                            const next = curr.includes(opt.key)
-                              ? curr.filter((k) => k !== opt.key)
-                              : [...curr, opt.key];
-                            return { ...p, visibleLegalIds: next };
-                          })
-                        }
-                        className={`px-2 py-1 rounded-[8px] t-cap font-medium border cursor-pointer ${
-                          selected
-                            ? 'bg-[var(--pri)] text-[var(--on-pri)] border-[var(--pri)]'
-                            : 'bg-[var(--panel)] text-[var(--muted)] border-[var(--line)]'
-                        }`}
-                      >
-                        {isAr ? opt.ar : isFr ? opt.fr : opt.en}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Visible Table Columns */}
-              <div className="flex flex-col gap-1.5">
-                <span className="t-cap text-[var(--muted)] font-medium">
-                  {L('Line Item Columns', 'Colonnes lignes document', 'أعمدة الجدول')}
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {ALL_PRINT_COLUMNS.map((col) => {
-                    const selected = (editorTemplate.visibleColumns || ALL_PRINT_COLUMNS).includes(col);
-                    return (
-                      <button
-                        key={col}
-                        type="button"
-                        onClick={() =>
-                          setEditorTemplate((p) => {
-                            if (!p) return p;
-                            const curr = p.visibleColumns || [...ALL_PRINT_COLUMNS];
-                            const next = curr.includes(col)
-                              ? curr.filter((c) => c !== col)
-                              : [...curr, col];
-                            return { ...p, visibleColumns: next };
-                          })
-                        }
-                        className={`px-2 py-1 rounded-[8px] t-cap font-medium border cursor-pointer ${
-                          selected
-                            ? 'bg-[var(--hero)] text-[var(--hero-t)] border-[var(--hero)]'
-                            : 'bg-[var(--panel)] text-[var(--muted)] border-[var(--line)]'
-                        }`}
-                      >
-                        {isAr ? COLUMN_LABELS[col].ar : isFr ? COLUMN_LABELS[col].fr : COLUMN_LABELS[col].en}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Structured Toggles */}
-              <div className="grid grid-cols-2 gap-2">
+              {/* Essential Layout Toggles */}
+              <div className="grid grid-cols-2 gap-2 pt-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
                 {(
                   [
                     ['showLogo', L('Logo', 'Logo', 'الشعار')],
                     ['showCompanyAddress', L('Address & Contact', 'Adresse & Tél', 'العنوان والهاتف')],
-                    ['showClientFiscalIds', L('Client NIF/RC', 'NIF/RC Client', 'معرفات الزبون')],
                     ['showQr', L('QR Verification', 'Code QR', 'رمز QR')],
                     ['showStamp', L('Company Stamp', 'Cachet', 'الختم')],
                     ['showSignature', L('Signatures', 'Signatures', 'التوقيعات')],
-                    ...(currentBusinessConfig.applyTimbreFiscal !== false || editorTemplate.showTimbreFiscal
-                      ? ([['showTimbreFiscal', L('Cash Timbre', 'Timbre espèces', 'الطابع النقدي')]] as const)
-                      : []),
-                    ...(orgContext.supportsRetenueGarantie || editorTemplate.showRetenueGarantie
-                      ? ([['showRetenueGarantie', L('Retenue Garantie', 'Retenue garantie', 'اقتطاع الضمان')]] as const)
-                      : []),
-                    ['showAmountInWords', L('Amount in Words', 'Arrêté en lettres', 'المبلغ بالحروف')],
-                    ['respectIfuZeroTva', L('IFU Auto 0% TVA', 'TVA 0% si IFU', 'إعفاء TVA عند IFU')],
                   ] as const
                 ).map(([field, label]) => (
                   <div
@@ -703,27 +651,208 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabelInput
-                  label={L('Header Note', 'Mention en-tête', 'ملاحظة الترويسة')}
-                  value={editorTemplate.headerNote || ''}
-                  onChange={(val) => setEditorTemplate((p) => (p ? { ...p, headerNote: val } : p))}
-                />
-                <LabelInput
-                  label={L('Watermark (optional)', 'Filigrane (optionnel)', 'علامة مائية')}
-                  value={editorTemplate.watermarkText || ''}
-                  onChange={(val) =>
-                    setEditorTemplate((p) => (p ? { ...p, watermarkText: val } : p))
-                  }
-                  placeholder="EX: DUPLICATA"
-                />
+              {/* Progressive Disclosure 1: Legal Identifiers, Columns & Fiscal Rules */}
+              <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+                <button
+                  type="button"
+                  aria-expanded={showTplLegal}
+                  onClick={() => setShowTplLegal((v) => !v)}
+                  className="flex items-center justify-between gap-2 w-full text-start cursor-pointer group"
+                >
+                  <div className="flex flex-col min-w-0">
+                    <span className="t-cap uppercase tracking-wide text-[var(--ink)] font-semibold group-hover:text-[var(--brand-text)] transition-colors">
+                      {L('Legal IDs, Columns & Fiscal Options', 'Mentions légales, colonnes & fiscalité', 'المعرفات القانونية والأعمدة والخيارات الضريبية')}
+                    </span>
+                    {!showTplLegal && (
+                      <span className="t-cap text-[var(--muted)] truncate">
+                        {formatDisclosureSummary(
+                          [
+                            `${(editorTemplate.visibleLegalIds || []).length} ${L('IDs', 'identifiants', 'معرفات')}`,
+                            `${(editorTemplate.visibleColumns || ALL_PRINT_COLUMNS).length} ${L('columns', 'colonnes', 'أعمدة')}`,
+                            editorTemplate.showTimbreFiscal ? L('Timbre', 'Timbre', 'طابع') : null,
+                            editorTemplate.showAmountInWords ? L('Words', 'En lettres', 'بالحروف') : null,
+                          ],
+                          L('Default DGI columns', 'Colonnes DGI standard', 'أعمدة افتراضية')
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  <ChevronDown
+                    size={16}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className={`shrink-0 text-[var(--muted)] transition-transform ${showTplLegal ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showTplLegal && (
+                  <div className="flex flex-col gap-[var(--s3,12px)]">
+                    <div className="flex flex-col gap-1.5">
+                      <span className="t-cap text-[var(--text-2)] font-medium">
+                        {L('Printed Legal Identifiers', 'Identifiants légaux affichés', 'المعرفات القانونية المطبوعة')}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {LEGAL_ID_OPTIONS.map((opt) => {
+                          const selected = (editorTemplate.visibleLegalIds || []).includes(opt.key);
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() =>
+                                setEditorTemplate((p) => {
+                                  if (!p) return p;
+                                  const curr = p.visibleLegalIds || [];
+                                  const next = curr.includes(opt.key)
+                                    ? curr.filter((k) => k !== opt.key)
+                                    : [...curr, opt.key];
+                                  return { ...p, visibleLegalIds: next };
+                                })
+                              }
+                              className={`px-2 py-1 rounded-[8px] t-cap font-medium border cursor-pointer ${
+                                selected
+                                  ? 'bg-[var(--pri)] text-[var(--on-pri)] border-[var(--pri)]'
+                                  : 'bg-[var(--panel)] text-[var(--muted)] border-[var(--line)]'
+                              }`}
+                            >
+                              {isAr ? opt.ar : isFr ? opt.fr : opt.en}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <span className="t-cap text-[var(--muted)] font-medium">
+                        {L('Line Item Columns', 'Colonnes lignes document', 'أعمدة الجدول')}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ALL_PRINT_COLUMNS.map((col) => {
+                          const selected = (editorTemplate.visibleColumns || ALL_PRINT_COLUMNS).includes(col);
+                          return (
+                            <button
+                              key={col}
+                              type="button"
+                              onClick={() =>
+                                setEditorTemplate((p) => {
+                                  if (!p) return p;
+                                  const curr = p.visibleColumns || [...ALL_PRINT_COLUMNS];
+                                  const next = curr.includes(col)
+                                    ? curr.filter((c) => c !== col)
+                                    : [...curr, col];
+                                  return { ...p, visibleColumns: next };
+                                })
+                              }
+                              className={`px-2 py-1 rounded-[8px] t-cap font-medium border cursor-pointer ${
+                                selected
+                                  ? 'bg-[var(--hero)] text-[var(--hero-t)] border-[var(--hero)]'
+                                  : 'bg-[var(--panel)] text-[var(--muted)] border-[var(--line)]'
+                              }`}
+                            >
+                              {isAr ? COLUMN_LABELS[col].ar : isFr ? COLUMN_LABELS[col].fr : COLUMN_LABELS[col].en}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          ['showClientFiscalIds', L('Client NIF/RC', 'NIF/RC Client', 'معرفات الزبون')],
+                          ...(currentBusinessConfig.applyTimbreFiscal !== false || editorTemplate.showTimbreFiscal
+                            ? ([['showTimbreFiscal', L('Cash Timbre', 'Timbre espèces', 'الطابع النقدي')]] as const)
+                            : []),
+                          ...(orgContext.supportsRetenueGarantie || editorTemplate.showRetenueGarantie
+                            ? ([['showRetenueGarantie', L('Retenue Garantie', 'Retenue garantie', 'اقتطاع الضمان')]] as const)
+                            : []),
+                          ['showAmountInWords', L('Amount in Words', 'Arrêté en lettres', 'المبلغ بالحروف')],
+                          ['respectIfuZeroTva', L('IFU Auto 0% TVA', 'TVA 0% si IFU', 'إعفاء TVA عند IFU')],
+                        ] as const
+                      ).map(([field, label]) => (
+                        <div
+                          key={field}
+                          className="flex items-center justify-between px-2.5 py-1.5 rounded-[10px] bg-[var(--panel)] border border-[var(--line)]"
+                        >
+                          <span className="t-cap text-[var(--ink)]">{label}</span>
+                          <LiveSwitch
+                            checked={Boolean(editorTemplate[field])}
+                            onCheckedChange={(val) =>
+                              setEditorTemplate((p) => (p ? { ...p, [field]: val } : p))
+                            }
+                            aria-label={label}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <LabelInput
-                label={L('Footer Legal Note', 'Mention pied de page', 'تذييل قانوني')}
-                value={editorTemplate.footerNote || ''}
-                onChange={(val) => setEditorTemplate((p) => (p ? { ...p, footerNote: val } : p))}
-              />
+              {/* Progressive Disclosure 2: Header/Footer Notes & Watermark */}
+              <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]">
+                <button
+                  type="button"
+                  aria-expanded={showTplNotes}
+                  onClick={() => setShowTplNotes((v) => !v)}
+                  className="flex items-center justify-between gap-2 w-full text-start cursor-pointer group"
+                >
+                  <div className="flex flex-col min-w-0">
+                    <span className="t-cap uppercase tracking-wide text-[var(--ink)] font-semibold group-hover:text-[var(--brand-text)] transition-colors">
+                      {L('Custom Notes & Watermark', 'Mentions & filigrane', 'الملاحظات والعلامة المائية')}
+                    </span>
+                    {!showTplNotes && (
+                      <span className="t-cap text-[var(--muted)] truncate">
+                        {formatDisclosureSummary(
+                          [
+                            editorTemplate.watermarkText ? `WM: ${editorTemplate.watermarkText}` : null,
+                            editorTemplate.headerNote ? L('Header note', 'En-tête', 'ملاحظة الترويسة') : null,
+                            editorTemplate.footerNote ? L('Footer note', 'Pied de page', 'تذييل قانوني') : null,
+                          ],
+                          L('Optional header, footer & watermark', 'En-tête, pied de page et filigrane', 'ملاحظات اختيارية وعلامة مائية')
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  <ChevronDown
+                    size={16}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className={`shrink-0 text-[var(--muted)] transition-transform ${showTplNotes ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showTplNotes && (
+                  <div className="flex flex-col gap-[var(--s3,12px)]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
+                      <LabelInput
+                        label={L('Header Note', 'Mention en-tête', 'ملاحظة الترويسة')}
+                        value={editorTemplate.headerNote || ''}
+                        onChange={(val) => setEditorTemplate((p) => (p ? { ...p, headerNote: val } : p))}
+                        height={40}
+                        corner={12}
+                      />
+                      <LabelInput
+                        label={L('Watermark (optional)', 'Filigrane (optionnel)', 'علامة مائية')}
+                        value={editorTemplate.watermarkText || ''}
+                        onChange={(val) =>
+                          setEditorTemplate((p) => (p ? { ...p, watermarkText: val } : p))
+                        }
+                        placeholder="EX: DUPLICATA"
+                        height={40}
+                        corner={12}
+                      />
+                    </div>
+
+                    <LabelInput
+                      label={L('Footer Legal Note', 'Mention pied de page', 'تذييل قانوني')}
+                      value={editorTemplate.footerNote || ''}
+                      onChange={(val) => setEditorTemplate((p) => (p ? { ...p, footerNote: val } : p))}
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Right: Live Scaled Document Preview */}
@@ -891,23 +1020,24 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                   </div>
                 </div>
               </div>
+            </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <AtriumButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setEditorTemplate(null);
-                    setEditorIsNew(false);
-                  }}
-                >
-                  {L('Cancel', 'Annuler', 'إلغاء')}
-                </AtriumButton>
-                <AtriumButton type="submit" size="sm" icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}>
-                  {L('Save Template', 'Enregistrer le modèle', 'حفظ القالب')}
-                </AtriumButton>
-              </div>
+            <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-[var(--s2,8px)]">
+              <AtriumButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setEditorTemplate(null);
+                  setEditorIsNew(false);
+                }}
+              >
+                {L('Cancel', 'Annuler', 'إلغاء')}
+              </AtriumButton>
+              <AtriumButton type="submit" size="sm" icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}>
+                {L('Save Template', 'Enregistrer le modèle', 'حفظ القالب')}
+              </AtriumButton>
             </div>
           </form>
         )}

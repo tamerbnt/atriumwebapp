@@ -1340,12 +1340,22 @@ export const TradingCatalogView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"
         >
-            <h2 className="t-card font-semibold text-[var(--ink)]">
-              {editingProduct ? "Modifier l'Article" : 'Ajouter au Catalogue'}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-3 t-cap">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
+                {editingProduct ? "Modifier l'Article" : 'Ajouter au Catalogue'}
+              </h2>
+              <button
+                type="button"
+                aria-label="Fermer"
+                onClick={() => setModalOpen(false)}
+                className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <X size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+            <form id="trading-catalog-item-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-3 t-cap">
               <LabelInput
                 label="Désignation Commerciale *"
                 placeholder="Ex: Ciment Portland CPJ-42.5"
@@ -1378,7 +1388,7 @@ export const TradingCatalogView: React.FC = () => {
                   ]}
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[var(--atr-divider)]">
                 <LabelInput
                   type="number"
                   label="Prix Vente HT (DA) *"
@@ -1407,15 +1417,15 @@ export const TradingCatalogView: React.FC = () => {
                   ]}
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setModalOpen(false)}>
-                  Annuler
-                </AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm">
-                  Enregistrer
-                </AtriumButton>
-              </div>
             </form>
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setModalOpen(false)}>
+                Annuler
+              </AtriumButton>
+              <AtriumButton type="submit" form="trading-catalog-item-form" variant="primary" size="sm">
+                Enregistrer
+              </AtriumButton>
+            </div>
         </div>
       </KineticModalShell>
 
@@ -1429,12 +1439,22 @@ export const TradingCatalogView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"
         >
-          <h2 className="t-card font-semibold text-[var(--ink)]">
-            {editingPriceList ? 'Modifier Grille Tarifaire' : 'Nouvelle Grille Tarifaire'}
-          </h2>
-          <form onSubmit={handleSubmitPriceList} className="space-y-4 t-cap">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
+              {editingPriceList ? 'Modifier Grille Tarifaire' : 'Nouvelle Grille Tarifaire'}
+            </h2>
+            <button
+              type="button"
+              aria-label="Fermer"
+              onClick={() => setPriceListModalOpen(false)}
+              className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+          <form id="trading-price-list-form" onSubmit={handleSubmitPriceList} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 label="Libellé de la Grille *"
@@ -1501,9 +1521,9 @@ export const TradingCatalogView: React.FC = () => {
                   Ajouter ligne
                 </AtriumButton>
               </div>
-              <div className="space-y-2 max-h-60 overflow-y-auto">
+              <div className="space-y-2">
                 {plItems.map((row, idx) => (
-                  <div key={`${row.productId}-${idx}`} className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[var(--panel)] rounded-lg">
+                  <div key={`${row.productId}-${idx}`} data-sq="ctl-sm" data-sq-border="none" className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[var(--panel)]">
                     <div className="col-span-5">
                       <LabelSelect
                         label="Article"
@@ -1583,16 +1603,16 @@ export const TradingCatalogView: React.FC = () => {
                 ))}
               </div>
             </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setPriceListModalOpen(false)}>
-                Annuler
-              </AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">
-                Enregistrer Grille
-              </AtriumButton>
-            </div>
           </form>
+
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setPriceListModalOpen(false)}>
+              Annuler
+            </AtriumButton>
+            <AtriumButton type="submit" form="trading-price-list-form" variant="primary" size="sm">
+              Enregistrer Grille
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
     </div>

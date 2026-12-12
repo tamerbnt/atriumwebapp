@@ -173,7 +173,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
             <span className="t-dialog font-semibold tracking-wide text-white">
               {clinicTitle}
             </span>
-            <span className="px-2.5 py-1 rounded-full t-small font-semibold bg-[#0D9488]/20 text-[#14B8A6]">
+            <span data-sq="ctl-sm" data-sq-border="none" className="px-2.5 py-0.5 t-small font-semibold bg-[#0D9488]/20 text-[#14B8A6]">
               Écran Salle d'Attente
             </span>
           </div>
@@ -250,7 +250,9 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
           </button>
 
           <button
+            type="button"
             onClick={toggleFullscreen}
+            aria-label="Plein Écran"
             className="p-3 rounded-full bg-white/5 border border-white/10 text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             title="Plein Écran"
           >
@@ -258,7 +260,9 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
           </button>
 
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Fermer mode TV"
             className="p-3 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
             title="Quitter le mode TV"
           >
@@ -312,10 +316,10 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
 
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <span className="t-cap px-4 py-2 rounded-full bg-white/10 text-white/70 tabular-nums">
+                    <span data-sq="ctl-sm" data-sq-border="none" className="t-cap px-3 py-1 bg-white/10 text-white/70 tabular-nums">
                       Numéro d'Ordre d'Arrivée
                     </span>
-                    <span className="px-4 py-2 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold t-small flex items-center gap-2">
+                    <span data-sq="ctl-sm" data-sq-border="none" className="px-3 py-1 bg-emerald-500/20 text-emerald-300 font-semibold t-small flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                       Consultation en cours
                     </span>
@@ -442,7 +446,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                   <span className="t-cap text-white/60">Ordre d'Appel Estimé</span>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full t-small tabular-nums font-semibold bg-white/10 text-white">
+              <span data-sq="ctl-sm" data-sq-border="none" className="px-3 py-1 t-small tabular-nums font-semibold bg-white/10 text-white">
                 {waitingQueue.length} en attente
               </span>
             </div>
@@ -471,7 +475,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                           {patient.ticketNumber || `${ticketPrefix}${105 + idx}`}
                         </span>
                         {patient.urgencyLevel === 'Urgence' && (
-                          <span className="px-2 py-1 rounded-full t-small font-semibold bg-red-500/20 text-red-400">
+                          <span data-sq="ctl-sm" data-sq-border="none" className="px-2 py-0.5 t-small font-semibold bg-red-500/20 text-red-400">
                             Urgence
                           </span>
                         )}
