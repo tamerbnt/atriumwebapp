@@ -8,8 +8,9 @@ import './onboardingBackdrop.css';
 export interface OnboardingBackdropProps {
   children: React.ReactNode;
   variant?: 'dark' | 'light';
+  stageMode?: 'auth' | 'flow';
   ribPitch?: number; // 12px to 20px (default: 14)
-  ribOpacity?: number; // 0.05 to 0.35 (default: 0.12)
+  ribOpacity?: number; // optional opacity override (defaults to 1 so mask & rgba drive depth)
   blur?: number; // 2px to 4px (default: 3)
   className?: string;
   dir?: 'ltr' | 'rtl';
@@ -26,28 +27,19 @@ export interface OnboardingBackdropProps {
 /**
  * OnboardingBackdrop
  *
- * Scoped, production-grade 4-layer dark glowing terracotta-orange mesh gradient
- * strictly engineered for Atrium onboarding screens.
+ * Scoped, GPU-cached 4-layer dark glowing terracotta-orange mesh gradient
+ * engineered for 60–120fps performance on Atrium onboarding screens.
  *
- * COLOR PALETTE (Deep obsidian warm base with saturated fiery orange):
- * - --ob-base: #0C0A09 (deep near-black obsidian solid)
- * - --ob-ember: #782307 (deep molten ember transition)
- * - --ob-terracotta: #C4552A (brand anchor for UI and accents)
- * - --ob-orange: #E64A19 (pure saturated fiery orange, zero pale pastel)
- * - --ob-hot: #F4511E (concentrated flame orange hot center)
- * - --ob-peach: #FF7043 (luminous warm orange highlight)
- *
- * LAYERS:
- * 1. Base Layer: Solid deep obsidian warm base (#0C0A09)
- * 2. Mesh Gradient: 3 concentrated glows (lower-left core, upper-right accent, mid accent)
- *    Hot center -> saturated fiery orange -> ember -> transparent with fast falloff and screen blending.
- * 3. Fluted Ribs: 12-20px vertical ribs with soft warm light edge & dark edge, masked to glow
- *    intensity and refracted through a 2-4px backdrop blur.
- * 4. Micro-Grain Dither: 3.5% SVG feTurbulence overlay preventing color banding in dark gradients.
+ * 4-COLOR FIERY ORANGE DEGRADATION (Same vermilion-orange hue axis ~12°-17°):
+ * - Scorched Mahogany Shadow: #2E0D05 (melting into #0C0A09 obsidian base)
+ * - Deep Molten Ember:        #8C2608 (deep furnace body)
+ * - Hero Vermilion-Orange:    #F4511E / #E64A19 (signature Atrium fiery orange)
+ * - Luminous Tangerine Crest: #FF7D52 (radiant focal highlight)
  */
 export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   children,
   variant = 'dark',
+  stageMode = 'auth',
   ribPitch = 14,
   ribOpacity,
   blur = 3,
@@ -55,7 +47,6 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   dir,
   customTokens,
 }) => {
-  // Clamp parameters to their safe verified ranges
   const safeRib = Math.min(Math.max(ribPitch, 12), 20);
   const safeBlur = Math.min(Math.max(blur, 2), 4);
 
@@ -74,28 +65,20 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   return (
     <div
       className={`onboarding-backdrop onboarding-backdrop--${variant} ${className}`}
+      data-stage={stageMode}
       style={styleOverrides}
       dir={dir}
     >
-      {/* LAYER 1 - BASE: Solid Near-Black Warm Base Color (#14110F) */}
+      {/* LAYER 1 - BASE: Solid Near-Black Warm Base Color (#0C0A09) */}
       <div className="onboarding-layer-base" aria-hidden="true" />
 
-      {/* LAYER 2 - MESH GRADIENT: 3 Concentrated Glows (screen blend, 40-54s slow transform drift) */}
-      <div className="onboarding-layer-mesh" aria-hidden="true">
-        {/* Glow 1: Large Lower-Left / Center Radiant Core */}
-        <div className="onboarding-glow glow-lower-core" />
+      {/* LAYER 2 - SINGLE GPU-CACHED 4-COLOR MESH GRADIENT */}
+      <div className="onboarding-layer-mesh" aria-hidden="true" />
 
-        {/* Glow 2: Smaller Upper-Right Luminous Specular Accent */}
-        <div className="onboarding-glow glow-upper-right" />
-
-        {/* Glow 3: Faint Mid Accent */}
-        <div className="onboarding-glow glow-mid-accent" />
-      </div>
-
-      {/* LAYER 3 - FLUTED RIBS: Mask-Tied to Light Areas with 2-4px Optical Refraction */}
+      {/* LAYER 3 - FLUTED RIBS: Smoothly Masked to Light Zones with Zero Hard Cutoff */}
       <div className="onboarding-layer-ribs" aria-hidden="true" />
 
-      {/* LAYER 4 - HIGH-PERFORMANCE STATIC NOISE TEXTURE */}
+      {/* LAYER 4 - LIGHTWEIGHT STATIC MICRO-DITHER */}
       <div className="onboarding-layer-grain pointer-events-none" aria-hidden="true" />
 
       {/* FOREGROUND CONTENT WORKSPACE */}

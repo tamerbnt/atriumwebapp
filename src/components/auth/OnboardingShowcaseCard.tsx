@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface ShowcaseSlide {
   id: string;
@@ -105,7 +105,7 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
             data-sq-border="solid"
             className="relative flex-1 min-h-0 w-full h-full rounded-[var(--r-card,16px)] overflow-hidden bg-[#100D0B] [--sq-stroke:rgba(255,255,255,0.1)] select-none"
           >
-            <AnimatePresence mode="popLayout" initial={false}>
+            <AnimatePresence mode="sync" initial={false}>
               <motion.div
                 key={activeSlide.id}
                 initial={{

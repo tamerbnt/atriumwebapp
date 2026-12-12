@@ -65,6 +65,11 @@ import {
 const PowerOnboardingScreen = React.lazy(() =>
   import('./components/auth/PowerOnboardingScreen').then((m) => ({ default: m.PowerOnboardingScreen }))
 );
+import {
+  StairsTransitionCurtain,
+  STAIRS_SWAP_DELAY_MS,
+  STAIRS_TOTAL_DURATION_MS,
+} from './components/auth/StairsTransitionCurtain';
 const FastSwitchModal = React.lazy(() =>
   import('./components/auth/FastSwitchModal').then((m) => ({ default: m.FastSwitchModal }))
 );
@@ -456,6 +461,21 @@ export default function App() {
       return true;
     }
   });
+
+  const [dashboardCurtain, setDashboardCurtain] = useState<{
+    id: number;
+    columnCount: number;
+  } | null>(null);
+  const dashboardCurtainTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const dashboardCurtainIdRef = useRef(0);
+  const isDashboardCurtainLockedRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      dashboardCurtainTimersRef.current.forEach(clearTimeout);
+      dashboardCurtainTimersRef.current = [];
+    };
+  }, []);
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [commandPaletteInitialQuery, setCommandPaletteInitialQuery] = useState('');
@@ -2225,6 +2245,36 @@ export default function App() {
     closeOnboarding();
   };
 
+  const handleRequestDashboardTransition = useCallback((commitEnterDashboard: () => void) => {
+    if (isDashboardCurtainLockedRef.current) return;
+
+    if (typeof window === 'undefined' || motion.reduced || motion.instant) {
+      commitEnterDashboard();
+      return;
+    }
+
+    isDashboardCurtainLockedRef.current = true;
+    dashboardCurtainTimersRef.current.forEach(clearTimeout);
+    dashboardCurtainTimersRef.current = [];
+
+    const columnCount = window.innerWidth < 768 ? 5 : 7;
+    const id = ++dashboardCurtainIdRef.current;
+    setDashboardCurtain({ id, columnCount });
+
+    const swapTimer = setTimeout(() => {
+      dashboardCurtainTimersRef.current = dashboardCurtainTimersRef.current.filter((t) => t !== swapTimer);
+      commitEnterDashboard();
+    }, STAIRS_SWAP_DELAY_MS);
+
+    const endTimer = setTimeout(() => {
+      dashboardCurtainTimersRef.current = dashboardCurtainTimersRef.current.filter((t) => t !== endTimer);
+      isDashboardCurtainLockedRef.current = false;
+      setDashboardCurtain((prev) => (prev && prev.id === id ? null : prev));
+    }, STAIRS_TOTAL_DURATION_MS);
+
+    dashboardCurtainTimersRef.current.push(swapTimer, endTimer);
+  }, []);
+
   const handleSwitchAccountFromOnboarding = () => {
     logoutAction();
     setShowPowerOnboarding(false);
@@ -2309,6 +2359,7 @@ export default function App() {
             onComplete={handleCompleteOrSkipOnboarding}
             onSkipToDashboard={handleCompleteOrSkipOnboarding}
             onSwitchAccount={handleSwitchAccountFromOnboarding}
+            onRequestDashboardTransition={handleRequestDashboardTransition}
           />
         </React.Suspense>
       ) : !isAuthenticated ? (
@@ -2528,6 +2579,7 @@ export default function App() {
           isIntroActive ||
           showPowerOnboarding ||
           isOnboardingOpen ||
+          Boolean(dashboardCurtain) ||
           !isAuthenticated ||
           Boolean(verifyParamToken) ||
           isCommandPaletteOpen ||
@@ -2541,6 +2593,16 @@ export default function App() {
           hasConcurrencyConflicts
         }
       />
+
+      {/* Staggered Vertical Columns Curtain (Onboarding -> Dashboard Entry) */}
+      {dashboardCurtain && (
+        <StairsTransitionCurtain
+          key={dashboardCurtain.id}
+          direction="forward"
+          columnCount={dashboardCurtain.columnCount}
+          isAr={language === 'ar'}
+        />
+      )}
 
       {/* Kinetic Category-Dedicated ToastStack */}
       <ToastStack />

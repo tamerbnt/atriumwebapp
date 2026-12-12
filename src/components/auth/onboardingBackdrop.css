@@ -1,15 +1,18 @@
 /* ========================================================================= */
 /* ATRIUM ONBOARDING BACKDROP SYSTEM — DARK GLOWING TERRACOTTA-ORANGE MESH   */
+/* Single GPU-Cached Static 4-Color Mesh + Edgeless Ribs (Zero Idle Churn)   */
 /* ========================================================================= */
 .onboarding-backdrop {
-  /* Core Palette Tokens — Deep obsidian warm base with saturated fiery terracotta orange */
-  --ob-base: #0C0A09;        /* Deep obsidian warm base solid (much darker) */
+  /* Core Palette Tokens — 4-Color Fiery Orange Degradation on Deep Obsidian */
+  --ob-base: #0C0A09;        /* Deep obsidian canvas anchor */
   --ob-secondary: #14110F;   /* Secondary warm dark tone */
-  --ob-ember: #782307;       /* Deep molten ember transition */
+  --ob-mahogany: #2E0D05;    /* 1. Scorched Mahogany shadow transition */
+  --ob-ember: #8C2608;       /* 2. Deep molten ember */
   --ob-terracotta: #C4552A;  /* Brand anchor for UI & accents */
-  --ob-orange: #E64A19;      /* Pure saturated fiery orange (rich & vivid, zero pale pastel) */
-  --ob-hot: #F4511E;         /* Concentrated flame orange hot center */
-  --ob-peach: #FF7043;       /* Luminous orange specular highlight (rich warm tone) */
+  --ob-orange: #E64A19;      /* 3. Hero fiery vermilion-orange */
+  --ob-hot: #F4511E;         /* Concentrated flame orange */
+  --ob-peach: #FF7D52;       /* 4. Luminous tangerine-coral crest */
+  --ob-amber: #FF8F63;       /* Warm fiery accent for headers/eyebrows */
 
   /* Architectural Fluted Ribs & Refraction Tokens */
   --ob-rib: 14px;
@@ -18,8 +21,8 @@
   --ob-rib-dark: rgba(0, 0, 0, 0.70);
 
   /* Translucent Dark Glass Card Tokens */
-  --ob-card-bg: rgba(12, 10, 9, 0.65);
-  --ob-card-blur: 14px;
+  --ob-card-bg: rgba(12, 10, 9, 0.72);
+  --ob-card-blur: 12px;
   --ob-card-border: rgba(255, 255, 255, 0.08);
   --ob-card-radius: var(--r-panel, 28px);
   --ob-card-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.85);
@@ -30,18 +33,18 @@
   --ob-inner-selected-bg: rgba(232, 98, 44, 0.08);
   --ob-inner-selected-border: rgba(255, 255, 255, 0.14);
 
-  /* High-Contrast Warm Text Hierarchy (All > 7.5:1 on dark glass, WCAG AAA compliant) */
-  --ob-text-heading: #FFF5EE;  /* 17.5:1 Contrast - Headings & Titles */
-  --ob-text-body: #F0DACF;     /* 14.1:1 Contrast - Primary copy & labels */
-  --ob-text-muted: #D9BEB0;    /* 10.6:1 Contrast - Helper text & terms */
-  --ob-text-dim: #BFA395;      /* 7.9:1 Contrast - Sub-labels & footers */
+  /* High-Contrast Warm Text Hierarchy (WCAG AAA compliant on dark glass) */
+  --ob-text-heading: #FFF5EE;  /* Headings & Titles */
+  --ob-text-body: #F0DACF;     /* Primary copy & labels */
+  --ob-text-muted: #D9BEB0;    /* Helper text & subtext */
+  --ob-text-dim: #BFA395;      /* Sub-labels & footers */
 
   /* Viewport-Responsive Fluid Layout & Typography Scale */
   --ob-gap: clamp(8px, 1.35dvh, 14px);
-  --ob-grid-gap: clamp(8px, 1.25dvh, 14px);
-  --ob-card-pad: clamp(9px, 1.45dvh, 14px);
-  --ob-title-size: clamp(34px, min(8vw, 7.8dvh), 64px);
-  --ob-title-lh: clamp(36px, min(8.2vw, 8dvh), 66px);
+  --ob-grid-gap: clamp(8px, 1.3dvh, 14px);
+  --ob-card-pad: clamp(10px, 1.5dvh, 15px);
+  --ob-title-size: clamp(36px, min(7vw, 7.6dvh), 64px);
+  --ob-title-lh: clamp(38px, min(7.2vw, 7.9dvh), 68px);
 
   position: relative;
   width: 100vw;
@@ -67,7 +70,7 @@
 [dir="rtl"] .onboarding-title {
   font-family: 'Cairo', var(--font-display);
   font-weight: 700;
-  font-size: clamp(26px, min(6vw, 5.6dvh), 46px);
+  font-size: clamp(28px, min(5.8vw, 6dvh), 50px);
   letter-spacing: normal;
   line-height: 1.24;
   text-transform: none;
@@ -77,9 +80,9 @@
   .onboarding-backdrop {
     --ob-gap: clamp(6px, 1.05dvh, 12px);
     --ob-grid-gap: clamp(6px, 1.05dvh, 12px);
-    --ob-card-pad: clamp(8px, 1.2dvh, 12px);
-    --ob-title-size: clamp(32px, min(7.5vw, 7.2dvh), 56px);
-    --ob-title-lh: clamp(34px, min(7.8vw, 7.4dvh), 58px);
+    --ob-card-pad: clamp(8px, 1.25dvh, 13px);
+    --ob-title-size: clamp(32px, min(6.2vw, 6.8dvh), 54px);
+    --ob-title-lh: clamp(34px, min(6.4vw, 7.1dvh), 58px);
   }
 }
 
@@ -88,108 +91,142 @@
     --ob-gap: 5px;
     --ob-grid-gap: 6px;
     --ob-card-pad: 7px;
-    --ob-title-size: clamp(28px, min(6.6vw, 6.4dvh), 46px);
-    --ob-title-lh: clamp(30px, min(6.8vw, 6.6dvh), 48px);
+    --ob-title-size: clamp(28px, min(5.2vw, 5.8dvh), 44px);
+    --ob-title-lh: clamp(30px, min(5.4vw, 6dvh), 48px);
   }
 }
 
-/* Layer 1: Solid Near-Black Warm Base Anchor */
+/* Layer 1: Solid Near-Black Warm Base Anchor (Strictly Contained) */
 .onboarding-layer-base {
   position: absolute;
   inset: 0;
   background-color: var(--ob-base);
   z-index: 0;
   pointer-events: none;
+  contain: strict;
 }
 
-/* Layer 2: Mesh Gradient — 3 Concentrated Glows with Fast Falloff & Saturated Orange Centers */
+/* Layer 2: Single Static 100%-Viewport 4-Color Mesh Layer (Cached once on GPU, 0 per-frame redraw) */
 .onboarding-layer-mesh {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  overflow: hidden;
   contain: strict;
-  transform: translateZ(0);
+  background:
+    /* Upper-right specular crest & body */
+    radial-gradient(
+      ellipse 72% 46.5% at 93.5% 3.5%,
+      rgba(255, 125, 82, 0.68) 0%,
+      rgba(244, 81, 30, 0.56) 11%,
+      rgba(230, 74, 25, 0.37) 24%,
+      rgba(140, 38, 8, 0.22) 39%,
+      rgba(46, 13, 5, 0.145) 55%,
+      rgba(46, 13, 5, 0.055) 70%,
+      rgba(46, 13, 5, 0.013) 83%,
+      rgba(12, 10, 9, 0) 97%
+    ),
+    radial-gradient(
+      ellipse 51% 75% at 104% 11%,
+      rgba(230, 74, 25, 0.24) 0%,
+      rgba(140, 38, 8, 0.125) 34%,
+      rgba(46, 13, 5, 0.044) 64%,
+      rgba(12, 10, 9, 0) 94%
+    ),
+    /* Lower-left sweeping hearth core (4 colors: Crest -> Hero -> Ember -> Mahogany) */
+    radial-gradient(
+      ellipse 84% 54% at 23% 93.5%,
+      rgba(255, 125, 82, 0.72) 0%,
+      rgba(244, 81, 30, 0.70) 9%,
+      rgba(230, 74, 25, 0.58) 20%,
+      rgba(140, 38, 8, 0.35) 35%,
+      rgba(46, 13, 5, 0.27) 51%,
+      rgba(46, 13, 5, 0.128) 66%,
+      rgba(46, 13, 5, 0.04) 81%,
+      rgba(12, 10, 9, 0.006) 92%,
+      rgba(12, 10, 9, 0) 99%
+    ),
+    radial-gradient(
+      ellipse 66% 87% at 11% 99.5%,
+      rgba(230, 74, 25, 0.30) 0%,
+      rgba(140, 38, 8, 0.19) 28%,
+      rgba(46, 13, 5, 0.096) 56%,
+      rgba(12, 10, 9, 0) 94%
+    ),
+    /* Broad ambient diagonal bridge */
+    radial-gradient(
+      ellipse 69% 45% at 51.5% 53%,
+      rgba(230, 74, 25, 0.23) 0%,
+      rgba(140, 38, 8, 0.18) 20%,
+      rgba(46, 13, 5, 0.115) 42%,
+      rgba(46, 13, 5, 0.046) 62%,
+      rgba(46, 13, 5, 0.012) 78%,
+      rgba(12, 10, 9, 0) 94%
+    );
 }
 
-.onboarding-glow {
-  position: absolute;
-  border-radius: 9999px;
-  will-change: transform;
-  pointer-events: none;
-  contain: layout paint;
-  transform: translateZ(0);
+/* Perceptual OKLab blending on supported displays */
+@supports (background: radial-gradient(in oklab, black, white)) {
+  .onboarding-layer-mesh {
+    background:
+      radial-gradient(
+        ellipse 72% 46.5% at 93.5% 3.5% in oklab,
+        rgba(255, 125, 82, 0.68) 0%,
+        rgba(244, 81, 30, 0.56) 12%,
+        rgba(230, 74, 25, 0.355) 26%,
+        rgba(140, 38, 8, 0.207) 42%,
+        rgba(46, 13, 5, 0.118) 59%,
+        rgba(46, 13, 5, 0.037) 76%,
+        rgba(46, 13, 5, 0.009) 88%,
+        rgba(12, 10, 9, 0) 98%
+      ),
+      radial-gradient(
+        ellipse 51% 75% at 104% 11% in oklab,
+        rgba(230, 74, 25, 0.237) 0%,
+        rgba(140, 38, 8, 0.118) 36%,
+        rgba(46, 13, 5, 0.037) 64%,
+        rgba(46, 13, 5, 0.009) 82%,
+        rgba(12, 10, 9, 0) 96%
+      ),
+      radial-gradient(
+        ellipse 84% 54% at 23% 93.5% in oklab,
+        rgba(255, 125, 82, 0.72) 0%,
+        rgba(244, 81, 30, 0.70) 10%,
+        rgba(230, 74, 25, 0.56) 22%,
+        rgba(140, 38, 8, 0.336) 38%,
+        rgba(46, 13, 5, 0.224) 55%,
+        rgba(46, 13, 5, 0.088) 72%,
+        rgba(46, 13, 5, 0.022) 86%,
+        rgba(12, 10, 9, 0) 99%
+      ),
+      radial-gradient(
+        ellipse 66% 87% at 11% 99.5% in oklab,
+        rgba(230, 74, 25, 0.304) 0%,
+        rgba(140, 38, 8, 0.176) 32%,
+        rgba(46, 13, 5, 0.064) 60%,
+        rgba(46, 13, 5, 0.014) 80%,
+        rgba(12, 10, 9, 0) 96%
+      ),
+      radial-gradient(
+        ellipse 69% 45% at 51.5% 53% in oklab,
+        rgba(230, 74, 25, 0.226) 0%,
+        rgba(140, 38, 8, 0.168) 22%,
+        rgba(46, 13, 5, 0.10) 45%,
+        rgba(46, 13, 5, 0.038) 66%,
+        rgba(46, 13, 5, 0.009) 82%,
+        rgba(12, 10, 9, 0) 96%
+      );
+  }
 }
 
-/* Glow 1: Lower-Left Deep Fiery Orange Radiant Core (softness baked into gradient stops) */
-.glow-lower-core {
-  bottom: -16%;
-  left: 2%;
-  width: 66vw;
-  height: 66vw;
-  max-width: 820px;
-  max-height: 820px;
-  opacity: 0.78;
-  background: radial-gradient(
-    circle at center,
-    var(--ob-hot) 0%,
-    var(--ob-orange) 16%,
-    var(--ob-ember) 34%,
-    rgba(120, 35, 7, 0.36) 50%,
-    rgba(120, 35, 7, 0.12) 64%,
-    transparent 76%
-  );
-  animation: ob-glow-drift-1 48s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-/* Glow 2: Upper-Right Luminous Fiery Orange Accent */
-.glow-upper-right {
-  top: -14%;
-  right: -8%;
-  width: 48vw;
-  height: 48vw;
-  max-width: 600px;
-  max-height: 600px;
-  opacity: 0.72;
-  background: radial-gradient(
-    circle at center,
-    var(--ob-peach) 0%,
-    var(--ob-hot) 15%,
-    var(--ob-orange) 32%,
-    var(--ob-ember) 48%,
-    rgba(120, 35, 7, 0.22) 62%,
-    transparent 76%
-  );
-  animation: ob-glow-drift-2 54s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-/* Glow 3: Faint Mid Accent (Subtle, keeping center darkness deep) */
-.glow-mid-accent {
-  top: 40%;
-  left: 34%;
-  width: 34vw;
-  height: 34vw;
-  max-width: 440px;
-  max-height: 440px;
-  opacity: 0.38;
-  background: radial-gradient(
-    circle at center,
-    var(--ob-hot) 0%,
-    var(--ob-orange) 20%,
-    var(--ob-ember) 42%,
-    rgba(120, 35, 7, 0.12) 60%,
-    transparent 75%
-  );
-  animation: ob-glow-drift-3 42s ease-in-out infinite;
-}
-
-/* Layer 3: Fluted Ribs — 14px Pitch, Mask-Tied to Light Areas (zero fullscreen backdrop-filter) */
+/* Layer 3: Fluted Ribs — 14px Pitch, Static GPU-Cached Wide Smooth Mask */
 .onboarding-layer-ribs {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  contain: strict;
+  opacity: var(--ob-rib-opacity, 1);
   background-image: repeating-linear-gradient(
     90deg,
     var(--ob-rib-light) 0px,
@@ -199,18 +236,63 @@
     var(--ob-rib-dark) calc(var(--ob-rib) - 1px),
     var(--ob-rib-dark) var(--ob-rib)
   );
-  /* Intensity strictly tied to glows via radial mask gradient */
-  mask-image: 
-    radial-gradient(ellipse 55% 50% at 26% 88%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.4) 40%, transparent 62%),
-    radial-gradient(ellipse 42% 42% at 88% 12%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 35%, transparent 58%),
-    radial-gradient(ellipse 30% 30% at 48% 46%, rgba(0, 0, 0, 0.5) 0%, transparent 48%);
-  -webkit-mask-image: 
-    radial-gradient(ellipse 55% 50% at 26% 88%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.4) 40%, transparent 62%),
-    radial-gradient(ellipse 42% 42% at 88% 12%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 35%, transparent 58%),
-    radial-gradient(ellipse 30% 30% at 48% 46%, rgba(0, 0, 0, 0.5) 0%, transparent 48%);
+  mask-image:
+    radial-gradient(
+      ellipse 72% 54% at 26% 88%,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.74) 22%,
+      rgba(0, 0, 0, 0.42) 42%,
+      rgba(0, 0, 0, 0.18) 60%,
+      rgba(0, 0, 0, 0.055) 76%,
+      rgba(0, 0, 0, 0.012) 89%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 58% 46% at 88% 12%,
+      rgba(0, 0, 0, 0.9) 0%,
+      rgba(0, 0, 0, 0.62) 22%,
+      rgba(0, 0, 0, 0.34) 42%,
+      rgba(0, 0, 0, 0.12) 62%,
+      rgba(0, 0, 0, 0.03) 80%,
+      transparent 96%
+    ),
+    radial-gradient(
+      ellipse 44% 34% at 48% 46%,
+      rgba(0, 0, 0, 0.48) 0%,
+      rgba(0, 0, 0, 0.22) 32%,
+      rgba(0, 0, 0, 0.06) 60%,
+      transparent 88%
+    );
+  -webkit-mask-image:
+    radial-gradient(
+      ellipse 72% 54% at 26% 88%,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.74) 22%,
+      rgba(0, 0, 0, 0.42) 42%,
+      rgba(0, 0, 0, 0.18) 60%,
+      rgba(0, 0, 0, 0.055) 76%,
+      rgba(0, 0, 0, 0.012) 89%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 58% 46% at 88% 12%,
+      rgba(0, 0, 0, 0.9) 0%,
+      rgba(0, 0, 0, 0.62) 22%,
+      rgba(0, 0, 0, 0.34) 42%,
+      rgba(0, 0, 0, 0.12) 62%,
+      rgba(0, 0, 0, 0.03) 80%,
+      transparent 96%
+    ),
+    radial-gradient(
+      ellipse 44% 34% at 48% 46%,
+      rgba(0, 0, 0, 0.48) 0%,
+      rgba(0, 0, 0, 0.22) 32%,
+      rgba(0, 0, 0, 0.06) 60%,
+      transparent 88%
+    );
 }
 
-/* Layer 4: High-Performance Static Noise Dither Texture */
+/* Layer 4: Ultra-Lightweight Micro-Dither (Zero mix-blend-mode, zero SVG filter shaders) */
 .onboarding-layer-grain {
   position: absolute;
   inset: 0;
@@ -218,9 +300,10 @@
   height: 100%;
   z-index: 3;
   pointer-events: none;
-  opacity: 0.025;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1px);
-  background-size: 16px 16px;
+  contain: strict;
+  opacity: 0.018;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.45) 0.5px, transparent 0.5px);
+  background-size: 6px 6px;
 }
 
 /* Foreground Content Canvas */
@@ -237,8 +320,6 @@
 /* Translucent Dark Glass Card System */
 .onboarding-glass-card {
   background: var(--ob-card-bg);
-  backdrop-filter: blur(var(--ob-card-blur));
-  -webkit-backdrop-filter: blur(var(--ob-card-blur));
   border: 1px solid var(--ob-card-border);
   border-radius: var(--ob-card-radius);
   box-shadow: var(--ob-card-shadow);
@@ -280,49 +361,7 @@
   background: rgba(20, 17, 15, 0.45) !important;
 }
 
-/* Hardware-Accelerated Slow Transform-Only Drift Animations */
-@keyframes ob-glow-drift-1 {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(35px, -25px, 0) scale(1.06);
-  }
-}
-
-@keyframes ob-glow-drift-2 {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1.04);
-  }
-  50% {
-    transform: translate3d(-30px, 25px, 0) scale(0.96);
-  }
-}
-
-@keyframes ob-glow-drift-3 {
-  0%, 100% {
-    transform: translate3d(0, 0, 0);
-    opacity: 0.75;
-  }
-  50% {
-    transform: translate3d(-20px, -20px, 0);
-    opacity: 0.90;
-  }
-}
-
-/* Accessibility: Disable motion when user requests reduced motion or selects lite/off motion tier */
-@media (prefers-reduced-motion: reduce) {
-  .onboarding-glow {
-    animation: none !important;
-  }
-}
-
-[data-atr-motion='lite'] .onboarding-glow,
-[data-atr-motion='off'] .onboarding-glow {
-  animation: none !important;
-}
-
-/* Print/PDF Disablement: Strip decorative shaders for clean printer output */
+/* Print/PDF Disablement: Strip decorative layers for clean printer output */
 @media print {
   .onboarding-layer-mesh,
   .onboarding-layer-ribs,
